@@ -1,3 +1,7 @@
+-- Silver (Q-DESK-681 A, Equoria-b45iw): the Swedish Ardennes origin programme (Ardennerforeningen, Avelsprogram section 10.1) recognizes Silver Bay and
+-- Silver Black, and Brunberg et al. 2006 (PMC1617113, Table 1) found one PMEL-positive horse among four Ardenne-labelled horses. Known from a few
+-- horses and a programme list, not a breed census, so one-copy Silver Z/n rolls at about 1 in 200 founders (0.005), shown only on black-based coats,
+-- never homozygous at the start. Every other weight, the shade tables and the white markings are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Swedish Ardennes', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -23,7 +27,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd2/nd2"
     ],
     "Z_Silver": [
-      "n/n"
+      "n/n",
+      "Z/n"
     ],
     "Ch_Champagne": [
       "n/n"
@@ -94,7 +99,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd2/nd2": 0.75
     },
     "Z_Silver": {
-      "n/n": 1
+      "n/n": 0.995,
+      "Z/n": 0.005
     },
     "Ch_Champagne": {
       "n/n": 1
