@@ -3,7 +3,8 @@
 -- (Rn/rn 0.10 -> 0.05, rn/rn 0.90 -> 0.95). The tested group also has two-copy Dun, one Cr/Cr+Dun stallion and one
 -- W20/n D/nd2 stallion. Each of those is known from a few horses, so single Cream (n/Cr) and W20 (W20/w) become
 -- one-copy founder rolls of about 1 in 200 (0.005; the other copy keeps 0.995). Two-copy Dun (D/D 0.05) takes one
--- 5-point step from nd2/nd2 (0.15 -> 0.10), which keeps the other Dun weights. No double Cream or W20/W20 founder is
+-- 5-point step from nd2/nd2 (0.15 -> 0.10), which keeps the other Dun weights. The step comes from nd2/nd2 because 11 of 31
+-- tested horses were D/D, so the plain non-dun class is the one too common; total Dun rises from 62% to 67%. No double Cream or W20/W20 founder is
 -- seeded; breeding keeps any non-lethal genotype whose alleles belong to the breed. Base colors, markings, modifiers,
 -- shades and every other weight are unchanged, and existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

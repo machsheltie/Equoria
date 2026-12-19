@@ -47,7 +47,11 @@
  * Grulla note: the parsed seed's Grulla weights are five equal shades (0.2 each; the seed file's legacy "silver grey / standard /
  * burnished" keys are rewritten by the parser), so Grulla is checked as five 3.3439% shares of the breed.
  *
- * Documented cost (constants only, Q-DESK-682 B): the research shows no Roan at all, so Roan stays 5% after one 5-point step (5
+ * Why D/D comes from nd2/nd2: the research shows two-copy Dun is common in the tested purebred group (11 of 31 tested were D/D), so
+ * the plain non-dun class (nd2/nd2) is the one that is too common in the old seed. The step comes from there, not from single Dun
+ * (D/nd1, D/nd2), so total Dun rises from 62% to 67% (D/D 5% plus the unchanged single and non-dun-carrier Dun weights).
+ *
+ * Documented cost (Q-DESK-682 B; the weights themselves are asserted from the parsed seed in the one-step test): the research shows no Roan at all, so Roan stays 5% after one 5-point step (5
  * points remain for later steps); the Belousova groups give no Cream or W20 frequency, so 0.5% is the Q-DESK-681 A estimate, not a
  * measurement; D/D 5% is one step toward the tested 11 of 31 (35%), a gap of 30 points left for later steps.
  */
@@ -395,13 +399,17 @@ describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
     },
   );
 
-  it('documents the cost of one step as constants: no Roan in the research, a tested D/D share far above the seed', () => {
-    const seed = { roan: 5, dd: 5, cream: 0.5, w20: 0.5 };
-    expect(10 - seed.roan).toBeCloseTo(5, 2);
-    expect(seed.roan - 0).toBeCloseTo(5, 2);
-    expect((11 / 31) * 100 - seed.dd).toBeGreaterThan(29);
-    expect(0.15 - 0.1).toBeCloseTo(0.05, 10);
-    expect(seed.cream).toBe(seed.w20);
+  it('moved Roan and D/D exactly one 5-point step from the old seed weights, read from the parsed seed', () => {
+    const weights = profile.alleleWeights;
+    const points = value => Math.round(value * 10000) / 100;
+    // old seed (cc72577f7): Rn/rn 0.10, rn/rn 0.90, nd2/nd2 0.15, no D/D
+    expect(points(weights.Rn_Roan['Rn/rn'])).toBe(5);
+    expect(points(weights.Rn_Roan['rn/rn'])).toBe(95);
+    expect(10 - points(weights.Rn_Roan['Rn/rn'])).toBe(5);
+    expect(points(weights.D_Dun['D/D'])).toBe(5);
+    expect(points(weights.D_Dun['nd2/nd2'])).toBe(10);
+    expect(15 - points(weights.D_Dun['nd2/nd2'])).toBe(5);
+    expect(points(weights.D_Dun['D/D']) - 0).toBe(5);
   });
 
   it('rolls only the named coats and every one of them occurs', () => {
