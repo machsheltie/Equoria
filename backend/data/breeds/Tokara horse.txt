@@ -1,3 +1,10 @@
+-- Colors (Equoria-f2gm0, Q-DESK-682 B): Hayashida and Yamauchi 1955 describe 43 Tokara horses of 1953 as almost all dark (dark brown with dark points), and the
+-- Japanese native horse report lists black-bay and some dark chestnut. Only in the direction the evidence shows, never to a quoted number, one 5-point step per colour:
+-- Black -5 (38.25% -> 33.25% of the breed), Bay family +5 (46.75% -> 51.75%, the colour receiving the freed share; no other colour rises), Chestnut unchanged at 15%.
+-- E_Extension is unchanged (e/e 0.15); A_Agouti a/a 0.45 -> 0.3912 (0.85 x 0.3912 = 33.252% Black) and the other five genotypes scaled together by 0.6088/0.55 and rounded
+-- to four places to sum to 1 (A/a 0.3986, A/A 0.0708, A/At 0.0354, At/At 0.0044, At/a 0.0996), so the Seal Brown share of the Bay family is unchanged (0.229).
+-- Roan 3% (Rn/rn 0.03) is unchanged: the sources report no classic roan and give no figure, so it is undecided and left for Dot's research. Markings were lowered by
+-- Equoria-maaln. Existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Tokara horse', 'Gymkhana', $json${
   "allowedAlleles": {
@@ -77,12 +84,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/E": 0.4
     },
     "A_Agouti": {
-      "a/a": 0.45,
-      "A/a": 0.36,
-      "A/A": 0.064,
-      "A/At": 0.032,
-      "At/At": 0.004,
-      "At/a": 0.09
+      "a/a": 0.3912,
+      "A/a": 0.3986,
+      "A/A": 0.0708,
+      "A/At": 0.0354,
+      "At/At": 0.0044,
+      "At/a": 0.0996
     },
     "Cr_Cream": {
       "n/n": 1
