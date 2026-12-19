@@ -1,3 +1,10 @@
+-- Equoria-qh1mw (Q-DESK-682 B). Soviet Heavy Draft: classic Roan carriers 32% -> 27% (Rn/rn 0.32 -> 0.27, one 5-point step).
+-- Evidence (Dot's color audit; Q-DESK-760 pure-breed evidence): the FAO account of the Soviet Heavy Draught names
+-- Chestnut, Brown and Bay as the prevalent colours and names Roan only for the separate Russian Heavy Draft, so 32% Roan
+-- carriers has no support for this breed. The step follows the research direction only and never goes to a quoted number
+-- (Q-DESK-682 B). Roan is its own gene, independent of base colour, so the 5 points return to non-Roan horses of every
+-- base in proportion, which keeps the Chestnut, Bay and Black mix the source names untouched. Nothing else moves:
+-- base colours, modifiers, shades, and the white markings of Equoria-h24y4 (Q-DESK-853 A) stay.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Soviet Heavy Draft', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -102,8 +109,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "g/g": 1
     },
     "Rn_Roan": {
-      "rn/rn": 0.68,
-      "Rn/rn": 0.32
+      "rn/rn": 0.73,
+      "Rn/rn": 0.27
     },
     "W_DominantWhite": {
       "w/w": 1
