@@ -45,9 +45,9 @@
  *     Brave horse finds a Daring rider favorable, and an active Skittish horse finds a
  *     Daring rider incompatible.
  *
- * Starting score of a genuinely new pair: 0; 5 with People Trusting; 10 for a new
- * rider with Adaptable when any prior rider pair of the horse reached 80. The larger
- * applies, never the sum. A returning pair keeps its row and gets no start again.
+ * Starting score of a genuinely new pair: 0; 5 with People Trusting; 10 with Outgoing
+ * (any kind of staff, Q-DESK-679); 10 for a new rider with Adaptable when any prior rider
+ * pair of the horse reached 80. The larger applies, never the sum. A returning pair keeps its row and gets no start again.
  *
  * Only ACTIVE traits act: revealed (positive / negative) and not dormant. A hidden or
  * dormant trait is inert, so a breakdown never names a hidden trait.
@@ -70,6 +70,7 @@ export const familiarityRules = Object.freeze({
   insecureEarlyDays: 7,
   affectionateBonus: 2,
   peopleTrustingStart: 5,
+  outgoingStart: 10,
   adaptableRiderStart: 10,
   adaptablePriorRiderScore: 80,
 });
@@ -497,6 +498,9 @@ export function startingFamiliarityScore({ kind, activeTraits, bestPriorRiderSco
   let start = 0;
   if (activeTraits.has('peopleTrusting')) {
     start = Math.max(start, rules.peopleTrustingStart);
+  }
+  if (activeTraits.has('outgoing')) {
+    start = Math.max(start, rules.outgoingStart);
   }
   if (
     kind === 'rider' &&

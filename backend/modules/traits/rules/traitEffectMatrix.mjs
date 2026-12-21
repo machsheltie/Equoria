@@ -161,13 +161,17 @@ const rows = {
       summary: 'Before age 3, an active Confident switches Insecure off.',
     }),
   ),
-  outgoing: Object.freeze({
-    status: 'informational',
-    reason:
-      "No live effect. Equoria-wmriz's wording (+3.0 points in Conformation and Parade) conflicts with Q-DESK-450 and Q-DESK-463 (2026-12-07: Conformation and Parade classes never use a horse's traits), so it needs an owner ruling before anything is built; nothing may advertise an effect meanwhile.",
-    pendingBead: 'Equoria-wmriz',
-    effects: Object.freeze([]),
-  }),
+  outgoing: active(
+    familiarityTerm('outgoingNewStaffStart', {
+      fn: 'startingFamiliarityScore',
+      formula:
+        'a brand-new groom, rider or trainer pair starts at 10 instead of 0 (the larger start applies)',
+      authority: ['Q-DESK-600', 'Q-DESK-679'],
+      test: 'outgoingTrait.integration.test.mjs',
+      summary: 'Familiarity: a new groom, rider or trainer starts at 10.',
+      appliedBy: [famService],
+    }),
+  ),
   affectionate: active(
     familiarityTerm('affectionateDailyFamiliarity', {
       fn: 'dailyFamiliarityGain',
