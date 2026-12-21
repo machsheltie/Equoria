@@ -1,8 +1,9 @@
 /**
  * Tiger Horse boolean coat modifiers (Equoria-256aj). Q-DESK-760 (pure-breed evidence only) with the precedent of
  * Q-DESK-650 (Abyssinian): the Tiger Horse registry pages (tigrehorse.org registration, royalty type, horse profile, coat
- * pattern, heavenly type) name no white ticking, so Rabicano has no pure-breed evidence and is removed. Ordinary shading
- * stays: Q-DESK-650 retains it and silence is not a Q-DESK-682 B direction.
+ * pattern, heavenly type): none names white ticking as a Tiger Horse trait, so Rabicano has no pure-breed evidence and
+ * is removed. Ordinary shading stays: Q-DESK-650 retains it and silence is not a
+ * Q-DESK-682 B direction.
  *
  * Old contract (seed before this bead): rabicano 0.05, sooty 0.15, flaxen 0.10, pangare 0.06.
  * New contract: rabicano 0, the other three unchanged. The derived appearanceTendencyMeans are not touched (rabicano has
@@ -13,10 +14,10 @@
  * Coverage table (family = modifier, every number measured on the seeds below; sd of a share at n rolls):
  *   modifier  seed share  stream                                   rolls   tolerance  sd multiple
  *   rabicano  0           whole breed (genotype + markings)         40000   exactly 0  old 0.05 gives about 2000
- *   sooty     15          generateBooleanModifiers, any colour     250000   0.30 pts   about 4.2
- *   pangare   6           generateBooleanModifiers, any colour     250000   0.20 pts   about 4.2
- *   flaxen    10          generateBooleanModifiers, chestnut only  250000   0.30 pts   about 5.0
- * Worst deviation over 7 seeds (the committed one and 6 others, scratch run): sooty 0.082, pangare 0.049, flaxen 0.077 points.
+ *   sooty     15          generateBooleanModifiers, any colour    1000000   0.15 pts   about 4.2
+ *   pangare   6           generateBooleanModifiers, any colour    1000000   0.15 pts   about 6.3
+ *   flaxen    10          generateBooleanModifiers, chestnut only 1000000   0.15 pts   about 5.0
+ * Worst deviation over 7 seeds (the committed one and 6 others, scratch run): sooty 0.046, pangare 0.071, flaxen 0.061 points.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -33,13 +34,13 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Tiger Horse.txt');
 const breedRolls = 40000;
-const modifierRolls = 250000;
+const modifierRolls = 1000000;
 
 describe('Tiger Horse boolean coat modifiers (Equoria-256aj)', () => {
   let breedName;
   let profile;
   let rabicanoHorses = 0;
-  let markedHorses = 0;
+  let horsesWithRabicanoFlag = 0;
   const modifierCounts = { sooty: 0, pangare: 0, flaxen: 0 };
 
   beforeAll(() => {
@@ -56,7 +57,9 @@ describe('Tiger Horse boolean coat modifiers (Equoria-256aj)', () => {
         i % 2 ? 'mare' : 'stallion',
         'Tiger Horse',
       );
-      markedHorses++;
+      if (typeof markings.modifiers.isRabicano === 'boolean') {
+        horsesWithRabicanoFlag++;
+      }
       if (markings.modifiers.isRabicano) {
         rabicanoHorses++;
       }
@@ -79,20 +82,20 @@ describe('Tiger Horse boolean coat modifiers (Equoria-256aj)', () => {
   });
 
   it('rolls no Rabicano horse in the whole breed (the old 0.05 rolled about 2000 of 40000)', () => {
-    expect(markedHorses).toBe(breedRolls);
+    expect(horsesWithRabicanoFlag).toBe(breedRolls);
     expect(rabicanoHorses).toBe(0);
   });
 
-  it('keeps sooty at 15 per cent within 0.30 points', () => {
-    expect(Math.abs(points(modifierCounts.sooty) - 15)).toBeLessThanOrEqual(0.3);
+  it('keeps sooty at 15 per cent within 0.15 points', () => {
+    expect(Math.abs(points(modifierCounts.sooty) - 15)).toBeLessThanOrEqual(0.15);
   });
 
-  it('keeps pangare at 6 per cent within 0.20 points', () => {
-    expect(Math.abs(points(modifierCounts.pangare) - 6)).toBeLessThanOrEqual(0.2);
+  it('keeps pangare at 6 per cent within 0.15 points', () => {
+    expect(Math.abs(points(modifierCounts.pangare) - 6)).toBeLessThanOrEqual(0.15);
   });
 
-  it('keeps flaxen at 10 per cent of chestnuts within 0.30 points', () => {
-    expect(Math.abs(points(modifierCounts.flaxen) - 10)).toBeLessThanOrEqual(0.3);
+  it('keeps flaxen at 10 per cent of chestnuts within 0.15 points', () => {
+    expect(Math.abs(points(modifierCounts.flaxen) - 10)).toBeLessThanOrEqual(0.15);
   });
 
   it('leaves the derived appearance tendency means as the rule computes them (none depends on rabicano)', () => {
