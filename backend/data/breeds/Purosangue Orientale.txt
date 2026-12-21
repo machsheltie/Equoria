@@ -1,3 +1,4 @@
+-- Equoria-y1fgr (Q-DESK-760): no typed Sabino1 in the breed; Arabian results do not transfer. Sabino1 SB1/n 0.03 -> 0 and out of the allowed pairs.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Purosangue Orientale', 'Endurance', $json${
   "allowedAlleles": {
@@ -46,8 +47,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "SB1_Sabino1": [
-      "n/n",
-      "SB1/n"
+      "n/n"
     ],
     "SW_SplashWhite": [
       "n/n"
@@ -118,8 +118,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "SB1_Sabino1": {
-      "n/n": 0.97,
-      "SB1/n": 0.03
+      "n/n": 1
     },
     "SW_SplashWhite": {
       "n/n": 1
