@@ -1,3 +1,9 @@
+-- Equoria-tq7xh (Q-DESK-682 B). Henson horse colors: the IFCE selection programme SIRE-2024-HEN (Institut francais du cheval et
+-- de l'equitation) records 49-57 Henson births a year in 2017-2022 (p.8), and only 2-3 plain Bay (non-Dun) births a year, about
+-- 5%, with zero as the programme goal (p.11). The game rolled 65% Dun carriers (D/D 0.25 + D/nd1 0.2 + D/nd2 0.2) and 35% non-Dun,
+-- so Dun takes one 5-point step, never to a quoted number: D/D 0.25 -> 0.30 and nd2/nd2 0.15 -> 0.10 (Dun carriers 65% -> 70%,
+-- non-Dun 35% -> 30%). nd1 and nd2 are not Dun and do not move; D/nd1, D/nd2, nd1/nd1 and nd1/nd2 keep their weights. Agouti,
+-- Extension, Cream, white markings, patterns, modifiers and shades do not move. Data only; never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Henson horse', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -92,12 +98,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/Cr": 0.05
     },
     "D_Dun": {
-      "D/D": 0.25,
+      "D/D": 0.3,
       "D/nd1": 0.2,
       "D/nd2": 0.2,
       "nd1/nd1": 0.1,
       "nd1/nd2": 0.1,
-      "nd2/nd2": 0.15
+      "nd2/nd2": 0.1
     },
     "Z_Silver": {
       "n/n": 1
