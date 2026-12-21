@@ -1,7 +1,8 @@
 /**
- * Posavac Grey and Agouti correction against the real database (Equoria-899ag): the database row equals the seed, and the
- * data-only migration turns the prior row (Grey 0.10, a/a 0.2, A/a 0.36, At/a 0.09, mean 541) into that seed without touching other rows. Real
- * equoria_test, real SQL and services, no mocks.
+ * Posavac Agouti correction against the real database (Equoria-899ag): the database row equals the seed, and the data-only
+ * migration 20261222340000_posavac_black_step turns the prior row (a/a 0.1375, A/a 0.41, At/a 0.1025, mean 539) into that seed without touching
+ * other rows or other profile keys. Second 5-point step Black -> Bay (Q-DESK-682): visible Black 11% -> 6%, Bay family 69% -> 74%.
+ * Real database (equoria_test or its private lane), real SQL and services, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -25,7 +26,7 @@ const migrationPath = join(
   'database',
   'prisma',
   'migrations',
-  '20261221780000_posavac_colors_correction',
+  '20261222340000_posavac_black_step',
   'migration.sql',
 );
 // Before the production migration exists, SELECT 1 keeps the RED run an assertion failure rather than a file-load error.
@@ -34,11 +35,11 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Posavac.txt'), 'utf8'),
   'Posavac.txt',
 );
+// The old contract the migration starts from (the seed on master before this step).
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
-  previous.alleleWeights.A_Agouti = { ...previous.alleleWeights.A_Agouti, 'a/a': 0.2, 'A/a': 0.36, 'At/a': 0.09 };
-  previous.alleleWeights.G_Gray = { 'g/g': 0.9, 'G/g': 0.1 };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 541, status: 'derived' };
+  previous.alleleWeights.A_Agouti = { ...previous.alleleWeights.A_Agouti, 'a/a': 0.1375, 'A/a': 0.41, 'At/a': 0.1025 };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 539, status: 'derived' };
   return previous;
 };
 
@@ -70,20 +71,20 @@ describe('Posavac in the real database (Equoria-899ag)', () => {
     expect(row.defaultTrait).toBe('Pleasure Driving');
   });
 
-  it('stores the one-step Black to Bay Agouti weights, the one-step Grey and the derived mean, and leaves Roan and Chestnut alone', () => {
+  it('stores the second-step Black to Bay Agouti weights and the derived mean, and leaves Grey, Roan and Chestnut alone', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.1375,
-      'A/a': 0.41,
+      'a/a': 0.075,
+      'A/a': 0.46,
       'A/A': 0.224,
       'A/At': 0.112,
       'At/At': 0.014,
-      'At/a': 0.1025,
+      'At/a': 0.115,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.96, 'Rn/rn': 0.04 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 538, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -114,7 +115,8 @@ describe('Posavac in the real database (Equoria-899ag)', () => {
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
-      expect(result.breedGeneticProfile.alleleWeights?.G_Gray).toEqual(profile.alleleWeights.G_Gray);
+      // This step writes A_Agouti and the derived mean only: Grey (the earlier step) is not written here.
+      expect(result.breedGeneticProfile.alleleWeights?.G_Gray).toBeUndefined();
       expect(result.breedGeneticProfile.appearanceTendencyMeans?.bayBlackDistribution).toEqual(
         profile.appearanceTendencyMeans.bayBlackDistribution,
       );

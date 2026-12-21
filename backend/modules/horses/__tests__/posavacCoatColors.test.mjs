@@ -1,76 +1,83 @@
 /**
- * Posavac founder colors (Equoria-899ag, Q-DESK-682 B). Targets are game estimates, never shown to players.
+ * Posavac founder colors (Equoria-899ag, Q-DESK-682). Targets are game estimates, never shown to players.
  *
- * Old contract (seed on master): Grey carriers 10% (G/g 0.10), A_Agouti a/a 0.2, A/a 0.36, A/A 0.224, A/At 0.112, At/At
- * 0.014, At/a 0.09; E_Extension e/e 0.2, E/e 0.45, E/E 0.35; Roan carriers 4%; derived bayBlackDistribution mean 541.
- * Founder shares then: Chestnut 17.28%, Bay 48.10752%, Seal Brown 7.18848%, true Black 13.824% (plain, grey and roan
- * carriers excluded), Grey 10%.
- * New contract: Grey carriers 5% (g/g 0.95, G/g 0.05); a/a 0.1375, A/a 0.41, At/a 0.1025 (A/A, A/At, At/At unchanged; A/a
- * and At/a keep the 0.8/0.2 split every bay breed holds, Q-DESK-672), mean 541 -> 539. Founder shares now: Chestnut
- * 18.24%, Bay 54.42816%, Seal Brown 8.49984%, true Black 10.032%, Roan 3.8% (Bay Roan 2.26784%, Red Roan 0.76%, Blue
- * Roan 0.418%, Seal Brown Roan 0.35416%), Grey 5%.
- * Evidence (Dot's audit; Simcic et al. 2020, Fig. 2 and discussion): the Slovenian cohort is 79% Bay, 5% Dark Bay, 11%
- * Chestnut, 3% Grey and 2% Black; the Croatian comparison is 67/17/2/3/11. Both cohorts add up to 84% visible Bay
- * against the game's 64%, and 3% Grey against 10%; both also show Black below the game's 16% (2% and 11%) and Chestnut
- * below 20% (11% and 2%). Per Q-DESK-682 B each move follows the research direction only, one
- * 5-point step per family, never to a quoted number: Grey 10% -> 5%, true Black 16% -> 11% (the 5 points go to Bay;
- * Seal Brown rises with Bay on the 0.8/0.2 split). Chestnut is not stepped: a second step out of Chestnut would give
- * Bay 10 points. Roan stays 4% (the audit found no evidence for the exact route, not evidence against it), and no
- * white-marking, modifier, shade or other locus value moves. izabela and kulas appearances need a gene mapping first
- * and are left for Dot's research (Q-DESK-684).
+ * Old contract (seed on master, after the first step): A_Agouti a/a 0.1375, A/a 0.41, A/A 0.224, A/At 0.112, At/At 0.014, At/a 0.1025;
+ * E_Extension e/e 0.2, E/e 0.45, E/E 0.35; Grey carriers 5% (G/g 0.05); Roan carriers 4%; derived bayBlackDistribution mean 539.
+ * Founder shares then: Chestnut 18.24%, true Black 10.032% (visible Black 11% of founders before grey and roan masking), Bay 54.4282%,
+ * Seal Brown 8.4998%, Roan 3.8%, Grey 5%.
+ * New contract (second 5-point step, Black -> Bay): a/a 0.075; the 0.0625 it frees goes to the Bay family in the 0.8/0.2 split every bay
+ * breed keeps (Q-DESK-672, guarded by bayBreedsCarrySealBrown): A/a 0.41 -> 0.46 and At/a 0.1025 -> 0.115 (A/A, A/At and At/At
+ * unchanged), so the Bay family (bay plus seal brown) takes the full +5 points (69% -> 74% of founders) and Seal Brown, an At/a
+ * carrier family, rises with it; the derived mean 539 -> 538 by the stored conversion rule
+ * (backend/scripts/generate-appearance-tendency-means.mjs, run on the new weights). Founder shares now: Chestnut 18.24% (unchanged),
+ * true Black 5.472% (visible Black 6% of founders before masking), Bay 58.0762%, Seal Brown 9.4118%, Bay Roan 2.4198%, Red Roan
+ * 0.76%, Blue Roan 0.228%, Seal Brown Roan 0.3922% (Roan family still 3.8%), Grey 5%.
+ * Evidence: Paprika and Ivankovic, Stocarstvo 59 (2005) 2, p. 117, Graf. 3 (hrcak.srce.hr/file/3015): a counted sample of 107
+ * Posavac horses (Odransko and Lonjsko polje), bay types 95% (dorat 67%, dorat tamni 17%, dorat svijetli 11%), grey (sivac) and black
+ * (vranac) 2-3% each, no chestnut recorded. Dot's audit of the Slovenian Posavje cohort (Simcic 2012): bay 79, dark bay 5, chestnut 11,
+ * grey 3, black 2. Both show Black far below the game's 11% and Bay above its 69%. Per Q-DESK-681/682 the counted sample sets the
+ * direction only, one 5-point step, never to a quoted number: Black 11% -> 6% (visible, before masking), and the colour receiving the
+ * freed share is Bay (69% -> 74%), which moves toward the evidence. Chestnut (0 of 107 Croatian) is not stepped here, because a
+ * Chestnut step would also raise Black, a receiver moving away from the evidence; Grey stays 5% (already near 2-3%); izabela and
+ * kulas have no counted source, and Roan 4% has no counted evidence, so none of them moves. No white-marking, modifier, shade or
+ * other locus value moves. Existing horses keep their coats (no horses row is touched).
  *
- * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay
- * shades, seven Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan and six Grey names
- * chosen by genotype hash. No Dun (nd only), Cream, Silver, Champagne, pattern or white coat can roll. Every Seal Brown
- * modifier name the namer has (Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal
- * Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check; Seal Brown
- * Roan, the one modifier the profile can produce, has its own share check.
+ * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay shades, seven
+ * Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan and six Grey names chosen by genotype hash. No
+ * Dun (nd only), Cream, Silver, Champagne, pattern or white coat can roll. Every Seal Brown modifier name the namer has (Seal Dun, Seal
+ * Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal
+ * Brown Dun) has its own never-rolls check; Seal Brown Roan, the one modifier the profile can produce, has its own share check.
  *
- * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked by hand
- * from the weights (non-grey plain 0.95 x 0.96 = 0.912, roan 0.95 x 0.04 = 0.038; Bay and Chestnut shades split
- * 0.4/0.3/0.3, Black 0.5/0.5, Seal Brown 1/7; the six Grey names are the exact weighted enumeration of the Grey founder
- * genotypes through the real namer, deterministic over 30 streams) and never read from the seed. A tolerance is 4.2
- * sampling deviations of its own share, capped at 0.15 points for a shade and 0.3 for a family, so every check
- * measures 4.20 sampling deviations (by script, limit / deviation). The five genotype shares use a fixed 0.3 points
- * (8.71, 11.14, 7.54, 15.99 and 17.79 deviations). The seed's six shade weight maps are also pinned exactly.
+ * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked by hand from the
+ * weights (non-grey plain 0.95 x 0.96 = 0.912, roan 0.95 x 0.04 = 0.038; Black 0.8 x 0.075 x 0.912 = 5.472; Bay family 0.8 x 0.796 x
+ * 0.912 = 58.0762, split Bay shades 0.4/0.3/0.3; Seal Brown 0.8 x 0.129 x 0.912 = 9.4118, 1/7 each; the six Grey names are the exact weighted enumeration of the Grey
+ * founder genotypes through the real namer, deterministic over 30 streams, by script) and never read from the seed. A tolerance is 4.2
+ * sampling deviations of its own share, capped at 0.15 points for a shade and 0.3 for a family (Standard Bay's cap binds: 4.10
+ * deviations, every other check 4.20). The five genotype shares use a fixed 0.3 points (8.71, 14.68, 7.95, 15.99 and 17.79
+ * deviations). The seed's six shade weight maps and the Agouti weights are also pinned exactly, so a weight moved by 0.05 fails.
  *
- * Coverage table (every family with a shadeBias entry in the seed, listed by script; rolls and tolerances in points,
- * all measured; "worst other" is the largest deviation in sampling deviations over five other seeds, offsets 11, 22,
- * 33, 44 and 55 added to every seed, against a limit of 4.20; the committed seeds themselves peak at 1.82):
+ * Coverage table (every family with a shadeBias entry in the seed, listed by script; rolls and tolerances in points, all measured;
+ * "worst other" is the largest deviation in sampling deviations over five other seeds, offsets 11, 22, 33, 44 and 55 added to every
+ * seed, against a limit of 4.20; the committed seeds themselves peak at 1.81 whole-breed and 2.54 on the Red Roan forced stream):
  *   family (shadeBias)  founder share  stream (rolls)                       tolerance       sd multiple  worst other
- *   Chestnut            18.2400%       whole-breed shade, 3 shades (1.35M)   0.0822-0.0940   4.20         2.64
+ *   Chestnut            18.2400%       whole-breed shade, 3 shades (1.35M)   0.0822-0.0940   4.20         2.91 (Red Chestnut, offset 11)
  *                                      whole-breed family, plain (1.35M)     0.1396          4.20
- *   Bay                 54.4282%       whole-breed shade, 3 shades (1.35M)   0.1336-0.1492   4.20
- *                                      whole-breed family, plain (1.35M)     0.1800          4.20
- *   Seal Brown           8.4998%       whole-breed shade, 7 names (1.35M)    0.0396          4.20
- *                                      whole-breed family, plain (1.35M)     0.1008          4.20
+ *   Bay                 58.0762%       whole-breed shade, 3 shades (1.35M)   0.1371-0.1500   4.10-4.20
+ *                                      whole-breed family, plain (1.35M)     0.1784          4.20
+ *   Seal Brown           9.4118%       whole-breed shade, 7 names (1.35M)    0.0416          4.20
+ *                                      whole-breed family, plain (1.35M)     0.1055          4.20
  *                                      forced loci, within family (1.0M)     0.1470          4.20         2.53
- *   Black               10.0320%       whole-breed shade, 2 shades (1.35M)   0.0789          4.20
- *                                      whole-breed family, plain (1.35M)     0.1086          4.20
+ *   Black                5.4720%       whole-breed shade, 2 shades (1.35M)   0.0590          4.20
+ *                                      whole-breed family, plain (1.35M)     0.0822          4.20
  *   Red Roan             0.7600%       whole-breed name (1.35M)              0.0314          4.20
- *                                      whole-breed stored shades, 6 (1.35M)  0.0095-0.0164   4.20
- *                                      forced loci, within family (1.8M)     0.0955-0.1479   4.20         1.78
- *   Blue Roan            0.4180%       whole-breed name (1.35M)              0.0233          4.20
- *                                      whole-breed stored shades, 3 (1.35M)  0.0104-0.0148   4.20
+ *                                      whole-breed stored shades, 3 (1.35M)  0.0134-0.0212   4.20
+ *                                      forced loci, within family (1.8M)     0.1207-0.1500   4.20         1.74
+ *   Blue Roan            0.2280%       whole-breed name (1.35M)              0.0172          4.20
+ *                                      whole-breed stored shades, 2 (1.35M)  0.0077-0.0109   4.20
  *                                      forced loci, within family (1.9M)     0.1219-0.1493   4.20         2.28
- *   (no shadeBias entry) Bay Roan 2.2678%: 0.0538, 4.20. Seal Brown Roan 0.3542%: 0.0215, 4.20.
- *   Six Grey names, 5.0000% in all: 0.0198-0.0482, 4.20; Grey family 0.0788, 4.20. Roan family (four roans) 3.8%: 0.0691, 4.20.
- *   (worst other: the largest deviation of any whole-breed check on offsets 11-55 was 2.64, shown once for the stream;
- *   forced-stream rows show their own worst over the same five offsets.)
- * Families under 5% of founders: Red Roan (0.76%) and Blue Roan (0.418%). Both get forced streams (Red Roan e/e with Rn/rn,
- * Blue Roan E/e with a/a and Rn/rn; g/g everywhere), as does Seal Brown (E/e with At/a). A forced stream rolls the
- * engine's own selectShade on the seed's weights and checks shares within the family at most 0.15 points; a lockstep
- * check of 30,000 horses per family, each drawn by the real generator with the loci forced and named by the real
- * namer, proves the namer's shade and color name equal the direct roll's on the same random numbers (zero mismatches).
+ *   (no shadeBias entry) Bay Roan 2.4198%: 0.0555, 4.20. Seal Brown Roan 0.3922%: 0.0226, 4.20.
+ *   Six Grey names, 5.0000% in all: 0.0200-0.0495, 4.20; Grey family 0.0788, 4.20. Roan family (four roans) 3.8%: 0.0691, 4.20.
+ *   (worst other: the largest deviation of any whole-breed check on offsets 11-55 was 2.91 (Red Chestnut, offset 11; 2.67 Rose Grey,
+ *   offset 44; 2.37 Bay Roan, offset 33); forced-stream rows show their own worst over the same five offsets. The Standard Bay row stays at or under 2.15 on every
+ *   offset.)
+ * Families under 5% of founders: Black (5.472% is the boundary, so it is rolled whole-breed and its shades are 2.736% each), Red Roan
+ * (0.76%) and Blue Roan (0.228%). Red Roan and Blue Roan get forced streams (Red Roan e/e with Rn/rn, Blue Roan E/e with a/a and Rn/rn;
+ * g/g everywhere), as does Seal Brown (E/e with At/a). A forced stream rolls the engine's own selectShade on the seed's weights and
+ * checks shares within the family at most 0.15 points; a lockstep check of 30,000 horses per family, each drawn by the real generator
+ * with the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's on the same random
+ * numbers (zero mismatches).
  * The Red Roan and Blue Roan stored shades are slot-rounded by the engine: Red Roan (light 0.45, standard 0.35, dark 0.20 since Equoria-rm07z; was rose, cherry, rust, pinkish, amber, wine)
  * rolls 5, 4, 2 of 11 slots (light 45.4545%, standard 36.3636%, dark 18.1818% of the family; the Red Roan forced stream is 1.8M rolls, up from 1.6M, so the 4 sampling-deviation sizing rule still holds for the wider shares) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10; the seven Seal Brown names
  * roll 1/7 each.
- * Seeds: whole-breed stream 20261281, forced streams 20261282, 20261283 and 20261284 (fixed arbitrary values, never
- * picked until a test passed; five other seeds were tried by scratch script and all checks passed on each).
+ * Seals and modifiers: the seven plain Seal Brown shades (Standard, Dark, Light, Sealskin, Black, Mahogany, Chocolate Seal Brown) roll by
+ * name; Seal Brown Roan has its own share check; Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal
+ * Brown, Sable, Seal Brown Pearl Cream, Silver Seal and Silver Seal Brown Dun cannot roll and each has its own never-rolls check.
+ * Seeds: whole-breed stream 20261281, forced streams 20261282, 20261283 and 20261284 (fixed arbitrary values, never picked until a test
+ * passed; five other seeds were tried by scratch script and all checks passed on each).
  * Runtime about 120 s whole file (beforeAll timeout about 2x the measured 115 s).
  *
- * Documented cost (constants only, Q-DESK-682 B): one step leaves Bay and Seal Brown at 62.93% against 84% visible Bay
- * in both studied cohorts and Chestnut at 18.24% against 11% and 2%; further steps await Stacey's answer.
+ * Documented cost (constants only, Q-DESK-682): two steps leave Bay and Seal Brown at 67.49% against 95% bay types in the Croatian
+ * sample and Chestnut at 18.24% against 0 of 107 (Croatian) and 11% (Slovenian); further steps await new counted evidence.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -143,9 +150,9 @@ const roanStoredShadeTargets = [
   { family: 'Red Roan', shade: 'light', percent: 0.3455 },
   { family: 'Red Roan', shade: 'standard', percent: 0.2764 },
   { family: 'Red Roan', shade: 'dark', percent: 0.1382 },
-  { family: 'Blue Roan', shade: 'light', percent: 0.1672 },
-  { family: 'Blue Roan', shade: 'standard', percent: 0.1672 },
-  { family: 'Blue Roan', shade: 'dark', percent: 0.0836 },
+  { family: 'Blue Roan', shade: 'light', percent: 0.0912 },
+  { family: 'Blue Roan', shade: 'standard', percent: 0.0912 },
+  { family: 'Blue Roan', shade: 'dark', percent: 0.0456 },
 ];
 
 const sealNames = [
@@ -182,25 +189,25 @@ const absentSealModifierNames = [
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Equoria-899ag: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 21.7713 },
-  { names: ['Golden Bay'], percent: 16.3284 },
-  { names: ['Mahogany Bay'], percent: 16.3284 },
+  { names: ['Standard Bay'], percent: 23.2305 },
+  { names: ['Golden Bay'], percent: 17.4229 },
+  { names: ['Mahogany Bay'], percent: 17.4229 },
   { names: ['Red Chestnut'], percent: 7.296 },
   { names: ['Light Chestnut'], percent: 5.472 },
   { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.472 },
-  { names: ['Nonfading Black'], percent: 5.016 },
-  { names: ['Fading Black'], percent: 5.016 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.2143 })),
-  { names: ['Bay Roan'], percent: 2.2678 },
+  { names: ['Nonfading Black'], percent: 2.736 },
+  { names: ['Fading Black'], percent: 2.736 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.3445 })),
+  { names: ['Bay Roan'], percent: 2.4198 },
   { names: ['Red Roan'], percent: 0.76 },
-  { names: ['Blue Roan'], percent: 0.418 },
-  { names: ['Seal Brown Roan'], percent: 0.3542 },
-  { names: ['Dapple Grey'], percent: 0.6831 },
-  { names: ['Steel Grey'], percent: 0.548 },
-  { names: ['Rose Grey'], percent: 1.2686 },
-  { names: ['White Grey'], percent: 1.8095 },
-  { names: ['Fleabitten Grey'], percent: 0.3023 },
-  { names: ['Light Dapple Grey'], percent: 0.3886 },
+  { names: ['Blue Roan'], percent: 0.228 },
+  { names: ['Seal Brown Roan'], percent: 0.3922 },
+  { names: ['Dapple Grey'], percent: 0.5744 },
+  { names: ['Steel Grey'], percent: 0.5393 },
+  { names: ['Rose Grey'], percent: 1.2499 },
+  { names: ['White Grey'], percent: 1.9088 },
+  { names: ['Fleabitten Grey'], percent: 0.306 },
+  { names: ['Light Dapple Grey'], percent: 0.4215 },
 ];
 const familyShareTargets = [
   {
@@ -208,14 +215,14 @@ const familyShareTargets = [
     names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
     percent: 18.24,
   },
-  { label: 'Bay (plain, no roan)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 54.4282 },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 8.4998 },
-  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 10.032 },
+  { label: 'Bay (plain, no roan)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 58.0762 },
+  { label: 'Seal Brown (plain)', names: sealNames, percent: 9.4118 },
+  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 5.472 },
   { label: 'Grey (all names)', names: greyNames, percent: 5 },
   { label: 'Roan (all four roans)', names: ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan'], percent: 3.8 },
 ];
 
-describe('Posavac coat colors (Equoria-899ag)', () => {
+describe('Posavac coat colors (Equoria-899ag, second Black to Bay step)', () => {
   let profile;
   let breedName;
   let offList = 0;
@@ -292,20 +299,20 @@ describe('Posavac coat colors (Equoria-899ag)', () => {
     expect(offList).toBe(0);
   });
 
-  it('takes one 5-point step in Grey and in Black (Agouti) and leaves Chestnut and Roan where they were', () => {
+  it('takes the second 5-point step Black to Bay on Agouti and leaves Chestnut, Grey and Roan where they were', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.1375,
-      'A/a': 0.41,
+      'a/a': 0.075,
+      'A/a': 0.46,
       'A/A': 0.224,
       'A/At': 0.112,
       'At/At': 0.014,
-      'At/a': 0.1025,
+      'At/a': 0.115,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.96, 'Rn/rn': 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 538, status: 'derived' });
     for (const locus of ['E_Extension', 'A_Agouti', 'G_Gray', 'Rn_Roan']) {
       const sum = Object.values(profile.alleleWeights[locus]).reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 10);
@@ -331,10 +338,10 @@ describe('Posavac coat colors (Equoria-899ag)', () => {
     });
   });
 
-  it('rolls Chestnut about 20% (unchanged), true Black about 11% (was 16%) and the Bay family about 69% (was 64%)', () => {
+  it('rolls Chestnut about 20% (unchanged), true Black about 6% (was 11%) and the Bay family about 74% (was 69%)', () => {
     expect(Math.abs(chestnut / shadeRolls - 0.2)).toBeLessThan(tolerance);
-    expect(Math.abs(black / shadeRolls - 0.11)).toBeLessThan(tolerance);
-    expect(Math.abs(bayFamily / shadeRolls - 0.69)).toBeLessThan(tolerance);
+    expect(Math.abs(black / shadeRolls - 0.06)).toBeLessThan(tolerance);
+    expect(Math.abs(bayFamily / shadeRolls - 0.74)).toBeLessThan(tolerance);
   });
 
   it('rolls Grey carriers about 5% (was 10%) and Roan carriers about 4% (unchanged)', () => {
@@ -401,7 +408,7 @@ describe('Posavac coat colors (Equoria-899ag)', () => {
         names.join('/'),
         deviationsInTolerance(percent, shadeRolls, shadeCap),
       ]),
-      ...[20, 11, 69, 5, 4].map(percent => [
+      ...[20, 6, 74, 5, 4].map(percent => [
         `genotype share ${percent}`,
         (tolerance * 100) / sampleDeviation(percent, shadeRolls),
       ]),
@@ -424,8 +431,8 @@ describe('Posavac coat colors (Equoria-899ag)', () => {
     expect(profile.allowedAlleles.A_Agouti).toEqual(expect.arrayContaining(['At/At', 'At/a']));
     expect(shadeCounts.get('Seal Brown Roan')).toBeGreaterThan(0);
     expect(shadeCounts.get('Bay Roan')).toBeGreaterThan(shadeCounts.get('Seal Brown Roan'));
-    near(['Seal Brown Roan'], 0.3542, shadeCap);
-    near(['Bay Roan'], 2.2678, shadeCap);
+    near(['Seal Brown Roan'], 0.3922, shadeCap);
+    near(['Bay Roan'], 2.4198, shadeCap);
     // The Roan family is the four named roans; none of them is counted twice or under another name.
     near(['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan'], 3.8, familyCap);
   });
@@ -442,13 +449,13 @@ describe('Posavac coat colors (Equoria-899ag)', () => {
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.15, pangare: 0.08, rabicano: 0.04 });
   });
 
-  it('documents what the one step leaves short of the Simcic et al. 2020 cohorts (constants only, Q-DESK-682 B)', () => {
-    const researchVisibleBay = 84;
+  it('documents what the two steps leave short of the counted Croatian sample (constants only, Q-DESK-682)', () => {
+    const researchVisibleBay = 95;
     const researchChestnutSlovenian = 11;
-    const researchChestnutCroatian = 2;
-    const fittedBayAndSealPlain = 54.4282 + 8.4998;
+    const researchChestnutCroatian = 0;
+    const fittedBayAndSealPlain = 58.0762 + 9.4118;
     const fittedChestnutPlain = 18.24;
-    expect(fittedBayAndSealPlain).toBeCloseTo(62.928, 2);
+    expect(fittedBayAndSealPlain).toBeCloseTo(67.488, 2);
     expect(researchVisibleBay - fittedBayAndSealPlain).toBeGreaterThan(20);
     expect(fittedChestnutPlain).toBeGreaterThan(researchChestnutSlovenian);
     expect(fittedChestnutPlain).toBeGreaterThan(researchChestnutCroatian);
