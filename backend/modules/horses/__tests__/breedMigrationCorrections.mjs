@@ -89,6 +89,7 @@ export const correctingMigrations = {
   '20261218080000_sandalwood_pony_drop_dominant_white': ['Sandalwood Pony'],
   '20261218090000_petiso_argentino_hold_overo': ['Petiso Argentino'],
   '20261218170000_timor_pony_drop_tobiano_stand_in': ['Timor Pony'],
+  '20261222440000_yushu_no_tobiano': ['Yushu Horse'],
   '20261218100000_lundy_pony_drop_dun_allele': ['Lundy Pony'],
   '20261221235000_breed_default_disciplines': [
     'Abaco Barb',

@@ -1,3 +1,4 @@
+-- Equoria-0l4mw: no Tobiano (Q-DESK-684): the Gejihua small spots are untyped (XJAU breed page, Yushu horse), so tobiano was only a stand-in pattern; Grey, Dun (D/nd2) and Cream are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Yushu Horse', 'Racing', $json${
   "allowedAlleles": {
@@ -10,7 +11,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "G_Gray": ["g/g", "G/g", "G/G"],
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
-    "TO_Tobiano": ["to/to", "TO/to"],
+    "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
@@ -32,7 +33,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "G_Gray": {"g/g": 0.8125, "G/g": 0.1775, "G/G": 0.01},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
-    "TO_Tobiano": {"to/to": 0.96, "TO/to": 0.04},
+    "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
