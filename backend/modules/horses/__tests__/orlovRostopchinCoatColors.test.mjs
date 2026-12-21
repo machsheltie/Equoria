@@ -26,6 +26,28 @@
  * named on a stream of their own. Every shade tolerance is at most 0.15 and smaller than the shift a
  * 0.05 change in that shade's own weight would cause (the last test proves it).
  *
+ * Equoria-9qwmm (Q-DESK-682 B, one 5-point step). OLD CONTRACT: E_Extension allowed only E/E (weight 1.0),
+ * so every founder was E/E and no chestnut could be foaled. NEW RULING: hidden Chestnut carriers, E/E 0.95 and
+ * E/e 0.05, from Nikolaeva et al., Genetika 59(9) 2023, Table 5 (Russian Riding Horse EE 61.5 percent, Ee
+ * 38.5 percent, ee none; a small sample, so only the minimum step). No e/e founder, so no starter horse is a
+ * visible Chestnut and no visible coat moves; two carriers can foal a Chestnut (about one foal in four). The
+ * seed has no cream, no chestnut-base shades and no Seal Buckskin or Seal Perlino coats, so the seal brown
+ * coats the profile can produce are the seven shades plus Seal Brown Roan and Seal Dun, each named below.
+ * Proof it fails on the old seed: the carrier-share, carrier-foaling and allowed-alleles checks all failed
+ * against the E/E-only seed (3 failed, 9 passed) before the seed changed.
+ *
+ * Measured coverage (1,000,000 founders, stream seeds below; every number measured by script):
+ *   family / check          founder share  stream         rolls    tolerance  sd of the share  sd multiple
+ *   Black base (a/a)        75.03          genotype       1000000  0.15       0.043            3.5
+ *   Seal Brown base (At/a)  5.00           genotype       1000000  0.15       0.022            6.9
+ *   Bay base (A/a)          19.97          genotype       1000000  0.15       0.040            3.7
+ *   E/e carriers            5.01           genotype       1000000  0.15       0.022            6.9
+ *   Seal brown shades, within the family (about 50,000 horses, scale 5): tolerance 0.05, 6.4 sd or more.
+ *   Rare families: none (Seal Brown is 5.00, no cream, no silver, no pattern); Seal Brown Roan and Seal Dun
+ *   are the 0.07 leaks checked by name below. Worst deviation over five other seeds (111, 222, 333, 444, 555):
+ *   family shares 0.076 (Seal Brown 5.076), carriers 0.035 (4.966), worst shade 0.045 (main seed 0.052),
+ *   against shade tolerances of 0.05 (seal brown) and 0.1 (bay, black).
+ *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -34,6 +56,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -140,6 +163,7 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
   let familyMismatches = 0;
   let offList = 0;
   const familyHorses = { Black: 0, 'Seal Brown': 0, Bay: 0 };
+  const extensionCounts = new Map();
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Orlov-Rostopchin.txt'));
@@ -175,6 +199,7 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
         flags.add('isGrey');
       }
       familyHorses[family]++;
+      extensionCounts.set(genotype.E_Extension, (extensionCounts.get(genotype.E_Extension) ?? 0) + 1);
       if (!familyNames[family].includes(phenotype.colorName)) {
         familyMismatches++;
       }
@@ -234,7 +259,35 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     }
   });
 
-  it('never rolls Wild Bay, and never a chestnut, gray, cream or pinto coat', () => {
+  it('rolls 5 percent of founders as hidden Chestnut carriers (E/e), 95 percent E/E and no e/e (Equoria-9qwmm)', () => {
+    const share = genotype => ((extensionCounts.get(genotype) ?? 0) / rolls) * 100;
+    expect(Math.abs(share('E/e') - 5)).toBeLessThan(0.15);
+    expect(Math.abs(share('E/E') - 95)).toBeLessThan(0.15);
+    expect([...extensionCounts.keys()].sort()).toEqual(['E/E', 'E/e']);
+  });
+
+  it('lets two carriers foal a Chestnut (about one foal in four), while the founders stay visibly unchanged', () => {
+    const rng = seededRng(20261221271);
+    const phenotypeRng = seededRng(20261221272);
+    const foals = 8000;
+    let chestnuts = 0;
+    let chestnutNamed = 0;
+    for (let i = 0; i < foals; i++) {
+      const sire = { ...generateGenotype(profile, rng), E_Extension: 'E/e' };
+      const dam = { ...generateGenotype(profile, rng), E_Extension: 'E/e' };
+      const foal = inheritColorGenotype(sire, dam, profile, rng);
+      if (foal.E_Extension === 'e/e') {
+        chestnuts++;
+        if (/Chestnut|Red Dun|Red Roan/.test(calculateBreedPhenotype(foal, profile, phenotypeRng).colorName)) {
+          chestnutNamed++;
+        }
+      }
+    }
+    expect(Math.abs((chestnuts / foals) * 100 - 25)).toBeLessThan(2);
+    expect(chestnutNamed).toBe(chestnuts);
+  });
+
+  it('never rolls Wild Bay, and never a chestnut, gray, cream or pinto founder', () => {
     expect(counts.has('Wild Bay')).toBe(false);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect([...counts.keys()].filter(name => /Chestnut|Grey|Palomino|Buckskin|Cream|Silver/.test(name))).toEqual([]);
@@ -255,13 +308,14 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
   });
 
   it('keeps the seed file to a black, seal brown and bay base with roan and dun only', () => {
-    const open = ['A_Agouti', 'D_Dun', 'Rn_Roan'];
+    const open = ['E_Extension', 'A_Agouti', 'D_Dun', 'Rn_Roan'];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E', 'E/e']);
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 0.95, 'E/e': 0.05 });
     expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'At/a']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['Rn/rn', 'rn/rn']);

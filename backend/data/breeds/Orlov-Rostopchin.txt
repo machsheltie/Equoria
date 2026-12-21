@@ -5,8 +5,12 @@
 -- players. "Silver dun" is read visually first, as the bead says: the registry term alone does not
 -- identify PMEL silver, so it is the dun gene (D/nd2), which makes Grulla on a black base; no silver
 -- allele is allowed.
+-- Equoria-9qwmm (Q-DESK-682 B, one 5-point step): 5 percent of founders are hidden Chestnut carriers (E/e), 95 percent
+-- E/E, from Nikolaeva et al., Genetika 59(9) 2023, Table 5 (Russian Riding Horse: EE 61.5 percent, Ee 38.5 percent, ee
+-- none; a small sample, so only the minimum step). Carriers look like their E/E twins; no e/e founder exists, so no
+-- starter horse is a visible Chestnut, but two carriers can foal one (about one foal in four).
 -- Solved in order. Black base family 75 = plain black 73 + Blue Roan 1 + Grulla 1: A/a and At/a hold
--- the other 25 (E/E only, so no chestnut can be foaled). Roan (Rn/rn 0.0135) and dun (D/nd2 0.0135)
+-- the other 25 (E/E 0.95 and E/e 0.05, see below). Roan (Rn/rn 0.0135) and dun (D/nd2 0.0135)
 -- roll independently of the base, so Blue Roan = 75 x 0.0135 x 0.9865 = 1.0 and Grulla the same.
 -- COST 1 (owner question queued): the owner ruling of 2026-12-11 (Q-DESK-672, Equoria-2raf5) fixes a
 -- bay breed's At copies at 20 percent of its A copies (A/a 0.8q, At/a 0.2q) and every Seal Brown shade
@@ -30,7 +34,7 @@
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Orlov-Rostopchin', 'Dressage', $json${
   "allowedAlleles": {
-    "E_Extension": ["E/E"],
+    "E_Extension": ["E/E", "E/e"],
     "A_Agouti": ["a/a", "A/a", "At/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
@@ -52,7 +56,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"E/E": 1.0},
+    "E_Extension": {"E/E": 0.95, "E/e": 0.05},
     "A_Agouti": {"a/a": 0.75, "A/a": 0.2, "At/a": 0.05},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"D/nd2": 0.0135, "nd2/nd2": 0.9865},
