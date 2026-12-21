@@ -39,16 +39,18 @@
  *                                                                                Dapple 0.0217, Steel 0.0131,
  *                                                                                Light Dapple 0.0125,
  *                                                                                Fleabitten 0.0096; family 0.0480
- *                                       forced G/g stream (1.0M, 20269202),      White 0.2041, Rose 0.1790,     4.20
- *                                       within the family                        Dapple 0.1681 (cap 0.3),
- *                                                                                Steel 0.1094, Light Dapple
- *                                                                                0.1044, Fleabitten 0.0815
+ *                                       forced G/g stream (1.9M, 20269202),      White 0.1481, Rose 0.1299,     4.20
+ *                                       within the family, every name            Dapple 0.1220, Steel 0.0794,
+ *                                       held to the 0.15 shade limit             Light Dapple 0.0758,
+ *                                                                                Fleabitten 0.0591
  *   genotypes (whole breed, 1.5M): e/e 20%, E/e 42%, E/E 38% 0.1372, 0.1693, 0.1665; G/g 2% 0.0480 (all 4.20); rn/rn 100% exact
  *   Roan founders       0%             Rn/rn count 0 of 1.5M, no name or flag with Roan, 40 never-rolls names (exact)
- * Worst deviation of any share check: the committed seeds peak at 2.38 sampling deviations (Grey within-family Dapple Grey; whole breed 2.10 Standard
- * Seal Brown). Over five other seed offsets (11, 22, 33, 44, 55 added to each seed) the worst whole-breed check is 3.24 sampling deviations (Dark Seal
- * Brown, offset 55, against a limit of 4.2), the worst within-Grey check 2.44 (Light Dapple Grey, offset 55), and the worst genotype share 2.22 (e/e,
- * offset 22). Runtime about 150 s the whole file.
+ * Worst deviation of any share check: the committed seeds peak at 2.10 sampling deviations (whole breed Standard Seal Brown; the Grey within-family
+ * worst is Dapple Grey at 1.72). Over five other seed offsets (11, 22, 33, 44, 55 added to each seed) the worst whole-breed check is 3.24 sampling
+ * deviations (Dark Seal Brown, offset 55, against a limit of 4.2), the worst within-Grey check 1.51 (Steel Grey, offset 44; White 1.19, Rose 1.47,
+ * Dapple 0.97 at most), and the worst genotype share 2.22 (e/e, offset 22). The forced Grey stream was 1.0M rolls with a 0.3 point cap on White,
+ * Rose and Dapple (fix round 1: 0.15 points was only 3.1 to 3.75 sampling deviations there); it is now 1.9M rolls, and every name takes 4.2 sd (White 0.1481, below
+ * the 0.15 limit, which is itself 4.26 sd there). Runtime about 210 s the whole file (measured 209 s).
  *
  * Seal Brown is 7.84% of founders, above the 5% line, so its seven shades are checked on the whole-breed stream. Grey (2%) has no shadeBias entry:
  * its six names are checked on a forced G/g stream within the family AND on the whole-breed stream, and the Grey family share on the whole stream.
@@ -60,13 +62,14 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Pentro horse.txt');
 const wholeRolls = 1500000;
-const greyRolls = 1000000;
+const greyRolls = 1900000;
 const wholeSeed = 20269201;
 const greySeed = 20269202;
 const shadeCap = 0.15;
@@ -174,12 +177,12 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: blackNames, percent: 23.52 },
   { label: 'Grey (any name)', names: greyNames, percent: 2 },
 ];
-// Percent of the Grey family on the forced G/g stream (the whole-breed Grey names above divided by 2); a name above about 7% of the family
-// takes the 0.3 point cap, as a single-name colour above 7% does elsewhere, because 4 sampling deviations exceed 0.15 points there.
+// Percent of the Grey family on the forced G/g stream (the whole-breed Grey names above divided by 2). Every name is held to the 0.15 point
+// shade limit: the stream is 1.9M rolls so even White Grey (38.238%, sd 0.0352 points) has 0.15 points at 4.26 sampling deviations.
 const greyWithin = [
-  { names: ['White Grey'], percent: 38.238, cap: familyCap },
-  { names: ['Rose Grey'], percent: 23.871, cap: familyCap },
-  { names: ['Dapple Grey'], percent: 20.034, cap: familyCap },
+  { names: ['White Grey'], percent: 38.238 },
+  { names: ['Rose Grey'], percent: 23.871 },
+  { names: ['Dapple Grey'], percent: 20.034 },
   { names: ['Steel Grey'], percent: 7.32 },
   { names: ['Light Dapple Grey'], percent: 6.622 },
   { names: ['Fleabitten Grey'], percent: 3.915 },
@@ -376,6 +379,17 @@ describe('Pentro horse coat colors (Equoria-vy3w6)', () => {
     for (const { names, percent, cap = shadeCap } of greyWithin) {
       near(greyCounts, greyRolls, names, percent, cap);
     }
+  });
+
+  it('a foal of two Pentro Rn/rn carriers is born rn/rn through the real foaling colour path (Roan cannot be passed on)', () => {
+    const rng = seededRng(20269203);
+    const carrier = { ...generateGenotype(profile, rng), Rn_Roan: 'Rn/rn' };
+    const counts = {};
+    for (let i = 0; i < 2000; i++) {
+      const foal = inheritColorGenotype(carrier, { ...carrier }, profile, rng);
+      counts[foal.Rn_Roan] = (counts[foal.Rn_Roan] ?? 0) + 1;
+    }
+    expect(counts).toEqual({ 'rn/rn': 2000 });
   });
 
   it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade) or 0.3 (family) point cap', () => {
