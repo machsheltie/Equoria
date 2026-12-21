@@ -104,8 +104,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.72,
-      "G/g": 0.28
+      "g/g": 0.67,
+      "G/g": 0.33
     },
     "Rn_Roan": {
       "rn/rn": 0.9,
@@ -166,7 +166,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.18,
     "flaxen": 0.08,
     "pangare": 0.1,
-    "rabicano": 0.08
+    "rabicano": 0.03
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
