@@ -40,7 +40,7 @@
  *   Dun (all four)      70.0000%       whole-breed family (600k)                         0.2485                 4.20         2.10
  *   Bay                 14.2901%       whole-breed family (600k)                         0.1898                 4.20         3.05
  *                                      whole-breed, Standard 7.0022 (600k)               0.1384                 4.20         2.32
- *                                      whole-breed, Golden, Copper 1.2861, Blood 1.7148, Mahogany 2.2864, Honey 0.7145   0.07-0.11   4.20   1.94 (Mahogany), 1.71 (Copper)
+ *                                      whole-breed, Golden, Copper 1.2861, Blood 1.7148, Mahogany 2.2864, Honey 0.7145   0.046-0.081 4.20   1.94 (Mahogany), 1.71 (Copper)
  *   Black                9.0828%       whole-breed family (600k)                         0.1558                 4.20         0.92
  *                                      whole-breed, Nonfading 6.9938 (600k)              0.1383                 4.20         0.95
  *                                      whole-breed, Fading 2.0890 (600k)                 0.0720                 4.20         0.60
@@ -420,8 +420,6 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd, Equoria-uxim5)', () => {
       expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
     }
     expect([...shadeCounts.keys()].filter(name => name.endsWith('Grey'))).toEqual([]);
-    // Visible Dun 70.0013 -> 70.0000: Grey's mask is gone and the dun locus gave back exactly what it masked.
-    expect(Math.abs(70.0013 - 70.0)).toBeLessThan(0.01);
   });
 
   it('rolls only the named coats, with no pattern or overlay flags', () => {
@@ -520,6 +518,11 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd, Equoria-uxim5)', () => {
     }
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
+    for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
+      if (!['E_Extension', 'A_Agouti', 'D_Dun'].includes(locus)) {
+        expect([locus, pairs.length]).toEqual([locus, 1]);
+      }
+    }
     expect(profile.markingBias.face).toEqual({ none: 0.55, star: 0.2, strip: 0.12, blaze: 0.05, snip: 0.08 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.25);
   });
