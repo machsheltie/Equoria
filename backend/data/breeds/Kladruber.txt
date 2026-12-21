@@ -1,3 +1,9 @@
+-- Equoria-ifax2. Kladruber = the purebred national studbook (Q-DESK-680 A, Q-DESK-760). Evidence: Narodni hrebcin Kladruby, 2022 yearbook
+-- (CHOV_2022): 608 registered breeding adults (278 + 273 mares, 28 + 29 stallions of the two colours), every one grey or black, 0 bay counted;
+-- studbook about 1800 horses, 52% black and the rest grey (end 2017, CJAS 2019, 64(1), 41-48). Q-DESK-682 B, one 5-point step toward Black:
+-- A_Agouti a/a 0.70 -> 0.75; the other five weights scaled by 0.25/0.30 so A/a : At/a stays 0.8 : 0.2 and A/A : A/At : At/At stays 0.64 : 0.32 : 0.04
+-- (Q-DESK-672). Under 50% Grey the visible move is about 2.5 points of the whole breed: Bay family 14.70 -> 12.25, Black 34.30 -> 36.75
+-- (Bay 12.544 -> 10.453, Seal Brown 2.156 -> 1.797). Grey 50%, Extension, shadeBias (fading Black), hidden alleles and markings do not move.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Kladruber', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -24,7 +30,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.02, "E/e": 0.30, "E/E": 0.68},
-    "A_Agouti": {"a/a": 0.70, "A/a": 0.16, "A/A": 0.064, "A/At": 0.032, "At/At": 0.004, "At/a": 0.04},
+    "A_Agouti": {"a/a": 0.75, "A/a": 0.133334, "A/A": 0.053333, "A/At": 0.026667, "At/At": 0.003333, "At/a": 0.033333},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
