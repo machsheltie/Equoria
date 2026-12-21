@@ -3,6 +3,8 @@
  * 20261222420000_nivernais_black_step turns the prior row (E_Extension e/e 0.02, E/E 0.78; Agouti a/a 0.96, A/a 0.024, A/A 0.0064,
  * A/At 0.0032, At/At 0.0004, At/a 0.006) into that seed without touching other rows or other profile keys. One 5-point step toward Black
  * (Q-DESK-682 B): e/e 0.02 -> 0, E/E 0.78 -> 0.80, E/e 0.20 stays, a/a 0.96 -> 0.99, the other agouti weights scaled by 0.25.
+ * Round r62 (Codex): the stepped weights give a bay/black tendency mean of 559.85, so 20261222460000_nivernais_tendency moves the stored
+ * derived mean 559 -> 560 (appearanceTendencyMeans.bayBlackDistribution.value only); the replay runs both migrations in order.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -17,26 +19,23 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Nivernais';
-const migrationPath = join(
-  here,
-  '..',
-  '..',
-  '..',
-  '..',
-  'packages',
-  'database',
-  'prisma',
-  'migrations',
-  '20261222420000_nivernais_black_step',
-  'migration.sql',
+const migrationDir = join(here, '..', '..', '..', '..', 'packages', 'database', 'prisma', 'migrations');
+const migrationPaths = [
+  join(migrationDir, '20261222420000_nivernais_black_step', 'migration.sql'),
+  join(migrationDir, '20261222460000_nivernais_tendency', 'migration.sql'),
+];
+// Before the production migrations exist, SELECT 1 keeps the RED run an assertion failure rather than a file-load error.
+// Each file wraps itself in BEGIN/COMMIT; the test already runs inside a transaction and a prepared statement takes one command,
+// so the two files run one after the other, in migration order.
+const migrationSqls = migrationPaths.map(path =>
+  existsSync(path)
+    ? readFileSync(path, 'utf8')
+        .replace(/^BEGIN;$/m, '')
+        .replace(/^COMMIT;$/m, '')
+    : 'SELECT 1;',
 );
-// Before the production migration exists, SELECT 1 keeps the RED run an assertion failure rather than a file-load error.
-// The file wraps itself in BEGIN/COMMIT; the test already runs inside a transaction and a prepared statement takes one command.
-const migrationSql = existsSync(migrationPath)
-  ? readFileSync(migrationPath, 'utf8')
-      .replace(/^BEGIN;$/m, '')
-      .replace(/^COMMIT;$/m, '')
-  : 'SELECT 1;';
+const runMigrations = tx =>
+  migrationSqls.reduce((chain, sql) => chain.then(() => tx.$executeRawUnsafe(sql)), Promise.resolve());
 const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Nivernais.txt'), 'utf8'),
   'Nivernais.txt',
@@ -54,6 +53,7 @@ const newWeights = {
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldWeights)));
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 559, status: 'derived' };
   return previous;
 };
 
@@ -75,8 +75,8 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
     await prisma.$disconnect();
   });
 
-  it('the committed migration is present', () => {
-    expect(migrationSql).not.toBe('SELECT 1;');
+  it('the committed migrations are present', () => {
+    expect(migrationSqls).not.toContain('SELECT 1;');
   });
 
   it('the database row is exactly the seed profile and default discipline', () => {
@@ -101,7 +101,7 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (${breedName}, ${JSON.stringify(priorProfile())}::jsonb), ('Nivernais Cross', ${JSON.stringify({ alleleWeights: oldWeights })}::jsonb), ('otherBreed', '{}'::jsonb)`;
       for (let pass = 0; pass < 2; pass++) {
-        await tx.$executeRawUnsafe(migrationSql);
+        await runMigrations(tx);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
           { name: breedName, breedGeneticProfile: profile },
@@ -118,7 +118,16 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb),
         (${breedName}, '{}'::jsonb), (${breedName}, '{"alleleWeights":[]}'::jsonb)`;
-      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+      for (const sql of migrationSqls) {
+        expect(await tx.$executeRawUnsafe(sql)).toBe(0);
+      }
+    });
+  });
+
+  it('stores the derived bay/black tendency mean the stepped Agouti weights give: 560 (old contract 559)', () => {
+    expect(row.breedGeneticProfile.appearanceTendencyMeans.bayBlackDistribution).toEqual({
+      value: 560,
+      status: 'derived',
     });
   });
 

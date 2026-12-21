@@ -56,6 +56,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nivernais.txt');
@@ -378,6 +379,26 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
 
   it.each(neverRollNames)('never rolls %s (no founder carries the gene or the name is out)', name => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
+  });
+
+  // Codex round r62: the stepped Agouti weights give a bay/black tendency mean of 559.85 (rounds to 560); the seed kept the old 559.
+  it('keeps the derived bay/black tendency mean at 560, the value the stepped Agouti weights give (old contract 559)', () => {
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 560, status: 'derived' });
+    expect(ruleComputedMeans(profile).bayBlackDistribution).toBe(560);
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution.value).toBe(
+      ruleComputedMeans(profile).bayBlackDistribution,
+    );
+  });
+
+  it('leaves the sooty, pangare and flaxen tendency means as the seed states them (they follow modifier prevalence, which did not move)', () => {
+    const { sooty, pangare, flaxen } = profile.appearanceTendencyMeans;
+    expect([sooty, pangare, flaxen]).toEqual([
+      { value: 396, status: 'derived' },
+      { value: 325, status: 'derived' },
+      { value: 295, status: 'derived' },
+    ]);
+    const rule = ruleComputedMeans(profile);
+    expect([rule.sooty, rule.pangare, rule.flaxen]).toEqual([396, 325, 295]);
   });
 
   it('leaves Cream, Dun, Grey, Roan, markings and modifiers unchanged', () => {
