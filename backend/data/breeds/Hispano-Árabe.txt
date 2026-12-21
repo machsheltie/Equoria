@@ -1,3 +1,11 @@
+-- Equoria-tx3gr (Q-DESK-682 B). Hispano-Arabe E_Extension: one 5-point step toward Chestnut. Evidence: the UEGHa Catalogo de
+-- Reproductores Hispano-Arabes 2025 lists n=188 registered breeding stallions with their capa: Tordo (grey) 71 (37.8%), Alazan
+-- (chestnut) 68 (36.2%), Castano (bay) 46 (24.5%), Perla 1, Negro 1, Isabela 1 (0.5% each). The game showed about 20.8% visible
+-- chestnut after Grey, so e/e moves 0.32 -> 0.37, taken from E/E 0.26 -> 0.21 (visible chestnut after Grey about 24%); never to
+-- the catalogue share. E/e 0.42, Grey (35% against 37.8%, within 5 points), Agouti, every other locus, markings, modifiers and shades
+-- do not move. Caveat: stallions only, an elite catalogue. Perla and Isabela are one stallion each with no typed gene (Q-DESK-684):
+-- no Cream, Pearl or other look-alike is added. Bay and Black are still over-represented (about 44% after Grey against 24.5%);
+-- a later round may lower them (one step per round, Q-682). Existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Hispano-Árabe', 'Endurance', $json${
   "allowedAlleles": {
@@ -23,7 +31,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.32, "E/e": 0.42, "E/E": 0.26},
+    "E_Extension": {"e/e": 0.37, "E/e": 0.42, "E/E": 0.21},
     "A_Agouti": {"a/a": 0.28, "A/a": 0.36, "A/A": 0.1728, "A/At": 0.0864, "At/At": 0.0108, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
