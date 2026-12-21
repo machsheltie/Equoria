@@ -1,0 +1,393 @@
+#!/usr/bin/env node
+/**
+ * Decides whether GitHub has proved a commit's changed tests (Equoria-0frao).
+ *
+ *   node scripts/preflight/remote-verify.mjs [--sha <40-hex>] [--wait-minutes <n>]
+ *                                            [--newer-than <run number>]
+ *
+ * --newer-than ignores runs up to that number, so a landing that has just asked
+ * for a new run does not judge the old one before the new one is listed.
+ *
+ * Run it from the worktree whose HEAD is the commit. .husky/pre-push reaches
+ * the same decision through acceptRemoteResult() when EQUORIA_CHANGED_TESTS=remote.
+ *
+ * It passes only when the newest changed-tests.yml run for exactly this commit
+ * is a completed, successful push run in this repository, its test step really
+ * ran, and its evidence shows every test this commit needs (selected again
+ * here, against the master tip GitHub reports now) passed. Everything else
+ * blocks, including any error while asking. A green run alone is not proof:
+ * see "Changed tests on GitHub before landing" in docs/devops-cicd.md.
+ *
+ * NOT covered: evidence is written by the run itself, so a commit written to
+ * deceive could forge it, exactly as it could fool the local run. Only accounts
+ * with write access can start a run.
+ *
+ * Exit: 0 proved · 1 blocked · 2 bad invocation.
+ */
+
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parsePushRefs } from './candidate-state.mjs';
+import { withoutGitEnv } from './changed-checks.mjs';
+import {
+  artifactName,
+  branchPrefix,
+  evidenceFileName,
+  evidenceSchema,
+  jobName,
+  remoteRepo,
+  repoRoot,
+  requiredSteps,
+  selectForCommit,
+  workflowPath,
+} from './remote-selection.mjs';
+
+const shaRe = /^[0-9a-f]{40}$/;
+const masterRef = 'refs/heads/master';
+const pollMs = 30 * 1000;
+const ghTimeoutMs = 60 * 1000;
+const maxEvidenceBytes = 5 * 1024 * 1024;
+// Reasons that time alone can clear.
+const waitable = new Set(['runMissing', 'runNotFinished', 'githubUnreachable']);
+
+/** The newest changed-tests run for exactly `sha`, or the reason there is none. */
+export function chooseRun(runsResponse, sha, newerThan = 0) {
+  const listed = runsResponse?.workflow_runs;
+  if (!Array.isArray(listed) || !Number.isInteger(runsResponse.total_count)) {
+    return { run: null, reason: ['runsUnreadable', 'GitHub returned no readable list of runs'] };
+  }
+  if (runsResponse.total_count > listed.length) {
+    return { run: null, reason: ['runsUnreadable', 'GitHub returned only part of the runs'] };
+  }
+  const runs = listed.filter(
+    (r) =>
+      r.path === workflowPath &&
+      r.head_sha === sha &&
+      r.run_number > newerThan &&
+      r.event === 'push' &&
+      String(r.head_branch).startsWith(branchPrefix) &&
+      r.repository?.full_name === remoteRepo &&
+      r.head_repository?.full_name === remoteRepo
+  );
+  if (runs.length === 0) {
+    return {
+      run: null,
+      reason: ['runMissing', `no ${workflowPath} run exists for exactly ${sha.slice(0, 9)}`],
+    };
+  }
+  return { run: runs.reduce((a, b) => (b.run_number > a.run_number ? b : a)), reason: null };
+}
+
+function jobReasons(jobsResponse, sha) {
+  const jobs = Array.isArray(jobsResponse?.jobs) ? jobsResponse.jobs : [];
+  const job = jobs.find((j) => j.name === jobName);
+  if (!job || jobs.length !== 1 || jobsResponse.total_count !== 1) {
+    return [['jobNotProved', `the run does not have exactly one job named "${jobName}"`]];
+  }
+  if (job.status !== 'completed' || job.conclusion !== 'success' || job.head_sha !== sha) {
+    return [['jobNotProved', `job "${jobName}" is ${job.conclusion ?? job.status}`]];
+  }
+  return requiredSteps
+    .map((name) => [name, (job.steps ?? []).filter((s) => s.name === name)])
+    .filter(([, steps]) => steps.length !== 1 || steps[0].conclusion !== 'success')
+    .map(([name, steps]) => [
+      'stepNotProved',
+      `step "${name}" is ${steps.length === 1 ? steps[0].conclusion : 'missing or repeated'}`,
+    ]);
+}
+
+function evidenceReasons({ evidence, run, sha, base, selection }) {
+  if (!evidence || evidence.schema !== evidenceSchema || !Array.isArray(evidence.files)) {
+    return [['evidenceMissing', 'the run left no readable evidence of which tests it ran']];
+  }
+  const reasons = [];
+  if (evidence.sha !== sha) {
+    reasons.push(['evidenceWrongCommit', `the evidence is for commit ${evidence.sha}`]);
+  }
+  if (
+    evidence.repository !== remoteRepo ||
+    evidence.runId !== run.id ||
+    evidence.runAttempt !== run.run_attempt
+  ) {
+    reasons.push(['evidenceWrongRun', 'the evidence belongs to another run or attempt']);
+  }
+  if (evidence.base !== base) {
+    reasons.push([
+      'staleBase',
+      `tests ran against master ${String(evidence.base).slice(0, 9)}, but master is now ${base.slice(0, 9)}`,
+    ]);
+  }
+  const rows = new Map(evidence.files.map((row) => [row?.file, row]));
+  const missing = [...selection.backend, ...selection.frontend].filter((file) => {
+    const row = rows.get(file);
+    return !(row && Number.isInteger(row.passed) && row.passed > 0 && row.failed === 0);
+  });
+  if (missing.length > 0) {
+    reasons.push([
+      'testsNotProved',
+      `${missing.length} required test file(s) have no passing result: ${missing.slice(0, 5).join(', ')}`,
+    ]);
+  }
+  return reasons;
+}
+
+/**
+ * The whole decision, pure. Raw GitHub responses in, verdict out.
+ *
+ * @param {object} input
+ * @param {string} input.sha                commit to land
+ * @param {string|null} input.base          master tip GitHub reports now
+ * @param {string|null} [input.expectedBase] master tip git reported to the hook
+ * @param {object|null} input.selection     selectForCommit() result for sha and base
+ * @param {object|null} input.runs          GET actions/runs?head_sha=
+ * @param {object|null} input.jobs          GET actions/runs/<id>/jobs
+ * @param {object|null} input.evidence      parsed evidence.json of that run attempt
+ * @param {string[]} [input.errors]         anything that went wrong while asking
+ * @param {number} [input.newerThan]        ignore runs up to this run number
+ * @returns {{ ok: boolean, waitable: boolean, reasons: {code: string, message: string}[], run: object|null }}
+ */
+export function decideRemoteResult({
+  sha,
+  base,
+  expectedBase = null,
+  selection,
+  runs,
+  jobs,
+  evidence,
+  errors = [],
+  newerThan = 0,
+}) {
+  const reasons = errors.map((message) => ['githubUnreachable', message]);
+  let run = null;
+  if (!shaRe.test(String(sha))) {
+    reasons.push(['badCommit', `"${sha}" is not a full commit SHA`]);
+  } else if (!shaRe.test(String(base))) {
+    reasons.push(['masterUnknown', 'GitHub did not say where master is']);
+  } else {
+    if (expectedBase !== null && expectedBase !== base) {
+      reasons.push(['staleBase', 'master moved: fetch, rebase and test again']);
+    }
+    if (!selection) {
+      reasons.push(['selectionFailed', 'could not work out which tests this commit needs']);
+    } else {
+      for (const problem of selection.problems) {
+        reasons.push(['selectionFailed', problem]);
+      }
+      if (selection.definitionChanges.length > 0) {
+        reasons.push([
+          'checkDefinitionChanged',
+          `this commit changes the check itself (${selection.definitionChanges.join(', ')}); land it with local tests`,
+        ]);
+      }
+      if (
+        selection.problems.length === 0 &&
+        selection.backend.length + selection.frontend.length === 0
+      ) {
+        reasons.push(['noTestsSelected', 'no tests were selected, so a green run proves nothing']);
+      }
+    }
+    const chosen = chooseRun(runs, sha, newerThan);
+    run = chosen.run;
+    if (!run) {
+      // An unreachable GitHub is already reported; do not also call the run missing.
+      if (runs || errors.length === 0) {
+        reasons.push(chosen.reason);
+      }
+    } else if (run.status !== 'completed') {
+      reasons.push(['runNotFinished', `the run is ${run.status}`]);
+    } else if (run.conclusion !== 'success') {
+      reasons.push(['runNotSuccessful', `the run ended "${run.conclusion}"`]);
+    } else {
+      reasons.push(...jobReasons(jobs, sha));
+      reasons.push(
+        ...evidenceReasons({
+          evidence,
+          run,
+          sha,
+          base,
+          selection: selection ?? { backend: [], frontend: [] },
+        })
+      );
+    }
+  }
+  const blocking = reasons.map(([code, message]) => ({ code, message }));
+  return {
+    ok: blocking.length === 0,
+    // Waiting helps only when nothing but time is missing. A changed check
+    // definition never clears, but a trial of it still wants the run's result.
+    waitable:
+      blocking.some((r) => waitable.has(r.code)) &&
+      blocking.every((r) => waitable.has(r.code) || r.code === 'checkDefinitionChanged'),
+    reasons: blocking,
+    run,
+  };
+}
+
+function gh(args) {
+  const out = spawnSync('gh', args, {
+    encoding: 'utf8',
+    env: withoutGitEnv(),
+    timeout: ghTimeoutMs,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (out.error || out.status !== 0) {
+    const why = out.error?.message ?? String(out.stderr).trim().split('\n')[0];
+    throw new Error(`gh ${args[0]} failed: ${why || `exit ${out.status}`}`);
+  }
+  return out.stdout;
+}
+
+// The host and repository are fixed: GH_HOST, GH_REPO or a changed git remote
+// must not be able to point this at somebody else's green run.
+const ghApi = (route) =>
+  JSON.parse(gh(['api', '--hostname', 'github.com', `repos/${remoteRepo}/${route}`]));
+
+function downloadEvidence(run) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'equoriaRemoteEvidence-'));
+  try {
+    gh([
+      'run',
+      'download',
+      String(run.id),
+      '--repo',
+      `github.com/${remoteRepo}`,
+      '--name',
+      artifactName(run.run_attempt),
+      '--dir',
+      dir,
+    ]);
+    const file = path.join(dir, evidenceFileName);
+    if (statSync(file).size > maxEvidenceBytes) {
+      throw new Error('the evidence file is implausibly large');
+    }
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Asks GitHub once and decides. Any error becomes a blocking reason. */
+export async function verifyRemote({ sha, expectedBase = null, newerThan = 0 }) {
+  const asked = { base: null, selection: null, runs: null, jobs: null, evidence: null };
+  const errors = [];
+  try {
+    asked.base = ghApi('git/ref/heads/master')?.object?.sha ?? null;
+    if (shaRe.test(String(asked.base))) {
+      asked.selection = await selectForCommit({ sha, base: asked.base });
+    }
+    asked.runs = ghApi(`actions/runs?head_sha=${sha}&per_page=100`);
+    const { run } = chooseRun(asked.runs, sha, newerThan);
+    if (run?.status === 'completed' && run.conclusion === 'success') {
+      asked.jobs = ghApi(`actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
+      asked.evidence = downloadEvidence(run);
+    }
+  } catch (error) {
+    errors.push(error.message);
+  }
+  return decideRemoteResult({ sha, expectedBase, ...asked, errors, newerThan });
+}
+
+function report(verdict, sha, log) {
+  if (verdict.run) {
+    log(`run ${verdict.run.html_url ?? verdict.run.id} (attempt ${verdict.run.run_attempt})`);
+  }
+  for (const { code, message } of verdict.reasons) {
+    log(`BLOCKED (${code}): ${message}`);
+  }
+  if (verdict.ok) {
+    log(`ok: GitHub ran and passed every changed test for ${sha}`);
+  }
+  return verdict.ok;
+}
+
+/**
+ * The pre-push hook's question in remote mode. True when either
+ *   - the push only asks GitHub for a run (its target is remoteCheck/**, a
+ *     branch nothing deploys or lands from), or
+ *   - the push lands on master and GitHub has proved exactly this commit.
+ */
+export async function acceptRemoteResult({ refsText, log, verify = verifyRemote }) {
+  const refs = parsePushRefs(refsText);
+  if (refs.length !== 1) {
+    log(
+      `REFUSED: EQUORIA_CHANGED_TESTS=remote needs a push of exactly one branch (got ${refs.length})`
+    );
+    return false;
+  }
+  const [{ localSha, remoteRef, remoteSha }] = refs;
+  if (remoteRef.startsWith(`refs/heads/${branchPrefix}`)) {
+    log(`${remoteRef}: this push asks GitHub to run the changed tests; none run here`);
+    return true;
+  }
+  if (remoteRef !== masterRef) {
+    log(
+      `REFUSED: EQUORIA_CHANGED_TESTS=remote is only for ${branchPrefix}** and master, not ${remoteRef}`
+    );
+    return false;
+  }
+  return report(await verify({ sha: localSha, expectedBase: remoteSha }), localSha, log);
+}
+
+function parseArgs(argv) {
+  const options = { sha: null, waitMinutes: 0, newerThan: 0 };
+  for (let i = 0; i < argv.length; i += 2) {
+    const value = argv[i + 1];
+    if (argv[i] === '--sha' && shaRe.test(String(value))) {
+      options.sha = value;
+    } else if (argv[i] === '--wait-minutes' && /^\d{1,3}$/.test(String(value))) {
+      options.waitMinutes = Number(value);
+    } else if (argv[i] === '--newer-than' && /^\d{1,9}$/.test(String(value))) {
+      options.newerThan = Number(value);
+    } else {
+      return null;
+    }
+  }
+  return options;
+}
+
+async function main() {
+  const log = (msg) => console.error(`[remote-verify] ${msg}`);
+  const options = parseArgs(process.argv.slice(2));
+  if (!options) {
+    console.error(
+      'usage: remote-verify.mjs [--sha <full commit SHA>] [--wait-minutes <n>] [--newer-than <n>]'
+    );
+    return 2;
+  }
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
+  const headSha = String(head.stdout).trim();
+  const sha = options.sha ?? headSha;
+  if (head.status !== 0 || sha !== headSha) {
+    log(
+      `BLOCKED: run this from the worktree of ${sha}; this checkout is at ${headSha || 'unknown'}`
+    );
+    return 1;
+  }
+  const deadline = Date.now() + options.waitMinutes * 60 * 1000;
+  let lastSeen = '';
+  for (;;) {
+    const verdict = await verifyRemote({ sha, newerThan: options.newerThan });
+    if (verdict.ok || !verdict.waitable || Date.now() >= deadline) {
+      return report(verdict, sha, log) ? 0 : 1;
+    }
+    const seen = verdict.reasons.map((r) => r.message).join('; ');
+    if (seen !== lastSeen) {
+      log(`waiting: ${seen}`);
+      lastSeen = seen;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().then(
+    (code) => process.exit(code),
+    (error) => {
+      console.error(`[remote-verify] FATAL: ${error.stack || error.message}`);
+      process.exit(1);
+    }
+  );
+}

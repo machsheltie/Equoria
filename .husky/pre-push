@@ -20,7 +20,11 @@
 #   4. changed checks       scripts/preflight/changed-checks.mjs: eslint and
 #                           prettier on the changed files, then the related
 #                           backend Jest files (serial) and frontend Vitest
-#                           files (2 workers), each capped
+#                           files (2 workers), each capped. Opt-in:
+#                           EQUORIA_CHANGED_TESTS=remote accepts GitHub's
+#                           proven result for this exact commit instead of
+#                           the local tests (Equoria-0frao); the rest of
+#                           this hook is unchanged
 #   5. candidate state      again, so a result is never attached to a tree
 #                           that was edited while the checks ran
 #

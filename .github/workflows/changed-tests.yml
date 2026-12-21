@@ -1,0 +1,128 @@
+# Changed Tests (Equoria-0frao)
+#
+# Runs a bead branch's changed tests on a free GitHub runner BEFORE the branch
+# lands, so the owner's laptop does not have to. A landing asks for a run by
+# pushing the exact commit to `remoteCheck/<name>`; the pre-push hook then
+# accepts the result only through scripts/preflight/remote-verify.mjs.
+# docs/devops-cicd.md, "Changed tests on GitHub before landing".
+#
+# SECURITY (public repository):
+#   - `push` to remoteCheck/** is the only trigger. Pushing needs write access,
+#     so a fork cannot start it. Do not add a pull-request trigger.
+#   - No repository secrets, read-only token, token not kept after checkout.
+#   - The credentials below are throwaway test values for the Postgres service
+#     container inside this job, the same ones test.yml uses.
+#
+# scripts/preflight/remote-verify.mjs reads the file path, job name, step names
+# and artifact name; the constants are in scripts/preflight/remote-selection.mjs
+# and backend/__tests__/remoteChangedTests.test.mjs keeps the two in step.
+
+name: 'Changed Tests'
+
+on:
+  push:
+    branches: ['remoteCheck/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22.x'
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  NODE_ENV: 'test'
+  PORT: '3000'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+
+jobs:
+  changedTests:
+    name: 'Changed tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Commit history (without old file contents) to find where the branch
+          # leaves master.
+          fetch-depth: 0
+          filter: 'blob:none'
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+            packages/database/package-lock.json
+
+      # Before any install, so a branch that is behind master fails in seconds.
+      - name: Select changed tests
+        id: select
+        run: node scripts/preflight/remote-run.mjs select
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Install database dependencies
+        working-directory: ./packages/database
+        run: npm ci
+
+      # If this were ever skipped by mistake, the frontend tests could not run
+      # and the next steps would fail.
+      - name: Install frontend dependencies
+        if: ${{ steps.select.outputs.frontendCount != '0' }}
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Generate Prisma client + run migrations
+        working-directory: ./packages/database
+        run: |
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
+
+      - name: Seed canonical test data
+        working-directory: ./backend
+        run: |
+          npm run seed
+          npm run seed:breeds
+
+      # Writes the evidence file only when every selected test file ran and passed.
+      - name: Run changed tests
+        run: node scripts/preflight/remote-run.mjs run "$RUNNER_TEMP/changedTestsEvidence/evidence.json"
+
+      - name: Upload evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: changedTestsEvidence-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/changedTestsEvidence/evidence.json
+          if-no-files-found: error
+          retention-days: 7

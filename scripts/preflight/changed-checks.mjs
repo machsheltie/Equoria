@@ -33,6 +33,11 @@
  * in the working tree (an untracked test still runs; candidate-state.mjs
  * refuses a push whose code roots are dirty before this script runs).
  *
+ * Opt-in, EQUORIA_CHANGED_TESTS=remote (Equoria-0frao): steps 2 and 3 are
+ * replaced by GitHub's proven result for the exact commit (remote-verify.mjs);
+ * step 1 still runs. Unset or "local" is the behavior described above; any
+ * other value refuses.
+ *
  * FAIL-CLOSED: a git error, an unreadable package profile, a missing CLI, an
  * unreachable test database, or a busy machine is a failure, never a pass. A
  * push that deletes refs only, or that changes nothing testable, passes.
@@ -483,10 +488,23 @@ export async function memoryAllowsTests(
   }
 }
 
+/** 'local' (the default) or 'remote'; null for a value nobody defined. */
+export function testMode(env = process.env) {
+  const value = env.EQUORIA_CHANGED_TESTS || 'local';
+  return value === 'local' || value === 'remote' ? value : null;
+}
+
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const log = (msg) => console.error(`[pre-push] changed-checks: ${msg}`);
   const refsText = process.stdin.isTTY ? '' : await readStdin();
+  const mode = testMode();
+  if (!mode) {
+    log(
+      `REFUSED: EQUORIA_CHANGED_TESTS="${process.env.EQUORIA_CHANGED_TESTS}" is not "local" or "remote"`
+    );
+    return 1;
+  }
 
   const changes = collectChangedFiles({ cwd: repoRoot, refsText });
   for (const note of changes.notes) {
@@ -550,11 +568,12 @@ async function main() {
       chosen.frontend.selected.length +
       Object.values(lint).reduce((n, l) => n + l.length, 0) >
     0;
-  if (!anyWork) {
+  if (!anyWork && mode === 'local') {
     log('no changed backend/frontend code or tests: nothing to run (GitHub runs the full gate)');
     return 0;
   }
-  if (!(await waitForIdleMachine(log))) {
+  // Remote mode starts no test runner, so it does not wait for other test runs.
+  if (mode === 'local' && !(await waitForIdleMachine(log))) {
     return 1;
   }
 
@@ -625,6 +644,15 @@ async function main() {
           log
         ) && ok;
     }
+  }
+
+  // Opt-in (Equoria-0frao): GitHub's proven result for this exact commit stands
+  // in for the local test run below, and for nothing else.
+  if (mode === 'remote') {
+    const { acceptRemoteResult } = await import('./remote-verify.mjs');
+    const accepted = await acceptRemoteResult({ refsText, log });
+    log(ok && accepted ? 'ok' : 'FAILED (see above)');
+    return ok && accepted ? 0 : 1;
   }
 
   // Free-memory preflight (Equoria-8w3ax.1): the same check `npm run

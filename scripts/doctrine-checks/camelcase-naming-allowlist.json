@@ -130,6 +130,25 @@
     "RUNNER_TEMP": "GitHub Actions runner variable the changes-job script uses for scratch files (CI workflow changes-job script)",
     "pull_request": "GitHub Actions event name the workflow is triggered by (CI workflow changes-job script)",
     "workflow_dispatch": "GitHub Actions event name the workflow is triggered by (CI workflow changes-job script)",
-    "aws4_request": "AWS Signature Version 4 credential-scope terminator, fixed by the S3 API the Railway storage bucket speaks (News picture signer and its tests, owner ruling q429)"
+    "aws4_request": "AWS Signature Version 4 credential-scope terminator, fixed by the S3 API the Railway storage bucket speaks (News picture signer and its tests, owner ruling q429)",
+    "total_count": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "workflow_runs": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "head_branch": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "head_sha": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "run_attempt": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "run_number": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "head_repository": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "full_name": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "html_url": "GitHub Actions REST API field (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "per_page": "GitHub REST API query parameter (changed-tests landing verifier, scripts/preflight/remote-verify.mjs, Equoria-0frao)",
+    "in_progress": "GitHub Actions run status or conclusion value (changed-tests landing verifier test, Equoria-0frao)",
+    "timed_out": "GitHub Actions run status or conclusion value (changed-tests landing verifier test, Equoria-0frao)",
+    "GITHUB_EVENT_NAME": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
+    "GITHUB_REF": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
+    "GITHUB_SHA": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
+    "GITHUB_REPOSITORY": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
+    "GITHUB_RUN_ID": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
+    "GITHUB_RUN_ATTEMPT": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
+    "EQUORIA_CHANGED_TESTS": "environment variable name (pre-push opt-in, scripts/preflight/changed-checks.mjs, Equoria-0frao)"
   }
 }

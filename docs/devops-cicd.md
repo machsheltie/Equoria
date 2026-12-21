@@ -114,6 +114,55 @@ has to be read.
 
 Never introduce `continue-on-error`, skip flags, bypass headers, failure-swallowing shell syntax, or relaxed assertions to manufacture a passing gate.
 
+## Changed tests on GitHub before landing (Equoria-0frao)
+
+Opt-in. The default is unchanged: the pre-push hook runs the changed tests on
+the laptop. With `EQUORIA_CHANGED_TESTS=remote` it accepts GitHub's result for
+the exact commit instead of that local test run, and only of that: the session
+guard, both candidate-state checks, the doctrine checks and eslint/prettier on
+the changed files still run. Any other value of the variable refuses the push.
+
+1. **Ask.** `EQUORIA_CHANGED_TESTS=remote git push origin HEAD:refs/heads/remoteCheck/<name>`.
+   Nothing deploys or lands from `remoteCheck/**`, so this push needs no result.
+   It starts `.github/workflows/changed-tests.yml`: a standard runner with its
+   own Postgres, migrated and seeded like `test.yml`.
+2. **Run.** `scripts/preflight/remote-run.mjs` runs what
+   `scripts/preflight/remote-selection.mjs` selects: every changed test file (no
+   cap), the related tests `changed-checks.mjs` picks (its caps), the bay-breed
+   test, and the migration parity and replay tests when breed data or a
+   migration changed. Backend files run one at a time. Only when every selected
+   file is reported passed, with at least one passed test, does it upload an
+   evidence file naming the commit, the master tip and each test file.
+3. **Verify.** `node scripts/preflight/remote-verify.mjs --wait-minutes 110`
+   waits and decides; the hook asks the same question again, once, when master
+   is pushed. It selects the tests again on the laptop, from the commit, and
+   requires evidence for each.
+
+**What blocks:** no run for this exact commit and workflow file; a run that is
+queued, running, cancelled, skipped, timed out or failed; a newer run that is not
+green; a pull-request or fork run; a skipped or missing test step; missing or
+expired evidence (kept 7 days), or evidence from another commit, run or attempt;
+a master that moved since the tests ran; a needed test that did not run or was
+skipped whole; and any error while asking GitHub.
+
+**A commit that changes the check itself** (`changed-tests.yml`,
+`scripts/preflight/`, `.husky/pre-push`, `backend/jest.config.mjs`) is always
+blocked in remote mode, because its own edited copy would be judging it. Land it
+with local tests.
+
+**Security.** The repository is public. The workflow starts only on a push to
+`remoteCheck/**`, which needs write access; it has a read-only token, no
+secrets, and throwaway test credentials. Never add a pull-request trigger to it.
+
+**Not proved here,** as with the local run: Playwright, `*.perf.test.mjs`,
+related tests over the cap, and tests that reach the change only through
+imports. The full gate on master still covers them. Evidence is written by the
+branch's own run, so it guards against mistakes, not against someone with write
+access who sets out to forge it.
+
+Delete the request branch afterwards:
+`gh api -X DELETE repos/machsheltie/Equoria/git/refs/heads/remoteCheck/<name>`.
+
 ## One session per checkout (Equoria-9ai5g)
 
 Two Claude sessions in one working tree is a fourth shared mutable resource,
