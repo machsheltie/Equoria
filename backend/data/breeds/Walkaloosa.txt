@@ -1,3 +1,4 @@
+-- Equoria-437zc (Q-DESK-680, Q-DESK-682, Q-DESK-760): leopard lp/lp 0.10 -> 0.05 and LP/lp 0.55 -> 0.60 (full registration requires visible Appaloosa colour), rabicano 0.06 -> 0.01 (no pure-breed evidence); sooty, flaxen and pangare stay (Q-DESK-650).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Walkaloosa', 'Gaited', $json${
   "allowedAlleles": {
@@ -129,8 +130,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "LP_LeopardComplex": {
-      "lp/lp": 0.1,
-      "LP/lp": 0.55,
+      "lp/lp": 0.05,
+      "LP/lp": 0.6,
       "LP/LP": 0.35
     },
     "PATN1_Pattern1": {
@@ -172,7 +173,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.15,
     "flaxen": 0.1,
     "pangare": 0.06,
-    "rabicano": 0.06
+    "rabicano": 0.01
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
