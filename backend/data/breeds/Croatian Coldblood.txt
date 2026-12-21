@@ -32,7 +32,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
-    "G_Gray": {"g/g": 0.95, "G/g": 0.05},
+    "G_Gray": {"g/g": 0.90, "G/g": 0.10},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
