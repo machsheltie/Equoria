@@ -61,7 +61,7 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
       const shard = !/^[a-z]/.test(prefix) ? 18 : (starts.find(([start]) => prefix >= start)?.[1] ?? 1);
       expect(mainShards(file)).toEqual([shard]);
     }
-    expect(backend.strategy['max-parallel']).toBe(2);
+    expect(backend.strategy['max-parallel']).toBe(8);
     expect(backend.strategy['fail-fast']).toBe(false);
     expect(backend['timeout-minutes']).toBe(30);
     expect(matrix.filter(({ serial }) => serial).map(({ shard }) => shard)).toEqual([3]);

@@ -310,9 +310,12 @@ it lands in. Rebalance again when a shard passes about 20 minutes on a typical r
 any shard lands at 25 minutes or more: move a coat boundary from the heaviest shard toward
 a lighter neighbour first, and add a shard only when the ranges cannot fit. The boundaries
 sit at the first prefix of each range, so a new breed lands in the range its first three
-letters fall in; shards 14, 15 and 18 have the most room. Eighteen shards run two at a
-time, so a full Quality Gate takes longer in wall-clock time than twelve did, because the
-work is the same and each shard repeats about 1.4 minutes of setup.
+letters fall in; shards 14, 15 and 18 have the most room. Eighteen shards run eight at a
+time (Equoria-2rtli; two before). The repository is public and the plan allows 20
+concurrent jobs. A push to `master` starts other jobs in this and other workflows: up to
+11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus one
+from the path-filtered cookie authentication workflow. About three minutes later four
+were left. Each shard repeats about 1.4 minutes of setup.
 
 To rebalance, change the range starts in the shard patterns of `test.yml`
 (each range ends one prefix before the next one starts), keep shard 18 as the
@@ -355,9 +358,9 @@ This keeps its database separate from ticket writers on shard 13.
 
 Shard 2 keeps `tests/integration/`, the remaining parallel module suites
 and a separate pass for its quiet timing suites. Shard 3 also runs the
-suites that modify or scan the tree, one suite at a time. At most two
+suites that modify or scan the tree, one suite at a time. At most eight
 matrix jobs run at once, each on its own runner and database, with at
-most four Jest workers in total. `check-ci-shard-exclusivity.mjs` checks
+most two Jest workers per job. `check-ci-shard-exclusivity.mjs` checks
 the full tracked inventory for overlaps, gaps and the exact quiet selection.
 
 Each job must upload `coverage-shard-<n>`. Coverage Gate downloads those

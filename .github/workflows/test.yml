@@ -327,7 +327,7 @@ jobs:
         run: node scripts/preflight/schema-drift.mjs
 
   # ──────────────────────────────────────────────────────────────────────────────
-  # JOB 3 — Backend Tests, Sharded (at most two jobs at a time)
+  # JOB 3 — Backend Tests, Sharded (at most eight jobs at a time)
   #
   # Tests are self-contained — each suite creates and cleans its own DB fixtures.
   # No seed step needed. Seeding for dev data is separate from test data.
@@ -363,8 +363,9 @@ jobs:
 
     strategy:
       fail-fast: false
-      # Bound aggregate workers even when a pair of two-worker jobs runs.
-      max-parallel: 2
+      # The account allows 20 concurrent jobs. Up to 12 other jobs (this
+      # workflow and the other push workflows) run as the shards start.
+      max-parallel: 8
       matrix:
         include:
           # Jest 30 checks backend-relative and absolute paths. The doctrine
