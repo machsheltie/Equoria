@@ -2,6 +2,8 @@
  * Percheron colors against the real database (Equoria-ans1c): the database row equals the seed, and the data-only migration
  * 20261222300000_percheron_chestnut_roan_out turns the prior row (old Extension weights with 5% Chestnut, classic Roan 3%) into that seed
  * without touching other rows or other profile keys. Round 1 (Q-DESK-680 A, Q-DESK-760, Q-DESK-682 B): Chestnut (e/e 0.05) and classic Roan (Rn/rn 0.03) out, hidden e kept in carriers (E/e 0.30), the 5 points go to E/E.
+ * Round 2 (Q-DESK-682 B, one 5-point step): migration 20261222350000_percheron_bay_toward_black_step moves Agouti a/a 0.55 -> 0.60 and the A_ group
+ * A/A 0.096 -> 0.064, A/At 0.048 -> 0.032, At/At 0.006 -> 0.004 (Bay family toward Black; A/a and At/a stay), nothing else, and is replayed here on the round-1 row.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -40,6 +42,27 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Percheron.txt'), 'utf8'),
   'Percheron.txt',
 );
+
+const stepMigrationPath = join(
+  here,
+  '..',
+  '..',
+  '..',
+  '..',
+  'packages',
+  'database',
+  'prisma',
+  'migrations',
+  '20261222350000_percheron_bay_toward_black_step',
+  'migration.sql',
+);
+const stepMigrationSql = existsSync(stepMigrationPath)
+  ? readFileSync(stepMigrationPath, 'utf8')
+      .replace(/^BEGIN;$/m, '')
+      .replace(/^COMMIT;$/m, '')
+  : 'SELECT 1;';
+// Agouti as it was after round 1 (before the round-2 step).
+const round1Agouti = { 'a/a': 0.55, 'A/a': 0.24, 'A/A': 0.096, 'A/At': 0.048, 'At/At': 0.006, 'At/a': 0.06 };
 
 // The weight map the migration writes, as it was before it (old contract).
 const oldWeights = {
@@ -86,11 +109,11 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.55,
+      'a/a': 0.6,
       'A/a': 0.24,
-      'A/A': 0.096,
-      'A/At': 0.048,
-      'At/At': 0.006,
+      'A/A': 0.064,
+      'A/At': 0.032,
+      'At/At': 0.004,
       'At/a': 0.06,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.4, 'G/g': 0.5, 'G/G': 0.1 });
@@ -114,6 +137,48 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
+    });
+  });
+
+  it('round 2: the committed step migration is present and the database holds the stepped Agouti weights, Bay still allowed', () => {
+    expect(stepMigrationSql).not.toBe('SELECT 1;');
+    expect(row.breedGeneticProfile.alleleWeights.A_Agouti).toEqual({
+      'a/a': 0.6,
+      'A/a': 0.24,
+      'A/A': 0.064,
+      'A/At': 0.032,
+      'At/At': 0.004,
+      'At/a': 0.06,
+    });
+    expect(row.breedGeneticProfile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+  });
+
+  it('round 2: replays the step migration twice on the round-1 row, reaches the seed and leaves other rows alone', async () => {
+    const roundOne = JSON.parse(JSON.stringify(profile));
+    roundOne.alleleWeights.A_Agouti = round1Agouti;
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(roundOne)}::jsonb), ('Percheron Cross', ${JSON.stringify({ alleleWeights: { A_Agouti: round1Agouti } })}::jsonb), ('otherBreed', '{}'::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        await tx.$executeRawUnsafe(stepMigrationSql);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: profile },
+          { name: 'Percheron Cross', breedGeneticProfile: { alleleWeights: { A_Agouti: round1Agouti } } },
+          { name: 'otherBreed', breedGeneticProfile: {} },
+        ]);
+      }
+    });
+  });
+
+  it('round 2: leaves profiles without a weights object untouched', async () => {
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb),
+        (${breedName}, '{}'::jsonb), (${breedName}, '{"alleleWeights":[]}'::jsonb)`;
+      expect(await tx.$executeRawUnsafe(stepMigrationSql)).toBe(0);
     });
   });
 

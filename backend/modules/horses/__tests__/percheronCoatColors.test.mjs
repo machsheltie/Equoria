@@ -1,6 +1,35 @@
 /**
- * Percheron founder colors, round 1 (Equoria-ans1c; Q-DESK-680 A, Q-DESK-760, Q-DESK-682 B). Targets are game estimates, never shown
- * to players.
+ * Percheron founder colors, rounds 1 and 2 (Equoria-ans1c; Q-DESK-680 A, Q-DESK-760, Q-DESK-682 B). Targets are game estimates, never
+ * shown to players.
+ *
+ * ROUND 2 (owner ruling Q-DESK-682 B, one 5-point step per round; Q-DESK-680 A: the French book admits only Grey and Black): the Bay
+ * family moves ONE step toward Black. Old contract (round 1, on master): A_Agouti a/a 0.55, A/a 0.24, A/A 0.096, A/At 0.048, At/At
+ * 0.006, At/a 0.06. New: a/a 0.60, A/A 0.064, A/At 0.032, At/At 0.004 (the A_ group 0.15 -> 0.10, still split 0.64/0.32/0.04 as the
+ * Q-DESK-672 seal brown ruling in bayBreedsCarrySealBrown requires); A/a 0.24 and At/a 0.06 (the 0.8/0.2 split) stay. Bay is stepped,
+ * not removed. Of the whole breed (grey 60% hides the base), exact enumeration of the genotype weights:
+ *   Bay family 15.36 -> 13.44 (-1.92: Standard 6.144 -> 5.376, Golden and Mahogany 4.608 -> 4.032)
+ *   Black 22 -> 24 (+2.00: Nonfading and Fading 11 -> 12 each)      Seal Brown 2.64 -> 2.56 (-0.08; each name 0.377143 -> 0.365714)
+ *   Grey 60 -> 60; the six names re-split by genotype hash: Dapple 9.3111 -> 9.8364 (+0.5253), Steel 2.4216 -> 1.6344 (-0.7872), Rose
+ *   17.0343 -> 16.4752 (-0.5591), White 27.9354 -> 29.0756 (+1.1402), Fleabitten 2.1903 -> 1.9662 (-0.2241), Light Dapple 1.1073 -> 1.0122 (-0.0951).
+ * No colour moves 5 points, receiver included (Black +2.00 is the largest family move; White Grey +1.14 the largest name move). The
+ * round-1 text below still describes the Chestnut and Roan removal; its tables list round-1 values, round 2's are in the hard-coded targets.
+ *
+ * ROUND 2 coverage table (measured by script on the same whole-breed stream, seed 20262301, 1.7M rolls; "worst" over seven seeds, the
+ * committed one plus offsets 11, 22, 33, 44, 55, 66; every tolerance is 4.2 sampling deviations capped at 0.15 (name) / 0.3 (family)):
+ *   family               founder share  stream                 tolerance      sd multiple  seed-20262301 deviation (sd)  worst of 7 seeds (sd)
+ *   Bay (shadeBias)      13.4400%       Standard 5.376         0.0727         4.20         0.19                          every name within the overall worst 2.20
+ *                                       Golden, Mahogany 4.032 0.0634         4.20         0.20, 0.16
+ *                                       family (1.7M)          0.1099         4.20         0.08                          1.09
+ *   Seal Brown           2.5600%        7 names at 0.3657      0.0194         4.20         0.09-1.89                     2.11 (Sealskin, seed offset 11)
+ *   (under 5%)                          family (1.7M)          0.0509         4.20         0.60                          2.48 (seed offset 11)
+ *                                       forced loci, within family (1.0M), unchanged by round 2: worst 2.75 (round 1 measurement)
+ *   Black                24.0000%       Nonfading, Fading 12   0.1047         4.20         0.23, 0.78                    2.03 (Fading Black, seed offset 66; also Fleabitten Grey 2.03 at 55)
+ *                                       family (1.7M)          0.1376         4.20         0.77                          1.16
+ *   Chestnut, Red Roan, Blue Roan       0.0000% (out; exact weight maps and never-rolls checks)
+ *   Grey names: Dapple 9.8364 (0.0959, 1.74), Steel 1.6344 (0.0408, 0.91), Rose 16.4752 (0.1195, 0.78), White 29.0756 (0.1463, 0.04),
+ *   Fleabitten 1.9662 (0.0447, 0.28), Light Dapple 1.0122 (0.0322, 2.20); Grey family 60% (0.1578, 0.92); each 4.20 sd.
+ *   Genotype E/e 30% on the same stream: 0.09 sd at the committed seed, worst 0.79 over the seven.
+ * Largest deviation over all seven seeds and every round-2 check: 2.48 sampling deviations (Seal Brown family; name worst 2.20); no check is within 4.2.
  *
  * Evidence: the Percheron is the French SHPF / IFCE main studbook as it is today (Q-DESK-680 A). The stud-book rules 2024, art. 5-1-d,
  * enter French-born foals by ancestry only in "une robe grise ou noire", and Annexe 1 (standard) accepts "seul le noir et le gris";
@@ -50,8 +79,8 @@
  * Largest deviation over all seven seeds and every check: 2.75 sampling deviations (Seal Brown forced stream; whole-breed 2.61).
  * Seeds: whole-breed stream 20262301 and forced stream 20262302, fixed before any run; none was chosen to pass.
  *
- * Documented cost (constants only, Q-DESK-682 B): the French book admits only Grey and Black, so Bay and Seal Brown are still 15.36% and
- * 2.64% of founders; the Bay-family step toward Black is round 2 (a later bead). Dot has no published colour percentages for the French
+ * Documented cost (constants only, Q-DESK-682 B): the French book admits only Grey and Black, so Bay and Seal Brown were still 15.36% and
+ * 2.64% of founders after round 1; the Bay-family step toward Black is round 2 (above: Bay 13.44%). Dot has no published colour percentages for the French
  * book, so no target rate is claimed.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -131,23 +160,23 @@ const neverRollNames = [
 ];
 // Equoria-ans1c: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 6.144 },
-  { names: ['Golden Bay'], percent: 4.608 },
-  { names: ['Mahogany Bay'], percent: 4.608 },
-  { names: ['Nonfading Black'], percent: 11 },
-  { names: ['Fading Black'], percent: 11 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.377143 })),
-  { names: ['Dapple Grey'], percent: 9.3111 },
-  { names: ['Steel Grey'], percent: 2.4216 },
-  { names: ['Rose Grey'], percent: 17.0343 },
-  { names: ['White Grey'], percent: 27.9354 },
-  { names: ['Fleabitten Grey'], percent: 2.1903 },
-  { names: ['Light Dapple Grey'], percent: 1.1073 },
+  { names: ['Standard Bay'], percent: 5.376 },
+  { names: ['Golden Bay'], percent: 4.032 },
+  { names: ['Mahogany Bay'], percent: 4.032 },
+  { names: ['Nonfading Black'], percent: 12 },
+  { names: ['Fading Black'], percent: 12 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.365714 })),
+  { names: ['Dapple Grey'], percent: 9.8364 },
+  { names: ['Steel Grey'], percent: 1.6344 },
+  { names: ['Rose Grey'], percent: 16.4752 },
+  { names: ['White Grey'], percent: 29.0756 },
+  { names: ['Fleabitten Grey'], percent: 1.9662 },
+  { names: ['Light Dapple Grey'], percent: 1.0122 },
 ];
 const familyShareTargets = [
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 15.36 },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 2.64 },
-  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 22 },
+  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 13.44 },
+  { label: 'Seal Brown (plain)', names: sealNames, percent: 2.56 },
+  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 24 },
   { label: 'Grey (all names)', names: greyNames, percent: 60 },
 ];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
@@ -167,6 +196,21 @@ const oldShares = {
   Chestnut: 1.94,
   Roan: 1.2,
 };
+// Round-1 contract (master before round 2), exact enumeration (percent of the whole breed): the "one step, receiver included" check.
+const round1Shares = {
+  'Standard Bay': 6.144,
+  'Golden Bay': 4.608,
+  'Mahogany Bay': 4.608,
+  'Nonfading Black': 11,
+  'Fading Black': 11,
+  ...Object.fromEntries(sealNames.map(name => [name, 0.377143])),
+  'Dapple Grey': 9.3111,
+  'Steel Grey': 2.4216,
+  'Rose Grey': 17.0343,
+  'White Grey': 27.9354,
+  'Fleabitten Grey': 2.1903,
+  'Light Dapple Grey': 1.1073,
+};
 // Forced-loci stream for Seal Brown (under 5% of founders): every share is a hard-coded percent of the family.
 const forcedStream = {
   family: 'Seal Brown',
@@ -183,6 +227,7 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
   let eeCarriers = 0;
   let eCarriers = 0;
   let roanCarriers = 0;
+  const agoutiCounts = {};
   const shadeCounts = new Map();
   let forced;
 
@@ -201,6 +246,7 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
       } else if (genotype.E_Extension === 'E/e') {
         eCarriers++;
       }
+      agoutiCounts[genotype.A_Agouti] = (agoutiCounts[genotype.A_Agouti] ?? 0) + 1;
       if (genotype.Rn_Roan.includes('Rn')) {
         roanCarriers++;
       }
@@ -242,12 +288,13 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1, 'Rn/rn': 0 });
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
+    // Round 2 (Q-DESK-682 B, one step): was a/a 0.55, A/A 0.096, A/At 0.048, At/At 0.006 in round 1 (A/a 0.24 and At/a 0.06 stay).
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.55,
+      'a/a': 0.6,
       'A/a': 0.24,
-      'A/A': 0.096,
-      'A/At': 0.048,
-      'At/At': 0.006,
+      'A/A': 0.064,
+      'A/At': 0.032,
+      'At/At': 0.004,
       'At/a': 0.06,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.4, 'G/g': 0.5, 'G/G': 0.1 });
@@ -264,6 +311,37 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
     expect(eeCarriers).toBe(0);
     expect(roanCarriers).toBe(0);
     expect(shadeCounts.size).toBeGreaterThan(0);
+  });
+
+  it('round 2: moves the Bay family one 5-point step toward Black, keeps Bay allowed and Seal Brown nearly where it was', () => {
+    const weights = profile.alleleWeights.A_Agouti;
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(weights['a/a'] - 0.55).toBeCloseTo(0.05, 10);
+    // The A_ group (A/A, A/At, At/At) gives the 5 points, still split 0.64 / 0.32 / 0.04 (Q-DESK-672); A/a and At/a (0.8 / 0.2 of 0.30) stay.
+    const aGroup = weights['A/A'] + weights['A/At'] + weights['At/At'];
+    expect(0.15 - aGroup).toBeCloseTo(0.05, 10);
+    expect(weights['A/A'] / aGroup).toBeCloseTo(0.64, 10);
+    expect(weights['A/At'] / aGroup).toBeCloseTo(0.32, 10);
+    expect(weights['At/At'] / aGroup).toBeCloseTo(0.04, 10);
+    expect(weights['A/a']).toBe(0.24);
+    expect(weights['At/a']).toBe(0.06);
+    expect(weights['A/a'] + weights['A/A'] + weights['A/At']).toBeCloseTo(0.336, 10);
+    // Rolled founders carry the new Agouti shares (a/a 60%, A_ group 10%), not the round-1 55% and 15%.
+    const rolled = genotype => (agoutiCounts[genotype] ?? 0) / shadeRolls;
+    expect(Math.abs(rolled('a/a') - 0.6)).toBeLessThan(tolerance);
+    expect(Math.abs(rolled('A/A') + rolled('A/At') + rolled('At/At') - 0.1)).toBeLessThan(tolerance);
+    expect(Math.abs(rolled('A/a') - 0.24)).toBeLessThan(tolerance);
+  });
+
+  it('round 2: moves no visible colour or name more than one 5-point step from round 1, receiver included, and Black gains what Bay loses', () => {
+    for (const [name, before] of Object.entries(round1Shares)) {
+      const target = shadeTargets.find(entry => entry.names[0] === name).percent;
+      expect([name, Math.abs(target - before) < 5]).toEqual([name, true]);
+      expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
+    }
+    expect(shareOf(['Nonfading Black', 'Fading Black']) * 100).toBeGreaterThan(
+      shareOf(['Standard Bay', 'Golden Bay', 'Mahogany Bay']) * 100,
+    );
   });
 
   it('keeps the six shade weight maps exactly as the seed states them', () => {
