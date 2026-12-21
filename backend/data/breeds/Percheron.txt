@@ -1,3 +1,9 @@
+-- Equoria-ans1c. Percheron = the French SHPF / IFCE main studbook as it is today (Q-DESK-680 A). Round 1: only colours with no
+-- pure-breed evidence leave the founder draw (Q-DESK-760). Stud-book rules 2024, art. 5-1-d: French-born foals entered by ancestry
+-- must be "une robe grise ou noire"; Annexe 1 standard: "seul le noir et le gris ... sont acceptes". Chestnut (E_Extension e/e) 0.05 -> 0,
+-- freed share to E/E (0.65 -> 0.70, E/e carriers stay 0.30 so two carriers can still breed a Chestnut foal); classic Roan (Rn) 0.03 -> 0.
+-- Bay -> Black is a later round (Q-DESK-682 B, one 5-point step per round). No visible colour moves 5 points or more (measured on
+-- 1,000,000 founders: White Grey +2.28, Dapple Grey -1.61, Nonfading and Fading Black +0.87 each, Standard Bay +0.47). US Percherons are out of scope.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Percheron', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -74,9 +80,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.05,
+      "e/e": 0,
       "E/e": 0.3,
-      "E/E": 0.65
+      "E/E": 0.7
     },
     "A_Agouti": {
       "a/a": 0.55,
@@ -106,8 +112,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G/G": 0.1
     },
     "Rn_Roan": {
-      "rn/rn": 0.97,
-      "Rn/rn": 0.03
+      "rn/rn": 1,
+      "Rn/rn": 0
     },
     "W_DominantWhite": {
       "w/w": 1
