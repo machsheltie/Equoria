@@ -71,9 +71,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.02,
+      "e/e": 0,
       "E/e": 0.25,
-      "E/E": 0.73
+      "E/E": 0.75
     },
     "A_Agouti": {
       "a/a": 0.6,
@@ -156,16 +156,16 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "booleanModifiersPrevalence": {
     "sooty": 0.18,
-    "flaxen": 0.04,
-    "pangare": 0.05,
-    "rabicano": 0.04
+    "flaxen": 0,
+    "pangare": 0,
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
     "bayBlackDistribution": {"value": 554, "status": "derived"},
     "sooty": {"value": 408, "status": "derived"},
-    "pangare": {"value": 336, "status": "derived"},
-    "flaxen": {"value": 325, "status": "derived"}
+    "pangare": {"value": 0, "status": "derived"},
+    "flaxen": {"value": 0, "status": "derived"}
   },
   "pigmentPriorScores": {
     "pheomelaninDepth": {
