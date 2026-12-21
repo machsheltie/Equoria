@@ -1,3 +1,10 @@
+-- Equoria-u3dwe (Q-DESK-681 A, Q-DESK-534). Mustang: W20 (an enhancer that only adds face and leg white; the horse keeps its
+-- own colour) was found in 14 of 44 Mustang-labelled horses in Avila et al. 2022 (Table 2). That is presence evidence only:
+-- the sample is coat-test submissions, so its 0.20 frequency is not used. A gene known from a few horses is a very rare
+-- founder roll, about 1 in 200: W_DominantWhite allows w/w and W20/w at 0.995 and 0.005. Mustangs have no studbook, so the
+-- general population is the breed. No two-copy W20 founder is seeded; breeding keeps any non-lethal genotype whose alleles
+-- belong to the breed. Champagne 1 percent and Pearl 1 percent are not changed (0 of 44 in Avila, no counted Mustang source).
+-- Every other weight, marking, modifier, shade and rating is unchanged, and existing horses keep their coats.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mustang', 'Endurance', $json${
   "allowedAlleles": {
@@ -42,7 +49,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/rn"
     ],
     "W_DominantWhite": [
-      "w/w"
+      "w/w",
+      "W20/w"
     ],
     "TO_Tobiano": [
       "to/to",
@@ -126,7 +134,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/rn": 0.07
     },
     "W_DominantWhite": {
-      "w/w": 1
+      "w/w": 0.995,
+      "W20/w": 0.005
     },
     "TO_Tobiano": {
       "to/to": 0.96,
