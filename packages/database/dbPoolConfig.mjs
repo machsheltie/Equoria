@@ -95,15 +95,6 @@ export const buildDatabaseUrl = (baseUrl, env = process.env) => {
     }
   });
 
-  // A hosted transaction-mode pooler listens on port 6543, where Prisma requires
-  // pgbouncer=true to disable prepared statements. Railway Postgres, which
-  // production uses, never matches this hostname (Equoria-nouyw).
-  const isTransactionModePooler =
-    url.hostname.includes('pooler.supabase.com') && url.port === '6543';
-  if (isTransactionModePooler && !url.searchParams.has('pgbouncer')) {
-    url.searchParams.set('pgbouncer', 'true');
-  }
-
   return url.toString();
 };
 
