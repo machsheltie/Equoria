@@ -10,9 +10,9 @@
  * Old contract (seed on master, Equoria-g1wmd): G_Gray g/g 0.98, G/g 0.02 (2% Grey), allowed ["g/g","G/g"]; D_Dun D/nd2 0.7143, nd2/nd2 0.2857;
  * modifiers sooty 0.25, flaxen 0.08, pangare 0.15, rabicano 0.05; derived means sooty 433, pangare 396, flaxen 359.
  * New contract: G_Gray g/g 1.0 (G/g out, allowed ["g/g"] only); D_Dun D/nd2 0.70, nd2/nd2 0.30 (Grey no longer masks Dun, so visible Dun
- * stays 70.00% of founders); sooty 0.20, flaxen 0.03, pangare 0.10, rabicano 0 (one 5-point step down each); derived means sooty 416,
- * pangare 372, flaxen 312, bayBlackDistribution 544 (the Agouti weights did not move). Everything else (E and A loci, markings, shade maps,
- * ratings) is unchanged.
+ * stays 70.00% of founders); rabicano 0 (one 5-point step down). Sooty 0.25, flaxen 0.08 and pangare 0.15 are ordinary shading and stay
+ * (Q-DESK-650; silence is no Q-DESK-682 B direction), so the derived means stay sooty 433, pangare 396, flaxen 359, bayBlackDistribution 544.
+ * Everything else (E and A loci, markings, shade maps, ratings) is unchanged.
  *
  * Visible colours before and after, percent of founders (exact enumeration of the weights, then checked by the rolls below); no colour moves
  * 5 points, receiver included:
@@ -362,18 +362,18 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd, Equoria-uxim5)', () => {
     expect(Math.abs(blackCarriers / wholeRolls - 0.36)).toBeLessThan(0.003);
   });
 
-  it('steps the four unmentioned modifiers down 5 points each (sooty 0.20, flaxen 0.03, pangare 0.10, rabicano 0)', () => {
-    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.03, pangare: 0.1, rabicano: 0 });
+  it('takes rabicano to 0 and keeps the ordinary shading (sooty 0.25, flaxen 0.08, pangare 0.15)', () => {
+    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.08, pangare: 0.15, rabicano: 0 });
   });
 
-  it('stores the derived appearance means the production rule computes (sooty 416, pangare 372, flaxen 312, bay-black 544)', () => {
+  it('stores the derived appearance means the production rule computes (sooty 433, pangare 396, flaxen 359, bay-black 544)', () => {
     const means = profile.appearanceTendencyMeans;
     expect(means).toEqual({
       modelVersion: 1,
       bayBlackDistribution: { value: 544, status: 'derived' },
-      sooty: { value: 416, status: 'derived' },
-      pangare: { value: 372, status: 'derived' },
-      flaxen: { value: 312, status: 'derived' },
+      sooty: { value: 433, status: 'derived' },
+      pangare: { value: 396, status: 'derived' },
+      flaxen: { value: 359, status: 'derived' },
     });
     const computed = ruleComputedMeans(profile);
     for (const trait of ['bayBlackDistribution', 'sooty', 'pangare', 'flaxen']) {
