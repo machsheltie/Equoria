@@ -1,3 +1,7 @@
+-- Sabino 1 (Q-DESK-681 A, Equoria-5cv5r): Druml et al. 2018 (PMC6001536, Tables 1 and 2) found the SB1 variant in 14 of 98 tested Haflingers, all
+-- chestnut and none meeting the classic sabino description (12 of 13 scored had head and leg marks only). The sample method and registry source are not
+-- stated and no horse is named, so it is a few known carriers, not a breed rate: one-copy SB1/n rolls at about 1 in 200 founders (0.005, n/n 0.995), never
+-- two copies at the start. Chestnut, the light mane and tail (flaxen 0.98) and every white marking are unchanged; SB1 adds no painted coat of its own here.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Haflinger', 'Vaulting', $json${
   "allowedAlleles": {
@@ -12,7 +16,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n"],
+    "SB1_Sabino1": ["n/n", "SB1/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -34,7 +38,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
