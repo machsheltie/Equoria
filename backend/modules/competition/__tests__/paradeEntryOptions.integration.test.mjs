@@ -1,0 +1,255 @@
+/**
+ * paradeEntryOptions.integration.test.mjs (Equoria-6y89o)
+ *
+ * GET /api/v1/competition/show/:showId/entry-options: the entry screen's view
+ * of the player's own horses against one Parade, judged by the entry
+ * transaction's own rules, plus the snapshot the Parade reads on its run night
+ * (rider, groom, decorations worn, Glitter Spray week). And the entry itself:
+ * pressing Enter twice (a retry or a refresh) charges the fee once and makes
+ * one entry. Real HTTP (supertest) and the real DB.
+ */
+
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
+import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+
+const ORIGIN = 'http://localhost:3000';
+const uid = () => randomBytes(5).toString('hex');
+const day = 24 * 60 * 60 * 1000;
+const cleanup = createCleanupTracker();
+const showIds = [];
+const horseIds = [];
+const riderIds = [];
+const groomIds = [];
+const userIds = [];
+let owner;
+let stranger;
+let token;
+
+async function makeUser(prefix) {
+  const user = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      email: `${prefix}-${uid()}@test.local`,
+      username: `${prefix}${uid()}`,
+      password: 'irrelevant-hash',
+      firstName: 'Parade',
+      lastName: 'Owner',
+      money: 1000,
+    },
+  });
+  userIds.push(user.id);
+  return user;
+}
+
+beforeAll(async () => {
+  cleanup.add(() => releaseShowEscrow(showIds), 'releaseShowEscrow');
+  cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'entries');
+  cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
+  cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } }), 'groomAssignments');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
+  cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
+  cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } }), 'userTransactions');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  owner = await makeUser('paradeopt');
+  stranger = await makeUser('paradeoptother');
+  token = generateTestToken({ id: owner.id, email: owner.email, role: 'user' });
+}, 60000);
+
+afterAll(() => cleanup.run(), 60000);
+
+/** A game-run Parade (no player or club host), open, running in three days. */
+async function makeShow({ showType = 'parade', entryFee = 0 } = {}) {
+  const runAt = new Date(Date.now() + 3 * day);
+  const show = await prisma.show.create({
+    data: {
+      name: `TestFixture-paradeOptions-${uid()}`,
+      discipline: showType === 'conformation' ? 'conformation' : 'Dressage',
+      showType,
+      entryFee,
+      prize: 0,
+      levelMin: 0,
+      levelMax: 999,
+      runDate: runAt,
+      closeDate: runAt,
+      openDate: new Date(Date.now() - 60 * 1000),
+      status: 'open',
+    },
+  });
+  showIds.push(show.id);
+  return show;
+}
+
+async function makeHorse({ user = owner, withRider = true, tack = {} } = {}) {
+  const horse = await createTestHorse(
+    prisma,
+    {
+      name: `TestFixture-paradeOptions-${uid()}`,
+      sex: 'Mare',
+      dateOfBirth: competitionDateOfBirth(7),
+      age: 7,
+      userId: user.id,
+      healthStatus: 'Excellent',
+      lastFedDate: new Date(),
+      tack,
+    },
+    horseIds,
+  );
+  if (withRider) {
+    await giveEligibleRider(prisma, { horseId: horse.id, userId: user.id }, riderIds);
+  }
+  return horse;
+}
+
+async function giveGroom(horse) {
+  const groom = await prisma.groom.create({
+    data: {
+      name: `Fixture Groom ${uid()}`,
+      personality: 'gentle',
+      starLevel: 'rookie',
+      userId: owner.id,
+    },
+  });
+  groomIds.push(groom.id);
+  await prisma.groomAssignment.create({
+    data: { groomId: groom.id, foalId: horse.id, userId: owner.id, isActive: true },
+  });
+  return groom;
+}
+
+function getOptions(showId) {
+  return request(app)
+    .get(`/api/v1/competition/show/${showId}/entry-options`)
+    .set('Origin', ORIGIN)
+    .set('Authorization', `Bearer ${token}`);
+}
+
+async function enter(showId, horseId) {
+  const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+  return request(app)
+    .post('/api/v1/competition/enter')
+    .set('Origin', ORIGIN)
+    .set('Authorization', `Bearer ${token}`)
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .send({ horseId, showId });
+}
+
+describe('GET /competition/show/:showId/entry-options for a Parade', () => {
+  it('lists only the player’s horses, each judged by the entry rules, with the run-night snapshot', async () => {
+    const show = await makeShow();
+    const ready = await makeHorse({
+      tack: {
+        decorations: ['show-ribbon', 'floral-browband', 'show-ribbon'],
+        glitterSpray: { sprayedAt: new Date().toISOString() },
+      },
+    });
+    const groom = await giveGroom(ready);
+    const noRider = await makeHorse({ withRider: false });
+    const strangersHorse = await makeHorse({ user: stranger });
+
+    const res = await getOptions(show.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.show).toMatchObject({
+      id: show.id,
+      showType: 'parade',
+      entryFee: 0,
+      entryOpen: true,
+      heldBy: 'game',
+      decorationPlaces: 4,
+    });
+    const byId = new Map(res.body.data.horses.map(h => [h.horseId, h]));
+    expect(byId.has(strangersHorse.id)).toBe(false);
+
+    const readyOption = byId.get(ready.id);
+    expect(readyOption).toEqual({
+      horseId: ready.id,
+      name: ready.name,
+      alreadyEntered: false,
+      eligible: true,
+      code: null,
+      reason: null,
+      rider: { id: expect.any(Number), name: expect.any(String) },
+      groom: { id: groom.id, name: groom.name },
+      // Repeats count once (Q-DESK-521); Glitter Spray is a week, never a listed decoration.
+      decorations: [
+        { itemId: 'show-ribbon', name: 'Show Ribbon' },
+        { itemId: 'floral-browband', name: 'Floral Browband' },
+      ],
+      glitterSprayOnRunNight: true,
+    });
+
+    expect(byId.get(noRider.id)).toMatchObject({
+      eligible: false,
+      code: 'riderRequired',
+      reason: 'An assigned rider is required to compete',
+      rider: null,
+      groom: null,
+      decorations: [],
+      glitterSprayOnRunNight: false,
+    });
+  });
+
+  it('marks a horse already entered in this show and refuses it with the entry’s own reason', async () => {
+    const show = await makeShow();
+    const horse = await makeHorse();
+    const entered = await enter(show.id, horse.id);
+    expect(entered.status).toBe(201);
+
+    const res = await getOptions(show.id);
+    const option = res.body.data.horses.find(h => h.horseId === horse.id);
+    expect(option).toMatchObject({ alreadyEntered: true, eligible: false, code: 'alreadyEntered' });
+    expect(option.reason).toEqual(expect.any(String));
+  });
+
+  it('answers 404 showNotFound for a missing show and 400 conformationEntryOnly for a conformation show', async () => {
+    const missing = await getOptions(2147483000);
+    expect({ status: missing.status, code: missing.body.code }).toEqual({
+      status: 404,
+      code: 'showNotFound',
+    });
+    const conformation = await makeShow({ showType: 'conformation' });
+    const refused = await getOptions(conformation.id);
+    expect({ status: refused.status, code: refused.body.code }).toEqual({
+      status: 400,
+      code: 'conformationEntryOnly',
+    });
+  });
+
+  it('answers 400 for a show id that is not a positive integer', async () => {
+    const res = await getOptions('notAnId');
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('validationFailed');
+  });
+});
+
+describe('entering a paid Parade twice (retry or refresh)', () => {
+  it('charges the fee once and makes one entry', async () => {
+    const show = await makeShow({ entryFee: 100 });
+    const horse = await makeHorse();
+    const before = await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } });
+
+    const first = await enter(show.id, horse.id);
+    const second = await enter(show.id, horse.id);
+
+    expect(first.status).toBe(201);
+    expect({ status: second.status, code: second.body.code }).toEqual({
+      status: 409,
+      code: 'alreadyEntered',
+    });
+    const after = await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } });
+    expect(before.money - after.money).toBe(100);
+    expect(await prisma.showEntry.count({ where: { showId: show.id, horseId: horse.id } })).toBe(1);
+  });
+});

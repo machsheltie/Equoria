@@ -8,6 +8,7 @@ import {
   getActiveDisciplineTypes,
   getCompetitionEligibilitySummary,
 } from '../services/competitionEligibilitySummary.mjs';
+import { getShowEntryOptions, ShowEntryOptionsError } from '../services/showEntryOptions.mjs';
 import { getDisciplineConfig } from '../rules/disciplineConfig.mjs';
 import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
 import { competitionDisciplines, isKnownDiscipline } from '../rules/disciplineRules.mjs';
@@ -202,6 +203,50 @@ router.get(
         message: 'Internal server error',
         error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
       });
+    }
+  },
+);
+
+/**
+ * GET /api/v1/competition/show/:showId/entry-options (Equoria-6y89o)
+ * The signed-in player's horses judged against this show by the entry
+ * transaction's own rules: eligible or the reason not, already entered, and
+ * the rider and groom; for a Parade also the decorations worn and whether
+ * Glitter Spray covers the run night. Owner from req.user.id only. Read-only.
+ */
+router.get(
+  '/show/:showId/entry-options',
+  queryRateLimiter,
+  auth,
+  [
+    param('showId')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Show ID must be a positive integer')
+      .toInt(),
+  ],
+  async (req, res) => {
+    const validationErrors = validationResult(req);
+    if (!validationErrors.isEmpty()) {
+      return res.status(400).json({
+        success: false,
+        code: 'validationFailed',
+        message: 'Validation failed',
+        errors: validationErrors.array(),
+      });
+    }
+    try {
+      const data = await getShowEntryOptions({ showId: req.params.showId, userId: req.user.id });
+      return res.json({ success: true, data });
+    } catch (error) {
+      if (error instanceof ShowEntryOptionsError) {
+        return res
+          .status(error.status)
+          .json({ success: false, code: error.code, message: error.message });
+      }
+      logger.error(`[competitionRoutes.GET /show/:showId/entry-options] Error: ${error.message}`);
+      return res
+        .status(500)
+        .json({ success: false, code: 'internalError', message: 'Internal server error' });
     }
   },
 );

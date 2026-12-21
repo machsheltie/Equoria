@@ -1,0 +1,218 @@
+/**
+ * showEntryOptions.mjs (Equoria-6y89o)
+ *
+ * GET /api/v1/competition/show/:showId/entry-options: the player's own horses
+ * judged against ONE open show, so the entry screen can say before any coins
+ * move which horses may enter and, for each one that may not, why.
+ *
+ * The verdict is the entry transaction's own rule (evaluateEntryRules, read the
+ * same way checkEntryEligibility reads it inside POST /competition/enter), so
+ * the screen never calls a horse eligible for an entry the server refuses.
+ * Double entry and the three-active-discipline-type limit are judged against
+ * this show. Nothing here writes.
+ *
+ * For a Parade the entry screen also shows the horse's snapshot as it stands
+ * now: its rider (a Parade horse needs its rider to enter, design P-27c,
+ * Q-DESK-549), its groom (who grooms it for the turnout window, P-6), the
+ * different decorations it wears (P-14b, Q-DESK-521) and whether Glitter
+ * Spray's week covers the scheduled run night (P-12a, Q-DESK-523). The scorer
+ * reads all of these on the run night, not at entry (inputs are frozen at the
+ * scheduled run, design round 2). No score, no trait and no breakdown is sent
+ * (P-20, B-7: players see final score, place, ribbon, Horse Points and rewards).
+ */
+
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import {
+  entryRefusalMessage,
+  entryRuleHorseSelect,
+  evaluateEntryRules,
+  loadActiveAssignments,
+  loadActiveDisciplineTypes,
+} from '../../../utils/competitionEntryRules.mjs';
+import {
+  authoredTackName,
+  glitterSprayActiveOn,
+  ordinaryDecorationIds,
+  paradeItemPlaces,
+} from '../../economy/index.mjs';
+import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
+import { isGameRunParade } from '../rules/competitionRewards.mjs';
+
+/** Thrown for a show this screen does not serve; carries a stable code. */
+export class ShowEntryOptionsError extends Error {
+  constructor(code, status, message) {
+    super(message);
+    this.name = 'ShowEntryOptionsError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const showSelect = Object.freeze({
+  id: true,
+  name: true,
+  showType: true,
+  discipline: true,
+  status: true,
+  closeDate: true,
+  entryFee: true,
+  createdByUserId: true,
+  createdByClubId: true,
+  levelMin: true,
+  levelMax: true,
+});
+
+/** Who holds the show, in player words. */
+function heldBy(show) {
+  if (show.createdByClubId) {
+    return 'club';
+  }
+  if (show.showType === 'parade' && isGameRunParade(show)) {
+    return 'game';
+  }
+  return show.createdByUserId ? 'player' : 'game';
+}
+
+/**
+ * The active groom per horse (GroomAssignment.isActive), with its name.
+ * @param {object} db
+ * @param {number[]} horseIds
+ * @returns {Promise<Map<number, { id: number, name: string }>>}
+ */
+async function loadActiveGrooms(db, horseIds) {
+  if (horseIds.length === 0) {
+    return new Map();
+  }
+  const rows = await db.groomAssignment.findMany({
+    where: { foalId: { in: horseIds }, isActive: true },
+    orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
+    select: { foalId: true, groom: { select: { id: true, name: true, retired: true } } },
+  });
+  const byHorse = new Map();
+  for (const row of rows) {
+    if (!byHorse.has(row.foalId) && row.groom && !row.groom.retired) {
+      byHorse.set(row.foalId, { id: row.groom.id, name: row.groom.name });
+    }
+  }
+  return byHorse;
+}
+
+/**
+ * The active rider per horse, with its name.
+ * @param {object} db
+ * @param {number[]} horseIds
+ * @returns {Promise<Map<number, { id: number, name: string }>>}
+ */
+async function loadActiveRiderNames(db, horseIds) {
+  if (horseIds.length === 0) {
+    return new Map();
+  }
+  const rows = await db.riderAssignment.findMany({
+    where: { horseId: { in: horseIds }, isActive: true },
+    orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
+    select: { horseId: true, rider: { select: { id: true, firstName: true, lastName: true } } },
+  });
+  const byHorse = new Map();
+  for (const row of rows) {
+    if (!byHorse.has(row.horseId) && row.rider) {
+      byHorse.set(row.horseId, {
+        id: row.rider.id,
+        name: `${row.rider.firstName} ${row.rider.lastName}`.trim(),
+      });
+    }
+  }
+  return byHorse;
+}
+
+/**
+ * The entry options for one show and one player.
+ *
+ * @param {{ showId: number, userId: string, db?: object, now?: Date }} input
+ * @returns {Promise<{ show: object, horses: object[] }>}
+ * @throws {ShowEntryOptionsError} showNotFound (404), conformationEntryOnly (400)
+ */
+export async function getShowEntryOptions({ showId, userId, db = prisma, now = new Date() }) {
+  const show = await db.show.findUnique({ where: { id: showId }, select: showSelect });
+  if (!show) {
+    throw new ShowEntryOptionsError('showNotFound', 404, 'Show not found');
+  }
+  if (show.showType === 'conformation') {
+    throw new ShowEntryOptionsError(
+      'conformationEntryOnly',
+      400,
+      'Conformation shows take entries through the conformation entry, where a groom presents the horse.',
+    );
+  }
+  const entryOpen =
+    show.status === 'open' && show.closeDate !== null && new Date(show.closeDate) > now;
+
+  const horses = await db.horse.findMany({
+    where: { userId },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    select: { id: true, name: true, tack: true, ...entryRuleHorseSelect },
+  });
+  const horseIds = horses.map(h => h.id);
+  const [assignments, activeTypesByHorse, entered, riders, grooms] = await Promise.all([
+    loadActiveAssignments(db, horseIds),
+    loadActiveDisciplineTypes(db, horseIds),
+    horseIds.length
+      ? db.showEntry.findMany({
+          where: { showId, horseId: { in: horseIds } },
+          select: { horseId: true },
+        })
+      : [],
+    loadActiveRiderNames(db, horseIds),
+    loadActiveGrooms(db, horseIds),
+  ]);
+  const enteredIds = new Set(entered.map(e => e.horseId));
+  const isParade = show.showType === 'parade';
+  const runDayIndex = isParade && show.closeDate ? scheduledRunDayIndex(show.closeDate) : null;
+
+  const options = horses.map(horse => {
+    const activeTypes = activeTypesByHorse.get(horse.id) ?? [];
+    const alreadyEntered = enteredIds.has(horse.id);
+    const code = evaluateEntryRules({
+      show,
+      horse,
+      assignment: assignments.get(horse.id),
+      alreadyEntered,
+      activeTypes,
+      userId,
+      now,
+    });
+    const option = {
+      horseId: horse.id,
+      name: horse.name,
+      alreadyEntered,
+      eligible: code === null,
+      code,
+      reason: code ? entryRefusalMessage(code, { activeTypes }) : null,
+      rider: riders.get(horse.id) ?? null,
+      groom: grooms.get(horse.id) ?? null,
+    };
+    if (isParade) {
+      option.decorations = ordinaryDecorationIds(horse.tack).map(itemId => ({
+        itemId,
+        name: authoredTackName(itemId) ?? 'Decoration',
+      }));
+      option.glitterSprayOnRunNight = glitterSprayActiveOn(horse.tack, runDayIndex);
+    }
+    return option;
+  });
+
+  return {
+    show: {
+      id: show.id,
+      name: show.name,
+      showType: show.showType,
+      discipline: show.discipline,
+      entryFee: show.entryFee,
+      closeDate: show.closeDate,
+      status: show.status,
+      entryOpen,
+      heldBy: heldBy(show),
+      ...(isParade ? { decorationPlaces: paradeItemPlaces } : {}),
+    },
+    horses: options,
+  };
+}
