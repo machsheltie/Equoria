@@ -233,11 +233,17 @@ describe('tackInventory — decorative items (merged from legacy backend/tests, 
 
   // Old contract: each decoration carried a presenceBonus 1–10. Owner q32/q23
   // (2026-10-23, Equoria-dqnz1): keep the items, strip what they claim to do;
-  // parades are Coming soon.
-  it('every decorative item is cosmetic, Coming soon, with no bonus, presenceBonus or numericBonus (Equoria-lsudd, Equoria-dqnz1)', () => {
+  // every decoration marked comingSoon while parades did not score. New
+  // (Equoria-6y89o, Q-DESK-486/519, orchestrator 2026-12-21): Parades score, so
+  // the five store decorations are on sale (no comingSoon flag); the
+  // monthly-theme item keeps the flag. Still no effect label: their 2.5 lives
+  // in the Parade scorer.
+  const storeDecorationIds = ['show-ribbon', 'braided-mane-wrap', 'parade-blanket', 'glitter-spray', 'floral-browband'];
+
+  it('every decorative item is cosmetic with no bonus, presenceBonus or numericBonus; the five store decorations are on sale, the theme item Coming soon (Equoria-lsudd, Equoria-6y89o)', () => {
     for (const item of decorativeItems) {
       expect(item.isCosmetic).toBe(true);
-      expect(item.comingSoon).toBe(true);
+      expect(item.comingSoon).toBe(storeDecorationIds.includes(item.id) ? undefined : true);
       expect(item).not.toHaveProperty('numericBonus');
       expect(item).not.toHaveProperty('presenceBonus');
       expect(item).not.toHaveProperty('bonus');

@@ -284,7 +284,9 @@ describe('stored inputs (B-6, C-17)', () => {
         tieRolls: [],
       });
       expect(typeof inputs.version).toBe('string');
-      expect(inputs.decorations).toMatchObject({ gateOpen: false, points: 0 });
+      // Old contract (Equoria-dqnz1): the real launch gate was shut. New
+      // (Equoria-6y89o, Q-DESK-486/519): it is open; these horses wear nothing.
+      expect(inputs.decorations).toMatchObject({ gateOpen: true, points: 0 });
     }
   });
 });

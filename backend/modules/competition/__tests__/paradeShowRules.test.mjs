@@ -59,8 +59,16 @@ describe('Presentation halves (Q-DESK-549, P-27a, P-27b)', () => {
 });
 
 describe('decorations (P-14..P-14e, P-14a launch gate)', () => {
-  it('the gate is shut while fewer than four ordinary decorations are on sale (all comingSoon today)', () => {
-    expect(paradeDecorationsScoringOpen()).toBe(false);
+  // Old contract (Equoria-dqnz1): every decoration comingSoon, so the real
+  // catalogue kept the gate shut. New (Equoria-6y89o, Q-DESK-486/519): the five
+  // store decorations are on sale, so the real catalogue opens it.
+  it('the gate is open with the real catalogue: the five store decorations are on sale', () => {
+    expect(paradeDecorationsScoringOpen()).toBe(true);
+  });
+
+  it('the gate is shut while fewer than four ordinary decorations are on sale', () => {
+    const allComingSoon = tackCatalogItems('decorative').map(item => ({ ...item, comingSoon: true }));
+    expect(paradeDecorationsScoringOpen(allComingSoon)).toBe(false);
   });
 
   it('opens with four ordinary decorations on sale; a monthly-theme item does not count', () => {

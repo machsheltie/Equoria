@@ -6,10 +6,12 @@
  * Parade items, and what the stored score payload records for it (C-17).
  * Owner rulings: Q-DESK-486, 522, 523.
  *
- * Part 1 forces the P-14a launch gate open (scoreParadeEntries `decorationsOpen`),
- * because the real gate stays shut while every decoration is comingSoon.
- * Part 2 runs the nightly executor with the real, shut gate: Glitter's week is
- * recorded in the payload and scores 0.
+ * Part 1 forces the P-14a launch gate open (scoreParadeEntries `decorationsOpen`).
+ * Part 2 runs the nightly executor with the real gate. Old contract
+ * (Equoria-dqnz1): the real gate was shut (every decoration comingSoon), so
+ * Glitter's week was recorded and scored 0. New (Equoria-6y89o, Q-DESK-486/519):
+ * the five store decorations are on sale, the real gate is open, and the run
+ * scores them 2.5 each, the active spray included.
  *
  * TestFixture- fixtures, id-scoped fail-loud cleanup.
  */
@@ -143,8 +145,8 @@ describe('Glitter Spray week in the Parade scorer (B-9, gate forced open)', () =
   });
 });
 
-describe('Glitter Spray in a real nightly Parade run (gate shut)', () => {
-  it('stores whether the week was active at the run and scores 0 decorations', async () => {
+describe('Glitter Spray in a real nightly Parade run (real gate, open)', () => {
+  it('stores whether the week was active at the run and scores the decorations', async () => {
     const show = await prisma.show.create({
       data: {
         name: `TestFixture-uhk47-parade-${uid()}`,
@@ -175,12 +177,14 @@ describe('Glitter Spray in a real nightly Parade run (gate shut)', () => {
       select: { horseId: true, scoreInputs: true },
     });
     const byHorse = new Map(rows.map(r => [r.horseId, r.scoreInputs.decorations]));
+    // Three decorations plus the running spray, 2.5 each: 10.
     expect(byHorse.get(horses.sprayedThreeDaysAgo.id)).toMatchObject({
-      gateOpen: false,
-      points: 0,
+      gateOpen: true,
+      points: 10,
       glitterSpray: { active: true },
     });
-    expect(byHorse.get(horses.noSpray.id)).toMatchObject({ gateOpen: false, points: 0 });
+    // Four decorations, no spray: 10.
+    expect(byHorse.get(horses.noSpray.id)).toMatchObject({ gateOpen: true, points: 10 });
     expect(byHorse.get(horses.noSpray.id)).not.toHaveProperty('glitterSpray');
   }, 60000);
 });

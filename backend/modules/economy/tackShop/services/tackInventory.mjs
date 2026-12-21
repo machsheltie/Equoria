@@ -17,9 +17,13 @@
  *     constants/schema.mjs, the one discipline list.
  *   - Tack that does not score is kept in the game marked `comingSoon`, with no
  *     effect text.
- *   - Decorations count only in parade presentation, and parades are Coming
- *     soon (q32/q23, Equoria-dqnz1): they are sold marked `comingSoon` with no
- *     bonus label and no presentation number until parade scoring is built.
+ *   - Decorations count only in Parades (q32/q23). They were sold marked
+ *     `comingSoon` while Parades did not score (Equoria-dqnz1). Since the playable
+ *     Parade flow (Equoria-6y89o, orchestrator 2026-12-21 under Q-DESK-486/519)
+ *     the five store decorations are on sale and score 2.5 each in a Parade
+ *     (competition/rules/paradeShowRules.mjs); they carry no `bonus` label and
+ *     do nothing in any other show. The monthly-theme Snowflake Parade Tack
+ *     stays `comingSoon`.
  *   - An item with no art yet carries no `image` (client fallback); no invented art.
  *
  * Owner rulings 2026-12-08 (Equoria-2ioxx):
@@ -296,11 +300,10 @@ export const tackInventory = [
     ageRestriction: 2,
   },
 
-  // ── Decorative & Parade Tack (Equoria-dqnz1: Coming soon until parades score)
+  // ── Decorative & Parade Tack (on sale; 2.5 each in a Parade, Q-DESK-486/519)
   {
     id: 'show-ribbon',
     category: 'decorative',
-    comingSoon: true,
     name: 'Show Ribbon',
     description: 'A silk ribbon braided into the mane. Adds elegance and charm to parade shows.',
     cost: tackPrice,
@@ -311,7 +314,6 @@ export const tackInventory = [
   {
     id: 'braided-mane-wrap',
     category: 'decorative',
-    comingSoon: true,
     name: 'Braided Mane Wrap',
     description: 'Intricate braided mane styling with gold thread accents.',
     cost: tackPrice,
@@ -322,7 +324,6 @@ export const tackInventory = [
   {
     id: 'parade-blanket',
     category: 'decorative',
-    comingSoon: true,
     name: 'Parade Blanket',
     description:
       'Embroidered ceremonial blanket draped over the hindquarters. Impressive at full presentation speed.',
@@ -334,7 +335,6 @@ export const tackInventory = [
   {
     id: 'glitter-spray',
     category: 'decorative',
-    comingSoon: true,
     name: 'Glitter Spray',
     description:
       'Shimmering coat spray for that extra sparkle. Use once on one horse; it lasts a week.',
@@ -347,7 +347,6 @@ export const tackInventory = [
   {
     id: 'floral-browband',
     category: 'decorative',
-    comingSoon: true,
     name: 'Floral Browband',
     description:
       'Fresh flowers woven into the browband. A classic touch of nature for summer parade classes.',

@@ -37,8 +37,9 @@
  *                            522, 523).
  *
  * Launch gate P-14a / B-4 (DERIVED from Q-DESK-485): no decoration scores until
- * at least four ordinary store decorations are on sale for coins. Today every
- * decoration is comingSoon, so decoration points are 0 for every horse.
+ * at least four ordinary store decorations are on sale for coins. Since
+ * Equoria-6y89o (2026-12-21) the five store decorations are on sale (not
+ * comingSoon), so the gate is open with the real catalogue.
  */
 
 import {

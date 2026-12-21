@@ -13,8 +13,9 @@
  * no rider trait items); Q-DESK-463 (Parade temperament row); Q-DESK-549
  * (grooming + rider stars); Q-DESK-625 (riding tack adds nothing); Q-DESK-627
  * (run-night rider; none = 0 rider points); Q-DESK-482 (broken data is never
- * scored on an invented value). Decorations stay at 0 behind the P-14a launch
- * gate while every decoration is comingSoon.
+ * scored on an invented value). Decorations: store-bought 2.5 each (Q-DESK-519);
+ * the P-14a launch gate is open since the five store decorations went on sale
+ * (Equoria-6y89o, 2026-12-21).
  *
  * Every horse: gaits 70/69/70/69 (movement 69.5), conformation 72 in all eight
  * regions, health Very Good (+3%). Luck is pinned to +1% for every entry.
@@ -193,18 +194,20 @@ beforeAll(async () => {
   });
   groomIds.push(groom.id);
 
-  // Worked example 3.6 without decorations: 6 of 7 dates groomed, a 3-star rider,
-  // Calm. Two decorations listed, which score 0 while the launch gate is shut.
+  // Worked example 3.6 with only its two store decorations (no Rare item, no
+  // Glitter Spray): 6 of 7 dates groomed, a 3-star rider, Calm, Show Ribbon and
+  // Floral Browband at 2.5 each. Old contract (Equoria-dqnz1): the two scored 0
+  // behind the shut launch gate. New (Equoria-6y89o, Q-DESK-486/519): they add 5.
   await makeHorse('example', { tack: { decorations: ['show-ribbon', 'floral-browband'] } });
   await assignRider(horses.example, 'intermediate');
   await groomOn(horses.example, [2, 3, 4, 5, 6, 7]);
 
-  // The same horse, plus everything only a ridden show reads: an active Heart,
-  // Dressage saddle and bridle, trained Dressage value, and a rider whose hidden
-  // items match the discipline and the Heart trait.
+  // The same horse (its two decorations included), plus everything only a ridden
+  // show reads: an active Heart, Dressage saddle and bridle, trained Dressage
+  // value, and a rider whose hidden items match the discipline and the Heart trait.
   await makeHorse('ridden', {
     epigeneticModifiers: traits(['heart']),
-    tack: { saddle: 'dressage-saddle', bridle: 'double-bridle' },
+    tack: { saddle: 'dressage-saddle', bridle: 'double-bridle', decorations: ['show-ribbon', 'floral-browband'] },
     disciplineScores: { Dressage: 100 },
   });
   await assignRider(horses.ridden, 'intermediate', [
@@ -227,7 +230,9 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 60000);
 
 describe('the Parade scorer (Equoria-bb4i2)', () => {
-  it('scores worked example 3.6 without decorations: base 77.19, +4%, final 80', () => {
+  // 0.40 x (300/7 + 30) + 0.30 x 69.5 + 20 + 0.10 x 72 = 77.192857, plus 2 x 2.5
+  // decorations = 82.192857; x (1 + (3 + 1)/100) = 85.4806, rounded 85.
+  it('scores worked example 3.6 with two store decorations: base 82.19, +4%, final 85', () => {
     const row = results.get(horses.example.id);
     expect(row.scoreInputs).toMatchObject({
       version: 'paradeShow-bb4i2-v1',
@@ -240,17 +245,17 @@ describe('the Parade scorer (Equoria-bb4i2)', () => {
       temperamentPoints: 20,
       healthPercent: 3,
       luckPercent: 1,
-      decorations: { gateOpen: false, worn: ['show-ribbon', 'floral-browband'], points: 0 },
+      decorations: { gateOpen: true, worn: ['show-ribbon', 'floral-browband'], points: 5 },
     });
     expect(row.scoreInputs.groomingPoints).toBeCloseTo(300 / 7, 6);
-    expect(row.scoreInputs.base).toBeCloseTo(77.192857, 5);
-    expect(Number(row.score)).toBe(80);
+    expect(row.scoreInputs.base).toBeCloseTo(82.192857, 5);
+    expect(Number(row.score)).toBe(85);
   });
 
-  it('gives no Heart floor, riding tack, training points or rider items: the same 80', () => {
+  it('gives no Heart floor, riding tack, training points or rider items: the same 85', () => {
     const example = results.get(horses.example.id);
     const ridden = results.get(horses.ridden.id);
-    expect(Number(ridden.score)).toBe(80);
+    expect(Number(ridden.score)).toBe(85);
     expect(ridden.scoreInputs.luckPercent).toBe(1);
     expect(ridden.scoreInputs.base).toBe(example.scoreInputs.base);
     for (const rideOnly of [

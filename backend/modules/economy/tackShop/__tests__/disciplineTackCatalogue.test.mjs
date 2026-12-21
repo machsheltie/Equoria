@@ -99,16 +99,33 @@ describe('the four hallucinated crafted items are gone (q05)', () => {
 
 describe('tack that does not score is Coming soon with no effect text (q32)', () => {
   // Decorations were exempt until Equoria-dqnz1 (owner q32/q23): they score
-  // only in parades, which are Coming soon, so they are non-scoring too.
+  // only in parades, which did not score then, so they were marked comingSoon.
   // Old contract: only saddles and bridles scored. Owner rulings 2026-12-08
   // (Q-DESK-530, Q-DESK-531): halters and lead ropes score in Conformation Shows.
   const scoring = ['saddle', 'bridle', 'halter', 'leadRope'];
+  // Old contract (Equoria-dqnz1): decorations were non-scoring and Coming soon.
+  // New (Equoria-6y89o, Q-DESK-486/519): the five store decorations score 2.5
+  // each in a Parade, so they are on sale; they still carry no effect text.
+  const storeDecorationIds = ['show-ribbon', 'braided-mane-wrap', 'parade-blanket', 'glitter-spray', 'floral-browband'];
 
   it('marks every non-scoring shop item comingSoon and strips effect fields', () => {
-    const items = allTackItems().filter(item => !scoring.includes(item.category));
+    const items = allTackItems().filter(
+      item => !scoring.includes(item.category) && !storeDecorationIds.includes(item.id),
+    );
     expect(items.length).toBeGreaterThan(0);
     for (const item of items) {
       expect(item.comingSoon).toBe(true);
+      expect(item.bonus).toBeUndefined();
+      expect(item.numericBonus).toBeUndefined();
+      expect(item.presenceBonus).toBeUndefined();
+    }
+  });
+
+  it('puts the five store decorations on sale with no effect text (Parades score them, Equoria-6y89o)', () => {
+    const decorations = allTackItems().filter(item => storeDecorationIds.includes(item.id));
+    expect(decorations.map(item => item.id).sort()).toEqual([...storeDecorationIds].sort());
+    for (const item of decorations) {
+      expect(item.comingSoon).toBeUndefined();
       expect(item.bonus).toBeUndefined();
       expect(item.numericBonus).toBeUndefined();
       expect(item.presenceBonus).toBeUndefined();
