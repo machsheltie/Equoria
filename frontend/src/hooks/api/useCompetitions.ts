@@ -16,6 +16,7 @@ import {
   CompetitionListPageParams,
   CompetitionListPageResult,
   EligibilityResult,
+  ShowEntryOptions,
 } from '@/lib/api-client';
 
 // Query Keys
@@ -26,9 +27,24 @@ export const competitionKeys = {
   disciplines: () => [...competitionKeys.all, 'disciplines'] as const,
   eligibility: (horseId: number, discipline: string) =>
     [...competitionKeys.all, 'eligibility', horseId, discipline] as const,
+  entryOptions: (showId: number) => [...competitionKeys.all, 'entryOptions', showId] as const,
 };
 
 // Hooks
+/**
+ * The player's horses judged against one show (Equoria-6y89o): eligible or the
+ * reason not, already entered, rider and groom; for a Parade also the
+ * decorations worn and the Glitter Spray week. Off while showId is null.
+ */
+export function useShowEntryOptions(showId: number | null) {
+  return useQuery<ShowEntryOptions, ApiError>({
+    queryKey: competitionKeys.entryOptions(showId ?? 0),
+    queryFn: () => competitionsApi.entryOptions(showId as number),
+    enabled: showId !== null,
+    staleTime: 0,
+  });
+}
+
 /**
  * The open shows. With a level (1-20) the server lists only the shows open to
  * that level (Equoria-i33ow); the previous list stays on screen while a new

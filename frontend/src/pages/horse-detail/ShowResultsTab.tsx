@@ -81,10 +81,21 @@ function WinningsCell({ row }: { row: HorseShowResultRow }) {
   if (row.conformationAward) {
     return <>{`${row.conformationAward.ribbon} ribbon`}</>;
   }
+  // A Parade pays its ribbon beside any prize (P-18, Equoria-6y89o).
+  const paradeRibbon = row.paradeAward ? (
+    <span className="show-ledger__ribbon" data-ribbon={row.paradeAward.ribbon.toLowerCase()}>
+      {`${row.paradeAward.ribbon} ribbon`}
+    </span>
+  ) : null;
   if (row.winnings === null) {
-    return <>{UNKNOWN}</>;
+    return paradeRibbon ?? <>{UNKNOWN}</>;
   }
-  return <Currency amount={row.winnings} />;
+  return (
+    <>
+      <Currency amount={row.winnings} />
+      {paradeRibbon}
+    </>
+  );
 }
 
 function statGainLabel(row: HorseShowResultRow): string {

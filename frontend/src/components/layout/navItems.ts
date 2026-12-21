@@ -5,8 +5,8 @@
  * addition that News and Guide belong under Community: the menu is five groups —
  * Home, World, Community, Marketplace and Compete. Grooms, Riders and Trainers
  * sit in the Marketplace because they are all for hire. A destination is listed
- * only once its page exists; Parades have no page yet and are left out until
- * they do. Seasonal Events (the weekly tasks) sits under Compete, owner ruling
+ * only once its page exists; Parades joined Compete once their tab could take a
+ * real entry end to end (Equoria-6y89o). Seasonal Events (the weekly tasks) sits under Compete, owner ruling
  * Q-DESK-589. Breeding Specialist and Bridleway Clothiers have
  * live World pages per owner ruling 2026-12-07 (BF-02-WORLD-DESTINATIONS).
  *
@@ -51,6 +51,7 @@ import {
   Medal,
   Ribbon,
   CalendarDays,
+  Flower2,
   type LucideIcon,
 } from 'lucide-react';
 import { sortWorldPlaces } from '@/constants/worldPlaces';
@@ -204,6 +205,7 @@ export const navRealms: NavRealm[] = [
     items: [
       { name: 'Ridden Shows', href: '/competitions', Icon: Trophy },
       { name: 'Conformation Shows', href: '/competitions?tab=conformation', Icon: Ribbon },
+      { name: 'Parades', href: '/competitions?tab=parades', Icon: Flower2 },
       // Equoria-m1wpx (owner ruling Q-DESK-589): the month's theme and weekly tasks.
       { name: 'Seasonal Events', href: '/seasonal-events', Icon: CalendarDays },
     ],

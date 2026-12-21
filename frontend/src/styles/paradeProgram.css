@@ -1,0 +1,312 @@
+/*
+ * Parades (Equoria-6y89o): the parade program on the Arena's Parades tab and
+ * the entry dialog's turnout. DESIGN.md competition-program family: each
+ * Parade is a line of the program led by its night, not a card in a grid.
+ * Authored CSS on Celestial Night tokens only. Phone: each line stacks; the
+ * night marker stays beside the name, nothing scrolls sideways.
+ */
+
+.parade-program {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.parade-program__intro {
+  margin-bottom: var(--space-6);
+  max-width: 44rem;
+}
+
+.parade-program__title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-entity);
+  font-size: var(--text-2xl);
+  color: var(--gold-400);
+}
+
+.parade-program__lede,
+.parade-program__empty {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.parade-program__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.parade-program__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 2px solid var(--alpha-gold-primary-30);
+}
+
+.parade-program__line {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-4) 0;
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.parade-program__line:last-child {
+  border-bottom: none;
+}
+
+/* The night marker sits on the route line like a lantern on a post. */
+.parade-program__night {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 0 0 -1.05rem;
+  padding: var(--space-2) 0;
+  width: 3.5rem;
+  border: 1px solid var(--alpha-gold-primary-40);
+  border-radius: var(--radius-md);
+  background: var(--bg-midnight);
+  box-shadow: 0 0 12px var(--alpha-gold-ember-20);
+  line-height: 1.1;
+}
+
+.parade-program__month {
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.parade-program__day {
+  font-family: var(--font-entity);
+  font-size: var(--text-xl);
+  color: var(--gold-light);
+}
+
+.parade-program__name {
+  margin: 0;
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  color: var(--text-primary);
+}
+
+.parade-program__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.parade-program__fee {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.parade-program__fee-label {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 40rem) {
+  .parade-program__line {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+
+  .parade-program__fee,
+  .parade-program__choose {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* ── Entry dialog ──────────────────────────────────────────────────────── */
+
+.parade-entry {
+  display: grid;
+  gap: var(--space-5);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.parade-entry__judging {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.parade-entry__judging strong {
+  color: var(--gold-light);
+  font-weight: 600;
+}
+
+.parade-entry__horses {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.parade-entry__legend {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.parade-entry__horse {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.parade-entry__horse:has(input:checked) {
+  background: var(--alpha-gold-primary-10);
+  box-shadow: inset 2px 0 0 var(--gold-primary);
+}
+
+.parade-entry__horse[data-ready='no'] {
+  cursor: default;
+}
+
+.parade-entry__horse input {
+  accent-color: var(--gold-primary);
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.parade-entry__horse input:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.parade-entry__horse-name {
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+}
+
+.parade-entry__horse[data-ready='no'] .parade-entry__horse-name {
+  color: var(--text-secondary);
+}
+
+.parade-entry__horse-note {
+  grid-column: 2;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.parade-entry__horse[data-ready='yes'] .parade-entry__horse-note {
+  color: var(--status-success);
+}
+
+.parade-entry__turnout {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--alpha-gold-primary-30);
+}
+
+.parade-entry__team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.parade-entry__team strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.parade-entry__subhead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.parade-entry__count {
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.parade-entry__worn,
+.parade-entry__spares {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.parade-entry__ornament {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.parade-entry__worn .parade-entry__ornament::before {
+  content: '✦';
+  color: var(--gold-primary);
+  margin-right: var(--space-2);
+}
+
+.parade-entry__worn .parade-entry__ornament > span {
+  flex: 1;
+}
+
+.parade-entry__ornament[data-glitter='on'] > span {
+  color: var(--gold-light);
+}
+
+.parade-entry__quiet {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.parade-entry__entered {
+  margin: 0;
+  padding: var(--space-4) 0;
+  font-size: var(--text-lg);
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.parade-entry__entered strong {
+  font-family: var(--font-entity);
+  color: var(--gold-light);
+}
+
+.parade-entry__refusal {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--status-danger);
+  background: var(--badge-danger-bg);
+  color: var(--text-primary);
+}
+
+/* A Parade ribbon in the results list, named in words (P-18). */
+.parade-ribbon {
+  font-size: var(--text-sm);
+  color: var(--gold-light);
+  white-space: nowrap;
+}

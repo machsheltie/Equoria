@@ -4,6 +4,7 @@
  *   GET  /api/v1/inventory         → InventoryData   (fetchWithAuth unwraps data.data)
  *   POST /api/v1/inventory/equip   → EquipResult
  *   POST /api/v1/inventory/unequip → UnequipResult
+ *   POST /api/v1/inventory/apply-glitter-spray → the sprayed horse (Equoria-6y89o)
  */
 
 import { apiClient } from '../http/apiClient.js';
@@ -54,4 +55,7 @@ export const inventoryApi = {
     apiClient.post<EquipResult>('/api/v1/inventory/equip', vars),
   unequipItem: (vars: { inventoryItemId: string }) =>
     apiClient.post<UnequipResult>('/api/v1/inventory/unequip', vars),
+  /** Use one Glitter Spray on one horse; it lasts seven Eastern days (Q-DESK-486). */
+  applyGlitterSpray: (vars: { inventoryItemId: string; horseId: number }) =>
+    apiClient.post<unknown>('/api/v1/inventory/apply-glitter-spray', vars),
 };

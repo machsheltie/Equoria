@@ -45,6 +45,46 @@ export interface ShowFieldResponse {
   entries: ShowFieldEntry[];
 }
 
+/**
+ * GET /api/v1/competition/show/:showId/entry-options (Equoria-6y89o): the
+ * signed-in player's horses judged against one show by the entry
+ * transaction's own rules. Parades add the decorations each horse wears and
+ * whether its Glitter Spray week covers the run night. No score or breakdown.
+ */
+export interface ShowEntryOptionHorse {
+  horseId: number;
+  name: string;
+  alreadyEntered: boolean;
+  eligible: boolean;
+  /** The refusal code when not eligible, else null. */
+  code: string | null;
+  /** The player-facing reason when not eligible, else null. */
+  reason: string | null;
+  rider: { id: number; name: string } | null;
+  groom: { id: number; name: string } | null;
+  /** Parades only: the different decorations the horse wears now. */
+  decorations?: Array<{ itemId: string; name: string }>;
+  /** Parades only: whether Glitter Spray's week covers the run night. */
+  glitterSprayOnRunNight?: boolean;
+}
+
+export interface ShowEntryOptions {
+  show: {
+    id: number;
+    name: string;
+    showType: string;
+    discipline: string;
+    entryFee: number;
+    closeDate: string | null;
+    status: string;
+    entryOpen: boolean;
+    heldBy: 'game' | 'club' | 'player';
+    /** Parades only: how many decoration places a horse has (four). */
+    decorationPlaces?: number;
+  };
+  horses: ShowEntryOptionHorse[];
+}
+
 export interface CompetitionPagination {
   currentPage: number;
   pageSize: number;
@@ -259,6 +299,9 @@ export const competitionsApi = {
    * header (entry count, max, days remaining, status). Used by
    * CompetitionFieldPreview.
    */
+  /** The player's horses judged for one show (Equoria-6y89o). */
+  entryOptions: (showId: number) =>
+    apiClient.get<ShowEntryOptions>(`/api/v1/competition/show/${showId}/entry-options`),
   getShowField: (showId: number) =>
     apiClient.get<ShowFieldResponse>(`/api/v1/competition/show/${showId}/entries`),
 };

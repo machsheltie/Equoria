@@ -21,6 +21,7 @@ import type { NamedCrest } from '@/lib/api/crestBadges';
 import type { CrestBadgeSource } from '@/hooks/api/useCrestBadges';
 import { resultIdOf, type ParticipantResult } from '@/lib/api/competitionResults';
 import type { SortDirection, SortField } from './useCompetitionResultsModal';
+import '@/styles/paradeProgram.css';
 
 /**
  * Get placement badge styling based on rank
@@ -330,6 +331,12 @@ const ResultsRankings = memo(function ResultsRankings({
                       {result.rank ?? '—'}
                     </span>
                     {result.rank !== null && <PlacementBadge rank={result.rank} />}
+                    {/* A Parade ribbon by place, named in words (P-18, Equoria-6y89o). */}
+                    {result.paradeAward && (
+                      <span className="parade-ribbon" data-testid="parade-ribbon">
+                        {`${result.paradeAward.ribbon} ribbon`}
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">

@@ -160,7 +160,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: '**Parades are coming soon.** They will be all about presentation, and this is how they will be judged:',
+        text: '**Parades** are all about presentation. Enter from the Parades tab of the Competition Arena: the horse needs its rider, and its groom keeps it turned out. This is how a parade is judged:',
       },
       {
         kind: 'table',
@@ -175,7 +175,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "Decorations from the Tack Shop's Decorative & Parade range help only the presentation part of a parade score. They do nothing in other shows.",
+        text: "Decorations from the Tack Shop's Decorative & Parade range help only the presentation part of a parade score. They do nothing in other shows. A horse wears up to four different decorations, and Glitter Spray lasts a week and takes one of the four places.",
       },
     ],
   },

@@ -233,3 +233,32 @@
     margin-right: 8px;
   }
 }
+
+/* A Parade ribbon (Equoria-6y89o): the colour is always named in words; the
+   small rosette only echoes it. */
+.show-ledger__ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+}
+
+.show-ledger__ribbon::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--text-primary);
+}
+
+.show-ledger__ribbon[data-ribbon='blue']::before {
+  background: var(--status-info);
+}
+
+.show-ledger__ribbon[data-ribbon='red']::before {
+  background: var(--status-danger);
+}
+
+.show-ledger__ribbon[data-ribbon='yellow']::before {
+  background: var(--status-warning);
+}

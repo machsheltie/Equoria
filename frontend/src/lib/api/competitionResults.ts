@@ -25,6 +25,14 @@ export interface ConformationAward {
 }
 
 /**
+ * A Parade result's ribbon by place (P-18, Q-DESK-487): Blue, Red, Yellow, then
+ * White for every other finisher. Present only on Parade results.
+ */
+export interface ParadeAward {
+  ribbon: string;
+}
+
+/**
  * One result row of GET /api/v1/competition/show/:showId/results — the backend's
  * scoped DTO (backend/modules/competition/services/competitionResultRecord.mjs,
  * Equoria-q4uem.10, owner ruling R4). Unrecorded values are null, never 0.
@@ -55,6 +63,8 @@ export interface ShowResultRow {
   /** Filled only on the viewer's own horses (owner ruling R7). */
   statGain: StatGain | null;
   conformationAward: ConformationAward | null;
+  /** Parade results only (Equoria-6y89o); absent on every other show. */
+  paradeAward?: ParadeAward | null;
 }
 
 /** The show header of the show-results DTO; null when the show does not exist. */
@@ -97,6 +107,8 @@ export interface ParticipantResult {
   horsePointsAwarded: number | null;
   statGain: StatGain | null;
   conformationAward: ConformationAward | null;
+  /** Parade results only (Equoria-6y89o); absent on every other show. */
+  paradeAward?: ParadeAward | null;
 }
 
 /**
@@ -166,6 +178,7 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
         horsePointsAwarded: r.horsePointsAwarded,
         statGain: r.statGain,
         conformationAward: r.conformationAward,
+        paradeAward: r.paradeAward ?? null,
       };
       resultIds.set(row, r.resultId);
       return row;
@@ -420,6 +433,8 @@ export interface HorseShowResultRow {
   /** The owner's post-show stat gain (the route is owner-only). */
   statGain: StatGain | null;
   conformationAward: ConformationAward | null;
+  /** Parade results only (Equoria-6y89o); absent on every other show. */
+  paradeAward?: ParadeAward | null;
 }
 
 /** The route's pagination block (backend utils/paginationHelper). */

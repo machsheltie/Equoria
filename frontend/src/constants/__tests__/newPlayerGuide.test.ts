@@ -153,8 +153,12 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
     expect(joined).toContain('between +1% and +10%');
   });
 
-  it('presents parades as coming soon with their 40/30/20/10 breakdown', () => {
-    expect(allText.join(' ')).toContain('**Parades are coming soon.**');
+  // Old contract: "Parades are coming soon". Bead Equoria-6y89o acceptance: the
+  // coming-soon copy goes once a Parade can be entered end to end.
+  it('presents parades as open, entered from the Arena, with their 40/30/20/10 weights', () => {
+    const joined = allText.join(' ');
+    expect(joined).not.toMatch(/parades are coming soon/i);
+    expect(joined).toContain('Enter from the Parades tab of the Competition Arena');
     expect(tableCaptioned('How a parade is judged')?.rows).toEqual([
       ['Presentation and grooming', '40%'],
       ['Movement or gait', '30%'],

@@ -43,7 +43,9 @@ const ruling: Record<string, string[]> = {
     'Guide',
   ],
   Marketplace: ['Horse Trader', 'Horse Marketplace', 'Grooms', 'Riders', 'Trainers'],
-  Compete: ['Ridden Shows', 'Conformation Shows', 'Seasonal Events'],
+  // Old contract: Parades left out until a page existed. Bead Equoria-6y89o acceptance
+  // (owner-ruled Parade flow): Parades join Compete once the flow works end to end.
+  Compete: ['Ridden Shows', 'Conformation Shows', 'Parades', 'Seasonal Events'],
 };
 
 /** Does the app's route table have a page at this path? */
@@ -90,6 +92,8 @@ describe('main menu realms (owner rulings q249 & BF-02-FINAL)', () => {
     expect(compete.items.map((item) => item.href)).toEqual([
       '/competitions',
       '/competitions?tab=conformation',
+      // Equoria-6y89o: Parades on their own tab once the flow works (old contract: absent).
+      '/competitions?tab=parades',
       '/seasonal-events',
     ]);
   });
@@ -98,6 +102,9 @@ describe('main menu realms (owner rulings q249 & BF-02-FINAL)', () => {
     expect(currentMenuHref('/marketplace/horses', '', navMenuHrefs)).toBe('/marketplace/horses');
     expect(currentMenuHref('/marketplace', '', navMenuHrefs)).toBe('/marketplace');
     expect(currentMenuHref('/competitions', '', navMenuHrefs)).toBe('/competitions');
+    expect(currentMenuHref('/competitions', '?tab=parades', navMenuHrefs)).toBe(
+      '/competitions?tab=parades'
+    );
     expect(currentMenuHref('/competitions', '?tab=conformation', navMenuHrefs)).toBe(
       '/competitions?tab=conformation'
     );

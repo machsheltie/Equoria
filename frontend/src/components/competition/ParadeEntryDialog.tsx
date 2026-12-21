@@ -1,0 +1,378 @@
+/**
+ * ParadeEntryDialog (Equoria-6y89o)
+ *
+ * Bringing a horse to one Parade. Every horse the player owns is listed with
+ * the server's verdict from GET /competition/show/:showId/entry-options, which
+ * judges each horse by the entry transaction's own rules, so a horse shown
+ * ready is never refused for a reason the screen hid. A horse that cannot go
+ * says why in the server's words.
+ *
+ * Owner rulings this follows:
+ *  - A Parade horse needs its rider and keeps its groom (Q-DESK-549, P-27c, P-6).
+ *  - Up to four different decorations; Glitter Spray covers one horse for seven
+ *    Eastern days and takes one of the four places (P-12a, P-14b, Q-DESK-486/523).
+ *    Decorations are put on and taken off with the inventory's own equip routes;
+ *    the judges read them on parade night, not at entry (design round 2).
+ *  - The fee is on the Enter button; one click enters, no confirm page
+ *    (owner 2026-10-26). POST /competition/enter charges once and enters once.
+ *  - Players see the weights in words, never a horse's breakdown (P-20, B-7).
+ */
+
+import { type JSX, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  GameDialog,
+  GameDialogContent,
+  GameDialogHeader,
+  GameDialogTitle,
+  GameDialogDescription,
+  GameDialogBody,
+  GameDialogFooter,
+} from '@/components/ui/game/GameDialog';
+import { Button } from '@/components/ui/button';
+import { InlineError, SectionLoading } from '@/components/ui/state';
+import { formatDate } from '@/lib/formatDate';
+import { competitionKeys, useShowEntryOptions } from '@/hooks/api/useCompetitions';
+import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
+import { useInventory } from '@/hooks/api/useInventory';
+import { useAuth } from '@/contexts/AuthContext';
+import { competitionsApi, type ShowEntryOptionHorse } from '@/lib/api-client';
+import { inventoryApi, type InventoryItem } from '@/lib/api/inventory';
+import { actionMessageFor, enterShowRefused, equipRefused } from '@/lib/http/actionMessage';
+import { userMessageFor } from '@/lib/http/userMessage';
+
+const glitterSprayItemId = 'glitter-spray';
+
+/** Refusals of the entry POST the entry-options verdict cannot foresee. */
+const paradeEntryCodes = {
+  alreadyEntered: 'That horse is already on this Parade list.',
+  insufficientFunds: "You don't have enough coins for this entry fee.",
+  entryPeriodClosed: 'Entries for this Parade have closed.',
+  showNotOpen: 'This Parade is no longer taking entries.',
+  riderRequired: 'A Parade horse needs its rider. Assign a rider to this horse first.',
+};
+
+function heldByLine(heldBy: string): string {
+  return heldBy === 'club' ? 'Held by a club' : "Held by the game's monthly event";
+}
+
+function feeLabel(fee: number): string {
+  return fee > 0 ? `Enter for ${fee.toLocaleString('en-US')} coins` : 'Enter for free';
+}
+
+export interface ParadeEntryDialogProps {
+  showId: number;
+  onClose: () => void;
+}
+
+export default function ParadeEntryDialog({
+  showId,
+  onClose,
+}: ParadeEntryDialogProps): JSX.Element {
+  const queryClient = useQueryClient();
+  const { refetchProfile } = useAuth();
+  const options = useShowEntryOptions(showId);
+  const inventory = useInventory();
+  const [chosenId, setChosenId] = useState<number | null>(null);
+  const [entered, setEntered] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const show = options.data?.show;
+  const horses = useMemo(() => options.data?.horses ?? [], [options.data]);
+  // The first horse that can go is chosen until the player picks another.
+  const chosen: ShowEntryOptionHorse | undefined =
+    horses.find((h) => h.horseId === chosenId) ?? horses.find((h) => h.eligible);
+
+  const refreshAfterDress = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: competitionKeys.entryOptions(showId) }),
+      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+      queryClient.invalidateQueries({ queryKey: ['equippable'] }),
+    ]);
+
+  const dress = useMutation<unknown, unknown, () => Promise<unknown>>({
+    mutationFn: (action) => action(),
+    onSuccess: async () => {
+      setError(null);
+      await refreshAfterDress();
+    },
+    onError: (err) => setError(actionMessageFor(err, equipRefused)),
+  });
+
+  const enter = useMutation<unknown, unknown, ShowEntryOptionHorse>({
+    mutationFn: (horse) => competitionsApi.enter({ competitionId: showId, horseId: horse.horseId }),
+    onSuccess: async (_data, horse) => {
+      setError(null);
+      setEntered(horse.name);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
+        queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        refetchProfile(),
+      ]);
+    },
+    onError: (err) => setError(actionMessageFor(err, enterShowRefused, paradeEntryCodes)),
+  });
+
+  const busy = dress.isPending || enter.isPending;
+  const title = show ? show.name : 'Parade';
+
+  return (
+    <GameDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
+      <GameDialogContent
+        size="lg"
+        data-testid="parade-entry-dialog"
+        onInteractOutside={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (busy) e.preventDefault();
+        }}
+      >
+        <GameDialogHeader>
+          <GameDialogTitle variant="ceremonial">{title}</GameDialogTitle>
+          <GameDialogDescription>
+            {show
+              ? `${heldByLine(show.heldBy)} · Entries close ${formatDate(show.closeDate)}`
+              : 'Reading your stable…'}
+          </GameDialogDescription>
+        </GameDialogHeader>
+
+        <GameDialogBody>
+          <div className="parade-entry">
+            {options.isLoading && <SectionLoading label="Reading your stable" minHeight="120px" />}
+
+            {options.error && (
+              <div className="parade-program__error">
+                <InlineError
+                  message={`Couldn't read your horses for this Parade. ${userMessageFor(options.error).message}`}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void options.refetch()}
+                >
+                  Try again
+                </Button>
+              </div>
+            )}
+
+            {entered && show && (
+              <p className="parade-entry__entered" role="status" data-testid="parade-entered">
+                <strong>{entered}</strong> is on the list for {show.name}. The ribbon, Horse Points
+                and prizes arrive with the results after parade night.
+              </p>
+            )}
+
+            {show && !entered && (
+              <>
+                <p className="parade-entry__judging">
+                  The judges weigh <strong>presentation 40</strong>, <strong>movement 30</strong>,{' '}
+                  <strong>temperament 20</strong> and <strong>conformation 10</strong>. Grooming and
+                  the decorations worn on parade night count toward presentation.
+                </p>
+
+                {horses.length === 0 && (
+                  <p className="parade-program__empty">
+                    You have no horses to bring to this Parade.
+                  </p>
+                )}
+
+                {horses.length > 0 && (
+                  <fieldset className="parade-entry__horses">
+                    <legend className="parade-entry__legend">Which horse walks the route?</legend>
+                    {horses.map((horse) => (
+                      <label
+                        key={horse.horseId}
+                        className="parade-entry__horse"
+                        data-ready={horse.eligible ? 'yes' : 'no'}
+                        data-testid={`parade-horse-${horse.horseId}`}
+                      >
+                        <input
+                          type="radio"
+                          name={`parade-${showId}-horse`}
+                          value={horse.horseId}
+                          checked={chosen?.horseId === horse.horseId}
+                          disabled={!horse.eligible || busy}
+                          onChange={() => setChosenId(horse.horseId)}
+                        />
+                        <span className="parade-entry__horse-name">{horse.name}</span>
+                        <span className="parade-entry__horse-note">
+                          {horse.alreadyEntered
+                            ? 'Already entered'
+                            : horse.eligible
+                              ? 'Ready'
+                              : horse.reason}
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+
+                {chosen && (
+                  <HorseTurnout
+                    horse={chosen}
+                    places={show.decorationPlaces ?? 4}
+                    inventory={inventory.items}
+                    busy={busy}
+                    onDress={(action) => dress.mutate(action)}
+                  />
+                )}
+              </>
+            )}
+
+            {error && (
+              <p className="parade-entry__refusal" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        </GameDialogBody>
+
+        <GameDialogFooter>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
+            {entered ? 'Close' : 'Not now'}
+          </Button>
+          {show && !entered && (
+            <Button
+              type="button"
+              onClick={() => chosen && enter.mutate(chosen)}
+              disabled={!chosen || !chosen.eligible || !show.entryOpen || busy}
+              pending={enter.isPending}
+              data-testid="parade-enter"
+            >
+              {feeLabel(show.entryFee)}
+            </Button>
+          )}
+        </GameDialogFooter>
+      </GameDialogContent>
+    </GameDialog>
+  );
+}
+
+interface HorseTurnoutProps {
+  horse: ShowEntryOptionHorse;
+  places: number;
+  inventory: InventoryItem[];
+  busy: boolean;
+  onDress: (action: () => Promise<unknown>) => void;
+}
+
+/** The chosen horse's rider, groom and decorations, with put-on and take-off. */
+function HorseTurnout({ horse, places, inventory, busy, onDress }: HorseTurnoutProps): JSX.Element {
+  const worn = horse.decorations ?? [];
+  const glitter = horse.glitterSprayOnRunNight === true;
+  const used = worn.length + (glitter ? 1 : 0);
+  const full = used >= places;
+  const wornIds = new Set(worn.map((d) => d.itemId));
+  const decorative = inventory.filter((item) => item.category === 'decorative');
+  // The inventory record a worn decoration came from, so it can be taken off.
+  const recordOf = (itemId: string) =>
+    decorative.find((item) => item.itemId === itemId && item.equippedToHorseId === horse.horseId);
+  // One spare of each decoration the horse is not already wearing.
+  const spares = decorative.filter(
+    (item, i, all) =>
+      item.itemId !== glitterSprayItemId &&
+      !item.equippedToHorseId &&
+      !wornIds.has(item.itemId) &&
+      all.findIndex((other) => other.itemId === item.itemId && !other.equippedToHorseId) === i
+  );
+  const spray = decorative.find((item) => item.itemId === glitterSprayItemId && item.quantity > 0);
+
+  return (
+    <section className="parade-entry__turnout" aria-label={`${horse.name}'s turnout`}>
+      <p className="parade-entry__team">
+        <span>
+          Ridden by <strong>{horse.rider ? horse.rider.name : 'no rider yet'}</strong>
+        </span>
+        <span>
+          Groomed by <strong>{horse.groom ? horse.groom.name : 'no groom yet'}</strong>
+        </span>
+      </p>
+
+      <h3 className="parade-entry__subhead">
+        Decorations <span className="parade-entry__count">{`${used} of ${places} places`}</span>
+      </h3>
+      <ul className="parade-entry__worn" data-testid="parade-worn">
+        {worn.map((d) => {
+          const record = recordOf(d.itemId);
+          return (
+            <li key={d.itemId} className="parade-entry__ornament">
+              <span>{d.name}</span>
+              {record && (
+                <Button
+                  type="button"
+                  variant="link"
+                  disabled={busy}
+                  onClick={() =>
+                    onDress(() => inventoryApi.unequipItem({ inventoryItemId: record.id }))
+                  }
+                >
+                  Take off
+                </Button>
+              )}
+            </li>
+          );
+        })}
+        <li className="parade-entry__ornament" data-glitter={glitter ? 'on' : 'off'}>
+          {glitter ? (
+            <span>Glitter Spray sparkles through parade night</span>
+          ) : (
+            <span className="parade-entry__quiet">No Glitter Spray on parade night</span>
+          )}
+          {!glitter && spray && (
+            <Button
+              type="button"
+              variant="link"
+              disabled={busy || full}
+              onClick={() =>
+                onDress(() =>
+                  inventoryApi.applyGlitterSpray({
+                    inventoryItemId: spray.id,
+                    horseId: horse.horseId,
+                  })
+                )
+              }
+            >
+              Use Glitter Spray
+            </Button>
+          )}
+        </li>
+      </ul>
+
+      {spares.length > 0 && (
+        <ul className="parade-entry__spares" aria-label="Decorations you own">
+          {spares.map((item) => (
+            <li key={item.id} className="parade-entry__ornament">
+              <span>{item.name}</span>
+              <Button
+                type="button"
+                variant="link"
+                disabled={busy || full}
+                onClick={() =>
+                  onDress(() =>
+                    inventoryApi.equipItem({ inventoryItemId: item.id, horseId: horse.horseId })
+                  )
+                }
+              >
+                Put on
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {spares.length === 0 && worn.length === 0 && !spray && (
+        <p className="parade-entry__quiet">
+          Decorations for Parades are sold in the Tack Shop&rsquo;s Decorative &amp; Parade range.
+        </p>
+      )}
+      {full && <p className="parade-entry__quiet">All four places are taken.</p>}
+    </section>
+  );
+}

@@ -28,6 +28,7 @@ import CompetitionDetailModal, {
   type Competition as ModalCompetition,
 } from '@/components/competition/CompetitionDetailModal';
 import ConformationShowsPanel from '@/components/competition/ConformationShowsPanel';
+import ParadeShowsPanel from '@/components/competition/ParadeShowsPanel';
 import CreateShowDialog from '@/components/competition/CreateShowDialog';
 import { Button } from '@/components/ui/button';
 import { applyCompetitionFilters } from '@/lib/utils/competition-filters';
@@ -43,7 +44,9 @@ import { horsesForActiveBarn } from '@/components/competition/activeBarnHorseFil
 // conformation shows as tabs so testers reach both from one surface. Tab
 // state lives in the ?tab= search param so /conformation-shows can redirect
 // to /competitions?tab=conformation and deep-link straight to the panel.
-type BrowserTab = 'ridden' | 'conformation';
+// Equoria-6y89o: Parades are the third tab (?tab=parades).
+type BrowserTab = 'ridden' | 'conformation' | 'parades';
+const otherTabs: readonly BrowserTab[] = ['conformation', 'parades'];
 const pageSize = 20;
 
 const CompetitionBrowserPage = (): JSX.Element => {
@@ -105,7 +108,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
   // client-side guard even when showType=ridden is sent so stubs that ignore
   // query parameters still never surface conformation shows on the Ridden tab.
   const riddenCompetitions = useMemo(
-    () => (data ?? []).filter((c) => c.showType !== 'conformation'),
+    () => (data ?? []).filter((c) => c.showType !== 'conformation' && c.showType !== 'parade'),
     [data]
   );
   const { data: horses = [] } = useHorses();
@@ -211,8 +214,8 @@ const CompetitionBrowserPage = (): JSX.Element => {
     }
   }, [horseQueryParam, horses, setSearchParams]);
 
-  const activeTab: BrowserTab =
-    searchParams.get('tab') === 'conformation' ? 'conformation' : 'ridden';
+  const tabParam = searchParams.get('tab') as BrowserTab | null;
+  const activeTab: BrowserTab = tabParam && otherTabs.includes(tabParam) ? tabParam : 'ridden';
   const selectTab = useCallback(
     (tab: BrowserTab) => {
       setSearchParams(
@@ -325,6 +328,9 @@ const CompetitionBrowserPage = (): JSX.Element => {
       <TabsTrigger value="conformation" data-testid="tab-conformation">
         Conformation Shows
       </TabsTrigger>
+      <TabsTrigger value="parades" data-testid="tab-parades">
+        Parades
+      </TabsTrigger>
     </TabsList>
   );
 
@@ -387,6 +393,9 @@ const CompetitionBrowserPage = (): JSX.Element => {
 
           <TabsContent value="conformation" data-testid="conformation-tab-panel">
             <ConformationShowsPanel />
+          </TabsContent>
+          <TabsContent value="parades" data-testid="parades-tab-panel">
+            <ParadeShowsPanel />
           </TabsContent>
           <TabsContent value="ridden" data-testid="ridden-tab-panel">
             {/* Hosting a show (Equoria-oey96.13): the one gold action on this tab; the

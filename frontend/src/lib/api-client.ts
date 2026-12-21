@@ -213,6 +213,8 @@ export type {
   CompetitionPagination,
   ShowFieldEntry,
   ShowFieldResponse,
+  ShowEntryOptions,
+  ShowEntryOptionHorse,
 } from './api/competitionsApi.js';
 
 // -- Conformation Shows --
