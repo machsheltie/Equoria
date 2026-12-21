@@ -35,7 +35,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G/G"
     ],
     "Rn_Roan": [
-      "rn/rn"
+      "rn/rn",
+      "Rn/rn"
     ],
     "W_DominantWhite": [
       "w/w"
@@ -110,7 +111,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G/G": 0.1
     },
     "Rn_Roan": {
-      "rn/rn": 1
+      "rn/rn": 0.995,
+      "Rn/rn": 0.005
     },
     "W_DominantWhite": {
       "w/w": 1
