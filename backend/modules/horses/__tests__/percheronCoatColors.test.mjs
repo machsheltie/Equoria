@@ -283,6 +283,12 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
     expect(offList).toBe(0);
   });
 
+  it('a founder roll of exactly 0 is never e/e, because the sampler skips zero-weight entries (Equoria-ans1c, Codex r52/r57)', () => {
+    expect(profile.alleleWeights.E_Extension['e/e']).toBe(0);
+    expect(generateGenotype(profile, () => 0).E_Extension).not.toBe('e/e');
+    expect(generateGenotype(profile, () => 0.999999999).E_Extension).not.toBe('e/e');
+  });
+
   it('takes Chestnut and classic Roan out of the founders and gives the freed 5 points to E/E, keeping every other weight map', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.3, 'E/E': 0.7 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1, 'Rn/rn': 0 });

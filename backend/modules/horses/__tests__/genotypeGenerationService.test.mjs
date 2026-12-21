@@ -58,6 +58,23 @@ describe('sampleWeightedAllele', () => {
     expect(sampleWeightedAllele(weights, () => 1.0)).toBe('e/e');
   });
 
+  it('never returns a zero-weight first entry when the roll is exactly 0 (Equoria-ans1c)', () => {
+    const weights = { 'e/e': 0, 'E/e': 0.3, 'E/E': 0.7 };
+    expect(sampleWeightedAllele(weights, () => 0)).toBe('E/e');
+  });
+
+  it('never returns a zero-weight last entry when the roll is above the float sum (Equoria-ans1c)', () => {
+    const weights = { 'E/E': 0.49, 'E/e': 0.5, 'e/e': 0 };
+    expect(sampleWeightedAllele(weights, () => 0.995)).toBe('E/e');
+    expect(sampleWeightedAllele(weights, () => 1.0)).toBe('E/e');
+  });
+
+  it('skips zero-weight entries between positive ones without moving any positive probability (Equoria-ans1c)', () => {
+    const weights = { 'E/E': 0.5, 'e/e': 0, 'E/e': 0.5 };
+    expect(sampleWeightedAllele(weights, () => 0.5)).toBe('E/E');
+    expect(sampleWeightedAllele(weights, () => 0.5000001)).toBe('E/e');
+  });
+
   it('returns null for empty weights object', () => {
     expect(sampleWeightedAllele({}, () => 0.5)).toBeNull();
   });

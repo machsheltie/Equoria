@@ -152,9 +152,8 @@ export const genericStarterWeights = Object.freeze({
   // Equoria-rolqn (owner ruling Q-DESK-497, option A): Mushroom chance is zero
   // here. Only the breeds named in q324 may carry Mushroom, and they get it from
   // their own breed profile, never from this fallback. Keep 'M/N' out entirely
-  // rather than at weight 0: sampleWeightedAllele can still return a zero-weight
-  // entry, the last one when the weights before it add up (in floating point)
-  // to less than the roll, or the first one when the roll is exactly 0.
+  // rather than at weight 0. (sampleWeightedAllele now skips zero-weight entries
+  // itself, Equoria-ans1c; omitting the pair also keeps it out of the data.)
   MFSD12_Mushroom: { 'N/N': 1.0 },
   // Equoria-26qjf.1: starter-population frequencies for the two new loci.
   // Lowercase 'n/n' wild-type (see genericDefaults note). Pearl is a rare
@@ -167,7 +166,10 @@ export const genericStarterWeights = Object.freeze({
 /**
  * Select a weighted random allele pair from a weight map.
  * Weights are keyed by genotype pair (e.g. "E/e": 0.4, "E/E": 0.2, "e/e": 0.4).
- * Weights should sum to ~1.0; floating-point safety: last entry is the fallback.
+ * Weights should sum to ~1.0. An entry whose weight is 0 or less is never
+ * returned (Equoria-ans1c): a roll of exactly 0 skips a leading zero entry, and
+ * the floating-point fallback after the loop is the last entry with a positive
+ * weight. Null when no entry has a positive weight.
  *
  * @param {Object} weights - { "genotypePair": probability }
  * @param {Function} rng - random number generator (defaults to Math.random for testability)
@@ -181,16 +183,22 @@ export function sampleWeightedAllele(weights, rng = Math.random) {
 
   const roll = rng();
   let cumulative = 0;
+  let lastPositive = null;
 
   for (const [allele, prob] of entries) {
+    if (!(prob > 0)) {
+      continue;
+    }
     cumulative += prob;
+    lastPositive = allele;
     if (roll <= cumulative) {
       return allele;
     }
   }
 
-  // Floating-point safety: return last entry if roll > sum due to rounding
-  return entries[entries.length - 1][0];
+  // Floating-point safety: roll above the sum due to rounding gives the last
+  // entry that has a positive weight, never a zero-weight one.
+  return lastPositive;
 }
 
 /**
