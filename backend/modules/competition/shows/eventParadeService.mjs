@@ -19,8 +19,10 @@
  * so no coin leaves any player. It is not a player's or a club's show, so no
  * hosting limit counts it. It runs exactly 7 days after creation, as every show.
  *
- * Nothing here is reachable by a player: no route calls it. The month's setup
- * (the seasonal scheduler, Equoria-4m2ca) is its caller.
+ * Nothing here is reachable by a player. Its caller is the owner-only admin route
+ * POST /api/v1/admin/shows/event-parade (Equoria-ni6lx), used by the Head Admin's
+ * seasonal tools once the month's theme is published; Stacey names each Parade and
+ * sets its fee, so no count, date or fee is invented by the game.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';

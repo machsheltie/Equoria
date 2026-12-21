@@ -9,6 +9,8 @@
  *   POST /themes/:monthKey/publish -> SeasonalThemeSummary
  *   GET  /weeks/:weekKey           -> WeekView
  *   PUT  /weeks/:weekKey           { rewardItemId, tasks } -> WeeklySet (writing it publishes the week)
+ *   POST /api/v1/admin/shows/event-parade { name, discipline, level?, entryFee } -> { show }
+ *        (a Parade of the current month's published theme; Equoria-ni6lx)
  */
 
 import { apiClient } from '../http/apiClient.js';
@@ -84,6 +86,23 @@ export interface WeekInput {
   tasks: { kind: string; target: number }[];
 }
 
+/** What the Head Admin sets for one of the month's event Parades (Q-DESK-524: she sets the fee). */
+export interface EventParadeInput {
+  name: string;
+  discipline: string;
+  /** One horse level (1-20); leave out for every level. */
+  level?: number;
+  entryFee: number;
+}
+
+export interface EventParade {
+  id: number;
+  name: string;
+  discipline: string;
+  entryFee: number;
+  runDate: string;
+}
+
 export const staffSeasonalApi = {
   options: () => apiClient.get<SeasonalOptions>(`${BASE}/options`),
   theme: (monthKey: string) => apiClient.get<SeasonalTheme>(`${BASE}/themes/${monthKey}`),
@@ -92,6 +111,8 @@ export const staffSeasonalApi = {
   publishTheme: (monthKey: string) =>
     apiClient.post<SeasonalThemeSummary>(`${BASE}/themes/${monthKey}/publish`, {}),
   week: (weekKey: string) => apiClient.get<WeekView>(`${BASE}/weeks/${weekKey}`),
+  openEventParade: (input: EventParadeInput) =>
+    apiClient.post<{ show: EventParade }>('/api/v1/admin/shows/event-parade', input),
   saveWeek: (weekKey: string, input: WeekInput) =>
     apiClient.put<WeeklySet>(`${BASE}/weeks/${weekKey}`, input),
 };

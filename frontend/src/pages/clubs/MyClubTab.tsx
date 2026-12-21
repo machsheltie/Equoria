@@ -12,7 +12,7 @@
  */
 
 import React, { useState } from 'react';
-import { Crown, Vote, BarChart3, Trophy, PlusCircle, ArrowRightLeft } from 'lucide-react';
+import { Crown, Vote, BarChart3, Trophy, PlusCircle, ArrowRightLeft, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import EmptyState from '@/components/ui/EmptyState';
@@ -27,6 +27,7 @@ import { clubIcon } from './constants';
 import { createClubRefused } from './clubMessages';
 import { ClubElectionsSection } from './ClubElectionsSection';
 import { TransferLeadershipModal } from './TransferLeadershipModal';
+import { ClubParadeForm } from './ClubParadeForm';
 
 /** A failed club query: class-mapped copy, with a retry only where retrying can help. */
 const MyClubsError: React.FC<{ error: unknown; onRetry: () => void }> = ({ error, onRetry }) => {
@@ -54,6 +55,8 @@ export const MyClubTab: React.FC = () => {
   const [newCategory, setNewCategory] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [transferMembership, setTransferMembership] = useState<ClubMembership | null>(null);
+  // The club whose Parade form is open (president or officer only).
+  const [paradeClubId, setParadeClubId] = useState<number | null>(null);
 
   const handleCreate = () => {
     if (!newName.trim() || !newCategory.trim() || !newDescription.trim()) return;
@@ -94,30 +97,48 @@ export const MyClubTab: React.FC = () => {
           </h2>
           <div className="space-y-3">
             {myMemberships.map((m) => (
-              <Surface key={m.id} variant="panel" className="flex items-center gap-3">
-                <span className="text-xl" aria-hidden="true">
-                  {clubIcon(m.club)}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-role-primary break-words">
-                    {m.club.name}
+              <div key={m.id}>
+                <Surface variant="panel" className="flex flex-wrap items-center gap-3">
+                  <span className="text-xl" aria-hidden="true">
+                    {clubIcon(m.club)}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-role-primary break-words">
+                      {m.club.name}
+                    </div>
+                    <div className="text-xs text-role-muted capitalize">{m.role}</div>
                   </div>
-                  <div className="text-xs text-role-muted capitalize">{m.role}</div>
-                </div>
-                {m.role === 'president' && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setTransferMembership(m)}
-                    data-testid={`transfer-leadership-btn-${m.club.id}`}
-                    title="Transfer Leadership"
-                  >
-                    <ArrowRightLeft className="w-3.5 h-3.5 mr-1" />
-                    Transfer
-                  </Button>
+                  {(m.role === 'president' || m.role === 'officer') && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setParadeClubId(paradeClubId === m.club.id ? null : m.club.id)}
+                      aria-expanded={paradeClubId === m.club.id}
+                      data-testid={`club-parade-toggle-${m.club.id}`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+                      Hold a Parade
+                    </Button>
+                  )}
+                  {m.role === 'president' && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setTransferMembership(m)}
+                      data-testid={`transfer-leadership-btn-${m.club.id}`}
+                      title="Transfer Leadership"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5 mr-1" />
+                      Transfer
+                    </Button>
+                  )}
+                </Surface>
+                {paradeClubId === m.club.id && (
+                  <ClubParadeForm membership={m} onClose={() => setParadeClubId(null)} />
                 )}
-              </Surface>
+              </div>
             ))}
           </div>
           <ClubsMore

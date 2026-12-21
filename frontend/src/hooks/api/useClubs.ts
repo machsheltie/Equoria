@@ -8,6 +8,7 @@
  *   - useJoinClub()       → mutation(clubId)
  *   - useLeaveClub()      → mutation(clubId)
  *   - useCreateClub()     → mutation(payload)
+ *   - useCreateClubParade() → mutation(payload) (club officer opens a Parade)
  *   - useClubElections()  → { data: { elections }, isLoading }
  *   - useOpenElectionsCount() → { data: { count }, isLoading }
  *   - useElectionResults()→ { data: { election, candidates }, isLoading }
@@ -15,7 +16,7 @@
 
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { clubsApi, ClubType } from '@/lib/api-client';
-import type { ClubPageInfo } from '@/lib/api/clubs';
+import type { ClubPageInfo, ClubParadeInput } from '@/lib/api/clubs';
 
 /**
  * The club lists come 100 at a time. Each list hook reads the server's cursor
@@ -91,6 +92,17 @@ export function useCreateClub() {
     }) => clubsApi.createClub(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['clubs'] });
+    },
+  });
+}
+
+/** A club officer opens a club Parade (Equoria-ni6lx); the shows lists then include it. */
+export function useCreateClubParade() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: ClubParadeInput) => clubsApi.createClubParade(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['competitions'] });
     },
   });
 }

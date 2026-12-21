@@ -18,6 +18,7 @@ import {
   manualHorseAging,
   setHorseAge,
   cancelShow,
+  createSeasonalParade,
   triggerFoaling,
 } from '../controllers/adminController.mjs';
 
@@ -62,6 +63,9 @@ router.post('/horses/:id/set-age', ...ownerOnly, setHorseAge);
 // and prize cannot be changed and only the game owner can cancel a show that has
 // not run. An admin, a moderator, a host and a club officer are refused.
 router.post('/shows/:id/cancel', ...ownerOnly, cancelShow);
+// Owner only (Equoria-ni6lx, Q-DESK-487/524): the game's own Parade of this month's
+// seasonal event, with the entry fee Stacey sets. Refused until the month's theme is published.
+router.post('/shows/event-parade', ...ownerOnly, createSeasonalParade);
 
 // ── Foaling ───────────────────────────────────────────────────────────────────
 router.post('/foaling/trigger', triggerFoaling);

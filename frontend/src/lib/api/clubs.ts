@@ -14,6 +14,7 @@
  *   POST   /api/v1/clubs/elections/:id/vote            → void
  *   GET    /api/v1/clubs/elections/:id/results         → { election, candidates }
  *   PATCH  /api/v1/clubs/:id/transfer-leadership       → { success: true }
+ *   POST   /api/v1/shows/club                          → { show } (a club officer opens a Parade)
  */
 
 import { apiClient } from '../http/apiClient.js';
@@ -46,6 +47,24 @@ export interface ClubMember {
   user: { id: string; username: string };
   role: ClubRole;
   joinedAt: string;
+}
+
+/** What a club officer sets when the club opens a Parade (Equoria-ni6lx). */
+export interface ClubParadeInput {
+  clubId: number;
+  name: string;
+  discipline: string;
+  /** One horse level (1-20); leave out for every level. */
+  level?: number;
+  entryFee: number;
+}
+
+export interface ClubParade {
+  id: number;
+  name: string;
+  discipline: string;
+  entryFee: number;
+  runDate: string;
 }
 
 export interface ClubElection {
@@ -118,6 +137,9 @@ export const clubsApi = {
     apiClient.get<{ election: ClubElection; candidates: ElectionCandidate[] }>(
       `/api/v1/clubs/elections/${electionId}/results`
     ),
+  /** The club pays the Parade's prize from its treasury; fee and prize cannot change afterwards. */
+  createClubParade: (payload: ClubParadeInput) =>
+    apiClient.post<{ show: ClubParade }>('/api/v1/shows/club', { ...payload, showType: 'parade' }),
   transferLeadership: (clubId: number, newPresidentId: string) =>
     apiClient.patch<{ success: true }>(`/api/v1/clubs/${clubId}/transfer-leadership`, {
       newPresidentId,

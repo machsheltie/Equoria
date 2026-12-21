@@ -1,0 +1,176 @@
+/**
+ * Club Parades in the browser (Equoria-ni6lx; Q-DESK-487, 526, 800, 801, 802).
+ *
+ * Boundary-level: the REAL My Club tab, hooks and api-client; only the network is
+ * stubbed (MSW). A club's president or an officer sees "Hold a Parade" and can open
+ * one; an ordinary member cannot. The request goes to POST /api/v1/shows/club as a
+ * Parade with only a name, discipline, level and entry fee (no prize, no host).
+ * A refusal is shown in authored words, never the server's text.
+ */
+
+import React from 'react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter, MockAuthProvider } from '@/test/utils';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { server } from '@/test/msw/server';
+import ClubsPage from '../ClubsPage';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+const club = {
+  id: 10,
+  name: 'Dressage Enthusiasts',
+  type: 'discipline',
+  category: 'Dressage',
+  description: 'For lovers of dressage.',
+  memberCount: 12,
+  createdAt: '2026-01-01T00:00:00Z',
+  leader: { id: 'user-9', username: 'clublead' },
+};
+
+const asRole = (role: 'member' | 'officer' | 'president') =>
+  server.use(
+    http.get(`${base}/api/v1/clubs/mine`, () =>
+      HttpResponse.json({
+        memberships: [{ id: 1, club, role, joinedAt: '2026-01-15T00:00:00Z' }],
+      })
+    )
+  );
+
+async function openMyClubTab() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <MockAuthProvider>
+          <ClubsPage />
+        </MockAuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByTestId('tab-my-club'));
+  return user;
+}
+
+async function fillForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByTestId('club-parade-name'), 'Spring Pageant');
+  await user.selectOptions(screen.getByTestId('club-parade-discipline'), 'Dressage');
+  await user.selectOptions(screen.getByTestId('club-parade-level'), '3');
+  const fee = screen.getByTestId('club-parade-fee');
+  await user.clear(fee);
+  await user.type(fee, '25');
+}
+
+describe('a club officer opens a club Parade', () => {
+  it('shows no Parade button to an ordinary member', async () => {
+    asRole('member');
+    await openMyClubTab();
+    expect(await screen.findByText('My Clubs')).toBeInTheDocument();
+    expect(screen.queryByTestId('club-parade-toggle-10')).not.toBeInTheDocument();
+  });
+
+  it.each(['officer', 'president'] as const)(
+    'lets a club %s open a Parade: only the officer’s choices are sent',
+    async (role) => {
+      asRole(role);
+      let sent: Record<string, unknown> | null = null;
+      server.use(
+        http.post(`${base}/api/v1/shows/club`, async ({ request }) => {
+          sent = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json(
+            {
+              success: true,
+              data: {
+                show: {
+                  id: 77,
+                  name: 'Spring Pageant',
+                  discipline: 'Dressage',
+                  entryFee: 25,
+                  runDate: '2026-12-28T00:00:00Z',
+                },
+              },
+            },
+            { status: 201 }
+          );
+        })
+      );
+      const user = await openMyClubTab();
+      await user.click(await screen.findByTestId('club-parade-toggle-10'));
+      // The officer is told what the club pays and that it can never be changed.
+      expect(screen.getByText(/1,000 coins from its own coins/)).toBeInTheDocument();
+      expect(screen.getByText(/neither the fee nor the prize can change/)).toBeInTheDocument();
+      await fillForm(user);
+      await user.click(screen.getByTestId('club-parade-submit'));
+
+      expect(await screen.findByTestId('club-parade-opened-10')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Spring Pageant is open');
+      expect(sent).toEqual({
+        clubId: 10,
+        name: 'Spring Pageant',
+        discipline: 'Dressage',
+        level: 3,
+        entryFee: 25,
+        showType: 'parade',
+      });
+    }
+  );
+
+  it('keeps the form and explains a club that cannot cover the prize', async () => {
+    asRole('officer');
+    server.use(
+      http.post(`${base}/api/v1/shows/club`, () =>
+        HttpResponse.json(
+          { success: false, code: 'clubTreasuryShort', message: 'RAW-SERVER-TEXT leak' },
+          { status: 409 }
+        )
+      )
+    );
+    const user = await openMyClubTab();
+    await user.click(await screen.findByTestId('club-parade-toggle-10'));
+    await fillForm(user);
+    await user.click(screen.getByTestId('club-parade-submit'));
+
+    expect(await screen.findByText(/doesn’t have enough coins for the prize/)).toBeInTheDocument();
+    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('club-parade-name')).toHaveValue('Spring Pageant');
+  });
+
+  it('keeps the form and explains a name already taken', async () => {
+    asRole('president');
+    server.use(
+      http.post(`${base}/api/v1/shows/club`, () =>
+        HttpResponse.json(
+          { success: false, code: 'showNameTaken', message: 'RAW-SERVER-TEXT leak' },
+          { status: 409 }
+        )
+      )
+    );
+    const user = await openMyClubTab();
+    await user.click(await screen.findByTestId('club-parade-toggle-10'));
+    await fillForm(user);
+    await user.click(screen.getByTestId('club-parade-submit'));
+
+    expect(await screen.findByText(/show with that name already exists/)).toBeInTheDocument();
+    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+  });
+
+  it('cannot be sent without a name and a discipline, or with a fee over 100,000', async () => {
+    asRole('officer');
+    const user = await openMyClubTab();
+    await user.click(await screen.findByTestId('club-parade-toggle-10'));
+    const submit = await screen.findByTestId('club-parade-submit');
+    expect(submit).toBeDisabled();
+
+    await fillForm(user);
+    await waitFor(() => expect(submit).toBeEnabled());
+    const fee = screen.getByTestId('club-parade-fee');
+    await user.clear(fee);
+    await user.type(fee, '100001');
+    expect(submit).toBeDisabled();
+    expect(screen.getByText('Enter a whole number from 0 to 100,000.')).toBeInTheDocument();
+  });
+});

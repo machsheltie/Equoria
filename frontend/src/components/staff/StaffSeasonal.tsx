@@ -36,6 +36,7 @@ import type {
 import { gameDateKey } from '@/lib/gameTime';
 import { monthWords, nextMonthKey, seasonalError, weekWords } from './seasonalWords';
 import StaffSection from './StaffSection';
+import { StaffSeasonalParades } from './StaffSeasonalParades';
 import '@/styles/staffSeasonal.css';
 
 const taskCount = 5;
@@ -413,6 +414,9 @@ function MonthPanel({
         month={month}
         onCheckinRequired={onCheckinRequired}
       />
+      {theme.data?.status === 'published' && monthKey === currentMonth && (
+        <StaffSeasonalParades monthKey={monthKey} onCheckinRequired={onCheckinRequired} />
+      )}
       {theme.data?.status === 'published' && (
         <div>
           <h3 className="type-section-heading">The weeks of {monthWords(monthKey)}</h3>

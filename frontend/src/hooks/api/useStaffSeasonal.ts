@@ -4,7 +4,12 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { staffSeasonalApi, type ThemeInput, type WeekInput } from '@/lib/api/staffSeasonal';
+import {
+  staffSeasonalApi,
+  type EventParadeInput,
+  type ThemeInput,
+  type WeekInput,
+} from '@/lib/api/staffSeasonal';
 import { statusOf } from '@/hooks/api/useStaff';
 
 export const seasonalKeys = {
@@ -73,6 +78,17 @@ export function useSaveSeasonalWeek(weekKey: string) {
     mutationKey: ['staff', 'seasonal', 'save-week'],
     mutationFn: (input: WeekInput) => staffSeasonalApi.saveWeek(weekKey, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] }),
+    onError: refetchAfterRefusal(queryClient),
+  });
+}
+
+/** The Head Admin opens one of the current month's event Parades (Equoria-ni6lx). */
+export function useOpenEventParade() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ['staff', 'seasonal', 'open-parade'],
+    mutationFn: (input: EventParadeInput) => staffSeasonalApi.openEventParade(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['competitions'] }),
     onError: refetchAfterRefusal(queryClient),
   });
 }
