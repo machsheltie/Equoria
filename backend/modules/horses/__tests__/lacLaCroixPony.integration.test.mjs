@@ -94,6 +94,21 @@ describe('Lac La Croix Pony in the real database (Equoria-g1wmd)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
+  it('stores the Equoria-uxim5 colour correction in the database row: no Grey, Dun 0.70 / 0.30, stepped modifiers, derived means', () => {
+    const profile = row.breedGeneticProfile;
+    expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
+    expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
+    expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd2': 0.7, 'nd2/nd2': 0.3 });
+    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.03, pangare: 0.1, rabicano: 0 });
+    expect(profile.appearanceTendencyMeans).toEqual({
+      modelVersion: 1,
+      bayBlackDistribution: { value: 544, status: 'derived' },
+      sooty: { value: 416, status: 'derived' },
+      pangare: { value: 372, status: 'derived' },
+      flaxen: { value: 312, status: 'derived' },
+    });
+  });
+
   it('defaults to Gymkhana, and a new horse of the breed is born with that discipline', () => {
     expect(row.defaultTrait).toBe('Gymkhana');
     expect(breedDefaultDiscipline(row)).toBe('Gymkhana');
