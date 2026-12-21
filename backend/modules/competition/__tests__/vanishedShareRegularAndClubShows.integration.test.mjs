@@ -1,16 +1,14 @@
 /**
  * vanishedShareRegularAndClubShows.integration.test.mjs (Equoria-0mnse)
  *
- * Equoria-3s28k made a Parade pay a placed horse that was deleted before payout recovery to its
- * entrant. Regular player-hosted shows and club shows still skip such a placing during
- * recovery. This file asks the question for them: when a placed horse is deleted after the run
- * but before the recovery pays it, does every coin of the prize pool end up somewhere, with
- * Show.prizeEscrow and Show.feeEscrow at 0 and the showEscrow account back where it started?
+ * A placed horse that is deleted after the run but before the recovery pays it has its share
+ * paid to the player who entered it, as a Parade does (owner ruling Q-DESK-950 A,
+ * Equoria-0mnse): in one transaction with the escrow change, once, with Show.prizeEscrow and
+ * Show.feeEscrow ending at 0 and no coin created. No owner XP goes with it (Parades only).
  *
  * Same real failure as paradeVanishedShare: a horse's lifetime winnings sit at the Int maximum,
  * so its settlement overflows inside Postgres and rolls back. Real DB, the real executor, the
- * real quarantine tools; suite-owned rows. The tests assert conservation and an empty escrow,
- * not a destination: where a vanished share should go is the owner's decision (Equoria-0mnse).
+ * real quarantine tools; suite-owned rows.
  *
  * Game-wide suite lock exclusive: the file asserts the game-wide show escrow account balance.
  *
@@ -20,6 +18,7 @@
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { repairVanishedShareOwnerXp } from '../shows/vanishedShare.mjs';
 import { createShow } from '../shows/showController.mjs';
 import { createClubShow } from '../shows/clubShowService.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
@@ -118,6 +117,14 @@ async function makeEntrant() {
   return { owner, horse };
 }
 
+async function makeEntrants(count) {
+  const entrants = [];
+  for (let i = 0; i < count; i += 1) {
+    entrants.push(await makeEntrant());
+  }
+  return entrants;
+}
+
 async function enterAll(showId, entrants) {
   for (const entrant of entrants) {
     const res = fakeRes();
@@ -128,7 +135,7 @@ async function enterAll(showId, entrants) {
 }
 
 /** A regular player-hosted show (prize 10 x fee, held in escrow) with three paid entrants. */
-async function buildRegularShow() {
+async function buildRegularShow(entrantCount = 3) {
   const host = await makeUser();
   const res = fakeRes();
   await createShow(
@@ -138,14 +145,14 @@ async function buildRegularShow() {
   expect(res.statusCode).toBe(201);
   const show = res.body.data.show;
   showIds.push(show.id);
-  const entrants = [await makeEntrant(), await makeEntrant(), await makeEntrant()];
+  const entrants = await makeEntrants(entrantCount);
   await prisma.show.update({ where: { id: show.id }, data: { openDate: new Date(Date.now() - 60_000) } });
   await enterAll(show.id, entrants);
   return { showId: show.id, entrants, others: [host], prize: show.prize, club: null };
 }
 
 /** A club show (1,000 from the treasury, held in escrow) with three paid entrants. */
-async function buildClubShow() {
+async function buildClubShow(entrantCount = 3) {
   const president = await makeUser();
   const club = await prisma.club.create({
     data: {
@@ -168,7 +175,7 @@ async function buildClubShow() {
     entryFee,
   });
   showIds.push(show.id);
-  const entrants = [await makeEntrant(), await makeEntrant(), await makeEntrant()];
+  const entrants = await makeEntrants(entrantCount);
   await prisma.show.update({ where: { id: show.id }, data: { openDate: new Date(Date.now() - 60_000) } });
   await enterAll(show.id, entrants);
   return { showId: show.id, entrants, others: [president], prize: show.prize, club };
@@ -188,21 +195,48 @@ async function run(showId) {
   }
 }
 
-/** First run fails for everyone; healing only the winner and re-running pays the winner alone. */
-async function payOnlyTheWinner({ showId, entrants }) {
+/** The first run fails for everyone, so nothing is paid; returns the entrants in placing order. */
+async function stageFailedRun({ showId, entrants }) {
   for (const e of entrants) {
     await poison(e.horse.id, intMax);
   }
   await run(showId);
   const staged = (await prisma.show.findUnique({ where: { id: showId }, select: { stagedOrdering: true } }))
     .stagedOrdering;
-  const ordering = [...(staged.ordering ?? staged)].sort((a, b) => a.placement - b.placement);
   const byHorse = new Map(entrants.map(e => [e.horse.id, e]));
-  const [first, second, third] = ordering.map(s => byHorse.get(s.horseId));
+  return [...(staged.ordering ?? staged)].sort((a, b) => a.placement - b.placement).map(s => byHorse.get(s.horseId));
+}
+
+/** First run fails for everyone; healing only the winner and re-running pays the winner alone. */
+async function payOnlyTheWinner(show) {
+  const [first, second, third] = await stageFailedRun(show);
   await poison(first.horse.id, 0);
-  await run(showId);
-  expect(await prisma.competitionResult.count({ where: { showId } })).toBe(1);
+  await run(show.showId);
+  expect(await prisma.competitionResult.count({ where: { showId: show.showId } })).toBe(1);
   return { first, second, third };
+}
+
+/** The payout ledger rows one entrant has for one show. */
+const payoutsTo = async (showId, userId) =>
+  (
+    await prisma.userTransaction.findMany({
+      where: { userId, category: 'showPayoutPrize', metadata: { path: ['showId'], equals: showId } },
+      select: { amount: true },
+    })
+  ).map(row => row.amount);
+
+const ownerXpEvents = userId => prisma.xpEvent.count({ where: { userId } });
+
+/** The vanished entrant was paid its share once, by one ledger row, with no owner XP. */
+async function expectPaidOnce(show, entrant, share, moneyBefore) {
+  expect(await moneyOf(entrant.owner.id)).toBe(moneyBefore + share);
+  const rows = await payoutsTo(show.showId, entrant.owner.id);
+  expect(rows).toHaveLength(1);
+  expect(Math.abs(Number(rows[0]))).toBe(share);
+  expect(await ownerXpEvents(entrant.owner.id)).toBe(0);
+  // The nightly XP repair is a Parade's only.
+  expect(await repairVanishedShareOwnerXp({ showIds: [show.showId] })).toBe(0);
+  expect(await ownerXpEvents(entrant.owner.id)).toBe(0);
 }
 
 /** Every coin in play: the wallets, the club's treasury, the game-wide show escrow account. */
@@ -236,6 +270,8 @@ describe.each(showTypes)(
       const show = await build();
       const { second, third } = await payOnlyTheWinner(show);
       const coinsBefore = await coinsInPlay(show);
+      const secondMoney = await moneyOf(second.owner.id);
+      const share = show.prize * 0.3;
 
       await prisma.horse.delete({ where: { id: second.horse.id } }); // second's entry goes with it
       await poison(third.horse.id, 0);
@@ -245,6 +281,7 @@ describe.each(showTypes)(
       // A further run has nothing to do.
       await run(show.showId);
       await expectNothingStranded(show, coinsBefore);
+      await expectPaidOnce(show, second, share, secondMoney);
     }, 180_000);
 
     it("owner's Run Show on a quarantined show: second place deleted, the test run keeps nothing, the run strands nothing", async () => {
@@ -257,6 +294,8 @@ describe.each(showTypes)(
       await poison(third.horse.id, 0);
       await prisma.show.update({ where: { id: show.showId }, data: { status: 'quarantined', executionAttempts: 3 } });
       const actor = { id: first.owner.id, role: 'owner' };
+      const secondMoney = await moneyOf(second.owner.id);
+      const share = show.prize * 0.3;
 
       expect(await testRunQuarantinedShow(show.showId, { actor })).toMatchObject({ passed: true });
       expect((await prisma.show.findUnique({ where: { id: show.showId } })).prizeEscrow).toBe(escrowBefore);
@@ -264,6 +303,71 @@ describe.each(showTypes)(
 
       expect(await runQuarantinedShow(show.showId, { actor })).toMatchObject({ status: 'completed' });
       await expectNothingStranded(show, coinsBefore);
+      await expectPaidOnce(show, second, share, secondMoney);
     }, 180_000);
+
+    it('a recovery that pays the vanished share but fails on another placing retries without paying it again; two at once pay it once', async () => {
+      const show = await build();
+      const { second, third } = await payOnlyTheWinner(show);
+      const coinsBefore = await coinsInPlay(show);
+      const secondMoney = await moneyOf(second.owner.id);
+      const share = show.prize * 0.3;
+
+      await prisma.horse.delete({ where: { id: second.horse.id } });
+      // Third still fails, so the show keeps its staged ordering and is recovered again
+      // (the tries are reset so that none of these runs meets a quarantined show).
+      await prisma.show.update({ where: { id: show.showId }, data: { executionAttempts: 0 } });
+      await Promise.all([run(show.showId), run(show.showId)]);
+      await run(show.showId);
+      await expectPaidOnce(show, second, share, secondMoney);
+      expect(await coinsInPlay(show)).toBe(coinsBefore);
+
+      await poison(third.horse.id, 0);
+      await prisma.show.update({
+        where: { id: show.showId },
+        data: { status: 'completed', executionAttempts: 0 },
+      });
+      await run(show.showId);
+      await expectNothingStranded(show, coinsBefore);
+      await expectPaidOnce(show, second, share, secondMoney);
+    }, 240_000);
+
+    it.each([
+      ['nightly recovery', 'nightly'],
+      ["owner's Run Show", 'runShow'],
+    ])(
+      'two entrants and the winner deleted before anything was paid (%s): winner and second are paid and the unpaid share goes back to who put up the prize',
+      async (_how, how) => {
+        const show = await build(2);
+        const [first, second] = await stageFailedRun(show);
+        const coinsBefore = await coinsInPlay(show);
+        const firstMoney = await moneyOf(first.owner.id);
+        const payer = show.others[0].id;
+        const payerHolds = async () =>
+          show.club ? (await prisma.club.findUnique({ where: { id: show.club.id } })).treasuryBalance : moneyOf(payer);
+        const payerBefore = await payerHolds();
+        const feeEscrow = (await prisma.show.findUnique({ where: { id: show.showId } })).feeEscrow;
+
+        await prisma.horse.delete({ where: { id: first.horse.id } });
+        await poison(second.horse.id, 0);
+        if (how === 'nightly') {
+          await run(show.showId);
+        } else {
+          await prisma.show.update({
+            where: { id: show.showId },
+            data: { status: 'quarantined', executionAttempts: 3 },
+          });
+          const actor = { id: second.owner.id, role: 'owner' };
+          expect(await testRunQuarantinedShow(show.showId, { actor })).toMatchObject({ passed: true });
+          expect(await runQuarantinedShow(show.showId, { actor })).toMatchObject({ status: 'completed' });
+        }
+
+        await expectNothingStranded(show, coinsBefore);
+        await expectPaidOnce(show, first, show.prize * 0.5, firstMoney);
+        // 20% of the prize was nobody's; the entry fees go to the same payer.
+        expect(await payerHolds()).toBe(payerBefore + show.prize * 0.2 + feeEscrow);
+      },
+      180_000,
+    );
   },
 );

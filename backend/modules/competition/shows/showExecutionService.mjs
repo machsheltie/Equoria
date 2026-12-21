@@ -69,7 +69,7 @@ import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { finalizeStaffNews } from '../../staff/index.mjs';
 import { invalidateHorseXpCaches, recordHorsePrestigeTx } from '../../horses/index.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
-import { planRecoveredPlacings, vanishedShareJobs } from './paradeVanishedShare.mjs';
+import { planRecoveredPlacings, vanishedShareJobs } from './vanishedShare.mjs';
 
 // ── BA-4: Overnight show execution ────────────────────────────────────────────
 
@@ -315,7 +315,7 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
 }
 
 /**
- * Pay the staged placements not in `settledHorseIds`, settle the fee escrow,
+ * Pay the placings of `plan` (pending and vanished), settle the fee escrow,
  * and discard the staged ordering once nothing failed. Returns the errors of
  * the entries whose transaction rolled back (a placing a concurrent run paid
  * first is not one, Equoria-ifnhc).
@@ -326,18 +326,18 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
  * 'completed'. A failed entry's prize stays in escrow and the show keeps its
  * staged ordering; the next run re-drives it (Equoria-cmw85.2).
  */
-async function payOutPlacements(show, stagedOrdering, settledHorseIds, opts) {
+async function payOutPlacements(show, plan, opts) {
   const { now, statGainRng, recovering = false } = opts;
-  const { pending, unpaidPrizeShare } = planPlacementPayouts(show, stagedOrdering, settledHorseIds);
+  const { pending, unpaidPrizeShare } = plan;
   const failures = [];
-  // A Parade's placing whose horse is gone is paid to its entrant (Equoria-3s28k).
+  // A placing whose horse is gone is paid to its entrant (Equoria-3s28k, Equoria-0mnse).
   const jobs = [
     ...pending.map(({ staged, prize }) => ({
       staged,
       run: () =>
         settleEntry(show, staged, { prize, unpaidPrizeShare, now, statGainRng }, recovering),
     })),
-    ...vanishedShareJobs(show, opts.vanished),
+    ...vanishedShareJobs(show, plan),
   ];
   for (const { staged, run } of jobs) {
     try {
@@ -384,12 +384,12 @@ async function recoverPartiallySettledShow(show, { now, statGainRng }) {
     await recordFailedSettlementAttempt(show.id); // Equoria-o1vns: a failed try like any other
     throw new Error(`Show ${show.id} is half-settled but its staged ordering is unreadable`);
   }
-  // An entrant erased since the run (horse deleted) has no entry left to pay; a Parade's share
-  // of one is still paid out to its entrant (Equoria-3s28k).
-  const { skipped, vanished, unpaid } = await planRecoveredPlacings(show, stagedOrdering);
+  // An entrant erased since the run (horse deleted) has no entry left; its share is still paid
+  // out to its entrant (Equoria-3s28k, Equoria-0mnse).
+  const plan = await planRecoveredPlacings(show, stagedOrdering);
+  const { unpaid } = plan;
 
-  const opts = { now, statGainRng, recovering: true, vanished };
-  const failures = await payOutPlacements(show, stagedOrdering, skipped, opts);
+  const failures = await payOutPlacements(show, plan, { now, statGainRng, recovering: true });
   logger.info(
     `Recovered show ${show.name} (id=${show.id}): ${unpaid} unpaid, ${failures.length} failed`,
   );
@@ -468,7 +468,8 @@ async function settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, s
   // and recoverPartiallySettledShow finishes it (Equoria-cmw85.2).
   const live = await completeClaimedShow(show, now);
 
-  const failures = await payOutPlacements(live, stagedOrdering, new Set(), { now, statGainRng });
+  const plan = planPlacementPayouts(live, stagedOrdering, new Set());
+  const failures = await payOutPlacements(live, plan, { now, statGainRng });
 
   const failedNote = failures.length > 0 ? `, ${failures.length} failed to settle` : '';
   logger.info(

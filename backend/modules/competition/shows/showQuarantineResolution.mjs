@@ -56,11 +56,7 @@ import {
 } from './showSettlementRecovery.mjs';
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
-import {
-  payVanishedParadeShareInTx,
-  planVanishedPlacings,
-  readPaidPlacings,
-} from './paradeVanishedShare.mjs';
+import { payVanishedShareInTx, planVanishedPlacings, readPaidPlacings } from './vanishedShare.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
 import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
 
@@ -135,16 +131,16 @@ export function planQuarantinedSettlement(liveShow) {
     if (!ordering) {
       return { ...base, ordering: null, pending: [], unpaidPrizeShare: 0 };
     }
-    // An entrant erased since the run has no entry left to pay; a Parade's share of one still goes
-    // to its entrant (Equoria-3s28k).
-    const { skipped, vanished } = planVanishedPlacings({
+    // An entrant erased since the run has no entry left; its share still goes to its entrant
+    // (Equoria-3s28k, Equoria-0mnse).
+    const recovery = planVanishedPlacings({
       show,
       ordering,
       results,
       entries: show.entries,
       paidPlacings: show.paidPlacings,
     });
-    return { ...base, ordering, vanished, ...planPlacementPayouts(show, ordering, skipped) };
+    return { ...base, ordering, ...recovery };
   }
   if (show.entries.length === 0) {
     // Nobody entered: the whole prize goes back to the host, like the executor.
@@ -323,7 +319,8 @@ async function settleQuarantinedInTx(
   // the audit record and the response report it with the coins it really got.
   const vanishedPaid = [];
   for (const { staged, prize } of plan.vanished ?? []) {
-    vanishedPaid.push({ staged, paid: await payVanishedParadeShareInTx(tx, live, staged, prize) });
+    const share = plan.unpaidPrizeShare;
+    vanishedPaid.push({ staged, paid: await payVanishedShareInTx(tx, live, staged, prize, share) });
   }
   if (plan.prizeRefund > 0) {
     await refundUnpaidPrizeShareToPayerInTx(tx, live, plan.prizeRefund);

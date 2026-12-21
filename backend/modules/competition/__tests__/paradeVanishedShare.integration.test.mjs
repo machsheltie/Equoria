@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
-import { repairVanishedShareOwnerXp } from '../shows/paradeVanishedShare.mjs';
+import { repairVanishedShareOwnerXp } from '../shows/vanishedShare.mjs';
 import { testRunQuarantinedShow, runQuarantinedShow, latestToolUse } from '../shows/showQuarantineResolution.mjs';
 import { createEventParade } from '../shows/eventParadeService.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';

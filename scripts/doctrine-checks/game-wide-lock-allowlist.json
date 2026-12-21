@@ -84,6 +84,10 @@
   ],
   "exclusiveWithoutAllRowJob": [
     {
+      "file": "backend/modules/competition/__tests__/vanishedShareRegularAndClubShows.integration.test.mjs",
+      "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying into that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-0mnse)."
+    },
+    {
       "file": "backend/modules/competition/__tests__/paradeCreation.integration.test.mjs",
       "reason": "The file asserts the game-wide show escrow and burn balances (SystemAccounts every show pays into), so another file paying into them at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes those balances while it runs (Equoria-3s28k)."
     },
@@ -203,7 +207,7 @@
   "cronNamesNotAllRow": [
     {
       "name": "repairVanishedShareOwnerXp",
-      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
       "reason": "Reads the ledger rows of Parade shares paid to a vanished horse's entrant, then writes only that entrant's own XpEvent and User rows (one transaction, that user locked); it changes no other player's rows."
     },
     {
@@ -598,33 +602,33 @@
     },
     {
       "name": "readPaidPlacings",
-      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
       "reason": "readPaidPlacings(client, showId): reads the payout ledger rows of the one show handed."
     },
     {
       "name": "planVanishedPlacings",
-      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
       "reason": "planVanishedPlacings(...): pure, plans the one show handed from its staged ordering."
     },
     {
       "name": "planRecoveredPlacings",
-      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
       "reason": "planRecoveredPlacings(show, ordering): reads the one show handed and plans its recovery."
     },
     {
       "name": "vanishedShareJobs",
-      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
-      "reason": "vanishedShareJobs(show, vanished): wraps the one show handed."
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
+      "reason": "vanishedShareJobs(show, plan): wraps the one show handed."
     },
     {
-      "name": "settleVanishedParadeShare",
-      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
-      "reason": "settleVanishedParadeShare(show, staged, prize): pays one placing of the one show handed to its entrant."
+      "name": "settleVanishedShare",
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
+      "reason": "settleVanishedShare(show, staged, prize, unpaidPrizeShare): pays one placing of the one show handed to its entrant."
     },
     {
-      "name": "payVanishedParadeShareInTx",
-      "files": ["backend/modules/competition/shows/paradeVanishedShare.mjs"],
-      "reason": "payVanishedParadeShareInTx(tx, show, staged, prize): pays one placing of the one show handed to its entrant."
+      "name": "payVanishedShareInTx",
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
+      "reason": "payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeShare): pays one placing of the one show handed to its entrant."
     },
     {
       "name": "claimUnsettledPlacementTx",
