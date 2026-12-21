@@ -1,6 +1,5 @@
 import {
   getLastTrainingDate,
-  getHorseAge,
   getAnyRecentTraining,
   getTrainableHorses,
   activeTrainingCooldownEnd,
@@ -372,17 +371,8 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     const eligibilityCheck = await canTrain(horseId, discipline);
 
     // Get additional status information with error handling
-    let age = null;
     let lastTrainingDateInDiscipline = null;
     let lastTrainingDateAny = null;
-
-    try {
-      age = await getHorseAge(horseId);
-    } catch (error) {
-      logger.warn(
-        `[trainingController.getTrainingStatus] Error getting horse age: ${error.message}`,
-      );
-    }
 
     try {
       lastTrainingDateInDiscipline = await getLastTrainingDate(horseId, discipline);
@@ -416,6 +406,8 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     // the outer catch and the route answers 500.
     const horseRow = await getHorseById(horseId);
     cooldownEnd = activeTrainingCooldownEnd(horseRow?.trainingCooldown);
+    // The same live age the eligibility verdict uses (Equoria-9tne4).
+    const horseAge = horseRow ? liveHorseAgeYears(horseRow) : null;
     if (canonicalTrainingDiscipline(discipline)) {
       const stored = asFlagObject(horseRow?.disciplineScores)[discipline];
       score = Number.isFinite(stored) ? stored : 0;
@@ -452,7 +444,7 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
       eligible: eligibilityCheck.eligible,
       reason: eligibilityCheck.reason,
       ...(eligibilityCheck.code ? { code: eligibilityCheck.code } : {}),
-      horseAge: age,
+      horseAge,
       score,
       expectedDisciplineGain,
       lastTrainingDate: lastTrainingDateInDiscipline, // Still show discipline-specific for UI

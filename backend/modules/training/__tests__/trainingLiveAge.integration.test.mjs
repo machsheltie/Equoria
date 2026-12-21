@@ -10,13 +10,15 @@
  * job has not recorded yet (dateOfBirth age = stored age + 1) counts at once. A
  * legacy row whose dateOfBirth was never back-dated keeps its stored age.
  *
+ * The training status response reports that same live age (Equoria-9tne4).
+ *
  * Real DB, real controller and services; id-scoped fail-loud cleanup.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { canTrain, getTrainableHorses, trainHorse } from '../controllers/trainingController.mjs';
+import { canTrain, getTrainableHorses, getTrainingStatus, trainHorse } from '../controllers/trainingController.mjs';
 import { getTrainingVerdict } from '../services/trainingVerdict.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
@@ -103,4 +105,57 @@ describe('training uses the live age (Equoria-5b2nj)', () => {
     const horse = await makeHorse(0, 6);
     expect(await canTrain(horse.id, 'Dressage')).toMatchObject({ eligible: true });
   });
+});
+
+describe('training status reports the live age (Equoria-9tne4)', () => {
+  it.each([
+    [15, 2, 2, false, 'Horse is under age'],
+    [21, 2, 3, true, null],
+    [22, 3, 3, true, null],
+    [141, 20, 20, true, null],
+    [147, 20, 21, false, 'Horse is too old to train'],
+    [148, 21, 21, false, 'Horse is too old to train'],
+    [0, 6, 6, true, null],
+    [155, 20, 20, true, null],
+    [15, 21, 21, false, 'Horse is too old to train'],
+    [22, null, 3, true, null],
+  ])('status and gates agree: DOB days=%s stored age=%s', async (days, storedAge, age, eligible, reason) => {
+    const horse = await makeHorse(days, storedAge);
+    const before = await prisma.horse.findUnique({ where: { id: horse.id } });
+
+    const status = await getTrainingStatus(horse.id, 'Dressage');
+    expect(status).toMatchObject({ horseAge: age, eligible, reason });
+    expect(await canTrain(horse.id, 'Dressage')).toMatchObject({ eligible, reason });
+    const listed = (await getTrainableHorses(user.id)).find(h => h.horseId === horse.id);
+    expect(listed).toMatchObject({ age, canTrain: eligible });
+    const row = await prisma.horse.findUnique({ where: { id: horse.id } });
+    expect((await getTrainingVerdict(row)).canTrainNow).toBe(eligible);
+
+    // Reading the status writes nothing.
+    expect(row.age).toBe(storedAge);
+    expect(row.trainingCooldown).toBeNull();
+    expect(row.disciplineScores).toEqual(before.disciplineScores);
+    expect(row.horseXp).toBe(before.horseXp);
+    expect(await prisma.trainingLog.count({ where: { horseId: horse.id } })).toBe(0);
+  });
+
+  it('an absent horse has no age and is refused as not found', async () => {
+    const absentId = 2147483000;
+    expect(await prisma.horse.findUnique({ where: { id: absentId } })).toBeNull();
+
+    expect(await getTrainingStatus(absentId, 'Dressage')).toMatchObject({
+      horseAge: null,
+      eligible: false,
+      reason: 'Horse not found',
+    });
+  });
+
+  it.each([undefined, null, 0, -1, 'not-an-id'])(
+    'an invalid horse ID (%s) is an error, never a zero age',
+    async horseId => {
+      await expect(getTrainingStatus(horseId, 'Dressage')).rejects.toThrow(
+        /^Training status check failed: Training eligibility check failed: Horse ID/,
+      );
+    },
+  );
 });
