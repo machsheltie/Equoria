@@ -129,8 +129,11 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
   // (Hauswirth 2012 Table 2, OMIA 000214), so the SW1 list grows 19 -> 20 by owner ruling.
   // Quarab (Equoria-zztft, Q-DESK-946 C / Q-DESK-665 A, 2026-12-18): an approved crossbreed that carries everything the
   // American Quarter Horse and the Arabian carry, and the Quarter Horse carries SW1, so the SW1 list grows 20 -> 21 by owner ruling.
-  it('21 breeds admit SW1/n and 4 admit SW2/n', () => {
-    expect(splashCarriers('SW1')).toHaveLength(21);
+  // Tori horse (Equoria-3i8kk, Q-DESK-665 A / Q-DESK-681 A, 2026-12-21): OMIA 000214-9796 lists SW1 in the Tori, so the SW1
+  // list grows 21 -> 22 by owner ruling.
+  it('22 breeds admit SW1/n and 4 admit SW2/n', () => {
+    expect(splashCarriers('SW1')).toHaveLength(22);
+    expect(splashCarriers('SW1')).toContain('Tori horse');
     expect(splashCarriers('SW1')).toContain('Quarab');
     expect(splashCarriers('SW1')).toContain('Trakehner');
     expect(splashCarriers('SW1')).toContain('Chincoteague pony');
