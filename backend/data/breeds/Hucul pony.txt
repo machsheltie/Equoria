@@ -6,6 +6,10 @@
 -- Dun by the base color underneath; the engine rolls the dun and base loci independently, so the
 -- bead's 93% blue dun/grulla : 7% yellow dun split cannot be expressed (Grulla follows the black share
 -- of the breed). No cream, roan or silver. Not gaited; default discipline Gymkhana.
+-- White markings (Equoria-c77w3, Q-DESK-783 A): the PZHK Hucul breeding programme 2023 (pr-hodow-hc-2023.pdf, section 3.2) allows stallions no
+-- white markings except forehead grey and calls them undesired in mares, so face white went one small step lower (none 0.55 -> 0.60,
+-- star 0.20 -> 0.15; strip, blaze and snip unchanged) and the per-leg chance 0.25 -> 0.20. The leg type mix and the cap of four
+-- legs are unchanged. Colors (dun, tobiano and the rest) are unchanged.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Hucul pony', 'Gymkhana', $json${
   "allowedAlleles": {
@@ -52,8 +56,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "BR1_Brindle1": {"n/n": 1.0}
   },
   "markingBias": {
-    "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
-    "legsGeneralProbability": 0.25,
+    "face": {"none": 0.60, "star": 0.15, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
+    "legsGeneralProbability": 0.20,
     "legSpecificProbabilities": {
       "coronet": 0.40, "pastern": 0.30, "sock": 0.18, "stocking": 0.12
     },

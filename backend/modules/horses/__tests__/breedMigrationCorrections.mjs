@@ -181,6 +181,7 @@ export const correctingMigrations = {
   '20261222070000_north_swedish_horse_colors_correction': ['North Swedish Horse'],
   '20261222100000_australian_pony_double_cream_founders': ['Australian Pony'],
   '20261222270000_orlov_rostopchin_hidden_chestnut': ['Orlov-Rostopchin'],
+  '20261222310000_hucul_pony_white_markings_step': ['Hucul pony'],
   '20261221820000_coat_shade_names_28_colors': [
     'Abaco Barb',
     'American Miniature Horse',
