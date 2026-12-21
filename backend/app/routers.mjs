@@ -221,7 +221,7 @@ export function buildRouters() {
   // Public health / readiness / ping / api-info endpoints.
   // Health check endpoint — keep lightweight for Railway liveness probes.
   // Database readiness is exposed separately at /ready so health probes do not
-  // consume scarce Supabase Session-mode pool clients.
+  // consume one of the few pooled database connections.
   publicRouter.get('/health', healthHandler);
   // Readiness endpoint — performs a real DB ping for operators and deploy smoke tests.
   publicRouter.get('/ready', readyHandler);

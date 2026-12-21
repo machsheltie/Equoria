@@ -141,7 +141,10 @@ describe('isNewsImageUrl', () => {
 
   it.each([
     ['another host', `https://elsewhere.example.com/api/v1/news/images/${'a'.repeat(64)}.png`],
-    ['the old Supabase shape', `https://x.supabase.co/storage/v1/object/public/news/news/${'a'.repeat(64)}.png`],
+    [
+      'the old external storage shape',
+      `https://x.storage.example.com/storage/v1/object/public/news/news/${'a'.repeat(64)}.png`,
+    ],
     ['a short name', '/api/v1/news/images/abc.png'],
     ['an SVG', `/api/v1/news/images/${'a'.repeat(64)}.svg`],
     ['upper-case hex', `/api/v1/news/images/${'A'.repeat(64)}.png`],

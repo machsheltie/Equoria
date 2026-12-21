@@ -13,8 +13,8 @@ import { isNewsImageUrl } from './newsImageStorage.mjs';
 /**
  * Tiles as stored: keep only well-formed { imageUrl, caption } entries whose
  * picture is on Equoria's picture route (isNewsImageUrl). A tile is a picture
- * with its caption, so a tile whose stored picture is anywhere else (e.g. a
- * Supabase URL from before owner ruling q429) is left out whole: players and
+ * with its caption, so a tile whose stored picture is anywhere else (e.g. an
+ * external storage URL from before owner ruling q429) is left out whole: players and
  * the desk never get that URL, and because the desk edits from this same
  * shape (newsDeskService.updateNewsPost), saving such a post drops the tile
  * instead of refusing tiles the editor did not touch.

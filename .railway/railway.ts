@@ -46,8 +46,9 @@ export default defineRailway(() => {
     // a failure-swallowing operator (a double-pipe fallback, a semicolon, or a
     // background-ampersand) after migrate deploy; that re-opens the fail-open
     // regression the doctrine check check-railway-migrate-failfast.mjs guards
-    // against. The `${DIRECT_URL:-$DATABASE_URL}` fallback (Supabase pooler, commit
-    // c6c66db01) is parameter substitution, not a failure swallow — keep it.
+    // against. The `${DIRECT_URL:-$DATABASE_URL}` fallback (commit c6c66db01: migrations
+    // use DIRECT_URL only when one is set) is parameter substitution, not a
+    // failure swallow — keep it.
     // Paths are repository-relative: Railpack runs the start command from the
     // app directory (/app, per https://railpack.com/config/file), so no image
     // layout is hardcoded here.
@@ -83,8 +84,7 @@ export default defineRailway(() => {
       JWT_REFRESH_TOKEN_EXPIRY: preserve(),
       JWT_SECRET: preserve(),
       LOG_LEVEL: preserve(),
-      // News pictures (owner q429, 2026-12-01): the Railway storage bucket,
-      // replacing Supabase Storage.
+      // News pictures (owner q429, 2026-12-01): the Railway storage bucket.
       NEWS_BUCKET_ACCESS_KEY_ID: preserve(),
       NEWS_BUCKET_ENDPOINT: preserve(),
       NEWS_BUCKET_NAME: preserve(),

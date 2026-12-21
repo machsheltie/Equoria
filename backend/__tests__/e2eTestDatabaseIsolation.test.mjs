@@ -75,7 +75,7 @@ describe('E2E backend port', () => {
 describe('E2E database check (playwright.config.ts, global setup)', () => {
   it.each([
     ['the local game database', { DATABASE_URL: gameUrl }, /database "equoria" is not a test database/],
-    ['a Supabase host', { DATABASE_URL: 'postgresql://u:p@db.abcdefgh.supabase.co:5432/equoria_test' }, /is not local/],
+    ['a remote host', { DATABASE_URL: 'postgresql://u:p@db.abcdefgh.example.com:5432/equoria_test' }, /is not local/],
     ['no DATABASE_URL at all', {}, /DATABASE_URL is missing/],
   ])('refuses %s', (_label, env, reason) => {
     expect(() => assertE2eTestDatabase(env)).toThrow(/\[test-db-guard\] Refusing to run tests/);

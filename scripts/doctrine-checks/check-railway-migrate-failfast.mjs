@@ -35,7 +35,7 @@
  *     start (`migrate deploy && node server.mjs || echo`) does NOT trip this
  *     check — migrate is already gated by the `&&`.
  *   - The legitimate `${DIRECT_URL:-$DATABASE_URL}` parameter-substitution
- *     fallback (commit c6c66db01, Supabase pooler) is NOT a `||` and sits
+ *     fallback (commit c6c66db01) is NOT a `||` and sits
  *     BEFORE `migrate deploy`, so it is never scanned and never false-positives.
  *   - A subshell close `)` between `migrate deploy` and its `&&` is skipped
  *     (`(... migrate deploy) && ...` is fail-fast).

@@ -1,7 +1,7 @@
 /**
  * News image storage (Equoria-wbt8l; owner ruling q429, 2026-12-01):
  * seasonal-event tile pictures are uploaded at the News Desk and kept in a
- * Railway storage bucket. Supabase Storage is no longer used.
+ * Railway storage bucket.
  *
  * The bucket is S3-compatible and PRIVATE (Railway has no public buckets), so
  * pictures are served by Equoria itself: GET /api/v1/news/images/<file> reads

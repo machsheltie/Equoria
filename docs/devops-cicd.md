@@ -3,19 +3,19 @@
 **Status:** Active source-first runbook
 **Owner:** Runtime and deployment configuration
 **Last verified:** 2026-10-28
-**Load only when:** changing or diagnosing CI, hooks, Netlify, Railway, deployment gates, release operations, database-pool sizing, process/replica count, or cross-process runtime behavior
+**Load only when:** changing or diagnosing CI, hooks, Railway, deployment gates, release operations, database-pool sizing, process/replica count, or cross-process runtime behavior
 **Do not load for:** ordinary feature implementation or testing command discovery
 
-Equoria uses GitHub Actions, repository doctrine checks, Husky hooks, Netlify,
-Railway, and Supabase. This is a small, pre-revenue game operated by one owner;
+Equoria uses GitHub Actions, repository doctrine checks, Husky hooks, and
+Railway. This is a small, pre-revenue game operated by one owner;
 do not introduce enterprise deployment layers, paid observability, or another
 hosted service. This file routes operators to live configuration; it does not
 copy workflow status, job counts, issue state, or historical incident conclusions.
 
 ## Loading rule
 
-Load this file only when changing or diagnosing CI workflows, hooks, Netlify or
-Railway configuration, deployment gates, or release operations. For ordinary
+Load this file only when changing or diagnosing CI workflows, hooks, Railway
+configuration, deployment gates, or release operations. For ordinary
 implementation and testing, use the commands in `AGENTS.md` without loading
 this file.
 
@@ -27,7 +27,7 @@ this file.
 | Workflow dependency actions       | `.github/dependabot.yml`                                                            |
 | Doctrine enforcement              | `scripts/doctrine-checks/run-all.sh` and its scripts                                |
 | Local Git hooks                   | `.husky/`                                                                           |
-| Frontend hosting/build            | Netlify project configuration and live platform settings                            |
+| Frontend hosting/build            | `scripts/build-production.mjs`; the backend serves `frontend/dist` on Railway       |
 | Shared-checkout detection         | `scripts/session/session-guard.sh`, `scripts/session/claim.sh`                      |
 | Production build                  | `npm run build:production` (`scripts/build-production.mjs`), run by Railpack and CI |
 | Railway build/start/health policy | `.railway/railway.ts` (applied with `railway config plan` / `apply`)                |
@@ -498,7 +498,7 @@ rest of the workflow-change checklist below.
 
 ## Deployment-change checklist
 
-1. Read `.railway/railway.ts`, `scripts/build-production.mjs`, Netlify configuration, health/readiness routes, and affected environment templates.
+1. Read `.railway/railway.ts`, `scripts/build-production.mjs`, health/readiness routes, and affected environment templates.
 2. Determine whether the change is backward compatible across old/new application instances and database schema.
 3. Apply `docs/migration-deploy-checklist.md` for every dependency-major,
    schema, or data migration, including its additional authentication-sensitive
@@ -524,9 +524,10 @@ environment overrides. The production budget is `connection_limit=3` per
 process, `pool_timeout=30`, `connect_timeout=30` (`getPoolConfig`; pinned by
 `backend/__tests__/dbPoolConfig.test.mjs`). Precedence: a `connection_limit`
 already in the `DATABASE_URL` query string wins, then `DB_POOL_SIZE`, then the
-default. The runtime `DATABASE_URL` is the Supabase pooler; `buildDatabaseUrl`
-adds `pgbouncer=true` for the transaction-mode port 6543, and migrations run
-through `DIRECT_URL` (`.railway/railway.ts`). Three is deliberate (owner ruling
+default. The runtime `DATABASE_URL` is Railway Postgres
+(`${{Postgres.DATABASE_URL}}`), reached directly with no external pooler, and
+migrations use the same URL unless `DIRECT_URL` is set
+(`.railway/railway.ts`). Three is deliberate (owner ruling
 2026-10-26, no added hosting costs; Equoria-cmw85.10): one Railway process
 serves requests and nightly jobs from the same pool, and each locked cron job
 holds one connection in its advisory-lock transaction for the whole run

@@ -9,7 +9,7 @@
  *     an Admin writes only their own letter ('From Admin <name>'); moderators
  *     and players write nothing;
  *   - tile pictures are uploaded at the desk, through uploadGuard, into a
- *     private Railway storage bucket (owner ruling q429, replacing Supabase)
+ *     private Railway storage bucket (owner ruling q429)
  *     and served by Equoria at /api/v1/news/images/<sha256>.<ext>; a tile URL
  *     must be exactly that route.
  *
@@ -534,7 +534,7 @@ describe('News Desk pictures (Railway bucket, owner ruling q429)', () => {
 
     for (const imageUrl of [
       'https://elsewhere.example.com/cat.png',
-      `https://x.supabase.co/storage/v1/object/public/news-test/news/${'a'.repeat(64)}.png`,
+      `https://x.storage.example.com/storage/v1/object/public/news-test/news/${'a'.repeat(64)}.png`,
       `https://elsewhere.example.com${ours}`,
     ]) {
       const foreign = await mutate('post', actors.owner, '/api/v1/admin/news').send({
@@ -550,7 +550,7 @@ describe('News Desk pictures (Railway bucket, owner ruling q429)', () => {
 
   it('leaves out a stored tile whose picture is not on the picture route, and the post can still be edited', async () => {
     // Codex fix round (q429): rows written before the move to the Railway
-    // bucket could hold Supabase URLs. Players never get such a URL, and an
+    // bucket could hold external storage URLs. Players never get such a URL, and an
     // edit that does not touch the tiles saves without that tile.
     useBucket('https://t3.storageapi.dev');
     const ours = `/api/v1/news/images/${'d'.repeat(64)}.png`;
@@ -562,7 +562,7 @@ describe('News Desk pictures (Railway bucket, owner ruling q429)', () => {
       endsAt: new Date('2099-12-01T05:00:00.000Z'),
       tiles: [
         {
-          imageUrl: `https://x.supabase.co/storage/v1/object/public/news/news/${'e'.repeat(64)}.png`,
+          imageUrl: `https://x.storage.example.com/storage/v1/object/public/news/news/${'e'.repeat(64)}.png`,
           caption: 'Old home',
         },
         kept,

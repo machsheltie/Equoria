@@ -7,10 +7,9 @@ export const getPoolConfig = (env = process.env) => {
   const isTestEnv = env.NODE_ENV === 'test' || env.JEST_WORKER_ID !== undefined;
 
   const defaults = {
-    // Production (Equoria-cmw85.10): one Railway process connects through the
-    // Supabase pooler (transaction mode on port 6543 gets pgbouncer=true below;
-    // migrations use DIRECT_URL). The game earns nothing, so the database stays
-    // on its current plan (owner ruling 2026-10-26: no added hosting costs) and
+    // Production (Equoria-cmw85.10): one Railway process connects directly to
+    // Railway Postgres (no external pooler). The game earns nothing, so the
+    // database stays on its current plan (owner ruling 2026-10-26: no added hosting costs) and
     // the app keeps a small pool. Revisit only if real play shows pool
     // exhaustion (Prisma P2024). DB_POOL_SIZE overrides this in production, and
     // a connection_limit already present in DATABASE_URL wins over both.
@@ -96,11 +95,12 @@ export const buildDatabaseUrl = (baseUrl, env = process.env) => {
     }
   });
 
-  // Supabase Transaction mode pooler uses port 6543.
-  // Prisma requires pgbouncer=true in Transaction mode to disable prepared statements.
-  const isSupabaseTransactionMode =
+  // A hosted transaction-mode pooler listens on port 6543, where Prisma requires
+  // pgbouncer=true to disable prepared statements. Railway Postgres, which
+  // production uses, never matches this hostname (Equoria-nouyw).
+  const isTransactionModePooler =
     url.hostname.includes('pooler.supabase.com') && url.port === '6543';
-  if (isSupabaseTransactionMode && !url.searchParams.has('pgbouncer')) {
+  if (isTransactionModePooler && !url.searchParams.has('pgbouncer')) {
     url.searchParams.set('pgbouncer', 'true');
   }
 

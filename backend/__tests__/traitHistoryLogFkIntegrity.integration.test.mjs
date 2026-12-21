@@ -1,7 +1,7 @@
 /**
  * trait_history_logs FK integrity sentinel (Equoria-vllv4).
  *
- * The c3kb6 Supabase production restore dropped the trait_history_logs FK
+ * The c3kb6 production restore on the former database host dropped the trait_history_logs FK
  * constraints because 57 rows referenced deleted horses and 21 referenced
  * deleted grooms. The vllv4 migration cleaned up those orphans and re-added
  * the FKs with their declared onDelete behavior:

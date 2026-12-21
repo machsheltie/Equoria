@@ -12,9 +12,8 @@ The following servers are **platform-provided by Claude.ai** and are **completel
 | Server prefix | Tools | Token cost | Equoria relevance |
 |---------------|-------|------------|-------------------|
 | `mcp__claude_ai_Stripe__*` | 31 tools | ~9,353 tokens | **NONE** — no payments/billing |
-| `mcp__claude_ai_Supabase__*` | 29 tools | ~4,696 tokens | **NONE** — uses Prisma + PostgreSQL directly |
 
-**NEVER call any `mcp__claude_ai_Stripe__*` or `mcp__claude_ai_Supabase__*` tool.** Period. No exceptions unless the user explicitly says "integrate Stripe" or "migrate to Supabase."
+**NEVER call any `mcp__claude_ai_Stripe__*` tool, or any hosted database or auth service's tools.** Period. No exceptions unless the user explicitly asks for that named product.
 
 ---
 
@@ -274,7 +273,7 @@ What do I need to do?
 │   → ❌ NOT Stripe — not used in Equoria
 │
 └── Manage hosted database / auth?
-    → ❌ NOT Supabase — Equoria uses Prisma + local PostgreSQL
+    → ❌ No external database/auth service — Prisma + PostgreSQL (local; Railway in production)
 ```
 
 ---
@@ -284,7 +283,7 @@ What do I need to do?
 1. **Do not call MCP servers at session start "just in case"** — only invoke for a specific need
 2. **Do not loop MCP calls** — plan your question, make one call, process the result
 3. **Batch context7 queries** — resolve the library ID once, then query multiple topics in sequence
-4. **NEVER call Stripe or Supabase MCP tools** — completely irrelevant, wastes ~14,000 tokens
+4. **NEVER call Stripe or hosted database/auth MCP tools** — completely irrelevant, wastes thousands of tokens
 5. **NEVER call filesystem, serena, or git MCP tools** — native tools do the same thing cheaper
 6. **task-manager = never** for normal development — use `bd` exclusively
 7. **chrome-dev-tools = only with live browser** — don't call blindly

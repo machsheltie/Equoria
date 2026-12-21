@@ -24,7 +24,8 @@ planning. They are deliberately not imported into every session.
 
 ## Scale, infrastructure, and cost
 
-- Existing approved external services are Netlify, Railway, and Supabase.
+- Existing approved external services are Railway (hosting, Postgres, the news
+  picture bucket) and GitHub (code, Actions).
 - Do not add, recommend, configure, or require Docker, virtual machines,
   Kubernetes, Sentry, Datadog, New Relic, external telemetry, or another hosted
   service unless the owner explicitly asks for that named product in the
@@ -158,7 +159,7 @@ Read only when the trigger applies:
 | Security control or security test                 | `docs/SECURITY_TESTING.md` and live implementation                            |
 | Documentation lifecycle                           | `docs/DOCUMENTATION.md`                                                       |
 | Creating, moving, or locating files/directories   | `docs/REPOSITORY_MAP.md`                                                      |
-| CI, hooks, Railway, Netlify, or release work      | `docs/devops-cicd.md` and live configuration                                  |
+| CI, hooks, Railway, or release work               | `docs/devops-cicd.md` and live configuration                                  |
 | Migration or dependency-major work                | `docs/migration-deploy-checklist.md`                                          |
 
 Do not preload `docs/`, `.claude/`, archives, audit history, or generated

@@ -10,7 +10,7 @@
  *   - the host is local (localhost, 127.0.0.1, ::1). CI's Postgres service
  *     containers are reached as localhost too (.github/workflows), and the
  *     sharded gate's lane databases live on the same local server. Any remote
- *     host — Supabase, Railway, anything else — is refused;
+ *     host — Railway or anything else — is refused;
  *   - the database name ends in `_test` (`equoria_test`, CI's name) or is a
  *     disposable lane database made by backend/scripts/test-lane-db.mjs
  *     (`equoria_lane_<runId>_<lane>`);

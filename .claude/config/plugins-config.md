@@ -569,8 +569,7 @@
 **Use For (Equoria):**
 
 - ✅ Production deployment setup
-- ✅ Vercel/Netlify configuration (frontend)
-- ✅ AWS/Heroku configuration (backend)
+- ✅ Railway configuration (one service serves frontend and backend)
 - ✅ Environment variable management
 
 **Configuration:**

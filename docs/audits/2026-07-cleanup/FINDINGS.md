@@ -1405,7 +1405,7 @@ incident damage because live code contradicts the deletion:
 
 NOT restored — 7 preserved untouched, pending the owner's ruling:
 
-- `systemconstraints.md` — evidenced as deliberate consolidation: its content (Netlify/Railway/Supabase
+- `systemconstraints.md` — evidenced as deliberate consolidation: its content (hosting-service
   allowlist, Docker/Sentry ban) now appears in the working-tree `CLAUDE.md` edit. Side effect: three
   live doctrine citations now name a file that does not exist —
   `backend/scripts/gate-lock.mjs:2`, `backend/scripts/run-suite-sharded.mjs:37`,

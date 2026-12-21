@@ -330,8 +330,7 @@ export function memoryMonitoringMiddleware(options = {}) {
  * sent keeps its pooled connection until it finishes. Prisma 6.8 has no
  * per-query cancellation (no AbortSignal), and a database-wide statement_timeout
  * would also cut the long cron transactions (utils/cronLock.mjs holds one for up
- * to an hour) and does not suit the Supabase transaction pooler. What bounds the
- * damage today: an interactive $transaction rolls back and releases its
+ * to an hour). What bounds the damage today: an interactive $transaction rolls back and releases its
  * connection at its own `timeout` (Prisma's default is 5 s; the cron paths set
  * their own), and a lone statement ends when the database finishes it. The pool
  * is only three connections (packages/database/dbPoolConfig.mjs), so a burst of

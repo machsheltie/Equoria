@@ -47,13 +47,13 @@
  * duration of the work.
  *
  * DECISION (Equoria-mquci): the lock stays transaction-scoped; a session lock on a
- * dedicated connection was considered and REJECTED. (1) Production's runtime
- * DATABASE_URL is the Supabase pooler in transaction mode (pgbouncer=true, see
- * packages/database/dbPoolConfig.mjs; only migrations use DIRECT_URL). A session
+ * dedicated connection was considered and REJECTED. (1) Prisma sends queries
+ * through a pool of connections (packages/database/dbPoolConfig.mjs). A session
  * advisory lock is not safe there: the lock sticks to whichever backend ran the
  * lock statement while the unlock can land on another, leaving the job skipped
  * on every replica until that backend recycles. A Prisma interactive transaction
  * pins one backend for its whole life, which is what makes the xact lock exact.
+ * This also holds behind a transaction-mode connection pooler.
  * (2) The reproduced ways a "held" lock silently vanished mid-handler were two
  * client copies in one process (Equoria-fefh2.44, see prismaClient.mjs) and a
  * middleware that re-bound $queryRaw/$executeRaw to the root client (deleted,

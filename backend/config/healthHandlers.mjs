@@ -6,7 +6,7 @@
  *
  * Design constraints preserved exactly:
  * - /health stays lightweight (no DB ping) for Railway liveness probes so it
- *   does not consume scarce Supabase Session-mode pool clients.
+ *   does not consume one of the few pooled database connections.
  * - /ready performs a real `SELECT 1` DB ping for operators / deploy smoke
  *   tests and returns 503 when the DB is unreachable.
  * - Both responses set `Cache-Control: no-store` (ZAP rule 10049) because

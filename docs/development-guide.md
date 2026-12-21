@@ -76,7 +76,7 @@ npm run test:db:setup
 
 `backend/scripts/test-db-setup.mjs` creates the database if it is missing (it never drops anything), applies migrations with `prisma migrate deploy`, and loads the breed seed data the suite needs. It is safe to repeat.
 
-Every backend Jest run refuses to start, before any test touches the database, unless its database is local (localhost, 127.0.0.1 or ::1), named `*_test` or a sharded-gate lane (`equoria_lane_*`), and not the database `backend/.env` uses. Remote hosts (Supabase, Railway) are always refused. The guard is `backend/tests/config/testDatabaseGuard.mjs`; it runs in both Jest global setups and in the shared test environment, so CI (`equoria_test` on its localhost service) and the gate's lanes pass through it too.
+Every backend Jest run refuses to start, before any test touches the database, unless its database is local (localhost, 127.0.0.1 or ::1), named `*_test` or a sharded-gate lane (`equoria_lane_*`), and not the database `backend/.env` uses. Remote hosts (Railway included) are always refused. The guard is `backend/tests/config/testDatabaseGuard.mjs`; it runs in both Jest global setups and in the shared test environment, so CI (`equoria_test` on its localhost service) and the gate's lanes pass through it too.
 
 Playwright uses the same database and the same guard (Equoria-8w3ax.2). Both Playwright configs refuse to load, before any server starts or any test writes, unless `DATABASE_URL` passes it; the E2E global setup checks again before its direct Prisma writes (`tests/e2e/helpers/e2eTestStack.mjs`). Playwright starts its own servers and never reuses one that is already running:
 
@@ -88,18 +88,18 @@ Local runs also check free memory first. `test:backend:targeted` needs 1536 MB f
 
 ## Source ownership
 
-| Question                       | Current owner                                            |
-| ------------------------------ | -------------------------------------------------------- |
-| Root commands and Node floor   | `package.json`                                           |
-| Backend commands/dependencies  | `backend/package.json`                                   |
-| Frontend commands/dependencies | `frontend/package.json`                                  |
-| Database schema                | `packages/database/prisma/` (multi-file schema)          |
-| Database history               | `packages/database/prisma/migrations/`                   |
-| Environment variables          | `backend/.env.example`, `frontend/.env.example`          |
-| CI                             | `.github/workflows/`                                     |
-| Deployment configuration       | `.railway/railway.ts`, Netlify config, platform settings |
-| Test doctrine                  | `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`               |
-| Product and visual direction   | `PRODUCT.md`, `DESIGN.md`                                |
+| Question                       | Current owner                                   |
+| ------------------------------ | ----------------------------------------------- |
+| Root commands and Node floor   | `package.json`                                  |
+| Backend commands/dependencies  | `backend/package.json`                          |
+| Frontend commands/dependencies | `frontend/package.json`                         |
+| Database schema                | `packages/database/prisma/` (multi-file schema) |
+| Database history               | `packages/database/prisma/migrations/`          |
+| Environment variables          | `backend/.env.example`, `frontend/.env.example` |
+| CI                             | `.github/workflows/`                            |
+| Deployment configuration       | `.railway/railway.ts`, Railway service settings |
+| Test doctrine                  | `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`      |
+| Product and visual direction   | `PRODUCT.md`, `DESIGN.md`                       |
 
 ## Repository invariants
 

@@ -135,7 +135,7 @@ wholesale.
 | Ordinary implementation or debugging                        | Source, tests, config, current issue; no broad docs preload                                            |
 | Test commands                                               | `AGENTS.md`, package scripts, and live test config                                                     |
 | Playwright beta profiles                                    | `docs/testing/BETA_PROFILE.md`                                                                         |
-| CI, Netlify, Railway, release, or scaling                   | `docs/devops-cicd.md` and live configuration                                                           |
+| CI, Railway, release, or scaling                            | `docs/devops-cicd.md` and live configuration                                                           |
 | Schema, data, dependency-major, or auth-sensitive migration | `docs/migration-deploy-checklist.md`, live schema/history/config, and current official vendor guidance |
 | Security testing                                            | `docs/SECURITY_TESTING.md` and live tests/doctrine                                                     |
 | Local onboarding                                            | `docs/development-guide.md` and package/config sources                                                 |
