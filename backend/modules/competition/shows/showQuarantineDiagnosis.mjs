@@ -148,10 +148,13 @@ export async function diagnoseQuarantinedShow(showId) {
     '',
     '## What settling would pay',
     `- Placements readable: ${plan.ordering ? 'yes' : 'NO (the staged ordering cannot be read)'}`,
-    ...plan.pending.map(
-      p =>
-        `- Placement ${p.staged.placement}: horse ${p.staged.horseId}, owner account ${p.staged.userId}, prize ${p.prize}`,
-    ),
+    // A placing whose horse is gone is paid too (vanishedShare.mjs).
+    ...[...plan.pending, ...(plan.vanished ?? []).map(p => ({ ...p, gone: true }))]
+      .sort((a, b) => a.staged.placement - b.staged.placement)
+      .map(
+        p =>
+          `- Placement ${p.staged.placement}: horse ${p.staged.horseId}${p.gone ? ' (gone)' : ''}, owner account ${p.staged.userId}, prize ${p.prize}`,
+      ),
     `- Unpaid prize share back to host: ${plan.unpaidPrizeShare + plan.prizeRefund}; entry fees to host: ${plan.feesToCreator}`,
     '',
     `## Failed tries (${failures.length}, newest first)`,

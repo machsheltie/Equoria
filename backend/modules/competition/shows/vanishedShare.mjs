@@ -173,19 +173,37 @@ export function vanishedShareJobs(show, { vanished = [], unpaidPrizeShare }) {
   }));
 }
 
-/** The plan of a half-settled show's recovery, and how many placings it has to pay. */
-export async function planRecoveredPlacings(show, ordering) {
-  const results = await prisma.competitionResult.findMany({
-    where: { showId: show.id },
-    select: { horseId: true },
+/**
+ * The plan of a half-settled show's recovery, and how many placings it has to pay. The `show` a
+ * run holds was read when its batch began, so its escrow and entries are never planned from: they
+ * are read here with what is already paid, under the show row lock every payout takes. The
+ * unpaid share (escrow less the prizes still owed) then stays right however many of those
+ * prizes another run pays before this one does, as each lowers both.
+ */
+export function planRecoveredPlacings(show, ordering) {
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${show.id} FOR NO KEY UPDATE`;
+    const { prizeEscrow } = await tx.show.findUnique({
+      where: { id: show.id },
+      select: { prizeEscrow: true },
+    });
+    // Results before entries: a horse deleted between the two (deleting takes no show lock)
+    // then reads as gone, never as a paid placing still waiting.
+    const results = await tx.competitionResult.findMany({
+      where: { showId: show.id },
+      select: { horseId: true },
+    });
+    const entries = await tx.showEntry.findMany({
+      where: { showId: show.id },
+      select: { horseId: true },
+    });
+    const plan = planVanishedPlacings({
+      show: { ...show, prizeEscrow },
+      ordering,
+      results,
+      entries,
+      paidPlacings: await readPaidPlacings(tx, show.id),
+    });
+    return { ...plan, unpaid: plan.pending.length + plan.vanished.length };
   });
-  const paidPlacings = await readPaidPlacings(prisma, show.id);
-  const plan = planVanishedPlacings({
-    show,
-    ordering,
-    results,
-    entries: show.entries,
-    paidPlacings,
-  });
-  return { ...plan, unpaid: plan.pending.length + plan.vanished.length };
 }

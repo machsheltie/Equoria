@@ -24,10 +24,12 @@ import { createClubShow } from '../shows/clubShowService.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { testRunQuarantinedShow, runQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
+import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 
 const prefix = 'TestFixture-0mnsev';
 const uid = () => randomBytes(5).toString('hex');
@@ -41,7 +43,10 @@ const riderIds = [];
 const showIds = [];
 const clubIds = [];
 
+const barrierClient = createBarrierClient();
+
 afterAll(async () => {
+  await barrierClient.$disconnect();
   const cleanup = createCleanupTracker();
   cleanup.add(() => releaseShowEscrow(showIds), 'releaseShowEscrow');
   cleanup.add(() => prisma.competitionResult.deleteMany({ where: { showId: { in: showIds } } }), 'competitionResult');
@@ -258,6 +263,16 @@ async function expectNothingStranded(show, coinsBefore) {
   expect(await coinsInPlay(show)).toBe(coinsBefore);
 }
 
+/** Who put up the prize: what the club's treasury or the host's wallet holds. */
+const payerHolds = async show =>
+  show.club
+    ? (await prisma.club.findUnique({ where: { id: show.club.id } })).treasuryBalance
+    : moneyOf(show.others[0].id);
+
+const setMoney = (userId, money) => prisma.user.update({ where: { id: userId }, data: { money } });
+
+const readShow = showId => prisma.show.findUnique({ where: { id: showId } });
+
 const showTypes = [
   ['regular player-hosted show', buildRegularShow],
   ['club show', buildClubShow],
@@ -300,6 +315,11 @@ describe.each(showTypes)(
       expect(await testRunQuarantinedShow(show.showId, { actor })).toMatchObject({ passed: true });
       expect((await prisma.show.findUnique({ where: { id: show.showId } })).prizeEscrow).toBe(escrowBefore);
       expect(await coinsInPlay(show)).toBe(coinsBefore);
+      // Diagnose lists the vanished placing among what settling would pay.
+      const { report } = await diagnoseQuarantinedShow(show.showId);
+      expect(report).toContain(
+        `- Placement 2: horse ${second.horse.id} (gone), owner account ${second.owner.id}, prize ${share}`,
+      );
 
       expect(await runQuarantinedShow(show.showId, { actor })).toMatchObject({ status: 'completed' });
       await expectNothingStranded(show, coinsBefore);
@@ -342,10 +362,7 @@ describe.each(showTypes)(
         const [first, second] = await stageFailedRun(show);
         const coinsBefore = await coinsInPlay(show);
         const firstMoney = await moneyOf(first.owner.id);
-        const payer = show.others[0].id;
-        const payerHolds = async () =>
-          show.club ? (await prisma.club.findUnique({ where: { id: show.club.id } })).treasuryBalance : moneyOf(payer);
-        const payerBefore = await payerHolds();
+        const payerBefore = await payerHolds(show);
         const feeEscrow = (await prisma.show.findUnique({ where: { id: show.showId } })).feeEscrow;
 
         await prisma.horse.delete({ where: { id: first.horse.id } });
@@ -365,9 +382,145 @@ describe.each(showTypes)(
         await expectNothingStranded(show, coinsBefore);
         await expectPaidOnce(show, first, show.prize * 0.5, firstMoney);
         // 20% of the prize was nobody's; the entry fees go to the same payer.
-        expect(await payerHolds()).toBe(payerBefore + show.prize * 0.2 + feeEscrow);
+        expect(await payerHolds(show)).toBe(payerBefore + show.prize * 0.2 + feeEscrow);
       },
       180_000,
     );
+
+    it.each([
+      ['the winner deleted', true],
+      ['the winner still entered', false],
+    ])(
+      'a recovery holding a show it read before another run paid second place (%s) returns only the unpaid share',
+      async (_winner, deleteWinner) => {
+        // A due open show: the late run reads both shows, then settles this one first.
+        const earlier = await buildRegularShow(0);
+        const show = await build(2);
+        const [first, second] = await stageFailedRun(show);
+        if (deleteWinner) {
+          await prisma.horse.delete({ where: { id: first.horse.id } });
+        } else {
+          await poison(first.horse.id, 0);
+        }
+        await poison(second.horse.id, 0);
+        await prisma.show.update({
+          where: { id: show.showId },
+          data: { executedAt: new Date(Date.now() - 3_600_000) },
+        });
+        const everyone = { ...show, others: [...show.others, ...earlier.others] };
+        const coinsBefore = await coinsInPlay(everyone);
+        const firstMoney = await moneyOf(first.owner.id);
+        const payerBefore = await payerHolds(show);
+        const { feeEscrow } = await readShow(show.showId);
+
+        const held = await holdLock(
+          barrierClient,
+          tx => tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${earlier.showId} FOR UPDATE`,
+        );
+        let lateRun;
+        try {
+          lateRun = Promise.allSettled([
+            executeClosedShows({ body: { showIds: [earlier.showId, show.showId] } }, null),
+          ]);
+          await held.waitForQueued(1);
+          // The other run: the winner's full wallet fails the winner, so only second is paid.
+          await setMoney(first.owner.id, intMax);
+          await run(show.showId);
+          await setMoney(first.owner.id, firstMoney);
+          expect((await readShow(show.showId)).prizeEscrow).toBe(show.prize * 0.7);
+        } finally {
+          await held.release();
+        }
+        expect((await lateRun)[0].status).toBe('fulfilled');
+
+        await expectNothingStranded(everyone, coinsBefore);
+        expect(await moneyOf(first.owner.id)).toBe(firstMoney + show.prize * 0.5);
+        expect(await payoutsTo(show.showId, first.owner.id)).toHaveLength(1);
+        expect(await payoutsTo(show.showId, second.owner.id)).toHaveLength(1);
+        expect(await payerHolds(show)).toBe(payerBefore + show.prize * 0.2 + feeEscrow);
+      },
+      180_000,
+    );
+
+    it.each([
+      ['the only entrant deleted', 1, [0.5]],
+      ['both entrants deleted', 2, [0.5, 0.3]],
+    ])(
+      'a short field with %s: each entrant is paid its share and only the unpaid share goes back',
+      async (_who, entrantCount, shares) => {
+        const show = await build(entrantCount);
+        const placed = await stageFailedRun(show);
+        const coinsBefore = await coinsInPlay(show);
+        const moneyBefore = await Promise.all(placed.map(e => moneyOf(e.owner.id)));
+        const payerBefore = await payerHolds(show);
+        const { feeEscrow } = await readShow(show.showId);
+
+        for (const e of placed) {
+          await prisma.horse.delete({ where: { id: e.horse.id } });
+        }
+        await run(show.showId);
+        await run(show.showId);
+
+        await expectNothingStranded(show, coinsBefore);
+        for (const [i, entrant] of placed.entries()) {
+          await expectPaidOnce(show, entrant, show.prize * shares[i], moneyBefore[i]);
+        }
+        const unpaid = 1 - shares.reduce((sum, share) => sum + share, 0);
+        expect(await payerHolds(show)).toBe(payerBefore + Math.round(show.prize * unpaid) + feeEscrow);
+      },
+      180_000,
+    );
+
+    it('a short field whose paid winner is deleted afterwards pays neither the winner nor the unpaid share again', async () => {
+      const show = await build(2);
+      const [first, second] = await stageFailedRun(show);
+      await poison(first.horse.id, 0);
+      await run(show.showId); // pays the winner and returns the unpaid share
+      const coinsBefore = await coinsInPlay(show);
+      const firstMoney = await moneyOf(first.owner.id);
+      const secondMoney = await moneyOf(second.owner.id);
+      const payerBefore = await payerHolds(show);
+      expect((await readShow(show.showId)).prizeEscrow).toBe(show.prize * 0.3);
+
+      await prisma.horse.delete({ where: { id: first.horse.id } });
+      await poison(second.horse.id, 0);
+      await run(show.showId);
+
+      await expectNothingStranded(show, coinsBefore);
+      expect(await moneyOf(first.owner.id)).toBe(firstMoney);
+      expect(await payoutsTo(show.showId, first.owner.id)).toHaveLength(1);
+      expect(await moneyOf(second.owner.id)).toBe(secondMoney + show.prize * 0.3);
+      expect(await payerHolds(show)).toBe(payerBefore);
+    }, 180_000);
+
+    it('an escrow that cannot cover a vanished share pays nothing for it and the show still finishes', async () => {
+      const show = await build();
+      const { second, third } = await payOnlyTheWinner(show);
+      await prisma.horse.delete({ where: { id: second.horse.id } });
+      await poison(third.horse.id, 0);
+      // Too little for second (30%), enough for third (20%), which is paid first.
+      const short = show.prize * 0.25;
+      const { prizeEscrow: held } = await readShow(show.showId);
+      await prisma.show.update({ where: { id: show.showId }, data: { prizeEscrow: short } });
+      const secondMoney = await moneyOf(second.owner.id);
+      const thirdMoney = await moneyOf(third.owner.id);
+
+      try {
+        await run(show.showId);
+
+        const settled = await readShow(show.showId);
+        expect(settled.stagedOrdering).toBeNull();
+        expect(settled.prizeEscrow).toBe(show.prize * 0.05);
+        expect(await moneyOf(third.owner.id)).toBe(thirdMoney + show.prize * 0.2);
+        expect(await moneyOf(second.owner.id)).toBe(secondMoney);
+        expect(await payoutsTo(show.showId, second.owner.id)).toHaveLength(0);
+      } finally {
+        // The coins this test took out of the show's column, so the cleanup releases them.
+        await prisma.show.update({
+          where: { id: show.showId },
+          data: { prizeEscrow: { increment: held - short } },
+        });
+      }
+    }, 180_000);
   },
 );
