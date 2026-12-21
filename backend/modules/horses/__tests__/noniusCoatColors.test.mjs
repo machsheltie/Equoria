@@ -38,7 +38,8 @@
  *                                      whole-breed family, plain (1.6M)      0.0858          4.20
  *                                      forced loci, within family (1.0M)     0.1470          4.20         1.75 (Standard Seal Brown, offset 33)
  *   Chestnut             0.000%        none: never rolls on founders (asserted, 0 of 1.6M and every other seed); its three shades roll only
- *                                      on foals of two carriers, whose e/e share is checked on the inheritance function (40000 foals).
+ *                                      on foals of two carriers, whose e/e share is checked on the inheritance function (row below).
+ *   Carrier foals e/e   25.000%        inheritance function (400000 foals)  0.3000          4.38         1.24 (offset 44; committed seed 0.18)
  *   Genotype shares: red carrier E/e 25%, a/a 60%, Bay family 40% at 0.3 points (8.76, 7.75, 7.75 deviations).
  *   (worst other: 3.08 deviations on the whole-breed stream (Dark Seal Brown, offset 55), 1.75 on the forced stream, all under 4.20; the
  *   committed seeds 20262471 and 20262472 peak at 2.33 and 1.48. No Chestnut horse rolled on any of the six streams.)
@@ -47,7 +48,7 @@
  * namer) proves the namer's shade and color name equal the direct roll's on the same random numbers (zero mismatches).
  * Seeds: whole-breed stream 20262471, forced stream 20262472, inheritance stream 20262473 (fixed arbitrary values, never picked until a test
  * passed; five other seeds were tried by scratch script and all checks passed on each).
- * Runtime about 108 s whole file (measured 107.7 s; beforeAll timeout 230 s, about 2x).
+ * Runtime about 150 s whole file (measured 150.6 s, about 36 s of it the 400000 carrier foals, own timeout 150 s; beforeAll timeout 230 s).
  *
  * Documented cost (constants only, Q-DESK-760 and Q-DESK-682 B): Chestnut founders go 2% -> 0 and the freed 2 points are shared by Black,
  * Bay and Seal Brown in proportion. Further moves await a counted pure-breed source.
@@ -70,6 +71,8 @@ const shadeRolls = 1600000;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 const lockstepRolls = 30000;
+// Foals of two red carriers on the inheritance function; 0.3 points (`tolerance`) is 4.38 sampling deviations of 25% at this count.
+const carrierFoals = 400000;
 const sigmas = 4.2;
 const sampleDeviation = (percent, count) => {
   const p = percent / 100;
@@ -309,7 +312,10 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
   }
 
   it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade) or 0.3 (family) point cap', () => {
+    // The carrier-foal check: its count and its limit are stated here as literals, so shrinking or widening either one fails.
+    expect([carrierFoals, tolerance]).toEqual([400000, 0.003]);
     const multiples = [
+      ['carrier foal e/e share 25', 0.3 / sampleDeviation(25, 400000)],
       ...shadeTargets.map(({ names, percent }) => [
         names.join('/'),
         deviationsInTolerance(percent, shadeRolls, shadeCap),
@@ -333,19 +339,18 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
-  it('lets two red carriers still foal Chestnut by inheritance (e/e stays an allowed pair): about 25% of 40000 foals', () => {
+  it(`lets two red carriers still foal Chestnut by inheritance (e/e stays an allowed pair): 25% of ${carrierFoals} foals within 0.3 points`, () => {
     const rng = seededRng(20262473);
     const sire = { ...generateGenotype(profile, rng), E_Extension: 'E/e' };
     const dam = { ...generateGenotype(profile, rng), E_Extension: 'E/e' };
-    const foals = 40000;
     let redFoals = 0;
-    for (let i = 0; i < foals; i++) {
+    for (let i = 0; i < carrierFoals; i++) {
       if (inheritColorGenotype(sire, dam, profile, rng).E_Extension === 'e/e') {
         redFoals++;
       }
     }
-    expect(Math.abs(redFoals / foals - 0.25)).toBeLessThan(0.01);
-  });
+    expect(Math.abs(redFoals / carrierFoals - 0.25)).toBeLessThan(tolerance);
+  }, 150000);
 
   it('documents the step (constants only, Q-DESK-760, Q-DESK-682 B): 2% Chestnut is under one 5-point step, so 0 is one step', () => {
     const oldChestnutPercent = 2;
