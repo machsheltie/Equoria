@@ -57,6 +57,12 @@ export const entryRefusals = Object.freeze({
     status: 400,
     message: 'An assigned rider is required to compete',
   }),
+  // Owner ruling Q-DESK-549 (Equoria-6y89o): a Parade horse is groomed by its groom as well as
+  // ridden by its rider, so a Parade entry needs an assigned groom who can work.
+  groomRequired: Object.freeze({
+    status: 400,
+    message: 'A Parade horse needs a groom. Assign a groom to this horse before entering.',
+  }),
   riderRetired: Object.freeze({ status: 400, message: "This horse's rider is retired" }),
   riderNotEmployed: Object.freeze({
     status: 400,
@@ -270,6 +276,14 @@ export function riderRefusal(assignment, userId) {
 }
 
 /**
+ * Parade only (Q-DESK-549): the horse needs an assigned groom who can work.
+ * Other shows never ask for a groom here. A refusal code or null.
+ */
+export function paradeGroomRefusal(show, groomReady) {
+  return show?.showType === 'parade' && groomReady !== true ? 'groomRequired' : null;
+}
+
+/**
  * The 3-type limit: a show of an active type is always fine; a new type only
  * while fewer than 3 types are active. A refusal code or null.
  */
@@ -313,6 +327,8 @@ export function gaitingRefusal(discipline, gaitScores, breed) {
  * @param {string[]} [input.activeTypes] - the horse's active discipline types
  *   (loadActiveDisciplineTypes)
  * @param {string} input.userId - the horse's owner
+ * @param {boolean} [input.groomReady] - the horse has an assigned groom who can work
+ *   (grooms loadHorsesWithConformationGroom); only a Parade asks for it
  * @param {Date} [input.now]
  * @returns {keyof entryRefusals | null}
  */
@@ -323,6 +339,7 @@ export function evaluateEntryRules({
   alreadyEntered = false,
   activeTypes = [],
   userId,
+  groomReady = false,
   now = new Date(),
 }) {
   if (alreadyEntered) {
@@ -343,6 +360,7 @@ export function evaluateEntryRules({
     ageRefusal(horse?.dateOfBirth, now) ??
     healthRefusal(horse, now) ??
     riderRefusal(assignment, userId) ??
+    paradeGroomRefusal(show, groomReady) ??
     gaitingRefusal(show.discipline, horse?.gaitScores, horse?.breed) ??
     disciplineTypeRefusal(show, activeTypes)
   );

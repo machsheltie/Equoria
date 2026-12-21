@@ -323,6 +323,7 @@ export async function getNextActions(req, res) {
               alreadyEntered: entered.has(`${show.id}:${h.id}`),
               activeTypes: activeTypes.get(h.id),
               userId,
+              groomReady: groomReady.has(h.id),
               now,
             }) === null,
         );

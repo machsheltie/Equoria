@@ -163,8 +163,8 @@ export const ShopTab: React.FC = () => {
             ✨ Decorative &amp; Parade
           </h2>
           <p className="text-xs text-[var(--text-muted)] mb-4">
-            Decorations for Parades: a horse wears up to four different ones, and each counts toward
-            its presentation. They do nothing in other shows.
+            Decorations for Parades: a horse wears up to four different ones, and each adds its own
+            points straight to the Parade score. They do nothing in other shows.
           </p>
 
           <div className="mb-6">

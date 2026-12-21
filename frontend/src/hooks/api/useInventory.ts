@@ -2,7 +2,7 @@
  * useInventory hook
  *
  * Provides inventory data and equip/unequip mutations via React Query.
- *   - useInventory()        → { items, total, isLoading, error }
+ *   - useInventory()        → { items, total, isLoading, error, refetch }
  *   - useEquipItem()        → mutation({ inventoryItemId, horseId })
  *   - useUnequipItem()      → mutation({ inventoryItemId })
  *
@@ -21,7 +21,7 @@ import { horseQueryKeys } from '@/hooks/api/useHorses';
 const staleTime = 60_000;
 
 export function useInventory() {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['inventory'],
     queryFn: () => inventoryApi.getInventory(),
     staleTime: staleTime,
@@ -32,6 +32,7 @@ export function useInventory() {
     total: data?.total ?? 0,
     isLoading,
     error,
+    refetch,
   };
 }
 

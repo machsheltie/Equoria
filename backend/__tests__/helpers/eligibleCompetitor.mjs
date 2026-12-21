@@ -83,3 +83,37 @@ export async function giveEligibleRider(
   });
   return { rider: created, assignment: createdAssignment };
 }
+
+/**
+ * Create a groom employed by `userId` and actively assign it to `horseId`: what a
+ * Parade entry needs besides a rider (owner ruling Q-DESK-549, Equoria-6y89o).
+ * Real rows only; it never touches the entry code.
+ *
+ * @param {object} db - prisma client
+ * @param {{ horseId: number, userId: string, groom?: object, assignment?: object }} input
+ * @param {number[]} [groomIds] - collects the groom id; delete the assignments of these
+ *   grooms, then the grooms, before their employer user
+ * @returns {Promise<{ groom: object, assignment: object }>}
+ */
+export async function giveEligibleGroom(
+  db,
+  { horseId, userId, groom = {}, assignment = {} },
+  groomIds,
+) {
+  const created = await db.groom.create({
+    data: {
+      name: `TestFixture Groom-${horseId}`,
+      personality: 'gentle',
+      starLevel: 'rookie',
+      userId,
+      ...groom,
+    },
+  });
+  if (Array.isArray(groomIds)) {
+    groomIds.push(created.id);
+  }
+  const createdAssignment = await db.groomAssignment.create({
+    data: { groomId: created.id, foalId: horseId, userId, isActive: true, ...assignment },
+  });
+  return { groom: created, assignment: createdAssignment };
+}

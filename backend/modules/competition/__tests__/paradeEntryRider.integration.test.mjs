@@ -19,7 +19,11 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import {
+  competitionDateOfBirth,
+  giveEligibleGroom,
+  giveEligibleRider,
+} from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const uid = () => randomBytes(5).toString('hex');
@@ -27,6 +31,7 @@ const cleanup = createCleanupTracker();
 const showIds = [];
 const horseIds = [];
 const riderIds = [];
+const groomIds = [];
 let entrant;
 let token;
 
@@ -34,6 +39,8 @@ beforeAll(async () => {
   cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'entries');
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } }), 'groomAssignments');
+  cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
   cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: entrant?.id ?? 'none' } }), 'users');
   entrant = await prisma.user.create({
@@ -130,9 +137,10 @@ describe('a Parade entry needs an assigned rider (P-27c)', () => {
     await expectRefusedNoRider(await makeHorse({ assignment: { isActive: false } }));
   });
 
-  it('accepts a horse with an assigned rider', async () => {
+  it('accepts a horse with an assigned rider and groom', async () => {
     const show = await makeParade();
     const horse = await makeHorse();
+    await giveEligibleGroom(prisma, { horseId: horse.id, userId: entrant.id }, groomIds);
     const res = await enter(show.id, horse.id);
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);

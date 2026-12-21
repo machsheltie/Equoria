@@ -415,6 +415,54 @@ describe('ParadeEntryDialog: decorations (four places, Glitter Spray takes one)'
   });
 });
 
+describe('ParadeEntryDialog: the decorations list is in before a paid entry', () => {
+  it('while the decorations load it says so and the Enter button stays off', async () => {
+    stubParade();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('*/api/v1/inventory', async () => {
+        await gate;
+        return HttpResponse.json({ success: true, data: { items: [], total: 0 } });
+      })
+    );
+    renderDialog();
+    await screen.findByTestId('parade-horse-7');
+    expect(await screen.findByTestId('parade-inventory-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+    expect(screen.queryByText(/sold in the Tack Shop.s Decorative & Parade range/)).toBeNull();
+
+    release();
+    await waitFor(() => expect(screen.getByTestId('parade-enter')).toBeEnabled());
+    expect(screen.queryByTestId('parade-inventory-loading')).toBeNull();
+  });
+
+  it('when the decorations fail to load it says so, offers Try again and keeps Enter off until they are in', async () => {
+    stubParade();
+    let attempts = 0;
+    server.use(
+      http.get('*/api/v1/inventory', () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json({ success: false, message: 'down' }, { status: 500 })
+          : HttpResponse.json({ success: true, data: { items: [], total: 0 } });
+      })
+    );
+    renderDialog();
+    const alert = await screen.findByTestId('parade-inventory-error');
+    expect(alert).toHaveTextContent(/decorations could not be loaded/i);
+    expect(screen.queryByText(/sold in the Tack Shop.s Decorative & Parade range/)).toBeNull();
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByTestId('parade-enter')).toBeEnabled());
+    expect(screen.queryByTestId('parade-inventory-error')).toBeNull();
+    expect(attempts).toBe(2);
+  });
+});
+
 describe('ParadeShowsPanel: the Parades tab', () => {
   it('lists each open Parade with its fee and opens the entry dialog from "Choose a horse"', async () => {
     stubParade();

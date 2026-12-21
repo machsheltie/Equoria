@@ -114,6 +114,8 @@ export default function ParadeEntryDialog({
     onError: (err) => setError(actionMessageFor(err, enterShowRefused, paradeEntryCodes)),
   });
 
+  // A failed or unfinished inventory read is not an empty inventory: no entry until it is in.
+  const inventoryReady = !inventory.isLoading && !inventory.error;
   const busy = dress.isPending || enter.isPending;
   const title = show ? show.name : 'Parade';
 
@@ -174,8 +176,9 @@ export default function ParadeEntryDialog({
               <>
                 <p className="parade-entry__judging">
                   The judges weigh <strong>presentation 40</strong>, <strong>movement 30</strong>,{' '}
-                  <strong>temperament 20</strong> and <strong>conformation 10</strong>. Grooming and
-                  the decorations worn on parade night count toward presentation.
+                  <strong>temperament 20</strong> and <strong>conformation 10</strong>. Grooming
+                  counts toward presentation. Each decoration worn on parade night adds its own
+                  points straight to the Parade score.
                 </p>
 
                 {horses.length === 0 && (
@@ -215,7 +218,36 @@ export default function ParadeEntryDialog({
                   </fieldset>
                 )}
 
-                {chosen && (
+                {chosen && inventory.isLoading && (
+                  <p
+                    className="parade-entry__quiet"
+                    role="status"
+                    data-testid="parade-inventory-loading"
+                  >
+                    Looking through your decorations&hellip;
+                  </p>
+                )}
+
+                {chosen && !inventory.isLoading && inventory.error && (
+                  <div
+                    className="parade-entry__refusal"
+                    role="alert"
+                    data-testid="parade-inventory-error"
+                  >
+                    <p>
+                      Your decorations could not be loaded, so this horse cannot be dressed yet.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void inventory.refetch()}
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                )}
+
+                {chosen && inventoryReady && (
                   <HorseTurnout
                     horse={chosen}
                     places={show.decorationPlaces ?? 4}
@@ -243,7 +275,7 @@ export default function ParadeEntryDialog({
             <Button
               type="button"
               onClick={() => chosen && enter.mutate(chosen)}
-              disabled={!chosen || !chosen.eligible || !show.entryOpen || busy}
+              disabled={!chosen || !chosen.eligible || !show.entryOpen || !inventoryReady || busy}
               pending={enter.isPending}
               data-testid="parade-enter"
             >

@@ -204,6 +204,7 @@ describe('GET /competition/show/:showId/entry-options for a Parade', () => {
   it('marks a horse already entered in this show and refuses it with the entry’s own reason', async () => {
     const show = await makeShow();
     const horse = await makeHorse();
+    await giveGroom(horse);
     const entered = await enter(show.id, horse.id);
     expect(entered.status).toBe(201);
 
@@ -238,6 +239,7 @@ describe('entering a paid Parade twice (retry or refresh)', () => {
   it('charges the fee once and makes one entry', async () => {
     const show = await makeShow({ entryFee: 100 });
     const horse = await makeHorse();
+    await giveGroom(horse);
     const before = await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } });
 
     const first = await enter(show.id, horse.id);
@@ -251,5 +253,57 @@ describe('entering a paid Parade twice (retry or refresh)', () => {
     const after = await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } });
     expect(before.money - after.money).toBe(100);
     expect(await prisma.showEntry.count({ where: { showId: show.id, horseId: horse.id } })).toBe(1);
+  });
+});
+
+describe('a Parade horse needs its groom (Q-DESK-549, Equoria-6y89o)', () => {
+  const groomMessage = 'A Parade horse needs a groom. Assign a groom to this horse before entering.';
+
+  it('refuses an ungroomed horse: no coins charged, no entry written', async () => {
+    const show = await makeShow({ entryFee: 100 });
+    const horse = await makeHorse();
+    const before = await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } });
+
+    const res = await enter(show.id, horse.id);
+
+    expect({ status: res.status, success: res.body.success, code: res.body.code, message: res.body.message }).toEqual({
+      status: 400,
+      success: false,
+      code: 'groomRequired',
+      message: groomMessage,
+    });
+    const after = await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } });
+    expect(after.money).toBe(before.money);
+    expect(await prisma.showEntry.count({ where: { showId: show.id, horseId: horse.id } })).toBe(0);
+    const fresh = await prisma.show.findUnique({ where: { id: show.id }, select: { feeEscrow: true } });
+    expect(fresh.feeEscrow).toBe(0);
+  });
+
+  it('reports the missing groom in entry-options as the reason the horse cannot enter', async () => {
+    const show = await makeShow();
+    const horse = await makeHorse();
+
+    const res = await getOptions(show.id);
+
+    const option = res.body.data.horses.find(h => h.horseId === horse.id);
+    expect(option).toMatchObject({ eligible: false, code: 'groomRequired', reason: groomMessage, groom: null });
+  });
+
+  it('lets the same horse in once a groom is assigned', async () => {
+    const show = await makeShow();
+    const horse = await makeHorse();
+    expect((await enter(show.id, horse.id)).status).toBe(400);
+    await giveGroom(horse);
+    const res = await enter(show.id, horse.id);
+    expect(res.status).toBe(201);
+  });
+
+  it('keeps other ridden shows as they are: no groom needed', async () => {
+    const show = await makeShow({ showType: 'ridden' });
+    const horse = await makeHorse();
+    const options = await getOptions(show.id);
+    expect(options.body.data.horses.find(h => h.horseId === horse.id)).toMatchObject({ eligible: true, code: null });
+    const res = await enter(show.id, horse.id);
+    expect(res.status).toBe(201);
   });
 });

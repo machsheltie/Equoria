@@ -35,6 +35,7 @@ import {
   ordinaryDecorationIds,
   paradeItemPlaces,
 } from '../../economy/index.mjs';
+import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { isGameRunParade } from '../rules/competitionRewards.mjs';
 
@@ -152,18 +153,21 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
     select: { id: true, name: true, tack: true, ...entryRuleHorseSelect },
   });
   const horseIds = horses.map(h => h.id);
-  const [assignments, activeTypesByHorse, entered, riders, grooms] = await Promise.all([
-    loadActiveAssignments(db, horseIds),
-    loadActiveDisciplineTypes(db, horseIds),
-    horseIds.length
-      ? db.showEntry.findMany({
-          where: { showId, horseId: { in: horseIds } },
-          select: { horseId: true },
-        })
-      : [],
-    loadActiveRiderNames(db, horseIds),
-    loadActiveGrooms(db, horseIds),
-  ]);
+  const [assignments, activeTypesByHorse, entered, riders, grooms, groomsReady] = await Promise.all(
+    [
+      loadActiveAssignments(db, horseIds),
+      loadActiveDisciplineTypes(db, horseIds),
+      horseIds.length
+        ? db.showEntry.findMany({
+            where: { showId, horseId: { in: horseIds } },
+            select: { horseId: true },
+          })
+        : [],
+      loadActiveRiderNames(db, horseIds),
+      loadActiveGrooms(db, horseIds),
+      loadHorsesWithConformationGroom(db, horseIds, userId),
+    ],
+  );
   const enteredIds = new Set(entered.map(e => e.horseId));
   const isParade = show.showType === 'parade';
   const runDayIndex = isParade && show.closeDate ? scheduledRunDayIndex(show.closeDate) : null;
@@ -178,6 +182,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       alreadyEntered,
       activeTypes,
       userId,
+      groomReady: groomsReady.has(horse.id),
       now,
     });
     const option = {

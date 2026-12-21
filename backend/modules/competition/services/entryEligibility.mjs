@@ -17,6 +17,7 @@ import {
   loadActiveAssignments,
   loadActiveDisciplineTypes,
 } from '../../../utils/competitionEntryRules.mjs';
+import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 
 export { entryRefusals } from '../../../utils/competitionEntryRules.mjs';
 
@@ -84,6 +85,9 @@ export async function checkEntryEligibility(
     : null;
   const assignment = ridden ? (await loadActiveAssignments(tx, [horseId])).get(horseId) : null;
   const activeTypes = (await loadActiveDisciplineTypes(tx, [horseId])).get(horseId);
+  const groomReady =
+    show.showType === 'parade' &&
+    (await loadHorsesWithConformationGroom(tx, [horseId], userId)).has(horseId);
   const code = evaluateEntryRules({
     show,
     horse,
@@ -91,6 +95,7 @@ export async function checkEntryEligibility(
     alreadyEntered: existing !== null,
     activeTypes,
     userId,
+    groomReady,
     now,
   });
   if (code) {

@@ -175,7 +175,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "Decorations from the Tack Shop's Decorative & Parade range help only the presentation part of a parade score. They do nothing in other shows. A horse wears up to four different decorations, and Glitter Spray lasts a week and takes one of the four places.",
+        text: "Decorations from the Tack Shop's Decorative & Parade range add their own points straight to a parade score, on top of the judging above. They do nothing in other shows. A horse wears up to four different decorations, and Glitter Spray lasts a week and takes one of the four places.",
       },
     ],
   },

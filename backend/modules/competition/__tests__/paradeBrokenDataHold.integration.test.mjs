@@ -20,7 +20,11 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse, createTestShow, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { careForHealth } from '../../../__tests__/helpers/healthFixture.mjs';
-import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import {
+  competitionDateOfBirth,
+  giveEligibleGroom,
+  giveEligibleRider,
+} from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { creditSystemAccount } from '../../economy/index.mjs';
 import { startOfGameDayIndex, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
@@ -32,6 +36,7 @@ const tag = randomBytes(4).toString('hex');
 const entryFee = 50;
 let seq = 0;
 const riderIds = [];
+const groomIds = [];
 
 const regions = score =>
   Object.fromEntries(
@@ -41,6 +46,8 @@ const wholeGaits = { walk: 70, trot: 68, canter: 74, gallop: 66, gaiting: null }
 const brokenGaits = { walk: 70 };
 
 afterAll(async () => {
+  await prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } });
+  await prisma.groom.deleteMany({ where: { id: { in: groomIds } } });
   await prisma.rider.deleteMany({ where: { id: { in: riderIds } } });
   await cleanupTestData();
 }, 60000);
@@ -103,6 +110,8 @@ async function dueParadeWithEntrants(count, prize = 0) {
       lastFedDate: new Date(),
     });
     await giveEligibleRider(prisma, { horseId: horse.id, userId: user.id }, riderIds);
+    // A Parade horse needs its groom too (owner ruling Q-DESK-549).
+    await giveEligibleGroom(prisma, { horseId: horse.id, userId: user.id }, groomIds);
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
       .post('/api/v1/competition/enter')
