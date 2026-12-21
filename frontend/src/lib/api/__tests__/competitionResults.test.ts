@@ -107,6 +107,7 @@ describe('toCompetitionResults', () => {
           horsePointsAwarded: 30,
           statGain: null,
           conformationAward: null,
+          paradeAward: null,
         },
         {
           rank: 2,
@@ -119,6 +120,7 @@ describe('toCompetitionResults', () => {
           horsePointsAwarded: 27,
           statGain: { stat: 'precision', gain: 1 },
           conformationAward: null,
+          paradeAward: null,
         },
         {
           rank: 3,
@@ -131,6 +133,7 @@ describe('toCompetitionResults', () => {
           horsePointsAwarded: 30,
           statGain: null,
           conformationAward: null,
+          paradeAward: null,
         },
       ],
     });
