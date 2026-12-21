@@ -23,7 +23,11 @@ import { createEventParade } from '../shows/eventParadeService.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
-import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import {
+  competitionDateOfBirth,
+  giveEligibleGroom,
+  giveEligibleRider,
+} from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 
 const prefix = 'TestFixture-3s28kv';
 const uid = () => randomBytes(5).toString('hex');
@@ -33,6 +37,7 @@ const entryFee = 100; // three entrants: a 300-coin pot, paid 150 / 90 / 60
 const userIds = [];
 const horseIds = [];
 const riderIds = [];
+const groomIds = [];
 const showIds = [];
 const themeIds = [];
 
@@ -43,6 +48,8 @@ afterAll(async () => {
   cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'showEntry');
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'show');
   cleanup.add(() => prisma.seasonalTheme.deleteMany({ where: { id: { in: themeIds } } }), 'seasonalTheme');
+  cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } }), 'groomAssignment');
+  cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'groom');
   cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'rider');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horse');
   cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } }), 'userTransaction');
@@ -85,6 +92,7 @@ async function makeEntrant() {
     horseIds,
   );
   await giveEligibleRider(prisma, { horseId: horse.id, userId: owner.id }, riderIds);
+  await giveEligibleGroom(prisma, { horseId: horse.id, userId: owner.id }, groomIds);
   return { owner, horse };
 }
 
