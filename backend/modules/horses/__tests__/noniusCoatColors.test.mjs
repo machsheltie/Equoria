@@ -4,16 +4,15 @@
  * Old contract (seed on master): E_Extension e/e 0.02, E/e 0.25, E/E 0.73; A_Agouti a/a 0.6, A/a 0.28, A/A 0.032, A/At 0.016, At/At 0.002,
  * At/a 0.07; booleanModifiersPrevalence sooty 0.18, flaxen 0.04, pangare 0.05, rabicano 0.04; derived means bayBlackDistribution 554,
  * sooty 408, pangare 336, flaxen 325. Founder shares then: Chestnut 2%, Black 58.8%, Bay 32.144%, Seal Brown 7.056%.
- * New contract: e/e 0 (e/e stays in allowedAlleles), E/E 0.75, E/e 0.25 unchanged; flaxen, pangare and rabicano 0, sooty 0.18 unchanged;
- * derived means 554, 408, 0, 0 (run through ruleComputedMeans of backend/scripts/generate-appearance-tendency-means.mjs; only Pangare and
- * Flaxen move). Founder shares now: Chestnut 0%, Black 60%, Bay 32.8%, Seal Brown 7.2%.
+ * New contract: e/e 0 (e/e stays in allowedAlleles), E/E 0.75, E/e 0.25 unchanged; rabicano 0; flaxen 0.04, pangare 0.05, sooty 0.18 unchanged;
+ * derived means 554, 408, 336, 325 unchanged (checked with ruleComputedMeans of backend/scripts/generate-appearance-tendency-means.mjs).
+ * Founder shares now: Chestnut 0%, Black 60%, Bay 32.8%, Seal Brown 7.2%.
  * Evidence: the Mezohegyes State Stud (mezohegyesbirtok.hu, Noniusz) lists the breed in fekete, pej and sotetpej only (black, bay,
  * dark bay); the Hungarian encyclopaedia entry names the same three and says yellow-coloured animals are not registered; no pure-breed
  * source names a Chestnut horse or a count. A generic English profile that mentions chestnut is not pure-breed evidence (Q-DESK-760).
  * 2% Chestnut is under one 5-point step (Q-DESK-682 B), so 0 is one step. The red carrier E/e 0.25 stays, so two carriers can still foal
- * Chestnut (checked below by the real inheritance function). Pangare, Rabicano and Flaxen have no pure-breed evidence at all; they
- * follow Q-DESK-646 (Abaga: no extra coat modifiers on founders) and Q-DESK-650 (Abyssinian: Rabicano removed). Sooty stays (dark
- * shading fits black and dark bay). Nothing else moves; existing horses keep their coats (no horses row is touched).
+ * Chestnut (checked below by the real inheritance function). Rabicano has no pure-breed evidence and comes out (Q-DESK-650). Sooty,
+ * Pangare and Flaxen are ordinary shading and stay (Q-DESK-650 retains ordinary shading; silence is no Q-DESK-682 B direction). Nothing else moves; existing horses keep their coats (no horses row is touched).
  *
  * Colors by name (the engine names them): Standard, Golden and Mahogany Bay (0.4/0.3/0.3), Nonfading and Fading Black (0.5/0.5), seven
  * Seal Brown names (1/7 each). No Chestnut, Grey, Roan, Dun (nd1/nd2 only), Cream, Silver, Champagne, pattern or white can roll. Every
@@ -226,15 +225,15 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     }
   });
 
-  it('drops Pangare, Rabicano and Flaxen (no pure-breed evidence) and keeps Sooty 0.18, with the derived means to match', () => {
-    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0, pangare: 0, rabicano: 0 });
-    // Derived by backend/scripts/generate-appearance-tendency-means.mjs ruleComputedMeans on these weights: 554, 408, 0, 0.
+  it('drops Rabicano and keeps the ordinary shading (Sooty, Pangare, Flaxen) and its derived means (Q-DESK-650, Q-DESK-682 B)', () => {
+    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.04, pangare: 0.05, rabicano: 0 });
+    // Derived by backend/scripts/generate-appearance-tendency-means.mjs ruleComputedMeans on these weights: 554, 408, 336, 325.
     expect(profile.appearanceTendencyMeans).toEqual({
       modelVersion: 1,
       bayBlackDistribution: { value: 554, status: 'derived' },
       sooty: { value: 408, status: 'derived' },
-      pangare: { value: 0, status: 'derived' },
-      flaxen: { value: 0, status: 'derived' },
+      pangare: { value: 336, status: 'derived' },
+      flaxen: { value: 325, status: 'derived' },
     });
   });
 

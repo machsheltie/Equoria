@@ -1,9 +1,9 @@
 /**
  * Nonius colours against the real database (Equoria-widr9, Q-DESK-760, Q-DESK-682 B): the database row equals the seed, and the
  * data-only migration 20261222470000_nonius_colors turns the prior row (E_Extension e/e 0.02, E/e 0.25, E/E 0.73; Pangare 0.05,
- * Rabicano 0.04, Flaxen 0.04; derived Pangare mean 336 and Flaxen mean 325) into that seed without touching other rows or other
- * profile keys. The Mezohegyes stud lists only black, bay and dark bay; no pure-breed source names a Chestnut, Pangare, Rabicano or
- * Flaxen horse. e/e stays an allowed pair, so red carriers (E/e 0.25) can still foal a Chestnut. Existing horses keep their
+ * Rabicano 0.04, Flaxen 0.04) into that seed (only Chestnut and Rabicano move) without touching other rows or other
+ * profile keys. The Mezohegyes stud lists only black, bay and dark bay; no pure-breed source names a Chestnut or Rabicano horse.
+ * Pangare and Flaxen are ordinary shading and stay (Q-DESK-650). e/e stays an allowed pair, so red carriers (E/e 0.25) can still foal a Chestnut. Existing horses keep their
  * genomes: the migration reads and writes only the breeds table.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
@@ -46,8 +46,6 @@ const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.E_Extension = { 'e/e': 0.02, 'E/e': 0.25, 'E/E': 0.73 };
   previous.booleanModifiersPrevalence = { sooty: 0.18, flaxen: 0.04, pangare: 0.05, rabicano: 0.04 };
-  previous.appearanceTendencyMeans.pangare = { value: 336, status: 'derived' };
-  previous.appearanceTendencyMeans.flaxen = { value: 325, status: 'derived' };
   return previous;
 };
 const crossRow = {
@@ -82,14 +80,14 @@ describe('Nonius colours in the real database (Equoria-widr9)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores no founder Chestnut, keeps the red carrier and the e/e pair, and drops the three modifiers', () => {
+  it('stores no founder Chestnut, keeps the red carrier and the e/e pair, drops Rabicano and keeps the ordinary shading', () => {
     const { alleleWeights, allowedAlleles, booleanModifiersPrevalence, appearanceTendencyMeans } =
       row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 });
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0, pangare: 0, rabicano: 0 });
-    expect(appearanceTendencyMeans.pangare).toEqual({ value: 0, status: 'derived' });
-    expect(appearanceTendencyMeans.flaxen).toEqual({ value: 0, status: 'derived' });
+    expect(booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.04, pangare: 0.05, rabicano: 0 });
+    expect(appearanceTendencyMeans.pangare).toEqual({ value: 336, status: 'derived' });
+    expect(appearanceTendencyMeans.flaxen).toEqual({ value: 325, status: 'derived' });
     expect(appearanceTendencyMeans.sooty).toEqual({ value: 408, status: 'derived' });
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 554, status: 'derived' });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.6);
