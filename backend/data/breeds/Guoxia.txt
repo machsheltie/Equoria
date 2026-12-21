@@ -1,3 +1,12 @@
+-- Equoria-tgwpb, Equoria-imhdj. Guoxia: the modern Debao pony of Guangxi (856-pony survey, Xinjiang Agricultural
+-- University; Equoria-Vault/04_Research/Equoria_Eight_Asian_Horse_Breeds_2026-12-10.md). Roan (Rn/rn 2.98%) and
+-- tobiano (TO/to 1.87%) stay as the survey's roan-like and pinto categories; the typing of those two is unknown.
+-- Equoria-imhdj (Q-DESK-681/682): true Dun (D/nd1 + D/nd2) 4.1% -> 0.5% (0.0205 each -> 0.0025 each, 1 in 200). Evidence:
+-- the 2022 whole-genome screen of 52 Chinese ponies, 27 of them Debao, found no Dun allele (Current Biology 2022,
+-- TBX3 body-size study, PMC8796118, Data S2L), so the survey's 3.27% "dun" category is a phenotype of rabbit-brown
+-- and sandy coats, not typed Dun. Lowered, not removed: 27 typed ponies cannot rule a 1-in-200 allele out. The freed
+-- 3.6 points go to nd2/nd2 (0.709 -> 0.745); nd1/nd1 0.10 and nd1/nd2 0.15 stay, so the primitive-marked non-dun
+-- horses (nd1) stay 25%. nd1 and nd2 are not dun. Nothing else moves.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Guoxia', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -26,7 +35,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": {"e/e": 0.1951, "E/e": 0.5, "E/E": 0.3049},
     "A_Agouti": {"a/a": 0.1099, "A/a": 0.36, "A/A": 0.2817, "A/At": 0.1408, "At/At": 0.0176, "At/a": 0.09},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"D/nd1": 0.0205, "D/nd2": 0.0205, "nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.709},
+    "D_Dun": {"D/nd1": 0.0025, "D/nd2": 0.0025, "nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.745},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.8393, "G/g": 0.1557, "G/G": 0.005},
