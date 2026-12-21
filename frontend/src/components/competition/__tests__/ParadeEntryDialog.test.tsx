@@ -1,0 +1,474 @@
+/**
+ * The Parade entry flow in the Competition Arena (Equoria-6y89o).
+ *
+ * ParadeShowsPanel lists the open Parades with their fee; "Choose a horse"
+ * opens ParadeEntryDialog, which lists every horse with the server's verdict
+ * from GET /competition/show/:showId/entry-options (the entry transaction's own
+ * rules), shows the chosen horse's rider and groom (Q-DESK-549, P-27c), dresses
+ * it with up to four different decorations through the inventory routes
+ * (Q-DESK-486: Glitter Spray takes one of the four places), and enters it with
+ * one click on a button that carries the fee (owner 2026-10-26). A refusal
+ * reads in words; a horse already entered cannot be entered again.
+ *
+ * Real components and React Query hooks; the network boundary is MSW on the
+ * real route shapes.
+ */
+
+import React from 'react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { server } from '@/test/msw/server';
+import { MockAuthProvider } from '@/test/utils';
+import ParadeEntryDialog from '../ParadeEntryDialog';
+import ParadeShowsPanel from '../ParadeShowsPanel';
+
+const showId = 31;
+const optionsRoute = `*/api/v1/competition/show/${showId}/entry-options`;
+
+type Horse = Record<string, unknown>;
+
+const parade = {
+  id: showId,
+  name: 'Lantern Night Parade',
+  showType: 'parade',
+  discipline: 'Parade',
+  entryFee: 250,
+  closeDate: '2026-12-27T17:00:00.000Z',
+  status: 'open',
+  entryOpen: true,
+  heldBy: 'game',
+  decorationPlaces: 4,
+};
+
+const starlight: Horse = {
+  horseId: 7,
+  name: 'Starlight',
+  alreadyEntered: false,
+  eligible: true,
+  code: null,
+  reason: null,
+  rider: { id: 70, name: 'Mara Quill' },
+  groom: { id: 71, name: 'Tobin Reed' },
+  decorations: [],
+  glitterSprayOnRunNight: false,
+};
+const comet: Horse = {
+  horseId: 8,
+  name: 'Comet',
+  alreadyEntered: false,
+  eligible: false,
+  code: 'riderRequired',
+  reason: 'This horse needs an assigned rider to enter.',
+  rider: null,
+  groom: { id: 72, name: 'Ada Fenn' },
+  decorations: [],
+  glitterSprayOnRunNight: false,
+};
+const willow: Horse = {
+  horseId: 9,
+  name: 'Willow',
+  alreadyEntered: true,
+  eligible: false,
+  code: 'alreadyEntered',
+  reason: 'This horse is already entered in this show.',
+  rider: { id: 73, name: 'Lio Brand' },
+  groom: null,
+  decorations: [],
+  glitterSprayOnRunNight: false,
+};
+
+function invRecord(id: string, itemId: string, name: string, equippedToHorseId: number | null) {
+  return { id, itemId, category: 'decorative', name, quantity: 1, equippedToHorseId };
+}
+
+interface Calls {
+  enter: unknown[];
+  equip: unknown[];
+  unequip: unknown[];
+  spray: unknown[];
+}
+
+/** Stub the dialog's reads and writes; returns the bodies each write received. */
+function stubParade({
+  show = parade,
+  horses = [starlight, comet, willow],
+  inventory = [] as ReturnType<typeof invRecord>[],
+  enterResponse = () =>
+    HttpResponse.json({
+      success: true,
+      data: { entryId: 1, horseId: 7, showId, entryFee: 250 },
+    }) as Response,
+  equipResponse = () => HttpResponse.json({ success: true, data: { items: [] } }) as Response,
+}: {
+  show?: Record<string, unknown>;
+  horses?: Horse[];
+  inventory?: ReturnType<typeof invRecord>[];
+  enterResponse?: () => Response | Promise<Response>;
+  equipResponse?: () => Response;
+} = {}): Calls {
+  const calls: Calls = { enter: [], equip: [], unequip: [], spray: [] };
+  server.use(
+    http.get(optionsRoute, () => HttpResponse.json({ success: true, data: { show, horses } })),
+    http.get('*/api/v1/inventory', () =>
+      HttpResponse.json({ success: true, data: { items: inventory, total: inventory.length } })
+    ),
+    http.post('*/api/v1/competition/enter', async ({ request }) => {
+      calls.enter.push(await request.json());
+      return enterResponse();
+    }),
+    http.post('*/api/v1/inventory/equip', async ({ request }) => {
+      calls.equip.push(await request.json());
+      return equipResponse();
+    }),
+    http.post('*/api/v1/inventory/unequip', async ({ request }) => {
+      calls.unequip.push(await request.json());
+      return HttpResponse.json({ success: true, data: { items: [] } });
+    }),
+    http.post('*/api/v1/inventory/apply-glitter-spray', async ({ request }) => {
+      calls.spray.push(await request.json());
+      return HttpResponse.json({ success: true, data: {} });
+    })
+  );
+  return calls;
+}
+
+function renderWithProviders(ui: React.ReactElement) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MockAuthProvider>{ui}</MockAuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+const renderDialog = () =>
+  renderWithProviders(<ParadeEntryDialog showId={showId} onClose={() => {}} />);
+
+const radioOf = (horseId: number) =>
+  within(screen.getByTestId(`parade-horse-${horseId}`)).getByRole('radio');
+
+describe('ParadeEntryDialog: which horse can go (server verdicts)', () => {
+  it('lists every horse with its verdict; a horse that cannot go says why and cannot be picked', async () => {
+    stubParade();
+    renderDialog();
+
+    const ready = await screen.findByTestId('parade-horse-7');
+    expect(ready).toHaveTextContent('Starlight');
+    expect(ready).toHaveTextContent('Ready');
+    expect(radioOf(7)).toBeEnabled();
+    // The first horse that can go is chosen.
+    expect(radioOf(7)).toBeChecked();
+
+    const refused = screen.getByTestId('parade-horse-8');
+    expect(refused).toHaveTextContent('This horse needs an assigned rider to enter.');
+    expect(radioOf(8)).toBeDisabled();
+
+    const entered = screen.getByTestId('parade-horse-9');
+    expect(entered).toHaveTextContent('Already entered');
+    expect(radioOf(9)).toBeDisabled();
+  });
+
+  it("shows who holds the Parade, when entries close, and the chosen horse's rider and groom", async () => {
+    stubParade();
+    renderDialog();
+
+    const turnout = await screen.findByRole('region', { name: "Starlight's turnout" });
+    expect(turnout).toHaveTextContent('Ridden by Mara Quill');
+    expect(turnout).toHaveTextContent('Groomed by Tobin Reed');
+    expect(
+      screen.getByText(/Held by the game's monthly event · Entries close/)
+    ).toBeInTheDocument();
+  });
+
+  it('a club Parade says it is held by a club', async () => {
+    stubParade({ show: { ...parade, heldBy: 'club' } });
+    renderDialog();
+    expect(await screen.findByText(/Held by a club · Entries close/)).toBeInTheDocument();
+  });
+
+  it('with no horse that can go, the Enter button stays off', async () => {
+    stubParade({ horses: [comet, willow] });
+    renderDialog();
+    await screen.findByTestId('parade-horse-8');
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+  });
+
+  it('once entries have closed, the Enter button stays off', async () => {
+    stubParade({ show: { ...parade, entryOpen: false } });
+    renderDialog();
+    await screen.findByTestId('parade-horse-7');
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+  });
+});
+
+describe('ParadeEntryDialog: entering (fee on the button, one entry)', () => {
+  it('the Enter button carries the fee; a free Parade says so', async () => {
+    stubParade();
+    const { unmount } = renderDialog();
+    expect(await screen.findByTestId('parade-enter')).toHaveTextContent('Enter for 250 coins');
+    unmount();
+
+    stubParade({ show: { ...parade, entryFee: 0 } });
+    renderDialog();
+    expect(await screen.findByTestId('parade-enter')).toHaveTextContent('Enter for free');
+  });
+
+  it('one click posts one entry for the chosen horse and shows it entered; the button cannot fire again', async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = stubParade({
+      enterResponse: async () => {
+        await held;
+        return HttpResponse.json({
+          success: true,
+          data: { entryId: 1, horseId: 7, showId, entryFee: 250 },
+        }) as Response;
+      },
+    });
+    renderDialog();
+
+    const button = await screen.findByTestId('parade-enter');
+    fireEvent.click(button);
+    // While the entry is in flight the button is off, so a second click sends nothing.
+    await waitFor(() => expect(screen.getByTestId('parade-enter')).toBeDisabled());
+    fireEvent.click(screen.getByTestId('parade-enter'));
+    release();
+
+    const entered = await screen.findByTestId('parade-entered');
+    expect(entered).toHaveTextContent('Starlight is on the list for Lantern Night Parade');
+    expect(calls.enter).toEqual([{ horseId: 7, showId }]);
+    expect(screen.queryByTestId('parade-enter')).not.toBeInTheDocument();
+    // The footer's "Not now" becomes "Close" (the dialog's own X is also named Close).
+    expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Close' }).some((b) => b.textContent === 'Close')
+    ).toBe(true);
+  });
+
+  it('enters the horse the player picks, not the first one', async () => {
+    const second = { ...starlight, horseId: 10, name: 'Moonbeam' };
+    const calls = stubParade({ horses: [starlight, second] });
+    renderDialog();
+
+    await screen.findByTestId('parade-horse-10');
+    fireEvent.click(radioOf(10));
+    expect(await screen.findByRole('region', { name: "Moonbeam's turnout" })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('parade-enter'));
+
+    await screen.findByTestId('parade-entered');
+    expect(calls.enter).toEqual([{ horseId: 10, showId }]);
+  });
+
+  it.each([
+    [409, 'alreadyEntered', 'That horse is already on this Parade list.'],
+    [402, 'insufficientFunds', "You don't have enough coins for this entry fee."],
+    [409, 'showNotOpen', 'This Parade is no longer taking entries.'],
+    [400, 'riderRequired', 'A Parade horse needs its rider. Assign a rider to this horse first.'],
+  ])(
+    'a %s %s refusal reads in words and leaves the horse unentered',
+    async (status, code, text) => {
+      stubParade({
+        enterResponse: () =>
+          HttpResponse.json(
+            { success: false, code, message: 'refused' },
+            { status: status as number }
+          ) as Response,
+      });
+      renderDialog();
+
+      fireEvent.click(await screen.findByTestId('parade-enter'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      expect(screen.queryByTestId('parade-entered')).not.toBeInTheDocument();
+      expect(screen.getByTestId('parade-enter')).toBeEnabled();
+    }
+  );
+});
+
+describe('ParadeEntryDialog: decorations (four places, Glitter Spray takes one)', () => {
+  const wearing = {
+    ...starlight,
+    decorations: [
+      { itemId: 'show-ribbon', name: 'Show Ribbon' },
+      { itemId: 'floral-browband', name: 'Floral Browband' },
+    ],
+  };
+  const inventory = [
+    invRecord('inv-ribbon', 'show-ribbon', 'Show Ribbon', 7),
+    invRecord('inv-browband', 'floral-browband', 'Floral Browband', 7),
+    invRecord('inv-blanket', 'parade-blanket', 'Parade Blanket', null),
+    invRecord('inv-wrap', 'braided-mane-wrap', 'Braided Mane Wrap', null),
+    invRecord('inv-spray', 'glitter-spray', 'Glitter Spray', null),
+    // A second ribbon is not offered: the horse already wears one (all different).
+    invRecord('inv-ribbon-2', 'show-ribbon', 'Show Ribbon', null),
+  ];
+
+  it('shows what the horse wears, the places used, and the owned spares to put on', async () => {
+    stubParade({ horses: [wearing], inventory });
+    renderDialog();
+
+    const worn = await screen.findByTestId('parade-worn');
+    expect(worn).toHaveTextContent('Show Ribbon');
+    expect(worn).toHaveTextContent('Floral Browband');
+    expect(worn).toHaveTextContent('No Glitter Spray on parade night');
+    expect(screen.getByText('2 of 4 places')).toBeInTheDocument();
+
+    const spares = await screen.findByRole('list', { name: 'Decorations you own' });
+    expect(
+      within(spares)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(['Parade BlanketPut on', 'Braided Mane WrapPut on']);
+  });
+
+  it('Put on, Take off and Use Glitter Spray each call their inventory route for this horse', async () => {
+    const calls = stubParade({ horses: [wearing], inventory });
+    renderDialog();
+
+    const spares = await screen.findByRole('list', { name: 'Decorations you own' });
+    fireEvent.click(within(spares).getAllByRole('button', { name: 'Put on' })[0]);
+    await waitFor(() =>
+      expect(calls.equip).toEqual([{ inventoryItemId: 'inv-blanket', horseId: 7 }])
+    );
+
+    const worn = screen.getByTestId('parade-worn');
+    await waitFor(() =>
+      expect(within(worn).getAllByRole('button', { name: 'Take off' })[0]).toBeEnabled()
+    );
+    fireEvent.click(within(worn).getAllByRole('button', { name: 'Take off' })[0]);
+    await waitFor(() => expect(calls.unequip).toEqual([{ inventoryItemId: 'inv-ribbon' }]));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Use Glitter Spray' })).toBeEnabled()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Use Glitter Spray' }));
+    await waitFor(() =>
+      expect(calls.spray).toEqual([{ inventoryItemId: 'inv-spray', horseId: 7 }])
+    );
+  });
+
+  it('with three decorations and a Glitter Spray week the four places are full: nothing more goes on', async () => {
+    const full = {
+      ...starlight,
+      decorations: [
+        { itemId: 'show-ribbon', name: 'Show Ribbon' },
+        { itemId: 'floral-browband', name: 'Floral Browband' },
+        { itemId: 'parade-blanket', name: 'Parade Blanket' },
+      ],
+      glitterSprayOnRunNight: true,
+    };
+    const calls = stubParade({
+      horses: [full],
+      inventory: [
+        invRecord('inv-ribbon', 'show-ribbon', 'Show Ribbon', 7),
+        invRecord('inv-browband', 'floral-browband', 'Floral Browband', 7),
+        invRecord('inv-blanket', 'parade-blanket', 'Parade Blanket', 7),
+        invRecord('inv-wrap', 'braided-mane-wrap', 'Braided Mane Wrap', null),
+      ],
+    });
+    renderDialog();
+
+    expect(await screen.findByText('4 of 4 places')).toBeInTheDocument();
+    expect(screen.getByTestId('parade-worn')).toHaveTextContent(
+      'Glitter Spray sparkles through parade night'
+    );
+    expect(screen.getByText('All four places are taken.')).toBeInTheDocument();
+    const putOn = screen.getByRole('button', { name: 'Put on' });
+    expect(putOn).toBeDisabled();
+    fireEvent.click(putOn);
+    expect(calls.equip).toEqual([]);
+    // Taking one off is still allowed.
+    expect(
+      within(screen.getByTestId('parade-worn')).getAllByRole('button', { name: 'Take off' })[0]
+    ).toBeEnabled();
+  });
+
+  it('a refused equip reads in words', async () => {
+    stubParade({
+      horses: [wearing],
+      inventory,
+      equipResponse: () =>
+        HttpResponse.json({ success: false, message: 'conflict' }, { status: 409 }) as Response,
+    });
+    renderDialog();
+
+    const spares = await screen.findByRole('list', { name: 'Decorations you own' });
+    fireEvent.click(within(spares).getAllByRole('button', { name: 'Put on' })[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your stable changed while that was in flight. Reload and try again.'
+    );
+  });
+
+  it('a horse with no decorations and none owned points to the Tack Shop range', async () => {
+    stubParade({ horses: [starlight], inventory: [] });
+    renderDialog();
+    expect(
+      await screen.findByText(/sold in the Tack Shop.s Decorative & Parade range/)
+    ).toBeInTheDocument();
+    expect(screen.getByText('0 of 4 places')).toBeInTheDocument();
+  });
+});
+
+describe('ParadeShowsPanel: the Parades tab', () => {
+  it('lists each open Parade with its fee and opens the entry dialog from "Choose a horse"', async () => {
+    stubParade();
+    server.use(
+      http.get('*/api/v1/competition', () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            {
+              id: showId,
+              name: 'Lantern Night Parade',
+              discipline: 'Parade',
+              showType: 'parade',
+              date: '2026-12-28T17:00:00.000Z',
+              runDate: '2026-12-28T17:00:00.000Z',
+              closeDate: '2026-12-27T17:00:00.000Z',
+              entryFee: 250,
+              prizePool: 0,
+              status: 'open',
+              currentEntries: 1,
+            },
+            {
+              id: 32,
+              name: 'Hollyridge Club Parade',
+              discipline: 'Parade',
+              showType: 'parade',
+              date: '2026-12-29T17:00:00.000Z',
+              entryFee: 0,
+              prizePool: 0,
+              status: 'open',
+              currentEntries: 0,
+            },
+          ],
+        })
+      )
+    );
+    renderWithProviders(<ParadeShowsPanel />);
+
+    const row = await screen.findByTestId(`parade-row-${showId}`);
+    expect(row).toHaveTextContent('Lantern Night Parade');
+    expect(row).toHaveTextContent('1 horse entered');
+    expect(screen.getByTestId(`parade-fee-${showId}`)).toHaveTextContent(/250/);
+    expect(screen.getByTestId('parade-fee-32')).toHaveTextContent(/Free/);
+
+    fireEvent.click(screen.getByTestId(`parade-choose-${showId}`));
+    expect(await screen.findByTestId('parade-entry-dialog')).toBeInTheDocument();
+    expect(await screen.findByTestId('parade-enter')).toHaveTextContent('Enter for 250 coins');
+  });
+
+  it('says so when no Parade is open', async () => {
+    server.use(
+      http.get('*/api/v1/competition', () => HttpResponse.json({ success: true, data: [] }))
+    );
+    renderWithProviders(<ParadeShowsPanel />);
+    expect(await screen.findByTestId('parade-empty-state')).toBeInTheDocument();
+  });
+});
