@@ -14,7 +14,7 @@
  *
  * Coverage table (family, founder share percent, stream, rolls, tolerance in points, sd multiple at the measured stream;
  * sd multiple = tolerance over the sampling deviation at the target; worst = largest absolute deviation in points
- * over 6 seed sets (the committed one and 5 offsets, scratch run of this file's own code):
+ * over 6 seed sets (the committed one and 5 offsets, scratch run of the same code)):
  *   stream   | check                 | share % |   rolls | tol  | sd x | worst
  *   whole    | chestnut family       |    55.8 | 1800000 | 0.15 |  4.1 | 0.0399
  *   whole    | palomino family       |     4.2 | 1800000 | 0.15 |   10 | 0.0221
@@ -34,43 +34,34 @@
  *   whole    | bay mahogany          |  7.1424 | 1800000 | 0.15 |  7.8 | 0.0317
  *   whole    | black nonfading       |    4.65 | 1800000 | 0.15 |  9.6 | 0.0377
  *   whole    | black fading          |    4.65 | 1800000 | 0.15 |  9.6 | 0.0333
- *   cream    | palomino light        |      18 | 1350000 | 0.15 |  4.5 | 0.0599
- *   cream    | palomino golden       |      24 | 1350000 | 0.15 |  4.1 | 0.0542
- *   cream    | palomino dark         |      18 | 1350000 | 0.15 |  4.5 | 0.0456
- *   cream    | buckskin buttermilk   |    7.68 | 1350000 | 0.15 |  6.5 | 0.0341
- *   cream    | buckskin golden       |   10.24 | 1350000 | 0.15 |  5.7 | 0.0421
- *   cream    | buckskin classic      |    7.68 | 1350000 | 0.15 |  6.5 | 0.0684
- *   cream    | Seal Buckskin         |     4.4 | 1350000 | 0.15 |  8.5 | 0.0299
- *   cream    | Smoky Black           |      10 | 1350000 | 0.15 |  5.8 | 0.0181
- *   seal     | Standard Seal Brown   | 14.2857 |  900000 | 0.15 |  4.1 | 0.0606
- *   seal     | Dark Seal Brown       | 14.2857 |  900000 | 0.15 |  4.1 | 0.0834
- *   seal     | Light Seal Brown      | 14.2857 |  900000 | 0.15 |  4.1 | 0.0672
- *   seal     | Sealskin              | 14.2857 |  900000 | 0.15 |  4.1 | 0.0567
- *   seal     | Black Seal Brown      | 14.2857 |  900000 | 0.15 |  4.1 | 0.0540
- *   seal     | Mahogany Seal Brown   | 14.2857 |  900000 | 0.15 |  4.1 | 0.0782
- *   seal     | Chocolate Seal Brown  | 14.2857 |  900000 | 0.15 |  4.1 | 0.0784
  *   modifier | sooty                 |      15 | 1200000 | 0.15 |  4.6 | 0.0570
  *   modifier | pangare               |       6 | 1200000 | 0.15 |  6.9 | 0.0566
  *   modifier | flaxen                |      20 | 1200000 | 0.15 |  4.1 | 0.0727
- * Rabicano: 40000 whole-breed markings, exactly 0 (old 0.04 gives about 1600). Cream and seal streams are forced (n/Cr;
- * E/E At/a n/n) with every other weight the seed's.
+ * Rabicano: 40000 whole-breed markings, exactly 0 (old 0.04 gives about 1600).
+ * The forced Cream, seal brown, Palomino and Buckskin streams are in toriHorseShadeStreams.test.mjs.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
-import { readFileSync } from 'node:fs';
-import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mjs';
 import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import {
+  allowedListGaps,
+  differingDraws,
+  loadToriSeed,
+  misses,
+  newPatternTally,
+  notePatterns,
+  rollStream,
+  sdOfShare,
+} from './toriHorseStreams.mjs';
 
-const file = new URL('../../../data/breeds/Tori horse.txt', import.meta.url);
 const wholeRolls = 1800000;
-const creamRolls = 1350000;
-const sealRolls = 900000;
 const modifierRolls = 1200000;
 const markingRolls = 40000;
+const sameDrawRolls = 20000;
 
 const chestnut = {
   light: ['Light Chestnut'],
@@ -120,17 +111,6 @@ const wholeChecks = [
   ['black nonfading', 4.65, 0.15],
   ['black fading', 4.65, 0.15],
 ];
-const creamChecks = [
-  ['palomino light', 18, 0.15],
-  ['palomino golden', 24, 0.15],
-  ['palomino dark', 18, 0.15],
-  ['buckskin buttermilk', 7.68, 0.15],
-  ['buckskin golden', 10.24, 0.15],
-  ['buckskin classic', 7.68, 0.15],
-  ['Seal Buckskin', 4.4, 0.15],
-  ['Smoky Black', 10, 0.15],
-];
-const sealChecks = sealBrownNames.map(name => [name, 100 / 7, 0.15]);
 const modifierChecks = [
   ['sooty', 15, 0.15],
   ['pangare', 6, 0.15],
@@ -178,60 +158,24 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
   let profile;
   let breedName;
   const whole = new Map();
-  const cream = new Map();
-  const seal = new Map();
-  const flags = new Set();
-  let splashCarriers = 0;
-  let splashHomozygous = 0;
+  const patterns = { whole: newPatternTally(), markings: newPatternTally() };
   let creamCarriers = 0;
   let rabicanoFlags = 0;
   let rabicanoHorses = 0;
   const modifierCounts = { sooty: 0, pangare: 0, flaxen: 0 };
 
-  const roll = (source, streamProfile, rolls, seed, counts, onHorse) => {
-    const rng = seededRng(seed);
-    const phenotypeRng = seededRng(seed + 1);
-    for (let i = 0; i < rolls; i++) {
-      const genotype = generateGenotype(streamProfile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, source, phenotypeRng);
-      counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
-      onHorse?.(genotype, phenotype);
-    }
-  };
-
   beforeAll(() => {
-    ({ profile, name: breedName } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Tori horse.txt'));
-    roll(profile, profile, wholeRolls, 20261241, whole, (genotype, phenotype) => {
-      const copies = genotype.SW_SplashWhite.split('/').filter(allele => allele === 'SW1').length;
-      splashCarriers += copies > 0 ? 1 : 0;
-      splashHomozygous += copies > 1 ? 1 : 0;
-      creamCarriers += genotype.Cr_Cream === 'n/Cr' ? 1 : 0;
-      for (const flag of [
-        'isGrey',
-        'isRoan',
-        'isWhite',
-        'hasFrameOvero',
-        'hasSabino',
-        'isBrindle',
-        'hasTobiano',
-        'isAppaloosa',
-      ]) {
-        if (phenotype[flag]) {
-          flags.add(flag);
-        }
-      }
-    });
-
-    // Forced streams: the seed's real profile with only the named loci replaced, so every other weight is the seed's.
-    const forced = weights => ({ ...profile, alleleWeights: { ...profile.alleleWeights, ...weights } });
-    roll(profile, forced({ Cr_Cream: { 'n/Cr': 1 } }), creamRolls, 20261243, cream);
-    roll(
+    ({ profile, name: breedName } = loadToriSeed());
+    rollStream({
       profile,
-      forced({ E_Extension: { 'E/E': 1 }, A_Agouti: { 'At/a': 1 }, Cr_Cream: { 'n/n': 1 } }),
-      sealRolls,
-      20261245,
-      seal,
-    );
+      rolls: wholeRolls,
+      seed: 20261241,
+      counts: whole,
+      tally: patterns.whole,
+      onHorse: genotype => {
+        creamCarriers += genotype.Cr_Cream === 'n/Cr' ? 1 : 0;
+      },
+    });
 
     const markingRng = seededRng(20261247);
     for (let i = 0; i < markingRolls; i++) {
@@ -245,6 +189,7 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
         i % 2 ? 'mare' : 'stallion',
         'Tori horse',
       );
+      notePatterns(patterns.markings, genotype, phenotype);
       rabicanoFlags += typeof markings.modifiers.isRabicano === 'boolean' ? 1 : 0;
       rabicanoHorses += markings.modifiers.isRabicano ? 1 : 0;
     }
@@ -257,14 +202,10 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
       modifierCounts.pangare += plain.hasPangare ? 1 : 0;
       modifierCounts.flaxen += red.isFlaxen ? 1 : 0;
     }
-  }, 300000);
+  }, 180000);
 
   const percent = (counts, rolls, label) =>
     (namesByLabel[label].reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
-  const misses = (checks, measure) =>
-    checks
-      .map(([label, target, tolerance]) => ({ label, target, value: measure(label), tolerance }))
-      .filter(({ target, value, tolerance }) => !(Math.abs(value - target) <= tolerance));
 
   it('parses as the Tori horse seed with exactly the new weights and no other change', () => {
     expect(breedName).toBe('Tori horse');
@@ -288,28 +229,30 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
     });
   });
 
+  it('draws the same genotypes without the allowed lists as with them', () => {
+    expect(allowedListGaps(profile)).toEqual([]);
+    expect(differingDraws(profile, {}, 20261255, sameDrawRolls)).toBe(0);
+  });
+
   it('rolls only the expected coat names and no grey, roan or other pattern, on every stream', () => {
-    expect([...flags]).toEqual([]);
-    for (const counts of [whole, cream, seal]) {
-      expect([...counts.keys()].filter(name => !allNames.includes(name))).toEqual([]);
+    for (const [stream, { flags }] of Object.entries(patterns)) {
+      expect([stream, [...flags]]).toEqual([stream, []]);
+    }
+    expect([...whole.keys()].filter(name => !allNames.includes(name))).toEqual([]);
+  });
+
+  it('shows Splash White on exactly the SW1 carriers, none with two copies, on every stream', () => {
+    for (const [stream, { carriers, homozygous, splashMismatches }] of Object.entries(patterns)) {
+      expect([stream, carriers > 0, homozygous, splashMismatches]).toEqual([stream, true, 0, 0]);
     }
   });
 
   it('rolls every whole-breed family, shade and carrier share', () => {
     const carriers = {
       'cream carriers': (creamCarriers / wholeRolls) * 100,
-      'splash carriers': (splashCarriers / wholeRolls) * 100,
+      'splash carriers': (patterns.whole.carriers / wholeRolls) * 100,
     };
     expect(misses(wholeChecks, label => carriers[label] ?? percent(whole, wholeRolls, label))).toEqual([]);
-    expect(splashHomozygous).toBe(0);
-  });
-
-  it('rolls every Cream coat at its share inside the forced Cream stream, Seal Buckskin included', () => {
-    expect(misses(creamChecks, label => percent(cream, creamRolls, label))).toEqual([]);
-  });
-
-  it('rolls each of the seven seal brown shades at one seventh inside the forced seal brown stream', () => {
-    expect(misses(sealChecks, label => percent(seal, sealRolls, label))).toEqual([]);
   });
 
   it('rolls no Rabicano horse', () => {
@@ -324,13 +267,10 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
   it('sizes every check at 4 sampling deviations or more and below half its own share', () => {
     const rows = [
       ...wholeChecks.map(check => [...check, wholeRolls]),
-      ...creamChecks.map(check => [...check, creamRolls]),
-      ...sealChecks.map(check => [...check, sealRolls]),
       ...modifierChecks.map(check => [...check, modifierRolls]),
     ];
-    expect(rows).toHaveLength(36);
-    const sd = (share, rolls) => Math.sqrt(((share / 100) * (1 - share / 100)) / rolls) * 100;
-    expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sd(share, rolls) < 4)).toEqual([]);
+    expect(rows).toHaveLength(21);
+    expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sdOfShare(share, rolls) < 4)).toEqual([]);
     expect(rows.filter(([, share, tolerance]) => tolerance >= share / 2)).toEqual([]);
   });
 
