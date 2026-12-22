@@ -280,6 +280,12 @@ model HorsePrestigeEvent {
   /// No foreign key, on purpose: its row lock could deadlock a payout with a trainer hire,
   /// so the id may name no player. Never sent to a player (sharedClientOmit).
   runOwnerId         String?
+  /// Equoria-ay5wq: every club runOwnerId belonged to at the run, longest membership first.
+  /// Empty: in no club, or nobody owned the horse. NULL in the database: not known, never
+  /// guessed later. Prisma READS BOTH AS []: filter { equals: null } or { isEmpty: true }, or
+  /// use raw SQL, to tell them apart. No foreign key: an id may name no club. Never sent to a
+  /// player (sharedClientOmit).
+  runOwnerClubIds    Int[]
   ranAt              DateTime?
   /// Equoria-jyf8c.2: Show.prestigeOccurrenceKey, copied at settlement. Null on older rows.
   prestigeOccurrenceKey String?

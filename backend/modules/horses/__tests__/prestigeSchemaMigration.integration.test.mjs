@@ -1,6 +1,6 @@
 /**
  * The Prestige schema migration changes no existing row (Equoria-jyf8c.2, Equoria-jyf8c.7,
- * the columns of Equoria-o9d15).
+ * the columns of Equoria-o9d15 and Equoria-ay5wq).
  *
  * The real migration file is applied, statement by statement, to a scratch schema holding
  * horses, shows and ledger rows in the shape they had before it. The scratch schema is first
@@ -45,7 +45,7 @@ const migrationStatements = readFileSync(migrationPath, 'utf8')
   .filter(s => s && s !== 'BEGIN' && s !== 'COMMIT');
 
 const newShowColumns = ['prestigeEventClass', 'prestigeOccurrenceKey'];
-const newLedgerColumns = ['runOwnerId', 'ranAt', 'prestigeOccurrenceKey'];
+const newLedgerColumns = ['runOwnerId', 'runOwnerClubIds', 'ranAt', 'prestigeOccurrenceKey'];
 const q = sql => prisma.$executeRawUnsafe(sql);
 
 /** Every row of a scratch table as JSON, without the columns the migration adds. */
@@ -134,9 +134,11 @@ describe('the Prestige schema migration on a database that already has shows and
     ).toEqual(showIds.map(() => ({ prestigeEventClass: 'regular', prestigeOccurrenceKey: null })));
     expect(
       await prisma.$queryRawUnsafe(
-        `SELECT "runOwnerId", "ranAt", "prestigeOccurrenceKey" FROM "${scratch}"."horse_prestige_events" ORDER BY "id"`,
+        `SELECT "runOwnerId", "runOwnerClubIds", "ranAt", "prestigeOccurrenceKey" FROM "${scratch}"."horse_prestige_events" ORDER BY "id"`,
       ),
-    ).toEqual(horseIds.map(() => ({ runOwnerId: null, ranAt: null, prestigeOccurrenceKey: null })));
+    ).toEqual(
+      horseIds.map(() => ({ runOwnerId: null, runOwnerClubIds: null, ranAt: null, prestigeOccurrenceKey: null })),
+    );
     const [{ made }] = await prisma.$queryRawUnsafe(
       `SELECT (SELECT COUNT(*) FROM "${scratch}"."horse_prestige_ranks")::int
             + (SELECT COUNT(*) FROM "${scratch}"."horse_prestige_awards")::int AS "made"`,

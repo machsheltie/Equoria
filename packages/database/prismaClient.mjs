@@ -124,11 +124,12 @@ function applyHorseSexExtension(client) {
 //
 // Equoria-jyf8c.2: a show's Prestige event class and occurrence key are the game's own
 // bookkeeping, and whole show rows are sent to players. Equoria-o9d15: who owned the horse at
-// the run, and when it ran, are never sent to a player. Code that needs one names it in a select.
+// the run, and when it ran, are never sent to a player; nor are that owner's clubs then
+// (Equoria-ay5wq). Code that needs one names it in a select.
 export const sharedClientOmit = {
   horse: { trait: true },
   show: { weeklyConformationSlot: true, prestigeEventClass: true, prestigeOccurrenceKey: true },
-  horsePrestigeEvent: { runOwnerId: true, ranAt: true },
+  horsePrestigeEvent: { runOwnerId: true, runOwnerClubIds: true, ranAt: true },
 };
 
 // Connection pool configuration for Prisma

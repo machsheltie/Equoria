@@ -1,8 +1,8 @@
 /**
- * The Prestige schema (Equoria-jyf8c.2, Equoria-jyf8c.7, the columns of Equoria-o9d15):
- * a show's event class and occurrence, the run facts on the ledger, permanent ranks and
- * one-time awards. Every rule here is one the database itself must hold, so each refusal
- * is read from the real database and names the constraint that refused.
+ * The Prestige schema (Equoria-jyf8c.2, Equoria-jyf8c.7, the columns of Equoria-o9d15 and
+ * Equoria-ay5wq): a show's event class and occurrence, the run facts on the ledger, permanent
+ * ranks and one-time awards. Every rule here is one the database itself must hold, so each
+ * refusal is read from the real database and names the constraint that refused.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -284,16 +284,55 @@ describe('what a deletion takes with it', () => {
 });
 
 describe('the run facts on the ledger', () => {
-  it('accepts an owner id that belongs to no player', async () => {
+  // The largest ids the column can hold, not in number order. No club has them.
+  const noSuchClubs = [2147483646, 2147483647, 2147483645];
+
+  it('accepts an owner id that belongs to no player and clubs that do not exist, in the order given', async () => {
     const horse = await makeHorse();
     const show = await makeShow();
-    const facts = { runOwnerId: `noSuchPlayer-${tag()}`, ranAt: when, prestigeOccurrenceKey: 'spring/2027' };
+    const facts = {
+      runOwnerId: `noSuchPlayer-${tag()}`,
+      runOwnerClubIds: noSuchClubs,
+      ranAt: when,
+      prestigeOccurrenceKey: 'spring/2027',
+    };
     expect(await prisma.user.count({ where: { id: facts.runOwnerId } })).toBe(0);
+    expect(await prisma.club.count({ where: { id: { in: noSuchClubs } } })).toBe(0);
     const row = await prisma.horsePrestigeEvent.create({
       data: ledgerData(horse.id, show.id, facts),
-      select: { runOwnerId: true, ranAt: true, prestigeOccurrenceKey: true },
+      select: { runOwnerId: true, runOwnerClubIds: true, ranAt: true, prestigeOccurrenceKey: true },
     });
     expect(row).toEqual(facts);
+  });
+
+  it('keeps clubs not known apart from in no club, though the client reads both as an empty list', async () => {
+    const horse = await makeHorse();
+    const addRow = async runOwnerClubIds => {
+      const show = await makeShow();
+      const data = ledgerData(horse.id, show.id, { runOwnerClubIds });
+      return (await prisma.horsePrestigeEvent.create({ data, select: { id: true } })).id;
+    };
+    const [notKnown, inNoClub, inClubs] = [await addRow(undefined), await addRow([]), await addRow(noSuchClubs)];
+
+    expect(
+      await prisma.$queryRaw`
+        SELECT "id", "runOwnerClubIds" FROM "horse_prestige_events" WHERE "horseId" = ${horse.id} ORDER BY "id"`,
+    ).toEqual([
+      { id: notKnown, runOwnerClubIds: null },
+      { id: inNoClub, runOwnerClubIds: [] },
+      { id: inClubs, runOwnerClubIds: noSuchClubs },
+    ]);
+    const read = where =>
+      prisma.horsePrestigeEvent.findMany({
+        where: { horseId: horse.id, ...where },
+        select: { id: true, runOwnerClubIds: true },
+        orderBy: { id: 'asc' },
+      });
+    expect((await read()).map(row => row.runOwnerClubIds)).toEqual([[], [], noSuchClubs]);
+    // So a reader that needs the difference asks for it in the filter.
+    expect((await read({ runOwnerClubIds: { equals: null } })).map(row => row.id)).toEqual([notKnown]);
+    expect((await read({ runOwnerClubIds: { isEmpty: true } })).map(row => row.id)).toEqual([inNoClub]);
+    expect((await read({ runOwnerClubIds: { has: noSuchClubs[1] } })).map(row => row.id)).toEqual([inClubs]);
   });
 
   it('the shared client reads out no hidden column unless a query names it', async () => {
@@ -301,7 +340,7 @@ describe('the run facts on the ledger', () => {
     const showFields = { prestigeEventClass: 'qualifier', prestigeOccurrenceKey: 'spring/2027' };
     const createdShow = await prisma.show.create({ data: showData(showFields) });
     showIds.push(createdShow.id);
-    const facts = { runOwnerId: 'someOwner', ranAt: when };
+    const facts = { runOwnerId: 'someOwner', runOwnerClubIds: noSuchClubs, ranAt: when };
     const createdRow = await prisma.horsePrestigeEvent.create({
       data: ledgerData(horse.id, createdShow.id, facts),
       include: { show: true },
@@ -320,6 +359,7 @@ describe('the run facts on the ledger', () => {
     for (const row of [createdRow, readShow.prestigeEvents[0], readRow]) {
       expect(row.id).toBe(createdRow.id);
       expect(Object.keys(row)).not.toContain('runOwnerId');
+      expect(Object.keys(row)).not.toContain('runOwnerClubIds');
       expect(Object.keys(row)).not.toContain('ranAt');
     }
     expect(
@@ -331,7 +371,7 @@ describe('the run facts on the ledger', () => {
     expect(
       await prisma.horsePrestigeEvent.findUnique({
         where: { id: createdRow.id },
-        select: { runOwnerId: true, ranAt: true },
+        select: { runOwnerId: true, runOwnerClubIds: true, ranAt: true },
       }),
     ).toEqual(facts);
   });
@@ -354,7 +394,7 @@ describe('the run facts on the ledger', () => {
         "streakBefore", "streakAfter", "prestigeAwarded", "rulesVersion", "settledAt")
       VALUES (${horse.id}, ${show.id}, 'Dressage', 'ridden', 'regular', 1,
         5, 5, 1, true, 10, 1.00, 1.00, 1.00, 10, 0, 0, 1, 10, 'test', NOW())
-      RETURNING "runOwnerId", "ranAt", "prestigeOccurrenceKey"`;
-    expect(rows).toEqual([{ runOwnerId: null, ranAt: null, prestigeOccurrenceKey: null }]);
+      RETURNING "runOwnerId", "runOwnerClubIds", "ranAt", "prestigeOccurrenceKey"`;
+    expect(rows).toEqual([{ runOwnerId: null, runOwnerClubIds: null, ranAt: null, prestigeOccurrenceKey: null }]);
   });
 });

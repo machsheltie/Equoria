@@ -1,16 +1,20 @@
--- Equoria-jyf8c.2, Equoria-jyf8c.7, Equoria-o9d15: the shared Prestige schema.
+-- Equoria-jyf8c.2, Equoria-jyf8c.7, Equoria-o9d15, Equoria-ay5wq: the shared Prestige schema.
 --
 --   horse_prestige_ranks    a rank a horse reached, for good; once per horse, scope and rank.
 --   horse_prestige_awards   one-time title Prestige beside the ledger; once per horse and title.
---   horse_prestige_events   who owned the horse at the run, when the show ran, which event.
+--   horse_prestige_events   who owned the horse at the run, that owner's clubs then, when the
+--                           show ran, which event.
 --   shows                   the Prestige event class and the event occurrence.
 --
 -- Additive, no backfill. Existing shows read as regular. Existing ledger rows keep null in the
--- three new columns: those facts were not saved on them and are never guessed. The server still
+-- four new columns: those facts were not saved on them and are never guessed. The server still
 -- running during the deploy ignores all of it.
 --
 -- "runOwnerId" has no foreign key on purpose: the key's lock on the player, taken while the
 -- payout holds the horse, could deadlock with a trainer hire (player first, then horse).
+--
+-- "runOwnerClubIds" has no default on purpose: null is "not known" and an empty list is "in no
+-- club". It has no foreign key: Postgres has none for list items.
 --
 -- Order matters: horses, then the ledger, then shows. The horse page reads the ledger and then
 -- shows in one transaction, so taking shows first could deadlock with it.
@@ -103,6 +107,7 @@ ALTER TABLE "horse_prestige_awards" ADD CONSTRAINT "horse_prestige_awards_presti
 -- AlterTable
 ALTER TABLE "horse_prestige_events"
   ADD COLUMN "runOwnerId" TEXT,
+  ADD COLUMN "runOwnerClubIds" INTEGER[],
   ADD COLUMN "ranAt" TIMESTAMP(3),
   ADD COLUMN "prestigeOccurrenceKey" TEXT;
 
