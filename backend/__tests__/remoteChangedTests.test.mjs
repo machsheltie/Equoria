@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import backendJest from '../jest.config.mjs';
 import { definitionChanges, isHarmlessManifestChange } from '../../scripts/preflight/check-definition.mjs';
-import { testMode, withoutGitEnv } from '../../scripts/preflight/changed-checks.mjs';
+import { withoutGitEnv } from '../../scripts/preflight/changed-checks.mjs';
 import { backendArgv, summarizeReport } from '../../scripts/preflight/remote-run.mjs';
 import {
   alwaysTests,
@@ -325,13 +325,13 @@ describe('waiting for GitHub', () => {
   });
 });
 
-describe('acceptRemoteResult (pre-push hook, EQUORIA_CHANGED_TESTS=remote)', () => {
+describe('acceptRemoteResult (pre-push hook, the default)', () => {
   const line = (remoteRef, remoteSha = base) => `refs/heads/bead/x ${sha} ${remoteRef} ${remoteSha}\n`;
-  const ask = async (refsText, ok = true) => {
+  const ask = async (refsText, ok = true, code = 'runMissing') => {
     const asked = [];
     const verify = async input => {
       asked.push(input);
-      return { ok, reasons: ok ? [] : [{ code: 'runMissing', message: 'none' }], run: null };
+      return { ok, reasons: ok ? [] : [{ code, message: 'none' }], run: null };
     };
     const lines = [];
     const accepted = await acceptRemoteResult({ refsText, verify, log: l => lines.push(l) });
@@ -344,6 +344,19 @@ describe('acceptRemoteResult (pre-push hook, EQUORIA_CHANGED_TESTS=remote)', () 
       asked: [{ sha, expectedBase: base }],
     });
     expect((await ask(line('refs/heads/master'), false)).accepted).toBe(false);
+  });
+
+  it('says how to get a result, and offers only local tests when the check itself changed', async () => {
+    const blocked = (await ask(line('refs/heads/master'), false)).lines.join('\n');
+    expect(blocked).toContain(`refs/heads/${branchPrefix}`);
+    expect(blocked).toContain('EQUORIA_CHANGED_TESTS=local');
+    const ownCheck = (await ask(line('refs/heads/master'), false, 'checkDefinitionChanged')).lines.join('\n');
+    expect(ownCheck).toContain('EQUORIA_CHANGED_TESTS=local');
+    expect(ownCheck).not.toContain(`refs/heads/${branchPrefix}`);
+    expect((await ask(line('refs/heads/develop'))).lines.join('\n')).toContain('EQUORIA_CHANGED_TESTS=local');
+    expect((await ask(line('refs/heads/master'))).lines).toEqual([
+      `ok: GitHub ran and passed every required test for ${sha}`,
+    ]);
   });
 
   it('shows the tests GitHub did not run, on a pass too', async () => {
@@ -384,16 +397,6 @@ describe('acceptRemoteResult (pre-push hook, EQUORIA_CHANGED_TESTS=remote)', () 
       expect(result).toMatchObject({ accepted: false, asked: [] });
       expect(result.lines.join()).toMatch(/REFUSED/);
     }
-  });
-});
-
-describe('testMode', () => {
-  it('is local unless remote is asked for by name', () => {
-    expect(testMode({})).toBe('local');
-    expect(testMode({ EQUORIA_CHANGED_TESTS: '' })).toBe('local');
-    expect(testMode({ EQUORIA_CHANGED_TESTS: 'local' })).toBe('local');
-    expect(testMode({ EQUORIA_CHANGED_TESTS: 'remote' })).toBe('remote');
-    expect(testMode({ EQUORIA_CHANGED_TESTS: 'skip' })).toBeNull();
   });
 });
 

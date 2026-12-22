@@ -64,7 +64,7 @@ npm run test:e2e:beta-readiness
 bash scripts/doctrine-checks/run-all.sh
 ```
 
-Use the targeted backend command while working. `test:backend:full` is the full suite: eight shards over two serial lanes, each lane on its own disposable database. The pre-push hook runs only the changed tests; the full gate runs on GitHub. The plain serial `npm run test:backend` runs out of its 1536 MB heap on the dev machine before it reports. Use package scripts rather than reconstructing long Jest/Vitest/Playwright command lines from old reports.
+Use the targeted backend command while working. `test:backend:full` is the full suite: eight shards over two serial lanes, each lane on its own disposable database. The changed tests run on GitHub before a commit reaches master, and the pre-push hook refuses a push without that result; the full gate runs on GitHub after it ([devops-cicd.md](devops-cicd.md)). The plain serial `npm run test:backend` runs out of its 1536 MB heap on the dev machine before it reports. Use package scripts rather than reconstructing long Jest/Vitest/Playwright command lines from old reports.
 
 ## Local test database
 

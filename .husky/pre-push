@@ -2,8 +2,9 @@
 #
 # Pre-push: fast, proportionate checks only (Equoria-zstml).
 #
-# OWNER RULING q233 (2026-10-28): "Full check runs only on GitHub after pushes;
-# laptop runs only the changed tests." The full gate — the sharded backend
+# OWNER RULINGS: q233 (2026-10-28), the full check runs only on GitHub after
+# pushes; 2026-12-21 (Equoria-0frao), the changed tests run on GitHub too, before
+# the commit reaches master, not on the laptop. The full gate — the sharded backend
 # suite, the frontend suite, typecheck, lint and the whole doctrine suite —
 # runs on GitHub Actions for every push to master and every PR
 # (.github/workflows/test.yml, ci-cd.yml, doctrine-gate.yml). This hook never
@@ -18,13 +19,13 @@
 #                           skips only the whole-tree eslint/prettier check,
 #                           which step 4 replaces for the changed files
 #   4. changed checks       scripts/preflight/changed-checks.mjs: eslint and
-#                           prettier on the changed files, then the related
-#                           backend Jest files (serial) and frontend Vitest
-#                           files (2 workers), each capped. Opt-in:
-#                           EQUORIA_CHANGED_TESTS=remote accepts GitHub's
-#                           proven result for this exact commit instead of
-#                           the local tests (Equoria-0frao); the rest of
-#                           this hook is unchanged
+#                           prettier on the changed files, then GitHub's
+#                           proven test result for this exact commit; without
+#                           one the push is refused. Only when
+#                           EQUORIA_CHANGED_TESTS=local asks for it, the
+#                           related backend Jest files (serial) and frontend
+#                           Vitest files (2 workers) run here instead, each
+#                           capped
 #   5. candidate state      again, so a result is never attached to a tree
 #                           that was edited while the checks ran
 #

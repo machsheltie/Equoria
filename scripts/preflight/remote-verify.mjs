@@ -9,7 +9,7 @@
  * for a new run does not judge the old one before the new one is listed.
  *
  * Run it from the worktree whose HEAD is the commit. .husky/pre-push reaches
- * the same decision through acceptRemoteResult() when EQUORIA_CHANGED_TESTS=remote.
+ * the same decision through acceptRemoteResult() unless EQUORIA_CHANGED_TESTS=local.
  *
  * It passes only when the newest changed-tests.yml run for exactly this commit
  * is a completed, successful push run in this repository, its test step really
@@ -57,6 +57,9 @@ const waitable = new Set(['runMissing', 'runNotFinished', 'githubUnreachable']);
 // Errors from gh that asking again cannot clear: no access, nothing there, no gh.
 const permanentErrorRe = /HTTP 40[14]\b|no (?:valid )?artifacts? |gh auth login|ENOENT/;
 const overCapShown = 5;
+// Printed when the hook refuses, so the way on is never a bypass.
+const askHint = `to have GitHub test this commit: git push origin HEAD:refs/heads/${branchPrefix}<name>, wait with node scripts/preflight/remote-verify.mjs --wait-minutes 110, then push again`;
+const laptopHint = 'to run the changed tests on this laptop instead: EQUORIA_CHANGED_TESTS=local';
 
 /** The newest changed-tests run for exactly `sha`, or the reason there is none. */
 export function chooseRun(runsResponse, sha, newerThan = 0) {
@@ -347,7 +350,7 @@ function report(verdict, sha, log) {
 }
 
 /**
- * The pre-push hook's question in remote mode. True when either
+ * The pre-push hook's question, unless local tests were asked for. True when either
  *   - the push only asks GitHub for a run (its target is remoteCheck/**, a
  *     branch nothing deploys or lands from), or
  *   - the push lands on master and GitHub has proved exactly this commit.
@@ -356,8 +359,9 @@ export async function acceptRemoteResult({ refsText, log, verify = verifyRemote 
   const refs = parsePushRefs(refsText);
   if (refs.length !== 1) {
     log(
-      `REFUSED: EQUORIA_CHANGED_TESTS=remote needs a push of exactly one branch (got ${refs.length})`
+      `REFUSED: a push that needs GitHub's result must push exactly one branch (got ${refs.length})`
     );
+    log(laptopHint);
     return false;
   }
   const [{ localSha, remoteRef, remoteSha }] = refs;
@@ -367,11 +371,22 @@ export async function acceptRemoteResult({ refsText, log, verify = verifyRemote 
   }
   if (remoteRef !== masterRef) {
     log(
-      `REFUSED: EQUORIA_CHANGED_TESTS=remote is only for ${branchPrefix}** and master, not ${remoteRef}`
+      `REFUSED: GitHub tests commits pushed to ${branchPrefix}** and proves them for master, not ${remoteRef}`
     );
+    log(askHint);
+    log(laptopHint);
     return false;
   }
-  return report(await verify({ sha: localSha, expectedBase: remoteSha }), localSha, log);
+  const verdict = await verify({ sha: localSha, expectedBase: remoteSha });
+  const accepted = report(verdict, localSha, log);
+  if (!accepted) {
+    // GitHub can never prove a commit that changes the check itself.
+    if (!verdict.reasons.some((r) => r.code === 'checkDefinitionChanged')) {
+      log(askHint);
+    }
+    log(laptopHint);
+  }
+  return accepted;
 }
 
 function parseArgs(argv) {

@@ -149,6 +149,7 @@
     "GITHUB_REPOSITORY": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
     "GITHUB_RUN_ID": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
     "GITHUB_RUN_ATTEMPT": "GitHub Actions runner variable (changed-tests runner, scripts/preflight/remote-run.mjs, Equoria-0frao)",
-    "EQUORIA_CHANGED_TESTS": "environment variable name (pre-push opt-in, scripts/preflight/changed-checks.mjs, Equoria-0frao)"
+    "EQUORIA_CHANGED_TESTS": "environment variable name (where the changed tests run, scripts/preflight/changed-checks.mjs, Equoria-0frao)",
+    "HTTPS_PROXY": "standard proxy environment variable read by the GitHub CLI (changedTestsDefault.test.mjs, Equoria-0frao)"
   }
 }

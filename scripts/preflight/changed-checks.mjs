@@ -1,20 +1,25 @@
 #!/usr/bin/env node
 /**
- * Pre-push changed-file checks (Equoria-zstml, owner ruling q233 2026-10-28:
- * "Full check runs only on GitHub after pushes; laptop runs only the changed
- * tests").
+ * Pre-push changed-file checks (Equoria-zstml, Equoria-0frao).
  *
  * The full gate (sharded backend suite, frontend suite, typecheck, lint,
  * doctrine) runs on GitHub Actions for every push to master and every PR. The
- * laptop's pre-push hook runs this script instead, which checks only what the
- * push changes:
+ * pre-push hook runs this script instead, which checks only what the push
+ * changes. Always, on the laptop: eslint + prettier --check on the changed
+ * backend and frontend files, with the same rules CI's Lint & Format job
+ * applies to the whole tree. Then the changed tests, one of two ways:
  *
- *   1. eslint + prettier --check on the changed backend and frontend files,
- *      with the same rules CI's Lint & Format job applies to the whole tree;
- *   2. the backend Jest test files related to the change, serially
- *      (the `test:backend:targeted` profile plus --forceExit);
- *   3. the frontend Vitest test files related to the change (the package
- *      `test:run` profile, two workers).
+ *   EQUORIA_CHANGED_TESTS unset or "remote": GitHub must already have run and
+ *     passed them for the exact commit being pushed (remote-verify.mjs).
+ *     Without that proof the push is refused; it never falls back to the
+ *     laptop. Owner ruling 2026-12-21, which replaced "laptop runs only the
+ *     changed tests" (q233).
+ *   EQUORIA_CHANGED_TESTS=local, asked for by name: the related backend Jest
+ *     files, serially (the `test:backend:targeted` profile plus --forceExit),
+ *     and the related frontend Vitest files (the package `test:run` profile,
+ *     two workers) run here. A commit that changes the check itself needs this,
+ *     because it cannot approve itself.
+ *   Any other value refuses the push.
  *
  * "Related" means, in priority order:
  *   tier 1  test files the push adds or changes;
@@ -33,14 +38,10 @@
  * in the working tree (an untracked test still runs; candidate-state.mjs
  * refuses a push whose code roots are dirty before this script runs).
  *
- * Opt-in, EQUORIA_CHANGED_TESTS=remote (Equoria-0frao): steps 2 and 3 are
- * replaced by GitHub's proven result for the exact commit (remote-verify.mjs);
- * step 1 still runs. Unset or "local" is the behavior described above; any
- * other value refuses.
- *
  * FAIL-CLOSED: a git error, an unreadable package profile, a missing CLI, an
  * unreachable test database, or a busy machine is a failure, never a pass. A
- * push that deletes refs only, or that changes nothing testable, passes.
+ * push that only deletes refs passes. A push that changes nothing testable
+ * passes on the laptop path; by default it still needs GitHub's result.
  *
  * NOT covered here, stated rather than hidden (GitHub's full gate covers them):
  *   - tests that reach a changed module only through imports (a changed
@@ -52,7 +53,8 @@
  * Usage (from .husky/pre-push, which feeds the hook's stdin through unchanged):
  *   printf '%s\n' "$PUSH_REFS" | node scripts/preflight/changed-checks.mjs
  * Manual run (no stdin): compares HEAD and the working tree with origin/master.
- *   node scripts/preflight/changed-checks.mjs [--dry-run]
+ *   EQUORIA_CHANGED_TESTS=local node scripts/preflight/changed-checks.mjs
+ *   node scripts/preflight/changed-checks.mjs --dry-run
  *
  * Exit: 0 ok · 1 a check failed or could not run.
  */
@@ -488,9 +490,9 @@ export async function memoryAllowsTests(
   }
 }
 
-/** 'local' (the default) or 'remote'; null for a value nobody defined. */
+/** 'remote' (the default) or 'local'; null for a value nobody defined. */
 export function testMode(env = process.env) {
-  const value = env.EQUORIA_CHANGED_TESTS || 'local';
+  const value = env.EQUORIA_CHANGED_TESTS || 'remote';
   return value === 'local' || value === 'remote' ? value : null;
 }
 
@@ -563,6 +565,11 @@ async function main() {
     return 0;
   }
 
+  log(
+    mode === 'local'
+      ? 'changed tests: on this laptop, asked for by name (EQUORIA_CHANGED_TESTS=local)'
+      : "changed tests: GitHub's result for this exact commit is required; none run here"
+  );
   const anyWork =
     chosen.backend.selected.length +
       chosen.frontend.selected.length +
@@ -646,8 +653,9 @@ async function main() {
     }
   }
 
-  // Opt-in (Equoria-0frao): GitHub's proven result for this exact commit stands
-  // in for the local test run below, and for nothing else.
+  // The default (Equoria-0frao): GitHub's proven result for this exact commit
+  // stands in for the local test run below, and for nothing else. No result is a
+  // refusal; the local run is never a fallback.
   if (mode === 'remote') {
     const { acceptRemoteResult } = await import('./remote-verify.mjs');
     const accepted = await acceptRemoteResult({ refsText, log });
