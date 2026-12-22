@@ -11,7 +11,7 @@
  *     horse Competition Results; stable events route to Notifications).
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Bell, LogOut, Mail, Settings } from 'lucide-react';
 import { useUnreadCount } from '@/hooks/api/useMessages';
@@ -37,8 +37,32 @@ interface MainNavigationProps {
   hideHamburger?: boolean;
 }
 
+/**
+ * Publishes the header's real height as --roster-pin-top, where the stable's
+ * barns pin below it: with large browser text the bar can take a second row
+ * (Equoria-0uou6). tokens.css holds the value until the first measurement.
+ */
+function useRosterPinTop(headerRef: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(() => {
+      const { height } = header.getBoundingClientRect();
+      if (height > 0) root.setProperty('--roster-pin-top', `${height}px`);
+    });
+    observer.observe(header, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.removeProperty('--roster-pin-top');
+    };
+  }, [headerRef]);
+}
+
 const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburger = false }) => {
   const location = useLocation();
+  const headerRef = useRef<HTMLElement>(null);
+  useRosterPinTop(headerRef);
   const { data: unreadData } = useUnreadCount();
   const { data: gameNotifsData } = useGameNotifications();
   // Open the live event stream for the duration the nav (always-mounted in
@@ -54,7 +78,7 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
   const showBreadcrumb = location.pathname !== '/';
 
   return (
-    <header role="banner" className="equoria-top-hud" data-testid="main-navigation">
+    <header ref={headerRef} role="banner" className="equoria-top-hud" data-testid="main-navigation">
       <div className="equoria-top-hud__bar">
         {/* Left: optional mobile hamburger + Money pill + Messages button */}
         <div className="equoria-top-hud__left">
