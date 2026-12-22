@@ -1,7 +1,6 @@
 ---
 name: playwright-e2e-tester
 description: Writes and maintains Playwright end-to-end tests for player journeys. Use after a feature changes a real user flow, or when a flow has no e2e coverage.
-model: opus
 color: green
 ---
 

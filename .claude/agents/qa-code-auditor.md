@@ -2,7 +2,6 @@
 name: qa-code-auditor
 description: Read-only code-quality review of a module or a large change (maintainability, structure, performance, security, tests). Use when a broad quality assessment is wanted rather than a bug fix.
 tools: Read, Glob, Grep, WebFetch, WebSearch
-model: opus
 color: cyan
 ---
 

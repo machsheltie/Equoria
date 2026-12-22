@@ -1,7 +1,6 @@
 ---
 name: vitest-component-tester
 description: Writes Vitest tests for React components, hooks and frontend logic. Use after adding or changing frontend code that needs test coverage.
-model: opus
 color: green
 ---
 
