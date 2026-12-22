@@ -272,6 +272,31 @@ describe('shows that hold no fees, or whose fees belong to a creator', () => {
     await expectNothingHeld(show.id);
   }, 120000);
 
+  it('a horse gone from a free show still earns its player the experience for its place (Q-DESK-987)', async () => {
+    const { show, entrants } = await fixtures.makeDueShow(3, 0);
+    const [gone, second, broken] = entrants;
+    await prisma.horse.update({ where: { id: broken.horse.id }, data: { conformationScores: { head: 60 } } });
+    const runNight = new Date();
+    await settle(show, runNight);
+    await prisma.horse.delete({ where: { id: gone.horse.id } });
+    await prisma.horse.update({ where: { id: broken.horse.id }, data: { conformationScores: regions(65) } });
+
+    await settle(show, new Date(runNight.getTime() + dayMs));
+
+    expect(await experienceOf(gone.owner.id)).toEqual(experience(20));
+    expect(await experienceOf(second.owner.id)).toEqual(experience(15));
+    expect(await experienceOf(broken.owner.id)).toEqual(experience(10));
+    expect(await moneyOf(gone.owner.id)).toBe(startMoney);
+    expect((await resultsOf(show.id)).map(r => [r.horseId, r.placement, r.prizeWon])).toEqual([
+      [second.horse.id, 2, null],
+      [broken.horse.id, 3, null],
+    ]);
+    // The nightly repair must not give it a second time.
+    expect(await repairVanishedShareOwnerXp({ showIds: [show.id] })).toBe(0);
+    expect(await experienceOf(gone.owner.id)).toEqual(experience(20));
+    await expectNothingHeld(show.id);
+  }, 120000);
+
   it('a show with a creator still sends its fees to the creator', async () => {
     const creator = await fixtures.makePlayer(startMoney);
     const { show, entrants } = await fixtures.makeDueShow(3, fee, { createdByUserId: creator.id });
