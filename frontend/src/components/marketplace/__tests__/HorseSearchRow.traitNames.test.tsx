@@ -55,4 +55,11 @@ describe('HorseSearchRow: revealed trait names', () => {
     renderRow(horse());
     expect(screen.getByText('Pt Trust')).toBeInTheDocument();
   });
+
+  it('shows the whole horse, not a round crop of it (Equoria-3tg70)', () => {
+    const { container } = renderRow(horse());
+    const picture = container.querySelector('img') as HTMLImageElement;
+    expect(picture.closest('.horse-picture')).not.toBeNull();
+    expect(picture).not.toHaveClass('object-cover');
+  });
 });

@@ -135,4 +135,11 @@ describe('ListingDetailDialog — buys at the price on the button (Equoria-b6zb2
     expect(refreshed).toHaveTextContent('9,000');
     expect(refreshed).toBeDisabled();
   });
+
+  it('shows the whole horse (Equoria-3tg70)', () => {
+    renderDialog(5_000);
+    const picture = screen.getByRole('img', { name: 'Nimbus' });
+    expect(picture.closest('.horse-picture')).not.toBeNull();
+    expect(picture).not.toHaveClass('object-cover');
+  });
 });

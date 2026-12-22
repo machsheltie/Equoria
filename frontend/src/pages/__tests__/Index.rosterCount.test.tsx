@@ -58,6 +58,14 @@ describe('Index hub header roster count (Equoria-pm0gu)', () => {
     await waitFor(() => expect(header).toHaveTextContent(/2\s+horses/));
   });
 
+  it('shows the whole horse on her card (Equoria-3tg70)', async () => {
+    server.use(http.get(HORSES, () => HttpResponse.json({ success: true, data: horses })));
+    renderHub(<Index />);
+    const picture = await screen.findByRole('img', { name: 'Moonlit' });
+    expect(picture.closest('.horse-picture')).not.toBeNull();
+    expect(picture).not.toHaveClass('object-cover');
+  });
+
   it('does not say "0 horses" after the list failed to load', async () => {
     server.use(http.get(HORSES, failing));
     renderHub(<Index />);

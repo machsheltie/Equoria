@@ -121,6 +121,14 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
     expect(horseLink).toHaveAttribute('href', '/horses/42');
   });
 
+  it('shows the whole of each horse kept there (Equoria-3tg70)', async () => {
+    renderPlayerRoutes('/players/StarRider');
+    const horses = await screen.findByTestId('public-player-horses');
+    const picture = horses.querySelector('img') as HTMLImageElement;
+    expect(picture.closest('.horse-picture')).not.toBeNull();
+    expect(picture).not.toHaveClass('object-cover');
+  });
+
   it('paginates player search results when more matching players exist', async () => {
     const user = userEvent.setup();
     renderPlayerRoutes('/players');

@@ -1,0 +1,68 @@
+/**
+ * A horse's picture in a small frame (Equoria-3tg70). The breed paintings are
+ * 4:3 with the horse filling the width, so any square or round crop cuts off a
+ * nose. The frame keeps their shape; `contain` keeps any other shape whole.
+ *
+ * A caller sets these on its own class, never the properties themselves, so the
+ * order the stylesheets load in does not matter:
+ *   --horse-picture-width, --horse-picture-radius, --horse-picture-ground,
+ *   --horse-picture-border
+ */
+
+.horse-picture {
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--horse-picture-width, 5rem);
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: var(--horse-picture-border, 1px solid var(--glass-border));
+  border-radius: var(--horse-picture-radius, var(--radius-md));
+  background: var(--horse-picture-ground, var(--bg-midnight));
+}
+
+.horse-picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Beside a taller block of words: keep the shape, do not stretch to its height. */
+.horse-picture--card,
+.horse-picture--home,
+.horse-picture--dialog {
+  align-self: flex-start;
+}
+
+.horse-picture--row {
+  --horse-picture-width: 2.75rem;
+  --horse-picture-radius: var(--radius-sm);
+}
+
+.horse-picture--profile {
+  --horse-picture-width: 4rem;
+  --horse-picture-radius: var(--radius-sm);
+}
+
+.horse-picture--listing {
+  --horse-picture-width: 4.5rem;
+}
+
+.horse-picture--card {
+  --horse-picture-width: 5rem;
+}
+
+.horse-picture--home {
+  --horse-picture-width: 6rem;
+}
+
+.horse-picture--dialog {
+  --horse-picture-width: min(9rem, 35vw); /* the price keeps its room at 320 px */
+}
+
+.horse-picture--birth {
+  --horse-picture-width: 14rem;
+  --horse-picture-radius: var(--radius-lg);
+}

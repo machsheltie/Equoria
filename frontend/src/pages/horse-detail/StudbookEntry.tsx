@@ -10,12 +10,10 @@
 
 import React from 'react';
 import { Link } from 'react-router';
-import { getHorseImage } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 import { colorWithShade } from '@/lib/coatColor';
 import type { HorsePedigreeEntry } from '@/lib/api/horses';
 import type { StudbookPlace } from './studbookLayout';
-
-const placeholderPortrait = '/images/horse-placeholder.png';
 
 /** A five-point star, the mark pressed into a seal. */
 const SealStar: React.FC = () => (
@@ -55,24 +53,19 @@ const PlaceHonors: React.FC<{ entry: HorsePedigreeEntry; quiet: boolean }> = ({ 
   );
 };
 
-/** A horse's portrait in a round gilt medallion (decorative: the name is beside it). */
+/** A horse's portrait in a wide gilt frame, the whole horse showing (Q-DESK-1076;
+    decorative: the name is beside it). */
 export const StudbookMedallion: React.FC<{ entry: HorsePedigreeEntry; className?: string }> = ({
   entry,
   className = '',
 }) => (
-  <span className={`studbook-medallion ${className}`.trim()}>
-    <img
-      src={getHorseImage(entry.imageUrl, entry.breed)}
-      alt=""
-      loading="lazy"
-      onError={(event) => {
-        const img = event.currentTarget;
-        if (!img.src.endsWith(placeholderPortrait)) {
-          img.src = placeholderPortrait;
-        }
-      }}
-    />
-  </span>
+  <HorsePicture
+    imageUrl={entry.imageUrl}
+    breed={entry.breed}
+    alt=""
+    loading="lazy"
+    className={`studbook-medallion ${className}`.trim()}
+  />
 );
 
 /** The year a horse was foaled, or null. */

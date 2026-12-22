@@ -16,6 +16,8 @@
  * /offspring are answered by MSW at the HTTP boundary.
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -313,5 +315,22 @@ describe('PedigreeTab — the five-generation pedigree across an open book (Equo
     await user.click(within(alert).getByRole('button', { name: /try again/i }));
     expect(await screen.findByTestId('studbook-horse')).toBeInTheDocument();
     expect(calls).toBe(2);
+  });
+
+  it('shows whole horses in wide gilt frames, never cut round (Equoria-3tg70, Q-DESK-1076)', async () => {
+    serve({ success: true, data: fullPedigree() });
+    renderTab();
+    await screen.findByTestId('studbook-horse');
+    const pictures = [...screen.getByTestId('studbook-spread').querySelectorAll('img')];
+    // The horse, two parents, three recorded grandparents and their six parents.
+    expect(pictures.length).toBe(12);
+    for (const picture of pictures) {
+      expect(picture.closest('.studbook-medallion')).toHaveClass('horse-picture');
+    }
+    const css = readFileSync(path.resolve(__dirname, '../PedigreeTab.css'), 'utf8');
+    const frames = css.match(/[^{}]*\.studbook-medallion[^{}]*\{[^}]*\}/g) ?? [];
+    expect(frames.length).toBeGreaterThan(2);
+    expect(frames.join('')).toContain('var(--studbook-gilt)');
+    expect(frames.join('')).not.toMatch(/50%|object-fit|\bheight:/);
   });
 });

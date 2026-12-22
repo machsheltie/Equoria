@@ -34,7 +34,7 @@ import { HorseSearch } from '@/components/marketplace/HorseSearch';
 import { useMyListings, useSaleHistory, useDelistHorse } from '@/hooks/api/useMarketplace';
 import { useProfile } from '@/hooks/useAuth';
 import type { MyListing } from '@/lib/api-client';
-import { getHorseImage } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -108,13 +108,7 @@ const MyListingsTab: React.FC = () => {
     <div className="space-y-3">
       {(listings as MyListing[]).map((l) => (
         <Surface variant="panel" key={l.id} className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-[var(--radius-md)] overflow-hidden bg-[var(--glass-surface-subtle-bg)] flex-shrink-0 border border-[var(--glass-border)]">
-            <img
-              src={getHorseImage(l.imageUrl, l.breed)}
-              alt={l.name}
-              className="w-full h-full object-cover"
-            />
-          </div>
+          <HorsePicture imageUrl={l.imageUrl} breed={l.breed} alt={l.name} size="listing" />
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-[var(--text-primary)] truncate">{l.name}</p>
             <p className="text-xs text-[var(--text-muted)]">

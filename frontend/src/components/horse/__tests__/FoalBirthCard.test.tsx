@@ -65,7 +65,10 @@ describe('FoalBirthCard', () => {
     serve([card]);
     renderCard();
     const dialog = await screen.findByRole('dialog', { name: 'A foal is born' });
-    expect(within(dialog).getByRole('img', { name: 'The new foal' })).toBeInTheDocument();
+    const portrait = within(dialog).getByRole('img', { name: 'The new foal' });
+    expect(portrait).toBeInTheDocument();
+    // The whole foal, nose included (Equoria-3tg70).
+    expect(portrait.closest('.horse-picture')).not.toBeNull();
     expect(screen.getByTestId('foal-birth-card-sex')).toHaveTextContent('Mare');
     expect(screen.getByTestId('foal-birth-card-coat')).toHaveTextContent('Bay');
     expect(screen.getByTestId('foal-birth-card-markings')).toHaveTextContent(/star/i);

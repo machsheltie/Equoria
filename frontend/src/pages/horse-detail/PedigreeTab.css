@@ -268,31 +268,24 @@
 
 /* ── Portraits and seals ───────────────────────────────────────────────── */
 
+/* Wide frames in the paintings' own shape, so the whole horse shows (owner
+   ruling Q-DESK-1076); horsePicture.css draws the shape, the gilt edge is here. */
 .studbook-medallion {
-  display: block;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--studbook-paper-shade);
+  --horse-picture-width: 2.25rem;
+  --horse-picture-radius: var(--radius-sm);
+  --horse-picture-ground: var(--studbook-paper-shade);
+  --horse-picture-border: 0;
+  margin-block: 3px; /* the gilt edge stands outside the frame */
   box-shadow:
     0 0 0 2px var(--studbook-gilt-light),
     0 0 0 3px var(--studbook-gilt);
 }
 
-.studbook-medallion img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* The horse's own portrait: a framed plate, not a medallion. */
+/* The horse's own portrait: a larger plate, as wide as its column with room for
+   the 9px of rules around it. */
 .studbook-medallion--plate {
-  width: 8.5rem;
-  height: 8.5rem;
-  border-radius: 8px;
+  --horse-picture-width: min(100% - 18px, 11rem);
+  --horse-picture-radius: 8px;
   box-shadow:
     0 0 0 3px var(--studbook-gilt-light),
     0 0 0 5px var(--studbook-gilt),
@@ -551,8 +544,7 @@
 }
 
 .studbook-place--gen1 .studbook-medallion {
-  width: 4.5rem;
-  height: 4.5rem;
+  --horse-picture-width: 6rem;
 }
 
 .studbook-place--gen1 .studbook-place__name {
@@ -572,8 +564,7 @@
 }
 
 .studbook-place--gen2 .studbook-medallion {
-  width: 2.75rem;
-  height: 2.75rem;
+  --horse-picture-width: 3.25rem;
 }
 
 /* The two oldest generations: name and seal on one line, coat beneath. */

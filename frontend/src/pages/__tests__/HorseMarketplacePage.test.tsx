@@ -167,4 +167,24 @@ describe('HorseMarketplacePage — real balance wiring (Equoria-ga4l)', () => {
     expect(screen.queryByText(/confirm purchase/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/remaining/i)).not.toBeInTheDocument();
   });
+
+  it('shows the whole horse on her own listings (Equoria-3tg70)', async () => {
+    const { id, name, breed, age, sex, imageUrl } = listingFixture;
+    server.use(
+      makeProfileHandler(1000),
+      makeMarketplaceHandler(),
+      http.get('*/api/v1/marketplace/my-listings', () =>
+        HttpResponse.json({
+          success: true,
+          data: [{ id, name, breed, age, sex, imageUrl, salePrice: 50_000 }],
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByTestId('tab-my-listings'));
+    const picture = await screen.findByRole('img', { name });
+    expect(picture.closest('.horse-picture')).not.toBeNull();
+    expect(picture).not.toHaveClass('object-cover');
+  });
 });

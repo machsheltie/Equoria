@@ -17,7 +17,7 @@ import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useDismissFoalBirthCard, useFoalBirthCard } from '@/hooks/api/useFoalBirthCard';
 import type { FoalBirthCardData } from '@/hooks/api/useFoalBirthCard';
 import { Button } from '@/components/ui/button';
-import { getHorseImage, getHorseImageStyle } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 import MarkingsPanel from '@/components/horse/MarkingsPanel';
 import '@/styles/foalBirthCard.css';
 
@@ -58,16 +58,13 @@ export const FoalBirthCardView: React.FC<CardProps> = ({
         <h2 id="foal-birth-card-title" className="foal-birth-card__title">
           A foal is born
         </h2>
-        <div className="foal-birth-card__portrait">
-          <img
-            src={getHorseImage(card.imageUrl, breed)}
-            alt="The new foal"
-            style={getHorseImageStyle(card.imageUrl, breed)}
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
-            }}
-          />
-        </div>
+        <HorsePicture
+          imageUrl={card.imageUrl}
+          breed={breed}
+          alt="The new foal"
+          size="birth"
+          className="foal-birth-card__portrait"
+        />
         <dl className="foal-birth-card__facts">
           <div>
             <dt>Sex</dt>

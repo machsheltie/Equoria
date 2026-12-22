@@ -11,7 +11,7 @@ import { Link } from 'react-router';
 import Currency from '@/components/ui/Currency';
 import { Button } from '@/components/ui/button';
 import { humanizeTraitKey } from '@/hooks/useHorseTraits';
-import { getHorseImage } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 import type { MarketplaceListing, MarketplaceSearchHorse } from '@/lib/api-client';
 
 /** The shape the purchase dialog takes. Only called for a horse that is for sale. */
@@ -45,13 +45,7 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
 
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-3 py-4">
-      <div className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 border border-[var(--glass-border)] bg-[var(--glass-surface-subtle-bg)]">
-        <img
-          src={getHorseImage(horse.imageUrl, horse.breed)}
-          alt=""
-          className="w-full h-full object-cover"
-        />
-      </div>
+      <HorsePicture imageUrl={horse.imageUrl} breed={horse.breed} alt="" size="card" />
       <div className="flex-1 min-w-[12rem]">
         <h3 className="font-[var(--font-entity)] text-xl text-[var(--text-primary)] truncate">
           <Link

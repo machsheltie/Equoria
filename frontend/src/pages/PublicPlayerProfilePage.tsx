@@ -18,7 +18,7 @@ import { PageLoading, ErrorState } from '@/components/ui/state';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usersApi, type ApiError, type PublicPlayerProfile } from '@/lib/api-client';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { getHorseImage } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 
 const PublicPlayerProfilePage: React.FC = () => {
   const navigate = useNavigate();
@@ -163,13 +163,12 @@ const PublicPlayerProfilePage: React.FC = () => {
                       key={horse.id}
                       className="flex items-center gap-4 py-3 first:pt-0 last:pb-0"
                     >
-                      <div className="w-12 h-12 rounded-full overflow-hidden flex-shrink-0 border border-[var(--glass-border)] bg-[var(--glass-surface-subtle-bg)]">
-                        <img
-                          src={getHorseImage(horse.imageUrl, horse.breed)}
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
+                      <HorsePicture
+                        imageUrl={horse.imageUrl}
+                        breed={horse.breed}
+                        alt=""
+                        size="profile"
+                      />
                       <div className="min-w-0 flex-1">
                         <Link
                           to={`/horses/${horse.id}`}

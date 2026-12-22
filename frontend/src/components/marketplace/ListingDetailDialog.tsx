@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/game/GameDialog';
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
 import type { MarketplaceListing } from '@/lib/api-client';
-import { getHorseImage } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 
 export interface ListingDetailDialogProps {
   listing: MarketplaceListing;
@@ -74,13 +74,12 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
 
         <GameDialogBody>
           <div className="flex gap-4 mb-5">
-            <div className="w-28 h-28 rounded-[var(--radius-md)] overflow-hidden bg-[var(--glass-surface-subtle-bg)] border border-[var(--glass-border)] flex-shrink-0">
-              <img
-                src={getHorseImage(listing.imageUrl, listing.breed)}
-                alt={listing.name}
-                className="w-full h-full object-cover"
-              />
-            </div>
+            <HorsePicture
+              imageUrl={listing.imageUrl}
+              breed={listing.breed}
+              alt={listing.name}
+              size="dialog"
+            />
             <div>
               <p className="text-sm text-[var(--text-secondary)] mb-1">
                 {listing.breed} · {listing.age ?? '?'} yr · {listing.sex}

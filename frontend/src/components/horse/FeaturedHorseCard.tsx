@@ -33,7 +33,7 @@ const FeaturedHorseCard = ({
             className="w-64 h-48 mx-auto rounded-lg overflow-hidden border"
             style={{ borderColor: 'var(--border-active)' }}
           >
-            <img src={horseImage} alt={horseName} className="w-full h-full object-cover" />
+            <img src={horseImage} alt={horseName} className="w-full h-full object-contain" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
           </div>
 

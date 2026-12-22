@@ -28,7 +28,7 @@ import { Surface } from '@/components/ui/Surface';
 import { Skeleton } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { ErrorCard } from '@/components/ui/ErrorCard';
-import { getHorseImage } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 import { getBreedName } from '@/lib/utils';
 import { CooldownTimer } from '@/components/common/CooldownTimer';
 import { CareChip } from '@/components/common/CareChip';
@@ -113,19 +113,9 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
     >
       {/* Top: portrait + info */}
       <div className="flex gap-4 p-4 pb-0">
-        {/* 80×80 portrait */}
-        <div className="w-20 h-20 rounded-[var(--radius-md)] flex items-center justify-center flex-shrink-0 relative bg-gradient-to-br from-[var(--bg-midnight)] to-[var(--bg-twilight)] overflow-hidden">
-          <img
-            src={getHorseImage(horse.imageUrl, breedName)}
-            alt={horse.name}
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
-            }}
-          />
-          {/* No horse-wide level badge: a level exists only per discipline (owner
-              ruling q227); the list never sent one (Equoria-49ouo). */}
-        </div>
+        {/* No horse-wide level badge: a level exists only per discipline (owner
+            ruling q227); the list never sent one (Equoria-49ouo). */}
+        <HorsePicture imageUrl={horse.imageUrl} breed={breedName} alt={horse.name} size="home" />
 
         <div className="flex-1 min-w-0">
           <p
