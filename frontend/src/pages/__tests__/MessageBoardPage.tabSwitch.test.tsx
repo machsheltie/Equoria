@@ -41,6 +41,16 @@ describe('MessageBoardPage — section tab switching (Equoria-o5hub.30)', () => 
     ).not.toBeInTheDocument();
   });
 
+  it('names the politics and religion ban on every board (Equoria-qpt5q, Q-DESK-909)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.getByText('No politics or religion on any board.')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('section-tab-sales'));
+
+    expect(screen.getByText('No politics or religion on any board.')).toBeInTheDocument();
+  });
+
   it('switching to the Sales section shows sales threads and hides general threads', async () => {
     const user = userEvent.setup();
     renderPage();

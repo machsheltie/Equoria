@@ -66,6 +66,10 @@ export const TermsOfServicePage: React.FC = () => (
         permitted.
       </p>
       <p>
+        Politics and religion are not allowed anywhere in Equoria. Stewards may remove posts about
+        either.
+      </p>
+      <p>
         By posting messages, forum content, or profile text on Equoria, you grant Equoria permission
         to display and moderate that content as needed to operate the game and keep the community
         safe.

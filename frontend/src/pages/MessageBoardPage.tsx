@@ -191,6 +191,7 @@ const MessageBoardPage: React.FC = () => {
           {/* Section Description */}
           <div className="flex items-center justify-between mt-5">
             <p className="text-sm text-role-muted">{sectionConfig[activeSection].description}</p>
+            <p className="text-sm text-role-muted">No politics or religion on any board.</p>
           </div>
 
           {/* Thread List — only the active section's panel mounts, so the shared

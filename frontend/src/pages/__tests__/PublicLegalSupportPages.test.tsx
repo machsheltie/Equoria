@@ -140,6 +140,15 @@ describe('Public Legal, Terms, Privacy & Support routes (Equoria-gg8nb)', () => 
     expect(termsPage.textContent ?? '').not.toMatch(/auction/i);
   });
 
+  it('names the politics and religion ban in the conduct rules (Equoria-qpt5q, Q-DESK-909)', async () => {
+    renderPublicRoutes('/terms');
+
+    const termsPage = await screen.findByTestId('terms-page');
+    expect(termsPage).toHaveTextContent(
+      'Politics and religion are not allowed anywhere in Equoria.'
+    );
+  });
+
   it('allows SPA navigation across Legal, Terms, Privacy, and Support while logged out', async () => {
     stubLoggedOut();
     const user = userEvent.setup();
