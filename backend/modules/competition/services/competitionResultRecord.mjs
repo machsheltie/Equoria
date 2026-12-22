@@ -12,7 +12,7 @@
  * table and the stat roll stay in competitionAwards.mjs.
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { isResultOfPlayer } from '../../users/index.mjs';
 import { paradeRibbon } from '../rules/competitionRewards.mjs';
 
@@ -319,33 +319,49 @@ export function toHorseShowRow(show, result) {
  * Entries and results are read with narrow selects and merged in memory (a
  * horse's lifetime of shows is small), then paged.
  *
+ * A show that still holds its staged ordering has placements left to pay
+ * (Equoria-54vp8). It is listed without its result, as running (or as results
+ * delayed while it is held for the owner), until the last one is paid. The reads
+ * share one snapshot, so a show that settles between them is not half seen.
+ *
  * @param {number} horseId
  * @param {{ skip: number, take: number }} page
  * @returns {Promise<{ rows: object[], total: number }>}
  */
 export async function getHorseShowResults(horseId, { skip, take }) {
-  const [entries, results] = await Promise.all([
-    prisma.showEntry.findMany({
-      where: { horseId },
-      select: { show: { select: horseShowSelect } },
-    }),
-    prisma.competitionResult.findMany({
-      where: { horseId },
-      select: {
-        showId: true,
-        showName: true,
-        placement: true,
-        discipline: true,
-        runDate: true,
-        prizeWon: true,
-        statGains: true,
-        horsePointsAwarded: true,
-        show: { select: horseShowSelect },
-      },
-    }),
-  ]);
+  const { entries, results, settlingIds } = await prisma.$transaction(
+    async tx => {
+      const entries = await tx.showEntry.findMany({
+        where: { horseId },
+        select: { show: { select: horseShowSelect } },
+      });
+      const results = await tx.competitionResult.findMany({
+        where: { horseId },
+        select: {
+          showId: true,
+          showName: true,
+          placement: true,
+          discipline: true,
+          runDate: true,
+          prizeWon: true,
+          statGains: true,
+          horsePointsAwarded: true,
+          show: { select: horseShowSelect },
+        },
+      });
+      const showIds = [...entries.map(e => e.show.id), ...results.map(r => r.showId)];
+      const settling = await tx.show.findMany({
+        where: { id: { in: [...new Set(showIds)] }, stagedOrdering: { not: Prisma.DbNull } },
+        select: { id: true },
+      });
+      return { entries, results, settlingIds: new Set(settling.map(s => s.id)) };
+    },
+    { isolationLevel: 'RepeatableRead' },
+  );
 
-  const resultByShow = new Map(results.map(r => [r.showId, r]));
+  const resultByShow = new Map(
+    results.filter(r => !settlingIds.has(r.showId)).map(r => [r.showId, r]),
+  );
   const showsById = new Map(entries.map(e => [e.show.id, e.show]));
   for (const r of results) {
     if (!showsById.has(r.showId)) {
@@ -356,7 +372,11 @@ export async function getHorseShowResults(horseId, { skip, take }) {
   const rows = [...showsById.values()]
     // A show the owner cancelled disappears from the list (Equoria-mm47a, P-25m).
     .filter(show => show.status !== 'cancelled' || resultByShow.has(show.id))
-    .map(show => toHorseShowRow(show, resultByShow.get(show.id) ?? null))
+    .map(show =>
+      settlingIds.has(show.id) && show.status === 'completed'
+        ? toHorseShowRow({ ...show, status: 'executing' }, null)
+        : toHorseShowRow(show, resultByShow.get(show.id) ?? null),
+    )
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.showId - a.showId);
   return { rows: rows.slice(skip, skip + take), total: rows.length };
 }

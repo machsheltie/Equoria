@@ -38,6 +38,7 @@ import { getHorseAgeYears } from '../../utils/horseAge.mjs';
 import { asFlagObject } from '../../utils/jsonbArrayGuard.mjs';
 import { withoutUnrevealedTraits } from '../../modules/breeding/index.mjs';
 import { getHorseShowResults } from '../../modules/competition/index.mjs';
+import { resultsOfSettledShows } from '../../modules/users/index.mjs';
 import {
   dormantTraitKeys,
   playerTraitDefinition,
@@ -110,12 +111,13 @@ function placementNumber(placement) {
 /**
  * Win/Place/Show (1st, 2nd, 3rd finishes, q224), Winnings (prize money of
  * every result) and Points (cumulative Horse Points): the line under the
- * horse's name (q225), the same counts the owner's competition history reads.
+ * horse's name (q225), the same counts the owner's competition history reads,
+ * less any show still paying its placements (Equoria-54vp8), as the show list below it.
  */
 async function showRecordOf(row) {
   const groups = await prisma.competitionResult.groupBy({
     by: ['placement'],
-    where: { horseId: row.id },
+    where: { horseId: row.id, ...resultsOfSettledShows },
     _count: { _all: true },
     _sum: { prizeWon: true },
   });

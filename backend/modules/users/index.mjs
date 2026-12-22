@@ -25,6 +25,7 @@ export {
 export {
   resultsOfPlayer,
   isResultOfPlayer,
+  resultsOfSettledShows,
   listedResultIdsOfPlayer,
   myResultsListLimit,
   myResultsOrder,

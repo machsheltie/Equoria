@@ -1,3 +1,14 @@
+import { Prisma } from '../../../../packages/database/prismaClient.mjs';
+
+/**
+ * Results of shows that have paid every placement (Equoria-54vp8). A show keeps its
+ * staged ordering until the last one is paid; until then the reads that show a named
+ * show's outcome to other players leave its results out.
+ */
+export const resultsOfSettledShows = Object.freeze({
+  show: { stagedOrdering: { equals: Prisma.DbNull } },
+});
+
 /**
  * Which competition results belong to a player (Equoria-jea5a): one rule for
  * every surface that lists, counts or marks "this player's results".

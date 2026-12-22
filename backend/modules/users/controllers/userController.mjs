@@ -40,6 +40,7 @@ import AppError from '../../../errors/AppError.mjs';
 // Extracted from getUserCompetitionStats so /progress and /competition-stats
 // compute identical numbers from one code path (no copy-paste drift).
 import { computeUserCompetitionStats, countUserBredFoals } from '../services/userStatsService.mjs';
+import { resultsOfSettledShows } from '../rules/playerResults.mjs';
 import { hiddenAuthorIdsFor } from '../../community/index.mjs';
 
 // Safe field selection for user search results — id and username (social handle) only.
@@ -214,9 +215,10 @@ export const getCommunityActivity = async (req, res, next) => {
     // player who entered the show, whoever owns the horse now (owner ruling q256
     // / Equoria-r9q06; Equoria-snjio: this named the horse's current owner, so a
     // buyer was shown beside the seller's wins). A row with no recorded entrant
-    // falls back to the horse's owner, as the leaderboards do.
+    // falls back to the horse's owner, as the leaderboards do. A win is news once
+    // its show has paid every placement (Equoria-54vp8).
     const wins = await prisma.competitionResult.findMany({
-      where: { placement: 1 },
+      where: { placement: 1, ...resultsOfSettledShows },
       omit: { scoreInputs: true }, // Equoria-4q02c: staff only, never a player surface
       orderBy: { runDate: 'desc' },
       take: 5,
