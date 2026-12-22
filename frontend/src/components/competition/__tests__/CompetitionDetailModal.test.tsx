@@ -255,6 +255,8 @@ describe('CompetitionDetailModal', () => {
       expect(screen.getByText(/Minimum level 3/i)).toBeInTheDocument();
     });
 
+    // Equoria-eb13w. Old contract: a show with no listed requirements said "No
+    // specific requirements", which was false: the level range is a requirement.
     it('should show N/A for missing optional fields', () => {
       const competitionWithMissingFields: Competition = {
         id: 2,
@@ -263,6 +265,8 @@ describe('CompetitionDetailModal', () => {
         date: '2026-05-01',
         prizePool: 5000,
         entryFee: 100,
+        levelMin: 1,
+        levelMax: 999,
       };
 
       render(
@@ -270,9 +274,7 @@ describe('CompetitionDetailModal', () => {
       );
 
       // Should handle missing requirements gracefully
-      expect(screen.getByTestId('entry-requirements')).toHaveTextContent(
-        /no specific requirements/i
-      );
+      expect(screen.getByTestId('entry-requirements')).toHaveTextContent('Every level');
     });
   });
 

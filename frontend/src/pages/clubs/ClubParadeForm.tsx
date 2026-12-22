@@ -5,7 +5,8 @@
  * Q-DESK-487 (only the game's seasonal events and clubs make Parades), Q-DESK-800 and
  * Q-DESK-802 (the club's own EQ pays a fixed prize), Q-DESK-801 (fee and prize can
  * never change and nobody at the club can call it off), Q-DESK-527 (any player may
- * enter). The officer sets only the name, discipline, level and entry fee.
+ * enter), and Q-DESK-1065 (a Parade is open to every horse, so no level is chosen).
+ * The officer sets only the name, discipline and entry fee.
  *
  * The prize is the club's regular show prize. The number is shown only so the officer
  * knows what the club pays; the server decides it and ignores anything sent. It sits on
@@ -27,7 +28,6 @@ import type { ClubMembership } from '@/lib/api-client';
 /** The EQ the club pays out as the Parade's prize (Q-DESK-800: a regular club show). */
 const clubParadePrize = 1_000;
 const maxEntryFee = 100_000;
-const horseLevels = Array.from({ length: 20 }, (_, i) => i + 1);
 
 const paradeRefused: ActionCopy = {
   403: 'Only the club’s president or an officer can open a Parade.',
@@ -41,7 +41,7 @@ const paradeRefusedByCode: ActionCodeCopy = {
   clubWeeklyShowLimitReached:
     'The club has already opened ten shows this week. Try again next week.',
   showNameTaken: 'A show with that name already exists. Choose another name.',
-  invalidClubShow: 'Check the name, discipline, level and entry fee, then try again.',
+  invalidClubShow: 'Check the name, discipline and entry fee, then try again.',
 };
 
 interface ClubParadeFormProps {
@@ -53,7 +53,6 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
   const createParade = useCreateClubParade();
   const [name, setName] = useState('');
   const [discipline, setDiscipline] = useState('');
-  const [level, setLevel] = useState('');
   const [entryFee, setEntryFee] = useState<number | string>(0);
 
   const fee = Number(entryFee);
@@ -67,7 +66,6 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
         clubId: membership.club.id,
         name: name.trim(),
         discipline,
-        level: level === '' ? undefined : Number(level),
         entryFee: fee,
       },
       { onSuccess: onClose }
@@ -86,7 +84,8 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
       <p className="text-xs text-role-muted">
         The club pays a prize of {clubParadePrize.toLocaleString()} EQ from its own EQ when the
         Parade opens, shared among the top three horses. Once it is open, neither the fee nor the
-        prize can change, and the club cannot call it off. Any player can enter.
+        prize can change, and the club cannot call it off. Any player can enter, with a horse at any
+        level.
       </p>
       <FormField label="Parade name">
         {(fieldProps) => (
@@ -100,34 +99,18 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
           />
         )}
       </FormField>
-      <div className="flex gap-2">
-        <FormField label="Discipline" className="flex-1">
-          {(fieldProps) => (
-            <Select
-              {...fieldProps}
-              value={discipline}
-              onChange={(e) => setDiscipline(e.target.value)}
-              placeholder="Choose a discipline"
-              options={DISCIPLINES.map((d) => ({ value: d.name, label: d.name }))}
-              data-testid="club-parade-discipline"
-            />
-          )}
-        </FormField>
-        <FormField label="Horse level" className="flex-1">
-          {(fieldProps) => (
-            <Select
-              {...fieldProps}
-              value={level}
-              onChange={(e) => setLevel(e.target.value)}
-              options={[
-                { value: '', label: 'Every level' },
-                ...horseLevels.map((n) => ({ value: String(n), label: `Level ${n}` })),
-              ]}
-              data-testid="club-parade-level"
-            />
-          )}
-        </FormField>
-      </div>
+      <FormField label="Discipline">
+        {(fieldProps) => (
+          <Select
+            {...fieldProps}
+            value={discipline}
+            onChange={(e) => setDiscipline(e.target.value)}
+            placeholder="Choose a discipline"
+            options={DISCIPLINES.map((d) => ({ value: d.name, label: d.name }))}
+            data-testid="club-parade-discipline"
+          />
+        )}
+      </FormField>
       <FormField
         label="Entry fee (EQ)"
         description="Between 0 and 100,000. Entry fees go into the club’s EQ."

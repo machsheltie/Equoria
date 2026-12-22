@@ -18,7 +18,7 @@
  */
 
 import React, { memo } from 'react';
-import { Calendar, Trophy, Users, AlertCircle, Ticket } from 'lucide-react';
+import { Calendar, Trophy, Users, AlertCircle, Ticket, Medal } from 'lucide-react';
 import {
   GameDialog,
   GameDialogContent,
@@ -47,6 +47,9 @@ export interface Competition {
   currentParticipants?: number;
   entryRequirements?: string[];
   location?: string;
+  /** The show's level range (Equoria-eb13w). */
+  levelMin?: number;
+  levelMax?: number;
 }
 
 /**
@@ -61,8 +64,15 @@ export interface CompetitionDetailModalProps {
   competition: Competition | null;
   /** Called with competitionId when user clicks Enter Competition */
   onEnter?: (_competitionId: number) => void;
-  /** User-owned horses eligible for entry selection */
-  entryHorses?: Array<{ id: number; name: string }>;
+  /**
+   * The player's horses, each with the server's verdict for this show
+   * (Equoria-eb13w). One that cannot enter stays listed, disabled, with why.
+   */
+  entryHorses?: Array<{ id: number; name: string; eligible?: boolean; reason?: string | null }>;
+  /** Whether those verdicts are still being read, failed to load, or are in. */
+  entryListState?: 'loading' | 'error' | 'ready';
+  /** Reads the verdicts again after a failure. */
+  onRetryEntryList?: () => void;
   /** Selected horse id for the entry form */
   selectedHorseId?: number | '';
   /** Called when the selected horse changes */
@@ -96,6 +106,9 @@ const MoneyAmount = ({ amount }: { amount: number }) => (
 // shared util (was a duplicated, unguarded component-local formatDate).
 import { formatDate } from '@/lib/formatDate';
 import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
+import { showLevelLabel } from '@/lib/utils/showLevelLabel';
+import { InlineError } from '@/components/ui/state';
+import '@/styles/showEntry.css';
 
 /**
  * Calculate prize distribution (50%/30%/20%)
@@ -122,6 +135,8 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
   competition,
   onEnter,
   entryHorses = [],
+  entryListState = 'ready',
+  onRetryEntryList,
   selectedHorseId = '',
   onSelectedHorseIdChange,
   selectedHorseNote,
@@ -158,6 +173,14 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
     competition?.entryRequirements && competition.entryRequirements.length > 0;
 
   const canEnter = onEnter != null && competition != null;
+  const levels = competition ? showLevelLabel(competition.levelMin, competition.levelMax) : null;
+  const selectedHorse = entryHorses.find((horse) => horse.id === selectedHorseId);
+  const refusedReason = selectedHorse?.eligible === false ? selectedHorse.reason : null;
+  const cannotEnter =
+    entryHorses.length === 0 ||
+    !selectedHorseId ||
+    entryListState !== 'ready' ||
+    selectedHorse?.eligible === false;
 
   // Action hierarchy (DECISIONS.md §5): one gold primary per surface —
   // "Enter Competition" is primary; Close is a secondary tier.
@@ -171,7 +194,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
           type="button"
           data-testid="enter-competition-button"
           onClick={() => onEnter!(competition!.id)}
-          disabled={isSubmitting || entryHorses.length === 0 || !selectedHorseId}
+          disabled={isSubmitting || cannotEnter}
           pending={isSubmitting}
         >
           Enter Competition
@@ -366,7 +389,13 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                 <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-2">
                   Entry Requirements
                 </h3>
-                {hasRequirements ? (
+                {levels && (
+                  <p className="show-level" data-testid="show-level">
+                    <Medal className="show-level__icon" aria-hidden="true" />
+                    {levels}
+                  </p>
+                )}
+                {hasRequirements && (
                   <ul className="space-y-2">
                     {competition.entryRequirements!.map((requirement, index) => (
                       <li
@@ -378,10 +407,6 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       </li>
                     ))}
                   </ul>
-                ) : (
-                  <p className="text-sm text-[var(--text-secondary)]">
-                    No specific requirements for this competition.
-                  </p>
                 )}
               </div>
 
@@ -411,14 +436,42 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                     >
                       <option value="">Choose a horse</option>
                       {entryHorses.map((horse) => (
-                        <option key={horse.id} value={horse.id}>
-                          {horse.name}
+                        <option key={horse.id} value={horse.id} disabled={horse.eligible === false}>
+                          {horse.eligible === false && horse.reason
+                            ? `${horse.name}: ${horse.reason}`
+                            : horse.name}
                         </option>
                       ))}
                     </Select>
                   ) : (
                     <p className="text-sm text-[var(--text-secondary)]">
                       Add a horse to your stable before entering competitions.
+                    </p>
+                  )}
+                  {entryHorses.length > 0 && entryListState === 'loading' && (
+                    <p
+                      className="show-entry__note"
+                      role="status"
+                      data-testid="competition-entry-checking"
+                    >
+                      Checking which horses can enter&hellip;
+                    </p>
+                  )}
+                  {entryHorses.length > 0 && entryListState === 'error' && (
+                    <div className="show-entry__note">
+                      <InlineError message="Couldn't check which of your horses can enter this show." />
+                      <Button type="button" variant="outline" size="sm" onClick={onRetryEntryList}>
+                        Try again
+                      </Button>
+                    </div>
+                  )}
+                  {refusedReason && (
+                    <p
+                      className="show-entry__note show-entry__note--refused"
+                      role="status"
+                      data-testid="competition-entry-reason"
+                    >
+                      {refusedReason}
                     </p>
                   )}
                   {selectedHorseNote && <div className="mt-2">{selectedHorseNote}</div>}

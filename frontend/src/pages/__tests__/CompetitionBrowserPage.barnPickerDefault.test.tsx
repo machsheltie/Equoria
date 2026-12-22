@@ -18,6 +18,10 @@ const closes = new Date(Date.now() + 3 * 24 * 3_600_000).toISOString();
 
 function renderPage() {
   server.use(
+    // Equoria-eb13w: the entry window asks which horses may enter; here all may.
+    http.get(`${base}/api/v1/competition/show/1/entry-options`, () =>
+      HttpResponse.json({ success: true, data: { show: { id: 1 }, horses: [] } })
+    ),
     http.get(`${base}/api/v1/competition`, () =>
       HttpResponse.json({
         success: true,

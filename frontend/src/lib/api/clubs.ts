@@ -54,8 +54,6 @@ export interface ClubParadeInput {
   clubId: number;
   name: string;
   discipline: string;
-  /** One horse level (1-20); leave out for every level. */
-  level?: number;
   entryFee: number;
 }
 

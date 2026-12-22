@@ -10,7 +10,7 @@
  */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { describe, it, expect } from 'vitest';
@@ -205,12 +205,18 @@ describe('CompetitionBrowserPage — failed entry (Equoria-mr1kq)', () => {
             },
           ],
         })
+      ),
+      // Equoria-eb13w: the window reads which horses may enter before Enter works.
+      http.get(`${base}/api/v1/competition/show/2/entry-options`, () =>
+        HttpResponse.json({ success: true, data: { show: { id: 2 }, horses: [] } })
       )
     );
     const user = userEvent.setup();
     renderWith(<CompetitionBrowserPage />);
     await user.click(await screen.findByTestId('competition-card'));
-    await user.click(await screen.findByRole('button', { name: /enter competition/i }));
+    const button = await screen.findByRole('button', { name: /enter competition/i });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
   };
 
   it('shows mapped copy for a server fault', async () => {

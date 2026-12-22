@@ -144,6 +144,14 @@ export const enterShowRefused: ActionCopy = {
   409: 'That entry conflicts with the show as it stands now. Reload and try again.',
 };
 
+/**
+ * The refusal codes of a show entry that say more than the status
+ * (Equoria-eb13w). Pass as the third argument beside `enterShowRefused`.
+ */
+export const enterShowRefusalCodes: ActionCodeCopy = {
+  showLevelRequired: "That horse isn't at this show's level.",
+};
+
 /** A refused equip or unequip of tack or feed (Equoria-mr1kq). */
 export const equipRefused: ActionCopy = {
   400: "That item can't be used that way.",

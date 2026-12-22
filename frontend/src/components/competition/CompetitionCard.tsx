@@ -11,7 +11,7 @@
  * Story 5-1: Competition Entry System - Task 3
  */
 
-import { Calendar, Trophy, Users, Ticket } from 'lucide-react';
+import { Calendar, Trophy, Users, Ticket, Medal } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
 import { Surface } from '@/components/ui/Surface';
 import { Skeleton } from '@/components/ui/state';
@@ -27,6 +27,9 @@ export interface Competition {
   prizePool: number;
   entryFee: number;
   currentParticipants?: number;
+  /** The show's level range (Equoria-eb13w). */
+  levelMin?: number;
+  levelMax?: number;
 }
 
 /**
@@ -42,6 +45,8 @@ export interface CompetitionCardProps {
 // Equoria-2dnd2: date formatting + the f19cz invalid-date guard consolidated
 // into the shared util (was a duplicated component-local formatDate).
 import { formatDate } from '@/lib/formatDate';
+import { showLevelLabel } from '@/lib/utils/showLevelLabel';
+import '@/styles/showEntry.css';
 
 /**
  * Loading skeleton component for CompetitionCard
@@ -81,6 +86,7 @@ const CompetitionCard = ({
   }
 
   const { id, name, discipline, date, prizePool, entryFee, currentParticipants } = competition;
+  const levels = showLevelLabel(competition.levelMin, competition.levelMax);
 
   // Owner ruling q339 (2026-11-03): shows have no entry cap, so the count stands alone.
   const hasParticipantInfo = currentParticipants !== undefined;
@@ -117,6 +123,13 @@ const CompetitionCard = ({
           <Calendar className="h-4 w-4 text-role-secondary mr-2" aria-hidden="true" />
           <span className="text-role-primary">{formatDate(date)}</span>
         </div>
+
+        {levels && (
+          <div className="show-level" data-testid="competition-level">
+            <Medal className="show-level__icon" aria-hidden="true" />
+            <span>{levels}</span>
+          </div>
+        )}
 
         {/* Prize Pool — rendered by the canonical Currency (DECISIONS §9) */}
         <div className="flex items-center" data-testid="competition-prize">

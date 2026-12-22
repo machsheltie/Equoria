@@ -5,12 +5,20 @@
  * and racing red accents set the tone.
  */
 
-import { actionMessageFor, enterShowRefused } from '@/lib/http/actionMessage';
+import {
+  actionMessageFor,
+  enterShowRefusalCodes,
+  enterShowRefused,
+} from '@/lib/http/actionMessage';
 import { type JSX, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
-import { competitionKeys, useCompetitionsPage } from '@/hooks/api/useCompetitions';
+import {
+  competitionKeys,
+  useCompetitionsPage,
+  useShowEntryOptions,
+} from '@/hooks/api/useCompetitions';
 import { useHorses } from '@/hooks/api/useHorses';
 import { useAuth } from '@/contexts/AuthContext';
 import { competitionsApi, ApiError } from '@/lib/api-client';
@@ -172,6 +180,28 @@ const CompetitionBrowserPage = (): JSX.Element => {
   const [entryError, setEntryError] = useState<string | undefined>();
   const [hostDialogOpen, setHostDialogOpen] = useState(false);
 
+  // Equoria-eb13w: the server's verdict per horse for the open show, read before
+  // any coins move. The default is the first horse that can enter; a horse the
+  // player picked (or a link named) is kept, and its reason is shown.
+  const entryList = useShowEntryOptions(selectedCompetition?.id ?? null);
+  const entryListState = entryList.data ? 'ready' : entryList.error ? 'error' : 'loading';
+  const judgedHorses = useMemo(() => {
+    const verdicts = new Map((entryList.data?.horses ?? []).map((h) => [h.horseId, h]));
+    return entryHorses.map((horse) => ({
+      id: horse.id,
+      name: horse.name,
+      eligible: verdicts.get(horse.id)?.eligible ?? true,
+      reason: verdicts.get(horse.id)?.reason ?? null,
+    }));
+  }, [entryHorses, entryList.data]);
+  const defaultHorse =
+    entryListState === 'loading'
+      ? undefined
+      : (judgedHorses.find((h) => h.eligible) ?? judgedHorses[0]);
+  const chosenHorseId: number | '' = judgedHorses.some((h) => h.id === selectedHorseId)
+    ? selectedHorseId
+    : (defaultHorse?.id ?? '');
+
   // Equoria-lfkw1: real scouting field for the open detail modal. Fetched
   // here (container) and passed into the presentational modal so the modal
   // stays QueryClient-free.
@@ -250,8 +280,12 @@ const CompetitionBrowserPage = (): JSX.Element => {
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
       ]);
     },
-    onError: (apiError) => {
-      setEntryError(actionMessageFor(apiError, enterShowRefused));
+    onError: (apiError, { competitionId }) => {
+      setEntryError(actionMessageFor(apiError, enterShowRefused, enterShowRefusalCodes));
+      // The horse may have changed since its verdict was read.
+      void queryClient.invalidateQueries({
+        queryKey: competitionKeys.entryOptions(competitionId),
+      });
     },
   });
 
@@ -279,38 +313,23 @@ const CompetitionBrowserPage = (): JSX.Element => {
         description: found.description,
         location: found.location,
         currentParticipants: found.currentEntries,
-      });
-      // Equoria-ocn9: preserve a pre-selected horse (from ?horse= deep link
-      // or a previous modal session) when it's still in the user's roster.
-      // Otherwise fall back to the first owned horse.
-      setSelectedHorseId((current) => {
-        if (current !== '' && entryHorses.some((h) => h.id === current)) return current;
-        return entryHorses[0]?.id ?? '';
+        levelMin: found.levelMin,
+        levelMax: found.levelMax,
       });
       setEntryError(undefined);
     },
-    [data, entryHorses]
+    [data]
   );
-
-  // Equoria-zo8qx: barns may finish loading (or fail) after the entry form opened with an
-  // empty picker. Settle the default once the list is known, keeping a still-valid choice.
-  const entryFormOpen = selectedCompetition !== null;
-  useEffect(() => {
-    if (!entryFormOpen || entryHorses.length === 0) return;
-    setSelectedHorseId((current) =>
-      current !== '' && entryHorses.some((h) => h.id === current) ? current : entryHorses[0].id
-    );
-  }, [entryFormOpen, entryHorses]);
 
   const handleEnterCompetition = useCallback(
     (competitionId: number) => {
-      if (!selectedHorseId) {
+      if (!chosenHorseId) {
         setEntryError('Choose a horse before entering this competition.');
         return;
       }
-      enterCompetition.mutate({ competitionId, horseId: selectedHorseId });
+      enterCompetition.mutate({ competitionId, horseId: chosenHorseId });
     },
-    [enterCompetition, selectedHorseId]
+    [enterCompetition, chosenHorseId]
   );
 
   const handleTabChange = useCallback((next: string) => selectTab(next as BrowserTab), [selectTab]);
@@ -493,11 +512,11 @@ const CompetitionBrowserPage = (): JSX.Element => {
         onClose={() => setSelectedCompetition(null)}
         competition={selectedCompetition}
         onEnter={handleEnterCompetition}
-        entryHorses={entryHorses.map((horse) => ({ id: horse.id, name: horse.name }))}
-        selectedHorseId={selectedHorseId}
-        selectedHorseNote={
-          selectedHorseId ? <ActiveDisciplineTypes horseId={selectedHorseId} /> : null
-        }
+        entryHorses={judgedHorses}
+        entryListState={entryListState}
+        onRetryEntryList={() => void entryList.refetch()}
+        selectedHorseId={chosenHorseId}
+        selectedHorseNote={chosenHorseId ? <ActiveDisciplineTypes horseId={chosenHorseId} /> : null}
         onSelectedHorseIdChange={setSelectedHorseId}
         isSubmitting={enterCompetition.isPending}
         error={entryError}

@@ -1,0 +1,28 @@
+/*
+ * A show's levels and the reason a chosen horse cannot enter it (Equoria-eb13w),
+ * on the show card and the entry window. Celestial Night tokens only.
+ */
+.show-level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.show-level__icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--gold-light);
+}
+
+.show-entry__note {
+  margin: var(--space-2) 0 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.show-entry__note--refused {
+  color: var(--status-warning);
+}

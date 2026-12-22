@@ -4,7 +4,9 @@
  * Boundary-level: the REAL My Club tab, hooks and api-client; only the network is
  * stubbed (MSW). A club's president or an officer sees "Hold a Parade" and can open
  * one; an ordinary member cannot. The request goes to POST /api/v1/shows/club as a
- * Parade with only a name, discipline, level and entry fee (no prize, no host).
+ * Parade with only a name, discipline and entry fee (no prize, no host).
+ * Q-DESK-1065 (Equoria-eb13w): a Parade is open to every horse. Old contract: the
+ * form offered a horse level and sent it.
  * A refusal is shown in authored words, never the server's text.
  */
 
@@ -59,7 +61,6 @@ async function openMyClubTab() {
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByTestId('club-parade-name'), 'Spring Pageant');
   await user.selectOptions(screen.getByTestId('club-parade-discipline'), 'Dressage');
-  await user.selectOptions(screen.getByTestId('club-parade-level'), '3');
   const fee = screen.getByTestId('club-parade-fee');
   await user.clear(fee);
   await user.type(fee, '25');
@@ -103,6 +104,8 @@ describe('a club officer opens a club Parade', () => {
       // The officer is told what the club pays and that it can never be changed.
       expect(screen.getByText(/1,000 EQ from its own EQ/)).toBeInTheDocument();
       expect(screen.getByText(/neither the fee nor the prize can change/)).toBeInTheDocument();
+      // Open to every horse: there is no level to choose.
+      expect(screen.queryByLabelText(/level/i)).not.toBeInTheDocument();
       await fillForm(user);
       // What the club pays sits on the button; there is no receipt (owner ruling 2026-10-26).
       expect(screen.getByTestId('club-parade-submit')).toHaveTextContent(
@@ -120,7 +123,6 @@ describe('a club officer opens a club Parade', () => {
         clubId: 10,
         name: 'Spring Pageant',
         discipline: 'Dressage',
-        level: 3,
         entryFee: 25,
         showType: 'parade',
       });
