@@ -23,9 +23,9 @@
  *   seasonalCompetitionOpen   seasonal event competitions opening
  *   seasonalCompetitionClose  seasonal event competitions closing
  *   seasonalCraft             the month's special craft
- * The three seasonal game types will be fed by a future Head Admin scheduler
- * (not built); the nightly job posts any entries it is given through
- * postGameNewsEntries (services/dailyNewsEntries.mjs).
+ * The two seasonal competition types are posted by the hourly event Parade job
+ * (services/jobs/seasonalThemeParadesJob.mjs); seasonalCraft has no source yet.
+ * Every game entry goes through postGameNewsEntries (services/dailyNewsEntries.mjs).
  */
 
 import { can } from '../staff/index.mjs';

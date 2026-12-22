@@ -7,9 +7,11 @@
  *              results;
  *   newItem  — store items whose `addedOn` game date has come (an item added
  *              after launch carries `addedOn: 'YYYY-MM-DD'` in its catalog).
- * The seasonal game types (seasonalCompetitionOpen / seasonalCompetitionClose
- * / seasonalCraft) have no source yet: the future Head Admin scheduler hands
- * its entries to postGameNewsEntries, one call per type.
+ * The seasonal competition types (seasonalCompetitionOpen /
+ * seasonalCompetitionClose) come from the hourly event Parade job
+ * (services/jobs/seasonalThemeParadesJob.mjs, Equoria-4m2ca.1), which hands
+ * postGameNewsEntries the entries the competition module collects, one call per
+ * type. seasonalCraft has no source yet.
  *
  * Regular shows never post News (owner ruling 2026-10-23: they open and close
  * by the hundreds every day); nothing here reads shows.

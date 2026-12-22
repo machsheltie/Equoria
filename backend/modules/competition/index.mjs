@@ -63,3 +63,5 @@ export { openThemeParades } from './shows/themeParadeService.mjs';
 // Equoria-f9wan (Q-DESK-976): the two Conformation Shows the game opens each week, for the
 // weekly job; no player route reaches it.
 export { openWeeklyConformationShows } from './shows/weeklyConformationShowService.mjs';
+// Equoria-4m2ca.1: the News entries due for those Parades, for the same hourly job.
+export { collectSeasonalShowNews } from './services/seasonalShowNews.mjs';
