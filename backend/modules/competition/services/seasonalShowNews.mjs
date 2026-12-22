@@ -13,10 +13,11 @@
  *   last call  from the day before the closing day, while it takes entries
  *   closed     once entries have closed
  *
- * Which of the last two days the last call falls on is the same for every set; only its
- * words differ. A set closing in the small hours is, to a player, closing "tonight" at the
- * end of the day before; any later close is "tomorrow". Entries that were missed (the
- * server was down) are still posted while true, the opening and the closing one for two
+ * A set closing around midnight closes "tonight": its last call goes out on its last day of
+ * entry, which for a close in the small hours is the day before. (A set opened at 00:04
+ * closes at 00:04, or at 11:04 pm or 1:04 am in a week the clocks change.) A set closing
+ * during the day has its last call the day before, "tomorrow". An entry that was missed
+ * (the server was down) is still posted while true, the opening and the closing one for two
  * game days, as Club News looks back.
  *
  * This only reads. The hourly job hands the entries to the News module, which posts each
@@ -35,8 +36,9 @@ import {
 const lookbackGameDays = 2;
 // A set stays open 7 days, and one day more covers the hour a clock change can add.
 const openGameDays = 8;
-// The opening job runs at 00:04, so a set usually closes just after midnight.
+// A close before 4 am belongs to the night before; one from 11 pm on, to its own night.
 const smallHoursEnd = 4;
+const lateNightStart = 23;
 const paradesLink = '/competitions?tab=parades';
 
 // Game dates are read on the Eastern clock (gameDateKey), then named on UTC so the
@@ -62,9 +64,12 @@ function entriesForSet({ themeName, openedAt, shows }, now) {
   const lookbackStart = startOfGameDayIndex(today - lookbackGameDays);
   const closesAt = shows[0].closeDate;
   const key = closesAt.toISOString();
-  const overnight = gameDateParts(closesAt).hour < smallHoursEnd;
+  const { hour } = gameDateParts(closesAt);
+  const afterMidnight = hour < smallHoursEnd;
+  const atNight = afterMidnight || hour >= lateNightStart;
   // Where the last day of entry ends, as a player counts days.
-  const lastEntryEnd = overnight ? startOfGameDay(closesAt) : closesAt;
+  const lastEntryEnd = afterMidnight ? startOfGameDay(closesAt) : closesAt;
+  const lastEntryDay = gameDayIndex(lastEntryEnd.getTime() - 1);
   const open = [];
   const close = [];
 
@@ -81,11 +86,11 @@ function entriesForSet({ themeName, openedAt, shows }, now) {
         endsAt: lastEntryEnd,
       });
     }
-    const dayBeforeClose = gameDayIndex(closesAt) - 1;
-    if (today >= dayBeforeClose) {
+    const callDay = atNight ? lastEntryDay : lastEntryDay - 1;
+    if (today >= callDay) {
       let when = 'today';
-      if (today === dayBeforeClose) {
-        when = overnight ? 'tonight' : 'tomorrow';
+      if (today === callDay) {
+        when = atNight ? 'tonight' : 'tomorrow';
       }
       close.push({
         sourceKey: `seasonalCompetitionClose:parades:lastCall:${key}`,

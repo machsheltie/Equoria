@@ -39,7 +39,8 @@ const titles = async () => (await seasonalNews()).map(item => item.title);
 
 async function clearFixtures() {
   await prisma.newsItem.deleteMany({ where: { title: { contains: prefix } } });
-  await prisma.show.deleteMany({ where: { name: { startsWith: prefix } } });
+  // Contains, not starts with: one theme here is named "The ...", and so are its Parades.
+  await prisma.show.deleteMany({ where: { name: { contains: prefix } } });
   await prisma.seasonalTheme.deleteMany({ where: { name: { contains: prefix } } });
 }
 
