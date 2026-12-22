@@ -35,6 +35,7 @@ import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
 import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
 import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs';
 import { runClubTreasuryWeeklyPay } from '../services/jobs/clubTreasuryWeeklyPayJob.mjs';
+import { runWeeklyConformationShows } from '../services/jobs/weeklyConformationShowsJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -133,6 +134,9 @@ const expectedJobs = [
     lockKey: 'cronJobService:clubTreasuryWeeklyPay',
     staleAfterMs: 30 * 60 * 60 * 1000,
   },
+  // Equoria-f9wan (Q-DESK-976): the week's two Conformation Shows, hourly at :12 (a free
+  // minute; only what the week is missing is opened), appended last.
+  { jobName: 'weeklyConformationShows', schedule: '12 * * * *', staleAfterMs: 2 * 60 * 60 * 1000 },
 ];
 
 afterEach(() => {
@@ -203,6 +207,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       riderTrainerRetirement: runRiderTrainerRetirement,
       owedWeeklyRewards: runOwedWeeklyRewards,
       clubTreasuryWeeklyPay: runClubTreasuryWeeklyPay,
+      weeklyConformationShows: runWeeklyConformationShows,
     };
 
     for (const job of cronJobRegistry) {

@@ -60,3 +60,6 @@ export { cancelShowByOwner, ShowCancelRefusal } from './shows/showCancelService.
 // Equoria-3s28k (Q-DESK-487): the game's own Parades of a month's seasonal event, for the
 // seasonal scheduler to call; no player route reaches it.
 export { createEventParade, EventParadeRefusal } from './shows/eventParadeService.mjs';
+// Equoria-f9wan (Q-DESK-976): the two Conformation Shows the game opens each week, for the
+// weekly job; no player route reaches it.
+export { openWeeklyConformationShows } from './shows/weeklyConformationShowService.mjs';

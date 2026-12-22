@@ -27,6 +27,7 @@ const jobNames: Record<string, string> = {
   riderTrainerRetirement: 'Rider and trainer retirements',
   dailyStaffFamiliarity: 'Riders and trainers getting to know their horses',
   owedWeeklyRewards: 'Granting weekly rewards owed after an outage',
+  weeklyConformationShows: 'Opening the weekly Conformation Shows',
 };
 
 export function jobName(code: string): string {

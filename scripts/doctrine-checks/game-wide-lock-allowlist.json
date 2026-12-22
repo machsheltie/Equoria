@@ -983,7 +983,8 @@
         "backend/services/jobs/hallOfFameRoundsJob.mjs",
         "backend/services/jobs/dailyStaffFamiliarityJob.mjs",
         "backend/services/jobs/owedWeeklyRewardsJob.mjs",
-        "backend/services/jobs/clubTreasuryWeeklyPayJob.mjs"
+        "backend/services/jobs/clubTreasuryWeeklyPayJob.mjs",
+        "backend/services/jobs/weeklyConformationShowsJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },
@@ -1021,6 +1022,16 @@
       "name": "grantInventoryItemTx",
       "files": ["backend/modules/economy/inventory/services/inventoryGrant.mjs"],
       "reason": "Adds one piece to one player's inventory inside the caller's transaction, under that player's User lock; it never visits another player's rows (the owed-rewards pass that calls it is the catalogued grantOwedWeeklyRewards)."
+    },
+    {
+      "name": "runWeeklyConformationShows",
+      "files": ["backend/services/jobs/weeklyConformationShowsJob.mjs"],
+      "reason": "Equoria-f9wan: the weekly job's run; it only calls openWeeklyConformationShows, listed below."
+    },
+    {
+      "name": "openWeeklyConformationShows",
+      "files": ["backend/modules/competition/shows/weeklyConformationShowService.mjs"],
+      "reason": "Equoria-f9wan: inserts at most the two game-held Conformation Shows of the week that holds its clock, found by their exact names; it updates and deletes no row, a player's or its own."
     }
   ],
   "routesReachingAllRowJob": [
@@ -1061,6 +1072,7 @@
       "backend/modules/competition/rules/insecureRiderPenalty.mjs",
       "backend/modules/competition/rules/paradeShowRules.mjs",
       "backend/modules/competition/rules/resilientCancellation.mjs",
+      "backend/modules/competition/rules/showHostingLimits.mjs",
       "backend/modules/competition/rules/skittishStartlePenalty.mjs",
       "backend/modules/competition/rules/stagedRanking.mjs",
       "backend/modules/competition/rules/tackScoring.mjs",
