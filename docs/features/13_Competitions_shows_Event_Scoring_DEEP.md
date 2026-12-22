@@ -42,32 +42,32 @@ Show timing and player-hosted shows
 •	Entry fees go to the host in the early economy design.
 •	Show creation needs discipline, level/range, entry fee, prize and run date/processing state.
 Discipline stat model
-Each standard discipline uses three stats with a 50% / 30% / 20% weighting. This table is one of the strongest recovered rule sets and should be treated as the canonical starting map unless intentionally rebalanced.
+Each standard discipline uses three stats with a 50% / 30% / 20% weighting. The table below is the owner-approved ten-stat map (ruling CHAT-1208-TEN-STAT, 2026-12-08), as held in backend/modules/competition/rules/disciplineRules.mjs. The ten horse stats are Precision, Strength, Speed, Agility, Intelligence, Stamina, Balance, Flexibility, Obedience and Focus. It replaces the earlier recovered twelve-stat table.
 Discipline	50% primary	30% secondary	20% tertiary
-Western Pleasure	Focus	Obedience	Intelligence
-Reining	Agility	Precision	Focus
-Cutting	Intelligence	Agility	Boldness
-Barrel Racing	Speed	Agility	Obedience
-Roping	Precision	Focus	Speed
-Team Penning	Intelligence	Agility	Stamina
-Rodeo	Boldness	Agility	Stamina
-Hunter	Balance	Precision	Intelligence
-Saddleseat	Flexibility	Balance	Obedience
-Endurance	Stamina	Intelligence	Speed
-Eventing	Stamina	Boldness	Agility
-Dressage	Precision	Focus	Obedience
-Show Jumping	Balance	Agility	Boldness
-Vaulting	Flexibility	Balance	Obedience
-Polo	Speed	Boldness	Agility
-Cross Country	Stamina	Boldness	Intelligence
-Combined Driving	Obedience	Stamina	Focus
-Fine Harness	Flexibility	Precision	Balance
+Western Pleasure	Focus	Obedience	Precision
+Reining	Agility	Flexibility	Precision
+Cutting	Intelligence	Focus	Agility
+Barrel Racing	Speed	Agility	Flexibility
+Roping	Precision	Focus	Strength
+Team Penning	Intelligence	Agility	Speed
+Rodeo	Strength	Agility	Stamina
+Hunter	Balance	Precision	Focus
+Saddleseat	Flexibility	Balance	Strength
+Endurance	Stamina	Intelligence	Focus
+Eventing	Focus	Stamina	Intelligence
+Dressage	Precision	Flexibility	Obedience
+Show Jumping	Strength	Balance	Intelligence
+Vaulting	Balance	Obedience	Flexibility
+Polo	Agility	Intelligence	Speed
+Cross Country	Stamina	Strength	Intelligence
+Combined Driving	Obedience	Strength	Stamina
+Fine Harness	Flexibility	Precision	Obedience
 Gaited	Flexibility	Balance	Obedience
-Gymkhana	Speed	Flexibility	Focus
-Steeplechase	Stamina	Boldness	Balance
-Racing	Speed	Stamina	Focus
-Harness Racing	Speed	Precision	Stamina
-Pleasure Driving	Obedience	Balance	Focus
+Gymkhana	Agility	Speed	Focus
+Steeplechase	Stamina	Speed	Balance
+Racing	Speed	Stamina	Strength
+Harness Racing	Speed	Stamina	Precision
+Pleasure Driving	Obedience	Focus	Balance
 
 Competition score components
 Component	Recovered rule
@@ -170,7 +170,7 @@ Competition catalog and eligibility
 •	[DERIVED-CONTRACT] Event records must specify discipline, class/age/other eligibility, entry fee/prize, schedule/run time, capacity if any, scoring configuration and whether system/player-created/special/prestige/team.
 Processing and scoring contract
 •	[SOURCE-EXPLICIT] Competition processing has Entry -> server Processing/Simulation -> Results. Inputs include weighted horse stats, discipline training, rider compatibility, temperament suitability, bounded randomness and potentially conformation/gaits.
-•	[RECOVERED-CANON] The first bible preserves the 24-discipline 50/30/20 primary-stat map and later competition rules. That map remains the baseline unless a discipline receives an explicit revision.
+•	[RECOVERED-CANON] The first bible preserves the 24-discipline 50/30/20 primary-stat map and later competition rules. That map remains the baseline unless a discipline receives an explicit revision. The ten-stat ruling of 2026-12-08 revised it; the current map is in the Discipline stat model section above.
 •	[DERIVED-CONTRACT] Scores should be reproducible/auditable from stored entry snapshots plus a recorded random seed/modifier range if randomness is used. A later stat change must not rewrite a completed result.
 •	[DERIVED-CONTRACT] Duplicate entry prevention from the early competition module remains a valid integrity requirement.
 Schedules, auto-run, and results

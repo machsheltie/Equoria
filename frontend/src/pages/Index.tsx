@@ -146,7 +146,7 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
         </div>
       </div>
 
-      {/* Stats — compact numeric grid, 4 per row */}
+      {/* Stats — compact numeric grid, 5 per row */}
       <div className="grid grid-cols-5 gap-x-2 gap-y-1 px-4 pt-3">
         {stats.map((s) => (
           <div key={s.label} className="flex items-center justify-between">
