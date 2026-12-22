@@ -1127,12 +1127,17 @@
         "backend/services/jobs/seasonalThemeParadesJob.mjs",
         "backend/services/cronJobs.mjs"
       ],
-      "reason": "Equoria-ni6lx: the monthly event Parades job's run; it only calls openThemeParades, listed below."
+      "reason": "Equoria-ni6lx: the monthly event Parades job's run; it calls openThemeParades and collectSeasonalShowNews, listed below, and hands what is collected to postGameNewsEntries, listed above."
     },
     {
       "name": "openThemeParades",
       "files": ["backend/modules/competition/shows/themeParadeService.mjs"],
       "reason": "Equoria-ni6lx: locks the one theme of the month that holds its clock, inserts that theme's event Parades (game-held shows) and marks that theme opened; it changes no player's row and no other show."
+    },
+    {
+      "name": "collectSeasonalShowNews",
+      "files": ["backend/modules/competition/services/seasonalShowNews.mjs"],
+      "reason": "Equoria-4m2ca.1: reads the recent themes and their event Parades to word the News due; no writes."
     },
     {
       "name": "createEventParade",
