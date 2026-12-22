@@ -18,7 +18,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { http, HttpResponse, delay } from 'msw';
 import { server } from '@/test/msw/server';
-import { apiClient } from '@/lib/http/apiClient';
+import { apiClient, refreshAccessToken } from '@/lib/http/apiClient';
 import type { ApiError } from '@/lib/http/types';
 import authSessionState from '@/lib/authSessionState';
 import { createAppQueryClient } from '@/lib/queryClient';
@@ -88,7 +88,12 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // The transport shares one renewal per tab, so a renewal still in flight here
+  // (a signed-out page asks for the profile once more) would be joined by the
+  // next test and give it this test's answer. Let it end first.
+  await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+  await refreshAccessToken();
   unsubscribe();
   client.clear();
 });
