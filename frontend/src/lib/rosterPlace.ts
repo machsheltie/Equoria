@@ -36,7 +36,11 @@ function read(): Saved | null {
   try {
     const saved: unknown = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null');
     if (typeof saved !== 'object' || saved === null) return null;
-    const { last, places } = saved as Record<string, unknown>;
+    const { last, places, search, page, scroll } = saved as Record<string, unknown>;
+    // A tab left open across the change to many places still holds one place.
+    if (typeof search === 'string') {
+      return { last: search, places: { [search]: { page, scroll } as SavedPlace } };
+    }
     if (typeof last !== 'string' || typeof places !== 'object' || places === null) return null;
     return { last, places: places as Saved['places'] };
   } catch {
@@ -55,8 +59,12 @@ function write(saved: Saved): void {
 
 export const rosterPlaceGeneration = () => generation;
 
-export function readRosterPlace(search: string): RosterPlace | null {
-  const found: unknown = read()?.places[search];
+/** The place saved for an address; with none given, for the last one. */
+export function readRosterPlace(address?: string): RosterPlace | null {
+  const saved = read();
+  const search = address ?? saved?.last;
+  if (search === undefined) return null;
+  const found: unknown = saved?.places[search];
   if (typeof found !== 'object' || found === null) return null;
   const { page, scroll, typed } = found as Record<string, unknown>;
   return {
