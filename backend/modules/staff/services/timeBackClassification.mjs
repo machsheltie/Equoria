@@ -243,6 +243,9 @@ export const neverMovedFields = Object.freeze([
   // calendar week, not a clock of play, so an outage moves no week, progress row or claim
   // time; it owes the week's reward instead and moves only the claim deadline above.
   'SeasonalTheme.publishedAt',
+  // Equoria-ni6lx (Q-DESK-968): the mark that the game already opened the month's Parades. Each
+  // Parade's own closing time is the clock; moving this mark would move nothing a player waits for.
+  'SeasonalTheme.paradesOpenedAt',
   'SeasonalTheme.createdAt',
   'SeasonalTheme.updatedAt',
   'WeeklyTaskSet.createdAt',
