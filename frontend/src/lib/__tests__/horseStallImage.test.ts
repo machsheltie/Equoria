@@ -15,6 +15,7 @@ import { readWebpAlpha, type AlphaPicture } from './webpAlpha';
 const publicFolder = join(process.cwd(), 'public');
 const breeds = '/images/breeds';
 const saddlebreds = `${breeds}/american_saddlebred`;
+const saddlebredCutOuts = `${breeds}/coatCutOuts/american_saddlebred`;
 
 const pictures = (folder: string, endings: RegExp) =>
   readdirSync(join(publicFolder, folder)).filter((file) => endings.test(file));
@@ -33,14 +34,14 @@ describe('cut-outs on disk', () => {
   it('covers all 94 Saddlebred portraits and all 9 breed pictures', () => {
     expect(coatPortraits).toHaveLength(94);
     expect(breedPictures).toHaveLength(9);
-    expect(pictures(`${saddlebreds}_cutout`, /./).sort()).toEqual([...coatPortraits].sort());
+    expect(pictures(saddlebredCutOuts, /./).sort()).toEqual([...coatPortraits].sort());
     expect(pictures(`${breeds}/cutout`, /./).sort()).toEqual(
       breedPictures.map((file) => `${withoutEnding(file)}.webp`).sort()
     );
   });
 
   it.each([
-    ...coatPortraits.map((file) => [`${saddlebreds}/${file}`, `${saddlebreds}_cutout/${file}`]),
+    ...coatPortraits.map((file) => [`${saddlebreds}/${file}`, `${saddlebredCutOuts}/${file}`]),
     ...breedPictures.map((file) => [
       `${breeds}/${file}`,
       `${breeds}/cutout/${withoutEnding(file)}.webp`,
@@ -225,7 +226,7 @@ describe('every cut-out holds the whole horse and nothing else', () => {
 
   it('has an approved shape for each cut-out and no others', () => {
     const files = [
-      ...pictures(`${saddlebreds}_cutout`, /./).map((file) => `american_saddlebred_cutout/${file}`),
+      ...pictures(saddlebredCutOuts, /./).map((file) => `coatCutOuts/american_saddlebred/${file}`),
       ...pictures(`${breeds}/cutout`, /./).map((file) => `cutout/${file}`),
     ];
     expect(Object.keys(shapes).sort()).toEqual(files.sort());
@@ -264,9 +265,7 @@ describe('every horse is whole and solid', () => {
   }
 
   it.each(coatPortraits)('Saddlebred portrait %s', (file) => {
-    const picture = readWebpAlpha(
-      readFileSync(join(publicFolder, `${saddlebreds}_cutout/${file}`))
-    );
+    const picture = readWebpAlpha(readFileSync(join(publicFolder, `${saddlebredCutOuts}/${file}`)));
     expectSolid(picture);
     expect.soft(countHolesInFront(picture)).toBeLessThan(holeLimit);
     const [notchBetweenEars, largestBite = 0] = findEarBites(picture).map((bite) => bite.length);
@@ -385,7 +384,7 @@ describe('every horse is whole and solid', () => {
 });
 
 describe('getHorseStallImage: every stored form', () => {
-  const blackCutOut = { kind: 'cutOut', src: `${saddlebreds}_cutout/nonfadingblack1.webp` };
+  const blackCutOut = { kind: 'cutOut', src: `${saddlebredCutOuts}/nonfadingblack1.webp` };
 
   it.each([
     `${saddlebreds}/nonfadingblack1.webp`,

@@ -4,7 +4,7 @@
  *
  * The stall needs a horse with no background, so every painted portrait has a
  * transparent copy: a breed picture in the `cutout` folder beside it, a coat
- * portrait in `<its folder>_cutout`, because a portrait folder holds only the
+ * portrait in `coatCutOuts/<its folder>`, because a portrait folder holds only the
  * paintings themselves (coatImages.test.mjs). The stored imageUrl never
  * changes: the copy is found from the portrait's file name. Each copy is trimmed
  * to six clear pixels round the horse, so in every one the lowest hoof stands six
@@ -129,7 +129,9 @@ function findCutOut(portraitUrl: string): string | null {
     return breedCutOuts.has(cutOut) ? cutOut : null;
   }
   const coatFolder = `${breedFolder}${folder}/`;
-  return hasCoatCutOut(coatFolder, file) ? `${breedFolder}${folder}_cutout/${file}.webp` : null;
+  return hasCoatCutOut(coatFolder, file)
+    ? `${breedFolder}coatCutOuts/${folder}/${file}.webp`
+    : null;
 }
 
 /** What stands in the stall when there is no cut-out, or when one fails to load. */
