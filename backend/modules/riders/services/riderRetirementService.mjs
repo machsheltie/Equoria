@@ -16,7 +16,11 @@
  *   2. NOTIFY every rider who will reach the retirement age at the next tick
  *      (age + 1 >= retirementAge) and has no notice yet. The notice row is
  *      claimed with a guarded `updateMany` on `noticeSentAt: null`, so a repeat
- *      or concurrent pass never sends a second notice.
+ *      or concurrent pass never sends a second notice. The RIDER row is locked
+ *      before that claim, and the holder is read from the locked row: a hire from
+ *      the pool locks the same row first (riderFreeAgentController.mjs), so either
+ *      the hire is done and the new holder is told here, or the notice is done and
+ *      the hire is refused (Equoria-cs5sh.2).
  *
  * Doing (1) before (2) is what makes the notice come a full week ahead for an
  * ordinary rider: notified at age R-1, aged to R at the next tick, retired in
@@ -50,9 +54,6 @@ async function loadScheduledRiders() {
     where: { retired: false, riderRetirementSchedule: { isNot: null } },
     select: {
       id: true,
-      firstName: true,
-      lastName: true,
-      userId: true,
       startAge: true,
       careerWeeks: true,
       riderRetirementSchedule: { select: { retirementAge: true, noticeSentAt: true } },
@@ -127,8 +128,16 @@ export async function noticeRidersRetiringNextWeek() {
   );
 
   const noticedIds = [];
-  for (const rider of due) {
+  for (const { id: riderId } of due) {
     const committed = await prisma.$transaction(async tx => {
+      // Rider row first, then its schedule. The locked row, not the list read above,
+      // says who holds the rider now: a player may have hired it since.
+      const [rider] = await tx.$queryRaw`
+        SELECT "id", "firstName", "lastName", "userId", "retired" FROM "riders"
+        WHERE "id" = ${riderId} FOR UPDATE`;
+      if (!rider || rider.retired) {
+        return null;
+      }
       // Guarded claim: only one pass ever sends this rider's notice.
       const claimed = await tx.riderRetirementSchedule.updateMany({
         where: { riderId: rider.id, noticeSentAt: null },
@@ -171,7 +180,7 @@ export async function noticeRidersRetiringNextWeek() {
     });
 
     if (committed) {
-      noticedIds.push(rider.id);
+      noticedIds.push(riderId);
       for (const { recipientId, payload } of committed) {
         finalizeNotificationAfterCommit(recipientId, riderRetiringNotificationType, payload);
       }

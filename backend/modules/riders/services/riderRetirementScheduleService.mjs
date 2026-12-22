@@ -21,7 +21,8 @@
  *   responses; a scalar column would leak into all of them. A relation is absent
  *   from those responses by construction (Prisma emits it only when asked), and
  *   the only code that asks is riderRetirementService.mjs and the backfill
- *   script. Every draw or read of the age is therefore one grep away:
+ *   script (`riderNotGivenNoticeWhere` below filters on it and selects
+ *   nothing). Every draw or read of the age is therefore one grep away:
  *   `riderRetirementSchedule`. A jest sentinel
  *   (__tests__/riderRetirementHidden.integration.test.mjs) enforces that.
  *
@@ -35,6 +36,15 @@ export const riderStartAgeMin = 18;
 export const riderStartAgeMax = 25;
 export const riderRetirementAgeMin = 40;
 export const riderRetirementAgeMax = 65;
+
+/**
+ * Rider `where` fragment: riders NOT yet given their one-week retirement notice
+ * (Equoria-cs5sh.2). A rider with no schedule row has had no notice and matches. It
+ * lives here so no other file has to name the hidden relation.
+ */
+export const riderNotGivenNoticeWhere = Object.freeze({
+  NOT: { riderRetirementSchedule: { is: { noticeSentAt: { not: null } } } },
+});
 
 /**
  * Draw a start age uniformly from [18, 25] inclusive.

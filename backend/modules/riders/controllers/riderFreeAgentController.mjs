@@ -6,8 +6,10 @@
  *
  * The pool predicate and the list projection live in riderFreeAgentPool.mjs. A hire is
  * the marketplace hire's money path (debit + burn, ledger row, this pay week paid) on an
- * existing rider row, claimed with a guarded update on the pool predicate so two
- * players cannot both get the same rider.
+ * existing rider row, claimed under that row's lock with a guarded update on the pool
+ * predicate, so two players cannot both get the same rider. The weekly retirement notice
+ * locks the same row first (riderRetirementService.mjs). Every refusal of a rider nobody
+ * else hired is the one plain "not available" answer, never a reason (Equoria-cs5sh.2).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -28,10 +30,14 @@ import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { listFreeAgentRiders, riderFreeAgentWhere } from '../services/riderFreeAgentPool.mjs';
 
+const notAvailableMessage = 'That rider is not available for hire';
+
+/** The rider left the pool after the offer was read; the message is player-facing. */
 class FreeAgentRiderUnavailableError extends Error {
-  constructor(message) {
+  constructor(status, message) {
     super(message);
     this.name = 'FreeAgentRiderUnavailableError';
+    this.status = status;
   }
 }
 
@@ -67,9 +73,7 @@ export async function hireFreeAgentRider(req, res) {
       select: { id: true, firstName: true, lastName: true, starLevel: true },
     });
     if (!offer) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'That rider is not available for hire', data: null });
+      return res.status(404).json({ success: false, message: notAvailableMessage, data: null });
     }
     // One week at the rider's CURRENT level's price, as any hire (q226, q177).
     const hiringCost = hiredStaffFee(offer);
@@ -88,7 +92,7 @@ export async function hireFreeAgentRider(req, res) {
     try {
       result = await withRetryableTxMapping(
         prisma.$transaction(async tx => {
-          // User row first (lock order), then the rider row.
+          // User row first (project lock order: User before staff rows), then the rider row.
           const moneyAfter = await debitMoneyOrThrow(tx, {
             userId,
             amount: hiringCost,
@@ -97,14 +101,22 @@ export async function hireFreeAgentRider(req, res) {
             description: `Rider hire fee — ${riderName}`,
             metadata: { riderId, freeAgent: true },
           });
+          // Lock the rider, THEN claim it in a second statement: the pool predicate also
+          // reads another table, and a claim that itself waited for the lock would still
+          // see that table as it was before the wait.
+          const [locked] = await tx.$queryRaw`
+            SELECT "userId" FROM "riders" WHERE "id" = ${riderId} FOR UPDATE`;
           const claimed = await tx.rider.updateMany({
             where: { id: riderId, ...riderFreeAgentWhere },
             data: { userId, freeAgentSince: null, feeUnpaidSince: null },
           });
           if (claimed.count !== 1) {
-            throw new FreeAgentRiderUnavailableError(
-              'That rider was hired by someone else a moment ago.',
-            );
+            throw locked?.userId
+              ? new FreeAgentRiderUnavailableError(
+                  409,
+                  'That rider was hired by someone else a moment ago.',
+                )
+              : new FreeAgentRiderUnavailableError(404, notAvailableMessage);
           }
           const rosterCount = await tx.rider.count({ where: { userId, retired: false } });
           if (rosterCount > rosterCap) {
@@ -142,7 +154,9 @@ export async function hireFreeAgentRider(req, res) {
       );
     } catch (txErr) {
       if (txErr instanceof FreeAgentRiderUnavailableError) {
-        return res.status(409).json({ success: false, message: txErr.message, data: null });
+        return res
+          .status(txErr.status)
+          .json({ success: false, message: txErr.message, data: null });
       }
       if (txErr instanceof RosterCapExceededError) {
         return res.status(400).json({

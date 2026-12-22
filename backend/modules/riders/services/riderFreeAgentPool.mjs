@@ -10,7 +10,9 @@
  * The pool is exactly `riderFreeAgentWhere`. Requiring `freeAgentSince` keeps leftover
  * rows with a NULL owner (fixtures, legacy data) out of the pool: only riders a player
  * let go are in it, as the ruling describes. Retirement by age still applies to pool
- * riders (riderRetirementService reads every non-retired rider).
+ * riders (riderRetirementService reads every non-retired rider), so a rider already given
+ * its one-week notice is not for hire: nobody pays for a rider about to leave without
+ * having been warned (owner q58, Equoria-cs5sh.2).
  */
 
 import {
@@ -19,12 +21,14 @@ import {
 } from '../../../services/staffGrowthService.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { publicStaffRow } from '../../../utils/staffPublicView.mjs';
+import { riderNotGivenNoticeWhere } from './riderRetirementScheduleService.mjs';
 
 /** The one predicate of the riders-for-hire pool. */
 export const riderFreeAgentWhere = Object.freeze({
   userId: null,
   retired: false,
   freeAgentSince: { not: null },
+  ...riderNotGivenNoticeWhere,
 });
 
 /**

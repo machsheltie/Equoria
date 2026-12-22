@@ -7,6 +7,9 @@
  * returned by an API or derivable; riders retire when they reach it; the
  * players who use a rider are notified ONE WEEK before.
  *
+ * Equoria-cs5sh.2: a rider already given that notice is not for hire, and a
+ * hire racing the notice pass never leaves a player with an unannounced one.
+ *
  * Real DB, real routes (supertest), scoped fail-loud fixtures. No mocks.
  *
  * Game-wide suite lock exclusive (Equoria-g750f.7): runs
@@ -37,7 +40,9 @@ import {
   riderAgeYears,
 } from '../services/riderRetirementScheduleService.mjs';
 import { generateRiderMarketplace } from '../services/riderMarketplace.mjs';
+import { listFreeAgentRiders } from '../services/riderFreeAgentPool.mjs';
 import { processRiderRetirement, backfillRiderRetirementSchedules } from '../index.mjs';
+import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import logger from '../../../utils/logger.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -370,5 +375,173 @@ describe('the backfill for riders that predate the ruling (Equoria-or2ua)', () =
     const again = await prisma.rider.findUnique({ where: { id: old.id }, include: { riderRetirementSchedule: true } });
     expect(again.startAge).toBe(rolled.startAge);
     expect(again.riderRetirementSchedule.retirementAge).toBe(rolled.riderRetirementSchedule.retirementAge);
+  }, 60000);
+});
+
+describe('a rider given retirement notice is not for hire (Equoria-cs5sh.2, owner q58)', () => {
+  const barrierClient = createBarrierClient();
+  afterAll(() => barrierClient.$disconnect(), 30000);
+
+  const hiddenWords = /retire|notice|schedule|careerWeeks|startAge/i;
+  const unknownRiderId = 2147483000;
+
+  async function send(method, path, token, body) {
+    const agent = request(app);
+    const req = agent[method](path).set('Origin', 'http://localhost:3000').set('Authorization', `Bearer ${token}`);
+    if (method === 'get') {
+      return req;
+    }
+    const csrf = await fetchCsrf(app);
+    return req.set('Cookie', csrf.cookieHeader).set('X-CSRF-Token', csrf.csrfToken).send(body);
+  }
+  const hire = (token, riderId) => send('post', '/api/v1/riders/free-agents/hire', token, { riderId });
+  const moneyOf = async userId => Number((await prisma.user.findUnique({ where: { id: userId } })).money);
+
+  /** A rider waiting in the pool; by default one tick from retiring, not yet noticed. */
+  async function makePoolRider(overrides = {}) {
+    const rider = await makeRider({ userId: null, startAge: 20, careerWeeks: 30, retirementAge: 51, ...overrides });
+    return prisma.rider.update({ where: { id: rider.id }, data: { freeAgentSince: new Date() } });
+  }
+
+  /** The answer for a rider that does not exist: the one body every refusal must match. */
+  async function expectSameAsUnknownRider(res, token) {
+    const unknown = await hire(token, unknownRiderId);
+    expect(unknown.status).toBe(404);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual(unknown.body);
+    expect(JSON.stringify(res.body)).not.toMatch(hiddenWords);
+  }
+
+  it('is absent from the list, and hiring it answers exactly as an unknown rider and charges nothing', async () => {
+    const { user, token } = await makeUser();
+    const noticed = await makePoolRider({ noticeSentAt: new Date() });
+    const notNoticed = await makePoolRider();
+    const noSchedule = await makePoolRider({ withSchedule: false });
+
+    const list = await send('get', '/api/v1/riders/free-agents?limit=100', token);
+    expect(list.status).toBe(200);
+    const ids = list.body.data.riders.map(r => r.id);
+    expect(ids).not.toContain(noticed.id);
+    expect(ids).toContain(notNoticed.id);
+    expect(ids).toContain(noSchedule.id);
+    // This file's riders only: another suite's rider may have any words in its bio.
+    const ownRows = list.body.data.riders.filter(r => riderIds.includes(r.id));
+    expect(JSON.stringify(ownRows)).not.toMatch(hiddenWords);
+
+    await expectSameAsUnknownRider(await hire(token, noticed.id), token);
+    expect(await moneyOf(user.id)).toBe(Number(user.money));
+    expect((await prisma.rider.findUnique({ where: { id: noticed.id } })).userId).toBeNull();
+
+    // A rider with no schedule row yet has had no notice: still for hire.
+    const hired = await hire(token, noSchedule.id);
+    expect(hired.status).toBe(201);
+    expect(JSON.stringify(hired.body)).not.toMatch(hiddenWords);
+  }, 60000);
+
+  it('leaves the total the moment the notice is given', async () => {
+    const rider = await makePoolRider();
+    // One snapshot, so riders other suites add meanwhile cannot move the count.
+    await prisma.$transaction(
+      async tx => {
+        const before = await listFreeAgentRiders(tx, { limit: 100 });
+        await tx.riderRetirementSchedule.update({ where: { riderId: rider.id }, data: { noticeSentAt: new Date() } });
+        const after = await listFreeAgentRiders(tx, { limit: 100 });
+        expect(before.riders.map(r => r.id)).toContain(rider.id);
+        expect(after.riders.map(r => r.id)).not.toContain(rider.id);
+        expect(after.total).toBe(before.total - 1);
+      },
+      { isolationLevel: 'RepeatableRead', timeout: 20000 },
+    );
+  }, 60000);
+
+  it('a rider let go after its notice never reaches the pool list and cannot be hired', async () => {
+    const owner = await makeUser();
+    const other = await makeUser();
+    const rider = await makeRider({
+      userId: owner.user.id,
+      startAge: 20,
+      careerWeeks: 30,
+      retirementAge: 51,
+      noticeSentAt: new Date(),
+    });
+    expect((await send('delete', `/api/v1/riders/${rider.id}/dismiss`, owner.token)).status).toBe(200);
+    expect((await prisma.rider.findUnique({ where: { id: rider.id } })).freeAgentSince).not.toBeNull();
+
+    const list = await send('get', '/api/v1/riders/free-agents?limit=100', other.token);
+    expect(list.body.data.riders.map(r => r.id)).not.toContain(rider.id);
+    await expectSameAsUnknownRider(await hire(other.token, rider.id), other.token);
+  }, 60000);
+
+  /**
+   * Hold the rider row, start `first` until it queues there, then `second` until it
+   * queues behind it, and let go: Postgres serves them in that order. A starter that
+   * finishes without queueing (no row lock) is accepted, so the outcome decides the test.
+   */
+  async function raceOnRiderRow(riderId, first, second) {
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "riders" WHERE "id" = ${riderId} FOR UPDATE`,
+    );
+    const started = [];
+    let finished = 0;
+    try {
+      for (const start of [first, second]) {
+        const running = Promise.resolve(start()).finally(() => {
+          finished += 1;
+        });
+        started.push(running);
+        await Promise.race([barrier.waitForQueued(started.length - finished), running]);
+      }
+    } finally {
+      await barrier.release();
+    }
+    return Promise.all(started);
+  }
+
+  it('hire first, notice pass second: hired, and the new holder gets the week of warning', async () => {
+    const { user, token } = await makeUser();
+    const rider = await makePoolRider();
+
+    const [hired, pass] = await raceOnRiderRow(rider.id, () => hire(token, rider.id), processRiderRetirement);
+
+    expect(hired.status).toBe(201);
+    expect(JSON.stringify(hired.body)).not.toMatch(hiddenWords);
+    expect((await prisma.rider.findUnique({ where: { id: rider.id } })).userId).toBe(user.id);
+    expect(pass.noticedIds).toContain(rider.id);
+    expect(pass.retiredIds).not.toContain(rider.id);
+    const notices = await notificationsFor(user.id, rider.id);
+    expect(notices).toHaveLength(1);
+    expect(notices[0].payload.riderName).toBe(`${rider.firstName} ${rider.lastName}`);
+  }, 60000);
+
+  it('notice pass first, hire second: not hired, answered as an unknown rider, nothing charged', async () => {
+    const { user, token } = await makeUser();
+    const rider = await makePoolRider();
+
+    const [pass, refused] = await raceOnRiderRow(rider.id, processRiderRetirement, () => hire(token, rider.id));
+
+    expect(pass.noticedIds).toContain(rider.id);
+    await expectSameAsUnknownRider(refused, token);
+    expect((await prisma.rider.findUnique({ where: { id: rider.id } })).userId).toBeNull();
+    expect(await moneyOf(user.id)).toBe(Number(user.money));
+    expect(await prisma.riderSalaryPayment.count({ where: { riderId: rider.id } })).toBe(0);
+  }, 60000);
+
+  it('two players hiring the same rider at once: one gets it, the other is told someone else did', async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    const rider = await makePoolRider({ careerWeeks: 1 });
+
+    const [won, lost] = await raceOnRiderRow(
+      rider.id,
+      () => hire(a.token, rider.id),
+      () => hire(b.token, rider.id),
+    );
+
+    expect(won.status).toBe(201);
+    expect(lost.status).toBe(409);
+    expect(lost.body.message).toBe('That rider was hired by someone else a moment ago.');
+    expect((await prisma.rider.findUnique({ where: { id: rider.id } })).userId).toBe(a.user.id);
+    expect(await moneyOf(b.user.id)).toBe(Number(b.user.money));
   }, 60000);
 });
