@@ -12,6 +12,7 @@ import PrizeTransactionRow, { type PrizeTransaction } from '../PrizeTransactionR
 import CompetitionCard from '../CompetitionCard';
 import CompetitionDetailModal from '../CompetitionDetailModal';
 import CompetitionResultsModal from '../CompetitionResultsModal';
+import PrizeSummaryCard from '../PrizeSummaryCard';
 import LeaderboardHorseDetailModal from '@/components/leaderboard/LeaderboardHorseDetailModal';
 
 const zeroEq = /(^|[^\d,])0 EQ/;
@@ -55,6 +56,29 @@ describe('a prize of nothing is never printed as 0 EQ (Equoria-aw2wp)', () => {
     expect(
       within(screen.getByTestId('prize-money')).getByRole('img', { name: 'no prize' })
     ).toBeInTheDocument();
+  });
+
+  it('a placing with Horse Points and no prize keeps its card, with no amount', () => {
+    render(
+      <PrizeSummaryCard
+        competitionId={4}
+        competitionName="Free Show"
+        date="2026-12-01"
+        isExpanded
+        prizes={[
+          {
+            horseId: 9,
+            horseName: 'Lantern Moth',
+            placement: 1,
+            prizeMoney: 0,
+            horsePointsAwarded: 10,
+          },
+        ]}
+      />
+    );
+    expect(pageText()).not.toMatch(zeroEq);
+    expect(screen.getByTestId('prize-summary-card')).toHaveTextContent('10');
+    expect(screen.getAllByRole('img', { name: 'no prize' })).toHaveLength(2);
   });
 
   it('the open-show card says there is no prize', () => {

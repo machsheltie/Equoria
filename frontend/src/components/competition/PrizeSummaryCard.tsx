@@ -14,7 +14,8 @@
 
 import React, { memo, useCallback, useMemo, useState } from 'react';
 import { Trophy, Medal, Star, ChevronDown, ChevronUp, Calendar, Wallet } from 'lucide-react';
-import PrizeAmount from './PrizeAmount';
+import Currency from '@/components/ui/Currency';
+import PrizeAmount, { NoPrize } from './PrizeAmount';
 import { sumHorsePoints } from '@/lib/api/competitionResults';
 
 /**
@@ -244,7 +245,11 @@ const PrizeSummaryCard: React.FC<PrizeSummaryCardProps> = ({
               className="text-lg font-bold text-[rgb(220,235,255)]"
               data-testid="total-prize-money"
             >
-              <PrizeAmount amount={totalPrizeMoney} />
+              {totalPrizeMoney === 0 && placedCount > 0 ? (
+                <NoPrize />
+              ) : (
+                <Currency amount={totalPrizeMoney} />
+              )}
             </p>
           </div>
 
