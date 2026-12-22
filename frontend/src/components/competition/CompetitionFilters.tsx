@@ -68,7 +68,8 @@ const dateRangeOptions: readonly { value: DateRangeFilter; label: string }[] = [
 ] as const;
 
 // Entry fees are in EQ, the game's currency (Equoria-oey96.12). The visible
-// label stays short for the narrow control; `title` and the aria-label say EQ.
+// label stays short for the narrow control; the heading names EQ, and `title` and
+// the aria-label say it too.
 const entryFeeOptions: readonly {
   value: EntryFeeFilter;
   label: string;
@@ -213,7 +214,7 @@ const CompetitionFilters = ({
         <div>
           <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
             <Ticket className="inline h-4 w-4 mr-1" aria-hidden="true" />
-            Entry Fee
+            Entry Fee (EQ)
           </label>
           <div className="flex flex-wrap gap-1" role="group" aria-label="Entry fee filters">
             {entryFeeOptions.map((option) => (
@@ -234,7 +235,7 @@ const CompetitionFilters = ({
         <div>
           <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
             <Trophy className="inline h-4 w-4 mr-1" aria-hidden="true" />
-            Prize
+            Prize (EQ)
           </label>
           <div className="flex flex-wrap gap-1" role="group" aria-label="Prize filters">
             {prizeOptions.map((option) => (

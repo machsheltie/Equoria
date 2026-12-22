@@ -8,7 +8,7 @@
  * horse (21+) is not listed. The action is the weekly "Shoe horse": once a week,
  * the horse gains +1 in one random stat.
  *
- * Old contract: a horse-card grid with one "Shoe horse — 50 coins" button.
+ * Old contract: a horse-card grid with one "Shoe horse" button priced at 50 EQ.
  *
  * PageHero retained (genuine location artwork).
  *

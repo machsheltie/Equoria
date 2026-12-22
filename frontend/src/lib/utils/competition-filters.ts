@@ -10,7 +10,7 @@
  * (`closeDate`, falling back to the entry deadline, run date, then `date`). A
  * show that has already closed matches no date window.
  *
- * Entry fees are in coins and the three paid buckets do not overlap:
+ * Entry fees are in EQ and the three paid buckets do not overlap:
  * free = 0, under100 = 1 to 99, range = 100 to 500, over500 = more than 500.
  *
  * Prize (Equoria-esz55, bible vol 13 [LOCKED] filter list): the prize is always
@@ -43,7 +43,7 @@ export interface CompetitionFilterState {
 export interface FilterableCompetition {
   discipline: string;
   entryFee: number;
-  /** The show's prize in coins (the list DTO's prizePool). */
+  /** The show's prize in EQ (the list DTO's prizePool). */
   prizePool?: number | null;
   closeDate?: string | null;
   entryDeadline?: string | null;

@@ -57,10 +57,10 @@ describe('StudStanding', () => {
       'true'
     );
     expect(group).toBeInTheDocument();
-    expect(screen.queryByLabelText('Stud fee')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Stud fee (EQ)')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'Public Stud' }));
-    const fee = screen.getByLabelText('Stud fee');
+    const fee = screen.getByLabelText('Stud fee (EQ)');
     await user.clear(fee);
     await user.type(fee, '750');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -89,7 +89,7 @@ describe('StudStanding', () => {
       'aria-checked',
       'true'
     );
-    expect(screen.getByLabelText('Stud fee')).toHaveValue(400);
+    expect(screen.getByLabelText('Stud fee (EQ)')).toHaveValue(400);
     await user.click(screen.getByRole('radio', { name: 'Not at stud' }));
 
     expect(
@@ -123,7 +123,7 @@ describe('StudStanding', () => {
     expect(screen.getByRole('radio', { name: 'Public Stud' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Private Stud' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Not at stud' })).not.toBeDisabled();
-    expect(screen.queryByLabelText('Stud fee')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Stud fee (EQ)')).not.toBeInTheDocument();
     expect(
       screen.getByText('Thunder Orchard is retired and cannot stand at stud.')
     ).toBeInTheDocument();
@@ -148,7 +148,7 @@ describe('StudStanding', () => {
     renderStanding({ ageYears: 20 });
 
     await user.click(screen.getByRole('radio', { name: 'Public Stud' }));
-    const fee = screen.getByLabelText('Stud fee');
+    const fee = screen.getByLabelText('Stud fee (EQ)');
     await user.clear(fee);
     await user.type(fee, '500');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -175,7 +175,7 @@ describe('StudStanding', () => {
     renderStanding();
 
     await user.click(screen.getByRole('radio', { name: 'Private Stud' }));
-    const fee = screen.getByLabelText('Stud fee');
+    const fee = screen.getByLabelText('Stud fee (EQ)');
     await user.clear(fee);
     await user.type(fee, '300');
     await user.click(screen.getByRole('button', { name: 'Save' }));

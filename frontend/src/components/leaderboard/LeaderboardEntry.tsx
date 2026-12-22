@@ -106,7 +106,7 @@ const RankChangeIndicator = ({ rankChange }: { rankChange?: number }) => {
 
 /**
  * Formats the primary stat value based on the leaderboard category.
- * Earnings render as coins via the canonical Currency component
+ * Earnings render as EQ via the canonical Currency component
  * (DECISIONS.md §9 — game currency is never USD-formatted).
  */
 const formatPrimaryStat = (value: number, category: LeaderboardCategory): React.ReactNode => {

@@ -107,7 +107,7 @@ export function useRefreshMarketplace() {
     mutationFn: (force) => groomsApi.refreshMarketplace(force),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: groomKeys.marketplace() });
-      // A paid refresh spends coins: refresh the live balance (nav + Bank) — Equoria-7rh8m
+      // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     // NO hook onError on purpose: GroomList shows a refused refresh beside the

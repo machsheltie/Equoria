@@ -4,7 +4,7 @@
  * Works like the Feed Shop: just a place to buy things. Horses play no part in
  * a shop. Buying puts the tack in the player's inventory; equipping happens
  * from the inventory or the horse page. Every saddle, harness and bridle costs
- * 500 coins (the catalogue is the single source).
+ * 500 EQ (the catalogue is the single source).
  *
  *   useTackInventory()    — GET /api/v1/tack-shop/inventory
  *   usePurchaseTackItem() — POST /api/v1/tack-shop/purchase ({ itemId })

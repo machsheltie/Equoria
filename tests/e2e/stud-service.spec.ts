@@ -126,7 +126,7 @@ async function standAtStud(
 ): Promise<void> {
   await openStudSale(page, stallion);
   await page.getByRole('radio', { name: mode }).click();
-  await page.getByLabel('Stud fee').fill(String(fee));
+  await page.getByLabel('Stud fee (EQ)').fill(String(fee));
   await page.locator('form.stud-feeset').getByRole('button', { name: 'Save' }).click();
   await expect(
     page.getByText(`${stallion.name} stands at ${mode} for ${fee.toLocaleString('en-US')} EQ.`)

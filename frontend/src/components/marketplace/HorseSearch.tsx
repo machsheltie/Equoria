@@ -51,10 +51,10 @@ const studModeOptions = [
 const numberFilters = [
   { key: 'minAge', label: 'Min Age' },
   { key: 'maxAge', label: 'Max Age' },
-  { key: 'minPrice', label: 'Min Sale Price' },
-  { key: 'maxPrice', label: 'Max Sale Price' },
-  { key: 'minStudFee', label: 'Min Stud Fee' },
-  { key: 'maxStudFee', label: 'Max Stud Fee' },
+  { key: 'minPrice', label: 'Min Sale Price (EQ)' },
+  { key: 'maxPrice', label: 'Max Sale Price (EQ)' },
+  { key: 'minStudFee', label: 'Min Stud Fee (EQ)' },
+  { key: 'maxStudFee', label: 'Max Stud Fee (EQ)' },
 ] as const;
 
 export function emptyTitle(f: Pick<MarketplaceSearchFilters, 'forSale' | 'atStud'>): string {

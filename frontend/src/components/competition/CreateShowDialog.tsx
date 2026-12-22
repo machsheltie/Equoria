@@ -190,7 +190,7 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
               </FormField>
 
               <FormField
-                label="Entry fee"
+                label="Entry fee (EQ)"
                 required
                 description="EQ each entrant pays. You receive all of it when the show is judged. The prize is ten times the entry fee, paid by you now."
                 error={errors.entryFee}

@@ -2,7 +2,7 @@
  * Moonlit Stable Hardware Navigation Shell (Equoria-rouwz / codex2.png, BF-02).
  *
  * Implements the bespoke Moonlit Indigo Slate & Brushed Gilt navigation shell:
- *   - Top HUD bar (Coins, Messages, centered EQUORIA wordmark on ≥640px, Bell, Help, Settings, Logout)
+ *   - Top HUD bar (EQ balance, Messages, centered EQUORIA wordmark on ≥640px, Bell, Help, Settings, Logout)
  *   - Persistent 5-realm bottom ribbon (HOME / WORLD / COMMUNITY / MARKETPLACE / COMPETE)
  *   - Directly attached realm submenu (including the painted WORLD location gallery)
  *   - Phone full-menu drawer (NavPanel) + 44px WCAG touch targets (.nav-touch-target)
@@ -128,7 +128,7 @@
   border-radius: var(--radius-sm);
 }
 
-/* Framed gilt pill (Coins & Messages controls) */
+/* Framed gilt pill (EQ balance & Messages controls) */
 .equoria-hud-pill {
   display: inline-flex;
   align-items: center;

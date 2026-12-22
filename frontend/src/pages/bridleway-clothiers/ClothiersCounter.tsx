@@ -6,7 +6,7 @@
  *
  * Three reads, joined in the browser (avatar design draft X-04, D-08, §11 item 17):
  *   - the storefront (GET /bridleway-clothiers/storefront): which pieces and colors are
- *     on sale, and the one price (Q-DESK-467: 500 coins);
+ *     on sale, and the one price (Q-DESK-467: 500 EQ);
  *   - the avatar catalog (GET /avatar/catalog): each piece's and color's authored name,
  *     offered only once released; while the dressing room is closed nothing is shown;
  *   - her own wardrobe (GET /avatar): which colors she already owns.

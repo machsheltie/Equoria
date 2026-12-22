@@ -69,7 +69,9 @@ describe('CompetitionFilters', () => {
       // Check for filter sections
       expect(screen.getByText('Discipline')).toBeInTheDocument();
       expect(screen.getByText('Date Range')).toBeInTheDocument();
-      expect(screen.getByText('Entry Fee')).toBeInTheDocument();
+      // Q-DESK-919 B: the unit is in the heading, since the buttons stay short.
+      expect(screen.getByText('Entry Fee (EQ)')).toBeInTheDocument();
+      expect(screen.getByText('Prize (EQ)')).toBeInTheDocument();
 
       // Check for clear button
       expect(screen.getByTestId('filter-clear')).toBeInTheDocument();

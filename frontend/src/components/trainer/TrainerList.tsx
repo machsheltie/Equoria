@@ -12,7 +12,7 @@
  * Mirrors RiderList.tsx for the Trainer System.
  *
  * Design-system migration (Equoria-o5hub, world-services family): Surface
- * for panels/cards, form Select for filters, Currency for all coin amounts,
+ * for panels/cards, form Select for filters, Currency for all money amounts,
  * canonical SectionLoading / ErrorState / EmptyState, semantic role tokens (no raw
  * palette / text-white/NN).
  *

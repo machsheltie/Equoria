@@ -8,7 +8,7 @@
  *   - Workshop header with tier indicator
  *   - Material stockpile at a glance
  *   - Recipe list grouped by tier, with locked/unlocked/affordable state
- *   - Craft button per recipe: one click, the coin cost on the button
+ *   - Craft button per recipe: one click, the EQ cost on the button
  *
  * Design-system migration (Equoria-o5hub, world-services family): management
  * page → PageHeader (no location artwork), PageContainer wide, Surface for
@@ -102,7 +102,7 @@ function RecipeCard({
   isCrafting: boolean;
   /** Authored copy for this recipe's refused craft (owner ruling 2026-10-28, q161). */
   errorMessage?: string;
-  /** The player's coins; undefined while unknown (the server still decides). */
+  /** The player's EQ; undefined while unknown (the server still decides). */
   coins?: number;
 }) {
   const coinsShort = coins !== undefined && coins < recipe.cost;

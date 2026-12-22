@@ -166,7 +166,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**The Vet Clinic.** Choose a horse and press **Vet Horse**. A health check always brings the horse's vet care back to Excellent. It costs **100 EQ for each level** its vet care has slipped below Excellent: Very Good 100, Good 200, Fair 300 and Bad 400. A horse whose vet care is already Excellent doesn't need one.",
+        text: "**The Vet Clinic.** Choose a horse and press **Vet Horse**. A health check always brings the horse's vet care back to Excellent. It costs **100 EQ for each level** its vet care has slipped below Excellent: Very Good 100 EQ, Good 200 EQ, Fair 300 EQ and Bad 400 EQ. A horse whose vet care is already Excellent doesn't need one.",
       },
       {
         kind: 'paragraph',

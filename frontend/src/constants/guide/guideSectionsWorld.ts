@@ -387,9 +387,9 @@ export const guideSectionsWorld: readonly GuideSection[] = [
         caption: 'What you pay for, and when',
         columns: ['What', 'When you pay'],
         rows: [
-          ['Grooms', 'their star level price (100 to 500), per groom, each week'],
-          ['Riders', 'their star level price (100 to 500), per rider, each week'],
-          ['Training', "the trainer's star level price (100 to 500), once per session"],
+          ['Grooms', 'their star level price (100 to 500 EQ), per groom, each week'],
+          ['Riders', 'their star level price (100 to 500 EQ), per rider, each week'],
+          ['Training', "the trainer's star level price (100 to 500 EQ), once per session"],
           ['Feed', 'when you buy the bag'],
           ['Tack', '500 EQ a piece, when you buy it'],
           ['Vet health check', '100 EQ for each level below Excellent, each visit'],

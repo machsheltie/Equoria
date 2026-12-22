@@ -3,7 +3,7 @@
  *
  * A club's president or an officer opens a Parade for the club. Owner rulings:
  * Q-DESK-487 (only the game's seasonal events and clubs make Parades), Q-DESK-800 and
- * Q-DESK-802 (the club's own coins pay a fixed prize), Q-DESK-801 (fee and prize can
+ * Q-DESK-802 (the club's own EQ pays a fixed prize), Q-DESK-801 (fee and prize can
  * never change and nobody at the club can call it off), Q-DESK-527 (any player may
  * enter). The officer sets only the name, discipline, level and entry fee.
  *
@@ -22,7 +22,7 @@ import { DISCIPLINES } from '@/lib/utils/training-utils';
 import { useCreateClubParade } from '@/hooks/api/useClubs';
 import type { ClubMembership } from '@/lib/api-client';
 
-/** The coins the club pays out as the Parade's prize (Q-DESK-800: a regular club show). */
+/** The EQ the club pays out as the Parade's prize (Q-DESK-800: a regular club show). */
 const clubParadePrize = 1_000;
 const maxEntryFee = 100_000;
 const horseLevels = Array.from({ length: 20 }, (_, i) => i + 1);

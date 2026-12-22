@@ -17,7 +17,7 @@ export interface CreateShowInput {
   discipline: string;
   /** 1 to 20; the show runs one level. */
   level: number;
-  /** Whole coins, 0 to 100,000. */
+  /** Whole EQ, 0 to 100,000. */
   entryFee: number;
 }
 

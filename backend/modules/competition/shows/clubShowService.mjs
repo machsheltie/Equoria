@@ -111,7 +111,7 @@ function readCreateInput({
     throw new ClubShowRefusal('invalidClubShow', 'Invalid discipline');
   }
   if (!Number.isInteger(entryFee) || entryFee < 0 || entryFee > 100_000) {
-    throw new ClubShowRefusal('invalidClubShow', 'Entry fee must be 0–100,000');
+    throw new ClubShowRefusal('invalidClubShow', 'Entry fee must be 0–100,000 EQ');
   }
   if (!isClubShowKind(kind)) {
     throw new ClubShowRefusal('invalidClubShow', 'Unknown club show');

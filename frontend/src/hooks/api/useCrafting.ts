@@ -36,7 +36,7 @@ export function useCraftingRecipes() {
 /**
  * Mutation to craft an item from a recipe.
  * On success: invalidates materials + inventory queries. The workshop's material
- * counts and the coin balance changing are the feedback (owner ruling q173: no
+ * counts and the EQ balance changing are the feedback (owner ruling q173: no
  * pop-up); a refusal shows on the recipe card (CraftingPage).
  */
 export function useCraftItem() {

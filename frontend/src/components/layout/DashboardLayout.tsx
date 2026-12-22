@@ -5,7 +5,7 @@
  *   - Replaces the legacy 14-link left SidebarNav with the persistent 5-realm
  *     bottom ribbon (HOME / WORLD / COMMUNITY / MARKETPLACE / COMPETE) and its
  *     directly attached realm submenu (including the painted WORLD location gallery).
- *   - Top HUD bar (MainNavigation) frames Coins, Messages, centered EQUORIA
+ *   - Top HUD bar (MainNavigation) frames the EQ balance, Messages, centered EQUORIA
  *     wordmark, Notifications bell, Need Help (!), Settings/Avatar, and Logout.
  *   - Mobile (<1024px) also exposes the top-bar hamburger for the full NavPanel.
  *   - PageBackground renders the scene-appropriate artwork behind all content.

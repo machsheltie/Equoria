@@ -275,8 +275,7 @@
   --horse-page-brass: var(--horse-page-brass-pressed);
 }
 
-/* The coin and any other icon take the ink color; a gold coin vanishes on brass.
-   Currency sets its gold inline, so only !important reaches it. */
+/* Icons take the ink color; a gold icon vanishes on brass. */
 .horse-page-button--primary:not(:disabled) svg {
   color: inherit !important;
 }

@@ -248,8 +248,14 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23 to 2026-10-28', () => {
   });
 
   it('prices the vet health check by level and says it restores Excellent (2026-10-27)', () => {
-    expect(joined).toContain('Very Good 100, Good 200, Fair 300 and Bad 400');
+    expect(joined).toContain('Very Good 100 EQ, Good 200 EQ, Fair 300 EQ and Bad 400 EQ');
     expect(joined).toContain('back to Excellent');
+  });
+
+  it('names EQ beside every star level price range (Q-DESK-919 B)', () => {
+    const ranges = joined.match(/100 to 500( EQ)?/g) ?? [];
+    expect(ranges.length).toBeGreaterThan(0);
+    expect(ranges.filter((range) => !range.endsWith(' EQ'))).toEqual([]);
   });
 
   it('lists the 20-trait roster and never a rarity (2026-10-27)', () => {

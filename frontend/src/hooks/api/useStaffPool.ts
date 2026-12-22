@@ -24,7 +24,7 @@ function statusOf(error: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
-/** A spent balance shows everywhere the player's coins are read. */
+/** A spent balance shows everywhere the player's EQ balance is read. */
 function settleBalance(queryClient: QueryClient, remainingMoney: number | undefined) {
   if (typeof remainingMoney === 'number') {
     queryClient.setQueryData(['profile'], (old: { user: Record<string, unknown> } | undefined) =>

@@ -7,7 +7,7 @@
  *
  * Design-system migration (Equoria-o5hub, world-services family): Surface
  * for panels/cards, form Select for filters (replaces celestial-input),
- * Currency for all coin amounts (no USD formatting), canonical Skeleton /
+ * Currency for all money amounts (no USD formatting), canonical Skeleton /
  * EmptyState, semantic role tokens. Dialogs were already GameDialog.
  */
 

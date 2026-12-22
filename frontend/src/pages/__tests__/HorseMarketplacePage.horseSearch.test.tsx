@@ -149,6 +149,16 @@ describe('Marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(screen.queryByRole('button', { name: /^buy /i })).not.toBeInTheDocument();
   });
 
+  it('names EQ in every price and fee filter label (Q-DESK-919 B)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /advanced filters/i }));
+
+    for (const label of ['Min Sale Price', 'Max Sale Price', 'Min Stud Fee', 'Max Stud Fee']) {
+      expect(screen.getByLabelText(`${label} (EQ)`)).toBeInTheDocument();
+    }
+  });
+
   it('stud, price, color and sort filters reach the server', async () => {
     const user = userEvent.setup();
     renderPage();

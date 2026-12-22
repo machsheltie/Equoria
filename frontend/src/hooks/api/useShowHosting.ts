@@ -1,7 +1,7 @@
 /**
  * Hosting a show: the weekly count and the create mutation (Equoria-oey96.13).
  *
- * Creating a show moves coins (the prize leaves the host at creation), so a
+ * Creating a show moves EQ (the prize leaves the host at creation), so a
  * success refreshes every live balance consumer, the open-show list the new show
  * joins, and the weekly count.
  */

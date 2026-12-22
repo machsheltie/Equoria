@@ -105,12 +105,12 @@ describe('StudSaleTab status (Equoria-qqhwh)', () => {
   // status line. The honesty rule is unchanged: unknown is not 0, 0 stays 0.
   it('shows an unknown stud fee as an empty fee, not 0', () => {
     renderTab({ gender: 'Stallion', ageYears: 6, studStatus: 'At Public Stud' });
-    expect(screen.getByLabelText('Stud fee')).toHaveValue(null);
+    expect(screen.getByLabelText('Stud fee (EQ)')).toHaveValue(null);
   });
 
   it('keeps a genuine stud fee of 0 as 0', () => {
     renderTab({ gender: 'Stallion', ageYears: 6, studStatus: 'At Public Stud', studFee: 0 });
-    expect(screen.getByLabelText('Stud fee')).toHaveValue(0);
+    expect(screen.getByLabelText('Stud fee (EQ)')).toHaveValue(0);
   });
 });
 

@@ -8,7 +8,7 @@
  *
  * Design-system migration (Equoria-o5hub, world-services family): canonical
  * SectionLoading / ErrorState, form Select for the discipline filter,
- * semantic role tokens for banners, Button for command actions, coin
+ * semantic role tokens for banners, Button for command actions, EQ
  * terminology (no USD formatting).
  */
 

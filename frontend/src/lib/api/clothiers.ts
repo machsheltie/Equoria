@@ -18,7 +18,7 @@ export interface ClothiersPiece {
 }
 
 export interface ClothiersStorefront {
-  /** Coins per piece (one flat price). */
+  /** EQ per piece (one flat price). */
   price: number;
   pieces: ClothiersPiece[];
 }

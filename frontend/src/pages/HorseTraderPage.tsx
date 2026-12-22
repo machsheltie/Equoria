@@ -1,7 +1,7 @@
 /**
  * HorseTraderPage — Epic 21 extension
  *
- * Game store where players buy a 3-year-old horse of any breed for 1,000 coins.
+ * Game store where players buy a 3-year-old horse of any breed for 1,000 EQ.
  * Features a searchable breed dropdown (live breed catalog from useBreeds),
  * mare/stallion toggle, balance display, and post-purchase success state with
  * stable link.

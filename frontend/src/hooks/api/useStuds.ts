@@ -3,7 +3,7 @@
  * stallion's standing at stud, breeding to a stallion, and breeding requests.
  *
  * Every breeding or money move invalidates the horses (a mare goes in foal),
- * the requests and ['profile'] (the coin balance), so no consumer shows a stale
+ * the requests and ['profile'] (the EQ balance), so no consumer shows a stale
  * mare state or balance. A stud standing change also refreshes the Marketplace
  * search, and a 409 (the stud fee or the mare changed) refreshes the stallion
  * and the search so the button shows the current terms (Equoria-e7tgc.9). There is no toast: each control reports its own

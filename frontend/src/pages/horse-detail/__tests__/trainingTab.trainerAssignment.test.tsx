@@ -76,7 +76,8 @@ describe('HorseDetailPage Training Tab — assigned trainer', () => {
     expect(panel).toHaveTextContent('250');
   });
 
-  // Owner ruling q163 (2026-10-28): "Train — 250" on the one button under the
+  // Owner ruling q163 (2026-10-28): "Train — 250 EQ" (unit per Q-DESK-919 B) on the
+  // one button under the
   // picker. Old contract: the confirm dialog's button read "Train Horse 250".
   test('the Train button reads "Train — <fee>" with the assigned trainer fee', async () => {
     global.fetch = fetchWithAssignments([assignment()]);
@@ -91,7 +92,7 @@ describe('HorseDetailPage Training Tab — assigned trainer', () => {
 
     await user.click(screen.getByRole('button', { name: /dressage/i }));
 
-    expect(await screen.findByTestId('train-button')).toHaveTextContent(/^Train —\s*250$/);
+    expect(await screen.findByTestId('train-button')).toHaveTextContent(/^Train —\s*250 EQ$/);
   });
 
   test('a trainer assigned to a different horse is not shown on this horse', async () => {

@@ -58,7 +58,7 @@ const FeedShopPage: React.FC = () => {
 
   const handlePurchase = (tier: FeedItem) => {
     const packs = packsByTier[tier.id] ?? 1;
-    // Success is the coin balance in the header dropping (owner ruling q173: the
+    // Success is the EQ balance in the header dropping (owner ruling q173: the
     // page itself changes, no pop-up). A refusal is shown under this tier's Buy
     // button (q161; Equoria-c1sg6), never the server's own message.
     purchase.mutate({ feedTier: tier.id, packs });
@@ -123,7 +123,7 @@ const FeedShopPage: React.FC = () => {
             <CardGrid aria-label="Feed catalog">
               {catalog.map((tier) => {
                 const packs = packsByTier[tier.id] ?? 1;
-                // An absent price is unknown (Currency renders "—"), never 0 coins (Equoria-qqhwh).
+                // An absent price is unknown (Currency renders "—"), never 0 EQ (Equoria-qqhwh).
                 const totalCost = typeof tier.packPrice === 'number' ? tier.packPrice * packs : NaN;
                 const totalUnits = 100 * packs;
 

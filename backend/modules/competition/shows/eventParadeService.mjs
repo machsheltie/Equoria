@@ -58,7 +58,7 @@ export async function createEventParade(input, { now = new Date() } = {}) {
   }
   // Stacey sets it with the theme (Q-DESK-524): there is no default.
   if (!Number.isInteger(entryFee) || entryFee < 0 || entryFee > 100_000) {
-    throw new EventParadeRefusal('invalidEventParade', 'Entry fee must be 0–100,000');
+    throw new EventParadeRefusal('invalidEventParade', 'Entry fee must be 0–100,000 EQ');
   }
   let levelMin = 1;
   let levelMax = 999;

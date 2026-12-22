@@ -7,7 +7,7 @@
  * Design-system migration (Equoria-o5hub.20): renamed "My Stable" → "Stable"
  * per D-27 (DECISIONS.md §10); PageHeader + PageContainer replace the local
  * atmospheric hero; player info strip is a Surface panel; empty states use
- * the shared EmptyState; coins render via the canonical Currency component.
+ * the shared EmptyState; EQ renders via the canonical Currency component.
  */
 
 import { useRef, useState } from 'react';
@@ -165,7 +165,7 @@ const StableView = () => {
   };
 
   // Each figure is UNKNOWN (null / NaN → "—") until its own query has loaded:
-  // a failed or pending profile must not read as 0 coins / level 1, nor a
+  // a failed or pending profile must not read as 0 EQ / level 1, nor a
   // pending roster as 0 horses (Equoria-rbso5, doctrine §4).
   const user = profileData?.user;
   const playerStats = {
@@ -478,7 +478,7 @@ const StableView = () => {
             className="flex items-center justify-between gap-4 px-4 py-3"
             data-testid="stable-player-info"
           >
-            {/* Coins — canonical Currency component (DECISIONS.md §9) */}
+            {/* EQ balance — canonical Currency component (DECISIONS.md §9) */}
             <Currency amount={playerStats.coins} variant="balance" />
 
             {/* XP + Level */}

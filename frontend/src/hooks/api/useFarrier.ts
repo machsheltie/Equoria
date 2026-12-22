@@ -49,7 +49,7 @@ export function useShoeHorse() {
       queryClient.invalidateQueries({ queryKey: farrierKeys.horses() });
       // Invalidate horse data so lastShod and the stat that rose refresh
       queryClient.invalidateQueries({ queryKey: ['horses'] });
-      // Shoeing spends coins: refresh the live balance (nav + Bank) — Equoria-z3yv3
+      // Shoeing spends EQ: refresh the live balance (nav + Bank) — Equoria-z3yv3
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
   });

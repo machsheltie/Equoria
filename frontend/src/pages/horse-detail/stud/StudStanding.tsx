@@ -112,7 +112,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
           }}
         >
           <label htmlFor={feeId} className="stud-feeset__label">
-            Stud fee
+            Stud fee (EQ)
           </label>
           <input
             id={feeId}

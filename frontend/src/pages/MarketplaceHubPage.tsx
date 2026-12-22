@@ -2,7 +2,7 @@
  * MarketplaceHubPage — Epic 21 extension
  *
  * Hub page for the /marketplace route. Displays two LocationCards:
- *   - Horse Trader (game store — buy a 3-year-old horse of any breed for 1,000 coins)
+ *   - Horse Trader (game store — buy a 3-year-old horse of any breed for 1,000 EQ)
  *   - Horse Marketplace (user-to-user listings — buy/sell horses with players)
  *
  * Design-system migration (Equoria-o5hub, marketplace family): operational

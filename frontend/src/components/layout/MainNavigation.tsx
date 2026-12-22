@@ -3,7 +3,7 @@
  *
  * Owner ruling 2026-12-04 (BF-02-FINAL):
  *   - Moonlit Indigo Slate & Brushed Gilt hardware bar matching codex2.png (§4-§6)
- *   - Left: Mobile hamburger (<1024px) + Coin balance (/bank) + Messages (/messages)
+ *   - Left: Mobile hamburger (<1024px) + EQ balance (/bank) + Messages (/messages)
  *   - Center: Centered EQUORIA wordmark (Dragon Tales, weight 400)
  *   - Right: Notifications bell (resting/unread/hover/focus/pressed) + Need Help (!) +
  *     Settings / Avatar + Logout

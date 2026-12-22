@@ -150,6 +150,12 @@ describe('CreateShowDialog (Equoria-oey96.13)', () => {
     expect(select.querySelector('optgroup')).toBeNull();
   });
 
+  it('names EQ in the entry fee label (Q-DESK-919 B)', async () => {
+    stage(newWorld());
+    renderDialog();
+    expect(await screen.findByLabelText(/entry fee \(eq\)/i)).toBeInTheDocument();
+  });
+
   it('offers levels 1 to 20', async () => {
     stage(newWorld());
     renderDialog();

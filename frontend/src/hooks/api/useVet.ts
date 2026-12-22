@@ -42,7 +42,7 @@ export function useBookVetAppointment() {
       queryClient.invalidateQueries({ queryKey: vetKeys.horses() });
       // Invalidate horse data so health / genetics refresh
       queryClient.invalidateQueries({ queryKey: ['horses'] });
-      // Invalidate profile so nav coin balance updates after payment
+      // Invalidate profile so nav EQ balance updates after payment
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
   });

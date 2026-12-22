@@ -369,7 +369,7 @@ export function useRunQuarantinedShow() {
       queryClient.invalidateQueries({ queryKey: staffKeys.quarantinedShows });
       queryClient.invalidateQueries({ queryKey: staffKeys.log });
     },
-    // The owner may be the host or an entrant: her own coin balance can change.
+    // The owner may be the host or an entrant: her own EQ balance can change.
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },

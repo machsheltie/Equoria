@@ -1,6 +1,6 @@
 /**
  * Bridleway Clothiers hooks (Equoria-e31ko.4): the storefront, and buying one piece in
- * one color. A purchase moves coins (the profile's balance) and fills the wardrobe (her
+ * one color. A purchase moves EQ (the profile's balance) and fills the wardrobe (her
  * own avatar read), so both are refreshed.
  */
 
