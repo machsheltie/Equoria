@@ -316,9 +316,12 @@ export async function hireRiderFromMarketplace(req, res) {
     try {
       ({ newRider, updatedUser } = await withRetryableTxMapping(
         prisma.$transaction(async tx => {
+          // One instant for the hire date and the pay week it pays for (Equoria-cs5sh.3).
+          const hiredAt = new Date();
           const rider = await tx.rider.create({
             data: {
               userId,
+              hiredAt,
               firstName: riderData.firstName,
               lastName: riderData.lastName,
               personality: riderData.personality,
@@ -350,7 +353,7 @@ export async function hireRiderFromMarketplace(req, res) {
           // Owner ruling 2026-10-27 (q111, Equoria-gafyt): the hire charge IS this pay
           // week's pay, so the Monday pass must not charge the same week again. Same
           // transaction as the debit: a rollback leaves no paid row and no charge.
-          const hirePayWeek = getRiderPayWeekStart();
+          const hirePayWeek = getRiderPayWeekStart(hiredAt);
           await tx.riderSalaryPayment.create({
             data: {
               riderId: rider.id,

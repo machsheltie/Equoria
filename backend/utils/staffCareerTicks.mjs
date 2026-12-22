@@ -48,7 +48,16 @@ export function tickOneStaff(client, staffKind, staffId, at = new Date()) {
   return tickStaff(client, staffKind, Prisma.sql`"id" = ${staffId}`, at);
 }
 
-/** One career week for every staff member of `staffKind` not retired, each recorded. */
+/**
+ * One career week for every staff member of `staffKind` not retired, each recorded. A new
+ * rider waiting in the pool for its first hire does not age (Equoria-cs5sh.3); one a player
+ * holds, or ever held, does. The player check covers a rider hired by an older server
+ * during a deploy, which has no hire date.
+ */
 export function tickEveryActiveStaff(client, staffKind, at = new Date()) {
-  return tickStaff(client, staffKind, Prisma.sql`"retired" = false`, at);
+  const condition =
+    staffKind === 'rider'
+      ? Prisma.sql`"retired" = false AND ("userId" IS NOT NULL OR "hiredAt" IS NOT NULL)`
+      : Prisma.sql`"retired" = false`;
+  return tickStaff(client, staffKind, condition, at);
 }

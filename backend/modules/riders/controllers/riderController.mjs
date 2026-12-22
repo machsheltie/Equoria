@@ -117,7 +117,8 @@ export async function getUserRiders(req, res) {
         weeklyRate: hiredStaffFee(r),
         name: `${r.firstName} ${r.lastName}`,
         assignedHorseId: r.assignments[0]?.horseId ?? null,
-        hiredDate: r.createdAt?.toISOString?.() ?? r.createdAt,
+        // No hire date: hired by an older server during a deploy (Equoria-cs5sh.3).
+        hiredDate: (r.hiredAt ?? r.createdAt).toISOString(),
         totalCompetitions: r.totalCompetitions,
         totalWins: r.totalWins,
       }),

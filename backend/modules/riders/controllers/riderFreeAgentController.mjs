@@ -106,9 +106,11 @@ export async function hireFreeAgentRider(req, res) {
           // see that table as it was before the wait.
           const [locked] = await tx.$queryRaw`
             SELECT "userId" FROM "riders" WHERE "id" = ${riderId} FOR UPDATE`;
+          // One instant for the hire date and the pay week it pays for (Equoria-cs5sh.3).
+          const hiredAt = new Date();
           const claimed = await tx.rider.updateMany({
             where: { id: riderId, ...riderFreeAgentWhere },
-            data: { userId, freeAgentSince: null, feeUnpaidSince: null },
+            data: { userId, hiredAt, freeAgentSince: null, feeUnpaidSince: null },
           });
           if (claimed.count !== 1) {
             throw locked?.userId
@@ -130,7 +132,7 @@ export async function hireFreeAgentRider(req, res) {
           // rider let go earlier this same week already has this week's 'paid' row (one
           // per rider per week, a partial unique index), which equally stops the Monday
           // pass charging the week twice, so none is added.
-          const weekKey = riderPayWeekKey(getRiderPayWeekStart());
+          const weekKey = riderPayWeekKey(getRiderPayWeekStart(hiredAt));
           const paidThisWeek = await tx.riderSalaryPayment.findFirst({
             where: { riderId, weekKey, status: 'paid' },
             select: { id: true },

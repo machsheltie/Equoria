@@ -141,7 +141,9 @@ time back too, the same as every other game clock.**
   `startsAt`/`endsAt`, and `weekStart` is the one-round-per-week key, so moving
   it would let a second round open in the same week.
   `RiderRetirementSchedule.assignedAt` is when the hidden age was rolled, a
-  record like `GroomRetirementSchedule.assignedAt`.
+  record like `GroomRetirementSchedule.assignedAt`. `Rider.hiredAt` (when a
+  player hired the rider, Equoria-cs5sh.3) is a record too, like
+  `Groom.hiredDate`.
 
 **Rule 3 — job counters:** `Groom.careerWeeks` (groomCareerProgression, Mon
 09:45 UTC), `Rider.careerWeeks` and `Trainer.careerWeeks`

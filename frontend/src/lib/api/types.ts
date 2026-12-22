@@ -431,7 +431,7 @@ export interface Rider {
   feeUnpaidSince?: string | null;
   assignedHorseId?: number | null;
   bio: string;
-  hiredDate: string; // ISO timestamp (backend createdAt)
+  hiredDate: string; // ISO timestamp of the hire
 }
 
 export interface RiderAssignment {

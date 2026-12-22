@@ -45,6 +45,10 @@ model Rider {
   /// rider enters the pool (userId is cleared at the same time); cleared when hired again.
   /// The pool is userId NULL, retired false, freeAgentSince NOT NULL.
   freeAgentSince DateTime?
+  /// Equoria-cs5sh.3: when the current or latest player hired this rider. NULL = never hired:
+  /// a new rider waiting in the pool, which does not age until its first hire
+  /// (backend/utils/staffCareerTicks.mjs). Kept when the rider returns to the pool.
+  hiredAt      DateTime?
   /// Biography
   bio          String?
   /// User association

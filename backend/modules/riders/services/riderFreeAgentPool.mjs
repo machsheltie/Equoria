@@ -35,7 +35,9 @@ export const riderFreeAgentWhere = Object.freeze({
  * Move a rider from a player's roster into the pool. Guarded: only a non-retired rider
  * still on `userId`'s roster moves. The caller has already ended its assignments (and
  * locked the horses first, lock order). The growth profile is made now if the rider had
- * none, so the pool always shows its reveals.
+ * none, so the pool always shows its reveals. The hire date stays; a rider without one was
+ * hired by an older server during a deploy and gets its creation date, the date the roster
+ * showed, so it is never taken for a new rider (Equoria-cs5sh.3).
  *
  * @param {Object} tx
  * @param {{ riderId: number, userId: string, now?: Date }} params
@@ -47,6 +49,8 @@ export async function returnRiderToPoolTx(tx, { riderId, userId, now = new Date(
     data: { userId: null, feeUnpaidSince: null, freeAgentSince: now },
   });
   if (moved.count === 1) {
+    await tx.$executeRaw`
+      UPDATE "riders" SET "hiredAt" = "createdAt" WHERE "id" = ${riderId} AND "hiredAt" IS NULL`;
     await ensureGrowthProfileTx(tx, 'rider', riderId);
   }
   return moved.count;
