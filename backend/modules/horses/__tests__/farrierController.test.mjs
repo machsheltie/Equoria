@@ -20,21 +20,9 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+// The ten stats a shoeing can raise (owner ruling 2026-12-08, CHAT-1208-TEN-STAT).
+import { horseStatValues as horseStatKeys } from '../../../constants/schema.mjs';
 
-// The horse stats a shoeing can raise.
-const horseStatKeys = [
-  'speed',
-  'stamina',
-  'agility',
-  // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness left this list with Equoria-3z7ew (the numeric boldness stat is no longer a Horse field).
-  'strength',
-  'precision',
-  'balance',
-  'intelligence',
-  'focus',
-  'obedience',
-  'flexibility',
-];
 const ORIGIN = 'http://localhost:3000';
 // The owner-ruled price (2026-10-23), pinned here rather than imported.
 const shoeingCost = 50;
@@ -106,6 +94,7 @@ describe('POST /api/v1/farrier/shoe-horse', () => {
     expect(res.body.data.remainingMoney).toBe(950);
     expect(res.body.data.horse.lastShod).toBeTruthy();
     expect(horseStatKeys).toContain(res.body.data.statGained);
+    expect(res.body.data.statGained).not.toBe('boldness');
 
     const after = await prisma.horse.findUnique({ where: { id: horse.id } });
     expect(after.lastShod).not.toBeNull();

@@ -34,6 +34,8 @@ import { executeClosedShows } from '../modules/competition/shows/showExecutionSe
 // "Groom horse" is the only grooming path since the old doors were retired (Equoria-l7xag).
 import { groomHorse } from '../modules/grooms/services/groomCareService.mjs';
 import { birthDateForAge } from '../utils/horseAge.mjs';
+// The ten horse stats (owner ruling 2026-12-08, CHAT-1208-TEN-STAT).
+import { horseStatValues as horseStats } from '../constants/schema.mjs';
 
 const tag = () => randomBytes(6).toString('hex');
 const PREFIX = 'TestFixture-dea06';
@@ -54,22 +56,6 @@ const staffExperience = 37;
 // Riders, trainers and grooms keep a star level (owner ruling 2026-10-28, q229 replaced
 // their 1-10 level with it).
 const staffStarLevel = 'advanced';
-
-// The horse stats (constants/schema.mjs horseStats), listed here as an
-// independent pin of "training changes no stat".
-const horseStats = [
-  'speed',
-  'stamina',
-  'agility',
-  // Old contract: twelve stats incl. endurance. Ruling CHAT-1208-TEN-STAT (Equoria-10u77.2): the numeric endurance stat is retired and no longer a Horse field; boldness left this list with Equoria-3z7ew (the numeric boldness stat is no longer a Horse field).
-  'strength',
-  'precision',
-  'balance',
-  'intelligence',
-  'focus',
-  'obedience',
-  'flexibility',
-];
 
 let user;
 const horseIds = [];
@@ -158,6 +144,7 @@ describe('Equoria-dea06 — staff are fixed NPCs (no XP, generated level kept)',
       where: { id: horse.id },
       select: { ...Object.fromEntries(horseStats.map(s => [s, true])), disciplineScores: true },
     });
+    expect(horseStats).toHaveLength(10);
     for (const stat of horseStats) {
       expect({ stat, value: horseAfter[stat] }).toEqual({ stat, value: stats[stat] });
     }
