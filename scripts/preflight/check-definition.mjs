@@ -14,9 +14,12 @@
  * it must import nothing but Node's own modules.
  *
  * The line it draws: files that choose, load, run or judge tests are in; the
- * game code and the test files themselves are out. backend/__tests__/
- * remoteChangedTests.test.mjs follows the imports of the Jest and Vitest setup
- * and fails when one of them is missing here.
+ * game code and the test files themselves are out. One gap is deliberate: the
+ * frontend setup also loads frontend/src/lib/api/leaderboards.ts (it names the
+ * boards the fake server answers for) and what that imports. That is game code
+ * and is left out. backend/__tests__/remoteChangedTests.test.mjs follows the
+ * imports of the Jest and Vitest setup and fails when any other one is missing
+ * here.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -25,7 +28,6 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const definitionPaths = new Set([
-  '.gitattributes',
   '.github/workflows/changed-tests.yml',
   'backend/scripts/test-memory-preflight.mjs',
   // Loaded by Jest before every backend test file.
@@ -54,13 +56,13 @@ const definitionRoots = [
   'frontend/src/test/',
   'scripts/preflight/',
 ];
-// Files Jest, Vitest, Vite, npm or Node pick up by name, wherever they are added.
+// Files Git, Jest, Vitest, Vite, npm or Node pick up by name, wherever they are added.
 const definitionPatterns = [
   /(?:^|\/)(?:jest|vitest|vite|babel|postcss|tailwind)\.(?:config|setup|workspace|projects|shims)\.[^/]+$/,
   /(?:^|\/)(?:\.babelrc|\.postcssrc|tsconfig)[^/]*$/,
-  /(?:^|\/)(?:\.npmrc|npm-shrinkwrap\.json)$/,
+  /(?:^|\/)(?:\.gitattributes|\.npmrc|npm-shrinkwrap\.json)$/,
   /(?:^|\/)\.env(?!\.(?:[^/]+\.)?example$)[^/]*$/,
-  /(?:^|\/)(?:__mocks__|node_modules)\//,
+  /(?:^|\/)(?:__mocks__|node_modules)(?:\/|$)/, // or a symlink of that name
 ];
 const manifestRe = /(?:^|\/)package(?:-lock)?\.json$/;
 

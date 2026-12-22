@@ -152,11 +152,15 @@ in which any test was skipped; and any error while asking GitHub.
 its own edited copy would be judging it. The one list of such files is
 `scripts/preflight/check-definition.mjs`: the workflow, the hook,
 `scripts/preflight/`, every Jest, Vitest, Vite, PostCSS, Tailwind and TypeScript
-configuration, the test setup files and what they import, `.npmrc` and `.env`
-files. A `package.json` or lock file counts too, unless the change is only
-ordinary dependencies: scripts, any other field, a test tool (Jest, Vitest,
-Vite, jsdom, MSW, Storybook, Testing Library) or a package from outside the npm
-registry blocks. Two places check it, and they are not equally strong:
+configuration, the test setup files and what they import, any `__mocks__` or
+`node_modules` entry, and `.gitattributes`, `.npmrc` and `.env` files. One
+import is left out on purpose: the frontend setup loads
+`frontend/src/lib/api/leaderboards.ts` (and what that imports) for the names of
+the leaderboards; it is game code, so a change to it does not block. A
+`package.json` or lock file counts too, unless the change is only ordinary
+dependencies: scripts, any other field, a test tool (Jest, Vitest, Vite, jsdom,
+MSW, Storybook, Testing Library) or a package from outside the npm registry
+blocks. Two places check it, and they are not equally strong:
 
 - The landing script (`land-bead-remote.sh`, on the laptop, not in Git) runs
   master's copy of the list from outside the branch, so a branch cannot edit its

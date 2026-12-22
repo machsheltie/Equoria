@@ -534,7 +534,9 @@ describe('the definition of the check', () => {
     expect(entries).toHaveLength(2);
     const files = importsOf(['frontend/vitest.config.ts', 'frontend/.storybook/main.ts', ...entries]);
     expect(files).toContain('frontend/src/test/msw/server.ts');
-    expect(unlisted(files).filter(f => !f.startsWith('frontend/src/lib/'))).toEqual([]);
+    // The one import left out on purpose, with what it loads: see the header of check-definition.mjs.
+    const leftOut = importsOf(['frontend/src/lib/api/leaderboards.ts']);
+    expect(unlisted(files)).toEqual(unlisted(leftOut));
   });
 
   it('includes everything the runner and the verifier load', () => {
@@ -559,6 +561,9 @@ describe('the definition of the check', () => {
     'backend/__mocks__/bcryptjs.mjs',
     'backend/tests/node_modules/jest-environment-node/index.js',
     'backend/tests/package.json',
+    'backend/node_modules',
+    'backend/modules/horses/__mocks__',
+    'backend/tests/.gitattributes',
   ])('includes %s, tracked today or not', file => {
     expect(isCheckDefinition(file)).toBe(true);
   });
@@ -572,6 +577,7 @@ describe('the definition of the check', () => {
     'frontend/src/lib/api/horses.ts',
     'packages/database/prisma/schema.prisma',
     'docs/devops-cicd.md',
+    'backend/data/node_modules.md',
   ])('leaves out %s', file => {
     expect(isCheckDefinition(file)).toBe(false);
   });
@@ -692,6 +698,17 @@ describe('the definition of the check', () => {
       const selection = await selectForCommit({ sha: second, base: first, cwd });
       expect(selection).toMatchObject({ definitionChanges: [], problems: [] });
       expect(outsideCheck(cwd, first, second)).toEqual({ status: 0, files: ['none'] });
+    });
+
+    // Git shows a rename under its new name only, unless told not to.
+    it('names a check file that was renamed away', async () => {
+      const { cwd, write, commit, first } = repoWith();
+      fs.rmSync(path.join(cwd, 'frontend/vitest.config.ts'));
+      write('frontend/old.ts', 'export default {};\n');
+      const second = commit('second');
+      const expected = ['frontend/vitest.config.ts'];
+      expect((await selectForCommit({ sha: second, base: first, cwd })).definitionChanges).toEqual(expected);
+      expect(outsideCheck(cwd, first, second)).toEqual({ status: 3, files: expected });
     });
 
     it('fails when it cannot compare the commits', () => {
