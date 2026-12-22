@@ -16,7 +16,7 @@
  * 📋 BUSINESS RULES:
  * - Age calculated as days since dateOfBirth (1 year = 7 days)
  * - Birthday triggers age increment and milestone checks
- * - A filly becomes a mare and a colt a stallion at age 3 (21 days)
+ * - A filly becomes a mare and a colt a stallion at age 3 (21 days); one under 3 is a filly or colt
  * - Horses retire at age 21 (147 days)
  * - Age affects training/competition eligibility
  * - Process runs daily via cron job integration
@@ -407,19 +407,19 @@ export async function processHorseBirthdays(options = {}) {
   }
   const results = resultSlots.filter(Boolean);
 
-  // Equoria-wa1ze: fillies and colts of 3 and older are stored as mares and stallions.
+  // Equoria-wa1ze: from 3 a horse is stored as a mare or stallion, before that as a filly or colt.
   if (!dryRun) {
     try {
-      const grown = await writeGrownHorseSexes({
+      const corrected = await writeGrownHorseSexes({
         horseIds: whereConditions.id ? horses.map(horse => horse.id) : null,
       });
       logger.info(
-        `[horseAgingSystem.processHorseBirthdays] ${grown} grown fillies and colts became mares and stallions`,
+        `[horseAgingSystem.processHorseBirthdays] ${corrected} horses' sex brought into line with their age`,
       );
     } catch (error) {
       errors++;
       logger.error(
-        `[horseAgingSystem.processHorseBirthdays] Error storing grown horses' sex: ${error.message}`,
+        `[horseAgingSystem.processHorseBirthdays] Error storing horses' sex by age: ${error.message}`,
       );
     }
   }

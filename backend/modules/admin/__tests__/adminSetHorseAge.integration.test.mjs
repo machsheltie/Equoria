@@ -158,4 +158,58 @@ describe('Equoria-0ro0p: the Owner set-age tool', () => {
     const row = await prisma.horse.findUnique({ where: { id: horse.id }, select: { age: true, sex: true } });
     expect(row).toEqual({ age: gameAge, sex });
   });
+
+  // Equoria-wa1ze: no horse stands at stud before 3.
+  it('a listed stallion keeps his listing at 3; at 2 it ends and its pending request is declined', async () => {
+    const listing = { studStatus: 'At Private Stud', studFee: 250 };
+    const stallion = await createTestHorse(
+      prisma,
+      {
+        name: `${fixturePrefix}-stud-${randomBytes(4).toString('hex')}`,
+        sex: 'Stallion',
+        dateOfBirth: startingBirth,
+        age: 4,
+        ...listing,
+      },
+      horseIds,
+    );
+    const request = await prisma.breedingRecord.create({
+      data: {
+        kind: 'privateStud',
+        status: 'PENDING',
+        fee: 250,
+        sireId: stallion.id,
+        damId: horse.id,
+        mareOwnerId: owner.user.id,
+        sireName: stallion.name,
+        damName: horse.name,
+        mareOwnerName: owner.user.username,
+        stallionOwnerName: '',
+      },
+    });
+
+    const stored = () =>
+      prisma.horse.findUnique({
+        where: { id: stallion.id },
+        select: { age: true, sex: true, studStatus: true, studFee: true },
+      });
+    const requestNow = () => prisma.breedingRecord.findUnique({ where: { id: request.id } });
+    try {
+      expect((await postSetAge(stallion.id, { gameAge: 3 })).status).toBe(200);
+      expect(await stored()).toEqual({ age: 3, sex: 'Stallion', ...listing });
+      expect((await requestNow()).status).toBe('PENDING');
+
+      expect((await postSetAge(stallion.id, { gameAge: 2 })).status).toBe(200);
+      expect(await stored()).toEqual({ age: 2, sex: 'Colt', studStatus: 'Not at Stud', studFee: 0 });
+      expect(await requestNow()).toMatchObject({ status: 'DECLINED', declineReason: 'listingChanged' });
+      expect(
+        await prisma.notification.findMany({ where: { userId: owner.user.id }, select: { type: true, payload: true } }),
+      ).toEqual([
+        { type: 'studRequestDeclined', payload: expect.objectContaining({ declineReason: 'listingChanged' }) },
+      ]);
+    } finally {
+      await prisma.breedingRecord.deleteMany({ where: { id: request.id } });
+      await prisma.notification.deleteMany({ where: { userId: owner.user.id } });
+    }
+  });
 });

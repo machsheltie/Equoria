@@ -28,7 +28,6 @@
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameTimeZone } from '../../../utils/gameTime.mjs';
 import { careerTickTables } from '../../../utils/staffCareerTicks.mjs';
-import { minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { pastEventFields, pendingDeadlineFields } from './timeBackClassification.mjs';
 import { trainerCareRules } from './timeBackTrainerRules.mjs';
 
@@ -214,21 +213,22 @@ export async function careerTicksCoverWindow(client, window) {
   );
 }
 
-/** Values recomputed from a moved birth date, recorded like every other change. */
-export const derivedRules = Object.freeze([
-  { key: 'Horse.age', table: 'horses', column: 'age', type: 'int' },
-  { key: 'Horse.sex', table: 'horses', column: 'sex', type: 'text' },
-]);
+const birthDateKey = 'Horse.dateOfBirth';
 
-/** Active columns and retired audit keys handled by undo. */
+/**
+ * Active columns and retired audit keys undo restores one by one. A horse's birth
+ * date and what follows from it are restored together by restoreBirthDatesTx (timeBackBirthDates.mjs).
+ */
 export const restorableColumns = Object.freeze([
-  ...movedFieldRules.map(r => ({
-    key: r.key,
-    table: r.table,
-    column: r.column,
-    id: r.id,
-    type: r.type ?? 'timestamp(3)',
-  })),
+  ...movedFieldRules
+    .filter(r => r.key !== birthDateKey)
+    .map(r => ({
+      key: r.key,
+      table: r.table,
+      column: r.column,
+      id: r.id,
+      type: r.type ?? 'timestamp(3)',
+    })),
   ...jobCounterRules.map(r => ({
     key: r.key,
     table: r.table,
@@ -237,7 +237,6 @@ export const restorableColumns = Object.freeze([
     type: 'int',
     counter: true,
   })),
-  ...derivedRules.map(r => ({ ...r, id: 'id' })),
   // Audit labels only. Earlier releases recorded time_back_changes rows under
   // these two names; Equoria-z4v77.4 dropped both columns, so undo reports
   // those rows as skipped from time_back_changes alone and never reads or
@@ -306,7 +305,7 @@ export function ruleIsIdle(rule, w) {
  * `select` yields (rid, old, nv) rows from alias t; the rows are locked FOR NO
  * KEY UPDATE OF t and their new values are recomputed on the locked version.
  */
-async function updateAndRecordTx(tx, timeBackId, { table, column, key, id = 'id' }, select) {
+export async function updateAndRecordTx(tx, timeBackId, { table, column, key, id = 'id' }, select) {
   const pk = ident(id);
   const recorded = await tx.$executeRaw`
     WITH target AS (${select}),
@@ -423,41 +422,6 @@ export async function applyCounterRuleTx(tx, timeBackId, rule, w) {
 export async function countCounterRule(client, rule, w) {
   const [{ n }] = await client.$queryRaw`SELECT count(*)::int AS n FROM ${tickedRows(rule, w)}`;
   return n;
-}
-
-/**
- * Recompute Horse.age for each birth date moved by this time-back, and call a
- * horse that is under 3 again a filly or colt again (Equoria-wa1ze: the nightly
- * pass stored Mare or Stallion when it turned 3 inside the window).
- */
-export async function applyDerivedRulesTx(tx, timeBackId, w) {
-  const today = Prisma.sql`${w.todayDate}::date`;
-  const moved = Prisma.sql`
-    SELECT ("rowId")::int FROM "time_back_changes"
-    WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses' AND "field" = 'dateOfBirth'`;
-  const ageExpr = Prisma.sql`GREATEST(FLOOR((${today} - t."dateOfBirth") / 7.0), 0)::int`;
-  const age = await updateAndRecordTx(
-    tx,
-    timeBackId,
-    derivedRules[0],
-    Prisma.sql`
-      SELECT t."id" AS rid, t."age" AS old, ${ageExpr} AS nv FROM "horses" t
-      WHERE t."id" IN (${moved}) AND t."age" IS DISTINCT FROM ${ageExpr}
-      FOR NO KEY UPDATE OF t`,
-  );
-  const sex = await updateAndRecordTx(
-    tx,
-    timeBackId,
-    derivedRules[1],
-    Prisma.sql`
-      SELECT t."id" AS rid, t."sex" AS old,
-        CASE t."sex" WHEN 'Mare' THEN 'Filly' ELSE 'Colt' END AS nv
-      FROM "horses" t
-      WHERE t."id" IN (${moved}) AND t."sex" IN ('Mare', 'Stallion')
-        AND ${ageExpr} < ${minActiveAgeYears}::int
-      FOR NO KEY UPDATE OF t`,
-  );
-  return [age, sex];
 }
 
 /** Horses that are 21 or older now but go back under 21 when their birth date moves. */

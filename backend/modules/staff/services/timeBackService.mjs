@@ -9,7 +9,8 @@
  * that ends in the past, is at most 30 days and overlaps no applied time-back,
  * and a fresh emailed code it consumes in the same transaction as every change
  * and the staff action log entry. Undo restores each recorded value only where
- * the field still holds what the time-back wrote, once, with its own fresh code,
+ * the field still holds what the time-back wrote (a horse's birth date, age, sex and
+ * stud listing together, restoreBirthDatesTx), once, with its own fresh code,
  * and never while a job body runs. Career weeks are given back only where the
  * weekly pass recorded adding them inside the window, each recorded week at most
  * once while the time-back that gave it back stands; undo adds back exactly the
@@ -24,6 +25,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import AppError from '../../../errors/AppError.mjs';
 import { gameDateKey, gameDateParts } from '../../../utils/gameTime.mjs';
+import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { recordStaffActionTx } from './staffActionLogService.mjs';
 import { consumeFreshCodeTx } from './staffFreshCodeService.mjs';
 import { inJobHoldTransaction } from './jobHoldService.mjs';
@@ -43,9 +45,9 @@ import {
   owedRewardsSummaryKey,
   removeOwedWeeklyRewardsTx,
 } from './timeBackWeeklyRewards.mjs';
+import { applyDerivedRulesTx, restoreBirthDatesTx } from './timeBackBirthDates.mjs';
 import {
   applyCounterRuleTx,
-  applyDerivedRulesTx,
   applyFieldRuleTx,
   careerTicksCoverWindow,
   countCounterRule,
@@ -272,9 +274,10 @@ export async function previewTimeBack(input, now = new Date()) {
 export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
   const window = parseWindow(input, now);
   const w = windowParams(window);
+  let studNotifications = [];
   // The nightly-job barrier first, waiting out running jobs without holding a
   // pooled connection (inJobHoldTransaction; Equoria-puj1e.5.2).
-  return inJobHoldTransaction(
+  const applied = await inJobHoldTransaction(
     async (tx, hold) => {
       if (!hold.held) {
         throw new TimeBackError(
@@ -323,9 +326,11 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
           ? 0
           : (await applyCounterRuleTx(tx, record.id, rule, w)).changed;
       }
-      for (const derived of await applyDerivedRulesTx(tx, record.id, w)) {
-        fields[derived.key] = derived.changed;
+      const derived = await applyDerivedRulesTx(tx, record.id, w);
+      for (const { key, changed } of derived.changes) {
+        fields[key] = changed;
       }
+      studNotifications = derived.notifications;
       fields[owedClaimsSummaryKey] = owedClaims;
       fields[owedRewardsSummaryKey] = owedRewards;
       const summary = {
@@ -357,6 +362,10 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
     },
     { timeout: applyTimeoutMs, maxWait: 10_000 },
   );
+  for (const note of studNotifications) {
+    finalizeNotificationAfterCommit(note.userId, note.type, note.payload);
+  }
+  return applied;
 }
 
 /**
@@ -394,13 +403,19 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       const restored = {};
       const skipped = {};
       const skippedRows = {};
-      for (const column of restorableColumns) {
-        const outcome = await restoreColumnTx(tx, timeBackId, column);
-        restored[column.key] = outcome.restored;
-        skipped[column.key] = outcome.skipped;
+      const record = (key, outcome) => {
+        restored[key] = outcome.restored;
+        skipped[key] = outcome.skipped;
         if (outcome.skippedRows.length > 0) {
-          skippedRows[column.key] = outcome.skippedRows;
+          skippedRows[key] = outcome.skippedRows;
         }
+      };
+      // The horses first, as apply takes them.
+      for (const [key, outcome] of Object.entries(await restoreBirthDatesTx(tx, timeBackId))) {
+        record(key, outcome);
+      }
+      for (const column of restorableColumns) {
+        record(column.key, await restoreColumnTx(tx, timeBackId, column));
       }
       restored[owedClaimsSummaryKey] = owed.restored;
       skipped[owedClaimsSummaryKey] = owed.skipped;

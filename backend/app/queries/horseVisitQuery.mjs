@@ -49,6 +49,7 @@ import {
   publicTraitModifiers,
 } from '../../modules/traits/index.mjs';
 import {
+  breedingAgeState,
   calculateOverallConformation,
   camarilloRegistrationStatus,
   starterStatKeys,
@@ -278,7 +279,8 @@ export async function getHorseVisit(
   const view = withoutUnrevealedTraits(row);
   const traits = asFlagObject(view.epigeneticModifiers);
   const phenotype = asFlagObject(row.phenotype);
-  const studMode = studModeByStatus[row.studStatus] ?? null;
+  // A horse stands at stud only at the breeding ages, whatever its stored status (Equoria-wa1ze).
+  const studMode = breedingAgeState(row) ? null : (studModeByStatus[row.studStatus] ?? null);
   const health = withHealth(row);
 
   return {

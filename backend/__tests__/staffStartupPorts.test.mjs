@@ -1,7 +1,7 @@
 /**
  * Equoria-masgo: the staff module's start-up ports fail closed until the app fills them.
  *
- * The staff routes reach other modules' rules and tools through five ports, because the
+ * The staff routes reach other modules' rules and tools through six ports, because the
  * staff module cannot import those modules without a cycle. Only the app layer fills them:
  * backend/app/routers.mjs calls each register* in buildRouters. Unfilled, every port throws
  * a clear error rather than answer with nothing, so a script or test that skips the app
@@ -18,7 +18,8 @@
 
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 
-import { horseNameRejectionReason } from '../modules/horses/index.mjs';
+import prisma from '../../packages/database/prismaClient.mjs';
+import { declinePendingRequestsForSire, horseNameRejectionReason } from '../modules/horses/index.mjs';
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
 import { processWeeklySalaries, replayGroomPayrollTx } from '../modules/grooms/index.mjs';
 import { replayRiderPayrollTx } from '../modules/riders/index.mjs';
@@ -64,6 +65,17 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
       );
     }
     expect(port.horseTraitView(modifiers, { includeHidden: false })).not.toHaveProperty('hidden');
+  });
+
+  it('declining stud requests: throws unregistered; registered, runs the horses rule in the transaction', async () => {
+    const port = await freshPort('studRequestPort.mjs');
+    const params = { sireId: 2_147_483_000, reason: 'listingChanged' }; // no such stallion
+    await expect(port.declineStudRequestsTx(prisma, params)).rejects.toThrow(
+      'Declining stud requests was not registered at start-up',
+    );
+
+    port.registerStudRequestDecline(declinePendingRequestsForSire);
+    expect(await port.declineStudRequestsTx(prisma, params)).toEqual([]);
   });
 
   it('groom payday: throws unregistered; registered, hands back the registered payday', async () => {

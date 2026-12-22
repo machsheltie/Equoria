@@ -81,7 +81,7 @@ export function isMaleHorse(horse) {
 }
 
 /** 'tooYoung', 'retired' or null: the breeding age window, the same for both sexes. */
-function breedingAgeState(horse, now) {
+export function breedingAgeState(horse, now = new Date()) {
   const ageYears = getHorseAgeYears(horse.dateOfBirth, now);
   if (ageYears < minBreedingAgeYears) {
     return 'tooYoung';
@@ -357,6 +357,27 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
     select: { name: true },
   });
   return foalBreedRefusal(foalBreedId, breedRecord?.name) ?? { ok: true };
+}
+
+/**
+ * The breeding ages of a pair, asked again by a transaction that has just written both
+ * rows and so holds them (Equoria-wa1ze). Staff can change a horse's age between
+ * validateBreedingPair and the claim; this fresh statement reads the ages the locked rows
+ * really have, and nobody can change them before the caller commits. The caller throws on
+ * a refusal, so its claim rolls back.
+ *
+ * @param {object} tx - the caller's interactive transaction client, holding both rows
+ * @param {{ sireId: number, damId: number }} pair
+ * @returns {Promise<null | { ok: false, status: 400, message: string, kind: 'sire' | 'mare' }>}
+ */
+export async function heldPairAgeRefusal(tx, { sireId, damId }) {
+  const held = await tx.horse.findMany({
+    where: { id: { in: [sireId, damId] } },
+    select: { id: true, name: true, dateOfBirth: true },
+  });
+  const rowOf = id => held.find(horse => horse.id === id);
+  const now = new Date();
+  return sireAgeRefusal(rowOf(sireId), now) ?? mareAgeRefusal(rowOf(damId), now);
 }
 
 /**

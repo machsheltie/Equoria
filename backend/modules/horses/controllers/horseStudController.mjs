@@ -38,13 +38,47 @@ const studStatusByMode = Object.freeze({
   private: studStatuses.private,
 });
 
-const studListingSelect = { id: true, name: true, sex: true, studStatus: true, studFee: true };
+const studListingSelect = {
+  id: true,
+  name: true,
+  sex: true,
+  age: true,
+  dateOfBirth: true,
+  studStatus: true,
+  studFee: true,
+};
 
 /** The written listing, with the sex the horse has today (Equoria-wa1ze). */
-const listingOf = (updated, { age, dateOfBirth }) => ({
-  ...updated,
-  sex: liveHorseSex({ sex: updated.sex, age, dateOfBirth }),
+const listingOf = ({ age, dateOfBirth, ...listing }) => ({
+  ...listing,
+  sex: liveHorseSex({ sex: listing.sex, age, dateOfBirth }),
 });
+
+/**
+ * The body refusing a stallion outside the 3-20 breeding window, or null.
+ * Owner rulings (Stacey, 2026-10-23, Equoria-e7tgc.2 / Equoria-e7tgc.4 /
+ * Equoria-0norx.2): stallions stand at stud only within it. Retired stallions
+ * (21+) cannot be listed or have their listing edited, though owners can still
+ * unlist them via DELETE.
+ */
+function studAgeRefusal({ name, dateOfBirth }) {
+  const ageYears = getHorseAgeYears(dateOfBirth);
+  if (ageYears < minBreedingAgeYears) {
+    return {
+      success: false,
+      code: 'stallionTooYoungForStud',
+      message: `${name} cannot stand at stud until he is ${minBreedingAgeYears} years old.`,
+    };
+  }
+  if (ageYears > maxBreedingAgeYears) {
+    return {
+      success: false,
+      code: 'stallionRetiredFromStud',
+      message: `${name} is retired and cannot stand at stud (${ageYears} game-years; horses breed until ${maxBreedingAgeYears}).`,
+    };
+  }
+  return null;
+}
 const busyMessage = 'The stud barn is busy right now, please retry in a moment.';
 
 /** The error `requireOwnership('horse')` throws for a horse the caller cannot see (CWE-639). */
@@ -100,24 +134,9 @@ export async function listHorseAtStud(req, res) {
       });
     }
 
-    // Owner rulings (Stacey, 2026-10-23, Equoria-e7tgc.2 / Equoria-e7tgc.4 /
-    // Equoria-0norx.2): stallions stand at stud only within the 3-20 breeding
-    // window. Retired stallions (21+) cannot be listed or have their listing
-    // edited, though owners can still unlist them via DELETE.
-    const ageYears = getHorseAgeYears(req.horse.dateOfBirth);
-    if (ageYears < minBreedingAgeYears) {
-      return res.status(400).json({
-        success: false,
-        code: 'stallionTooYoungForStud',
-        message: `${req.horse.name} cannot stand at stud until he is ${minBreedingAgeYears} years old.`,
-      });
-    }
-    if (ageYears > maxBreedingAgeYears) {
-      return res.status(400).json({
-        success: false,
-        code: 'stallionRetiredFromStud',
-        message: `${req.horse.name} is retired and cannot stand at stud (${ageYears} game-years; horses breed until ${maxBreedingAgeYears}).`,
-      });
+    const ageRefusal = studAgeRefusal(req.horse);
+    if (ageRefusal) {
+      return res.status(400).json(ageRefusal);
     }
 
     const studFee = Number(req.body?.studFee);
@@ -166,6 +185,16 @@ export async function listHorseAtStud(req, res) {
           if (claim.count !== 1) {
             throw horseNotFound();
           }
+          // The claim holds the row now: ask his age again, as staff may have changed it
+          // since the check above (Equoria-wa1ze). Throwing rolls the listing back.
+          const listed = await tx.horse.findUnique({
+            where: { id: horseId },
+            select: studListingSelect,
+          });
+          const heldAgeRefusal = studAgeRefusal(listed);
+          if (heldAgeRefusal) {
+            throw Object.assign(new Error(heldAgeRefusal.code), { studRefusal: heldAgeRefusal });
+          }
           const declined =
             studStatus === studStatusByMode.private
               ? []
@@ -173,13 +202,7 @@ export async function listHorseAtStud(req, res) {
                   sireId: horseId,
                   reason: 'listingChanged',
                 });
-          return {
-            updated: await tx.horse.findUnique({
-              where: { id: horseId },
-              select: studListingSelect,
-            }),
-            notifications: declined,
-          };
+          return { updated: listed, notifications: declined };
         },
         { timeout: 30000 },
       ),
@@ -196,9 +219,12 @@ export async function listHorseAtStud(req, res) {
     return res.status(200).json({
       success: true,
       message: `Horse ${updated.name} listed at stud`,
-      data: listingOf(updated, req.horse),
+      data: listingOf(updated),
     });
   } catch (error) {
+    if (error.studRefusal) {
+      return res.status(400).json(error.studRefusal);
+    }
     const mapped = sendMappedError(res, error);
     if (mapped) {
       return mapped;
@@ -262,7 +288,7 @@ export async function unlistHorseAtStud(req, res) {
     return res.status(200).json({
       success: true,
       message: `Horse ${updated.name} unlisted from stud`,
-      data: listingOf(updated, req.horse),
+      data: listingOf(updated),
     });
   } catch (error) {
     const mapped = sendMappedError(res, error);

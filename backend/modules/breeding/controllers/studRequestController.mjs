@@ -29,7 +29,12 @@ import logger from '../../../utils/logger.mjs';
 import { gestationDays } from '../../../constants/time.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { validateBreedingPair, pregnancyClaimData, pinHorseOwnerTx } from '../../horses/index.mjs';
+import {
+  validateBreedingPair,
+  heldPairAgeRefusal,
+  pregnancyClaimData,
+  pinHorseOwnerTx,
+} from '../../horses/index.mjs';
 import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import {
   InsufficientFundsError,
@@ -170,10 +175,11 @@ export async function requestPrivateStud(req, res) {
             await pinSire();
           }
 
-          // With the mare row held, re-read her (a new statement sees anything
-          // committed while this request waited) and re-check her eligibility.
+          // With both rows held, re-read them (a new statement sees anything
+          // committed while this request waited) and re-check the pair.
+          const heldSire = await tx.horse.findUnique({ where: { id: sireId } });
           const heldDam = await tx.horse.findUnique({ where: { id: damId } });
-          const recheck = await validateBreedingPair({ sire, dam: heldDam, client: tx });
+          const recheck = await validateBreedingPair({ sire: heldSire, dam: heldDam, client: tx });
           if (!recheck.ok) {
             throw new BookingRefusal(recheck.status, { success: false, message: recheck.message });
           }
@@ -413,6 +419,15 @@ export async function approveStudRequest(req, res) {
           } else {
             await claimDam();
             await pinSire();
+          }
+
+          // Equoria-wa1ze: staff may have changed an age since the check above.
+          const ageRefusal = await heldPairAgeRefusal(tx, { sireId: sire.id, damId: dam.id });
+          if (ageRefusal) {
+            throw new Decline(
+              ageRefusal.kind === 'sire' ? 'stallionUnavailable' : 'mareIneligible',
+              ageRefusal.message,
+            );
           }
 
           // ── Last claim write: the request itself ──

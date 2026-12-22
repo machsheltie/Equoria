@@ -1,0 +1,190 @@
+/**
+ * Outage time-back: what follows from a horse's moved birth date (Equoria-wa1ze,
+ * docs/features/admin-time-back.md) — its age, its sex and its stud listing. Apply
+ * works them out from the birth dates the rulebook moved (timeBackRules.mjs) and
+ * records each change; undo puts them back with the birth date or not at all.
+ */
+
+import { Prisma } from '../../../../packages/database/prismaClient.mjs';
+import { gameDateKey } from '../../../utils/gameTime.mjs';
+import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
+import { listedStudStatuses, studStatuses } from '../../../constants/schema.mjs';
+import { declineStudRequestsTx } from './studRequestPort.mjs';
+import { updateAndRecordTx } from './timeBackRules.mjs';
+
+/**
+ * Values that follow a moved birth date, recorded like every other change. Undo
+ * puts them back with the birth date, never on their own (restoreBirthDatesTx).
+ * A stud listing is two columns, counted once, under its status.
+ */
+const horseAgeRule = Object.freeze({ key: 'Horse.age', table: 'horses', column: 'age' });
+const horseSexRule = Object.freeze({ key: 'Horse.sex', table: 'horses', column: 'sex' });
+const studFeeRule = Object.freeze({ key: 'Horse.studFee', table: 'horses', column: 'studFee' });
+const studStatusRule = Object.freeze({
+  key: 'Horse.studStatus',
+  table: 'horses',
+  column: 'studStatus',
+});
+
+/**
+ * Recompute Horse.age for each birth date moved by this time-back, and for a horse
+ * that is under 3 again (Equoria-wa1ze): call it a filly or colt again (the nightly
+ * pass stored Mare or Stallion when it turned 3 inside the window) and end its stud
+ * listing as its owner would, declining the pending requests (owner ruling S-Q2).
+ * The horses are already locked, by the birth-date rule.
+ *
+ * @returns {Promise<{ changes: Array<{ key: string, changed: number }>,
+ *   notifications: object[] }>} `notifications`: to finalize after the commit
+ */
+export async function applyDerivedRulesTx(tx, timeBackId, w) {
+  const today = Prisma.sql`${w.todayDate}::date`;
+  const moved = Prisma.sql`
+    SELECT ("rowId")::int FROM "time_back_changes"
+    WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses' AND "field" = 'dateOfBirth'`;
+  const ageExpr = Prisma.sql`GREATEST(FLOOR((${today} - t."dateOfBirth") / 7.0), 0)::int`;
+  const age = await updateAndRecordTx(
+    tx,
+    timeBackId,
+    horseAgeRule,
+    Prisma.sql`
+      SELECT t."id" AS rid, t."age" AS old, ${ageExpr} AS nv FROM "horses" t
+      WHERE t."id" IN (${moved}) AND t."age" IS DISTINCT FROM ${ageExpr}
+      FOR NO KEY UPDATE OF t`,
+  );
+  const sex = await updateAndRecordTx(
+    tx,
+    timeBackId,
+    horseSexRule,
+    Prisma.sql`
+      SELECT t."id" AS rid, t."sex" AS old,
+        CASE t."sex" WHEN 'Mare' THEN 'Filly' ELSE 'Colt' END AS nv
+      FROM "horses" t
+      WHERE t."id" IN (${moved}) AND t."sex" IN ('Mare', 'Stallion')
+        AND ${ageExpr} < ${minActiveAgeYears}::int
+      FOR NO KEY UPDATE OF t`,
+  );
+  const leavingStud = Prisma.sql`
+    t."id" IN (${moved}) AND t."studStatus" IN (${Prisma.join([...listedStudStatuses])})
+      AND ${ageExpr} < ${minActiveAgeYears}::int`;
+  // The fee first, while the status still says which horses are listed.
+  await updateAndRecordTx(
+    tx,
+    timeBackId,
+    studFeeRule,
+    Prisma.sql`
+      SELECT t."id" AS rid, t."studFee" AS old, 0 AS nv FROM "horses" t
+      WHERE ${leavingStud} FOR NO KEY UPDATE OF t`,
+  );
+  const stud = await updateAndRecordTx(
+    tx,
+    timeBackId,
+    studStatusRule,
+    Prisma.sql`
+      SELECT t."id" AS rid, t."studStatus" AS old, ${studStatuses.none}::text AS nv FROM "horses" t
+      WHERE ${leavingStud} FOR NO KEY UPDATE OF t`,
+  );
+  const notifications = [];
+  if (stud.changed > 0) {
+    const left = await tx.$queryRaw`
+      SELECT "rowId"::int AS "sireId" FROM "time_back_changes"
+      WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses' AND "field" = 'studStatus'
+      ORDER BY 1`;
+    for (const { sireId } of left) {
+      notifications.push(
+        ...(await declineStudRequestsTx(tx, { sireId, reason: 'listingChanged' })),
+      );
+    }
+  }
+  return { changes: [age, sex, stud], notifications };
+}
+
+/**
+ * Undo the birth dates and everything that follows from them, horse by horse, all
+ * or none (Equoria-wa1ze). A horse whose birth date still holds what the apply
+ * wrote gets it back, and then:
+ *  - age: its recorded value if untouched since. If the nightly pass has aged it
+ *    since, the age of the restored birth date, but never a new 21: turning 21
+ *    releases the horse's staff, which is the nightly pass's to do.
+ *  - sex: the word for the age that results.
+ *  - stud listing: its recorded value if he is 3 or older again, is still off stud
+ *    and has not been sold since (a listing is its owner's decision, so a buyer
+ *    never gets the seller's). Requests declined by the apply stay declined.
+ * A horse whose birth date changed since keeps all four as they are now.
+ *
+ * Two statements: the first takes the rows, the second reads them once held, so a
+ * sale or a staff change that committed while this waited is seen.
+ *
+ * @returns {Promise<Record<string, { restored: number, skipped: number, skippedRows: string[] }>>}
+ */
+export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
+  const recorded = field => Prisma.sql`
+    SELECT "rowId"::int AS "horseId", "oldValue" #>> '{}' AS "old", "newValue" #>> '{}' AS "new"
+    FROM "time_back_changes"
+    WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses' AND "field" = ${field}`;
+  const held = await tx.$queryRaw`
+    SELECT h."id" FROM "horses" h JOIN (${recorded('dateOfBirth')}) b ON b."horseId" = h."id"
+    WHERE h."dateOfBirth" = b."new"::date
+    ORDER BY h."id"
+    FOR NO KEY UPDATE OF h`;
+  const heldIds = held.map(row => row.id);
+  const restoredHorses = await tx.$queryRaw`
+    WITH aged AS (
+      SELECT h."id", b."old"::date AS "born",
+        CASE
+          WHEN a."horseId" IS NULL THEN h."age"
+          WHEN h."age" IS NOT DISTINCT FROM a."new"::int THEN a."old"::int
+          ELSE GREATEST(h."age", LEAST(${maxActiveAgeYears}::int,
+            FLOOR((${gameDateKey(now)}::date - b."old"::date) / 7.0)::int))
+        END AS "age",
+        s."old" AS "studStatus", f."old"::int AS "studFee",
+        s."horseId" IS NOT NULL AND h."studStatus" = s."new"
+          AND h."studFee" IS NOT DISTINCT FROM f."new"::int
+          AND NOT EXISTS (
+            SELECT 1 FROM "horse_sales" sale JOIN "time_backs" tb ON tb."id" = ${timeBackId}
+            WHERE sale."horseId" = h."id" AND sale."soldAt" >= tb."appliedAt"
+          ) AS "stillOffStud"
+      FROM "horses" h
+      JOIN (${recorded('dateOfBirth')}) b ON b."horseId" = h."id"
+      LEFT JOIN (${recorded('age')}) a ON a."horseId" = h."id"
+      LEFT JOIN (${recorded('studStatus')}) s ON s."horseId" = h."id"
+      LEFT JOIN (${recorded('studFee')}) f ON f."horseId" = h."id"
+      WHERE h."id" = ANY(${heldIds}::int[])
+    ),
+    resulting AS (
+      SELECT aged.*, "age" >= ${minActiveAgeYears}::int AS "grown",
+        "stillOffStud" AND "age" >= ${minActiveAgeYears}::int AS "relisted"
+      FROM aged
+    )
+    UPDATE "horses" u SET
+      "dateOfBirth" = r."born",
+      "age" = r."age",
+      "sex" = CASE
+        WHEN r."grown" AND u."sex" = 'Filly' THEN 'Mare'
+        WHEN r."grown" AND u."sex" = 'Colt' THEN 'Stallion'
+        WHEN NOT r."grown" AND u."sex" = 'Mare' THEN 'Filly'
+        WHEN NOT r."grown" AND u."sex" = 'Stallion' THEN 'Colt'
+        ELSE u."sex" END,
+      "studStatus" = CASE WHEN r."relisted" THEN r."studStatus" ELSE u."studStatus" END,
+      "studFee" = CASE WHEN r."relisted" THEN r."studFee" ELSE u."studFee" END
+    FROM resulting r WHERE u."id" = r."id"
+    RETURNING u."id", r."relisted"`;
+
+  const wentBack = new Set(restoredHorses.map(row => row.id));
+  const relisted = new Set(restoredHorses.filter(row => row.relisted).map(row => row.id));
+  const outcomes = {};
+  for (const [key, field, back] of [
+    ['Horse.dateOfBirth', 'dateOfBirth', wentBack],
+    [horseAgeRule.key, horseAgeRule.column, wentBack],
+    [horseSexRule.key, horseSexRule.column, wentBack],
+    [studStatusRule.key, studStatusRule.column, relisted],
+  ]) {
+    const rows = await tx.$queryRaw`${recorded(field)} ORDER BY 1`;
+    const skippedRows = rows.filter(row => !back.has(row.horseId)).map(row => String(row.horseId));
+    outcomes[key] = {
+      restored: rows.length - skippedRows.length,
+      skipped: skippedRows.length,
+      skippedRows: skippedRows.slice(0, 50),
+    };
+  }
+  return outcomes;
+}

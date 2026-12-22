@@ -148,8 +148,10 @@ time back too, the same as every other game clock.**
 **Rule 3 — job counters:** `Groom.careerWeeks` (groomCareerProgression, Mon
 09:45 UTC), `Rider.careerWeeks` and `Trainer.careerWeeks`
 (weeklyRiderTrainerCareerWeeks, Mon 00:15 UTC).
-`Horse.age` is recomputed from the shifted birth date in the same transaction,
-and a horse under 3 again is stored as a Filly or Colt again (Equoria-wa1ze).
+`Horse.age` is recomputed from the shifted birth date in the same transaction.
+A horse under 3 again is stored as a Filly or Colt again, and his stud listing
+ends as if his owner had withdrawn it: the pending requests are declined and the
+mares' owners told (Equoria-wa1ze).
 Foal ages follow the shifted birth date on the Eastern calendar. Undo reports
 changes recorded by older runs for retired foal fields as skipped.
 
@@ -324,7 +326,12 @@ minutes. A hold must therefore be durable:
 every other recorded old value only where the field still holds the value the
 time-back wrote; values changed by play since then are left alone and
 listed — every one the undo did not restore, including a value play set back to
-exactly its pre-time-back value (Codex r2 #8). It needs its own fresh emailed code, is recorded and linked to the
+exactly its pre-time-back value (Codex r2 #8). A horse's birth date, age, sex and
+stud listing go back together or not at all (`restoreBirthDatesTx`,
+Equoria-wa1ze): if the birth date changed since, all four stay as they are; if it
+goes back, the sex is the word for the age that results. The listing comes back
+only if he is 3 or older again, still off stud and not sold since; declined
+requests stay declined. It needs its own fresh emailed code, is recorded and linked to the
 original, and runs once.
 
 **Irreversible effects** (named in the preview, never silently undone): shows

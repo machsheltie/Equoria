@@ -27,9 +27,10 @@ import {
   makePlayer,
   sharedBreed,
 } from '../modules/breeding/__tests__/helpers/studBookingFixtures.mjs';
-import { gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
+import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
 import { processHorseBirthdays } from '../utils/horseAgingSystem.mjs';
 import { createFoalFromPregnancy } from '../modules/horses/services/foalingService.mjs';
+import { writeGrownHorseSexes } from '../modules/horses/services/grownHorseSexes.mjs';
 import { lookupHorses } from '../modules/staff/services/horseLookupService.mjs';
 
 const prefix = 'TestFixture-wa1ze';
@@ -246,6 +247,34 @@ describe('the nightly aging pass', () => {
     const grown = await newHorse(player, 'Filly'); // 5 years old, age stored
     await processHorseBirthdays({ horseIds: [grown.id] });
     expect((await storedRow(grown.id)).sex).toBe('Mare');
+  }, 60_000);
+
+  // Staff made them younger on a server that did not change the word.
+  it('corrects a horse under 3 still stored as a mare or stallion, and touches no other sex', async () => {
+    const aged = (sex, days) =>
+      newHorse(player, sex, { dateOfBirth: gameCalendarDate(new Date(), -days), age: Math.floor(days / 7) });
+    const ids = [];
+    for (const [sex, days] of [
+      ['Mare', 20],
+      ['Stallion', 20],
+      ['Mare', 20],
+      ['Mare', 21],
+      ['Stallion', 21],
+      ['Mare', 21],
+    ]) {
+      ids.push((await aged(sex, days)).id);
+    }
+    // The database client refuses any other word; an old row could still hold one.
+    await prisma.$executeRaw`UPDATE "horses" SET "sex" = 'Gelding' WHERE "id" = ANY(${[ids[2], ids[5]]}::int[])`;
+    const before = await Promise.all(ids.map(storedRow));
+
+    expect(await writeGrownHorseSexes({ horseIds: ids })).toBe(2);
+    const after = await Promise.all(ids.map(storedRow));
+    const expected = ['Filly', 'Colt', 'Gelding', 'Mare', 'Stallion', 'Gelding'];
+    expect(after).toEqual(before.map((row, i) => ({ ...row, sex: expected[i] })));
+
+    expect(await writeGrownHorseSexes({ horseIds: ids })).toBe(0);
+    expect(await Promise.all(ids.map(storedRow))).toEqual(after);
   }, 60_000);
 });
 

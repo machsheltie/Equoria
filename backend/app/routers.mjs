@@ -108,11 +108,17 @@ import {
   registerHorseTraitView,
   registerPayrollReplays,
   registerQuarantinedShowTools,
+  registerStudRequestDecline,
 } from '../modules/staff/index.mjs';
 // Equoria-puj1e.3: a steward's horse rename obeys the players' horse-name rule.
 // Equoria-40uae.4: the horses module's familiarity accrual reads the grooms module's
 // foal care schedule through a port (grooms imports horses, so not the other way).
-import { horseNameRejectionReason, registerFoalCareSchedule } from '../modules/horses/index.mjs';
+// Equoria-wa1ze: a time-back ends a young stallion's stud listing as his owner would.
+import {
+  declinePendingRequestsForSire,
+  horseNameRejectionReason,
+  registerFoalCareSchedule,
+} from '../modules/horses/index.mjs';
 // Equoria-z4v77.5: a steward's horse lookup shows traits through the traits module's public view.
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
 // Equoria-opdt7 (owner ruling q262): the owner's manual groom payday, by the same kind of port.
@@ -186,6 +192,7 @@ export function buildRouters() {
   registerPayrollReplays({ groom: replayGroomPayrollTx, rider: replayRiderPayrollTx });
   registerHorseNameRule(horseNameRejectionReason);
   registerHorseTraitView(publicTraitModifiers);
+  registerStudRequestDecline(declinePendingRequestsForSire);
   registerFoalCareSchedule(foalCareToday);
   registerCraftedTackDefinitions(
     itemId => craftingRecipes.find(recipe => recipe.result === itemId) ?? null,

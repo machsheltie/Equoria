@@ -17,6 +17,7 @@ import { gestationDays } from '../../../constants/time.mjs';
 import { getHorseById } from '../services/horseRouteQueries.mjs';
 import {
   validateBreedingPair,
+  heldPairAgeRefusal,
   pregnancyClaimData,
   pendingRequestMessage,
 } from '../services/breedingPairRules.mjs';
@@ -161,6 +162,12 @@ export async function createFoal(req, res) {
             await pinSire();
           }
 
+          // Equoria-wa1ze: staff may have changed an age since the check above.
+          const ageRefusal = await heldPairAgeRefusal(tx, { sireId: sire.id, damId: dam.id });
+          if (ageRefusal) {
+            throw claimFailure('outsideBreedingAge', { refusal: ageRefusal });
+          }
+
           const pending = await tx.breedingRecord.findFirst({
             where: { damId: dam.id, status: 'PENDING' },
             select: { id: true },
@@ -223,6 +230,11 @@ export async function createFoal(req, res) {
     if (error.claimFailure === 'sireNotOwned') {
       // Byte-identical to the route's ownership 404 (horseFoalRoutes.mjs).
       return res.status(404).json({ success: false, message: 'Sire not found' });
+    }
+    if (error.claimFailure === 'outsideBreedingAge') {
+      return res
+        .status(error.refusal.status)
+        .json({ success: false, message: error.refusal.message, data: null });
     }
     if (error.claimFailure === 'mareHasPendingRequest') {
       return res.status(409).json({

@@ -46,6 +46,7 @@ import {
 } from '../../../utils/notificationService.mjs';
 import {
   validateBreedingPair,
+  heldPairAgeRefusal,
   pregnancyClaimData,
   pendingRequestMessage,
 } from '../../horses/index.mjs';
@@ -193,6 +194,15 @@ export async function bookPublicStud(req, res) {
           } else {
             await claimDam();
             await pinSire();
+          }
+
+          // Equoria-wa1ze: staff may have changed an age since the check above.
+          const ageRefusal = await heldPairAgeRefusal(tx, { sireId, damId });
+          if (ageRefusal) {
+            throw new BookingRefusal(ageRefusal.status, {
+              success: false,
+              message: ageRefusal.message,
+            });
           }
 
           // Owner ruling S-Q4: with the dam row held, a fresh read sees any

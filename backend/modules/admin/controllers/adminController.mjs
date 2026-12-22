@@ -17,7 +17,12 @@
 
 import cronJobService from '../../../services/cronJobs.mjs';
 import nightlyTraitRevealJob from '../../../services/jobs/nightlyTraitRevealJob.mjs';
-import { listHorsePrestigeLedger, runFoalingJob } from '../../horses/index.mjs';
+import {
+  declinePendingRequestsForSire,
+  listHorsePrestigeLedger,
+  minBreedingAgeYears,
+  runFoalingJob,
+} from '../../horses/index.mjs';
 import { finishHorseAge, planHorseAge, writeHorseAgeTx } from '../../../utils/horseAgingSystem.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
@@ -30,6 +35,8 @@ import { cancelShowByOwner, ShowCancelRefusal } from '../../competition/index.mj
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { birthDateForAge, sexAtAge } from '../../../utils/horseAge.mjs';
+import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
+import { listedStudStatuses, studStatuses } from '../../../constants/schema.mjs';
 import { listFoalsInDevelopment } from '../services/foalDevelopmentService.mjs';
 
 // GET /cron/status, GET /cron/health and GET /sse/metrics moved to the Owner's
@@ -233,16 +240,40 @@ export async function setHorseAge(req, res) {
           const horse = await tx.horse.update({
             where: { id: horseId },
             data: { dateOfBirth },
-            select: { id: true, name: true, sex: true, dateOfBirth: true, age: true },
+            select: {
+              id: true,
+              name: true,
+              sex: true,
+              dateOfBirth: true,
+              age: true,
+              studStatus: true,
+            },
           });
           const plan = planHorseAge(horse);
           await writeHorseAgeTx(tx, horseId, plan);
           // Equoria-wa1ze: a horse set below 3 is a filly or colt again, from 3 a mare or stallion.
           const sex = sexAtAge(horse.sex, plan.calculatedAge);
+          // No horse stands at stud before 3: his listing ends as if his owner had withdrawn it
+          // (horseStudController.unlistHorseAtStud), pending requests declined.
+          const leavesStud =
+            plan.calculatedAge < minBreedingAgeYears &&
+            listedStudStatuses.includes(horse.studStatus);
           if (sex !== horse.sex) {
             await tx.horse.update({ where: { id: horseId }, data: { sex }, select: { id: true } });
           }
-          return { horse, plan };
+          let notifications = [];
+          if (leavesStud) {
+            await tx.horse.update({
+              where: { id: horseId },
+              data: { studStatus: studStatuses.none, studFee: 0 },
+              select: { id: true },
+            });
+            notifications = await declinePendingRequestsForSire(tx, {
+              sireId: horseId,
+              reason: 'listingChanged',
+            });
+          }
+          return { horse, plan, notifications };
         }),
       );
     } catch (error) {
@@ -250,6 +281,9 @@ export async function setHorseAge(req, res) {
         return res.status(404).json({ success: false, message: 'No horse has that number.' });
       }
       throw error;
+    }
+    for (const note of written.notifications) {
+      finalizeNotificationAfterCommit(note.userId, note.type, note.payload);
     }
     const result = await finishHorseAge(written.horse, written.plan);
 
