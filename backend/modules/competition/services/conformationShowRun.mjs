@@ -43,6 +43,7 @@ import { paidPlaceCount } from '../rules/competitionRewards.mjs';
 import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { rankConformationClasses } from './conformationShowRanking.mjs';
 import { breedingBoostCap } from './conformationShowScoring.mjs';
+import { conformationClasses } from '../rules/conformationClassRules.mjs';
 import {
   activeGroomsForLegacyEntries,
   applyConformationRewards,
@@ -402,6 +403,7 @@ async function settleClasses(tx, show, frozen, withdrawn, { now, rng }) {
     horseId: horse.id,
     horseName: f.horseName,
     placement,
+    ageClass: conformationClasses.find(c => c.key === f.ageClass)?.name,
     prize: prize ?? 0,
   }));
   return { status: 'completed', results, staffNews, placings };

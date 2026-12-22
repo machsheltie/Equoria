@@ -24,6 +24,7 @@ import { InlineError, SectionLoading } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { horsesForActiveBarn } from './activeBarnHorseFilter';
+import '@/styles/conformationShows.css';
 
 interface SelectedEntry {
   show: { id: number; name: string; entryFee: number };
@@ -65,22 +66,22 @@ const ConformationShowsPanel = (): JSX.Element => {
   };
 
   return (
-    <div data-testid="conformation-shows-panel">
-      <p className="text-sm text-gray-700">
+    <div className="conformation-tab" data-testid="conformation-shows-panel">
+      <p className="conformation-tab__intro">
         Compete on the conformation circuit — judges score type, balance, and movement regardless of
         training discipline. Title points earned here add a permanent breeding-value boost to your
         horse.
       </p>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="block text-sm font-medium text-gray-700">Horse</span>
+      <div className="conformation-tab__choices">
+        <label>
+          <span className="conformation-tab__label">Horse</span>
           <select
             value={selectedHorseId === '' ? '' : String(selectedHorseId)}
             onChange={(e) =>
               setSelectedHorseId(e.target.value === '' ? '' : Number(e.target.value))
             }
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm"
+            className="conformation-tab__select"
             data-testid="conformation-horse-select"
           >
             <option value="">Select a horse…</option>
@@ -92,13 +93,13 @@ const ConformationShowsPanel = (): JSX.Element => {
           </select>
         </label>
 
-        <label className="block">
-          <span className="block text-sm font-medium text-gray-700">Conformation Show</span>
+        <label>
+          <span className="conformation-tab__label">Conformation Show</span>
           <select
             value={selectedShowId === '' ? '' : String(selectedShowId)}
             onChange={(e) => setSelectedShowId(e.target.value === '' ? '' : Number(e.target.value))}
             disabled={isLoading || conformationShows.length === 0}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm"
+            className="conformation-tab__select"
             data-testid="conformation-show-select"
           >
             <option value="">Select a show…</option>
@@ -112,7 +113,7 @@ const ConformationShowsPanel = (): JSX.Element => {
       </div>
 
       {error && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="conformation-tab__error">
           <InlineError
             message={`Couldn't load the conformation shows. ${userMessageFor(error).message}`}
           />
@@ -128,43 +129,42 @@ const ConformationShowsPanel = (): JSX.Element => {
         </div>
       )}
 
-      <div className="mt-4">
-        <button
+      <div>
+        <Button
           type="button"
           onClick={openEntryModal}
           disabled={typeof selectedShowId !== 'number' || typeof selectedHorseId !== 'number'}
-          className="px-4 py-2 bg-amber-600 text-white rounded-md hover:bg-amber-700 disabled:opacity-50"
           data-testid="conformation-open-entry"
         >
           Enter Show
-        </button>
+        </Button>
       </div>
 
-      <section className="mt-8" aria-label="Open conformation shows">
-        <h2 className="text-lg font-semibold text-gray-900">Open Shows</h2>
+      <section aria-label="Open conformation shows">
+        <h2 className="conformation-tab__heading">Open Shows</h2>
         {isLoading && <SectionLoading label="Loading conformation shows" minHeight="80px" />}
         {/* EMPTY only via a successful fetch — never over a failed one. */}
         {!isLoading && !error && conformationShows.length === 0 && (
-          <p className="mt-2 text-sm text-gray-500" data-testid="conformation-empty-state">
+          <p className="conformation-tab__quiet" data-testid="conformation-empty-state">
             No open conformation shows. Check back later.
           </p>
         )}
         {!isLoading && conformationShows.length > 0 && (
-          <ul className="mt-2 divide-y divide-gray-200 border border-gray-200 rounded-md">
+          <ul className="conformation-tab__shows">
             {conformationShows.map((s) => (
               <li
                 key={s.id}
-                className="flex items-center justify-between px-4 py-2 text-sm"
+                className="conformation-tab__show"
                 data-testid={`conformation-show-row-${s.id}`}
               >
-                <div>
-                  <div className="font-medium text-gray-900">{s.name}</div>
-                  <div className="text-gray-500">
+                <div className="conformation-tab__show-words">
+                  <div className="conformation-tab__show-name">{s.name}</div>
+                  <div className="conformation-tab__quiet">
                     {competitionDisciplineLabel(s.discipline)} · {formatDate(s.date)}
                   </div>
                 </div>
                 {/* Equoria-wgfbf: entry debits this fee (Equoria-mwjst). */}
-                <span className="text-gray-700" data-testid={`conformation-show-fee-${s.id}`}>
+                <span data-testid={`conformation-show-fee-${s.id}`}>
                   Entry: <Currency amount={s.entryFee} zeroLabel="Free" />
                 </span>
               </li>

@@ -1,6 +1,6 @@
 /*
- * Conformation Shows (Equoria-ywt9y.2, Equoria-aw2wp): the entry window, and the age
- * class named in the results. Authored CSS on Celestial Night tokens only; every text
+ * Conformation Shows (Equoria-ywt9y.2, Equoria-aw2wp, Equoria-cao7n): the tab, the entry
+ * window, and the age class named in the results. Authored CSS on Celestial Night tokens only; every text
  * colour here is at least 4.5:1 on its own ground. Phone first, nothing scrolls sideways.
  */
 
@@ -62,7 +62,9 @@
   color: var(--text-secondary);
 }
 
-.conformation-entry__groom {
+/* One dropdown for the window's groom and the tab's horse and show. */
+.conformation-entry__groom,
+.conformation-tab__select {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -76,14 +78,100 @@
   text-overflow: ellipsis;
 }
 
-.conformation-entry__groom option {
+.conformation-entry__groom option,
+.conformation-tab__select option {
   background-color: var(--bg-midnight);
   color: var(--text-primary);
 }
 
-.conformation-entry__groom:focus-visible {
+.conformation-entry__groom:focus-visible,
+.conformation-tab__select:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
+}
+
+/* The tab: open on the night page, hairlines between shows, no boxes. */
+.conformation-tab {
+  display: grid;
+  gap: var(--space-5);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.conformation-tab p,
+.conformation-tab h2,
+.conformation-tab ul {
+  margin: 0;
+}
+
+.conformation-tab__intro {
+  max-width: 68ch;
+}
+
+.conformation-tab__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.conformation-tab__label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.conformation-tab__select:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.conformation-tab__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  /* Its own ground: the danger red falls under 4.5:1 on the lighter parts of the sky. */
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--status-danger);
+  background: var(--bg-midnight);
+}
+
+.conformation-tab__heading {
+  margin-bottom: var(--space-2);
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  color: var(--gold-light);
+}
+
+.conformation-tab__shows {
+  padding: 0;
+  list-style: none;
+}
+
+.conformation-tab__show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.conformation-tab__show-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.conformation-tab__show-name {
+  font-weight: 600;
+}
+
+.conformation-tab__quiet {
+  color: var(--text-secondary);
 }
 
 /* A class heading runs across the results table and stays in view when a phone

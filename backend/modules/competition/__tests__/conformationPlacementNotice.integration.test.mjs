@@ -71,6 +71,7 @@ describe('the placement notice', () => {
           discipline: 'Conformation',
           showName: show.name,
           prizeWon,
+          ageClass: 'Adults',
         },
       },
     ];
