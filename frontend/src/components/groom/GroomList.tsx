@@ -241,7 +241,9 @@ const GroomList: React.FC<GroomListProps> = ({
     );
   }
 
-  if (marketplaceError) {
+  // A failed reload keeps the list already on screen, and with it the answer of a hire
+  // (Equoria-srgmd).
+  if (marketplaceError && !marketplaceData) {
     return (
       <div data-testid="groom-list">
         <ErrorState
@@ -508,6 +510,19 @@ const GroomList: React.FC<GroomListProps> = ({
       <p role="status" className="returning-staff__more">
         {joined ? `${joined} has joined your grooms.` : ''}
       </p>
+      {marketplaceError && (
+        <div data-testid="groom-marketplace-error" className="space-y-2">
+          <InlineError message={"The newest list of grooms didn't load."} />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void marketplaceQuery.refetch()}
+          >
+            Try Again
+          </Button>
+        </div>
+      )}
       {pool.isError && (
         <div data-testid="groom-pool-error" className="space-y-2">
           <InlineError message={"The grooms back for hire didn't load."} />

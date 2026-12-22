@@ -126,7 +126,10 @@ const RiderList: React.FC = () => {
 
   // One click hires, the weekly price on the button (q230).
   const handleHire = (rider: PoolRider) => {
-    const index = shown.indexOf(rider);
+    // Where the card will stand once this click has cleared an earlier refused card: its
+    // place in the list itself. Only a kept card that the list lacks counts in `shown`.
+    const at = riders.indexOf(rider);
+    const index = at >= 0 ? at : shown.indexOf(rider);
     clearAttempt();
     setAttempt({ rider, index });
     poolHire.mutate(rider.id, {
@@ -180,6 +183,12 @@ const RiderList: React.FC = () => {
       </div>
     );
   }
+
+  const grid = (
+    <div data-testid="rider-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {cards}
+    </div>
+  );
 
   return (
     <main role="main" aria-label="Rider marketplace" data-testid="rider-list" className="space-y-6">
@@ -277,11 +286,15 @@ const RiderList: React.FC = () => {
         {pool.isPending ? (
           <SectionLoading label="Loading rider marketplace" minHeight="192px" />
         ) : !pool.data ? (
-          <ErrorState
-            title="Error Loading Marketplace"
-            message={userMessageFor(pool.error).message}
-            retry={{ label: 'Retry', onClick: () => void pool.refetch() }}
-          />
+          <>
+            <ErrorState
+              title="Error Loading Marketplace"
+              message={userMessageFor(pool.error).message}
+              retry={{ label: 'Retry', onClick: () => void pool.refetch() }}
+            />
+            {/* The answer of a hire still shows when this list fails (Equoria-srgmd). */}
+            {cards.length > 0 && grid}
+          </>
         ) : cards.length === 0 ? (
           <EmptyState
             variant="no-results"
@@ -297,12 +310,7 @@ const RiderList: React.FC = () => {
             }
           />
         ) : (
-          <div
-            data-testid="rider-grid"
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
-          >
-            {cards}
-          </div>
+          grid
         )}
 
         {pool.data && pool.isError && (

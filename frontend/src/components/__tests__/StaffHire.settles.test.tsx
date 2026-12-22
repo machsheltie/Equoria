@@ -243,3 +243,143 @@ describe('the trainer level note (Equoria-srgmd)', () => {
     expect(lead.parentElement?.parentElement).toHaveClass('returning-staff__notice');
   });
 });
+
+describe('the news of a hire stands where the hired card stood (Equoria-srgmd)', () => {
+  it('rider: a refused card going away with the same click does not push it down', async () => {
+    let waiting = [1, 2, 3, 4].map((id) => rider(id, `Rider ${id}`));
+    server.use(
+      http.get(ridersUrl, () =>
+        HttpResponse.json({ success: true, data: { riders: waiting, total: waiting.length } })
+      ),
+      http.post(`${ridersUrl}/hire`, async ({ request }) => {
+        const { riderId } = (await request.json()) as { riderId: number };
+        waiting = waiting.filter((r) => r.id !== riderId);
+        // Another stable had Rider 1; Rider 2 is the player's.
+        return riderId === 1
+          ? HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 409 })
+          : HttpResponse.json(
+              { success: true, data: { rider: { id: riderId }, cost: 100, remainingMoney: 49900 } },
+              { status: 201 }
+            );
+      })
+    );
+    const user = renderPage(<RiderList />);
+    await user.click(await screen.findByTestId('returning-rider-1-hire'));
+    await within(screen.getByTestId('returning-rider-1')).findByRole('alert');
+    await user.click(screen.getByTestId('returning-rider-2-hire'));
+    await screen.findByText('Rider 2 has joined your riders.');
+
+    const cards = screen.getByTestId('rider-grid').children;
+    expect(cards[0]).toHaveTextContent('Rider 2');
+    expect(cards[0]).toHaveTextContent('Joined your riders.');
+    expect(cards[1]).toHaveAttribute('data-testid', 'returning-rider-3');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Rider 3' })).toHaveFocus());
+  });
+});
+
+describe('a list that fails to load keeps the refusal of a hire (Equoria-srgmd)', () => {
+  it('rider: the newly filtered list fails, the refused card still shows', async () => {
+    const hire = gate();
+    server.use(
+      http.get(ridersUrl, ({ request }) =>
+        new URL(request.url).searchParams.has('level')
+          ? HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 500 })
+          : HttpResponse.json({
+              success: true,
+              data: { riders: [rider(1, 'Ada Vane')], total: 1 },
+            })
+      ),
+      http.post(`${ridersUrl}/hire`, async () => {
+        await hire.wait;
+        return HttpResponse.json(
+          { success: false, message: 'RAW-SERVER-TEXT', code: 'rosterCapReached' },
+          { status: 400 }
+        );
+      })
+    );
+    const user = renderPage(<RiderList />);
+    await user.click(await screen.findByTestId('returning-rider-1-hire'));
+    await chooseLevel(user);
+    await screen.findByText('Error Loading Marketplace');
+    hire.open();
+
+    const alert = await within(await screen.findByTestId('returning-rider-1')).findByRole('alert');
+    expect(alert).toHaveTextContent(/roster/i);
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+  });
+
+  it('groom: the new grooms fail to reload after a refusal, the refused card still shows', async () => {
+    let answered = false;
+    server.use(
+      http.get(`${base}/api/v1/groom-marketplace`, () =>
+        answered
+          ? HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 500 })
+          : HttpResponse.json({ success: true, data: noOffers })
+      ),
+      http.get(groomsUrl, () =>
+        HttpResponse.json({
+          success: true,
+          data: { grooms: [groom(76, 'Abel Marsh')], total: 1 },
+        })
+      ),
+      http.post(`${groomsUrl}/hire`, () => {
+        answered = true;
+        return HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 409 });
+      })
+    );
+    const user = renderPage(<GroomList />);
+    await user.click(await screen.findByTestId('returning-groom-76-hire'));
+
+    await screen.findByText("The newest list of grooms didn't load.");
+    const card = screen.getByTestId('returning-groom-76');
+    expect(within(card).getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+  });
+});
+
+describe('a list read already on its way during a hire (Equoria-srgmd)', () => {
+  it('cannot bring the hired rider back with its older answer', async () => {
+    const stale = gate();
+    const reload = gate();
+    let answered = false;
+    let staleSent = false;
+    server.use(
+      http.get(ridersUrl, async ({ request }) => {
+        const both = [rider(1, 'Ada Vane'), rider(2, 'Bea Holt')];
+        if (answered) {
+          await reload.wait;
+          return HttpResponse.json({ success: true, data: { riders: [both[1]], total: 1 } });
+        }
+        // The first filtered read is asked before the hire and answers after it.
+        if (new URL(request.url).searchParams.has('level')) {
+          await stale.wait;
+          staleSent = true;
+        }
+        return HttpResponse.json({ success: true, data: { riders: both, total: 2 } });
+      }),
+      http.post(`${ridersUrl}/hire`, () => {
+        answered = true;
+        return HttpResponse.json(
+          { success: true, data: { rider: { id: 1 }, cost: 100, remainingMoney: 49900 } },
+          { status: 201 }
+        );
+      })
+    );
+    const user = renderPage(<RiderList />);
+    await screen.findByTestId('returning-rider-1-hire');
+    await chooseLevel(user);
+    await user.selectOptions(screen.getByTestId('star-level-filter'), 'all');
+    await user.click(screen.getByTestId('returning-rider-1-hire'));
+    await screen.findByText('Ada Vane has joined your riders.');
+    stale.open();
+    await waitFor(() => expect(staleSent).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await chooseLevel(user);
+    expect(screen.queryByTestId('returning-rider-1-hire')).not.toBeInTheDocument();
+    reload.open();
+    expect(await screen.findByTestId('returning-rider-2-hire')).toBeInTheDocument();
+    expect(screen.queryByTestId('returning-rider-1-hire')).not.toBeInTheDocument();
+  });
+});
