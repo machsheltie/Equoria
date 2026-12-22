@@ -24,10 +24,11 @@
 -- At, as for every other bay breed), and Seal Brown lists the seven shades, 0.143 each. The Bay base
 -- is a game estimate of one 5-point step, never a quoted share; Bay and Chestnut have no shade
 -- research and take the engine default. The shade split of the black base (Black standard 0.77 /
--- faded 0.23) is unchanged. bayBlackDistribution stays 500.
+-- faded 0.23) is unchanged. bayBlackDistribution follows
+-- the Agouti weights above and is 559 (Equoria-r9xfn; it was 500 while every founder was a/a).
 -- No dun, cream, roan, pinto, white, splash or leopard allele is allowed, so no white coat is rolled
--- and no white-gene question applies. bayBlackDistribution is 500 (the median prior): the bay and black
--- share is a game estimate with no research; it is marked derived so the seed-data audit keeps its
+-- and no white-gene question applies. bayBlackDistribution is 559, the rule value for this profile: the
+-- bay and black share is a game estimate with no research; it is marked derived so the seed-data audit keeps its
 -- fixed list of unknown means. White markings: the bead gives none, so the game default is a
 -- plain face (none 70 / star 14 / strip 8 / blaze 3 / snip 5) and a 15% chance of a marked leg
 -- (coronet / pastern / sock / stocking 45 / 30 / 15 / 10), at most two legs. Breeding keeps any
