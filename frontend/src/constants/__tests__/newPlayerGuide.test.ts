@@ -183,6 +183,9 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
       'All the entry fees go back out as prizes. Each class shares out the fees of its own horses: half to first, 30% to second and 20% to third.'
     );
     expect(joined).not.toMatch(/no prize money/i);
+    expect(joined).toContain(
+      'With only two horses in a class, first gets 62.5% and second 37.5%, and a horse alone in its class gets its entry fee back.'
+    );
   });
 
   it('says traits do not change a show score yet, and promises no premium trainers', () => {

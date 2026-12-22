@@ -455,7 +455,7 @@ describe('checkConformationEligibility (real DB)', () => {
       expect(body.success).toBe(true);
       expect(body.data.eligible).toBe(false);
       expect(body.data.groomAssigned).toBe(false);
-      expect(body.data.errors.some(e => /groom/i.test(e))).toBe(true);
+      expect(body.data.errors).toEqual([`No groom is assigned to ${horse.name} yet.`]);
     });
   });
 

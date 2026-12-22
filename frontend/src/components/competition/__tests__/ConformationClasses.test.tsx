@@ -112,15 +112,18 @@ describe('the entry window names the class before the fee is paid', () => {
     expect(screen.getByTestId('conformation-entry-submit')).toBeDisabled();
   });
 
-  it('says when no groom is assigned to the horse', async () => {
+  // Changed wording (review of Equoria-ywt9y.2): the server says it once, in the player's
+  // words, and the window adds no second line of its own.
+  it('says once when no groom is assigned to the horse', async () => {
     stubEligibility({
       eligible: false,
       ageClass: null,
       groomAssigned: false,
-      errors: ['Horse and groom are required'],
+      errors: ['No groom is assigned to Moonflower yet.'],
     });
     openWindow();
-    expect(await screen.findByText('No groom is assigned to Moonflower yet.')).toBeInTheDocument();
+    await screen.findByText('No groom is assigned to Moonflower yet.');
+    expect(screen.getAllByText(/groom is assigned|groom are required/i)).toHaveLength(1);
   });
 
   it('takes no fee until the class is known, and lets the player ask again', async () => {
