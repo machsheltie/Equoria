@@ -219,6 +219,7 @@ export const correctingMigrations = {
   '20261222720000_venezuelan_criollo_horse_cream_rabicano': ['Venezuelan Criollo horse'],
   // Names its breeds only to give their horses pictures; it changes no breed.
   '20261222790000_finished_breed_portraits': ['Abaco Barb'],
+  '20261222860000_hackney_wild_bay_no_sealskin': ['Hackney Pony'],
 };
 
 /**

@@ -402,11 +402,14 @@ describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315;
   //    bay in the allowed list) and Q-DESK-649 (1 in 30 wild bay).
   //  - Adaev, American Saddlebred, Morgan A+ (Wild bay): Equoria-rm07z, owner ruling Q-DESK-941 A (2026-12-18),
   //    commit 173110c1c.
+  //  - Hackney Horse, Hackney Pony A+ (wild bay): Equoria-j6cg4.1, owner ruling 2026-12-22 (chat).
   const admittedNewAlleles = {
     'American Miniature Horse': { W_DominantWhite: ['W13'] },
     Abyssinian: { A_Agouti: ['A+'] },
     Adaev: { A_Agouti: ['A+'] },
     'American Saddlebred': { A_Agouti: ['A+'] },
+    'Hackney Horse': { A_Agouti: ['A+'] },
+    'Hackney Pony': { A_Agouti: ['A+'] },
     Morgan: { A_Agouti: ['A+'] },
   };
   const carriesNew = (pair, breed, locus) =>

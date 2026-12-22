@@ -1,18 +1,26 @@
 /**
  * Hackney Pony coat colors (Equoria-kur12). The bead's targets are game estimates (never
  * observations, never shown to players), as shares of the whole generated breed:
- *   Bay 65%        Standard 31.85, Golden 5.85, Blood 7.8, Copper 5.85, Mahogany 10.4, Honey 3.25, Wild 0
+ *   Bay 65%        Standard 31.85, Golden 5.85, Blood 7.8, Copper 5.85, Mahogany 10.4, Honey 3.25
  *   Chestnut 11%   Standard 3.19, Red 3.52, Light 1.21, Golden 0.77, Dark 1.65 + Liver 0.66
  *   Black 24%      Nonfading 18.48, Fading 5.52
  * The three add to 100, so there is no unknown share. Only the E and A loci vary (e/e 0.11,
  * a/a = 24 / 89 = 0.2697 of the E/- horses); every other locus has one allowed pair, so no overlay or
- * pattern flag ever appears. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never
+ * pattern flag ever appears. Dark Chestnut never
  * rolls on its own: the engine names it Liver Chestnut by genotype, so the two are tested together.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so seal brown is
  * counted INSIDE the Bay 65 (At/a and At/At with E/-). The plain bay shades keep bayKept of each
- * bay target, which is 0.6451 / 0.7303 (the A-carrying genotypes over the non-a/a genotypes). No
+ * bay target, which is 0.6399 / 0.7303 (the A-carrying genotypes over the non-a/a genotypes). No
  * roan, dun, cream or other modifier is allowed, so there is no Seal Brown Roan or Seal Dun.
+ *
+ * Wild Bay (owner ruling 2026-12-22, Equoria-j6cg4; authorises this change to an existing test):
+ * every bay breed can be wild bay, rarely. Old contract: Wild Bay never rolls. New contract: it is
+ * the A+ allele, taken out of A/A and A/a and counted INSIDE the Bay 65 (A+/A 0.0024, A+/a 0.0028).
+ * Seal brown, chestnut and black keep their shares.
+ *
+ * Sealskin (owner ruling 2026-12-22, chat-2026-12-22-sealskin-needs-cream): only a breed with cream has
+ * it. Old contract: seven seal brown shades. New contract: six here, and the seal brown total is unchanged.
  *
  * Expected shares are the bead's hard-coded targets (below), never computed from the seed's
  * weights. Every shade tolerance is at most 0.15 points, so the shade sample is its own seeded
@@ -43,13 +51,14 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-// A-carrying (bay coat) genotypes 0.28 + 0.2434 + 0.1217 over the non-a/a 0.7303 (At/a and At/At are seal).
-const bayKept = (0.28 + 0.2434 + 0.1217) / 0.7303;
+// Plain bay genotypes 0.2772 + 0.241 + 0.1217 over the non-a/a 0.7303 (At/a and At/At are seal, A+ is wild bay).
+const bayKept = (0.2772 + 0.241 + 0.1217) / 0.7303;
+const wildBayPercent = (65 * (0.0024 + 0.0028)) / 0.7303;
+const sealBrownPercent = (65 * (0.07 + 0.0152)) / 0.7303;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -112,14 +121,14 @@ describe('Hackney Pony coat colors (Equoria-kur12)', () => {
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
   it('rolls only the named bay, seal brown, chestnut and black coats, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
+    const known = new Set([...bayNames, 'Wild Bay', ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
   it('rolls bay 65 (seal brown inside it), chestnut 11 and black 24 at the targets', () => {
-    near([...bayNames, ...sealBrownNames], 65);
-    near(sealBrownNames, 65 * (1 - bayKept));
+    near([...bayNames, 'Wild Bay', ...sealBrownNames], 65);
+    near(sealBrownNames, sealBrownPercent);
     near(chestnutNames, 11);
     near(blackNames, 24);
   });
@@ -130,8 +139,10 @@ describe('Hackney Pony coat colors (Equoria-kur12)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay rarely, from the A+ allele and not from a shade weight', () => {
+    near(['Wild Bay'], wildBayPercent);
+    expect(share(['Wild Bay'])).toBeGreaterThan(0);
+    expect(counts.has('Sealskin')).toBe(false);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

@@ -31,6 +31,12 @@ const sealShadeWeight = 0.143;
 // Exempt: owner-approved At odds of their own (Saddlebred, Morgan, Abaga). The Abaga
 // has no weighted A at all (a/a, At/a, At/At), so it is also outside bayBreeds.
 const ownResearch = new Set(['American Saddlebred', 'Morgan', 'Abaga']);
+// Owner rulings 2026-12-22 (Equoria-j6cg4.1; authorise these changes to an existing test): the Hackneys
+// carry wild bay (A+), and have no Sealskin because they carry no cream. Old contract: no A+, seven shades.
+const wildBayFromPlainBay = new Set(['Hackney Horse', 'Hackney Pony']);
+const withoutSealskin = new Set(['Hackney Horse', 'Hackney Pony']);
+const sixShadeWeight = 0.167;
+const shadesOf = name => (withoutSealskin.has(name) ? sealShades.filter(shade => shade !== 'sealskin') : sealShades);
 // The seeds round each weight to 4 decimals (error e <= 0.00005 per term). The test recovers
 // each breed's original A/A and A/a weight from the rounded new ones, so for A/A the
 // deviation is 0.36*e1 - 0.64*e2 - 0.64*e3, at most 0.000082; the largest seed deviation
@@ -126,7 +132,12 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     const covered = bayBreeds.filter(name => !ownResearch.has(name));
     expect(covered.length).toBeGreaterThan(340);
     for (const name of covered) {
-      const weights = agoutiWeights(profiles.get(name));
+      const weights = { ...agoutiWeights(profiles.get(name)) };
+      if (wildBayFromPlainBay.has(name)) {
+        // A+ came out of A/A and A/a one for one after the split, so it is put back first.
+        weights['A/A'] += weights['A+/A'];
+        weights['A/a'] += weights['A+/a'];
+      }
       const w = pair => weights[pair] ?? 0;
       const originalAA = w('A/A') + w('A/At') + w('At/At');
       const originalAa = w('A/a') + w('At/a');
@@ -187,24 +198,24 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     expect(off).toEqual([]);
   });
 
-  it('gives every bay breed a Seal Brown shade map listing all seven shades', () => {
+  it('gives every bay breed a Seal Brown shade map listing every shade it has', () => {
     const missing = bayBreeds.filter(name => {
       const shades = profiles.get(name).shadeBias?.['Seal Brown'];
-      return !shades || !sealShades.every(shade => shades[shade] > 0);
+      return !shades || !shadesOf(name).every(shade => shades[shade] > 0);
     });
     expect(missing).toEqual([]);
   });
 
-  it('weights each of the seven Seal Brown shades 0.143 in every breed the ruling covers', () => {
+  it('weights the Seal Brown shades equally in every breed the ruling covers', () => {
     const off = [];
     for (const name of bayBreeds.filter(n => !ownResearch.has(n))) {
       const shades = profiles.get(name).shadeBias['Seal Brown'];
-      if (Object.keys(shades).sort().join() !== [...sealShades].sort().join()) {
+      if (Object.keys(shades).sort().join() !== [...shadesOf(name)].sort().join()) {
         off.push(`${name}: shades ${Object.keys(shades).join(',')}`);
         continue;
       }
-      for (const shade of sealShades) {
-        if (shades[shade] !== sealShadeWeight) {
+      for (const shade of shadesOf(name)) {
+        if (shades[shade] !== (withoutSealskin.has(name) ? sixShadeWeight : sealShadeWeight)) {
           off.push(`${name} ${shade}: ${shades[shade]}`);
         }
       }
