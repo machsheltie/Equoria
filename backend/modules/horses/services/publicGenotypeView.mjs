@@ -22,6 +22,13 @@
  *     or, for a row without one, from the horse the request's ownership check
  *     verified (`horseId`/`id` equal to it). Anything else is held back.
  *
+ * Equoria-k02ad: the stored `phenotype` is a working record for the game
+ * (foaling and marking inheritance read it). `withoutHiddenGenotype` sends
+ * anyone but the game admin a named list of its appearance fields
+ * (`visiblePhenotypeKeys`): what names or draws the horse. A key added to the
+ * record later stays on the server until it is added to that list. This does
+ * not depend on the vet's test: the tested owner has the genotype itself.
+ *
  * Genetics slice 2 (Equoria-8xxnf): `appearanceGenome`, the phased genome
  * stored beside `colorGenotype`, is internal. Genetics slice 4 (owner rulings
  * q419, q440): `appearanceTendencies`, the horse's hidden inherited appearance
@@ -32,12 +39,40 @@
  * Copy-on-write (utils/copyOnWriteRewrite.mjs): the input is never mutated.
  * Pure: no database access.
  */
-import { rewriteMatching } from '../../../utils/copyOnWriteRewrite.mjs';
+import { isPlainObject, rewriteMatching } from '../../../utils/copyOnWriteRewrite.mjs';
 
 const holdsGenotype = node => Object.hasOwn(node, 'colorGenotype');
 
 const holdsInternalAppearanceRecord = node =>
   Object.hasOwn(node, 'appearanceGenome') || Object.hasOwn(node, 'appearanceTendencies');
+
+/** The phenotype fields that name or draw a horse, and all a player is sent of it. */
+const visiblePhenotypeKeys = Object.freeze([
+  'colorName',
+  'shade',
+  'faceMarking',
+  'legMarkings',
+  'advancedMarkings',
+  'modifiers',
+]);
+
+const holdsHiddenPhenotype = node =>
+  Object.hasOwn(node, 'phenotype') &&
+  node.phenotype !== null &&
+  (!isPlainObject(node.phenotype) ||
+    Object.keys(node.phenotype).some(key => !visiblePhenotypeKeys.includes(key)));
+
+/** The visible fields the record has; null for a value that is not a record. */
+function visiblePhenotype(phenotype) {
+  if (!isPlainObject(phenotype)) {
+    return null;
+  }
+  return Object.fromEntries(
+    visiblePhenotypeKeys
+      .filter(key => Object.hasOwn(phenotype, key))
+      .map(key => [key, phenotype[key]]),
+  );
+}
 
 function withoutInternalAppearanceKeys(node) {
   const { appearanceGenome: _genome, appearanceTendencies: _tendencies, ...rest } = node;
@@ -96,7 +131,7 @@ function viewerOwns(node, viewer) {
 /**
  * `body` without `appearanceGenome` or `appearanceTendencies` anywhere, and with `colorGenotype` removed
  * from every object (at any depth) unless the viewer is the game admin, or the row is marked `colorGeneticsTested: true`
- * AND the viewer owns the horse.
+ * AND the viewer owns the horse. For anyone but the game admin every `phenotype` holds only its visible fields.
  *
  * @template T
  * @param {T} body
@@ -108,9 +143,16 @@ export function withoutHiddenGenotype(body, viewer = {}) {
   if (viewer.isAdmin === true) {
     return sendable;
   }
+  const holdsHiddenGenotype = node =>
+    holdsGenotype(node) && (node.colorGeneticsTested !== true || !viewerOwns(node, viewer));
   return rewriteMatching(
     sendable,
-    node => holdsGenotype(node) && (node.colorGeneticsTested !== true || !viewerOwns(node, viewer)),
-    withoutGenotypeKey,
+    node => holdsHiddenGenotype(node) || holdsHiddenPhenotype(node),
+    node => {
+      const row = holdsHiddenGenotype(node) ? withoutGenotypeKey(node) : node;
+      return holdsHiddenPhenotype(row)
+        ? { ...row, phenotype: visiblePhenotype(row.phenotype) }
+        : row;
+    },
   );
 }

@@ -10,8 +10,9 @@
  * JSON body unless that row is marked `colorGeneticsTested: true` and the
  * viewer owns the horse (withoutHiddenGenotype), just before it is
  * serialised. The game admin (owner or admin role) is sent every genotype,
- * tested or not (q294). Ownership of a row without `userId` comes from
- * the horse requireOwnership verified for this request (req.horse).
+ * tested or not (q294). Everyone else is sent the named appearance fields of a
+ * `phenotype` and no other key of it (Equoria-k02ad). Ownership of a row
+ * without `userId` comes from the horse requireOwnership verified for this request (req.horse).
  *
  * Mounted once in app.mjs, beside hiddenTraitResponseGuard, ahead of every router.
  */

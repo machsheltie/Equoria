@@ -148,6 +148,43 @@ describe('normalizeHorseDetail', () => {
     expect(horse.markings?.advancedMarkings?.sparseManeTailPresent).toBe(true);
   });
 
+  // Equoria-k02ad: the server sends the appearance fields of a phenotype, not the
+  // whole stored record. The page must read the same coat and picture from both.
+  it('reads the same coat from the appearance fields as from the whole record', () => {
+    const seen = {
+      colorName: 'Rose Grey',
+      shade: 'dark',
+      faceMarking: 'blaze',
+      legMarkings: {
+        frontLeft: 'sock',
+        frontRight: 'none',
+        hindLeft: 'stocking',
+        hindRight: 'none',
+      },
+      advancedMarkings: {
+        bloodyShoulderPresent: true,
+        snowflakePresent: true,
+        frostPresent: false,
+        bodyWhitePresent: false,
+        sparseManeTailPresent: true,
+      },
+      modifiers: { isSooty: true, isFlaxen: false, hasPangare: true, isRabicano: false },
+    };
+    const wholeRecord = { ...seen, isGrey: true, isAppaloosa: true, hasTobiano: true };
+    const imageUrl = '/images/breeds/fixture/rosegrey1.png';
+    const fromSeen = normalizeHorseDetail(detail({ phenotype: seen, imageUrl }));
+    const fromWhole = normalizeHorseDetail(detail({ phenotype: wholeRecord, imageUrl }));
+    expect(fromSeen.markings).toEqual(fromWhole.markings);
+    expect(fromSeen.markings?.advancedMarkings?.snowflakePresent).toBe(true);
+    expect(fromSeen.imageUrl).toBe(imageUrl);
+    expect(fromWhole.imageUrl).toBe(imageUrl);
+    expect(fromSeen.phenotype).toEqual(seen);
+    expect([fromWhole.phenotype?.colorName, fromWhole.phenotype?.shade]).toEqual([
+      'Rose Grey',
+      'dark',
+    ]);
+  });
+
   it('returns no markings for a phenotype without marking fields', () => {
     expect(normalizeHorseDetail(detail({ phenotype: { colorName: 'Bay' } })).markings).toBeNull();
   });

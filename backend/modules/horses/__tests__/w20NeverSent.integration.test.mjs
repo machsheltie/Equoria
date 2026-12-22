@@ -175,7 +175,12 @@ describe('player-facing horse responses never reveal an untested horse W20', () 
       expect(res.body.data.id).toBe(horse.id);
       expect(res.body.data.phenotype).toBeTruthy();
       expectNoW20(res.body.data);
-      expect(phenotypeShape(res.body.data.phenotype)).toEqual(phenotypeShape(plain.phenotype));
+      // Old contract: the answer's phenotype had the keys of the plain horse's
+      // stored row. Owner rulings q72, q274 and 2026-10-29 (genetics are revealed
+      // only by the vet's test; Equoria-k02ad): the answer is the named appearance
+      // fields, so it must have exactly those, and the keys of the plain horse's answer.
+      expect(Object.keys(res.body.data.phenotype).sort()).toEqual(drawnPhenotypeKeys);
+      expect(phenotypeShape(res.body.data.phenotype)).toEqual(phenotypeShape((rows[0] ?? res.body.data).phenotype));
       rows.push(res.body.data);
     }
     // The whole row: same keys at every depth, and the same unseen values.
