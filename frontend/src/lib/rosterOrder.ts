@@ -8,6 +8,8 @@
 import { retirementAgeYears } from './horseAgePolicy';
 import { horseNeedsCare } from './utils/care-status-utils';
 import { isFemaleHorseSex, isMaleHorseSex } from './utils';
+import { colorWithShade } from './coatColor';
+import type { RosterStateRanks } from './rosterStates';
 import type { HorseCardData } from './api/horseList.js';
 import type { RiderAssignment } from './api/types.js';
 
@@ -97,6 +99,8 @@ export const ledgerColumns = [
   'care',
   'training',
   'breeding',
+  'color',
+  'temperament',
   ...ledgerNumberColumns,
 ] as const;
 export type LedgerColumn = (typeof ledgerColumns)[number];
@@ -108,6 +112,117 @@ export interface LedgerOrder {
 
 export function ledgerStartDirection(column: LedgerColumn): LedgerDirection {
   return ledgerNumberColumns.some((name) => name === column) ? 'descending' : 'ascending';
+}
+
+/** Each column's full name: read aloud, and used in the order in words. */
+export const ledgerColumnNames: Record<LedgerColumn, string> = {
+  horse: 'Horse',
+  breed: 'Breed',
+  sex: 'Sex',
+  age: 'Age',
+  care: 'Care',
+  training: 'Training',
+  breeding: 'Breeding',
+  color: 'Color',
+  temperament: 'Temperament',
+  precision: 'Precision',
+  strength: 'Strength',
+  speed: 'Speed',
+  agility: 'Agility',
+  intelligence: 'Intelligence',
+  stamina: 'Stamina',
+  balance: 'Balance',
+  flexibility: 'Flexibility',
+  obedience: 'Obedience',
+  focus: 'Focus',
+  earnings: 'Earnings',
+};
+
+/** What each direction means, where it is not A–Z or low to high. */
+const ledgerDirectionWords: Partial<Record<LedgerColumn, Record<LedgerDirection, string>>> = {
+  age: { ascending: 'youngest first', descending: 'oldest first' },
+  care: { ascending: 'needs care first', descending: 'well first' },
+  training: { ascending: 'ready first', descending: 'ready last' },
+  breeding: { ascending: 'breedable first', descending: 'breedable last' },
+};
+
+/** "Sorted: Speed, high to low". */
+export function ledgerSortWords({ column, direction }: LedgerOrder): string {
+  const isNumber = ledgerStartDirection(column) === 'descending';
+  const words =
+    ledgerDirectionWords[column] ??
+    (isNumber
+      ? { ascending: 'low to high', descending: 'high to low' }
+      : { ascending: 'A–Z', descending: 'Z–A' });
+  return `Sorted: ${ledgerColumnNames[column]}, ${words[direction]}`;
+}
+
+/** What pressing a heading asks for: the other way round, or a new column. */
+export function nextLedgerOrder(order: LedgerOrder, column: LedgerColumn): LedgerOrder {
+  if (order.column !== column) return { column, direction: ledgerStartDirection(column) };
+  return { column, direction: order.direction === 'ascending' ? 'descending' : 'ascending' };
+}
+
+const knownWord = (word: string | null | undefined) => word?.trim() || null;
+const knownNumber = (value: number | null | undefined) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+/** The columns filled from the horse itself; the other three are its states. */
+export type LedgerFactColumn = Exclude<LedgerColumn, 'care' | 'training' | 'breeding'>;
+
+/** What is written in a column for a horse. Null means not known, never 0. */
+export function ledgerFact(horse: HorseCardData, column: LedgerFactColumn): string | number | null {
+  switch (column) {
+    case 'horse':
+      return horse.name;
+    case 'breed':
+      return knownWord(horse.breed?.name);
+    case 'sex':
+      return knownWord(horse.sex);
+    case 'age':
+      return knownNumber(horse.ageYears);
+    case 'color': {
+      const color = knownWord(horse.phenotype?.colorName);
+      return color && colorWithShade(color, horse.phenotype?.shade);
+    }
+    case 'temperament':
+      return knownWord(horse.temperament);
+    case 'earnings':
+      return knownNumber(horse.totalEarnings);
+    default:
+      return knownNumber(horse[column]);
+  }
+}
+
+/**
+ * The horses in the Ledger's order, as a new list. Care, Training and Breeding
+ * go by their rank, not their word. Not known goes last both ways; ties by name.
+ */
+export function sortLedger<Horse extends HorseCardData>(
+  horses: readonly Horse[],
+  { column, direction }: LedgerOrder,
+  ranksOf: (horse: Horse) => RosterStateRanks
+): Horse[] {
+  const sign = direction === 'ascending' ? 1 : -1;
+  const rows = horses.map((horse) => ({
+    horse,
+    value:
+      column === 'care' || column === 'training' || column === 'breeding'
+        ? ranksOf(horse)[column]
+        : ledgerFact(horse, column),
+  }));
+  rows.sort((a, b) => {
+    const byName = horseNameCollator.compare(a.horse.name, b.horse.name);
+    if (a.value === null || b.value === null) {
+      return Number(a.value === null) - Number(b.value === null) || byName;
+    }
+    const byValue =
+      typeof a.value === 'number' && typeof b.value === 'number'
+        ? a.value - b.value
+        : horseNameCollator.compare(String(a.value), String(b.value));
+    return sign * byValue || byName;
+  });
+  return rows.map(({ horse }) => horse);
 }
 
 /* ─── Filters ────────────────────────────────────────────────────────── */

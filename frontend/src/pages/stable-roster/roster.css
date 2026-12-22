@@ -15,6 +15,10 @@
  */
 
 .roster-frame {
+  /* RosterFrame measures these; the token is the pinned height until it has. */
+  --roster-above-height: 0px;
+  --roster-pinned-cover: var(--roster-pinned-height); /* how much the rail covers */
+
   color: var(--text-primary);
   font-family: var(--font-body);
 }
@@ -96,6 +100,10 @@
 @media (max-height: 29.99em) {
   .roster-pinned {
     position: static;
+  }
+
+  .roster-frame {
+    --roster-pinned-cover: 0px;
   }
 }
 
@@ -332,6 +340,7 @@
 }
 
 .roster-utility__sort,
+.roster-utility__hint,
 .roster-utility__title {
   margin: 0;
   color: var(--text-secondary);
@@ -340,10 +349,24 @@
 }
 
 /* On a phone the order gets its own line under the controls. */
-.roster-utility__sort {
+.roster-utility__order {
+  display: flex;
   flex: 1 0 100%;
+  justify-content: space-between;
+  gap: var(--space-3);
   order: 1;
   padding: var(--space-2) 0 var(--space-1);
+}
+
+.roster-utility__hint {
+  color: var(--text-muted);
+}
+
+/* The order comes first when there is no room for both. */
+@media (max-width: 22.49em) {
+  .roster-utility__hint {
+    display: none;
+  }
 }
 
 .roster-search,
@@ -382,10 +405,14 @@
     font-size: var(--text-sm);
   }
 
-  .roster-utility__sort {
+  .roster-utility__order {
     flex: 0 1 auto;
     order: 0;
     padding: 0;
+  }
+
+  .roster-utility__hint {
+    display: none;
   }
 }
 
@@ -425,7 +452,7 @@
 /* A focused horse is never left under the pinned rail or the ribbon. */
 .roster-bay,
 .roster-bay :is(a, button) {
-  scroll-margin-top: calc(var(--roster-pin-top) + var(--roster-pinned-height) + var(--space-2));
+  scroll-margin-top: calc(var(--roster-pin-top) + var(--roster-pinned-cover) + var(--space-2));
   scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--space-2));
 }
 
@@ -635,6 +662,7 @@
 
   .roster-title__count,
   .roster-utility__sort,
+  .roster-utility__hint,
   .roster-utility__title {
     color: CanvasText;
   }

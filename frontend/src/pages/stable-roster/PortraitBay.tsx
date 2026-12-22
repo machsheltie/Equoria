@@ -6,14 +6,13 @@
  * Breeding, always written out. No stat, price, color or genetics here; those
  * are in the Ledger and on the horse's page.
  */
-import React from 'react';
 import { Link } from 'react-router';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import { deriveHorseChip } from '@/components/hub/NarrativeChip';
-import { getHorseStallImage, getStallStandIn } from '@/lib/horseStallImage';
 import { isUnnamed } from '@/lib/horseNamePolicy';
 import type { HorseListItemDto } from '@/lib/api-client';
 import { RosterBay } from './RosterFrame';
+import { crestInitial, useStallPicture } from './stallPicture';
 
 /** The fields of a `GET /horses` row a bay reads. */
 export type PortraitHorse = Pick<
@@ -42,22 +41,9 @@ const stateLabels: { key: keyof PortraitStates; label: string }[] = [
   { key: 'breeding', label: 'Breeding' },
 ];
 
-/** The first letter or number of the name, for the crest. */
-function crestInitial(name: string): string {
-  return (
-    name
-      .normalize('NFC')
-      .match(/[\p{L}\p{N}]/u)?.[0]
-      .toLocaleUpperCase() ?? ''
-  );
-}
-
 /** The horse in its bay, or its crest when there is no picture or it cannot load. */
 function BayPicture({ horse }: { horse: PortraitHorse }) {
-  const [failed, setFailed] = React.useState<string[]>([]);
-  const chosen = getHorseStallImage(horse.imageUrl, horse.breed);
-  const shown = chosen.src && failed.includes(chosen.src) ? getStallStandIn(horse.breed) : chosen;
-  const src = shown.src && !failed.includes(shown.src) ? shown.src : null;
+  const { src, isCutOut, handleError } = useStallPicture(horse);
 
   return (
     <div className="roster-bay__opening">
@@ -65,7 +51,7 @@ function BayPicture({ horse }: { horse: PortraitHorse }) {
         <img
           key={src}
           className={
-            shown.kind === 'cutOut'
+            isCutOut
               ? 'roster-portrait__horse'
               : 'roster-portrait__horse roster-portrait__horse--stand-in'
           }
@@ -74,10 +60,10 @@ function BayPicture({ horse }: { horse: PortraitHorse }) {
           loading="lazy"
           decoding="async"
           draggable={false}
-          onError={() => setFailed((earlier) => [...earlier, src])}
+          onError={handleError}
         />
       )}
-      {!(src && shown.kind === 'cutOut') && (
+      {!isCutOut && (
         <span className="roster-portrait__crest" aria-hidden="true">
           {crestInitial(horse.name)}
         </span>

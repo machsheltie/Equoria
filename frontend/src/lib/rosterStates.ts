@@ -102,6 +102,71 @@ export function rosterBreedingWords(
     : null;
 }
 
+/* ─── The Ledger's order ─────────────────────────────────────────────── */
+
+/**
+ * Where each answer comes when the Ledger is sorted by it, lowest first: the
+ * answer decides, not its word. Null exactly when the word is.
+ */
+export interface RosterStateRanks {
+  care: number | null;
+  training: number | null;
+  breeding: number | null;
+}
+
+/** After Ready and every wait. */
+const trainingRefusals = ['No trainer', 'Bad health', 'Too young', 'Retired'];
+const afterEveryWait = Number.MAX_SAFE_INTEGER - trainingRefusals.length;
+
+function trainingRank(trainable: RosterTrainableHorse | undefined, now: number): number | null {
+  const words = rosterTrainingWords(trainable, now);
+  if (words === null) return null;
+  if (words === 'Ready') return 0;
+  const refusal = trainingRefusals.indexOf(words);
+  if (refusal >= 0) return afterEveryWait + refusal;
+  return new Date(trainable?.nextEligibleAt ?? now).getTime() - now;
+}
+
+const breedingOrder: RosterBreedingState[] = [
+  'breedable',
+  'atStud',
+  'requestWaiting',
+  'resting',
+  'inFoal',
+  'badHealth',
+  'tooYoung',
+  'retired',
+];
+/** More days than any wait, so the state decides before its days do. */
+const daysPerBreedingState = 10_000;
+
+function breedingRank(
+  horse: RosterStatesHorse & { inFoalSinceDate?: string | null },
+  now: number
+): number | null {
+  const state = horse.breedingState;
+  if (!state || rosterBreedingWords(horse, now) === null) return null;
+  let days = 0;
+  if (state === 'inFoal') {
+    days = getPregnancyProgress(horse.inFoalSinceDate, now)?.daysRemaining ?? 0;
+  } else if (state === 'resting' && horse.breedingCooldownEndsAt) {
+    days = gameDayIndex(horse.breedingCooldownEndsAt) - gameDayIndex(now);
+  }
+  return breedingOrder.indexOf(state) * daysPerBreedingState + days;
+}
+
+export function rosterStateRanks(
+  horse: RosterStatesHorse & { inFoalSinceDate?: string | null },
+  trainable: RosterTrainableHorse | undefined,
+  now: number = Date.now()
+): RosterStateRanks {
+  return {
+    care: horseNeedsCare(horse) ? 0 : 1,
+    training: trainingRank(trainable, now),
+    breeding: breedingRank(horse, now),
+  };
+}
+
 export function rosterStates(
   horse: RosterStatesHorse & { inFoalSinceDate?: string | null },
   trainable: RosterTrainableHorse | undefined,

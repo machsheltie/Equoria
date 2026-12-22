@@ -70,7 +70,15 @@ export function RosterUtilityRow({
         </label>
       )}
 
-      {sortWords && <p className="roster-utility__sort">{sortWords}</p>}
+      {sortWords && (
+        <div className="roster-utility__order">
+          {/* Said politely when a heading is pressed. */}
+          <p className="roster-utility__sort" aria-live="polite">
+            {sortWords}
+          </p>
+          <p className="roster-utility__hint">Tap a heading to sort</p>
+        </div>
+      )}
 
       {scrolledTitle && (
         <span className="roster-utility__title" aria-hidden="true">

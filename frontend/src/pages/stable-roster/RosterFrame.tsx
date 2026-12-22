@@ -72,6 +72,35 @@ function useTitleScrolledAway(
   return away;
 }
 
+/**
+ * Keeps two measured heights on the frame: the pinned rows, which grow with the
+ * order in words and with larger text, and what stands above them. The CSS uses
+ * them so a focused horse is never under the rail (Equoria-1sx3d.7).
+ */
+function useMeasuredHeights(
+  frameRef: React.RefObject<HTMLElement | null>,
+  pinnedRef: React.RefObject<HTMLElement | null>,
+  aboveRef: React.RefObject<HTMLElement | null>
+) {
+  React.useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const pinned = pinnedRef.current;
+    const above = aboveRef.current;
+    if (!frame || !pinned || !above || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      for (const [name, element] of [
+        ['--roster-pinned-height', pinned],
+        ['--roster-above-height', above],
+      ] as const) {
+        frame.style.setProperty(name, `${Math.ceil(element.getBoundingClientRect().height)}px`);
+      }
+    });
+    observer.observe(pinned);
+    observer.observe(above);
+    return () => observer.disconnect();
+  }, [frameRef, pinnedRef, aboveRef]);
+}
+
 /** The rows of bays. Two to six across, set by the width of the screen. */
 export function RosterBays({
   oneRow = false,
@@ -141,10 +170,13 @@ export function RosterFrame({
   search,
   ...utility
 }: RosterFrameProps) {
+  const frameRef = React.useRef<HTMLDivElement>(null);
+  const aboveRef = React.useRef<HTMLDivElement>(null);
   const titleRef = React.useRef<HTMLDivElement>(null);
   const pinnedRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const scrolledAway = useTitleScrolledAway(titleRef, pinnedRef);
+  useMeasuredHeights(frameRef, pinnedRef, aboveRef);
 
   const shownCounts = status === 'ready' ? counts : status === 'noHorses' ? noHorseCounts : null;
   const total = shownCounts?.all;
@@ -200,20 +232,22 @@ export function RosterFrame({
   );
 
   return (
-    <Tabs value={barn} onValueChange={onBarnChange} className="roster-frame">
-      <div className="roster-title" ref={titleRef}>
-        <h1 className="roster-title__name">
-          <span className="roster-spoken">Stable:</span> Horse Roster
-        </h1>
-        <p className="roster-title__count">
-          {total === undefined
-            ? '—'
-            : `${total.toLocaleString()} ${total === 1 ? 'horse' : 'horses'}`}
-        </p>
-        {banner && <div className="roster-title__banner">{banner}</div>}
-      </div>
+    <Tabs ref={frameRef} value={barn} onValueChange={onBarnChange} className="roster-frame">
+      <div ref={aboveRef}>
+        <div className="roster-title" ref={titleRef}>
+          <h1 className="roster-title__name">
+            <span className="roster-spoken">Stable:</span> Horse Roster
+          </h1>
+          <p className="roster-title__count">
+            {total === undefined
+              ? '—'
+              : `${total.toLocaleString()} ${total === 1 ? 'horse' : 'horses'}`}
+          </p>
+          {banner && <div className="roster-title__banner">{banner}</div>}
+        </div>
 
-      {ownBarns && <div className="roster-own-barns">{ownBarns}</div>}
+        {ownBarns && <div className="roster-own-barns">{ownBarns}</div>}
+      </div>
 
       <div
         ref={pinnedRef}
