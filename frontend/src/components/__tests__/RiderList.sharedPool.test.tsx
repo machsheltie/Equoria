@@ -254,32 +254,143 @@ describe('RiderList: Show More (Equoria-cs5sh.7)', () => {
     await user.click(within(failure).getByRole('button', { name: 'Try Again' }));
     await waitFor(() => expect(names()).toHaveLength(130));
   });
-});
 
-describe('RiderList: another player got there first (Equoria-cs5sh.7)', () => {
-  it('still says so after the list reloads without that rider', async () => {
-    let pool = mixedPool;
+  it('misses nobody when another player hired someone from the first page before Show More', async () => {
+    let pool = longPool;
     servePool(() => pool);
-    server.use(refuseHire(409));
     const user = userEvent.setup();
     renderList();
 
+    await screen.findByText('Showing 100 of 130 riders.');
+    // An experienced rider goes and nobody takes their place, so every rider moves up one:
+    // the first of page two is now the last of page one.
+    pool = longPool.slice(1);
+    await user.click(screen.getByRole('button', { name: 'Show More' }));
+
+    await waitFor(() => expect(names()).toEqual(pool.map((r) => r.name)));
+  });
+
+  it('never keeps a hired rider on screen when Show More is pressed during the reload', async () => {
+    let pool = longPool;
+    servePool(() => pool);
+    const user = userEvent.setup();
+    renderList();
+    await screen.findByText('Showing 100 of 130 riders.');
+
+    // The reload after the hire is slow; Show More is pressed while it is on its way.
+    let letReloadGo = () => {};
+    const held = new Promise<void>((resolve) => {
+      letReloadGo = resolve;
+    });
+    let reloading = false;
+    server.use(
+      http.post(hireUrl, () => {
+        pool = longPool.filter((r) => r.id !== 5);
+        return HttpResponse.json(
+          {
+            success: true,
+            data: { rider: { id: 5, name: 'Rider5 Vale' }, cost: 100, remainingMoney: 4900 },
+          },
+          { status: 201 }
+        );
+      }),
+      http.get(poolUrl, async ({ request }) => {
+        if (new URL(request.url).searchParams.get('offset') !== '0') return undefined;
+        reloading = true;
+        await held;
+        return undefined; // the pool above answers
+      })
+    );
+    await user.click(screen.getByTestId('returning-rider-5-hire'));
+    await screen.findByText('Rider5 Vale has joined your riders.');
+    await waitFor(() => expect(reloading).toBe(true));
+
+    await user.click(screen.getByRole('button', { name: /Show More|Loading/ }));
+    // Time for a wrongly started second page to arrive before the reload does.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    letReloadGo();
+
+    await waitFor(() => expect(screen.queryByTestId('returning-rider-5')).not.toBeInTheDocument());
+    await user.click(await screen.findByRole('button', { name: 'Show More' }));
+    await waitFor(() => expect(names()).toHaveLength(129));
+  });
+});
+
+describe('RiderList: another player got there first (Equoria-cs5sh.7)', () => {
+  /** Zoe is hired away before this player's click. */
+  async function loseZoe(status = 409) {
+    let pool = mixedPool;
+    servePool(() => pool);
+    server.use(refuseHire(status));
+    const user = userEvent.setup();
+    renderList();
     const hire = await screen.findByTestId('returning-rider-1-hire');
     pool = mixedPool.filter((r) => r.id !== 1);
     await user.click(hire);
-
-    await waitFor(() => expect(screen.queryByTestId('returning-rider-1')).not.toBeInTheDocument());
-    const note = screen.getByTestId('rider-hire-refusal');
-    expect(note).toHaveTextContent('Zoe Vale');
-    expect(within(note).getByRole('alert')).toHaveTextContent(
-      'Another stable hired that rider a moment ago.'
+    await waitFor(() =>
+      expect(requested.filter((p) => p.endsWith('/free-agents'))).toHaveLength(2)
     );
-    // In the place the rider's card had, where the player is looking.
+    return user;
+  }
+
+  it('says so where the Hire button was, on the same card, after the list reloads', async () => {
+    const user = await loseZoe();
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('returning-rider-1-hire')).not.toBeInTheDocument()
+    );
+    // jsdom cannot see the screen, so the place is checked in the page: the whole card still
+    // stands where it was, and its last line, the button's place, is the message.
+    const card = screen.getByTestId('returning-rider-1');
+    expect(within(card).getByTestId('returning-staff-reveals')).toBeInTheDocument();
+    const alert = within(card).getByRole('alert');
+    expect(alert).toHaveTextContent('Another stable hired that rider a moment ago.');
+    expect(card.lastElementChild).toContainElement(alert);
     expect(names()).toEqual(['Mara Vale', 'Zoe Vale', 'Abel Vale']);
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
 
     // It belongs to that click: choosing something else clears it.
     await user.selectOptions(screen.getByTestId('sort-select'), 'name');
-    expect(screen.queryByTestId('rider-hire-refusal')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('returning-rider-1')).not.toBeInTheDocument();
+  });
+
+  it('gives the keyboard the message when the pressed button goes away', async () => {
+    await loseZoe(404);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('That rider has already left the hiring list.');
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement).toContainElement(alert);
+    expect(screen.getByTestId('returning-rider-1')).toContainElement(alert);
+  });
+});
+
+describe('RiderList: the keyboard after a hire (Equoria-cs5sh.7)', () => {
+  it("stands on the rider who took the hired one's place, not on their Hire button", async () => {
+    let pool = mixedPool;
+    servePool(() => pool);
+    server.use(
+      http.post(hireUrl, () => {
+        pool = mixedPool.filter((r) => r.id !== 1);
+        return HttpResponse.json(
+          {
+            success: true,
+            data: { rider: { id: 1, name: 'Zoe Vale' }, cost: 200, remainingMoney: 4800 },
+          },
+          { status: 201 }
+        );
+      })
+    );
+    const user = userEvent.setup();
+    renderList();
+
+    (await screen.findByTestId('returning-rider-1-hire')).focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.queryByTestId('returning-rider-1')).not.toBeInTheDocument());
+    // A second Enter must not hire someone else, so it is the name that has focus.
+    expect(screen.getByRole('heading', { name: 'Abel Vale' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByTestId('returning-rider-2-hire')).toHaveFocus();
   });
 });
