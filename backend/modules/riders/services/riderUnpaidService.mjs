@@ -58,12 +58,13 @@ export function hasFullUnpaidRiderWeek(feeUnpaidSince, payWeekStart) {
  * Equoria-hc96y: was this rider paid for `payWeekStart`? Read under the pay-week lock, so
  * a player who pressed Pay Rider while the week-end pass was choosing whom to mark unpaid
  * is never marked unpaid for the week they paid. Old Monday-keyed rows count by date.
+ * Whoever paid it counts (Equoria-cs5sh.1): a rider let go and hired again in the same
+ * week keeps the earlier holder's row. Owed weeks, unlike paid ones, are per player.
  */
-async function paidForWeekTx(tx, riderId, userId, payWeekStart) {
+async function paidForWeekTx(tx, riderId, payWeekStart) {
   const row = await tx.riderSalaryPayment.findFirst({
     where: {
       riderId,
-      userId,
       status: 'paid',
       OR: [
         { weekKey: riderPayWeekKey(payWeekStart) },
@@ -202,7 +203,7 @@ export async function handleUnpaidRiders(
       if (allowLeave && hasFullUnpaidRiderWeek(rider.feeUnpaidSince, payWeekStart)) {
         const payload = await prisma.$transaction(async tx => {
           await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
-          if (await paidForWeekTx(tx, rider.id, userId, payWeekStart)) {
+          if (await paidForWeekTx(tx, rider.id, payWeekStart)) {
             return null;
           }
           return leaveTx(tx, { rider, userId, payWeekStart });
@@ -219,7 +220,7 @@ export async function handleUnpaidRiders(
       }
       const payload = await prisma.$transaction(async tx => {
         await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
-        if (await paidForWeekTx(tx, rider.id, userId, payWeekStart)) {
+        if (await paidForWeekTx(tx, rider.id, payWeekStart)) {
           return null;
         }
         return graceTx(tx, { rider, userId, payWeekStart, allowLeave });
@@ -258,7 +259,7 @@ export async function handleUnpaidRiders(
  */
 export async function resettleRiderWeekTx(tx, { rider, userId, payWeekStart }) {
   await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
-  if (await paidForWeekTx(tx, rider.id, userId, payWeekStart)) {
+  if (await paidForWeekTx(tx, rider.id, payWeekStart)) {
     return { outcome: 'alreadyPaid', afterCommit: null };
   }
   const recorded = await tx.riderSalaryPayment.findFirst({

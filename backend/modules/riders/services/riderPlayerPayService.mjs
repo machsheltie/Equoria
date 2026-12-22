@@ -43,14 +43,17 @@ const riderSelect = {
 
 const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
 
-/** Rider ids among `riderIds` with a 'paid' row for the pay week starting `weekStart`. */
-async function paidRiderIds(userId, riderIds, weekStart) {
+/**
+ * Rider ids among `riderIds` with a 'paid' row for the pay week starting `weekStart`,
+ * whoever paid it (Equoria-cs5sh.1): the week is paid per rider. A rider let go and hired
+ * again in the same week keeps the earlier holder's row, and the new hire adds none.
+ */
+async function paidRiderIds(riderIds, weekStart) {
   if (riderIds.length === 0) {
     return new Set();
   }
   const rows = await prisma.riderSalaryPayment.findMany({
     where: {
-      userId,
       riderId: { in: riderIds },
       status: 'paid',
       OR: [
@@ -81,7 +84,7 @@ export async function getRiderPayStatus(userId, now = new Date()) {
   const riderIds = roster.map(rider => rider.id);
   const [user, paid, owedRows] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { money: true } }),
-    paidRiderIds(userId, riderIds, payWeekStart),
+    paidRiderIds(riderIds, payWeekStart),
     prisma.riderSalaryPayment.findMany({
       where: {
         userId,
@@ -204,7 +207,6 @@ export async function settleEndedRiderPayWeek(now = new Date(), { userId = null 
   for (const [ownerId, riders] of byUser) {
     try {
       const paid = await paidRiderIds(
-        ownerId,
         riders.map(rider => rider.id),
         weekStart,
       );

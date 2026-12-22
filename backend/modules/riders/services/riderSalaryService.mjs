@@ -38,8 +38,9 @@ const burnAccount = 'burn';
  * week) advisory lock first, the paid-this-week read, this week plus every owed week in
  * ONE debit (q142), the paid rows, and the unpaid marker cleared.
  *
- * A rider counts as paid for the week when it has a 'paid' row with this week's key OR
- * dated inside the week: rows written before the pay week moved from Monday to Sunday
+ * A rider counts as paid for the week, whoever paid it (Equoria-cs5sh.1: a new holder
+ * in the same week paid it as their hire fee), when it has a 'paid' row with this week's
+ * key OR dated inside the week: rows written before the pay week moved from Monday to Sunday
  * carry the old Monday key, and must not let the same week be charged twice.
  *
  * Throws `InsufficientFundsError` when the wallet cannot cover the whole amount; nothing
@@ -57,7 +58,6 @@ export async function collectRiderPayTx(tx, params) {
   await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
   const paidRows = await tx.riderSalaryPayment.findMany({
     where: {
-      userId,
       status: 'paid',
       riderId: { in: riders.map(r => r.id) },
       OR: [{ weekKey }, { paymentDate: { gte: payWeekStart, lt: payWeekEnd } }],
