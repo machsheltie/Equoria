@@ -53,6 +53,7 @@ import owedWeeklyRewardsJob from './owedWeeklyRewardsJob.mjs';
 import clubTreasuryWeeklyPayJob from './clubTreasuryWeeklyPayJob.mjs';
 import weeklyConformationShowsJob from './weeklyConformationShowsJob.mjs';
 import seasonalThemeParadesJob from './seasonalThemeParadesJob.mjs';
+import riderPoolFillJob from './riderPoolFillJob.mjs';
 
 /**
  * Ordered registry. Removing the two retired foal jobs leaves the
@@ -74,6 +75,7 @@ import seasonalThemeParadesJob from './seasonalThemeParadesJob.mjs';
  * clubTreasuryWeeklyPay (Equoria-yu25a, Q-DESK-800) is appended after that, likewise.
  * weeklyConformationShows (Equoria-f9wan, Q-DESK-976) is appended after that, likewise.
  * seasonalThemeParades (Equoria-ni6lx, Q-DESK-968) is appended after that, likewise.
+ * riderPoolFill (Equoria-cs5sh.5, Q-DESK-979) is appended after that, likewise.
  *
  * weeklyFlagEvaluation (Mondays 00:30) was removed (Equoria-koxep; owner rulings
  * 2026-10-27, q112-q118): it turned a foal's weekly care pattern into traits,
@@ -105,6 +107,7 @@ export const cronJobRegistry = Object.freeze([
   clubTreasuryWeeklyPayJob,
   weeklyConformationShowsJob,
   seasonalThemeParadesJob,
+  riderPoolFillJob,
 ]);
 
 export default cronJobRegistry;

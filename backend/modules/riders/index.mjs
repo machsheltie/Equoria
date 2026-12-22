@@ -12,6 +12,8 @@
 export { settleEndedRiderPayWeek } from './services/riderPlayerPayService.mjs';
 // Equoria-brh8c: the owner's payroll re-run, reached by the staff routes through a port.
 export { replayRiderPayrollTx } from './services/riderPayrollReplay.mjs';
+// Equoria-cs5sh.5: run by server.mjs when it starts and by the nightly riderPoolFill job.
+export { fillRiderPool } from './services/riderPoolNewcomers.mjs';
 export { repairRiderHireDates } from './services/riderHireDateRepair.mjs';
 export { processRiderRetirement } from './services/riderRetirementService.mjs';
 export { backfillRiderRetirementSchedules } from './services/riderRetirementBackfillService.mjs';

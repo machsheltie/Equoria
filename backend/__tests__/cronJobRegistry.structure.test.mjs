@@ -37,6 +37,7 @@ import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs'
 import { runClubTreasuryWeeklyPay } from '../services/jobs/clubTreasuryWeeklyPayJob.mjs';
 import { runWeeklyConformationShows } from '../services/jobs/weeklyConformationShowsJob.mjs';
 import { runSeasonalThemeParades } from '../services/jobs/seasonalThemeParadesJob.mjs';
+import { runRiderPoolFill } from '../services/jobs/riderPoolFillJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -141,6 +142,9 @@ const expectedJobs = [
   // Equoria-ni6lx (Q-DESK-968): the month's event Parades, hourly at :04 (a free minute; a
   // theme's set opens once), appended last.
   { jobName: 'seasonalThemeParades', schedule: '4 * * * *', staleAfterMs: 2 * 60 * 60 * 1000 },
+  // Equoria-cs5sh.5 (Q-DESK-979): tops the shared pool up to 20 new riders, nightly 00:55
+  // Eastern (a free minute), appended last.
+  { jobName: 'riderPoolFill', schedule: '55 0 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
 ];
 
 afterEach(() => {
@@ -213,6 +217,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       clubTreasuryWeeklyPay: runClubTreasuryWeeklyPay,
       weeklyConformationShows: runWeeklyConformationShows,
       seasonalThemeParades: runSeasonalThemeParades,
+      riderPoolFill: runRiderPoolFill,
     };
 
     for (const job of cronJobRegistry) {

@@ -1035,7 +1035,8 @@
         "backend/services/jobs/owedWeeklyRewardsJob.mjs",
         "backend/services/jobs/clubTreasuryWeeklyPayJob.mjs",
         "backend/services/jobs/weeklyConformationShowsJob.mjs",
-        "backend/services/jobs/seasonalThemeParadesJob.mjs"
+        "backend/services/jobs/seasonalThemeParadesJob.mjs",
+        "backend/services/jobs/riderPoolFillJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },
@@ -1073,6 +1074,16 @@
       "name": "grantInventoryItemTx",
       "files": ["backend/modules/economy/inventory/services/inventoryGrant.mjs"],
       "reason": "Adds one piece to one player's inventory inside the caller's transaction, under that player's User lock; it never visits another player's rows (the owed-rewards pass that calls it is the catalogued grantOwedWeeklyRewards)."
+    },
+    {
+      "name": "createNewcomerTx",
+      "files": ["backend/modules/riders/services/riderPoolNewcomers.mjs"],
+      "reason": "Equoria-cs5sh.5: inserts one new rider with its own hidden rows inside the caller's transaction; it only reads the names waiting in the pool and changes no other rider's rows (the fill that calls it is the catalogued fillRiderPool)."
+    },
+    {
+      "name": "ensureRiderRetirementSchedule",
+      "files": ["backend/modules/riders/services/riderRetirementScheduleService.mjs"],
+      "reason": "Equoria-cs5sh.5: gives the one rider it is handed a schedule row if it has none; it changes no existing row and no other rider's."
     },
     {
       "name": "runWeeklyConformationShows",
@@ -1216,6 +1227,7 @@
       "backend/modules/news/services/dailyNewsEntries.mjs",
       "backend/modules/riders/services/riderBonus.mjs",
       "backend/modules/riders/services/riderPayWeek.mjs",
+      "backend/modules/riders/services/riderPoolNewcomers.mjs",
       "backend/modules/riders/services/riderRetirementScheduleService.mjs",
       "backend/modules/riders/services/riderUnpaidService.mjs",
       "backend/modules/staff/capabilities.mjs",

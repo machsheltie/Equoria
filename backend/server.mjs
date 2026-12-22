@@ -27,6 +27,7 @@ import prisma from '../packages/database/prismaClient.mjs';
 import { shutdownMemoryManagement } from './services/memoryResourceManagementService.mjs';
 import { checkAndAlertMultiInstance } from './utils/sseMultiInstanceGuard.mjs';
 import { preloadBreedProfiles, assertBreedProfilesLoaded } from './modules/horses/index.mjs';
+import { fillRiderPool } from './modules/riders/index.mjs';
 
 // Load environment variables FIRST
 dotenv.config();
@@ -73,6 +74,14 @@ const server = app.listen(PORT, () => {
     logger.info('⏰ Initializing cron jobs...');
     initializeCronJobs();
   }
+
+  // Every environment, not only production: local play and Playwright run no cron jobs and
+  // need riders to hire too (Equoria-cs5sh.5). Not awaited, so players are served meanwhile.
+  // The catch keeps a failure from reaching the unhandledRejection handler below, which
+  // stops the server; the nightly riderPoolFill job tries again.
+  fillRiderPool().catch(error => {
+    logger.error(`[server] Could not fill the rider pool at startup: ${error.message}`);
+  });
 
   // Shows settle only in the nightly cron run (owner ruling 2026-10-07), so
   // no show poller is started here.

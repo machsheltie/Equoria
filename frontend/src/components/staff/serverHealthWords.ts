@@ -29,6 +29,7 @@ const jobNames: Record<string, string> = {
   owedWeeklyRewards: 'Granting weekly rewards owed after an outage',
   weeklyConformationShows: 'Opening the weekly Conformation Shows',
   seasonalThemeParades: 'Opening the monthly theme’s Parades',
+  riderPoolFill: 'Keeping new riders waiting for hire',
 };
 
 export function jobName(code: string): string {

@@ -190,8 +190,10 @@ export const allRowEntryPoints = [
   'runSalaryProcessing',
   // Rider hire dates left behind by an older server: every rider (Equoria-cs5sh.3).
   'repairRiderHireDates',
-  // New riders: counts and fills the one pool every player shares (Equoria-cs5sh.4).
+  // New riders: counts and fills the one pool every player shares (Equoria-cs5sh.4), and
+  // the nightly job's run (Equoria-cs5sh.5).
   'fillRiderPool',
+  'runRiderPoolFill',
   // Hall of fame rounds, daily news.
   'runHallOfFameRounds',
   'postDailyNewsEntries',
