@@ -16,6 +16,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
 import { ridersApi, groomsApi, type ApiError } from '@/lib/api-client';
@@ -69,6 +70,38 @@ function listMoved(pages: PoolRiderList[]): boolean {
 }
 
 /**
+ * A hired person leaves the lists on screen at once: the reload is not waited for, and
+ * their Hire button must not stay (Equoria-srgmd). A read already on its way is stopped
+ * first, so its older answer cannot put them back.
+ */
+async function takeFromPool<T>(
+  queryClient: QueryClient,
+  queryKey: readonly unknown[],
+  without: (_old: T) => T
+) {
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueriesData<T>({ queryKey }, (old) => (old ? without(old) : old));
+}
+
+function withoutRider(old: InfiniteData<PoolRiderList>, riderId: number) {
+  const had = old.pages.some((page) => page.riders.some((rider) => rider.id === riderId));
+  if (!had) return old;
+  return {
+    ...old,
+    pages: old.pages.map((page) => ({
+      riders: page.riders.filter((rider) => rider.id !== riderId),
+      total: page.total - 1,
+    })),
+  };
+}
+
+function withoutGroom(old: PoolGroomList, groomId: number) {
+  const grooms = old.grooms.filter((groom) => groom.id !== groomId);
+  if (grooms.length === old.grooms.length) return old;
+  return { grooms, total: old.total - 1 };
+}
+
+/**
  * The riders for hire, a page at a time in the server's order (Expert first). `showMore`
  * adds the next page, and reads the whole list again when it moved in between.
  */
@@ -99,8 +132,11 @@ export function useHireRiderFromPool() {
   const queryClient = useQueryClient();
   return useMutation<Awaited<ReturnType<typeof ridersApi.hireFreeAgent>>, ApiError, number>({
     mutationFn: (riderId) => ridersApi.hireFreeAgent(riderId),
-    onSuccess: (result) => {
+    onSuccess: async (result, riderId) => {
       settleBalance(queryClient, result?.remainingMoney);
+      await takeFromPool<InfiniteData<PoolRiderList>>(queryClient, riderPoolKey, (old) =>
+        withoutRider(old, riderId)
+      );
       // The rider joins the roster and leaves the pool; both live under riderKeys.all.
       void queryClient.invalidateQueries({ queryKey: riderKeys.all });
     },
@@ -121,8 +157,11 @@ export function useHireGroomFromPool() {
   const queryClient = useQueryClient();
   return useMutation<Awaited<ReturnType<typeof groomsApi.hireFreeAgent>>, ApiError, number>({
     mutationFn: (groomId) => groomsApi.hireFreeAgent(groomId),
-    onSuccess: (result) => {
+    onSuccess: async (result, groomId) => {
       settleBalance(queryClient, result?.remainingMoney);
+      await takeFromPool<PoolGroomList>(queryClient, groomPoolKey, (old) =>
+        withoutGroom(old, groomId)
+      );
       // The groom joins the roster (and the weekly fees) and leaves the pool.
       void queryClient.invalidateQueries({ queryKey: groomKeys.all });
     },

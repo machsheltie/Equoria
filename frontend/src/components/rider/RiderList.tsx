@@ -96,8 +96,11 @@ const RiderList: React.FC = () => {
   // after its reload (let go again since): that choice makes them hirable again.
   const refusedStatus = poolHire.error?.statusCode;
   const taken = refusedStatus === 404 || refusedStatus === 409 ? attempt : null;
+  // A hire still on its way, or refused, keeps its card even when a filter change leaves
+  // the rider out, so its answer has somewhere to show (Equoria-srgmd).
+  const held = poolHire.isPending || poolHire.isError ? attempt : null;
   const shown = [...riders];
-  if (taken && !listed(taken.rider.id)) shown.splice(taken.index, 0, taken.rider);
+  if (held && !listed(held.rider.id)) shown.splice(held.index, 0, held.rider);
 
   // The hired rider's card goes away with the button that had the keyboard's place. The
   // name now standing there takes it: a name, so a second Enter never hires someone else.
@@ -113,7 +116,9 @@ const RiderList: React.FC = () => {
   }, [cardLeft]);
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
+  // A hire still on its way keeps its card: its answer has yet to come.
   const clearAttempt = () => {
+    if (poolHire.isPending) return;
     poolHire.reset();
     setAttempt(null);
     setJoined(null);
@@ -121,7 +126,7 @@ const RiderList: React.FC = () => {
 
   // One click hires, the weekly price on the button (q230).
   const handleHire = (rider: PoolRider) => {
-    const index = riders.indexOf(rider);
+    const index = shown.indexOf(rider);
     clearAttempt();
     setAttempt({ rider, index });
     poolHire.mutate(rider.id, {

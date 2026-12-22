@@ -125,6 +125,9 @@ const GroomList: React.FC<GroomListProps> = ({
   // place, until the player's next choice, whatever the reloaded list says (Equoria-00yz6).
   const refusedStatus = poolHire.error?.statusCode;
   const taken = refusedStatus === 404 || refusedStatus === 409 ? poolAttempt : null;
+  // A hire still on its way, or refused, keeps its card even when a filter change leaves
+  // the groom out, so its answer has somewhere to show (Equoria-srgmd).
+  const held = poolHire.isPending || poolHire.isError ? poolAttempt : null;
 
   // Filter and sort the new grooms and the grooms back for hire together
   const filteredAndSortedGrooms = useMemo(() => {
@@ -137,8 +140,8 @@ const GroomList: React.FC<GroomListProps> = ({
     if (filterStarLevel !== 'all') {
       filtered = filtered.filter((e) => e.groom.starLevel === filterStarLevel);
     }
-    if (taken && !filtered.some((e) => e.kind === 'returning' && e.groom.id === taken.id)) {
-      filtered.push({ kind: 'returning', groom: taken });
+    if (held && !filtered.some((e) => e.kind === 'returning' && e.groom.id === held.id)) {
+      filtered.push({ kind: 'returning', groom: held });
     }
 
     // Apply sorting
@@ -159,7 +162,7 @@ const GroomList: React.FC<GroomListProps> = ({
     });
 
     return filtered;
-  }, [marketplaceData, pool.data, filterStarLevel, sortBy, taken]);
+  }, [marketplaceData, pool.data, filterStarLevel, sortBy, held]);
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
   // A hire still on its way keeps its card: its answer has yet to come.

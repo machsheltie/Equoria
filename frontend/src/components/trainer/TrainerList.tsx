@@ -55,6 +55,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 import { disciplineLabel } from '@/lib/utils/training-utils';
+import '@/styles/returningStaff.css';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -193,10 +194,12 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
       )}
 
       {/* Skill Level Transparency Note */}
-      <div className="px-4 py-3 rounded-[var(--radius-md)] bg-[var(--role-info-bg)] border border-[var(--role-info-border)] text-xs text-[var(--role-info-text)]">
-        <strong>Level = Information, not quality.</strong> Novice trainers are affordable but their
-        specializations are hidden — they could be exceptional. Expert trainers reveal all skills,
-        good or bad.
+      <div className="returning-staff__notice">
+        <p>
+          <strong>Level = Information, not quality.</strong> Novice trainers are affordable but
+          their specializations are hidden — they could be exceptional. Expert trainers reveal all
+          skills, good or bad.
+        </p>
       </div>
 
       {/* Filters */}
