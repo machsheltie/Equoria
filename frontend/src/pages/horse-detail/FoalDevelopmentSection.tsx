@@ -1,4 +1,3 @@
-import { InlineError } from '@/components/ui/state';
 import type { useFoalDevelopment } from '@/hooks/api/useBreeding';
 import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -33,8 +32,10 @@ export default function FoalDevelopmentSection({
         </p>
       ) : development.isError ? (
         <div className="horse-care__failed">
-          <p className="horse-page-subtitle">Could not load foal development</p>
-          <InlineError message={userMessageFor(development.error).message} />
+          <div role="alert">
+            <h4 className="horse-page-subtitle">Could not load foal development</h4>
+            <p className="horse-page-text">{userMessageFor(development.error).message}</p>
+          </div>
           <button
             type="button"
             className="horse-page-button horse-page-button--quiet"
@@ -44,10 +45,10 @@ export default function FoalDevelopmentSection({
           </button>
         </div>
       ) : activities.length === 0 && badges.length === 0 ? (
-        <>
-          <p className="horse-page-text">No groom activities recorded yet</p>
+        <div data-testid="empty-state-first-use">
+          <h4 className="horse-page-subtitle">No groom activities recorded yet</h4>
           <p className="horse-page-quiet">No badges earned yet</p>
-        </>
+        </div>
       ) : (
         <div className="horse-page-columns">
           <div>
