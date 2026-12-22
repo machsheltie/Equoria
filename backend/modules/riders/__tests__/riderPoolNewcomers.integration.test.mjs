@@ -31,6 +31,9 @@ const { cleanup, makePlayer, makeRider } = createRiderPayFixtures(prefix);
 const barrierClient = createBarrierClient();
 const deleteNewRiders = () => prisma.rider.deleteMany({ where: riderNewcomerWhere });
 cleanup.add(deleteNewRiders, 'new riders');
+// Riders the game made that are no longer new when their case ends.
+const usedRiderIds = [];
+cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: usedRiderIds } } }), 'used new riders');
 cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
 beforeEach(deleteNewRiders);
 afterAll(() => cleanup.run(), 30000);
@@ -233,8 +236,8 @@ describe('fillRiderPool', () => {
     } finally {
       random.mockRestore();
     }
+    usedRiderIds.push(...ids);
     const rows = await prisma.rider.findMany({ where: { id: { in: ids } } });
-    await prisma.rider.deleteMany({ where: { id: { in: ids } } });
     expect(new Set(rows.map(row => `${row.firstName} ${row.lastName}`)).size).toBe(3);
   }, 60000);
 
@@ -261,6 +264,7 @@ describe('what a player is told about a new rider', () => {
     const player = await makePlayer();
     await fillRiderPool();
     const [chosen] = await newRiders();
+    usedRiderIds.push(chosen.id);
 
     const list = await request(app)
       .get('/api/v1/riders/free-agents?limit=100')
