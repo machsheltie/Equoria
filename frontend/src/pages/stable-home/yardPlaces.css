@@ -3,8 +3,12 @@
  *
  * Numbers are pixels on the painting, from the art brief; --yard-px is the size
  * of one of them on screen. A sill hangs straight under its opening, so it has
- * no --y. When the real paintings arrive (Equoria-7ho8q.7) only this file, the
- * list in yardPaintings.ts and the STABLE HOME tokens change.
+ * no --y. When the real paintings arrive (Equoria-7ho8q.7) this file, the list in
+ * yardPaintings.ts and the STABLE HOME tokens change.
+ *
+ * On a phone the slate and the two lower stalls start here, or lower when the
+ * words above them need the room (stableHome.css). The lower part of the phone
+ * painting, with its two stall fronts, must then move down with them.
  *
  * yardPlaces.test.ts reads these numbers: keep one rule per piece, and the same
  * screen questions as yardPaintings.ts.
@@ -91,8 +95,8 @@
     --art-w: 900;
     --art-h: 1800;
     --door-foot: 596;
-    --first-sill-y: 460; /* where these two sills start */
-    --third-sill-y: 1555;
+    --slate-row: 690; /* where the slate's row and the lower stalls' row start */
+    --lower-row: 1380;
     --yard-height: 200cqi;
     --pic-x: -1966;
     --pic-y: -393;

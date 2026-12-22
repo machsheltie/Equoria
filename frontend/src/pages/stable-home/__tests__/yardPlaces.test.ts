@@ -1,6 +1,7 @@
 /**
  * The numbers in yardPlaces.css (Equoria-7ho8q.5): jsdom has no layout, so this
  * reads them. When the approved paintings bring new positions, this checks them.
+ * It cannot see real heights: whether words fit is only measurable in a browser.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -120,9 +121,11 @@ describe('yardPlaces.css', () => {
     }
   });
 
-  it('phone: knows where the first and third sills start', () => {
-    const { first, third, 'stable-yard__view': view } = rules(screenCss[0].text);
-    expect(view['first-sill-y']).toBe(first.y + first.h);
-    expect(view['third-sill-y']).toBe(third.y + third.h);
+  it('phone: the rows start where the slate and the lower stalls do', () => {
+    const { first, second, third, slate, 'stable-yard__view': view } = rules(screenCss[0].text);
+    expect(view['slate-row']).toBe(slate.y);
+    expect(view['slate-row']).toBeGreaterThan(first.y + first.h + first['sill-h']);
+    expect(view['lower-row']).toBe(Math.min(second.y, third.y));
+    expect(view['lower-row']).toBeGreaterThan(slate.y + slate.h);
   });
 });

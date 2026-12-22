@@ -49,10 +49,6 @@ function YardBackdrop() {
             draggable={false}
           />
         </picture>
-        {/* Farthest first: the nearer stall stands in front. */}
-        <span className="yard-front yard-place--third" />
-        <span className="yard-front yard-place--second" />
-        <span className="yard-front yard-place--first" />
       </div>
     </div>
   );
@@ -94,6 +90,11 @@ export function StableYard({ yard, visit, onVisitDone }: StableYardProps) {
       <div className="stable-yard__view">
         <YardBackdrop />
         <div className="yard-scene">
+          {/* Beside the openings, so on a phone they move down together.
+              Farthest first: the nearer stall stands in front. */}
+          <span className="yard-front yard-place--third" aria-hidden="true" />
+          <span className="yard-front yard-place--second" aria-hidden="true" />
+          <span className="yard-front yard-place--first" aria-hidden="true" />
           <YardDoorway />
           <h2 className="horse-page-spoken">
             {residentsOnly ? 'In the stable tonight' : "Last Night's Standouts"}

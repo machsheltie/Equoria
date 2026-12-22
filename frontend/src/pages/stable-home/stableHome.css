@@ -87,7 +87,6 @@
   --front-over: 74; /* boards and roof above the opening */
 
   position: absolute;
-  z-index: 2;
   top: calc((var(--y) - var(--front-over)) * var(--yard-px));
   left: calc((var(--sill-x) - 14) * var(--yard-px));
   width: calc((var(--sill-w) + 28) * var(--yard-px));
@@ -491,48 +490,6 @@
   }
 }
 
-/*
- * On a small phone a sill with a line about its picture is taller than its
- * place. The slate then hangs lower on longer chains, clear of the first sill,
- * and the yard gets more ground under the last one. The rem numbers are the
- * tallest sill each needs, with room to spare; wider phones need no change.
- */
-@media (max-width: 639.98px) {
-  .stable-yard__view:has(.yard-honors__note) {
-    --first-sill: 6rem;
-    --third-sill: 9.2rem;
-    --yard-foot: max(
-      32px,
-      calc(var(--third-sill) - (var(--art-h) - var(--third-sill-y)) * var(--yard-px))
-    );
-  }
-
-  .stable-yard__view:has(.yard-honors__name--long ~ .yard-honors__note) {
-    --first-sill: 6.9rem;
-    --third-sill: 11.8rem;
-  }
-
-  .stable-yard__view:has(.yard-place--first .yard-honors__note) {
-    --slate-from: calc(var(--first-sill-y) * var(--yard-px) + var(--first-sill));
-  }
-}
-
-/* The smallest phones: with Try Again under its lines too, a tighter slate
-   keeps off the horse in the second stall. */
-@media (max-width: 349.98px) {
-  .stable-yard__view:has(.yard-place--first .yard-honors__note)
-    .yard-rounds:has(.yard-rounds__retry) {
-    padding-block: 6px;
-  }
-
-  .stable-yard__view:has(.yard-place--first .yard-honors__note)
-    .yard-rounds:has(.yard-rounds__retry)
-    .yard-rounds__title {
-    padding-bottom: 2px;
-    line-height: 1.1;
-  }
-}
-
 @media (min-width: 1280px) {
   .yard-honors__note {
     font-size: 0.8125rem;
@@ -606,7 +563,7 @@
   top: calc((var(--hook-y) - var(--y)) * var(--yard-px));
   left: calc(50% - 86 * var(--yard-px));
   width: calc(172 * var(--yard-px));
-  height: max(110 * var(--yard-px), var(--slate-from, 0px) - var(--hook-y) * var(--yard-px) + 10px);
+  height: calc(110 * var(--yard-px));
   background:
     repeating-linear-gradient(180deg, var(--yard-chain) 0 4px, #3d3114 4px 6px) 0 0,
     repeating-linear-gradient(180deg, var(--yard-chain) 0 4px, #3d3114 4px 6px) 100% 0;
@@ -619,7 +576,7 @@
   --slate-w: max(200px, calc(var(--w) * var(--yard-px)));
 
   position: absolute;
-  top: max(var(--y) * var(--yard-px), var(--slate-from, 0px));
+  top: calc(var(--y) * var(--yard-px));
   left: calc((var(--x) + var(--w) / 2) * var(--yard-px) - var(--slate-w) / 2);
   display: flex;
   flex-direction: column;
@@ -774,6 +731,74 @@
   gap: var(--space-1) var(--space-6);
 }
 
+/* ── Phone: three rows that grow ───────────────────────────────────── */
+
+/*
+ * The first stall, the slate on its post, and the two lower stalls each stand
+ * in their own row. A row is as tall as on the painting until its words need
+ * more; then everything below moves down, so no words can end up under another
+ * piece. Keep it that way: no sill or slate heights here.
+ */
+@media (max-width: 639.98px) {
+  .stable-yard__view {
+    height: auto;
+  }
+
+  .yard-scene {
+    position: relative;
+    top: auto;
+    left: auto;
+    display: grid;
+    grid-template-rows:
+      minmax(calc(var(--slate-row) * var(--yard-px)), auto)
+      minmax(calc((var(--lower-row) - var(--slate-row)) * var(--yard-px)), auto)
+      minmax(calc((var(--art-h) - var(--lower-row)) * var(--yard-px) + var(--yard-foot)), auto);
+    align-items: start;
+    justify-items: start;
+    height: auto;
+  }
+
+  .yard-front,
+  .yard-honors,
+  .yard-post,
+  .yard-rounds {
+    --in-row: var(--y); /* how far below the top of its row it starts */
+
+    position: relative;
+    top: auto;
+    grid-area: 1 / 1;
+    margin-top: calc(var(--in-row) * var(--yard-px));
+  }
+
+  .yard-post,
+  .yard-rounds {
+    --in-row: calc(var(--y) - var(--slate-row));
+
+    grid-row: 2;
+  }
+
+  .yard-place--second,
+  .yard-place--third {
+    --in-row: calc(var(--y) - var(--lower-row));
+
+    grid-row: 3;
+    margin-bottom: var(--space-5);
+  }
+
+  .yard-front {
+    margin-top: calc((var(--in-row) - var(--front-over)) * var(--yard-px));
+  }
+
+  .yard-place--first {
+    margin-bottom: 12px;
+  }
+
+  /* Room for the roofs of the lower stalls. */
+  .yard-rounds {
+    margin-bottom: calc(92 * var(--yard-px) + 4px);
+  }
+}
+
 /* ── Very large text ───────────────────────────────────────────────── */
 
 /*
@@ -829,6 +854,7 @@
     top: auto;
     left: auto;
     width: min(100%, 24rem);
+    margin-block: 0;
   }
 
   .yard-honors.yard-place--second {
