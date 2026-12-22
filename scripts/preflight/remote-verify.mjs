@@ -32,7 +32,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parsePushRefs } from './candidate-state.mjs';
+import { parsePushRefs, unreadablePushLines } from './candidate-state.mjs';
 import { withoutGitEnv } from './changed-checks.mjs';
 import {
   artifactName,
@@ -57,8 +57,14 @@ const waitable = new Set(['runMissing', 'runNotFinished', 'githubUnreachable']);
 // Errors from gh that asking again cannot clear: no access, nothing there, no gh.
 const permanentErrorRe = /HTTP 40[14]\b|no (?:valid )?artifacts? |gh auth login|ENOENT/;
 const overCapShown = 5;
-// Printed when the hook refuses, so the way on is never a bypass.
-const askHint = `to have GitHub test this commit: git push origin HEAD:refs/heads/${branchPrefix}<name>, wait with node scripts/preflight/remote-verify.mjs --wait-minutes 110, then push again`;
+// Ordinary branch names. Anything else is refused as unclear.
+const branchRe = /^refs\/heads\/[\w.+@#-]+(?:\/[\w.+@#-]+)*$/;
+// Names easily mistaken for master or for a request: Master, origin/master,
+// refs/heads/refs/heads/master, HEAD, remotecheck/x.
+const lookalikeRe = /\/(?:master|head)$|^refs\/heads\/remotecheck\//i;
+// Printed by the hook, so the way on is never a bypass.
+const askHint = `to have GitHub test this commit: git push origin HEAD:refs/heads/${branchPrefix}<name>`;
+const landHint = `${askHint}, wait with node scripts/preflight/remote-verify.mjs --wait-minutes 110, then push again`;
 const laptopHint = 'to run the changed tests on this laptop instead: EQUORIA_CHANGED_TESTS=local';
 
 /** The newest changed-tests run for exactly `sha`, or the reason there is none. */
@@ -350,17 +356,33 @@ function report(verdict, sha, log) {
 }
 
 /**
- * The pre-push hook's question, unless local tests were asked for. True when either
- *   - the push only asks GitHub for a run (its target is remoteCheck/**, a
- *     branch nothing deploys or lands from), or
- *   - the push lands on master and GitHub has proved exactly this commit.
+ * The pre-push hook's question, unless local tests were asked for. True when the
+ * push updates exactly one branch, and that branch is
+ *   - remoteCheck/**, which only asks GitHub for a run,
+ *   - master, and GitHub has proved exactly this commit, or
+ *   - any other plainly named branch: only master is deployed, so it goes
+ *     through with a line saying its tests were not run (Equoria-k3h3j).
+ * Tags, several refs at once and anything unclear are refused.
  */
 export async function acceptRemoteResult({ refsText, log, verify = verifyRemote }) {
+  const unreadable = unreadablePushLines(refsText);
+  if (unreadable.length > 0) {
+    log(`REFUSED: cannot read what is being pushed: "${unreadable[0]}"`);
+    return false;
+  }
   const refs = parsePushRefs(refsText);
-  if (refs.length !== 1) {
+  if (refs.length === 0) {
+    // Git also leaves out a branch it is about to reject as non-fast-forward.
     log(
-      `REFUSED: a push that needs GitHub's result must push exactly one branch (got ${refs.length})`
+      'REFUSED: nothing to push. Either the remote already has this commit, or its branch has commits yours does not (git fetch, then rebase)'
     );
+    log(
+      `to have GitHub test a commit it already has, push it to a new ${branchPrefix}<name> branch`
+    );
+    return false;
+  }
+  if (refs.length > 1) {
+    log(`REFUSED: push one branch at a time (got ${refs.length} refs)`);
     log(laptopHint);
     return false;
   }
@@ -370,19 +392,25 @@ export async function acceptRemoteResult({ refsText, log, verify = verifyRemote 
     return true;
   }
   if (remoteRef !== masterRef) {
-    log(
-      `REFUSED: GitHub tests commits pushed to ${branchPrefix}** and proves them for master, not ${remoteRef}`
-    );
+    if (!remoteRef.startsWith('refs/heads/')) {
+      log(`REFUSED: ${remoteRef} is not a branch; only branches are pushed`);
+      return false;
+    }
+    if (!branchRe.test(remoteRef) || lookalikeRe.test(remoteRef)) {
+      log(`REFUSED: ${remoteRef} is not a clear branch name; use one like refs/heads/bead/<id>`);
+      return false;
+    }
+    log(`NOT TESTED: ${remoteRef} is pushed without its changed tests having been run`);
     log(askHint);
     log(laptopHint);
-    return false;
+    return true;
   }
   const verdict = await verify({ sha: localSha, expectedBase: remoteSha });
   const accepted = report(verdict, localSha, log);
   if (!accepted) {
     // GitHub can never prove a commit that changes the check itself.
     if (!verdict.reasons.some((r) => r.code === 'checkDefinitionChanged')) {
-      log(askHint);
+      log(landHint);
     }
     log(laptopHint);
   }

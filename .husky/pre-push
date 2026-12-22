@@ -19,9 +19,11 @@
 #                           skips only the whole-tree eslint/prettier check,
 #                           which step 4 replaces for the changed files
 #   4. changed checks       scripts/preflight/changed-checks.mjs: eslint and
-#                           prettier on the changed files, then GitHub's
-#                           proven test result for this exact commit; without
-#                           one the push is refused. Only when
+#                           prettier on the changed files, then, for master,
+#                           GitHub's proven test result for this exact commit;
+#                           without one the push is refused. One other branch
+#                           goes through and is printed as not tested; tags
+#                           are refused. Only when
 #                           EQUORIA_CHANGED_TESTS=local asks for it, the
 #                           related backend Jest files (serial) and frontend
 #                           Vitest files (2 workers) run here instead, each

@@ -92,10 +92,11 @@ describe('changed-checks.mjs, as the pre-push hook runs it', () => {
     },
   );
 
-  it('refuses a push to another branch by default instead of letting it through untested', () => {
+  it('lets a push to another branch through by default, and says its tests were not run', () => {
     const { status, log } = push(undefined, 'refs/heads/bead/x');
-    expect(log).toMatch(/REFUSED: GitHub tests commits/);
-    expect(status).toBe(1);
+    expect(log).toMatch(/NOT TESTED: refs\/heads\/bead\/x/);
+    expect(log).not.toMatch(/BLOCKED|REFUSED|nothing to run/);
+    expect(status).toBe(0);
   });
 
   it('takes the laptop path only for "local", and says so', () => {

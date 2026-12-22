@@ -9,11 +9,13 @@
  * backend and frontend files, with the same rules CI's Lint & Format job
  * applies to the whole tree. Then the changed tests, one of two ways:
  *
- *   EQUORIA_CHANGED_TESTS unset or "remote": GitHub must already have run and
- *     passed them for the exact commit being pushed (remote-verify.mjs).
- *     Without that proof the push is refused; it never falls back to the
- *     laptop. Owner ruling 2026-12-21, which replaced "laptop runs only the
- *     changed tests" (q233).
+ *   EQUORIA_CHANGED_TESTS unset or "remote": for a push to master, GitHub must
+ *     already have run and passed them for the exact commit being pushed
+ *     (remote-verify.mjs). Without that proof the push is refused; it never
+ *     falls back to the laptop. Owner ruling 2026-12-21, which replaced "laptop
+ *     runs only the changed tests" (q233). One other branch goes through with a
+ *     printed "NOT TESTED" line, because only master is deployed; a tag, or
+ *     several refs at once, is refused (Equoria-k3h3j).
  *   EQUORIA_CHANGED_TESTS=local, asked for by name: the related backend Jest
  *     files, serially (the `test:backend:targeted` profile plus --forceExit),
  *     and the related frontend Vitest files (the package `test:run` profile,
@@ -41,7 +43,8 @@
  * FAIL-CLOSED: a git error, an unreadable package profile, a missing CLI, an
  * unreachable test database, or a busy machine is a failure, never a pass. A
  * push that only deletes refs passes. A push that changes nothing testable
- * passes on the laptop path; by default it still needs GitHub's result.
+ * passes on the laptop path; by default a push to master still needs GitHub's
+ * result.
  *
  * NOT covered here, stated rather than hidden (GitHub's full gate covers them):
  *   - tests that reach a changed module only through imports (a changed
@@ -63,7 +66,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parsePushRefs } from './candidate-state.mjs';
+import { parsePushRefs, unreadablePushLines } from './candidate-state.mjs';
 import { assertFreeMemory } from '../../backend/scripts/test-memory-preflight.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -140,6 +143,13 @@ export function collectChangedFiles({
   const problems = [];
   const notes = [];
   const files = new Set();
+  const unreadable = unreadablePushLines(refsText);
+  if (unreadable.length > 0) {
+    problems.push(
+      `cannot read what is being pushed: "${unreadable[0]}". Push a branch or HEAD by its plain name.`
+    );
+    return { files: [], problems, notes, deletionsOnly: false };
+  }
   const all = parsePushRefs(refsText);
   const refs = all.filter((r) => !zeroSha.test(r.localSha));
 
@@ -568,7 +578,7 @@ async function main() {
   log(
     mode === 'local'
       ? 'changed tests: on this laptop, asked for by name (EQUORIA_CHANGED_TESTS=local)'
-      : "changed tests: GitHub's result for this exact commit is required; none run here"
+      : "changed tests: none run here; a push to master needs GitHub's result for this exact commit"
   );
   const anyWork =
     chosen.backend.selected.length +
@@ -653,9 +663,9 @@ async function main() {
     }
   }
 
-  // The default (Equoria-0frao): GitHub's proven result for this exact commit
-  // stands in for the local test run below, and for nothing else. No result is a
-  // refusal; the local run is never a fallback.
+  // The default (Equoria-0frao): for master, GitHub's proven result for this
+  // exact commit stands in for the local test run below, and for nothing else. No
+  // result is a refusal; the local run is never a fallback.
   if (mode === 'remote') {
     const { acceptRemoteResult } = await import('./remote-verify.mjs');
     const accepted = await acceptRemoteResult({ refsText, log });

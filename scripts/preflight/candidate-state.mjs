@@ -92,6 +92,18 @@ export function parsePushRefs(text) {
   return refs;
 }
 
+// A line git writes for one plain ref. Git copies the source as typed, spaces
+// included, so `git push origin ":/some words:master"` gives a line whose first
+// four words can describe a different push.
+const pushLineRe = /^\S+ [0-9a-f]{40} refs\/\S+ [0-9a-f]{40}$/;
+
+/** The lines of a push that parsePushRefs() would skip or could misread. */
+export function unreadablePushLines(text) {
+  return String(text ?? '')
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '' && !pushLineRe.test(line));
+}
+
 function defaultGit(args, cwd, env) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8', env });
   return {

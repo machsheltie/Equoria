@@ -46,16 +46,17 @@ push to `master` (owner ruling q233, 2026-10-28), and the changed tests run ther
 before the push (owner ruling 2026-12-21, Equoria-0frao, which replaced "the
 laptop runs only the changed tests"). The hook runs on every push; never skip it
 with `--no-verify`. "Changed tests on GitHub before landing" below has the
-steps. `EQUORIA_CHANGED_TESTS=local` asks for the laptop's own test run instead.
+steps. A branch other than `master` is pushed untested, and the hook says so.
+`EQUORIA_CHANGED_TESTS=local` asks for the laptop's own test run instead.
 
-| Check                                | Laptop, `.husky/pre-push`                                                                                                                 | GitHub Actions, every push to `master` and every PR                          |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Backend Jest                         | Not run: needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
-| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                           | Whole suite with coverage (`test.yml` Frontend Tests)                        |
-| ESLint + Prettier                    | Changed backend/frontend files only, CI's rules                                                                                           | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
-| Typecheck                            | Not run                                                                                                                                   | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
-| Doctrine checks                      | `run-all.sh --fast`: all but the whole-tree lint check (~45s)                                                                             | `run-all.sh`, every check (`doctrine-gate.yml`)                              |
-| Security, E2E, beta readiness, build | Not run                                                                                                                                   | `test.yml` jobs of those names; `security-scan.yml`, `codeql.yml`            |
+| Check                                | Laptop, `.husky/pre-push`                                                                                                                          | GitHub Actions, every push to `master` and every PR                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Backend Jest                         | Not run: `master` needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
+| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage (`test.yml` Frontend Tests)                        |
+| ESLint + Prettier                    | Changed backend/frontend files only, CI's rules                                                                                                    | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
+| Typecheck                            | Not run                                                                                                                                            | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
+| Doctrine checks                      | `run-all.sh --fast`: all but the whole-tree lint check (~45s)                                                                                      | `run-all.sh`, every check (`doctrine-gate.yml`)                              |
+| Security, E2E, beta readiness, build | Not run                                                                                                                                            | `test.yml` jobs of those names; `security-scan.yml`, `codeql.yml`            |
 
 **The hook** (`.husky/pre-push`), in order, each step failing closed:
 
@@ -70,7 +71,8 @@ steps. `EQUORIA_CHANGED_TESTS=local` asks for the laptop's own test run instead.
    (for each pushed ref: remote tip, or for a new branch its merge-base with
    `origin/master`, to the pushed commit; plus modified and untracked files in
    the working tree), runs eslint and prettier on the changed backend and
-   frontend files, and then requires GitHub's result for the changed tests. With
+   frontend files, and then, for `master`, requires GitHub's result for the
+   changed tests. With
    `EQUORIA_CHANGED_TESTS=local` it instead runs the related backend Jest files
    through the `test:backend:targeted` profile with `--forceExit` (after the
    database probes `db-probe.mjs` and `db-health.mjs`), and the related frontend
@@ -129,13 +131,21 @@ eslint/prettier on the changed files still run.
 
 `EQUORIA_CHANGED_TESTS` chooses the way, and the hook prints which one it took:
 
-| Value              | What the push needs                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| unset, or `remote` | GitHub's result. Only `master` and `remoteCheck/**` can be pushed; any other branch, or several, is refused                           |
-| `local`            | The related tests pass on this laptop. For a commit that changes the check itself, for another branch, or when GitHub Actions is down |
-| anything else      | Refused                                                                                                                               |
+| Value              | What the push needs                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| unset, or `remote` | `master`: GitHub's result. Any other single branch: nothing more; the hook prints `NOT TESTED`. Refused: see below |
+| `local`            | The related tests pass on this laptop. For a commit that changes the check itself, or when GitHub Actions is down  |
+| anything else      | Refused                                                                                                            |
 
 Set `local` for one command, never in a profile or a settings file.
+
+**Branches other than `master`** (Equoria-k3h3j) go through once doctrine and lint
+pass, because Railway deploys only `master`. With the default setting the hook
+still refuses a tag, several refs in one push, a name easily mistaken for
+`master` or `remoteCheck/` (`Master`, `origin/master`, `remotecheck/x`), and a
+name with unusual characters. With either setting it refuses a push it cannot read,
+such as one whose source contains spaces. A push with nothing to send fails with
+"nothing to push".
 
 The orchestrator lands beads with `land-bead-remote.sh`, which does the three
 steps below, and uses `land-bead-batched.sh` (laptop tests) only for a commit that
@@ -557,8 +567,8 @@ merged.
 
 ```bash
 # 1. Publish the branch carrying your workflow edit (never master).
-#    A branch other than master takes the laptop's changed tests.
-EQUORIA_CHANGED_TESTS=local git push origin <your-branch>
+#    The hook runs doctrine and lint, and says the changed tests were not run.
+git push origin <your-branch>
 
 # 2. Trigger the edited workflow against that branch.
 gh workflow run <workflow-file>.yml --ref <your-branch>
