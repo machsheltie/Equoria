@@ -1,7 +1,3 @@
-/**
- * The roster card's Bad health line (Equoria-7ho8q.4, ruling q28).
- */
-
 /* A grid stretches a card to its neighbor's height and a button centers what it
    holds: keep the content at the top so portraits in a row line up. */
 .horse-card {
@@ -10,17 +6,6 @@
   justify-content: flex-start;
 }
 
-/* Its own solid ground: the card is see-through, and the red must stay 4.5:1
-   over the brightest scenery. */
 .horse-card__bad-health {
   margin: var(--space-2) var(--space-3) 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--bg-midnight);
-  color: var(--status-danger);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
 }

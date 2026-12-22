@@ -75,4 +75,31 @@ describe('Stable custom barn rail', () => {
     expect(screen.getByRole('button', { name: 'Create barn' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Move horse' })).toBeInTheDocument();
   });
+
+  it("names the player's own barn when it is empty, never its code (Equoria-y79hd)", async () => {
+    server.use(
+      http.get(`${base}/api/v1/custom-barns`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            slots: 3,
+            horses: [],
+            barns: [{ id: 12, name: 'Moonlit Broodmares', isActive: false, horses: [] }],
+          },
+        })
+      )
+    );
+    const user = userEvent.setup();
+    const { container } = renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Moonlit Broodmares' }));
+
+    expect(await screen.findByText('No horses in Moonlit Broodmares yet')).toBeInTheDocument();
+    expect(screen.getByText('You have no horses in this barn yet.')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/custom:|\b12\b/);
+
+    // The built-in barns keep their own words.
+    await user.click(screen.getByRole('tab', { name: 'Colts' }));
+    expect(screen.getByText('No colts yet')).toBeInTheDocument();
+    expect(screen.getByText('You have no horses in this category yet.')).toBeInTheDocument();
+  });
 });

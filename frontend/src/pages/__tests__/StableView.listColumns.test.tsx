@@ -84,4 +84,35 @@ describe('StableView — list view columns (Equoria-9spb2)', () => {
     expect(await screen.findByText('On cooldown')).toBeInTheDocument();
     expect(screen.getByText('Cooldown')).toBeInTheDocument();
   });
+
+  it('shows the whole horse in its row (Equoria-3tg70)', async () => {
+    renderListView();
+    const row = await screen.findByRole('button', { name: /Storm Runner/ });
+    const picture = row.querySelector('img') as HTMLImageElement;
+    expect(picture.closest('.horse-picture')).not.toBeNull();
+    expect(picture).not.toHaveClass('object-cover');
+  });
+
+  it('says a horse is in Bad health, and describes its row with it (Equoria-f1gh2)', async () => {
+    server.use(
+      http.get(`${base}/api/v1/horses`, () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            horseRow({ displayedHealth: 'Bad', feedHealth: 'Bad' }),
+            horseRow({ id: 8, name: 'Quiet Harbor' }),
+          ],
+        })
+      )
+    );
+    renderListView();
+    const row = await screen.findByRole('button', { name: /Ember Glow/ });
+    const sentence = 'Ember Glow is in bad health and needs to be vetted and fed.';
+    expect(within(row).getByText(sentence)).toBeInTheDocument();
+    expect(row).toHaveAccessibleDescription(sentence);
+
+    const well = screen.getByRole('button', { name: /Quiet Harbor/ });
+    expect(well).not.toHaveAttribute('aria-describedby');
+    expect(within(well).queryByText(/bad health/)).not.toBeInTheDocument();
+  });
 });

@@ -51,4 +51,10 @@ describe('HorseCard Bad health line (Equoria-7ho8q.4, q28)', () => {
       'aria-describedby'
     );
   });
+
+  it('pairs the red words with a warning mark, not color alone (Equoria-f1gh2)', () => {
+    card({});
+    const mark = screen.getByText(/bad health/).parentElement?.querySelector('svg');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+  });
 });

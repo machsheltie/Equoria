@@ -27,9 +27,6 @@ import Currency from '@/components/ui/Currency';
 import EmptyState from '@/components/ui/EmptyState';
 import { HorseCard } from '@/components/horse/HorseCard';
 import { CustomBarnRail } from '@/components/horse/CustomBarnRail';
-import { CareChip } from '@/components/common/CareChip';
-import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-utils';
-import { getHorseImage } from '@/lib/breed-images';
 import { useHorses } from '../hooks/api/useHorses';
 import { useProfile } from '../hooks/useAuth';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -37,7 +34,6 @@ import { getXPProgressPercent } from '@/lib/xp-utils';
 import { isFemaleHorseSex, isMaleHorseSex } from '@/lib/utils';
 import { retirementAgeYears } from '@/lib/horseAgePolicy';
 import type { HorseCardData } from '@/lib/api-client';
-import type { SimpleHorseStats } from '@/lib/api/types';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { useRiderAssignments } from '@/hooks/api/useRiders';
 import {
@@ -48,12 +44,8 @@ import {
 } from '@/components/horse/RosterFilters';
 import { rosterViewNames, rosterViewSpent, useRosterArrival } from '@/hooks/useRosterArrival';
 import { RosterArrivalNote } from './stable-roster/RosterArrivalNote';
+import { RosterList } from './stable-roster/RosterList';
 import { RosterPagination } from './stable-roster/RosterPagination';
-
-/** Resolve a stat from the horse's flat stat columns — used by list view's top-stat reducer. */
-function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
-  return horse[stat] ?? 0;
-}
 
 /* ─── Helpers ────────────────────────────────────────────────────────── */
 
@@ -158,6 +150,7 @@ const StableView = () => {
   const selectedCustomBarnId = activeCategory.startsWith('custom:')
     ? Number(activeCategory.slice('custom:'.length))
     : null;
+  const openBarn = customBarnRoster?.barns.find((barn) => barn.id === selectedCustomBarnId);
   const handleCategoryChange = (category: string) => {
     setActiveCategory(category);
     setCurrentPage(1);
@@ -165,10 +158,13 @@ const StableView = () => {
 
   const handleShowAll = () => {
     arrival.showAll();
-    setCurrentPage(1);
-    // The pressed button leaves with the note: hand focus to the open tab.
-    const openTab = categoryTabs.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    (openTab ?? searchInput.current)?.focus();
+    handleCategoryChange('all');
+    setSearch('');
+    setRosterFilters(noRosterFilters);
+    // The pressed button leaves with the note: hand focus to View All, the first
+    // tab. The tab marked open is still the old one until the page redraws.
+    const viewAll = categoryTabs.current?.querySelector<HTMLElement>('[role="tab"]');
+    (viewAll ?? searchInput.current)?.focus();
   };
 
   const handleViewChange = (mode: 'grid' | 'list') => {
@@ -199,9 +195,7 @@ const StableView = () => {
       (horse) =>
         (activeCategory === 'all' ||
           (selectedCustomBarnId !== null
-            ? customBarnRoster?.barns
-                .find((barn) => barn.id === selectedCustomBarnId)
-                ?.horses.some((barnHorse) => barnHorse.id === horse.id) === true
+            ? openBarn?.horses.some((barnHorse) => barnHorse.id === horse.id) === true
             : getHorseCategory(horse) === activeCategory)) &&
         (!foldedSearch || foldHorseSearchText(horse.name).includes(foldedSearch)) &&
         horseMatchesRosterFilters(horse, rosterFilters, riderAssignments)
@@ -296,7 +290,9 @@ const StableView = () => {
                 ? 'No horses match these filters'
                 : arrival.view
                   ? `No ${onThisList} on this list`
-                  : `No ${activeCategory} yet`
+                  : selectedCustomBarnId !== null
+                    ? `No horses in ${openBarn?.name ?? 'this barn'} yet`
+                    : `No ${activeCategory} yet`
           }
           description={
             spentView
@@ -305,7 +301,7 @@ const StableView = () => {
                 ? undefined
                 : onList
                   ? elsewhere
-                  : 'You have no horses in this category yet.'
+                  : `You have no horses in this ${selectedCustomBarnId !== null ? 'barn' : 'category'} yet.`
           }
           secondaryAction={
             searched
@@ -372,70 +368,7 @@ const StableView = () => {
             ))}
           </CardGrid>
         ) : (
-          <div className="space-y-1">
-            {/* List header */}
-            <div className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-2 px-3 py-2 text-2xs text-[var(--text-secondary)] uppercase tracking-wider font-medium border-b border-[var(--glass-border)]">
-              <span>Horse</span>
-              <span>Top Stat</span>
-              <span>Status</span>
-              <span>Cooldown</span>
-            </div>
-            {paginated.map((horse) => {
-              const allStats: (keyof SimpleHorseStats)[] = [
-                'speed',
-                'agility',
-                'stamina',
-                'precision',
-                'strength',
-                'intelligence',
-                'balance',
-                'flexibility',
-                'obedience',
-                'focus',
-              ];
-              const topStat = allStats.reduce(
-                (best, stat) => {
-                  const val = getStat(horse, stat);
-                  return val > best.value ? { label: stat, value: val } : best;
-                },
-                { label: '', value: 0 }
-              );
-              const cooldown = trainingCooldownChip(horse.trainingCooldown);
-              return (
-                <button
-                  key={horse.id}
-                  type="button"
-                  onClick={() => navigate(`/horses/${horse.id}`)}
-                  className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-2 px-3 py-2.5 items-center text-left rounded-[var(--radius-sm)] transition-colors hover:bg-[var(--glass-glow)] cursor-pointer border border-transparent hover:border-[var(--glass-border)]"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <img
-                      src={getHorseImage(horse.imageUrl, horse.breed)}
-                      alt=""
-                      className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
-                      }}
-                    />
-                    <span className="truncate text-sm text-[var(--text-primary)] font-medium">
-                      {horse.name}
-                    </span>
-                  </span>
-                  <span className="text-sm text-[var(--text-primary)] capitalize">
-                    {topStat.label ? `${topStat.label} ${topStat.value}` : '—'}
-                  </span>
-                  <span className="flex gap-1 text-xs">
-                    <CareChip label="Fed" status={careChipStatus(horse.lastFedDate, 1, 3)} />
-                    <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
-                    <CareChip label={cooldown.label} status={cooldown.status} />
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    {cooldown.status === 'warn' ? 'On cooldown' : 'Ready'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <RosterList horses={paginated} onOpen={(id) => navigate(`/horses/${id}`)} />
         )}
 
         {totalPages > 1 && (

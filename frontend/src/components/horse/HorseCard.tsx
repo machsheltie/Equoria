@@ -14,12 +14,11 @@
 
 import { useId } from 'react';
 import { cn, getBreedName } from '@/lib/utils';
-import { getHorseImage } from '@/lib/breed-images';
 import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-utils';
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
 import { CareChip } from '@/components/common/CareChip';
-import { deriveHorseChip } from '@/components/hub/NarrativeChip';
-import { isUnnamed } from '@/lib/horseNamePolicy';
+import { BadHealthLine, badHealthSentence } from './BadHealthLine';
+import { HorsePicture } from './HorsePicture';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
@@ -87,13 +86,8 @@ export function HorseCard({
   // hardcoded "featured" flag. Cards for non-champion horses render bare.
   const isChampion = horse.hasChampionship === true;
 
-  // Her Bad health sentence (ruling q28), as the Home card says it. Only that
-  // line is asked for; every other chip needs a field not passed here.
-  const badHealth = deriveHorseChip({
-    name: isUnnamed(horse.name) ? null : horse.name,
-    health: horse.displayedHealth,
-    feedHealth: horse.feedHealth,
-  });
+  // Her Bad health sentence (ruling q28), as the Home card says it.
+  const badHealth = badHealthSentence(horse);
   const badHealthId = useId();
 
   const card = (
@@ -125,18 +119,9 @@ export function HorseCard({
     >
       {/* Top: portrait + identity */}
       <div className="flex gap-3 p-3 pb-0">
-        <div className="w-16 h-16 rounded-[var(--radius-md)] flex items-center justify-center flex-shrink-0 relative bg-gradient-to-br from-[var(--bg-midnight)] to-[var(--bg-twilight)] overflow-hidden">
-          <img
-            src={getHorseImage(horse.imageUrl, horse.breed)}
-            alt={horse.name}
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
-            }}
-          />
-          {/* No horse-wide level badge: a level exists only per discipline (owner
-              ruling q227); the list never sent one (Equoria-49ouo). */}
-        </div>
+        {/* No horse-wide level badge: a level exists only per discipline (owner
+            ruling q227); the list never sent one (Equoria-49ouo). */}
+        <HorsePicture imageUrl={horse.imageUrl} breed={horse.breed} alt={horse.name} size="card" />
 
         <div className="flex-1 min-w-0">
           <p
@@ -209,9 +194,9 @@ export function HorseCard({
       </div>
 
       {badHealth && (
-        <p id={badHealthId} className="horse-card__bad-health">
-          {badHealth.text}
-        </p>
+        <div className="horse-card__bad-health">
+          <BadHealthLine id={badHealthId} sentence={badHealth} />
+        </div>
       )}
 
       {/* Stats — compact 5×2 grid, the ten stats */}

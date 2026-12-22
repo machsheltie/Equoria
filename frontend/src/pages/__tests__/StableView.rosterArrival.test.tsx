@@ -7,11 +7,11 @@
  * StableView, hooks and API client; MSW only at the HTTP boundary.
  */
 
-import { beforeEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { server } from '@/test/msw/server';
 import StableView from '../StableView';
@@ -84,8 +84,9 @@ function HorsePageStandIn() {
   );
 }
 
-function renderAt(path: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function renderAt(path: string, qc = newClient()) {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
@@ -159,6 +160,30 @@ describe('StableView opened from a Stable Rounds line (Equoria-7ho8q.4)', () => 
     expect(shown()).toEqual(['Dune']);
     // The note keeps counting the slate's line, not what is narrowed inside it.
     expect(note()).toHaveTextContent('Can Train, 2 of 5');
+  });
+
+  it('Show All Horses really shows them all: tab, search and filters lift, the order stays (Equoria-f1gh2)', async () => {
+    const user = userEvent.setup();
+    serve();
+    renderAt('/stable?show=can-train');
+    await screen.findByText('Aster');
+    await user.selectOptions(screen.getByLabelText('Sort horses'), 'name-desc');
+    await user.click(screen.getByRole('tab', { name: 'Colts' }));
+    await user.type(screen.getByRole('searchbox'), 'du');
+    await user.click(screen.getByText('Refine roster'));
+    await user.selectOptions(screen.getByLabelText('Health and care'), 'Needs care');
+    expect(shown()).toEqual([]);
+
+    await user.click(within(note()).getByRole('button', { name: 'Show All Horses' }));
+    expect(shown()).toEqual(names);
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByLabelText('Health and care')).toHaveDisplayValue(/any|all/i);
+    const viewAll = screen.getByRole('tab', { name: 'View All' });
+    expect(viewAll).toHaveAttribute('aria-selected', 'true');
+    expect(viewAll).toHaveFocus();
+    expect(screen.getByLabelText('Sort horses')).toHaveValue('name-desc');
+    const cards = screen.getAllByRole('button', { name: /^View (Aster|Elm)$/ });
+    expect(cards[0]).toHaveAccessibleName('View Elm');
   });
 
   it('keeps the view after opening a horse and going back', async () => {
@@ -296,5 +321,38 @@ describe('an empty Stable Rounds list speaks truly (Equoria-7ho8q.4)', () => {
     await user.click(screen.getByRole('tab', { name: 'Mares' }));
     expect(screen.getByText('You have no horses in this category yet.')).toBeInTheDocument();
     expect(screen.queryByText('Everyone is looked after for now.')).not.toBeInTheDocument();
+  });
+});
+
+describe('Can Train without a connection (Equoria-f1gh2)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('ends in Try Again, not on the loading cards, and loads once she is back', async () => {
+    const user = userEvent.setup();
+    serve();
+    // The horses and the player are already known; only the training read is new.
+    const qc = newClient();
+    const first = renderAt('/stable', qc);
+    await screen.findByText('Aster');
+    first.unmount();
+
+    onlineManager.setOnline(false);
+    server.use(
+      http.get(`${base}/api/v1/training/trainable/:userId`, () => HttpResponse.error(), {
+        once: true,
+      })
+    );
+    renderAt('/stable?show=can-train', qc);
+    expect(await screen.findByText('Unable to Load This List')).toBeInTheDocument();
+
+    onlineManager.setOnline(true);
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+    await screen.findByText('Aster');
+    expect(shown()).toEqual(['Aster', 'Dune']);
   });
 });

@@ -48,6 +48,8 @@ export const useTrainableHorses = (userId: string) =>
     queryFn: () => trainingApi.getTrainableHorses(userId),
     enabled: Boolean(userId),
     staleTime: 60 * 1000,
+    // As useHorses: an offline read fails with Try Again instead of pausing.
+    networkMode: 'always',
   });
 
 /**

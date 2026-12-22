@@ -81,4 +81,11 @@ describe('HorseCard championship frame (Equoria-55bo.6)', () => {
     expect(screen.queryByTestId('horse-card-champion-frame-7')).not.toBeInTheDocument();
     expect(screen.getByTestId('horse-card')).toBeInTheDocument();
   });
+
+  it.each([true, false])('shows the whole horse, champion or not (Equoria-3tg70): %s', (won) => {
+    render(<HorseCard horse={makeHorse({ hasChampionship: won })} onClick={() => {}} />);
+    const picture = screen.getByRole('img', { name: 'FrameTest' });
+    expect(picture.closest('.horse-picture')).not.toBeNull();
+    expect(picture).not.toHaveClass('object-cover');
+  });
 });
