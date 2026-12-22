@@ -4,7 +4,8 @@
  * column added to Show later stays private until it is added to this file.
  */
 
-import { Prisma } from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
+import { getSettledShowIds } from '../shows/showSettlementRecovery.mjs';
 
 /** The statuses a player may ask the list for. */
 export const browsableShowStatuses = Object.freeze(['open', 'closed', 'completed']);
@@ -125,8 +126,39 @@ function browseStatus(show, settledIds) {
  * @param {Set<number>} settledIds the listed shows getSettledShowIds calls settled
  * @returns {object}
  */
-export function toBrowseShow(show, settledIds) {
+function toBrowseShow(show, settledIds) {
   return { ...toPlayerShow(show, browseStatus(show, settledIds)), entryCount: show._count.entries };
+}
+
+/**
+ * One page of the shows list, soonest close first, and how many shows match.
+ *
+ * The three reads share one snapshot: a show that finishes settling between them is
+ * seen as settled by all of them or by none, so the shows listed, the status each is
+ * given and the total always agree.
+ *
+ * @param {object} where from browseShowsWhere
+ * @param {{ skip: number, take: number }} page
+ * @param {{ client?: object }} [options] a Prisma client
+ * @returns {Promise<{ shows: object[], total: number }>}
+ */
+export async function listBrowseShows(where, { skip, take }, { client = prisma } = {}) {
+  return client.$transaction(
+    async tx => {
+      const rows = await tx.show.findMany({
+        where,
+        orderBy: { closeDate: 'asc' },
+        skip,
+        take,
+        select: browseShowSelect,
+      });
+      const total = await tx.show.count({ where });
+      const completedIds = rows.filter(row => row.status === 'completed').map(row => row.id);
+      const settledIds = new Set(await getSettledShowIds(completedIds, { client: tx }));
+      return { shows: rows.map(row => toBrowseShow(row, settledIds)), total };
+    },
+    { isolationLevel: 'RepeatableRead' },
+  );
 }
 
 /**

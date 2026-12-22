@@ -31,13 +31,11 @@ import { startOfShowWeek, weeklyShowCreationLimit } from '../rules/showHostingLi
 // Equoria-54vp8: the only fields a player is sent about a show.
 import {
   browsableShowStatuses,
-  browseShowSelect,
   browseShowsWhere,
   isRefusedShowStatus,
-  toBrowseShow,
+  listBrowseShows,
   toCreatedShow,
 } from '../services/playerShowView.mjs';
-import { getSettledShowIds } from './showSettlementRecovery.mjs';
 
 // ── BA-2 / Equoria-nx8t1: Create a 7-day deferred-window show ──────────────────
 //
@@ -294,24 +292,12 @@ export async function getShows(req, res) {
     const where =
       status === 'cancelled' ? { id: { in: [] } } : browseShowsWhere({ status, discipline });
 
-    const [shows, total] = await Promise.all([
-      prisma.show.findMany({
-        where,
-        orderBy: { closeDate: 'asc' },
-        skip,
-        take: limitNum,
-        select: browseShowSelect,
-      }),
-      prisma.show.count({ where }),
-    ]);
-    const settledIds = new Set(
-      await getSettledShowIds(shows.filter(s => s.status === 'completed').map(s => s.id)),
-    );
+    const { shows, total } = await listBrowseShows(where, { skip, take: limitNum });
 
     return res.status(200).json({
       success: true,
       data: {
-        shows: shows.map(s => toBrowseShow(s, settledIds)),
+        shows,
         pagination: {
           page: pageNum,
           limit: limitNum,
