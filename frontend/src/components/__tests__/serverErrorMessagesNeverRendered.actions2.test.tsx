@@ -31,8 +31,8 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const sentinel = 'internal detail: connection reset by 10.0.0.7:5432, relation "horses"';
 const serverFaultCopy = userMessageFor({ statusCode: 500 }).message;
 
-const refuse = (status: number) =>
-  HttpResponse.json({ success: false, message: sentinel }, { status });
+const refuse = (status: number, code?: string) =>
+  HttpResponse.json({ success: false, message: sentinel, ...(code ? { code } : {}) }, { status });
 
 const noSentinel = () =>
   expect(screen.queryByText(/connection reset by 10\.0\.0\.7/)).not.toBeInTheDocument();
@@ -83,6 +83,21 @@ describe('TrainingSessionModal — failed training (Equoria-mr1kq)', () => {
         "That training session couldn't go ahead. The horse may be on cooldown, too young or in poor health."
       )
     ).toBeInTheDocument();
+    noSentinel();
+  });
+
+  it.each([
+    [400, 'trainerRequired', 'Assign a trainer to this horse before training it.'],
+    [
+      503,
+      'trainerUnavailable',
+      "We couldn't reach your trainer, so your horse wasn't trained and nothing was charged. Try again in a moment.",
+    ],
+  ])('names the trainer refusal behind a %i %s (Equoria-jt69g)', async (status, code, copy) => {
+    server.use(http.post(`${base}/api/v1/training/train`, () => refuse(status, code)));
+    await train();
+
+    expect(await screen.findByText(copy)).toBeInTheDocument();
     noSentinel();
   });
 });

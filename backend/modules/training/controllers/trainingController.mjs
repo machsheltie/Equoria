@@ -6,7 +6,7 @@ import {
   activeTrainingCooldownEnd,
 } from '../services/trainingModelService.mjs';
 import { getHorseById } from '../../horses/index.mjs';
-import { commitTrainingSession, trainingFeeFor } from '../services/trainingSessionTx.mjs';
+import { commitTrainingSession } from '../services/trainingSessionTx.mjs';
 import { disciplineGainBreakdown } from '../services/eagerLearnerTraining.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
@@ -14,7 +14,6 @@ import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
 import { activeTraitKeys, playerTraitLabels } from '../../traits/index.mjs';
 import logger from '../../../utils/logger.mjs';
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import { invalidateCache, invalidateCachePattern } from '../../../utils/cacheHelper.mjs';
 import {
   canonicalTrainingDiscipline,
@@ -225,29 +224,12 @@ async function trainHorse(
     const parsedHorseId = parseInt(horseId, 10);
 
     // Equoria-0ihyi: the cooldown claim inside the transaction below is the
-    // AUTHORITATIVE gate — canTrain() above is only a fast-path pre-check.
+    // AUTHORITATIVE gate — canTrain() above is only a fast-path pre-check. The
+    // trainer and its fee are decided there too (Equoria-jt69g).
     const cooldownNow = new Date();
     // One training per horse per week (owner ruling 2026-10-22): the column holds
     // exactly one week, and every reader of train-ability reads it (Equoria-w0qb7).
     const nextEligibleClaim = new Date(cooldownNow.getTime() + msPerWeek);
-
-    // Equoria-3kegj: the assigned trainer (if any) is paid a fee per session.
-    // Fail-soft — a trainer load / DB error degrades to the no-trainer path
-    // (no fee) and must NEVER block the primary discipline-score write.
-    let activeTrainer = null;
-    try {
-      const activeTrainerAssignment = await prisma.trainerAssignment.findFirst({
-        where: { horseId: parsedHorseId, isActive: true },
-        select: { trainerId: true, trainer: true },
-      });
-      if (activeTrainerAssignment?.trainerId) {
-        activeTrainer = activeTrainerAssignment.trainer ?? null;
-      }
-    } catch (trainerLoadErr) {
-      logger.error(
-        `[trainingController.trainHorse] Failed to load active trainer for horse ${horseId} (degrading to no-trainer): ${trainerLoadErr.message}`,
-      );
-    }
 
     // OWNER RULING 2026-10-23 (Equoria-576c0.1): a weekly session adds a FLAT +5
     // to the trained discipline. No trainer bonus, no trait scaling, no
@@ -282,11 +264,10 @@ async function trainHorse(
       cooldownNow,
       nextEligible: nextEligibleClaim,
       disciplineScoreIncrease: baseDisciplineIncrease,
-      trainerFee: trainingFeeFor(activeTrainer), // Equoria-3kegj: the trainer applied is paid
       rng,
     });
     if (txResult?.refused) {
-      return refusal(txResult.refused);
+      return refusal(txResult.refused, txResult.code);
     }
     if (!txResult) {
       logger.info(
@@ -344,7 +325,7 @@ async function trainHorse(
       // inferring it from traitEffects.xpModifier (a trait-only delta, not the
       // awarded amount).
       xpAwarded: baseXp,
-      // Equoria-3kegj: the trainer fee this session charged (0 with no trainer).
+      // Equoria-3kegj: the trainer fee this session charged.
       trainingFee,
       // Equoria-issgt: the stat an active Focused raised (present only when it fired).
       ...(focusedGain ? { focusedStatGain: focusedGain } : {}),
@@ -562,7 +543,11 @@ async function trainRouteHandler(req, res) {
   } catch (error) {
     logger.error(`[trainingController.trainRouteHandler] Error: ${error.message}`);
     if (error?.status === 503) {
-      return res.status(503).json({ success: false, message: error.message });
+      return res.status(503).json({
+        success: false,
+        message: error.message,
+        ...(error.code ? { code: error.code } : {}),
+      });
     }
     res.status(500).json({
       success: false,

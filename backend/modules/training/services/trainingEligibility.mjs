@@ -81,6 +81,8 @@ export function trainingRefusalReason(horse, effectiveAge) {
 /** Machine-readable `code` for a refused training session; for branching, never shown. */
 export const trainingRefusal = Object.freeze({
   trainerRequired: 'trainerRequired',
+  // The horse may have a trainer, but it could not be read (503, Equoria-jt69g).
+  trainerUnavailable: 'trainerUnavailable',
 });
 
 /** The authored reason a horse with no assigned trainer cannot train. */

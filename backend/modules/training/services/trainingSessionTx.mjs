@@ -16,40 +16,48 @@
  * this same transaction (Equoria-issgt, focusedTraining.mjs). An active Eager
  * Learner adds +1 to the discipline score gain, also inside it (Equoria-br8s1).
  *
- * Trainer fee (owner ruling 2026-10-22, Equoria-3kegj): when the horse trains
- * with an assigned trainer, the owner pays that trainer's advertised
- * per-training fee (the star level's price) once, inside this transaction. The
- * debit is taken before the cooldown claim, so a second click or a retry that
- * loses the claim rolls its debit back: one charge, one training per week.
+ * Trainer fee (owner ruling 2026-10-22, Equoria-3kegj): the owner pays the
+ * horse's assigned trainer the star level's price once, inside this transaction,
+ * after the cooldown claim: a second click loses the claim and is never charged.
+ * A trainer is required (owner ruling 2026-10-26, Equoria-r8a6h), so the trainer
+ * is read and locked here too (Equoria-jt69g): with none, or when it cannot be
+ * read, the session is refused and nothing is written.
+ *
+ * Lock order: User, burn account, Horse, trainer assignment.
  */
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
-import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import {
+  RetryableTransactionError,
+  isRetryableTxError,
+  withRetryableTxMapping,
+} from '../../../utils/retryableTransaction.mjs';
+import logger from '../../../utils/logger.mjs';
+import { trainerRequiredReason, trainingRefusal } from './trainingEligibility.mjs';
 import { focusedStatGain } from './focusedTraining.mjs';
 import { disciplineGainBreakdown } from './eagerLearnerTraining.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import {
   debitMoneyOrThrow,
   InsufficientFundsError,
+  lockSystemAccountTx,
   recordTransactionTx,
   systemAccountBurn,
 } from '../../economy/index.mjs';
 
 /**
  * The per-training fee for a session with `trainer` (the horse's active
- * assigned trainer, or null): its star level's price. No trainer,
- * no fee. Retirement ends a trainer's assignments, so a retired trainer here is
- * a defensive dead-end and is never paid.
+ * assigned trainer, or null): its star level's price, whenever the trainer was
+ * hired (Equoria-nawn5, owner ruling q226). Null means there is nobody to train
+ * the horse, never a free session.
  *
  * @param {object|null} trainer
  * @returns {{trainerId:number, trainerName:string, amount:number}|null}
  */
-export function trainingFeeFor(trainer) {
-  // Equoria-nawn5, owner ruling q226: the per-session price is the trainer's star
-  // level's price, whenever the trainer was hired.
+function trainingFeeFor(trainer) {
   const fee = trainer ? hiredStaffFee(trainer) : 0;
-  if (!trainer || trainer.retired === true || !(fee > 0)) {
+  if (!(fee > 0)) {
     return null;
   }
   return {
@@ -59,11 +67,52 @@ export function trainingFeeFor(trainer) {
   };
 }
 
+/**
+ * The horse's active, not-retired trainer, with its assignment locked until the
+ * session commits (Equoria-jt69g). Unassigning, dismissing, retiring and
+ * replacing a trainer all change the assignment row, so none can land between
+ * this read and the fee. Only that row is locked: a dismissal locks the
+ * assignment and then the trainer, so locking the trainer here could deadlock.
+ *
+ * A failed read is not "no trainer": it throws a 503 coded trainerUnavailable.
+ *
+ * @param {object} tx - interactive transaction client, holding the horse row
+ * @param {number} horseId
+ * @returns {Promise<object|null>}
+ */
+async function lockAssignedTrainerTx(tx, horseId) {
+  try {
+    const [trainer] = await tx.$queryRaw`
+      SELECT t."id", t."firstName", t."lastName", t."starLevel"
+      FROM "trainer_assignments" a
+      JOIN "trainers" t ON t."id" = a."trainerId"
+      WHERE a."horseId" = ${horseId} AND a."isActive" AND NOT t."retired"
+      ORDER BY a."id"
+      FOR SHARE OF a`;
+    return trainer ?? null;
+  } catch (error) {
+    if (isRetryableTxError(error)) {
+      throw error; // withRetryableTxMapping answers it as "busy"
+    }
+    logger.error(
+      `[trainingSessionTx.lockAssignedTrainerTx] Could not read the trainer of horse ${horseId}: ${error.message}`,
+    );
+    const unavailable = new RetryableTransactionError(
+      "We couldn't reach your trainer, so nothing was charged. Please try again in a moment.",
+    );
+    unavailable.code = trainingRefusal.trainerUnavailable;
+    unavailable.cause = error;
+    throw unavailable;
+  }
+}
+
 // Thrown inside the transaction when the atomic cooldown claim loses the race,
 // so every write already made in it rolls back; caught by identity below.
 const cooldownClaimLost = Symbol('trainingCooldownClaimLost');
 // Thrown when the horse changed hands before the claim (Equoria-kiwe5).
 const ownershipLost = Symbol('trainingOwnershipLost');
+// Thrown when the horse has no trainer once the session holds it (Equoria-jt69g).
+const trainerGone = Symbol('trainingTrainerGone');
 
 /** Said to a player whose horse was sold while the session was being recorded. */
 export const horseNoLongerYoursReason = 'That horse is no longer yours. Please reload your stable.';
@@ -82,15 +131,15 @@ export const horseNoLongerYoursReason = 'That horse is no longer yours. Please r
  * @param {number} p.disciplineScoreIncrease - the flat base gain; an active Eager
  *   Learner's +1 is added inside the transaction (see disciplineGain in the result)
  * @param {() => number} [p.rng] - random source in [0, 1) for Focused's stat pick
- * @param {{trainerId:number, trainerName:string, amount:number}|null} [p.trainerFee] -
- *   the assigned trainer's advertised per-training fee, charged to ownerId
- *   (null or a non-positive amount: nothing is charged)
  * @returns {Promise<{trainingLog:object, updatedHorse:object, xpCore:object|null,
  *   trainingFee:number, focusedGain:{stat:string, amount:number}|null,
- *   disciplineGain:{base:number, eagerLearner:number, total:number}}|{refused:string}|null>}
- *   focusedGain is the Focused stat raise (null when none); trainingFee is the trainer fee charged (0 when none); null when the
- *   cooldown claim lost; { refused } when the owner cannot pay the trainer fee
- *   (nothing was written in either case).
+ *   disciplineGain:{base:number, eagerLearner:number, total:number}}|{refused:string, code?:string}|null>}
+ *   focusedGain is the Focused stat raise (null when none); trainingFee is the trainer fee charged (0 with no ownerId); null when the
+ *   cooldown claim lost; { refused } when the horse changed hands, has no trainer
+ *   (coded trainerRequired) or the owner cannot pay the fee (nothing was written
+ *   in any of these).
+ * @throws {RetryableTransactionError} 503 when the stable is busy, or coded
+ *   trainerUnavailable when the trainer cannot be read (nothing was written)
  */
 export async function commitTrainingSession({
   horseId,
@@ -101,9 +150,10 @@ export async function commitTrainingSession({
   cooldownNow,
   nextEligible,
   disciplineScoreIncrease,
-  trainerFee = null,
   rng = Math.random,
 }) {
+  // Set inside the transaction; the "Not enough EQ" refusal names it.
+  let trainerFee = null;
   try {
     return await withRetryableTxMapping(
       prisma.$transaction(async tx => {
@@ -121,28 +171,10 @@ export async function commitTrainingSession({
           );
         }
 
-        // Equoria-3kegj: the trainer's per-training fee, on the User row this
-        // transaction already holds (lock order User -> Horse -> staff). An
-        // owner who cannot pay rolls everything back ({ refused }).
-        const trainingFee = ownerId && trainerFee && trainerFee.amount > 0 ? trainerFee.amount : 0;
-        if (trainingFee > 0) {
-          const feeMetadata = { trainerId: trainerFee.trainerId, horseId, discipline };
-          await debitMoneyOrThrow(tx, {
-            userId: ownerId,
-            amount: trainerFee.amount,
-            systemAccount: systemAccountBurn,
-            category: 'trainingFeeBurn',
-            description: `Training fee — ${trainerFee.trainerName}`,
-            metadata: feeMetadata,
-          });
-          await recordTransactionTx(tx, {
-            userId: ownerId,
-            type: 'debit',
-            amount: trainerFee.amount,
-            category: 'trainingFee',
-            description: `${trainerFee.trainerName} trained ${horseName} in ${discipline}`,
-            metadata: feeMetadata,
-          });
+        // The burn account ahead of the horse, the order every money movement uses:
+        // the fee is only known under the locks below, too late to take it in order.
+        if (ownerId) {
+          await lockSystemAccountTx(tx, systemAccountBurn);
         }
 
         // Equoria-0ihyi: atomic cooldown claim. Only the first racer flips
@@ -169,6 +201,37 @@ export async function commitTrainingSession({
             }
           }
           throw cooldownClaimLost;
+        }
+
+        // Equoria-jt69g: the trainer the horse has NOW trains it and is paid.
+        // None: refused, whatever the caller's earlier check saw.
+        trainerFee = trainingFeeFor(await lockAssignedTrainerTx(tx, horseId));
+        if (!trainerFee) {
+          throw trainerGone;
+        }
+
+        // Equoria-3kegj: the trainer's per-training fee, on the User row this
+        // transaction already holds. An owner who cannot pay rolls everything
+        // back ({ refused }).
+        const trainingFee = ownerId ? trainerFee.amount : 0;
+        if (trainingFee > 0) {
+          const feeMetadata = { trainerId: trainerFee.trainerId, horseId, discipline };
+          await debitMoneyOrThrow(tx, {
+            userId: ownerId,
+            amount: trainerFee.amount,
+            systemAccount: systemAccountBurn,
+            category: 'trainingFeeBurn',
+            description: `Training fee — ${trainerFee.trainerName}`,
+            metadata: feeMetadata,
+          });
+          await recordTransactionTx(tx, {
+            userId: ownerId,
+            type: 'debit',
+            amount: trainerFee.amount,
+            category: 'trainingFee',
+            description: `${trainerFee.trainerName} trained ${horseName} in ${discipline}`,
+            metadata: feeMetadata,
+          });
         }
 
         // Equoria-br8s1: the trait lists are read on the row this transaction has
@@ -253,6 +316,12 @@ export async function commitTrainingSession({
     }
     if (txError === ownershipLost) {
       return { refused: horseNoLongerYoursReason };
+    }
+    if (txError === trainerGone) {
+      return {
+        refused: trainerRequiredReason(horseName),
+        code: trainingRefusal.trainerRequired,
+      };
     }
     if (txError instanceof InsufficientFundsError && trainerFee) {
       return {

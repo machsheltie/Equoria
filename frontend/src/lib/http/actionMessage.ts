@@ -125,12 +125,15 @@ export const trainRefused: ActionCopy = {
 };
 
 /**
- * The refusal code the train call answers for a horse with no assigned trainer
- * (owner ruling 2026-10-26, Equoria-r8a6h). Pass as the third argument of
+ * The refusal codes the train call answers: a horse with no assigned trainer
+ * (owner ruling 2026-10-26, Equoria-r8a6h), and a trainer the server could not
+ * read just then (503, Equoria-jt69g). Pass as the third argument of
  * `actionMessageFor` beside `trainRefused`.
  */
 export const trainRefusalCodes: ActionCodeCopy = {
   trainerRequired: 'Assign a trainer to this horse before training it.',
+  trainerUnavailable:
+    "We couldn't reach your trainer, so your horse wasn't trained and nothing was charged. Try again in a moment.",
 };
 
 /** A refused show entry, ridden or conformation (Equoria-mr1kq). */

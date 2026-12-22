@@ -30,7 +30,7 @@
  */
 
 import { userMessageFor } from '@/lib/http/userMessage';
-import { actionMessageFor, trainRefused } from '@/lib/http/actionMessage';
+import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameDialog, GameDialogContent, GameDialogTitle } from '@/components/ui/game/GameDialog';
 import {
@@ -175,7 +175,7 @@ const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionMo
       // The popup closes; the row on the page shows the new state (q173).
       onClose();
     } catch (error) {
-      setErrorMessage(actionMessageFor(error, trainRefused));
+      setErrorMessage(actionMessageFor(error, trainRefused, trainRefusalCodes));
     }
   };
 
