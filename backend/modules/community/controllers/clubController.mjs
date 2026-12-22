@@ -28,6 +28,19 @@ import { createNotification } from '../../../utils/notificationService.mjs';
 
 const userSelect = { id: true, username: true };
 
+// Equoria-5zfaw: the club columns an answer lists. A new column is sent only when
+// it is added here; the treasury columns are read by the services that need them.
+const clubSelect = {
+  id: true,
+  name: true,
+  type: true,
+  category: true,
+  description: true,
+  leaderId: true,
+  createdAt: true,
+};
+const clubWithLeaderSelect = { ...clubSelect, leader: { select: userSelect } };
+
 // The club lists answer one page, newest first with the id as the final key
 // (Equoria-cmw85.22). The default and maximum are both 100: the screens read the whole
 // list in one request today, and `pageInfo` tells a client when there is more.
@@ -66,12 +79,7 @@ export async function getClubs(req, res) {
       limit,
       cursor,
       skip,
-      extra: {
-        include: {
-          leader: { select: userSelect },
-          _count: { select: { members: true } },
-        },
-      },
+      extra: { select: { ...clubWithLeaderSelect, _count: { select: { members: true } } } },
     });
     const shaped = clubs.map(c => ({ ...c, memberCount: c._count.members, _count: undefined }));
     return res.json({ success: true, data: { clubs: shaped, pageInfo } });
@@ -99,9 +107,7 @@ export async function getMyClubs(req, res) {
         skip,
         extra: {
           include: {
-            club: {
-              include: { leader: { select: userSelect }, _count: { select: { members: true } } },
-            },
+            club: { select: { ...clubWithLeaderSelect, _count: { select: { members: true } } } },
           },
         },
       },
@@ -125,8 +131,8 @@ export async function getClub(req, res) {
   try {
     const club = await prisma.club.findUnique({
       where: { id },
-      include: {
-        leader: { select: userSelect },
+      select: {
+        ...clubWithLeaderSelect,
         members: { include: { user: { select: userSelect } }, orderBy: { joinedAt: 'asc' } },
       },
     });
@@ -153,7 +159,10 @@ export async function createClub(req, res) {
     // Equoria-7x9po: transient P2028 tx-timeout -> retryable 503 (catch honours error.status).
     const club = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
-        const c = await tx.club.create({ data: { name, type, category, description, leaderId } });
+        const c = await tx.club.create({
+          data: { name, type, category, description, leaderId },
+          select: clubSelect,
+        });
         await tx.clubMembership.create({
           data: { clubId: c.id, userId: leaderId, role: 'president' },
         });
