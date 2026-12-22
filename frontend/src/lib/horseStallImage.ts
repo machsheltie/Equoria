@@ -132,6 +132,25 @@ const coatCutOuts = new Map<string, CoatPortraits>([
       }
     ),
   ],
+  [
+    'adaev',
+    coatPortraits(`
+    bloodbay copperbay goldenbay honeybay mahoganybay
+    standardbay wildbay fadingblack nonfadingblack buttermilkbuckskin
+    classicbuckskin copperbuckskin goldenbuckskin sealbuckskin wildbuckskin
+    darkchestnut goldenchestnut lightchestnut liverchestnut redchestnut
+    standardchestnut cremello perlino sealperlino sealskin
+    smokyblack smokycream wildperlino baydun cremellodun
+    dunalino dunskin grulla perlinodun reddun
+    sealbrowndunskin sealdun smokycreamdun smokygrulla dapplegrey
+    fleabittengrey lightdapplegrey rosegrey steelgrey whitegrey
+    chocolatepalomino classicpalomino darkpalomino goldenpalomino isabellapalomino
+    lightpalomino baydunroan bayroan blueroan buckskinroan
+    grullaroan palominoroan perlinoroan reddunroan redroan
+    sealbrownroan blacksealbrown chocolatesealbrown darksealbrown lightsealbrown
+    mahoganysealbrown standardsealbrown
+    `),
+  ],
 ]);
 
 /** The portrait folder of this name, whatever its capitals: a stored URL may differ. */

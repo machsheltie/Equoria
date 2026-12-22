@@ -126,7 +126,10 @@ describe('portrait migrations', () => {
   }, 120000);
 
   /** Breeds that had no coat pictures before. */
-  it.each([['Morgan', '20261222790000_morgan_portraits', 'Blood Bay', 'Dapple Grey']])(
+  it.each([
+    ['Adaev', '20261222800000_adaev_portraits', 'Blood Bay', 'Copper Bay'],
+    ['Morgan', '20261222790000_morgan_portraits', 'Blood Bay', 'Dapple Grey'],
+  ])(
     '%s horses with no picture get a painting of their color',
     async (breedName, migration, oneColor, otherColor) => {
       const chosen = '/images/breeds/arabian.png';

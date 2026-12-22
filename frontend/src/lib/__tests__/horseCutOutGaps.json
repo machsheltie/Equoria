@@ -1,4 +1,134 @@
 {
+  "adaev/baydun1.webp": [
+    [840, 70],
+    [511, 178],
+    [508, 179],
+    [481, 194]
+  ],
+  "adaev/blacksealbrown1.webp": [[503, 173]],
+  "adaev/bloodbay1.webp": [
+    [852, 94],
+    [516, 186],
+    [510, 189],
+    [491, 200]
+  ],
+  "adaev/blueroan1.webp": [
+    [848, 66],
+    [851, 70]
+  ],
+  "adaev/buckskinroan1.webp": [
+    [822, 75],
+    [823, 77]
+  ],
+  "adaev/buttermilkbuckskin1.webp": [
+    [832, 65],
+    [490, 188]
+  ],
+  "adaev/chocolatepalomino1.webp": [[804, 67]],
+  "adaev/classicbuckskin1.webp": [[490, 188]],
+  "adaev/copperbuckskin1.webp": [[484, 188]],
+  "adaev/cremellodun1.webp": [[518, 176]],
+  "adaev/darksealbrown1.webp": [
+    [465, 191],
+    [454, 196]
+  ],
+  "adaev/fadingblack1.webp": [[490, 180]],
+  "adaev/goldenbuckskin1.webp": [
+    [823, 100],
+    [824, 102]
+  ],
+  "adaev/grulla1.webp": [
+    [837, 79],
+    [842, 89],
+    [845, 94]
+  ],
+  "adaev/grullaroan1.webp": [
+    [769, 46],
+    [845, 80],
+    [847, 82]
+  ],
+  "adaev/honeybay1.webp": [
+    [518, 182],
+    [516, 183],
+    [514, 184],
+    [512, 185]
+  ],
+  "adaev/lightchestnut1.webp": [
+    [678, 60],
+    [798, 63],
+    [800, 66]
+  ],
+  "adaev/lightpalomino1.webp": [[832, 60]],
+  "adaev/lightsealbrown1.webp": [[836, 80]],
+  "adaev/liverchestnut1.webp": [
+    [507, 196],
+    [498, 199],
+    [497, 200]
+  ],
+  "adaev/mahoganybay1.webp": [[838, 89]],
+  "adaev/perlinodun1.webp": [[843, 67]],
+  "adaev/reddun1.webp": [
+    [502, 178],
+    [500, 180]
+  ],
+  "adaev/reddunroan1.webp": [
+    [805, 67],
+    [818, 91],
+    [495, 175]
+  ],
+  "adaev/redroan1.webp": [[837, 103]],
+  "adaev/sealbrowndunskin1.webp": [[483, 177]],
+  "adaev/sealbuckskin1.webp": [
+    [828, 95],
+    [830, 98],
+    [831, 100],
+    [832, 102]
+  ],
+  "adaev/sealskin1.webp": [
+    [519, 183],
+    [517, 184],
+    [515, 185],
+    [513, 186],
+    [511, 187],
+    [502, 193],
+    [500, 194]
+  ],
+  "adaev/smokyblack1.webp": [
+    [812, 60],
+    [815, 65],
+    [818, 70],
+    [496, 175]
+  ],
+  "adaev/smokycream1.webp": [
+    [875, 96],
+    [876, 99]
+  ],
+  "adaev/standardbay1.webp": [[810, 96]],
+  "adaev/standardchestnut1.webp": [[564, 137]],
+  "adaev/standardsealbrown1.webp": [
+    [479, 173],
+    [477, 174],
+    [475, 175]
+  ],
+  "adaev/steelgrey1.webp": [
+    [513, 182],
+    [488, 197],
+    [479, 202]
+  ],
+  "adaev/wildbuckskin1.webp": [
+    [816, 66],
+    [507, 171],
+    [500, 173],
+    [497, 175],
+    [495, 176]
+  ],
+  "adaev/wildperlino1.webp": [
+    [476, 191],
+    [474, 192],
+    [472, 193],
+    [470, 194],
+    [468, 195]
+  ],
   "morgan/chocolatepalomino1.webp": [[512, 229]],
   "morgan/dapplegrey2.webp": [
     [530, 184],
