@@ -21,7 +21,13 @@ const pictures = (folder: string, endings: RegExp) =>
   readdirSync(join(publicFolder, folder)).filter((file) => endings.test(file));
 const withoutEnding = (file: string) => file.replace(/\.[a-z]+$/, '');
 
-const coatPortraits = pictures(saddlebreds, /\.webp$/);
+/** The breeds with a painting for each coat color: folder, how many paintings. */
+const paintedBreeds: [folder: string, paintings: number][] = [['american_saddlebred', 92]];
+const coatFolders = paintedBreeds.map(([folder]) => folder);
+/** Every coat portrait, as folder/file. */
+const coatPortraits = coatFolders.flatMap((folder) =>
+  pictures(`${breeds}/${folder}`, /\.webp$/).map((file) => `${folder}/${file}`)
+);
 const breedPictures = pictures(breeds, /\.(webp|png|jpg)$/);
 
 /** True when a WebP file carries an alpha channel (VP8X header, alpha flag). */
@@ -31,17 +37,22 @@ function isTransparentWebp(url: string): boolean {
 }
 
 describe('cut-outs on disk', () => {
-  it('covers all 94 Saddlebred portraits and all 9 breed pictures', () => {
-    expect(coatPortraits).toHaveLength(94);
+  it.each(paintedBreeds)('covers every %s portrait', (folder, paintings) => {
+    const portraits = pictures(`${breeds}/${folder}`, /./);
+    expect(portraits).toHaveLength(paintings);
+    expect(pictures(`${breeds}/coatCutOuts/${folder}`, /./).sort()).toEqual(portraits.sort());
+  });
+
+  it('covers all 9 breed pictures, and every painted breed is checked here', () => {
+    expect(pictures(`${breeds}/coatCutOuts`, /./).sort()).toEqual([...coatFolders].sort());
     expect(breedPictures).toHaveLength(9);
-    expect(pictures(saddlebredCutOuts, /./).sort()).toEqual([...coatPortraits].sort());
     expect(pictures(`${breeds}/cutout`, /./).sort()).toEqual(
       breedPictures.map((file) => `${withoutEnding(file)}.webp`).sort()
     );
   });
 
   it.each([
-    ...coatPortraits.map((file) => [`${saddlebreds}/${file}`, `${saddlebredCutOuts}/${file}`]),
+    ...coatPortraits.map((file) => [`${breeds}/${file}`, `${breeds}/coatCutOuts/${file}`]),
     ...breedPictures.map((file) => [
       `${breeds}/${file}`,
       `${breeds}/cutout/${withoutEnding(file)}.webp`,
@@ -215,6 +226,24 @@ function findEarBites(picture: AlphaPicture): number[][] {
 }
 
 /**
+ * The narrow corner between the two ears: open to the sky, with an ear on both
+ * sides of it. A bite out of an ear lies inside that ear or on its outer side.
+ */
+function isNotchBetweenEars({ width, alpha }: AlphaPicture, bite: number[]): boolean {
+  const horseAt = (at: number) => isHorse(alpha[at]);
+  const openAbove = bite.some((at) => {
+    for (let above = at; above >= 0; above -= width) if (horseAt(above)) return false;
+    return true;
+  });
+  // Halfway up the ears the two of them stand apart, with sky in between.
+  const x = bite.reduce((sum, at) => sum + (at % width), 0) / bite.length;
+  const row = Math.max(6, Math.floor(Math.min(...bite) / width) - 8) * width;
+  const left = Array.from({ length: Math.floor(x) }, (_, i) => row + i).some(horseAt);
+  const right = Array.from({ length: width - Math.ceil(x) }, (_, i) => row + Math.ceil(x) + i);
+  return openAbove && left && right.some(horseAt);
+}
+
+/**
  * horseCutOutShapes.json holds the measured shape of the cut-outs that were
  * compared with their paintings by eye. A hoof, a leg or a strand of tail that
  * goes missing changes its tenth by more than the slack. When a picture is
@@ -226,7 +255,7 @@ describe('every cut-out holds the whole horse and nothing else', () => {
 
   it('has an approved shape for each cut-out and no others', () => {
     const files = [
-      ...pictures(saddlebredCutOuts, /./).map((file) => `coatCutOuts/american_saddlebred/${file}`),
+      ...coatPortraits.map((file) => `coatCutOuts/${file}`),
       ...pictures(`${breeds}/cutout`, /./).map((file) => `cutout/${file}`),
     ];
     expect(Object.keys(shapes).sort()).toEqual(files.sort());
@@ -244,8 +273,8 @@ describe('every cut-out holds the whole horse and nothing else', () => {
 /**
  * The approved shapes above were measured from the cut-outs, so they cannot see
  * damage that was already there. The rules below do not depend on them. Their
- * limits come from the 94 Saddlebred portraits, which were painted on plain white
- * and are whole and crisp, and they are the same for all 103 pictures.
+ * limits come from the first 94 Saddlebred portraits, which were painted on plain white
+ * and are whole and crisp, and they are the same for every picture.
  */
 describe('every horse is whole and solid', () => {
   /** Holes and bites: whole ears show no more than 8 pixels, damaged ones 14 to 17. */
@@ -264,13 +293,14 @@ describe('every horse is whole and solid', () => {
     expect.soft(countSoftInsideEars(picture), 'soft inside the ears').toBeLessThan(softEarLimit);
   }
 
-  it.each(coatPortraits)('Saddlebred portrait %s', (file) => {
-    const picture = readWebpAlpha(readFileSync(join(publicFolder, `${saddlebredCutOuts}/${file}`)));
+  it.each(coatPortraits)('coat portrait %s', (file) => {
+    const picture = readWebpAlpha(
+      readFileSync(join(publicFolder, `${breeds}/coatCutOuts/${file}`))
+    );
     expectSolid(picture);
     expect.soft(countHolesInFront(picture)).toBeLessThan(holeLimit);
-    const [notchBetweenEars, largestBite = 0] = findEarBites(picture).map((bite) => bite.length);
-    expect.soft(notchBetweenEars).toBeGreaterThan(20);
-    expect.soft(largestBite).toBeLessThan(holeLimit);
+    const bites = findEarBites(picture).filter((bite) => !isNotchBetweenEars(picture, bite));
+    expect.soft(bites[0]?.length ?? 0, 'bite out of an ear').toBeLessThan(holeLimit);
   });
 
   /**

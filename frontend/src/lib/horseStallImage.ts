@@ -50,60 +50,62 @@ const breedCutOuts = new Set([
   '/images/breeds/cutout/warmblood.webp',
 ]);
 
-/**
- * Coat portraits with a cut-out: folder -> portrait name -> how many numbered
- * files it has (name1 ... nameN). Names are the files' own, misspelling included.
- */
-const saddlebredCutOuts: Record<string, number> = {
-  amberchampagne: 2,
-  ambercreamchampagne: 2,
-  bloodbay: 2,
-  buttermilkbuckskin: 2,
-  chocolatepalomino: 2,
-  classicbuckskin: 2,
-  classiccreamchampagne: 2,
-  classicpalomino: 2,
-  classsicchampagne: 2,
-  compounddominantwhite: 1,
-  copperbay: 2,
-  cremello: 2,
-  dapplegrey: 2,
-  darkchestnut: 2,
-  darkpalomino: 2,
-  darksealbrown: 2,
-  dominantwhite: 2,
-  fadingblack: 2,
-  fleabittengrey: 2,
-  goldchampagne: 2,
-  goldcreamchampagne: 2,
-  goldenbay: 2,
-  goldenbuckskin: 2,
-  goldenchestnut: 2,
-  goldenpalomino: 2,
-  ivorychampagne: 2,
-  lightchestnut: 2,
-  lightdapplegrey: 2,
-  lightpalomino: 2,
-  lightsealbrown: 2,
-  liverchestnut: 2,
-  mahoganybay: 2,
-  nonfadingblack: 2,
-  perlino: 2,
-  redchestnut: 2,
-  rosegrey: 5,
-  sablechampagne: 2,
-  sablecreamchampagne: 1,
-  sealbuckskin: 1,
-  sealperlino: 2,
-  sealskin: 2,
-  smokyblack: 2,
-  smokycream: 2,
-  standardbay: 2,
-  steelgrey: 2,
-  whitegrey: 2,
-  wildbay: 2,
-};
-const coatCutOuts = new Map([['/images/breeds/american_saddlebred/', saddlebredCutOuts]]);
+/** Portrait name -> how many numbered files it has (name1 ... nameN). */
+type CoatPortraits = Record<string, number>;
+
+/** One breed's coat portraits: the names with one file each, and those with several. */
+function coatPortraits(oneEach: string, several: CoatPortraits = {}): CoatPortraits {
+  return {
+    ...Object.fromEntries(
+      oneEach
+        .trim()
+        .split(/\s+/)
+        .map((name) => [name, 1])
+    ),
+    ...several,
+  };
+}
+
+/** Coat portraits with a cut-out, by portrait folder. */
+const coatCutOuts = new Map<string, CoatPortraits>([
+  [
+    'american_saddlebred',
+    coatPortraits(
+      `
+    standardbay mahoganybay goldenbay bloodbay copperbay honeybay wildbay
+    standardchestnut redchestnut darkchestnut liverchestnut lightchestnut goldenchestnut
+    nonfadingblack fadingblack smokyblack
+    goldenbuckskin classicbuckskin buttermilkbuckskin copperbuckskin sealbuckskin wildbuckskin
+    classicpalomino goldenpalomino lightpalomino darkpalomino chocolatepalomino isabellapalomino
+    cremello perlino sealperlino wildperlino smokycream
+    standardsealbrown darksealbrown lightsealbrown blacksealbrown mahoganysealbrown
+    chocolatesealbrown sealskin
+    goldchampagne classicchampagne amberchampagne wildamberchampagne sablechampagne
+    goldcreamchampagne classiccreamchampagne ambercreamchampagne wildambercreamchampagne
+    sablecreamchampagne ivorychampagne
+    silverbay silverblack silverbuckskin silverseal silversmokyblack silverperlino
+    silversmokycream silveramberchampagne silverclassicchampagne silversablechampagne
+    silverambercreamchampagne silverclassiccreamchampagne silversablecreamchampagne
+    silverivorychampagne
+    compounddominantwhite
+    `,
+      {
+        dapplegrey: 4,
+        lightdapplegrey: 4,
+        fleabittengrey: 4,
+        whitegrey: 4,
+        rosegrey: 6,
+        steelgrey: 2,
+        dominantwhite: 2,
+      }
+    ),
+  ],
+]);
+
+/** The portrait folder of this name, whatever its capitals: a stored URL may differ. */
+function findCoatFolder(folder: string): string | undefined {
+  return [...coatCutOuts.keys()].find((name) => name.toLowerCase() === folder.toLowerCase());
+}
 
 function hasCoatCutOut(folder: string, file: string): boolean {
   const match = /^([a-z]+)([1-9]\d*)$/.exec(file);
@@ -122,15 +124,15 @@ function findCutOut(portraitUrl: string): string | null {
   const match = /^\/?images\/breeds\/(?:([a-z_]+)\/)?([a-z0-9_]+)\.(?:webp|png|jpe?g)$/i.exec(path);
   if (!match) return null;
 
-  const folder = match[1]?.toLowerCase();
+  const folder = match[1];
   const file = match[2].toLowerCase();
   if (folder === undefined) {
     const cutOut = `${breedFolder}cutout/${file}.webp`;
     return breedCutOuts.has(cutOut) ? cutOut : null;
   }
-  const coatFolder = `${breedFolder}${folder}/`;
-  return hasCoatCutOut(coatFolder, file)
-    ? `${breedFolder}coatCutOuts/${folder}/${file}.webp`
+  const coatFolder = findCoatFolder(folder);
+  return coatFolder && hasCoatCutOut(coatFolder, file)
+    ? `${breedFolder}coatCutOuts/${coatFolder}/${file}.webp`
     : null;
 }
 

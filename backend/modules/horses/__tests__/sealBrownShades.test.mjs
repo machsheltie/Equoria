@@ -349,23 +349,23 @@ describe('players see the new shades by name, with a portrait', () => {
     }
   });
 
-  it('gives each new shade an existing seal brown portrait until its own art exists', () => {
+  it('gives each new shade its own portrait (Equoria-fowzj)', () => {
     const breed = 'American Saddlebred';
     const folder = '/images/breeds/american_saddlebred';
-    const fallback = {
-      'Black Seal Brown': [`${folder}/sealskin1.webp`, `${folder}/sealskin2.webp`],
-      'Mahogany Seal Brown': [`${folder}/darksealbrown1.webp`, `${folder}/darksealbrown2.webp`],
-      'Chocolate Seal Brown': [`${folder}/darksealbrown1.webp`, `${folder}/darksealbrown2.webp`],
+    const portraits = {
+      'Black Seal Brown': [`${folder}/blacksealbrown1.webp`],
+      'Mahogany Seal Brown': [`${folder}/mahoganysealbrown1.webp`],
+      'Chocolate Seal Brown': [`${folder}/chocolatesealbrown1.webp`],
     };
-    for (const [colorName, urls] of Object.entries(fallback)) {
+    for (const [colorName, urls] of Object.entries(portraits)) {
       expect(coatImageVariants(breed, { colorName, shade: 'standard' })).toEqual(urls);
       expect(urls).toContain(rollCoatImageUrl(breed, { colorName, shade: 'standard' }, () => 0.4));
     }
   });
 
-  it('gives a Standard Seal Brown Saddlebred the Dark Seal Brown portrait until its own art exists (Equoria-ra3gs)', () => {
+  it('gives a Standard Seal Brown Saddlebred its own portrait (Equoria-ra3gs, Equoria-fowzj)', () => {
     const folder = '/images/breeds/american_saddlebred';
-    const urls = [`${folder}/darksealbrown1.webp`, `${folder}/darksealbrown2.webp`];
+    const urls = [`${folder}/standardsealbrown1.webp`];
     const phenotype = { colorName: 'Standard Seal Brown', shade: 'standard' };
     expect(coatImageVariants('American Saddlebred', phenotype)).toEqual(urls);
     expect(urls).toContain(rollCoatImageUrl('American Saddlebred', phenotype, () => 0.4));

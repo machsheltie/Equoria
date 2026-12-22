@@ -1,72 +1,48 @@
 {
   "coatCutOuts/american_saddlebred/amberchampagne1.webp": [
-    3857, 13846, 14420, 26541, 38801, 39336, 21553, 12115, 8866, 7943
-  ],
-  "coatCutOuts/american_saddlebred/amberchampagne2.webp": [
-    3980, 14915, 15349, 28499, 40951, 42098, 22507, 12867, 9364, 8409
+    4021, 14877, 16504, 23409, 45555, 45209, 31783, 16298, 10888, 8610
   ],
   "coatCutOuts/american_saddlebred/ambercreamchampagne1.webp": [
-    3815, 13325, 13460, 23802, 37389, 38438, 21975, 12215, 8516, 7385
+    4333, 15342, 16230, 23881, 44765, 45710, 30635, 15922, 10390, 8071
   ],
-  "coatCutOuts/american_saddlebred/ambercreamchampagne2.webp": [
-    3689, 13637, 13543, 23640, 37886, 38519, 21631, 12104, 8532, 7263
+  "coatCutOuts/american_saddlebred/blacksealbrown1.webp": [
+    4431, 15302, 16404, 24030, 44706, 45598, 30855, 15756, 10359, 8397
   ],
   "coatCutOuts/american_saddlebred/bloodbay1.webp": [
-    3512, 12962, 12988, 22159, 36067, 36568, 21730, 11775, 8078, 7022
-  ],
-  "coatCutOuts/american_saddlebred/bloodbay2.webp": [
-    3848, 13663, 13664, 23910, 38424, 39430, 22791, 12467, 8645, 7486
+    4270, 15097, 16582, 23442, 45243, 45075, 30995, 16104, 10595, 8360
   ],
   "coatCutOuts/american_saddlebred/buttermilkbuckskin1.webp": [
-    3908, 14175, 13923, 24117, 38971, 40048, 24166, 12716, 8907, 7547
-  ],
-  "coatCutOuts/american_saddlebred/buttermilkbuckskin2.webp": [
-    3939, 14264, 14277, 23838, 39596, 40109, 23835, 12894, 8870, 7470
+    3948, 15033, 16318, 22979, 44652, 45636, 31031, 16118, 10197, 8246
   ],
   "coatCutOuts/american_saddlebred/chocolatepalomino1.webp": [
-    4027, 14193, 13798, 24512, 38835, 39865, 23545, 12552, 8834, 7444
+    3907, 14912, 16641, 23854, 45394, 45026, 31661, 16308, 10420, 8339
   ],
-  "coatCutOuts/american_saddlebred/chocolatepalomino2.webp": [
-    3832, 13330, 13071, 23049, 36990, 37350, 21374, 11850, 8221, 6996
+  "coatCutOuts/american_saddlebred/chocolatesealbrown1.webp": [
+    4147, 15275, 16404, 23744, 44716, 45731, 30914, 16402, 10404, 8446
   ],
   "coatCutOuts/american_saddlebred/classicbuckskin1.webp": [
-    4137, 14603, 14744, 25325, 40711, 41802, 24483, 13371, 9108, 7820
+    4180, 15130, 16098, 23971, 44470, 44977, 30873, 15849, 10226, 8256
   ],
-  "coatCutOuts/american_saddlebred/classicbuckskin2.webp": [
-    3964, 14330, 14341, 24696, 40119, 40667, 24373, 13062, 9039, 7743
+  "coatCutOuts/american_saddlebred/classicchampagne1.webp": [
+    4242, 15127, 15933, 23418, 44483, 45508, 30485, 15674, 9743, 8164
   ],
   "coatCutOuts/american_saddlebred/classiccreamchampagne1.webp": [
-    3122, 11495, 11556, 19473, 31974, 32472, 19267, 10564, 7321, 6062
-  ],
-  "coatCutOuts/american_saddlebred/classiccreamchampagne2.webp": [
-    3886, 13511, 13475, 23309, 37659, 38296, 22819, 12275, 8543, 7382
+    3942, 14944, 16583, 23167, 45465, 45276, 31701, 16251, 10581, 8283
   ],
   "coatCutOuts/american_saddlebred/classicpalomino1.webp": [
-    3935, 14233, 14144, 24642, 39415, 39954, 23180, 12626, 8923, 7528
-  ],
-  "coatCutOuts/american_saddlebred/classicpalomino2.webp": [
-    3643, 13333, 13087, 23378, 37603, 38111, 22443, 12344, 8561, 7410
-  ],
-  "coatCutOuts/american_saddlebred/classsicchampagne1.webp": [
-    4072, 14326, 14219, 28361, 40868, 41472, 21513, 13818, 9809, 8394
-  ],
-  "coatCutOuts/american_saddlebred/classsicchampagne2.webp": [
-    4128, 14065, 14090, 25565, 39491, 40199, 22111, 12762, 9220, 7880
+    4273, 15305, 16127, 23897, 44705, 45101, 30648, 15872, 10118, 8184
   ],
   "coatCutOuts/american_saddlebred/compounddominantwhite1.webp": [
     3375, 12450, 12407, 22379, 34679, 35685, 20265, 11109, 7840, 7063
   ],
   "coatCutOuts/american_saddlebred/copperbay1.webp": [
-    3831, 13906, 14152, 25312, 39060, 39647, 21290, 12499, 9042, 7737
+    4024, 15400, 16680, 24370, 44754, 45800, 31664, 16217, 10732, 8536
   ],
-  "coatCutOuts/american_saddlebred/copperbay2.webp": [
-    3589, 12848, 12616, 22891, 35565, 36601, 21075, 11436, 8154, 7030
+  "coatCutOuts/american_saddlebred/copperbuckskin1.webp": [
+    4012, 15230, 16269, 23648, 44529, 45597, 30973, 15935, 10525, 8310
   ],
   "coatCutOuts/american_saddlebred/cremello1.webp": [
-    3981, 13535, 14055, 27078, 37632, 37743, 18085, 11551, 8879, 7619
-  ],
-  "coatCutOuts/american_saddlebred/cremello2.webp": [
-    3436, 13061, 13733, 24699, 36756, 37072, 19200, 11593, 8379, 7385
+    4237, 15104, 16177, 24041, 44593, 44933, 31320, 15997, 10359, 8169
   ],
   "coatCutOuts/american_saddlebred/dapplegrey1.webp": [
     4145, 14471, 14359, 25327, 39990, 40536, 24449, 12937, 9068, 7754
@@ -74,23 +50,20 @@
   "coatCutOuts/american_saddlebred/dapplegrey2.webp": [
     4027, 14384, 14303, 25253, 39962, 40503, 24371, 12959, 9050, 7718
   ],
-  "coatCutOuts/american_saddlebred/darkchestnut1.webp": [
-    3890, 13609, 13568, 24742, 38184, 38749, 22462, 12370, 8766, 7521
+  "coatCutOuts/american_saddlebred/dapplegrey3.webp": [
+    4050, 15132, 16646, 23245, 45370, 45272, 31539, 16072, 10607, 8461
   ],
-  "coatCutOuts/american_saddlebred/darkchestnut2.webp": [
-    3719, 13242, 12947, 23948, 36498, 37574, 21403, 11723, 8496, 7113
+  "coatCutOuts/american_saddlebred/dapplegrey4.webp": [
+    4021, 14897, 16104, 23107, 44486, 45059, 31109, 15876, 10039, 8306
+  ],
+  "coatCutOuts/american_saddlebred/darkchestnut1.webp": [
+    4205, 15264, 16065, 23459, 44473, 45706, 30932, 16129, 10132, 8354
   ],
   "coatCutOuts/american_saddlebred/darkpalomino1.webp": [
-    4009, 14005, 14020, 25311, 39162, 39907, 23251, 13117, 9070, 7577
-  ],
-  "coatCutOuts/american_saddlebred/darkpalomino2.webp": [
-    4027, 14271, 14402, 24897, 40576, 40583, 24158, 12937, 9148, 7746
+    4208, 15246, 16272, 23869, 44579, 45588, 30528, 15765, 10024, 8289
   ],
   "coatCutOuts/american_saddlebred/darksealbrown1.webp": [
-    3888, 13801, 13624, 24316, 38674, 39114, 22504, 12472, 8775, 7471
-  ],
-  "coatCutOuts/american_saddlebred/darksealbrown2.webp": [
-    3524, 12591, 12476, 21778, 34979, 35944, 20737, 11416, 8000, 6735
+    4105, 15066, 16234, 23796, 44602, 44973, 31358, 15876, 10261, 8200
   ],
   "coatCutOuts/american_saddlebred/dominantwhite1.webp": [
     3991, 13912, 13999, 24025, 38324, 39328, 22778, 12619, 8646, 7477
@@ -99,10 +72,7 @@
     3706, 13455, 13361, 23254, 35671, 36752, 21094, 11756, 8538, 7499
   ],
   "coatCutOuts/american_saddlebred/fadingblack1.webp": [
-    3958, 13750, 13609, 25161, 38753, 39110, 22759, 12316, 8591, 7607
-  ],
-  "coatCutOuts/american_saddlebred/fadingblack2.webp": [
-    3602, 13433, 13625, 23658, 38444, 38939, 22903, 12247, 8619, 7371
+    3901, 14840, 16232, 22266, 44866, 45656, 32078, 16255, 10031, 8204
   ],
   "coatCutOuts/american_saddlebred/fleabittengrey1.webp": [
     3565, 12849, 13088, 23196, 36835, 36845, 21394, 11680, 8385, 7105
@@ -110,53 +80,41 @@
   "coatCutOuts/american_saddlebred/fleabittengrey2.webp": [
     4036, 14133, 13970, 24410, 39248, 40354, 23495, 12734, 8831, 7616
   ],
-  "coatCutOuts/american_saddlebred/goldchampagne1.webp": [
-    3935, 14312, 14236, 23677, 39638, 40203, 23345, 12726, 8750, 7439
+  "coatCutOuts/american_saddlebred/fleabittengrey3.webp": [
+    4117, 15141, 16148, 23580, 44747, 45694, 30571, 16096, 10397, 8134
   ],
-  "coatCutOuts/american_saddlebred/goldchampagne2.webp": [
-    4063, 14453, 14521, 25117, 40592, 41806, 25075, 13462, 9217, 7708
+  "coatCutOuts/american_saddlebred/fleabittengrey4.webp": [
+    4352, 15320, 16279, 23788, 44708, 45713, 30983, 16122, 10320, 8234
+  ],
+  "coatCutOuts/american_saddlebred/goldchampagne1.webp": [
+    4133, 15124, 15998, 23339, 44501, 45623, 30349, 15905, 9543, 8000
   ],
   "coatCutOuts/american_saddlebred/goldcreamchampagne1.webp": [
-    3872, 14347, 14410, 25811, 39717, 40244, 21890, 12494, 8859, 7546
-  ],
-  "coatCutOuts/american_saddlebred/goldcreamchampagne2.webp": [
-    3825, 13892, 14024, 23676, 38444, 38930, 22733, 12385, 8720, 7572
+    3818, 14871, 16759, 22814, 45133, 45743, 31875, 16331, 10500, 8235
   ],
   "coatCutOuts/american_saddlebred/goldenbay1.webp": [
-    4203, 14667, 14729, 25610, 41370, 41390, 24907, 13356, 9360, 7892
-  ],
-  "coatCutOuts/american_saddlebred/goldenbay2.webp": [
-    4096, 14565, 14467, 25036, 40012, 40675, 24582, 13035, 9122, 7870
+    4179, 15130, 16572, 23824, 44717, 45635, 30433, 15985, 9987, 8297
   ],
   "coatCutOuts/american_saddlebred/goldenbuckskin1.webp": [
-    4178, 14630, 14764, 25382, 40728, 41814, 24529, 13409, 9120, 7818
-  ],
-  "coatCutOuts/american_saddlebred/goldenbuckskin2.webp": [
-    3907, 14028, 14015, 23935, 39100, 39584, 23769, 12661, 8745, 7451
+    4138, 15151, 16768, 23565, 44636, 45654, 30890, 16131, 10309, 8459
   ],
   "coatCutOuts/american_saddlebred/goldenchestnut1.webp": [
-    3782, 13665, 13200, 24430, 37411, 38570, 22183, 12145, 8903, 7354
-  ],
-  "coatCutOuts/american_saddlebred/goldenchestnut2.webp": [
-    3594, 13051, 12983, 23723, 36416, 37409, 21286, 11915, 8413, 6997
+    4182, 15418, 16523, 24236, 44886, 45830, 31591, 16403, 10949, 8620
   ],
   "coatCutOuts/american_saddlebred/goldenpalomino1.webp": [
-    4083, 14524, 14588, 25754, 40592, 41126, 24012, 13099, 9168, 7797
+    4282, 15325, 16297, 23868, 44903, 45685, 30816, 15957, 10339, 8488
   ],
-  "coatCutOuts/american_saddlebred/goldenpalomino2.webp": [
-    3934, 14062, 13960, 24237, 39133, 39687, 23369, 12661, 8838, 7547
+  "coatCutOuts/american_saddlebred/honeybay1.webp": [
+    4327, 15216, 16176, 24273, 44579, 44984, 30879, 15757, 10320, 8367
+  ],
+  "coatCutOuts/american_saddlebred/isabellapalomino1.webp": [
+    3788, 15013, 16464, 22713, 45165, 45620, 30548, 16052, 10125, 7952
   ],
   "coatCutOuts/american_saddlebred/ivorychampagne1.webp": [
-    3667, 13190, 13212, 22731, 36527, 37071, 21928, 11739, 8235, 7208
-  ],
-  "coatCutOuts/american_saddlebred/ivorychampagne2.webp": [
-    3565, 12739, 12832, 22820, 35352, 36494, 19876, 11285, 8110, 6752
+    4220, 15158, 16021, 23446, 44549, 45628, 30675, 15947, 10288, 8060
   ],
   "coatCutOuts/american_saddlebred/lightchestnut1.webp": [
-    3628, 13151, 12918, 23478, 35696, 36757, 21507, 11729, 8197, 6926
-  ],
-  "coatCutOuts/american_saddlebred/lightchestnut2.webp": [
-    3631, 13022, 13111, 22846, 36915, 37018, 22019, 11809, 8362, 7047
+    3994, 15086, 16693, 23917, 44610, 45733, 30971, 16250, 10481, 8459
   ],
   "coatCutOuts/american_saddlebred/lightdapplegrey1.webp": [
     3972, 14194, 14157, 24312, 39351, 39895, 24019, 12803, 8831, 7617
@@ -164,53 +122,41 @@
   "coatCutOuts/american_saddlebred/lightdapplegrey2.webp": [
     4057, 14236, 14167, 24438, 39429, 39964, 24054, 12892, 8885, 7675
   ],
-  "coatCutOuts/american_saddlebred/lightpalomino1.webp": [
-    3910, 13874, 14197, 24289, 38506, 39681, 22765, 12619, 8693, 7530
+  "coatCutOuts/american_saddlebred/lightdapplegrey3.webp": [
+    4133, 15173, 16276, 24090, 44642, 45067, 31325, 15847, 10146, 8414
   ],
-  "coatCutOuts/american_saddlebred/lightpalomino2.webp": [
-    3795, 13644, 13415, 25206, 37986, 38921, 22027, 12216, 8592, 7344
+  "coatCutOuts/american_saddlebred/lightdapplegrey4.webp": [
+    4268, 15293, 16619, 23995, 44901, 45751, 30784, 16494, 10600, 8425
+  ],
+  "coatCutOuts/american_saddlebred/lightpalomino1.webp": [
+    4384, 15083, 16127, 23994, 44763, 45734, 30772, 16072, 10295, 8093
   ],
   "coatCutOuts/american_saddlebred/lightsealbrown1.webp": [
-    3528, 12645, 12768, 23287, 35250, 35685, 20616, 11173, 7954, 6950
-  ],
-  "coatCutOuts/american_saddlebred/lightsealbrown2.webp": [
-    3724, 13522, 13631, 24410, 37882, 38366, 19930, 11847, 8604, 7256
+    3829, 14847, 16761, 22561, 45111, 45801, 31967, 16491, 10597, 8449
   ],
   "coatCutOuts/american_saddlebred/liverchestnut1.webp": [
-    3597, 12960, 13053, 23241, 36106, 37054, 21067, 11826, 8213, 6946
-  ],
-  "coatCutOuts/american_saddlebred/liverchestnut2.webp": [
-    3871, 13765, 13778, 24569, 38166, 39268, 22497, 12364, 8753, 7575
+    4112, 15132, 16436, 24123, 44710, 45047, 31144, 16005, 10397, 8368
   ],
   "coatCutOuts/american_saddlebred/mahoganybay1.webp": [
-    3645, 13004, 13024, 23726, 36450, 36900, 21744, 11689, 8241, 6956
+    3988, 14827, 16157, 22991, 44396, 45541, 30371, 16101, 10094, 8252
   ],
-  "coatCutOuts/american_saddlebred/mahoganybay2.webp": [
-    3662, 13416, 13335, 23084, 37272, 37742, 21566, 11987, 8403, 7088
+  "coatCutOuts/american_saddlebred/mahoganysealbrown1.webp": [
+    3916, 15203, 16378, 23547, 44883, 46028, 31751, 16188, 10586, 8579
   ],
   "coatCutOuts/american_saddlebred/nonfadingblack1.webp": [
-    3602, 13225, 13673, 23367, 37497, 38676, 22570, 12384, 8580, 7385
-  ],
-  "coatCutOuts/american_saddlebred/nonfadingblack2.webp": [
-    3742, 13279, 13499, 23664, 37462, 38036, 22767, 12202, 8602, 7420
+    4299, 15187, 16271, 23607, 44680, 45628, 30614, 16080, 10637, 8466
   ],
   "coatCutOuts/american_saddlebred/perlino1.webp": [
-    3615, 12786, 13058, 25530, 35730, 35673, 17495, 10847, 8319, 7610
-  ],
-  "coatCutOuts/american_saddlebred/perlino2.webp": [
-    3612, 12740, 13197, 25666, 36300, 36992, 18519, 11562, 8568, 7496
+    3969, 14892, 16461, 23307, 44788, 45778, 31233, 16371, 10158, 8135
   ],
   "coatCutOuts/american_saddlebred/redchestnut1.webp": [
-    3565, 12976, 13130, 22439, 36812, 36804, 22253, 11855, 8385, 7079
-  ],
-  "coatCutOuts/american_saddlebred/redchestnut2.webp": [
-    3713, 13596, 13557, 23993, 37537, 38570, 22565, 12288, 8602, 7243
+    4235, 15510, 16549, 24687, 44885, 45910, 31500, 16267, 10900, 8734
   ],
   "coatCutOuts/american_saddlebred/rosegrey1.webp": [
     4056, 14398, 14294, 25298, 39974, 40502, 24280, 12947, 9048, 7697
   ],
   "coatCutOuts/american_saddlebred/rosegrey2.webp": [
-    3947, 13862, 13810, 24828, 38616, 39087, 22792, 12329, 8759, 7493
+    4215, 15024, 16120, 23851, 44819, 45241, 31439, 16177, 10366, 8470
   ],
   "coatCutOuts/american_saddlebred/rosegrey3.webp": [
     4112, 14396, 14276, 25016, 39785, 40320, 23951, 12955, 9045, 7744
@@ -221,53 +167,86 @@
   "coatCutOuts/american_saddlebred/rosegrey5.webp": [
     4189, 14504, 14268, 25102, 39966, 40496, 24059, 13042, 9060, 7815
   ],
-  "coatCutOuts/american_saddlebred/sablechampagne1.webp": [
-    4013, 14246, 14336, 25065, 39660, 40203, 23610, 12844, 8957, 7782
+  "coatCutOuts/american_saddlebred/rosegrey6.webp": [
+    4554, 15396, 16480, 24237, 44840, 45652, 30419, 15866, 10063, 8400
   ],
-  "coatCutOuts/american_saddlebred/sablechampagne2.webp": [
-    4022, 14294, 14482, 25103, 39589, 40670, 23347, 12883, 8912, 7734
+  "coatCutOuts/american_saddlebred/sablechampagne1.webp": [
+    4228, 15079, 15916, 23399, 44599, 45630, 30638, 16048, 10320, 8163
   ],
   "coatCutOuts/american_saddlebred/sablecreamchampagne1.webp": [
-    3339, 12147, 12625, 21834, 35313, 35319, 20565, 11126, 8002, 7117
+    3956, 14783, 16571, 22826, 45386, 45206, 31595, 16047, 10376, 8179
   ],
   "coatCutOuts/american_saddlebred/sealbuckskin1.webp": [
-    3391, 12462, 12410, 22460, 34692, 35688, 20323, 11123, 8089, 6892
+    4221, 15118, 16437, 23831, 44662, 45647, 30495, 16138, 10337, 8360
   ],
   "coatCutOuts/american_saddlebred/sealperlino1.webp": [
-    3613, 13221, 13556, 24130, 36680, 37272, 20077, 11853, 8656, 7546
-  ],
-  "coatCutOuts/american_saddlebred/sealperlino2.webp": [
-    3612, 12740, 13197, 25666, 36300, 36992, 18519, 11562, 8568, 7496
+    4130, 14923, 16430, 22745, 45345, 45186, 31560, 16327, 10457, 8124
   ],
   "coatCutOuts/american_saddlebred/sealskin1.webp": [
-    3800, 13579, 13174, 24679, 37223, 38110, 20667, 11523, 8346, 7179
+    3987, 15011, 16488, 23187, 45202, 45066, 31427, 16056, 10474, 8470
   ],
-  "coatCutOuts/american_saddlebred/sealskin2.webp": [
-    3834, 13399, 13422, 24393, 37238, 38123, 20470, 11737, 8266, 7247
+  "coatCutOuts/american_saddlebred/silveramberchampagne1.webp": [
+    4180, 15136, 16509, 23713, 44607, 45596, 30569, 16059, 9891, 8324
+  ],
+  "coatCutOuts/american_saddlebred/silverambercreamchampagne1.webp": [
+    4113, 15198, 16202, 23881, 44615, 45059, 31274, 16019, 10446, 8099
+  ],
+  "coatCutOuts/american_saddlebred/silverbay1.webp": [
+    3794, 15086, 16248, 23312, 44685, 45681, 31542, 15872, 10328, 8210
+  ],
+  "coatCutOuts/american_saddlebred/silverblack1.webp": [
+    3931, 15142, 16569, 22754, 45278, 45812, 31469, 16532, 10461, 8485
+  ],
+  "coatCutOuts/american_saddlebred/silverbuckskin1.webp": [
+    4169, 15210, 16352, 23791, 44666, 45670, 30732, 16252, 9959, 8320
+  ],
+  "coatCutOuts/american_saddlebred/silverclassicchampagne1.webp": [
+    4302, 15147, 16048, 23616, 44562, 45558, 30674, 15910, 10028, 8180
+  ],
+  "coatCutOuts/american_saddlebred/silverclassiccreamchampagne1.webp": [
+    4100, 15183, 16643, 23828, 44735, 45610, 30615, 16088, 10162, 8089
+  ],
+  "coatCutOuts/american_saddlebred/silverivorychampagne1.webp": [
+    4194, 15197, 16234, 23803, 44668, 45692, 30768, 15907, 10381, 8231
+  ],
+  "coatCutOuts/american_saddlebred/silverperlino1.webp": [
+    4178, 15294, 16405, 24150, 44693, 45085, 31428, 15808, 10150, 8354
+  ],
+  "coatCutOuts/american_saddlebred/silversablechampagne1.webp": [
+    4149, 15187, 16455, 24253, 44676, 45008, 31387, 16117, 10253, 8146
+  ],
+  "coatCutOuts/american_saddlebred/silversablecreamchampagne1.webp": [
+    4015, 15004, 16371, 23428, 45269, 45020, 31223, 15930, 10429, 8291
+  ],
+  "coatCutOuts/american_saddlebred/silverseal1.webp": [
+    4108, 15001, 16259, 23580, 44634, 45027, 31043, 15932, 10144, 8269
+  ],
+  "coatCutOuts/american_saddlebred/silversmokyblack1.webp": [
+    3718, 14699, 16299, 22716, 45305, 45092, 31224, 15860, 10491, 8268
+  ],
+  "coatCutOuts/american_saddlebred/silversmokycream1.webp": [
+    4394, 15432, 16340, 24434, 44822, 45141, 31361, 15936, 10466, 8408
   ],
   "coatCutOuts/american_saddlebred/smokyblack1.webp": [
-    3696, 13456, 13340, 24953, 37984, 38342, 21256, 11728, 8365, 7442
-  ],
-  "coatCutOuts/american_saddlebred/smokyblack2.webp": [
-    3856, 13723, 15007, 26894, 41382, 42059, 24764, 13839, 9529, 8228
+    4304, 15212, 16357, 24503, 44640, 45032, 31134, 15933, 10203, 8415
   ],
   "coatCutOuts/american_saddlebred/smokycream1.webp": [
-    3673, 13121, 13043, 26142, 38265, 38581, 19853, 12251, 8851, 7593
-  ],
-  "coatCutOuts/american_saddlebred/smokycream2.webp": [
-    3857, 13323, 13029, 25754, 37160, 37334, 18803, 11533, 8534, 7309
+    4143, 15007, 16786, 23573, 45443, 46368, 31852, 16982, 10572, 8340
   ],
   "coatCutOuts/american_saddlebred/standardbay1.webp": [
-    3405, 12474, 12406, 22529, 34712, 35707, 20236, 11136, 8110, 6882
+    4244, 15119, 16060, 23800, 44795, 45676, 30579, 15858, 10411, 8471
   ],
-  "coatCutOuts/american_saddlebred/standardbay2.webp": [
-    3452, 12331, 12219, 22129, 34296, 34676, 20230, 10899, 7773, 6605
+  "coatCutOuts/american_saddlebred/standardchestnut1.webp": [
+    3857, 14803, 16490, 23008, 45243, 44982, 31600, 16202, 10797, 8511
+  ],
+  "coatCutOuts/american_saddlebred/standardsealbrown1.webp": [
+    4242, 15145, 16235, 24176, 44743, 45039, 30906, 15870, 10425, 8424
   ],
   "coatCutOuts/american_saddlebred/steelgrey1.webp": [
-    3851, 14050, 14096, 23758, 39414, 39995, 23951, 12827, 8946, 7530
+    4513, 15386, 16574, 24307, 44908, 45895, 30990, 16347, 10702, 8501
   ],
   "coatCutOuts/american_saddlebred/steelgrey2.webp": [
-    3974, 14238, 13792, 24180, 38910, 39983, 23284, 12402, 8786, 7564
+    4285, 15211, 16179, 24433, 44659, 44941, 30636, 15835, 10423, 8127
   ],
   "coatCutOuts/american_saddlebred/whitegrey1.webp": [
     3884, 14112, 14085, 24313, 40274, 40810, 23851, 12997, 8833, 7543
@@ -275,11 +254,26 @@
   "coatCutOuts/american_saddlebred/whitegrey2.webp": [
     4030, 14232, 14140, 24769, 39798, 40334, 23725, 12882, 8919, 7624
   ],
-  "coatCutOuts/american_saddlebred/wildbay1.webp": [
-    3652, 12741, 12812, 22281, 35369, 36378, 20797, 11470, 7895, 6735
+  "coatCutOuts/american_saddlebred/whitegrey3.webp": [
+    4237, 15272, 16314, 24488, 44662, 44983, 30958, 15763, 10460, 8305
   ],
-  "coatCutOuts/american_saddlebred/wildbay2.webp": [
-    3633, 13073, 12945, 22983, 36578, 37557, 21344, 11744, 8099, 7069
+  "coatCutOuts/american_saddlebred/whitegrey4.webp": [
+    4384, 15293, 16405, 23927, 44695, 45700, 31007, 16238, 10555, 8407
+  ],
+  "coatCutOuts/american_saddlebred/wildamberchampagne1.webp": [
+    4007, 15021, 16306, 23163, 44485, 45566, 30464, 15944, 10081, 8135
+  ],
+  "coatCutOuts/american_saddlebred/wildambercreamchampagne1.webp": [
+    4186, 15237, 16909, 23487, 45302, 45092, 31817, 16207, 10629, 8264
+  ],
+  "coatCutOuts/american_saddlebred/wildbay1.webp": [
+    4117, 15160, 16316, 24065, 44703, 44997, 31201, 15810, 10126, 8147
+  ],
+  "coatCutOuts/american_saddlebred/wildbuckskin1.webp": [
+    4151, 15167, 16202, 23647, 44450, 44847, 30756, 15614, 10011, 8098
+  ],
+  "coatCutOuts/american_saddlebred/wildperlino1.webp": [
+    4249, 15281, 16366, 24140, 44737, 45014, 31528, 16163, 10440, 8239
   ],
   "cutout/american_bashkir_curly.webp": [
     14721, 37615, 51599, 86964, 91021, 79451, 45636, 34718, 25662, 19486

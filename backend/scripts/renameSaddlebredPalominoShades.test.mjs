@@ -150,8 +150,8 @@ describe('renameSaddlebredPalominoShades (Equoria-mxu1y)', () => {
       lightPictured: before.lightPictured,
       thoroughbred: before.thoroughbred,
     });
-    expect(variantsOf('Light Palomino')).toEqual([`${folder}/lightpalomino1.webp`, `${folder}/lightpalomino2.webp`]);
-    expect(variantsOf('Dark Palomino')).toEqual([`${folder}/darkpalomino1.webp`, `${folder}/darkpalomino2.webp`]);
+    expect(variantsOf('Light Palomino')).toEqual([`${folder}/lightpalomino1.webp`]);
+    expect(variantsOf('Dark Palomino')).toEqual([`${folder}/darkpalomino1.webp`]);
     expect(variantsOf('Light Palomino')).toContain(after.pale.imageUrl);
     expect(variantsOf('Light Palomino')).toContain(after.lightNoPicture.imageUrl);
     expect(variantsOf('Dark Palomino')).toContain(after.copper.imageUrl);

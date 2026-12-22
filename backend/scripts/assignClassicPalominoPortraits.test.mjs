@@ -85,10 +85,7 @@ describe('assignClassicPalominoPortraits (Equoria-mxu1y)', () => {
     expect(applied).toEqual({ checked: 3, assigned: 2, kept: 1, skippedChanged: 0 });
     const after = await pictures();
     const variants = coatImageVariants(saddlebred, classicPalomino);
-    expect(variants).toEqual([
-      '/images/breeds/american_saddlebred/classicpalomino1.webp',
-      '/images/breeds/american_saddlebred/classicpalomino2.webp',
-    ]);
+    expect(variants).toEqual(['/images/breeds/american_saddlebred/classicpalomino1.webp']);
     expect(variants).toContain(after.default);
     expect(variants).toContain(after.empty);
     expect(after).toMatchObject({

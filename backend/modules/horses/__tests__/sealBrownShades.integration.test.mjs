@@ -6,8 +6,8 @@
  *      seal brown (American Saddlebred, Morgan) are their seed files, the
  *      new Seal Brown shade weights included.
  *   2. Rolling from the database profile reaches Black, Mahogany and Chocolate
- *      Seal Brown; createHorse stores the name, and a Saddlebred gets an existing
- *      seal brown portrait (no art of its own yet).
+ *      Seal Brown; createHorse stores the name, and a Saddlebred gets that
+ *      shade's own portrait (Equoria-fowzj).
  *   3. A player reading the horse sees the authored name, never a shade code
  *      word, and the marketplace color list offers the three new names.
  *   4. A horse that already had an old Seal Brown name keeps its name, shade and
@@ -40,10 +40,10 @@ const saddlebred = 'American Saddlebred';
 const morgan = 'Morgan';
 const newNames = ['Black Seal Brown', 'Mahogany Seal Brown', 'Chocolate Seal Brown'];
 const portraitFolder = '/images/breeds/american_saddlebred';
-const saddlebredFallback = {
-  'Black Seal Brown': 'sealskin',
-  'Mahogany Seal Brown': 'darksealbrown',
-  'Chocolate Seal Brown': 'darksealbrown',
+const saddlebredPortraits = {
+  'Black Seal Brown': 'blacksealbrown',
+  'Mahogany Seal Brown': 'mahoganysealbrown',
+  'Chocolate Seal Brown': 'chocolatesealbrown',
 };
 
 function seedProfile(breedName) {
@@ -134,13 +134,13 @@ describe('Seal Brown shades in the real database (Equoria-yi7o2)', () => {
     expect(breeds[name].breedGeneticProfile).toEqual(seed);
   });
 
-  it('a Saddlebred rolled from the database profile can be each new shade, and gets a seal brown portrait', async () => {
+  it('a Saddlebred rolled from the database profile can be each new shade, and gets its own portrait', async () => {
     const found = rollNewShadesFromDb(saddlebred, 20261208);
     expect([...found.keys()].sort()).toEqual([...newNames].sort());
     for (const [colorName, color] of found) {
       const horse = await horseFor(saddlebred, colorName.replace(/ /g, ''), color);
-      const stem = saddlebredFallback[colorName];
-      expect([`${portraitFolder}/${stem}1.webp`, `${portraitFolder}/${stem}2.webp`]).toContain(horse.imageUrl);
+      const stem = saddlebredPortraits[colorName];
+      expect(horse.imageUrl).toBe(`${portraitFolder}/${stem}1.webp`);
 
       const shown = await readAsOwner(horse.id);
       expect(shown.phenotype.colorName).toBe(colorName);
