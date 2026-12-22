@@ -21,7 +21,13 @@ import { computePlacementAwards } from '../modules/competition/rules/competition
 import { executeClosedShows } from '../modules/competition/shows/showExecutionService.mjs';
 import { clearStagedOrdering } from '../modules/competition/shows/showSettlementRecovery.mjs';
 import { loadPlayerStanding } from '../modules/leaderboards/index.mjs';
-import { boardNames, boardPeriods, loadBoard } from '../modules/leaderboards/services/boardService.mjs';
+import {
+  boardNames,
+  boardPeriods,
+  loadBoard,
+  loadPlayerStandings,
+  playerBoardNames,
+} from '../modules/leaderboards/services/boardService.mjs';
 import { getHorseProfileForLeaderboard } from '../modules/leaderboards/services/leaderboardCompetitionQueries.mjs';
 import { levelForXp } from '../modules/users/index.mjs';
 import { getPublicPlayerProfileByUsername } from '../modules/users/services/publicPlayerProfileService.mjs';
@@ -436,5 +442,113 @@ describe("a placement is paid while the horse's or its owner's figures are read"
     expect(await readFigures(horse.id, { client }, owner)).toEqual(figures);
     expect(payments).toBe(1);
     expect(await readFigures(horse.id, {}, owner)).toEqual(figures);
+  });
+});
+
+describe('a show settles while a board reply is being read', () => {
+  /**
+   * The real client with one hook: `step` commits on another connection after the first board
+   * query, and before any later one runs.
+   */
+  function clientWith(step) {
+    let queries = 0;
+    let stepped;
+    const afterStep = new Promise(resolve => {
+      stepped = resolve;
+    });
+    const client = prisma.$extends({
+      query: {
+        async $queryRaw({ args, query }) {
+          queries += 1;
+          if (queries > 1) {
+            await afterStep;
+            return query(args);
+          }
+          try {
+            const rows = await query(args);
+            await step();
+            return rows;
+          } finally {
+            stepped();
+          }
+        },
+      },
+    });
+    return { client, queries: () => queries };
+  }
+
+  const pointsBoard = options => loadBoard('horsePoints', 'overall', everyone, options);
+
+  it('a page and its total: the horse is in neither, then in both', async () => {
+    const owner = await fx.makeUser(0, 'owner');
+    const horse = await makeHorse(`page-total-${uid()}`, owner.id, { horseXp: 10 });
+    const show = await makeShow({ status: 'completed', stagedOrdering: [{ horseId: horse.id, userId: owner.id }] });
+    await prisma.competitionResult.create({
+      data: resultRow(show, horse.id, owner.id, { placement: 1, horsePointsAwarded: 10 }),
+    });
+    const { client, queries } = clientWith(() => clearStagedOrdering(show.id));
+
+    const during = await pointsBoard({ client });
+    expect(queries()).toBe(2);
+    expect(during.total).toBe(during.entries.length);
+    expect(during.entries.map(e => e.horseId)).not.toContain(horse.id);
+
+    const after = await pointsBoard({});
+    expect(after.total).toBe(during.total + 1);
+    expect(after.entries.find(e => e.horseId === horse.id)?.primaryStat).toBe(10);
+  });
+
+  it('the names on a page are of the same moment as its places', async () => {
+    const owner = await fx.makeUser(0, 'owner');
+    const buyer = await fx.makeUser(0, 'buyer');
+    const horse = await makeHorse(`named-${uid()}`, owner.id, { horseXp: 10 });
+    const { client } = clientWith(() =>
+      prisma.horse.update({ where: { id: horse.id }, data: { name: `${prefix}-renamed`, userId: buyer.id } }),
+    );
+    const entryOf = board => board.entries.find(e => e.horseId === horse.id);
+
+    expect(entryOf(await pointsBoard({ client }))).toMatchObject({
+      horseName: horse.name,
+      ownerId: owner.id,
+      ownerName: owner.username,
+    });
+    expect(entryOf(await pointsBoard({}))).toMatchObject({
+      horseName: `${prefix}-renamed`,
+      ownerId: buyer.id,
+      ownerName: buyer.username,
+    });
+  });
+
+  it('your rankings: the show is in none of them, then in all', async () => {
+    const player = await fx.makeUser(0, 'player');
+    const horse = await makeHorse(`rankings-${uid()}`, player.id, { totalEarnings: 250 });
+    const show = await makeShow({ status: 'completed', stagedOrdering: [{ horseId: horse.id, userId: player.id }] });
+    await prisma.competitionResult.create({
+      data: resultRow(show, horse.id, player.id, { placement: 1, prizeWon: 250 }),
+    });
+    const { client, queries } = clientWith(() => clearStagedOrdering(show.id));
+    const places = standings =>
+      Object.fromEntries(playerBoardNames.map((name, i) => [name, standings[i]?.primaryStat ?? null]));
+    const settled = { playerXp: null, playerEarnings: 250, playerWins: 1, playerWinPercentage: null };
+
+    await prisma.user.update({ where: { id: player.id }, data: { xp: 0 } });
+    expect(places(await loadPlayerStandings(player.id, { client }))).toEqual({
+      playerXp: null,
+      playerEarnings: null,
+      playerWins: null,
+      playerWinPercentage: null,
+    });
+    expect(queries()).toBe(playerBoardNames.length);
+    expect(places(await loadPlayerStandings(player.id))).toEqual(settled);
+
+    const res = await request(app)
+      .get(`/api/v1/leaderboards/user-summary/${player.id}`)
+      .set('Origin', 'http://localhost:3000')
+      .set('Authorization', `Bearer ${generateTestToken({ id: player.id, email: player.email, role: 'user' })}`);
+    expect(res.status).toBe(200);
+    expect(res.body.rankings.map(r => [r.category, r.primaryStat])).toEqual([
+      ['playerEarnings', 250],
+      ['playerWins', 1],
+    ]);
   });
 });

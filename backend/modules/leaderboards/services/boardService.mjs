@@ -17,7 +17,9 @@
  * Q-DESK-1053 A, Equoria-g31m4), as on the horse's visit page and leaderboard
  * profile and in the level on a player's public profile. The stored figures grow as
  * each placement is paid, so every board takes off what the shows still paying have
- * added (gainsOfUnsettledShows).
+ * added (gainsOfUnsettledShows). A show can finish between two reads, so everything one
+ * reply holds (a page, its total and its names; a player's rankings) is read from one
+ * snapshot.
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -28,6 +30,9 @@ import { isResultOfUnsettledShowSql } from '../../users/index.mjs';
 import { winPercentageMinShows } from './leaderboardCompetitionQueries.mjs';
 
 export const boardPeriods = ['overall', 'monthly'];
+
+// Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+const oneSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };
 
 const noRecord = Prisma.sql`0 AS "wins", 0 AS "shows"`;
 
@@ -318,10 +323,11 @@ function rankedPlayerBoardSql(boardName) {
 /**
  * One player's place on one board, or null when they are not on it.
  *
+ * @param {object} [db] - Prisma client or transaction client.
  * @returns {Promise<{ rank: number, total: number, primaryStat: number } | null>}
  */
-export async function loadPlayerStanding(boardName, userId) {
-  const rows = await prisma.$queryRaw(Prisma.sql`
+export async function loadPlayerStanding(boardName, userId, db = prisma) {
+  const rows = await db.$queryRaw(Prisma.sql`
     SELECT * FROM (${rankedPlayerBoardSql(boardName)}) AS "ranked" WHERE "subjectId" = ${userId}`);
   const row = rows[0];
   if (!row) {
@@ -335,19 +341,37 @@ export async function loadPlayerStanding(boardName, userId) {
   };
 }
 
+/**
+ * The player's place on each player board ("Your rankings"), from one snapshot.
+ *
+ * @param {string} userId
+ * @param {{ client?: object }} [options] a Prisma client
+ * @returns {Promise<Array<{ rank: number, total: number, primaryStat: number } | null>>} in
+ *   the order of playerBoardNames
+ */
+export async function loadPlayerStandings(userId, { client = prisma } = {}) {
+  return client.$transaction(async tx => {
+    const standings = [];
+    for (const name of playerBoardNames) {
+      standings.push(await loadPlayerStanding(name, userId, tx));
+    }
+    return standings;
+  }, oneSnapshot);
+}
+
 export const isBoardName = name => Object.hasOwn(boards, name);
 
 /** Win percentage to one decimal place, for display only (ranking uses the exact ratio). */
 const toPercent = ratio => Math.round(ratio * 1000) / 10;
 
 /** Names for a page of subjects: player usernames, or horse names with their owners. */
-async function readSubjects(kind, ids) {
+async function readSubjects(db, kind, ids) {
   const people = new Map();
   if (ids.length === 0) {
     return people;
   }
   if (kind === 'player') {
-    const users = await prisma.user.findMany({
+    const users = await db.user.findMany({
       where: { id: { in: ids } },
       select: { id: true, username: true },
     });
@@ -356,7 +380,7 @@ async function readSubjects(kind, ids) {
     }
     return people;
   }
-  const found = await prisma.horse.findMany({
+  const found = await db.horse.findMany({
     where: { id: { in: ids } },
     select: { id: true, name: true, userId: true, user: { select: { username: true } } },
   });
@@ -384,32 +408,38 @@ function secondaryStatsOf(board, period, row, percent) {
 }
 
 /**
- * One page of a board, with its total, as page entries.
+ * One page of a board, with its total, as page entries. The page, the total and the names
+ * are read from one snapshot.
  *
  * @param {string} boardName - one of boardNames.
  * @param {'overall'|'monthly'} period
  * @param {{ take: number, skip: number }} window
- * @param {{ discipline?: string, now?: Date }} [options] - discipline for the
- *   discipline board; now picks the game month of the monthly boards.
+ * @param {{ discipline?: string, now?: Date, client?: object }} [options] - discipline for
+ *   the discipline board; now picks the game month of the monthly boards; a Prisma client.
  * @returns {Promise<{ entries: object[], total: number }>}
  */
 export async function loadBoard(boardName, period, { take, skip }, options = {}) {
   const board = boards[boardName];
   const month = gameMonthKey(options.now ?? new Date());
   const records = board.records(period, { month, discipline: options.discipline });
+  const client = options.client ?? prisma;
 
-  const [rows, totals] = await Promise.all([
-    prisma.$queryRaw(Prisma.sql`
+  const { rows, total, people } = await client.$transaction(async tx => {
+    const rows = await tx.$queryRaw(Prisma.sql`
       SELECT * FROM (${records}) AS "board"
       ORDER BY "value" DESC, "subjectId" ASC
-      LIMIT ${take} OFFSET ${skip}`),
-    prisma.$queryRaw(Prisma.sql`SELECT COUNT(*)::int AS "total" FROM (${records}) AS "board"`),
-  ]);
+      LIMIT ${take} OFFSET ${skip}`);
+    const totals = await tx.$queryRaw(
+      Prisma.sql`SELECT COUNT(*)::int AS "total" FROM (${records}) AS "board"`,
+    );
+    const people = await readSubjects(
+      tx,
+      board.kind,
+      rows.map(row => row.subjectId),
+    );
+    return { rows, total: Number(totals[0]?.total ?? 0), people };
+  }, oneSnapshot);
 
-  const people = await readSubjects(
-    board.kind,
-    rows.map(row => row.subjectId),
-  );
   const entries = rows.map((row, index) => {
     const subject = people.get(row.subjectId);
     const value = Number(row.value);
@@ -427,5 +457,5 @@ export async function loadBoard(boardName, period, { take, skip }, options = {})
     }
     return entry;
   });
-  return { entries, total: Number(totals[0]?.total ?? 0) };
+  return { entries, total };
 }

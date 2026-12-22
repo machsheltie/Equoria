@@ -10,7 +10,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
-  loadPlayerStanding,
+  loadPlayerStandings,
   playerBoardLabels,
   playerBoardNames,
 } from '../services/boardService.mjs';
@@ -63,9 +63,7 @@ export const getUserRankSummary = async (req, res) => {
     // q10, q11), counted exactly as the board page counts it. A board the player
     // is not on (no XP, no earnings, no wins, fewer than 100 shows) is left out
     // rather than given a made-up place.
-    const standings = await Promise.all(
-      playerBoardNames.map(board => loadPlayerStanding(board, targetUser.id)),
-    );
+    const standings = await loadPlayerStandings(targetUser.id);
 
     const rankings = [];
     playerBoardNames.forEach((category, index) => {
