@@ -10,7 +10,7 @@
 
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,7 +21,7 @@ import MyRidersDashboard from '../rider/MyRidersDashboard';
 import MyTrainersDashboard from '../trainer/MyTrainersDashboard';
 import AssignGroomModal from '../groom/AssignGroomModal';
 import RiderPickerModal from '@/pages/horse-detail/RiderPickerModal';
-import type { Rider } from '@/hooks/api/useRiders';
+import { useUserRiders, type Rider } from '@/hooks/api/useRiders';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const RETIRED = /retired horses \(21 and over\) cannot be given a new groom, rider or trainer/i;
@@ -180,5 +180,66 @@ describe('a retired horse refused for staff (Equoria-70gu6)', () => {
 
     expect(await screen.findByText(RETIRED)).toBeInTheDocument();
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+  });
+});
+
+/** The picker, reading the riders the way the horse page does. */
+const RiderPicker = () => {
+  const { data, isLoading, refetch } = useUserRiders('user-8ohk0');
+  return (
+    <RiderPickerModal
+      isOpen
+      onClose={() => {}}
+      horseId={1}
+      horseName="Thunder"
+      riders={data}
+      isLoading={isLoading}
+      onRetry={() => void refetch()}
+    />
+  );
+};
+
+describe('the rider picker without riders to show (Equoria-8ohk0)', () => {
+  const ridersUrl = `${base}/api/v1/riders/user/user-8ohk0`;
+  const renderPicker = () =>
+    render(
+      <QueryClientProvider client={queryClient()}>
+        <BrowserRouter>
+          <RiderPicker />
+        </BrowserRouter>
+      </QueryClientProvider>
+    );
+
+  it('a failed read says so, never "none hired", and Try Again reads them again', async () => {
+    let calls = 0;
+    server.use(
+      http.get(ridersUrl, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ message: 'RAW-SERVER-TEXT' }, { status: 500 })
+          : HttpResponse.json([rider]);
+      })
+    );
+    const user = userEvent.setup();
+    renderPicker();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your riders could not be loaded.');
+    expect(screen.queryByText('No riders hired yet.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /marketplace/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText('Ada Vane')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('a player with no riders still reads that none are hired', async () => {
+    server.use(http.get(ridersUrl, () => HttpResponse.json([])));
+    renderPicker();
+
+    expect(await screen.findByText('No riders hired yet.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse Rider Marketplace' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try Again' })).not.toBeInTheDocument();
   });
 });

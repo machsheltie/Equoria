@@ -129,7 +129,11 @@ const HorseDetailPage: React.FC = () => {
 
   // Rider assignment (Story 15-5) — list query lives here so the page can
   // show the picker quickly; the assign-mutation lives inside RiderPickerModal.
-  const { data: riders, isLoading: ridersLoading } = useUserRiders(user?.id ?? 0);
+  const {
+    data: riders,
+    isLoading: ridersLoading,
+    refetch: refetchRiders,
+  } = useUserRiders(user?.id ?? 0);
 
   // Fetch horse data — use `horseRaw` so the normalized copy can be named `horse` below,
   // keeping all downstream JSX references unchanged.
@@ -413,6 +417,7 @@ const HorseDetailPage: React.FC = () => {
             horseName={horse.name}
             riders={riders}
             isLoading={ridersLoading}
+            onRetry={() => void refetchRiders()}
           />
         )}
 

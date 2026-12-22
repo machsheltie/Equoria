@@ -37,6 +37,8 @@ interface RiderPickerModalProps {
   horseName: string;
   riders: Rider[] | undefined;
   isLoading: boolean;
+  /** Reads the riders again after a failed load. */
+  onRetry?: () => void;
 }
 
 const RiderPickerModal: React.FC<RiderPickerModalProps> = ({
@@ -46,6 +48,7 @@ const RiderPickerModal: React.FC<RiderPickerModalProps> = ({
   horseName,
   riders,
   isLoading,
+  onRetry,
 }) => {
   const assignRiderMutation = useAssignRider();
   // A refusal from an earlier visit must not greet the next opening.
@@ -74,7 +77,22 @@ const RiderPickerModal: React.FC<RiderPickerModalProps> = ({
           </GameDialogTitle>
         </GameDialogHeader>
         {isLoading && <p className="horse-page-loading">Loading riders…</p>}
-        {!isLoading && (!riders || riders.length === 0) && (
+        {/* No list is a failed read, never "none hired" (Equoria-8ohk0). */}
+        {!isLoading && !riders && (
+          <div className="tack-dialog__empty">
+            <InlineError message="Your riders could not be loaded." />
+            {onRetry && (
+              <button
+                type="button"
+                className="horse-page-button horse-page-button--primary"
+                onClick={onRetry}
+              >
+                Try Again
+              </button>
+            )}
+          </div>
+        )}
+        {!isLoading && riders?.length === 0 && (
           <div className="tack-dialog__empty">
             <p className="horse-page-quiet">No riders hired yet.</p>
             <Link
