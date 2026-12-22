@@ -14,6 +14,8 @@
  *
  * Expected shares are hard-coded (percent), never read from the seed under test. Each tolerance is 4.2 sampling
  * deviations, capped at 0.15 points for a name or shade (within the family on a forced stream) and 0.3 for a family.
+ * Nonfading Black on the whole-breed stream was 0.03 at 500,000 rolls (1.4 deviations, so a correct generator failed about
+ * 1 time in 6); it is now 0.0514 at 1.5M (4.2). The forced Black stream is what catches a 0.05 weight change: keep it.
  *
  * Coverage table (measured by script; "sd mult" is tolerance over one sampling deviation; "worst" is the largest
  * deviation in sampling deviations over seven seeds, the committed ones plus offsets 11, 22, 33, 44, 55 and 66):
