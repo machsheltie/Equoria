@@ -20,7 +20,7 @@ import { InlineError } from '@/components/ui/state';
 import { useHorseXP } from '@/hooks/api/useHorseXP';
 import { useHorseCompetitionHistory } from '@/hooks/api/useHorseCompetitionHistory';
 import { userMessageFor } from '@/lib/http/userMessage';
-import '@/styles/horseCare.css';
+import '@/styles/horsePage.css';
 
 const unknownValue = '—';
 
@@ -43,20 +43,26 @@ export const ShowRecordLine: React.FC<{ record: ShowRecordValues }> = ({ record 
       ? `${record.wins}/${record.secondPlaces}/${record.thirdPlaces}`
       : null;
   return (
-    <dl className="horse-record-line" data-testid="show-record" aria-label="Show record">
-      <div>
-        <dt>Win/Place/Show:</dt>
-        <dd data-testid="record-placings">{placings ?? unknownValue}</dd>
+    <dl
+      className="horse-page-engraved horse-page-engraved--line"
+      data-testid="show-record"
+      aria-label="Show record"
+    >
+      <div className="horse-page-engraved__entry">
+        <dt className="horse-page-engraved__label">Win/Place/Show:</dt>
+        <dd className="horse-page-engraved__value" data-testid="record-placings">
+          {placings ?? unknownValue}
+        </dd>
       </div>
-      <div>
-        <dt>Winnings:</dt>
-        <dd data-testid="record-winnings">
+      <div className="horse-page-engraved__entry">
+        <dt className="horse-page-engraved__label">Winnings:</dt>
+        <dd className="horse-page-engraved__value" data-testid="record-winnings">
           {isCount(record.winnings) ? <Currency amount={record.winnings} /> : unknownValue}
         </dd>
       </div>
-      <div>
-        <dt>Points:</dt>
-        <dd data-testid="record-points">
+      <div className="horse-page-engraved__entry">
+        <dt className="horse-page-engraved__label">Points:</dt>
+        <dd className="horse-page-engraved__value" data-testid="record-points">
           {isCount(record.points) ? record.points.toLocaleString() : unknownValue}
         </dd>
       </div>
@@ -70,13 +76,9 @@ const ReadError: React.FC<{ error: unknown; onRetry: () => void; testId: string 
   onRetry,
   testId,
 }) => (
-  <div className="flex items-center gap-3" data-testid={testId}>
+  <div className="horse-page-actions" data-testid={testId}>
     <InlineError message={userMessageFor(error).message} />
-    <button
-      type="button"
-      className="fantasy-caption underline text-[var(--text-secondary)]"
-      onClick={onRetry}
-    >
+    <button type="button" className="horse-page-link horse-page-link--standalone" onClick={onRetry}>
       Try Again
     </button>
   </div>
@@ -100,7 +102,7 @@ const OwnShowRecord: React.FC<{ horseId: number }> = ({ horseId }) => {
         }}
       />
       {(points.isPending || results.isPending) && (
-        <p className="fantasy-caption text-[var(--text-muted)]" role="status">
+        <p className="horse-page-quiet" role="status">
           Loading the show record…
         </p>
       )}

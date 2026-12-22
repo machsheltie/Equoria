@@ -9,9 +9,12 @@
  *   Slate     horse-page-strip, horse-page-panel, horse-page-section,
  *             horse-page-columns
  *   Words     horse-page-title, -subtitle, -text, -quiet, -label, -notation,
- *             horse-page-tone--good | --warning | --danger | --gold
+ *             horse-page-tone--good | --warning | --danger | --gold,
+ *             horse-page-spoken (for screen readers only)
  *   Actions   horse-page-button (--primary, --danger, --quiet, --wide),
  *             horse-page-actions, horse-page-link (--standalone)
+ *             horse-page-tag (--excellent to --bad, --retired, --title,
+ *             --sale), horse-page-tagged
  *   Records   horse-page-ledger (--paired), horse-page-engraved (--line),
  *             horse-page-table, horse-page-meter
  *   Choosing  horse-page-choices, horse-page-choice, horse-page-field
@@ -173,6 +176,81 @@
 
 .horse-page-tone--gold {
   color: var(--gold-light);
+}
+
+/* Words for a screen reader only, where the page shows the same thing another way. */
+.horse-page-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * A tag: one or two words on a small slate plate, such as the horse's health.
+ * It is not a button. The word says it all; the color repeats it, and Bad takes
+ * a red edge as well. horse-page-tagged holds a tag with a line of explanation
+ * under it.
+ */
+.horse-page-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 3px var(--space-3);
+  border: 1px solid var(--horse-page-tag-edge, var(--gold-dim));
+  border-radius: var(--horse-page-focus-radius);
+  background: var(--horse-page-plate);
+  box-shadow: inset 0 0 0 1px var(--horse-page-groove);
+  color: var(--horse-page-tag-tone, var(--text-primary));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.horse-page-tag--excellent {
+  --horse-page-tag-tone: var(--health-excellent);
+}
+
+.horse-page-tag--very-good {
+  --horse-page-tag-tone: var(--health-very-good);
+}
+
+.horse-page-tag--good {
+  --horse-page-tag-tone: var(--health-good);
+}
+
+.horse-page-tag--fair {
+  --horse-page-tag-tone: var(--health-fair);
+}
+
+.horse-page-tag--bad {
+  --horse-page-tag-tone: var(--health-bad);
+  --horse-page-tag-edge: var(--health-bad);
+}
+
+.horse-page-tag--retired {
+  --horse-page-tag-tone: var(--text-secondary);
+}
+
+.horse-page-tag--title {
+  --horse-page-tag-tone: var(--gold-light);
+}
+
+.horse-page-tag--sale {
+  --horse-page-tag-tone: var(--status-success);
+}
+
+.horse-page-tagged {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-width: 100%;
 }
 
 /* ── Buttons and links ─────────────────────────────────────────────── */
@@ -526,10 +604,11 @@
   gap: var(--space-1) var(--space-5);
 }
 
+/* Where a value has no room beside its label, it goes under it. */
 .horse-page-engraved--line .horse-page-engraved__entry {
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
 }
 
 .horse-page-engraved--line .horse-page-engraved__label {
@@ -960,6 +1039,12 @@ button.horse-page-choice {
 
   .horse-page-field[aria-invalid='true'] {
     border-width: 3px;
+  }
+
+  .horse-page-tag {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
   }
 
   .horse-page-meter__fill {

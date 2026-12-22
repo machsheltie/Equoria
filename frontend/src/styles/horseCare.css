@@ -442,31 +442,28 @@
   cursor: pointer;
 }
 
-/* ── Show record line under the horse's name (owner ruling q225) ───── */
+/* ── A mare in foal: how far along she is and what she has eaten ───── */
 
-.horse-record-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-6);
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-}
-
-.horse-record-line > div {
-  display: flex;
-  align-items: baseline;
+.horse-in-foal {
+  display: grid;
   gap: var(--space-2);
 }
 
-.horse-record-line dt {
-  color: var(--text-secondary);
+.horse-in-foal__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
 }
 
-.horse-record-line dd {
+.horse-in-foal__heading > * {
   margin: 0;
+}
+
+.horse-in-foal__sire {
   color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 /* ── Tab bar ───────────────────────────────────────────────────────── */

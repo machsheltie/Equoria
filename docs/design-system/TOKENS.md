@@ -144,7 +144,30 @@ Gradients are listed by their color stops, top to bottom.
 
 ---
 
-## 6. Horse Roster
+## 6. Horse Stall
+
+Defined in `tokens.css` under `HORSE STALL` (Equoria-mz0at.12; Q-DESK-922). The
+stall at the top of the horse page. Every place is a share of the painting, so
+these are the numbers to set when the painted stalls arrive (Equoria-uoww); the
+drawn room goes then. Used only by `pages/horse-detail/HorseStall.css`. Slate and
+brass come from section 5.
+
+| Token                                                                                       | Value                                             | Applies to                                    |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------- |
+| `--horse-stall-shape`                                                                       | `3 / 4`; `4 / 3` from 640px; `16 / 9` from 1024px | The painting                                  |
+| `--horse-stall-horse-side-left`, `-side-right`                                              | `4%`, `4%`; `22%`, `22%`; `35%`, `31%`            | Clear space beside the horse                  |
+| `--horse-stall-horse-ground`, `-horse-height`                                               | `16%`, `62%`; `16%`, `68%`; `19%`, `63%`          | Where the hooves stand, and the tallest horse |
+| `--horse-stall-foal-size`                                                                   | `0.72`                                            | A foal's share of that height                 |
+| `--horse-stall-rosettes-left`, `-right`, `-top`, `-height`                                  | shares per size                                   | The rosettes on the wall                      |
+| `--horse-stall-bars`                                                                        | top bar and menu ribbon                           | Kept clear on a short laptop screen           |
+| `--horse-stall-shadow`, `--horse-stall-glow`                                                | soft ellipses                                     | Under the hooves; behind the horse            |
+| `--horse-stall-gold`, `-blue`, `-red`, `-yellow` (`-shade`, `-light`)                       | ribbon colors                                     | Title, first, second, third                   |
+| `--horse-stall-rosette-middle`                                                              | `#fbf4df`                                         | Behind the count                              |
+| `--horse-stall-wall`, `-timber`, `-post`, `-floor`, `-straw`, `-night`, `-gate`, `-lantern` | gradients, one line drawing                       | The room, drawn until it is painted           |
+
+---
+
+## 7. Horse Roster
 
 Defined in `tokens.css` under `HORSE ROSTER` (Equoria-1sx3d.4; wireframes F2,
 F3, F7). The settings block for the barn on the roster page: approved art
@@ -186,3 +209,4 @@ replaces the pieces here, and every size is here. Used only by the CSS in
 | 2026-11-03 | Danger red lifted to `#f87171` for small warning text (Equoria-oey96.78, q344)             |
 | 2026-12-21 | Horse page tokens (Equoria-mz0at.2)                                                        |
 | 2026-12-22 | Horse Roster tokens (Equoria-1sx3d.4)                                                      |
+| 2026-12-22 | Horse Stall tokens (Equoria-mz0at.12)                                                      |

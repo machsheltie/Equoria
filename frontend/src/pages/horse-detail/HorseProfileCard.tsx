@@ -25,18 +25,12 @@ import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import HealthBadge from '../../components/horse/HealthBadge';
 import PregnancyFeedingPanel from '../../components/horse/PregnancyFeedingPanel';
 import { getHorseImage, getHorseImageStyle } from '@/lib/breed-images';
-import { useRenameHorse } from '../../hooks/api/useHorses';
 import { InlineError } from '@/components/ui/state/InlineError';
-import {
-  horseNameMaxLength,
-  horseNameRejection,
-  horseNameRejectionCopy,
-  isUnnamed,
-} from '@/lib/horseNamePolicy';
-import { userMessageFor } from '@/lib/http/userMessage';
+import { horseNameMaxLength, isUnnamed } from '@/lib/horseNamePolicy';
 import { getStatColor, getStatIcon } from './statHelpers';
 import OwnShowRecord, { ShowRecordLine } from './ShowRecordLine';
 import ActiveDisciplineTypes from '@/components/competition/ActiveDisciplineTypes';
+import { useHorseRename } from './useHorseRename';
 import { useHorseVisitData } from './horseVisitContext';
 import type { Horse } from './HorseDetailPageTypes';
 
@@ -61,79 +55,20 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
   onChangeEditName,
   refetch,
 }) => {
-  const renameHorseMutation = useRenameHorse();
   // Visitor mode (q205): the same card, read-only — no rename, and the show
   // record comes from the visit.
   const visit = useHorseVisitData();
-  const [renameError, setRenameError] = React.useState<string | null>(null);
-
-  // Focus goes back to the pencil when the form closes, whether she saved or
-  // cancelled. The pencil unmounts while editing, so this restores focus on the
-  // render where it comes back — without it a keyboard user is dropped at the
-  // top of the document after naming her horse (DECISIONS.md §10: focus
-  // restoration is part of the accessibility floor, not a dialog-only courtesy).
-  const pencilRef = React.useRef<HTMLButtonElement>(null);
-  const wasEditing = React.useRef(false);
-  React.useEffect(() => {
-    if (wasEditing.current && !isEditing) {
-      pencilRef.current?.focus();
-    }
-    wasEditing.current = isEditing;
-  }, [isEditing]);
-
+  const rename = useHorseRename({
+    horseId: horse.id,
+    currentName: horse.name,
+    isEditing,
+    editName,
+    onStartEdit,
+    onCancelEdit,
+    onChangeEditName,
+    refetch,
+  });
   const horseIsUnnamed = isUnnamed(horse.name);
-  // The player's own count, so she is never surprised by the cap.
-  const nameCharactersLeft = horseNameMaxLength - editName.length;
-
-  const handleStartEdit = () => {
-    setRenameError(null);
-    onStartEdit();
-  };
-
-  const handleCancelEdit = () => {
-    setRenameError(null);
-    onCancelEdit();
-  };
-
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const submitted = editName.trim();
-
-    if (submitted === horse.name) {
-      handleCancelEdit();
-      return;
-    }
-
-    // The same rule the server enforces, said here so she reads it beside the
-    // field instead of after a round trip. The server still decides.
-    const rejection = horseNameRejection(submitted);
-    if (rejection !== null) {
-      setRenameError(horseNameRejectionCopy(rejection, submitted));
-      return;
-    }
-
-    setRenameError(null);
-    renameHorseMutation.mutate(
-      { horseId: horse.id, name: submitted },
-      {
-        onSuccess: () => {
-          // Surface-owned feedback: the header re-renders carrying her name.
-          handleCancelEdit();
-          refetch();
-        },
-        onError: (err) => {
-          // A 400 here is the name rule (the only thing this endpoint validates),
-          // so say the rule; anything else goes through the shared taxonomy. A
-          // raw server string is never rendered.
-          setRenameError(
-            err?.statusCode === 400
-              ? `That name was not accepted. A horse name can be up to ${horseNameMaxLength} characters and cannot contain "<".`
-              : userMessageFor(err).message
-          );
-        },
-      }
-    );
-  };
 
   // Shared metadata block rendered inside the EntityHeader metadata slot.
   const identityMetadata = (
@@ -191,15 +126,12 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
      editing (Equoria-o5hub ratchet; previously the whole header was swapped
      out for the bare form). */
   const renameForm = (
-    <form onSubmit={handleEditSubmit} data-testid="horse-rename-form">
+    <form onSubmit={rename.submit} data-testid="horse-rename-form">
       <div className="flex items-center gap-2 flex-wrap">
         <input
           type="text"
           value={editName}
-          onChange={(e) => {
-            setRenameError(null);
-            onChangeEditName(e.target.value);
-          }}
+          onChange={(e) => rename.change(e.target.value)}
           autoFocus
           /* The real limit, so the field stops where the game stops
              (Equoria-zalyb: 40 characters). It used to stop at 50 while the
@@ -207,19 +139,19 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
           maxLength={horseNameMaxLength}
           aria-label="Horse name"
           aria-describedby="horse-rename-counter"
-          aria-invalid={renameError !== null}
+          aria-invalid={rename.error !== null}
           className="font-semibold text-2xl text-[var(--text-primary)] bg-[var(--glass-bg)] border border-[var(--alpha-gold-primary-40)] rounded-[var(--radius-md)] px-3 py-1 outline-none focus:border-[var(--alpha-gold-primary-70)] focus:shadow-[var(--glow-gold)]"
         />
-        <Button type="submit" size="sm" disabled={renameHorseMutation.isPending}>
-          {renameHorseMutation.isPending ? 'Saving...' : 'Save'}
+        <Button type="submit" size="sm" disabled={rename.isSaving}>
+          {rename.isSaving ? 'Saving...' : 'Save'}
         </Button>
-        <Button type="button" variant="secondary" size="sm" onClick={handleCancelEdit}>
+        <Button type="button" variant="secondary" size="sm" onClick={rename.cancel}>
           Cancel
         </Button>
         <IconButton
           type="button"
           aria-label="Cancel editing"
-          onClick={handleCancelEdit}
+          onClick={rename.cancel}
           icon={<X className="w-5 h-5 text-[var(--text-secondary)]" />}
         />
       </div>
@@ -230,9 +162,9 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
         className="mt-1 text-xs fantasy-body text-[var(--text-secondary)] tabular-nums"
         data-testid="horse-rename-counter"
       >
-        {nameCharactersLeft} of {horseNameMaxLength} characters left
+        {rename.charactersLeft} of {horseNameMaxLength} characters left
       </p>
-      {renameError && <InlineError message={renameError} className="mt-1" />}
+      {rename.error && <InlineError message={rename.error} className="mt-1" />}
     </form>
   );
 
@@ -289,13 +221,13 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
             actions={
               isEditing || visit ? undefined : (
                 <IconButton
-                  ref={pencilRef}
+                  ref={rename.pencilRef}
                   type="button"
                   /* No age gate: the owner ruled a horse may be renamed at will.
                  The label changes for a horse who has never been named, because
                  for her this is naming, not editing. */
                   aria-label={horseIsUnnamed ? 'Name this horse' : 'Edit horse name'}
-                  onClick={handleStartEdit}
+                  onClick={rename.start}
                   icon={<Edit className="w-5 h-5 text-[var(--text-secondary)]" />}
                 />
               )

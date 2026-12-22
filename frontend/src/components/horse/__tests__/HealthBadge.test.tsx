@@ -8,26 +8,32 @@
  * horse must be Fair or better to breed, train or enter a show. Old contract:
  * six lowercase bands (excellent / good / fair / poor / critical / retired)
  * and a warning only for 'critical'.
+ *
+ * Owner ruling UI-OVERHAUL-2026-12-04 (no Tailwind; Equoria-mz0at.12): each
+ * health word has its own class from horsePage.css. Old contract: Tailwind color
+ * classes on the badge.
  */
 
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { HealthBadge } from '../HealthBadge';
+import { BadHealthWarning, HealthBadge } from '../HealthBadge';
 
 describe('HealthBadge — the five health words', () => {
   const BANDS: Array<{ band: string; word: string; expectedClass: string }> = [
-    { band: 'Excellent', word: 'Excellent', expectedClass: 'bg-emerald-500/20' },
-    { band: 'Very Good', word: 'Very Good', expectedClass: 'bg-green-500/20' },
-    { band: 'Good', word: 'Good', expectedClass: 'bg-green-500/20' },
-    { band: 'Fair', word: 'Fair', expectedClass: 'bg-yellow-500/20' },
-    { band: 'Bad', word: 'Bad', expectedClass: 'bg-red-500/20' },
+    { band: 'Excellent', word: 'Excellent', expectedClass: 'horse-page-tag--excellent' },
+    { band: 'Very Good', word: 'Very Good', expectedClass: 'horse-page-tag--very-good' },
+    { band: 'Good', word: 'Good', expectedClass: 'horse-page-tag--good' },
+    { band: 'Fair', word: 'Fair', expectedClass: 'horse-page-tag--fair' },
+    { band: 'Bad', word: 'Bad', expectedClass: 'horse-page-tag--bad' },
   ];
 
   it.each(BANDS)('$band shows "$word" with $expectedClass', ({ band, word, expectedClass }) => {
     render(<HealthBadge band={band} />);
     const badge = screen.getByTestId('health-badge');
     expect(badge).toHaveTextContent(word);
-    expect(badge.className).toContain(expectedClass);
+    expect([...badge.classList].filter((name) => name.startsWith('horse-page-tag--'))).toEqual([
+      expectedClass,
+    ]);
   });
 
   it.each(['poor', 'critical', 'Critical', 'Poor'])('a stored "%s" shows as Bad', (band) => {
@@ -39,7 +45,7 @@ describe('HealthBadge — the five health words', () => {
     render(<HealthBadge band="retired" />);
     const badge = screen.getByTestId('health-badge');
     expect(badge).toHaveTextContent('Retired');
-    expect(badge.className).toContain('bg-purple-500/20');
+    expect(badge.className).toContain('horse-page-tag--retired');
   });
 
   it('uses the label prop when provided', () => {
@@ -63,6 +69,15 @@ describe('HealthBadge — Bad health warning', () => {
 
   it('does NOT show the warning when it is not asked for', () => {
     render(<HealthBadge band="Bad" />);
+    expect(screen.queryByTestId('bad-health-warning')).not.toBeInTheDocument();
+  });
+
+  it('stands on its own, apart from the badge, and only for Bad', () => {
+    const { rerender } = render(<BadHealthWarning band="critical" />);
+    expect(screen.getByTestId('bad-health-warning')).toHaveTextContent(
+      'Cannot breed, train or show'
+    );
+    rerender(<BadHealthWarning band="Fair" />);
     expect(screen.queryByTestId('bad-health-warning')).not.toBeInTheDocument();
   });
 

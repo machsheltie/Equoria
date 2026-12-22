@@ -1,0 +1,636 @@
+/**
+ * The stall at the top of the horse page (Equoria-mz0at.12; horsepage.jpg).
+ * Places, colors and the drawn room are the HORSE STALL block in tokens.css.
+ *
+ *   horse-stall        __room > __back, __scene, __door, __actions
+ *     __scene          __painting, __horse (--young) > __layer, stall-rosettes
+ *   stall-door         the plate, __owner, __tags
+ *   stall-nameplate    __heading, __name, __pencil, __facts; --editing > __form
+ *   stall-rosettes     __peg (--large) > stall-rosette (--gold, --blue, --red, --yellow)
+ *
+ * What keeps the horse uncovered: up to 1023 px the plate, tags and buttons are
+ * under the painting. From 1024 px the plate, the horse and the rosettes each
+ * have their own part of the width, so a plate that grows only moves up its own.
+ */
+
+/* ── The room ──────────────────────────────────────────────────────── */
+
+.horse-stall {
+  container-type: inline-size;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.horse-stall__room {
+  position: relative;
+}
+
+/* Its own stacking order, so nothing in the painting can cover the back link,
+   the plate or the buttons. */
+.horse-stall__scene {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: var(--horse-stall-shape);
+  overflow: hidden;
+}
+
+.horse-stall a.horse-stall__back {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding-inline: var(--space-4);
+}
+
+/*
+ * The painting is one layer behind everything. Its parts below stand in for the
+ * painted stall and are drawn by eye, not measured.
+ */
+.horse-stall__painting {
+  position: absolute;
+  inset: 0;
+  background: var(--horse-stall-wall);
+}
+
+/* The beam across the top and a post at each side. */
+.horse-stall__painting::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background:
+    var(--horse-stall-timber) top / 100% 5% no-repeat,
+    var(--horse-stall-post) left / 2.4% 100% no-repeat,
+    var(--horse-stall-post) right / 2.4% 100% no-repeat;
+  content: '';
+}
+
+/* Stone flags. */
+.horse-stall__painting::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 27%;
+  background: var(--horse-stall-floor);
+  box-shadow: 0 -10px 24px rgba(3, 6, 14, 0.6);
+  content: '';
+}
+
+.horse-stall__window {
+  position: absolute;
+  top: 22%;
+  left: 12%;
+  width: 30%;
+  aspect-ratio: 4 / 5;
+  border: 5px solid #2b1a0f;
+  border-radius: 50% 50% 0 0 / 38% 38% 0 0;
+  background:
+    linear-gradient(#2b1a0f, #2b1a0f) 50% / 4px 100% no-repeat,
+    linear-gradient(#2b1a0f, #2b1a0f) 0 52% / 100% 4px no-repeat,
+    var(--horse-stall-night);
+  box-shadow:
+    0 0 0 2px #5a3d26,
+    0 0 40px rgba(96, 145, 230, 0.35);
+}
+
+.horse-stall__gate {
+  display: none;
+}
+
+.horse-stall__lantern {
+  position: absolute;
+  z-index: 1;
+  top: 17%;
+  left: 3.5%;
+  width: 8%;
+  aspect-ratio: 40 / 56;
+  background: var(--horse-stall-lantern) center / contain no-repeat;
+  filter: drop-shadow(0 0 14px rgba(255, 170, 72, 0.75));
+}
+
+.horse-stall__straw {
+  position: absolute;
+  z-index: 1;
+  right: -4%;
+  bottom: 5%;
+  left: -4%;
+  height: 21%;
+  background: var(--horse-stall-straw);
+  mask:
+    radial-gradient(ellipse 34% 46% at 50% 48%, #000 55%, transparent),
+    radial-gradient(ellipse 26% 30% at 24% 58%, #000 30%, transparent),
+    radial-gradient(ellipse 28% 34% at 78% 54%, #000 30%, transparent),
+    radial-gradient(ellipse 16% 20% at 62% 82%, #000 20%, transparent),
+    radial-gradient(ellipse 14% 18% at 36% 84%, #000 20%, transparent);
+}
+
+/* ── The horse ─────────────────────────────────────────────────────── */
+
+/* One box, one cell: every layer fills it and is fitted the same way, so a
+   layer saved at the horse picture's own size lies exactly over the horse. */
+.horse-stall__horse {
+  position: absolute;
+  right: var(--horse-stall-horse-side-right);
+  bottom: var(--horse-stall-horse-ground);
+  left: var(--horse-stall-horse-side-left);
+  display: grid;
+  height: var(--horse-stall-horse-height);
+}
+
+.horse-stall__horse--young {
+  height: calc(var(--horse-stall-horse-height) * var(--horse-stall-foal-size));
+}
+
+.horse-stall__horse::before {
+  position: absolute;
+  inset: -8%;
+  background: var(--horse-stall-glow);
+  content: '';
+}
+
+.horse-stall__horse::after {
+  position: absolute;
+  right: 0;
+  bottom: -4%;
+  left: 0;
+  height: 10%;
+  background: var(--horse-stall-shadow);
+  content: '';
+}
+
+.horse-stall__layer {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+/* ── Rosettes ──────────────────────────────────────────────────────── */
+
+.stall-rosettes {
+  position: absolute;
+  top: var(--horse-stall-rosettes-top);
+  right: var(--horse-stall-rosettes-right);
+  left: var(--horse-stall-rosettes-left);
+  display: grid;
+  grid-template-columns: 1.25fr repeat(3, 1fr);
+  height: var(--horse-stall-rosettes-height);
+  pointer-events: none;
+}
+
+/* The board the pegs are set in. */
+.stall-rosettes::before {
+  position: absolute;
+  top: 6%;
+  right: -3%;
+  left: -3%;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--horse-stall-timber);
+  box-shadow: 0 2px 5px var(--horse-page-groove);
+  content: '';
+}
+
+.stall-rosettes__peg {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stall-rosettes__peg::before {
+  position: absolute;
+  top: calc(6% + 1px);
+  left: calc(50% - 3.5px);
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-circle);
+  background: var(--shell-rivet-bg);
+  box-shadow: 0 1px 2px var(--horse-page-groove);
+  content: '';
+}
+
+.stall-rosette {
+  position: relative;
+  width: 100%;
+  height: 86%;
+  min-height: 0;
+  overflow: visible;
+  filter: drop-shadow(0 3px 3px rgba(3, 6, 14, 0.6));
+}
+
+.stall-rosettes__peg--large .stall-rosette {
+  height: 100%;
+}
+
+.stall-rosette--gold {
+  --ribbon: var(--horse-stall-gold);
+  --ribbon-shade: var(--horse-stall-gold-shade);
+  --ribbon-light: var(--horse-stall-gold-light);
+}
+
+.stall-rosette--blue {
+  --ribbon: var(--horse-stall-blue);
+  --ribbon-shade: var(--horse-stall-blue-shade);
+  --ribbon-light: var(--horse-stall-blue-light);
+}
+
+.stall-rosette--red {
+  --ribbon: var(--horse-stall-red);
+  --ribbon-shade: var(--horse-stall-red-shade);
+  --ribbon-light: var(--horse-stall-red-light);
+}
+
+.stall-rosette--yellow {
+  --ribbon: var(--horse-stall-yellow);
+  --ribbon-shade: var(--horse-stall-yellow-shade);
+  --ribbon-light: var(--horse-stall-yellow-light);
+}
+
+.stall-rosette__tail {
+  fill: var(--ribbon);
+  stroke: var(--ribbon-shade);
+}
+
+.stall-rosette__tail-edge {
+  fill: none;
+  stroke: var(--ribbon-light);
+  stroke-width: 1.2;
+  opacity: 0.7;
+}
+
+.stall-rosette__pleats {
+  fill: var(--ribbon);
+  stroke: var(--ribbon-shade);
+  stroke-linejoin: round;
+}
+
+.stall-rosette__folds {
+  stroke: var(--ribbon-shade);
+  stroke-width: 1.4;
+}
+
+.stall-rosette__rim {
+  fill: var(--horse-stall-gold);
+  stroke: var(--horse-stall-gold-shade);
+}
+
+.stall-rosette__middle {
+  fill: var(--horse-stall-rosette-middle);
+}
+
+.stall-rosette__star {
+  fill: var(--horse-stall-gold-shade);
+}
+
+.stall-rosette__count {
+  fill: var(--horse-page-brass-ink);
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+}
+
+.stall-rosette__count--wide {
+  font-size: 13px;
+}
+
+/* ── The door: nameplate, owner, tags ──────────────────────────────── */
+
+/* Under the painting it is a timber rail. */
+.horse-stall__door {
+  padding: var(--space-4);
+  border-top: 2px solid var(--horse-page-groove);
+  background: var(--horse-stall-timber);
+}
+
+.stall-door {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.stall-door__owner {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--horse-page-focus-radius);
+  background: var(--horse-page-ground);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.stall-door__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+/* Brass, screwed to the wood at each end. */
+.stall-nameplate {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3) var(--space-6);
+  border: 2px solid var(--horse-page-brass-edge);
+  border-radius: var(--horse-page-focus-radius);
+  background: var(--horse-page-brass);
+  box-shadow:
+    inset 0 0 0 2px var(--gold-bright),
+    inset 0 0 0 3px var(--horse-page-brass-edge),
+    0 4px 10px rgba(3, 6, 14, 0.6);
+  color: var(--horse-page-brass-ink);
+  text-align: center;
+}
+
+.stall-nameplate::before,
+.stall-nameplate::after {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-circle);
+  background: linear-gradient(135deg, transparent 43%, #2c220a 43% 57%, transparent 57%), #8f7530;
+  box-shadow: 0 0 0 1px var(--horse-page-brass-edge);
+  content: '';
+}
+
+.stall-nameplate::after {
+  right: 9px;
+  left: auto;
+}
+
+.stall-nameplate__heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+/* The name stays in the middle of the plate; the pencil sits at its end. */
+.stall-nameplate__name {
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-entity);
+  font-size: var(--text-3xl);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 0 rgba(255, 250, 225, 0.6);
+  text-wrap: balance;
+}
+
+.stall-nameplate__name--long {
+  font-size: var(--text-xl);
+}
+
+.stall-nameplate__name--unnamed {
+  font-style: italic;
+}
+
+.stall-nameplate .stall-nameplate__pencil.horse-page-button {
+  flex: none;
+  margin: -6px -14px -6px 0;
+  padding: 0;
+  border-color: transparent;
+  color: var(--horse-page-brass-ink);
+}
+
+.stall-nameplate .stall-nameplate__pencil.horse-page-button:hover {
+  border-color: var(--horse-page-brass-edge);
+  background: rgba(255, 250, 225, 0.35);
+}
+
+/* Gold disappears on brass, so the ring here is ink. The shared reduced-motion
+   rules force a gold one; !important keeps this. */
+.stall-nameplate .stall-nameplate__pencil.horse-page-button:focus-visible {
+  outline: 2px solid var(--horse-page-brass-ink) !important;
+  outline-offset: -3px !important;
+}
+
+.stall-nameplate__facts,
+.stall-nameplate__invitation {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.stall-nameplate__invitation {
+  font-weight: 500;
+}
+
+/* Writing on it: the plate turns to slate, so the page's own field, words and
+   buttons read as they do everywhere else. */
+.stall-nameplate--editing {
+  padding: var(--space-4);
+  border-color: var(--gold-primary);
+  background: var(--horse-page-ground);
+  box-shadow: 0 4px 10px rgba(3, 6, 14, 0.6);
+  color: var(--text-secondary);
+}
+
+.stall-nameplate--editing::before,
+.stall-nameplate--editing::after {
+  content: none;
+}
+
+.stall-nameplate--editing .stall-nameplate__facts {
+  margin-top: var(--space-3);
+}
+
+.stall-nameplate__form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.stall-nameplate__form .horse-page-field {
+  max-width: none;
+  font-size: var(--text-lg);
+}
+
+.stall-nameplate__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* ── The five buttons' place ───────────────────────────────────────── */
+
+.horse-stall__actions {
+  padding: var(--space-3) var(--space-4);
+  background: var(--horse-page-slate);
+}
+
+/* ── Wider screens ─────────────────────────────────────────────────── */
+
+@media (min-width: 640px) {
+  .horse-stall__window {
+    top: 20%;
+    left: 4.5%;
+    width: 16%;
+  }
+
+  .horse-stall__lantern {
+    top: 11%;
+    left: 23%;
+    width: 5%;
+  }
+
+  .stall-rosettes {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 6% 0;
+  }
+
+  .stall-rosettes::before {
+    top: 2%;
+  }
+
+  .stall-rosettes__peg::before {
+    top: calc(4% + 1px);
+  }
+}
+
+@media (min-width: 1024px) {
+  /*
+   * On a short laptop screen the room is a little lower than the painting, and
+   * the painting keeps its bottom edge: at most 12% of the rafters is cut off,
+   * and the horse's ears start at 18%.
+   */
+  .horse-stall__room {
+    height: clamp(49.5cqw, 100svh - var(--horse-stall-bars), 56.25cqw);
+    overflow: hidden;
+  }
+
+  .horse-stall__scene {
+    position: absolute;
+    inset: auto 0 0;
+  }
+
+  .horse-stall__gate {
+    position: absolute;
+    z-index: 1;
+    bottom: 13%;
+    left: 2.4%;
+    display: block;
+    width: 32%;
+    height: 41%;
+    border: solid #2b1a0f;
+    border-width: 6px 8px;
+    border-radius: 4px;
+    background: var(--horse-stall-gate);
+    box-shadow: 0 10px 22px rgba(3, 6, 14, 0.6);
+  }
+
+  .horse-stall__window {
+    top: 17%;
+    left: 9%;
+    width: 12%;
+  }
+
+  .horse-stall__lantern {
+    top: 19%;
+    left: 27%;
+    width: 4%;
+  }
+
+  .stall-rosettes {
+    grid-template-columns: 1.25fr repeat(3, 1fr);
+    grid-template-rows: 1fr;
+    gap: 0;
+  }
+
+  .stall-rosettes::before {
+    top: 6%;
+  }
+
+  .stall-rosettes__peg::before {
+    top: calc(6% + 1px);
+  }
+
+  /* Hung on the painted door; it grows upward, never sideways. */
+  .horse-stall__door {
+    position: absolute;
+    bottom: 10.7cqw;
+    left: 4cqw;
+    width: 29cqw;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .stall-nameplate__name {
+    font-size: var(--text-2xl);
+  }
+
+  .stall-nameplate__name--long {
+    font-size: var(--text-lg);
+  }
+
+  .horse-stall__actions {
+    position: absolute;
+    right: 25cqw;
+    bottom: 0;
+    left: 25cqw;
+    max-height: 10.1cqw;
+    padding: 0;
+    background: none;
+  }
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+/* The drawn room loses its colors here, so it gives way to a plain ground. */
+@media (forced-colors: active) {
+  .horse-stall__painting,
+  .horse-stall__door {
+    background: Canvas;
+  }
+
+  .horse-stall__painting > * {
+    display: none;
+  }
+
+  .stall-nameplate {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .stall-nameplate::before,
+  .stall-nameplate::after {
+    content: none;
+  }
+
+  .stall-nameplate .stall-nameplate__pencil.horse-page-button {
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+
+  .stall-nameplate .stall-nameplate__pencil.horse-page-button:focus-visible {
+    outline-color: Highlight !important;
+  }
+
+  .stall-door__owner {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
+
+  /* A picture of a ribbon keeps its colors. */
+  .stall-rosette {
+    forced-color-adjust: none;
+  }
+}

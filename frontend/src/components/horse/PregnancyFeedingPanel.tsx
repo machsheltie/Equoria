@@ -23,6 +23,8 @@
 
 import React from 'react';
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
+import '@/styles/horsePage.css';
+import '@/styles/horseCare.css';
 
 const tierLabels: Record<string, string> = {
   basic: 'Basic',
@@ -68,18 +70,13 @@ export const PregnancyFeedingPanel: React.FC<PregnancyFeedingPanelProps> = ({
     sireName ?? (pregnancySireId != null ? `Unknown sire (#${pregnancySireId})` : '');
 
   return (
-    <div
-      className="bg-purple-500/5 border border-purple-500/20 rounded-xl p-5 space-y-3"
-      data-testid="pregnancy-feeding-panel"
-    >
-      <div className="flex items-baseline justify-between flex-wrap gap-2">
-        <h3 className="font-bold text-[rgb(220,235,255)]">
+    <div className="horse-in-foal" data-testid="pregnancy-feeding-panel">
+      <div className="horse-in-foal__heading">
+        <h3 className="horse-page-subtitle">
           In foal — Day {gestationDay} of {gestationDays}
         </h3>
         <span
-          className={`text-xs ${
-            isOverdue ? 'text-amber-300 font-semibold' : 'text-[rgb(160,175,200)]'
-          }`}
+          className={isOverdue ? 'horse-page-quiet horse-page-tone--warning' : 'horse-page-quiet'}
           data-testid="pregnancy-days-remaining"
         >
           {isOverdue
@@ -89,26 +86,30 @@ export const PregnancyFeedingPanel: React.FC<PregnancyFeedingPanelProps> = ({
       </div>
 
       {hasSireInfo && (
-        <div className="text-sm text-[rgb(180,195,215)]">
+        <p className="horse-page-quiet">
           Sire:{' '}
-          <span className="font-semibold text-[rgb(220,235,255)]" data-testid="pregnancy-sire-name">
+          <span className="horse-in-foal__sire" data-testid="pregnancy-sire-name">
             {sireDisplay}
           </span>
-        </div>
+        </p>
       )}
 
       <div>
-        <p className="text-xs text-[rgb(160,175,200)] mb-1">Feedings so far:</p>
-        <ul className="space-y-1 text-sm text-[rgb(220,235,255)]">
+        <p className="horse-page-label">Feedings so far:</p>
+        <ul className="horse-page-ledger horse-page-ledger--paired">
           {tierOrder
             .filter((tier) => (feedings?.[tier] ?? 0) > 0)
             .map((tier) => (
-              <li key={tier} data-testid={`pregnancy-counter-${tier}`}>
+              <li
+                key={tier}
+                className="horse-page-ledger__row"
+                data-testid={`pregnancy-counter-${tier}`}
+              >
                 {feedings[tier]}× {tierLabels[tier]}
               </li>
             ))}
           {Object.values(feedings ?? {}).every((n) => !n) && (
-            <li className="text-[rgb(160,175,200)] italic">No feedings recorded yet.</li>
+            <li className="horse-page-quiet">No feedings recorded yet.</li>
           )}
         </ul>
       </div>

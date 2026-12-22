@@ -12,7 +12,12 @@
  *
  * Roster cards and shops keep using getHorseImage.
  */
-import { getHorseImage, resolveBreedCategory, type BreedCategory } from './breed-images';
+import {
+  getBreedPainting,
+  getHorseImage,
+  resolveBreedCategory,
+  type BreedCategory,
+} from './breed-images';
 
 type HorseBreed = string | { id?: number; name?: string; description?: string } | null | undefined;
 
@@ -22,10 +27,9 @@ export type HorseStallImage =
   | { kind: 'standIn'; src: string | null };
 
 /**
- * THE ONE VALUE TO CHANGE when Stacey answers Q-DESK-984: what stands in the
- * stall for a horse that has no cut-out. `null` leaves the stall empty; a
- * picture path per body shape puts that shape there. (The category-*.svg files
- * are not usable here: they have a solid background and words baked in.)
+ * What stands in the stall for a horse that has no cut-out. Stacey chose an
+ * empty stall (Q-DESK-984 C), so every body shape is `null`. (The category-*.svg
+ * files are not usable here: they have a solid background and words baked in.)
  */
 export const stallStandIns: Record<BreedCategory, string | null> = {
   draft: null,
@@ -244,4 +248,19 @@ export function getHorseStallImage(
   // Without a breed name getHorseImage would answer with some other breed's picture.
   const cutOut = breedName ? findCutOut(getHorseImage(storedUrl, breedName)) : null;
   return cutOut ? { kind: 'cutOut', src: cutOut } : getStallStandIn(breedName);
+}
+
+/** True when the picture is this horse's own coat, not a picture of its breed. */
+export function isOwnPortrait(image: HorseStallImage): boolean {
+  return image.kind === 'cutOut' && image.src.startsWith(`${breedFolder}coatCutOuts/`);
+}
+
+/**
+ * The cut-out of the painting of exactly this breed, or null when the breed has
+ * not been painted: the stall then stays empty (Q-DESK-984 C) instead of showing
+ * a horse of another breed.
+ */
+export function getBreedCutOut(breedName: string | null | undefined): string | null {
+  const painting = getBreedPainting(breedName);
+  return painting ? findCutOut(painting) : null;
 }

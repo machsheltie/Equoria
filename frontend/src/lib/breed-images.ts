@@ -39,6 +39,16 @@ const breedPlaceholders: Record<string, string> = {
   // shire: '/images/breeds/shire.png',
 };
 
+/**
+ * The painting of exactly this breed, or null when it has none. Unlike
+ * getHorseImage it never borrows from a breed whose name is alike: an
+ * Anglo-Arabian is not an Arabian.
+ */
+export function getBreedPainting(breedName: string | null | undefined): string | null {
+  const key = (breedName ?? '').toLowerCase().trim();
+  return breedPlaceholders[key] ?? null;
+}
+
 const genericPlaceholder = '/placeholder.svg';
 
 /**

@@ -10,6 +10,7 @@
 
 import React from 'react';
 import { useActiveDisciplineTypes } from '@/hooks/api/useActiveDisciplineTypes';
+import '@/styles/horsePage.css';
 
 /** "Dressage", "Dressage and Racing", "Dressage, Racing and Show Jumping". */
 export function listTypes(types: readonly string[]): string {
@@ -19,7 +20,7 @@ export function listTypes(types: readonly string[]): string {
 
 export const ActiveDisciplineTypes: React.FC<{ horseId: number; className?: string }> = ({
   horseId,
-  className = 'fantasy-caption text-[var(--text-secondary)]',
+  className = 'horse-page-quiet',
 }) => {
   const { data } = useActiveDisciplineTypes(horseId);
   if (!data) return null;
