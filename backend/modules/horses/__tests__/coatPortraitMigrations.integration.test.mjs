@@ -127,21 +127,25 @@ describe('portrait migrations', () => {
 
   /** Breeds that had no coat pictures before. */
   it.each([
-    ['Abaga', '20261222830000_abaga_portraits', 'Fading Black', 'Nonfading Black'],
-    ['Abaco Barb', '20261222820000_abaco_barb_portraits', 'Blood Bay', 'Copper Bay'],
-    ['Abyssinian', '20261222810000_abyssinian_portraits', 'Blood Bay', 'Copper Bay'],
-    ['Adaev', '20261222800000_adaev_portraits', 'Blood Bay', 'Copper Bay'],
-    ['Morgan', '20261222790000_morgan_portraits', 'Blood Bay', 'Dapple Grey'],
+    ['Abaga', 'Fading Black', 'Nonfading Black'],
+    ['Abaco Barb', 'Blood Bay', 'Copper Bay'],
+    ['Abyssinian', 'Blood Bay', 'Copper Bay'],
+    ['Adaev', 'Blood Bay', 'Copper Bay'],
+    ['Morgan', 'Blood Bay', 'Dapple Grey'],
   ])(
     '%s horses with no picture get a painting of their color',
-    async (breedName, migration, oneColor, otherColor) => {
+    async (breedName, oneColor, otherColor) => {
       const chosen = '/images/breeds/arabian.png';
-      const [none, byDefault, elsewhere, unpainted] = await migrate(migration, breedName, [
-        [oneColor, null],
-        [otherColor, defaultHorseImageUrl],
-        [oneColor, chosen],
-        ['Compound Dominant White', defaultHorseImageUrl],
-      ]);
+      const [none, byDefault, elsewhere, unpainted] = await migrate(
+        '20261222790000_finished_breed_portraits',
+        breedName,
+        [
+          [oneColor, null],
+          [otherColor, defaultHorseImageUrl],
+          [oneColor, chosen],
+          ['Compound Dominant White', defaultHorseImageUrl],
+        ],
+      );
       expect(coatImageVariants(breedName, { colorName: oneColor })).toContain(none);
       expect(coatImageVariants(breedName, { colorName: otherColor })).toContain(byDefault);
       expect(elsewhere).toBe(chosen);
