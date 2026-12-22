@@ -157,7 +157,9 @@ export async function buildRegularShow(entrantCount = 3, givenEntrants = null) {
   await createShow(
     {
       user: { id: host.id },
-      body: { name: `${prefix}-reg-${uid()}`, discipline: 'Dressage', level: 1, entryFee },
+      // No level (Equoria-eb13w: a level is now checked at entry, and these
+      // suites enter horses of any score).
+      body: { name: `${prefix}-reg-${uid()}`, discipline: 'Dressage', entryFee },
     },
     res,
   );
@@ -195,7 +197,6 @@ async function buildClubShow(entrantCount = 3) {
     userId: president.id,
     name: `${prefix}-club-${uid()}`,
     discipline: 'Dressage',
-    level: 1,
     entryFee,
   });
   showIds.push(show.id);

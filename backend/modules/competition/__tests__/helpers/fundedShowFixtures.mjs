@@ -121,7 +121,8 @@ export function createFundedShowFixtures(prefix) {
           discipline: 'Dressage',
           entryFee,
           prize,
-          level: 1,
+          // No level, so open to every level (Equoria-eb13w: a level is now
+          // checked at entry; these suites score horses above Level 1).
         },
       },
       res,
