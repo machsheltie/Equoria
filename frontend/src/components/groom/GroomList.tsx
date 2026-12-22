@@ -19,7 +19,7 @@
  * SectionLoading / ErrorState, semantic role tokens.
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { formatTime } from '@/lib/formatDate';
 import { Users, Star, RefreshCw, Clock, AlertCircle, Wallet } from 'lucide-react';
 import {
@@ -41,6 +41,7 @@ import {
   hireRefused,
   refreshRefused,
 } from '@/lib/http/actionMessage';
+import { focusInView } from '@/lib/focusInView';
 import { userMessageFor } from '@/lib/http/userMessage';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
@@ -120,6 +121,34 @@ const GroomList: React.FC<GroomListProps> = ({
   // The returning groom the last Hire click was for: its card shows "Hiring..." and any refusal.
   const [poolAttempt, setPoolAttempt] = useState<PoolGroom | null>(null);
   const [joined, setJoined] = useState<string | null>(null);
+
+  // One message for whichever list failed to load. It never says that grooms are missing
+  // while they are on screen (Equoria-srgmd).
+  let loadProblem: string | null = null;
+  if (marketplaceError) loadProblem = "The newest list of grooms didn't load.";
+  else if (pool.isError) {
+    loadProblem = pool.data
+      ? "The newest grooms back for hire didn't load."
+      : "The grooms back for hire didn't load.";
+  }
+  // The message Try Again was pressed under: it stays, button and all, until the answer.
+  const [retrying, setRetrying] = useState<string | null>(null);
+  const loadMessage = retrying ?? loadProblem;
+  const tryAgainRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const handleTryAgain = async () => {
+    if (retrying) return;
+    setRetrying(loadProblem);
+    const answers = await Promise.all([
+      marketplaceError ? marketplaceQuery.refetch() : null,
+      pool.isError ? pool.refetch() : null,
+    ]);
+    // The button is about to go: its place goes to the heading beside it, never to
+    // Refresh, where a second Enter could pay.
+    const loaded = !answers.some((answer) => answer?.isError);
+    if (loaded && document.activeElement === tryAgainRef.current) focusInView(headingRef.current);
+    setRetrying(null);
+  };
 
   // Another stable got there first: the card stays, with the refusal in the Hire button's
   // place, until the player's next choice, whatever the reloaded list says (Equoria-00yz6).
@@ -206,6 +235,7 @@ const GroomList: React.FC<GroomListProps> = ({
       hireMutation.mutate(groom.marketplaceId, {
         onSuccess: (data) => {
           setSelectedGroom(null);
+          setJoined(`${groom.firstName} ${groom.lastName}`);
           // Callback if provided
           if (onGroomHired && data) {
             // onGroomHired expects a groom object, but mutation might return success only.
@@ -266,7 +296,13 @@ const GroomList: React.FC<GroomListProps> = ({
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className="type-section-heading mb-2">Groom Marketplace</h2>
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="type-section-heading returning-staff__heading mb-2"
+          >
+            Groom Marketplace
+          </h2>
           <p className="text-[var(--text-secondary)]">
             Hire professional grooms to care for your horses
           </p>
@@ -292,6 +328,30 @@ const GroomList: React.FC<GroomListProps> = ({
       {refreshMutation.isError && (
         <div data-testid="refresh-error" className="-mt-3 lg:text-right">
           <InlineError message={actionMessageFor(refreshMutation.error, refreshRefused)} />
+        </div>
+      )}
+
+      {/* So does a list that failed to load, where Refresh was pressed (Equoria-srgmd). */}
+      {loadMessage && (
+        <div data-testid="groom-load-error" className="returning-staff__reload">
+          {/* A new failure is a new alert, so a screen reader hears it again. */}
+          <InlineError
+            key={marketplaceQuery.errorUpdatedAt + pool.errorUpdatedAt}
+            message={loadMessage}
+          />
+          <Button
+            ref={tryAgainRef}
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleTryAgain()}
+            // Not `disabled`: that would drop the keyboard's place while the lists load.
+            aria-disabled={retrying ? true : undefined}
+            aria-busy={retrying ? true : undefined}
+            className="returning-staff__try-again"
+          >
+            {retrying ? 'Trying Again...' : 'Try Again'}
+          </Button>
         </div>
       )}
 
@@ -510,27 +570,6 @@ const GroomList: React.FC<GroomListProps> = ({
       <p role="status" className="returning-staff__more">
         {joined ? `${joined} has joined your grooms.` : ''}
       </p>
-      {marketplaceError && (
-        <div data-testid="groom-marketplace-error" className="space-y-2">
-          <InlineError message={"The newest list of grooms didn't load."} />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void marketplaceQuery.refetch()}
-          >
-            Try Again
-          </Button>
-        </div>
-      )}
-      {pool.isError && (
-        <div data-testid="groom-pool-error" className="space-y-2">
-          <InlineError message={"The grooms back for hire didn't load."} />
-          <Button type="button" variant="secondary" size="sm" onClick={() => void pool.refetch()}>
-            Try Again
-          </Button>
-        </div>
-      )}
       {pool.data && pool.data.total > pool.data.grooms.length && (
         <p className="returning-staff__more">
           Showing {pool.data.grooms.length} of the {pool.data.total} grooms back for hire.

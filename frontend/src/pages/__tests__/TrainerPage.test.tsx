@@ -133,6 +133,33 @@ describe('TrainerPage — a trainer on offer (Equoria-r8a6h q82)', () => {
     expect(await screen.findByTestId('trainer-assigned')).toHaveTextContent(/Ada Vane now trains/);
   });
 
+  // Equoria-pmaaa: a hired offer leaves the cached list at once; the page still knows them.
+  it('keeps the name of the trainer just hired, though the offer has left the list', async () => {
+    stubReads();
+    let hired = false;
+    server.use(
+      http.get(MARKETPLACE, () =>
+        HttpResponse.json({
+          success: true,
+          data: { trainers: hired ? [] : [offer], refreshCost: 50, canRefreshFree: false },
+        })
+      ),
+      http.post(HIRE, () => {
+        hired = true;
+        return HttpResponse.json({ success: true, data: { trainer: { id: 1 } } }, { status: 201 });
+      })
+    );
+    const user = userEvent.setup();
+    renderAt('/trainers/offers/mk-1?horseId=7');
+    await user.click(await screen.findByTestId('assign-trainer-button'));
+    await user.click(await screen.findByTestId('confirm-assign-button'));
+
+    const news = await screen.findByTestId('trainer-assigned');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(news).toHaveTextContent('Ada Vane now trains Thunder.');
+    expect(screen.getByRole('heading', { level: 1, name: 'Ada Vane' })).toBeInTheDocument();
+  });
+
   it('with no horse in view it asks which horse before it will assign', async () => {
     stubReads();
     const user = userEvent.setup();

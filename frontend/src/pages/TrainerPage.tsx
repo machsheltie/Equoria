@@ -20,6 +20,7 @@ import {
   useHireTrainer,
   useTrainerMarketplace,
   useUserTrainers,
+  type MarketplaceTrainer,
 } from '@/hooks/api/useTrainers';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -82,13 +83,16 @@ const TrainerPage: React.FC = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pickedHorseId, setPickedHorseId] = useState('');
   const [assignedHorseId, setAssignedHorseId] = useState<number | null>(null);
+  // The offer being hired: it leaves the list at once, and the page still names them.
+  const [hiredOffer, setHiredOffer] = useState<MarketplaceTrainer | null>(null);
 
   const query = marketplaceId ? offers : hired;
   const hiredTrainer = trainerId
     ? (hired.data ?? []).find((t) => String(t.id) === trainerId)
     : undefined;
   const offer = marketplaceId
-    ? (offers.data?.trainers ?? []).find((t) => t.marketplaceId === marketplaceId)
+    ? ((offers.data?.trainers ?? []).find((t) => t.marketplaceId === marketplaceId) ??
+      (hireMutation.isPending || assignedHorseId !== null ? hiredOffer : undefined))
     : undefined;
 
   const trainer: TrainerView | null = hiredTrainer
@@ -139,6 +143,7 @@ const TrainerPage: React.FC = () => {
       setAssignedHorseId(horseToAssign);
     };
     if (marketplaceId) {
+      setHiredOffer(offer ?? null);
       hireMutation.mutate({ marketplaceId, horseId: horseToAssign }, { onSuccess: done });
     } else if (hiredTrainer) {
       assignMutation.mutate(

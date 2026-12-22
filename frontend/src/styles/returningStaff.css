@@ -123,7 +123,27 @@
   min-height: 44px;
 }
 
+/* A list that failed to load: the message, and Try Again beside it or under it. */
+.returning-staff__reload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media (min-width: 1024px) {
+  .returning-staff__reload {
+    justify-content: flex-end;
+  }
+}
+
+.returning-staff__try-again[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
 /* What the keyboard is moved to is never under the top bar or the travel ribbon. */
+.returning-staff__heading,
 .returning-staff__name,
 .returning-staff__error,
 .returning-staff__taken {

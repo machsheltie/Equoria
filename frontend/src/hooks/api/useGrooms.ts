@@ -20,6 +20,7 @@ import {
   MarketplaceData,
   SalarySummary,
 } from '@/lib/api-client';
+import { takeFromList } from './takeFromList';
 
 // Query Keys
 export const groomKeys = {
@@ -87,7 +88,11 @@ export function useHireGroom() {
 
   return useMutation<{ groom: Groom; cost: number; remainingMoney: number }, ApiError, string>({
     mutationFn: (marketplaceId) => groomsApi.hireGroom(marketplaceId),
-    onSuccess: () => {
+    onSuccess: async (_result, marketplaceId) => {
+      await takeFromList<MarketplaceData>(queryClient, groomKeys.marketplace(), (old) => ({
+        ...old,
+        grooms: old.grooms.filter((groom) => groom.marketplaceId !== marketplaceId),
+      }));
       queryClient.invalidateQueries({ queryKey: groomKeys.all });
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
@@ -105,10 +110,12 @@ export function useRefreshMarketplace() {
 
   return useMutation<MarketplaceData, ApiError, boolean | undefined>({
     mutationFn: (force) => groomsApi.refreshMarketplace(force),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: groomKeys.marketplace() });
+    onSuccess: async () => {
       // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m
-      queryClient.invalidateQueries({ queryKey: ['profile'] });
+      void queryClient.invalidateQueries({ queryKey: ['profile'] });
+      // The Refresh button stays busy until the new list, or its failure, is on screen:
+      // a second press in between would pay again for nothing (Equoria-srgmd).
+      await queryClient.invalidateQueries({ queryKey: groomKeys.marketplace() });
     },
     // NO hook onError on purpose: GroomList shows a refused refresh beside the
     // refresh button (owner ruling q161: errors show next to the button that

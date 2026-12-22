@@ -28,6 +28,7 @@ import {
 } from '@/lib/api/staffPoolTypes';
 import { riderKeys } from './useRiders';
 import { groomKeys } from './useGrooms';
+import { takeFromList } from './takeFromList';
 
 export const riderPoolKey = [...riderKeys.all, 'freeAgents'] as const;
 export const groomPoolKey = [...groomKeys.all, 'freeAgents'] as const;
@@ -67,20 +68,6 @@ function refreshStalePool(queryClient: QueryClient, error: unknown, queryKey: re
 function listMoved(pages: PoolRiderList[]): boolean {
   const ids = pages.flatMap((page) => page.riders.map((rider) => rider.id));
   return pages.some((page) => page.total !== pages[0].total) || new Set(ids).size < ids.length;
-}
-
-/**
- * A hired person leaves the lists on screen at once: the reload is not waited for, and
- * their Hire button must not stay (Equoria-srgmd). A read already on its way is stopped
- * first, so its older answer cannot put them back.
- */
-async function takeFromPool<T>(
-  queryClient: QueryClient,
-  queryKey: readonly unknown[],
-  without: (_old: T) => T
-) {
-  await queryClient.cancelQueries({ queryKey });
-  queryClient.setQueriesData<T>({ queryKey }, (old) => (old ? without(old) : old));
 }
 
 function withoutRider(old: InfiniteData<PoolRiderList>, riderId: number) {
@@ -134,7 +121,7 @@ export function useHireRiderFromPool() {
     mutationFn: (riderId) => ridersApi.hireFreeAgent(riderId),
     onSuccess: async (result, riderId) => {
       settleBalance(queryClient, result?.remainingMoney);
-      await takeFromPool<InfiniteData<PoolRiderList>>(queryClient, riderPoolKey, (old) =>
+      await takeFromList<InfiniteData<PoolRiderList>>(queryClient, riderPoolKey, (old) =>
         withoutRider(old, riderId)
       );
       // The rider joins the roster and leaves the pool; both live under riderKeys.all.
@@ -159,7 +146,7 @@ export function useHireGroomFromPool() {
     mutationFn: (groomId) => groomsApi.hireFreeAgent(groomId),
     onSuccess: async (result, groomId) => {
       settleBalance(queryClient, result?.remainingMoney);
-      await takeFromPool<PoolGroomList>(queryClient, groomPoolKey, (old) =>
+      await takeFromList<PoolGroomList>(queryClient, groomPoolKey, (old) =>
         withoutGroom(old, groomId)
       );
       // The groom joins the roster (and the weekly fees) and leaves the pool.

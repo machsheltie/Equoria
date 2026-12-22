@@ -21,6 +21,7 @@ import {
   MarketplaceTrainer,
   TrainerMarketplaceData,
 } from '@/lib/api-client';
+import { takeFromList } from './takeFromList';
 
 // Re-export types for convenience
 export type { TrainerEntry, TrainerAssignmentEntry, MarketplaceTrainer, TrainerMarketplaceData };
@@ -118,7 +119,11 @@ export function useHireTrainer() {
     { marketplaceId: string; horseId?: number }
   >({
     mutationFn: ({ marketplaceId, horseId }) => trainersApi.hireTrainer(marketplaceId, horseId),
-    onSuccess: () => {
+    onSuccess: async (_result, { marketplaceId }) => {
+      await takeFromList<TrainerMarketplaceData>(queryClient, trainerKeys.marketplace(), (old) => ({
+        ...old,
+        trainers: old.trainers.filter((trainer) => trainer.marketplaceId !== marketplaceId),
+      }));
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       invalidateStaffFamiliarity(queryClient);

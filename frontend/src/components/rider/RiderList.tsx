@@ -24,6 +24,7 @@ import { Select } from '@/components/ui/form';
 import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
+import { focusInView } from '@/lib/focusInView';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, hireRefusalCodes, hireRefused } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
@@ -111,7 +112,9 @@ const RiderList: React.FC = () => {
   const cardLeft = leftIndex !== null;
   useEffect(() => {
     if (cardLeft && document.activeElement === document.body) {
-      (nextNameRef.current ?? listRef.current)?.focus({ preventScroll: true });
+      // The only card gone leaves the whole list, where there is nothing to scroll to.
+      if (nextNameRef.current) focusInView(nextNameRef.current);
+      else listRef.current?.focus({ preventScroll: true });
     }
   }, [cardLeft]);
 
