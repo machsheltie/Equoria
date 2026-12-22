@@ -100,6 +100,38 @@ const coatCutOuts = new Map<string, CoatPortraits>([
       }
     ),
   ],
+  [
+    'morgan',
+    coatPortraits(
+      `
+    bloodbay copperbay goldenbay honeybay mahoganybay
+    standardbay wildbay fadingblack nonfadingblack buttermilkbuckskin
+    classicbuckskin copperbuckskin goldenbuckskin sealbuckskin wildbuckskin
+    darkchestnut goldenchestnut lightchestnut liverchestnut redchestnut
+    standardchestnut cremello perlino sealperlino sealskin
+    smokyblack smokycream wildperlino baydun cremellodun
+    dunalino dunskin grulla perlinodun reddun
+    sealbrowndunskin sealdun smokycreamdun smokygrulla fleabittengrey
+    lightdapplegrey rosegrey steelgrey whitegrey classicpalomino
+    baydunroan bayroan blueroan buckskinroan grullaroan
+    palominoroan perlinoroan reddunroan redroan sealbrownroan
+    blacksealbrown chocolatesealbrown darksealbrown lightsealbrown mahoganysealbrown
+    standardsealbrown silverbay silverbaydun silverblack silverbuckskin
+    silverdapplegrulla silverdunskin silvergrulla silverperlino silverseal
+    silversealbrowndun silversmokyblack silversmokycream
+    `,
+      {
+        dapplegrey: 2,
+        chocolatepalomino: 2,
+        darkpalomino: 2,
+        goldenpalomino: 2,
+        isabellapalomino: 2,
+        lightpalomino: 2,
+        silverbayroan: 2,
+        silverblueroan: 2,
+      }
+    ),
+  ],
 ]);
 
 /** The portrait folder of this name, whatever its capitals: a stored URL may differ. */

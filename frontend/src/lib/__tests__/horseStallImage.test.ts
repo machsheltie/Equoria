@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getHorseImage } from '../breed-images';
 import { getHorseStallImage, getStallStandIn, stallStandIns } from '../horseStallImage';
+import paintedHairGaps from './horseCutOutGaps.json';
 import approvedShapes from './horseCutOutShapes.json';
 import { readWebpAlpha, type AlphaPicture } from './webpAlpha';
 
@@ -22,7 +23,10 @@ const pictures = (folder: string, endings: RegExp) =>
 const withoutEnding = (file: string) => file.replace(/\.[a-z]+$/, '');
 
 /** The breeds with a painting for each coat color: folder, how many paintings. */
-const paintedBreeds: [folder: string, paintings: number][] = [['american_saddlebred', 92]];
+const paintedBreeds: [folder: string, paintings: number][] = [
+  ['american_saddlebred', 92],
+  ['morgan', 89],
+];
 const coatFolders = paintedBreeds.map(([folder]) => folder);
 /** Every coat portrait, as folder/file. */
 const coatPortraits = coatFolders.flatMap((folder) =>
@@ -293,14 +297,32 @@ describe('every horse is whole and solid', () => {
     expect.soft(countSoftInsideEars(picture), 'soft inside the ears').toBeLessThan(softEarLimit);
   }
 
+  /**
+   * Where a painting has loose locks of mane or forelock, the ground shows through
+   * between them: horseCutOutGaps.json names a point in each such gap. They were
+   * looked at beside the paintings; any other hole is damage.
+   */
+  const hairGaps: Record<string, number[][]> = paintedHairGaps;
+
+  it('names hair gaps only for pictures that exist', () => {
+    expect(Object.keys(hairGaps).filter((file) => !coatPortraits.includes(file))).toEqual([]);
+  });
+
   it.each(coatPortraits)('coat portrait %s', (file) => {
     const picture = readWebpAlpha(
       readFileSync(join(publicFolder, `${breeds}/coatCutOuts/${file}`))
     );
     expectSolid(picture);
-    expect.soft(countHolesInFront(picture)).toBeLessThan(holeLimit);
-    const bites = findEarBites(picture).filter((bite) => !isNotchBetweenEars(picture, bite));
-    expect.soft(bites[0]?.length ?? 0, 'bite out of an ear').toBeLessThan(holeLimit);
+    const named = (hairGaps[file] ?? []).map(([x, y]) => y * picture.width + x);
+    const isPainted = (piece: number[]) => named.some((at) => piece.includes(at));
+    const holes = findHoles(picture);
+    const bites = findEarBites(picture);
+    const open = named.filter((at) => [...holes, ...bites].some((piece) => piece.includes(at)));
+    expect.soft(open, 'named gaps that are open').toEqual(named);
+    const unpainted = holes.filter((hole) => !isPainted(hole));
+    expect.soft(countHolesInFront(picture, unpainted)).toBeLessThan(holeLimit);
+    const damage = bites.filter((bite) => !isPainted(bite) && !isNotchBetweenEars(picture, bite));
+    expect.soft(damage[0]?.length ?? 0, 'bite out of an ear').toBeLessThan(holeLimit);
   });
 
   /**

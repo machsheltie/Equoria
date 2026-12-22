@@ -25,7 +25,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
-import { coatImageVariants, defaultHorseImageUrl } from '../services/coatImageService.mjs';
+import { coatImageVariants } from '../services/coatImageService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
@@ -40,7 +40,7 @@ const saddlebred = 'American Saddlebred';
 const morgan = 'Morgan';
 const newNames = ['Black Seal Brown', 'Mahogany Seal Brown', 'Chocolate Seal Brown'];
 const portraitFolder = '/images/breeds/american_saddlebred';
-const saddlebredPortraits = {
+const sealBrownPortraits = {
   'Black Seal Brown': 'blacksealbrown',
   'Mahogany Seal Brown': 'mahoganysealbrown',
   'Chocolate Seal Brown': 'chocolatesealbrown',
@@ -139,7 +139,7 @@ describe('Seal Brown shades in the real database (Equoria-yi7o2)', () => {
     expect([...found.keys()].sort()).toEqual([...newNames].sort());
     for (const [colorName, color] of found) {
       const horse = await horseFor(saddlebred, colorName.replace(/ /g, ''), color);
-      const stem = saddlebredPortraits[colorName];
+      const stem = sealBrownPortraits[colorName];
       expect(horse.imageUrl).toBe(`${portraitFolder}/${stem}1.webp`);
 
       const shown = await readAsOwner(horse.id);
@@ -150,7 +150,7 @@ describe('Seal Brown shades in the real database (Equoria-yi7o2)', () => {
     }
   }, 60000);
 
-  it('a Morgan rolled from the database profile can be each new shade (no Morgan portraits yet)', async () => {
+  it('a Morgan rolled from the database profile can be each new shade, and gets its own Morgan portrait', async () => {
     const found = rollNewShadesFromDb(morgan, 20261209);
     expect([...found.keys()].sort()).toEqual([...newNames].sort());
     for (const [colorName, color] of found) {
@@ -160,7 +160,7 @@ describe('Seal Brown shades in the real database (Equoria-yi7o2)', () => {
         select: { phenotype: true, imageUrl: true },
       });
       expect(stored.phenotype.colorName).toBe(colorName);
-      expect(stored.imageUrl).toBe(defaultHorseImageUrl);
+      expect(stored.imageUrl).toBe(`/images/breeds/morgan/${sealBrownPortraits[colorName]}1.webp`);
     }
   }, 60000);
 

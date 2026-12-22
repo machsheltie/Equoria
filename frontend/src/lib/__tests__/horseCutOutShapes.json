@@ -275,6 +275,273 @@
   "coatCutOuts/american_saddlebred/wildperlino1.webp": [
     4249, 15281, 16366, 24140, 44737, 45014, 31528, 16163, 10440, 8239
   ],
+  "coatCutOuts/morgan/baydun1.webp": [
+    5429, 16099, 18195, 35733, 47775, 48122, 24062, 15756, 13303, 11693
+  ],
+  "coatCutOuts/morgan/baydunroan1.webp": [
+    5405, 16143, 18172, 35354, 48374, 48049, 23477, 15638, 13126, 11545
+  ],
+  "coatCutOuts/morgan/bayroan1.webp": [
+    5519, 16273, 17809, 35918, 47700, 47810, 23477, 15285, 12898, 11463
+  ],
+  "coatCutOuts/morgan/blacksealbrown1.webp": [
+    5627, 16375, 17892, 36035, 47739, 48027, 23754, 15317, 12983, 11378
+  ],
+  "coatCutOuts/morgan/bloodbay1.webp": [
+    5572, 16043, 18146, 35216, 48397, 47437, 23894, 15570, 13246, 11807
+  ],
+  "coatCutOuts/morgan/blueroan1.webp": [
+    5534, 16292, 17851, 35917, 47707, 47805, 23465, 15280, 12859, 11456
+  ],
+  "coatCutOuts/morgan/buckskinroan1.webp": [
+    5633, 16287, 18015, 35910, 47769, 48073, 23780, 15397, 13164, 11720
+  ],
+  "coatCutOuts/morgan/buttermilkbuckskin1.webp": [
+    5539, 16212, 18102, 35268, 48397, 48053, 23329, 15683, 13220, 11708
+  ],
+  "coatCutOuts/morgan/chocolatepalomino1.webp": [
+    5502, 16270, 18701, 36128, 48012, 48368, 24063, 15949, 13223, 11858
+  ],
+  "coatCutOuts/morgan/chocolatepalomino2.webp": [
+    5560, 16306, 17832, 35894, 47704, 47833, 23493, 15276, 12920, 11541
+  ],
+  "coatCutOuts/morgan/chocolatesealbrown1.webp": [
+    5631, 16290, 17927, 35843, 47745, 47913, 23568, 15426, 13254, 11738
+  ],
+  "coatCutOuts/morgan/classicbuckskin1.webp": [
+    5457, 16183, 17752, 35472, 47782, 48097, 24018, 15473, 13249, 11707
+  ],
+  "coatCutOuts/morgan/classicpalomino1.webp": [
+    5623, 16388, 18541, 35826, 48871, 48504, 23651, 15765, 13237, 11981
+  ],
+  "coatCutOuts/morgan/copperbay1.webp": [
+    5473, 16185, 17838, 35634, 47783, 48145, 23953, 15518, 13097, 11746
+  ],
+  "coatCutOuts/morgan/copperbuckskin1.webp": [
+    5495, 16174, 18396, 35781, 47787, 48159, 23988, 15716, 13335, 11930
+  ],
+  "coatCutOuts/morgan/cremello1.webp": [
+    5680, 16406, 18573, 35621, 48544, 48106, 23532, 15900, 13251, 11719
+  ],
+  "coatCutOuts/morgan/cremellodun1.webp": [
+    5513, 16301, 18390, 35888, 47907, 48238, 23943, 15678, 13220, 11709
+  ],
+  "coatCutOuts/morgan/dapplegrey1.webp": [
+    5471, 16215, 18155, 35428, 48471, 48018, 23387, 15620, 13056, 11409
+  ],
+  "coatCutOuts/morgan/dapplegrey2.webp": [
+    5540, 16260, 18219, 35398, 48437, 48078, 23693, 15954, 13275, 11644
+  ],
+  "coatCutOuts/morgan/darkchestnut1.webp": [
+    5498, 16187, 18172, 35371, 48501, 48056, 23496, 15814, 13375, 11652
+  ],
+  "coatCutOuts/morgan/darkpalomino1.webp": [
+    5478, 16256, 18196, 35447, 48554, 48195, 23504, 15819, 13147, 11754
+  ],
+  "coatCutOuts/morgan/darkpalomino2.webp": [
+    5554, 16292, 17822, 35846, 47682, 47854, 23512, 15294, 13009, 11569
+  ],
+  "coatCutOuts/morgan/darksealbrown1.webp": [
+    5612, 16319, 18428, 35796, 48515, 48135, 23408, 15793, 13443, 11917
+  ],
+  "coatCutOuts/morgan/dunalino1.webp": [
+    5613, 16335, 17844, 36046, 47696, 47707, 23245, 15198, 12794, 11318
+  ],
+  "coatCutOuts/morgan/dunskin1.webp": [
+    5520, 16241, 17986, 35837, 47770, 48155, 23874, 15364, 13072, 11734
+  ],
+  "coatCutOuts/morgan/fadingblack1.webp": [
+    5488, 16242, 17893, 35618, 47741, 48161, 24137, 15421, 13122, 11607
+  ],
+  "coatCutOuts/morgan/fleabittengrey1.webp": [
+    5513, 16326, 18305, 35504, 48374, 48067, 23484, 15669, 13097, 11616
+  ],
+  "coatCutOuts/morgan/goldenbay1.webp": [
+    5415, 15974, 18243, 35363, 48487, 48103, 23703, 15691, 13269, 11844
+  ],
+  "coatCutOuts/morgan/goldenbuckskin1.webp": [
+    5453, 16179, 18140, 35244, 48369, 48036, 23338, 15676, 13212, 11749
+  ],
+  "coatCutOuts/morgan/goldenchestnut1.webp": [
+    5512, 16267, 18388, 35464, 48483, 48172, 23479, 15742, 13189, 11664
+  ],
+  "coatCutOuts/morgan/goldenpalomino1.webp": [
+    5454, 16158, 18353, 35296, 48559, 48199, 23633, 15637, 13126, 11766
+  ],
+  "coatCutOuts/morgan/goldenpalomino2.webp": [
+    5562, 16285, 17866, 35907, 47722, 47855, 23510, 15327, 12952, 11540
+  ],
+  "coatCutOuts/morgan/grulla1.webp": [
+    5605, 16298, 17855, 35965, 47800, 47908, 23572, 15357, 13153, 11514
+  ],
+  "coatCutOuts/morgan/grullaroan1.webp": [
+    5422, 16148, 18516, 35650, 48572, 48286, 24242, 15861, 13598, 12438
+  ],
+  "coatCutOuts/morgan/honeybay1.webp": [
+    5707, 16359, 18584, 36045, 48018, 48210, 24198, 15981, 13721, 12263
+  ],
+  "coatCutOuts/morgan/isabellapalomino1.webp": [
+    5463, 16172, 17739, 35559, 47673, 47999, 23766, 15259, 12906, 11290
+  ],
+  "coatCutOuts/morgan/isabellapalomino2.webp": [
+    5535, 16280, 17820, 35882, 47695, 47833, 23535, 15316, 12959, 11521
+  ],
+  "coatCutOuts/morgan/lightchestnut1.webp": [
+    5466, 15985, 18249, 35121, 48656, 48398, 23910, 16013, 13352, 11814
+  ],
+  "coatCutOuts/morgan/lightdapplegrey1.webp": [
+    5408, 16211, 18149, 35244, 48405, 47952, 23351, 15542, 13174, 11688
+  ],
+  "coatCutOuts/morgan/lightpalomino1.webp": [
+    5635, 16085, 18418, 36123, 48019, 48363, 24182, 15736, 13303, 11784
+  ],
+  "coatCutOuts/morgan/lightpalomino2.webp": [
+    5578, 16319, 17866, 35922, 47708, 47835, 23529, 15336, 12985, 11586
+  ],
+  "coatCutOuts/morgan/lightsealbrown1.webp": [
+    5612, 16176, 18595, 36096, 47816, 48161, 24084, 15796, 13374, 11981
+  ],
+  "coatCutOuts/morgan/liverchestnut1.webp": [
+    5483, 16130, 18159, 35211, 48423, 48062, 23654, 15671, 12938, 11617
+  ],
+  "coatCutOuts/morgan/mahoganybay1.webp": [
+    5655, 16260, 18188, 35285, 48408, 47969, 23493, 15717, 13220, 11648
+  ],
+  "coatCutOuts/morgan/mahoganysealbrown1.webp": [
+    5587, 16233, 18347, 35286, 48414, 47982, 23563, 15704, 13298, 11694
+  ],
+  "coatCutOuts/morgan/nonfadingblack1.webp": [
+    5588, 16299, 18601, 36104, 47979, 48365, 24372, 15788, 13448, 12154
+  ],
+  "coatCutOuts/morgan/palominoroan1.webp": [
+    5683, 16158, 18408, 36017, 48077, 48285, 24247, 15912, 13256, 11703
+  ],
+  "coatCutOuts/morgan/perlino1.webp": [
+    5468, 16378, 18001, 35789, 47942, 48277, 23954, 15422, 13139, 11717
+  ],
+  "coatCutOuts/morgan/perlinodun1.webp": [
+    5551, 15979, 18210, 35456, 47726, 47953, 23596, 15512, 12630, 11236
+  ],
+  "coatCutOuts/morgan/perlinoroan1.webp": [
+    5384, 16145, 18297, 35024, 48448, 48066, 23698, 15686, 13186, 11657
+  ],
+  "coatCutOuts/morgan/redchestnut1.webp": [
+    5520, 15996, 18067, 35197, 48342, 47460, 23904, 15485, 13065, 11470
+  ],
+  "coatCutOuts/morgan/reddun1.webp": [
+    5595, 16386, 18129, 35868, 47778, 48115, 23861, 15436, 12996, 11527
+  ],
+  "coatCutOuts/morgan/reddunroan1.webp": [
+    5391, 16182, 18130, 35269, 48480, 48115, 23452, 15610, 13080, 11594
+  ],
+  "coatCutOuts/morgan/redroan1.webp": [
+    5540, 16300, 17845, 35933, 47694, 47825, 23534, 15290, 12919, 11514
+  ],
+  "coatCutOuts/morgan/rosegrey1.webp": [
+    5477, 15850, 17698, 35706, 48006, 48368, 24129, 15911, 13435, 11793
+  ],
+  "coatCutOuts/morgan/sealbrowndunskin1.webp": [
+    5492, 16094, 18235, 35917, 47871, 48091, 23840, 15614, 13162, 11683
+  ],
+  "coatCutOuts/morgan/sealbrownroan1.webp": [
+    5639, 16344, 18653, 36101, 47956, 48266, 24180, 15907, 13509, 12060
+  ],
+  "coatCutOuts/morgan/sealbuckskin1.webp": [
+    5631, 16286, 18272, 35593, 48462, 48097, 23632, 15688, 13327, 11689
+  ],
+  "coatCutOuts/morgan/sealdun1.webp": [
+    5651, 16358, 17869, 36068, 47769, 48045, 23572, 15461, 13127, 11535
+  ],
+  "coatCutOuts/morgan/sealperlino1.webp": [
+    5401, 16158, 18216, 35133, 48401, 48062, 23514, 15525, 13069, 11674
+  ],
+  "coatCutOuts/morgan/sealskin1.webp": [
+    5736, 16089, 18077, 35562, 48383, 47273, 23523, 15403, 13171, 11599
+  ],
+  "coatCutOuts/morgan/silverbay1.webp": [
+    5412, 16178, 18341, 35499, 48382, 48100, 23386, 15785, 13195, 11516
+  ],
+  "coatCutOuts/morgan/silverbaydun1.webp": [
+    5530, 16346, 18609, 36329, 48152, 48288, 24435, 15955, 13565, 12093
+  ],
+  "coatCutOuts/morgan/silverbayroan1.webp": [
+    5325, 16148, 18239, 35047, 48356, 48138, 23778, 15826, 13316, 11767
+  ],
+  "coatCutOuts/morgan/silverbayroan2.webp": [
+    5637, 16299, 18459, 36187, 48056, 48323, 24055, 15906, 13353, 11890
+  ],
+  "coatCutOuts/morgan/silverblack1.webp": [
+    5492, 16252, 18633, 36160, 48058, 48419, 24308, 15914, 13563, 12088
+  ],
+  "coatCutOuts/morgan/silverblueroan1.webp": [
+    5574, 16326, 18514, 35574, 48621, 48276, 23947, 15887, 13423, 11765
+  ],
+  "coatCutOuts/morgan/silverblueroan2.webp": [
+    5464, 16119, 18363, 35944, 47828, 48188, 24077, 15768, 13217, 11862
+  ],
+  "coatCutOuts/morgan/silverbuckskin1.webp": [
+    5587, 16312, 18456, 35866, 47981, 48247, 24266, 15920, 13446, 11892
+  ],
+  "coatCutOuts/morgan/silverdapplegrulla1.webp": [
+    5545, 16248, 17831, 35692, 47654, 48003, 23751, 15642, 13275, 11385
+  ],
+  "coatCutOuts/morgan/silverdunskin1.webp": [
+    5508, 16232, 18205, 35335, 48369, 48101, 23610, 16000, 13421, 11871
+  ],
+  "coatCutOuts/morgan/silvergrulla1.webp": [
+    5545, 16109, 18185, 35193, 48402, 47552, 24161, 15594, 13234, 11685
+  ],
+  "coatCutOuts/morgan/silverperlino1.webp": [
+    5581, 16244, 18616, 35986, 47926, 48382, 24236, 15829, 13204, 11684
+  ],
+  "coatCutOuts/morgan/silverseal1.webp": [
+    5674, 16319, 18528, 35802, 48481, 48281, 23716, 15983, 13554, 12029
+  ],
+  "coatCutOuts/morgan/silversealbrowndun1.webp": [
+    5443, 16128, 18196, 35418, 48512, 48117, 23462, 15714, 13305, 11764
+  ],
+  "coatCutOuts/morgan/silversmokyblack1.webp": [
+    5677, 16411, 18274, 36389, 47905, 48222, 23821, 15582, 13364, 11789
+  ],
+  "coatCutOuts/morgan/silversmokycream1.webp": [
+    5491, 16175, 17893, 35415, 47780, 48066, 23941, 15363, 13213, 11293
+  ],
+  "coatCutOuts/morgan/smokyblack1.webp": [
+    5427, 16224, 18203, 35352, 48440, 48119, 23571, 15694, 13214, 11466
+  ],
+  "coatCutOuts/morgan/smokycream1.webp": [
+    5321, 16170, 18004, 35292, 48341, 47943, 23323, 15716, 13169, 11552
+  ],
+  "coatCutOuts/morgan/smokycreamdun1.webp": [
+    5582, 16354, 18094, 36017, 47837, 48199, 24081, 15543, 13179, 11665
+  ],
+  "coatCutOuts/morgan/smokygrulla1.webp": [
+    5597, 15998, 18076, 35135, 48354, 47406, 23955, 15404, 13095, 11370
+  ],
+  "coatCutOuts/morgan/standardbay1.webp": [
+    5588, 16337, 18342, 35674, 48474, 48061, 23474, 15713, 13273, 11718
+  ],
+  "coatCutOuts/morgan/standardchestnut1.webp": [
+    5446, 16216, 18375, 35962, 47854, 48184, 24180, 15733, 13366, 11916
+  ],
+  "coatCutOuts/morgan/standardsealbrown1.webp": [
+    5504, 16214, 18296, 35408, 48387, 48100, 23461, 15705, 13177, 11537
+  ],
+  "coatCutOuts/morgan/steelgrey1.webp": [
+    5676, 16382, 17904, 35813, 47887, 48204, 23778, 15406, 13181, 11456
+  ],
+  "coatCutOuts/morgan/whitegrey1.webp": [
+    5494, 16485, 18630, 36395, 48679, 49203, 24697, 15983, 13320, 12038
+  ],
+  "coatCutOuts/morgan/wildbay1.webp": [
+    5601, 16269, 18343, 35671, 48401, 48054, 23279, 15567, 12158, 11764
+  ],
+  "coatCutOuts/morgan/wildbuckskin1.webp": [
+    5442, 16102, 18372, 35925, 47925, 48201, 23912, 15571, 12310, 11859
+  ],
+  "coatCutOuts/morgan/wildperlino1.webp": [
+    5614, 16306, 18127, 36050, 47923, 48241, 24106, 15510, 13327, 11857
+  ],
   "cutout/american_bashkir_curly.webp": [
     14721, 37615, 51599, 86964, 91021, 79451, 45636, 34718, 25662, 19486
   ],

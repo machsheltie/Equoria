@@ -124,4 +124,26 @@ describe('portrait migrations', () => {
       expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
     }
   }, 120000);
+
+  /** Breeds that had no coat pictures before. */
+  it.each([['Morgan', '20261222790000_morgan_portraits', 'Blood Bay', 'Dapple Grey']])(
+    '%s horses with no picture get a painting of their color',
+    async (breedName, migration, oneColor, otherColor) => {
+      const chosen = '/images/breeds/arabian.png';
+      const [none, byDefault, elsewhere, unpainted] = await migrate(migration, breedName, [
+        [oneColor, null],
+        [otherColor, defaultHorseImageUrl],
+        [oneColor, chosen],
+        ['Compound Dominant White', defaultHorseImageUrl],
+      ]);
+      expect(coatImageVariants(breedName, { colorName: oneColor })).toContain(none);
+      expect(coatImageVariants(breedName, { colorName: otherColor })).toContain(byDefault);
+      expect(elsewhere).toBe(chosen);
+      expect(unpainted).toBe(defaultHorseImageUrl);
+      for (const picture of [none, byDefault]) {
+        expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
+      }
+    },
+    120000,
+  );
 });
