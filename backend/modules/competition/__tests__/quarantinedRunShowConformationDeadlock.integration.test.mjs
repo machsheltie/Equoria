@@ -313,9 +313,10 @@ describe('Run Show vs conformation settlement (Equoria-mwjst.2)', () => {
     expect(ran.result).toEqual({ showId: riddenShowId, status: 'completed', settled: 1 });
     expect(settled.error).toBeUndefined();
     expect(settled.result.map(r => r.horseId)).toEqual([horse.id]);
-    // The owner's row held by Run Show no longer holds up a settlement that only
-    // references the owner.
-    expect(settlementWhileHeld).toBe('finished');
+    // Was 'finished': the settlement only referenced the owner, so Run Show's hold on that
+    // row did not matter. Since Q-DESK-881 a placing pays its player, so the settlement
+    // locks the owner's row too and waits for Run Show (Equoria-cjz1j.1).
+    expect(settlementWhileHeld).toBe('queued');
 
     // Each show paid as it would have alone. One entrant: the ridden winner takes
     // the first-place share, the rest of the prize and the fee go to the host.

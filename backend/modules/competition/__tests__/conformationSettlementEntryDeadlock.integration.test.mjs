@@ -300,8 +300,10 @@ describe('conformation settlement vs entry deadlocks (Equoria-qc7cx)', () => {
     expect(settled.error).toBeUndefined();
     expect(settled.results.map(r => r.horseId).sort((a, b) => a - b)).toEqual([horse.id, rivalHorse.id]);
     expect(entry.status).toBe(201);
-    // The horse lock no longer holds up an entry that only references the horse.
-    expect(entryWhileHeld).toBe('finished');
+    // Was 'finished': the settlement only referenced its entrants, so their next entry went
+    // ahead. Since Q-DESK-881 a placing pays its player, so the settlement holds each
+    // entrant's User row and that player's own entry waits for it (Equoria-cjz1j.1).
+    expect(entryWhileHeld).toBe('queued');
     const closed = await prisma.show.findUnique({ where: { id: settlingShow.id } });
     expect(closed.status).toBe('completed');
     expect(closed.feeEscrow).toBe(0);
