@@ -187,7 +187,7 @@ test.describe('Conformation Show Entry (real mutation)', () => {
 
     await expect(submit).toBeEnabled();
 
-    // Arm the real entry POST wait BEFORE clicking Confirm Entry.
+    // Arm the real entry POST wait BEFORE clicking the entry button.
     const enterResponse = page.waitForResponse(
       (resp) => resp.url().includes(enterUrl) && resp.request().method() === 'POST',
       { timeout: 20000 }

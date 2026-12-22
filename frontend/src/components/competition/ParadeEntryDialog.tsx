@@ -40,6 +40,7 @@ import { competitionsApi, type ShowEntryOptionHorse } from '@/lib/api-client';
 import { inventoryApi, type InventoryItem } from '@/lib/api/inventory';
 import { actionMessageFor, enterShowRefused, equipRefused } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { entryFeeLabel } from '@/lib/utils/entryFeeLabel';
 
 const glitterSprayItemId = 'glitter-spray';
 
@@ -54,10 +55,6 @@ const paradeEntryCodes = {
 
 function heldByLine(heldBy: string): string {
   return heldBy === 'club' ? 'Held by a club' : "Held by the game's monthly event";
-}
-
-function feeLabel(fee: number): string {
-  return fee > 0 ? `Enter for ${fee.toLocaleString('en-US')} EQ` : 'Enter for free';
 }
 
 export interface ParadeEntryDialogProps {
@@ -279,7 +276,7 @@ export default function ParadeEntryDialog({
               pending={enter.isPending}
               data-testid="parade-enter"
             >
-              {feeLabel(show.entryFee)}
+              {entryFeeLabel(show.entryFee)}
             </Button>
           )}
         </GameDialogFooter>

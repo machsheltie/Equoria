@@ -1,6 +1,6 @@
 /**
  * The game opens two new Conformation Shows every week (Equoria-f9wan; owner
- * rulings Q-DESK-879 and Q-DESK-976).
+ * rulings Q-DESK-879 and Q-DESK-976), at 100 EQ a horse (Q-DESK-1054, Equoria-cjz1j.2).
  *
  * Real app, JWT, CSRF and database, no mocks. The scheduling cases run in weeks
  * of 2035, which belong to this file; the entry case uses the current week,
@@ -17,6 +17,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import { runWeeklyConformationShows } from '../../../services/jobs/weeklyConformationShowsJob.mjs';
 import { settleDueConformationShows } from '../services/conformationShowService.mjs';
 import { getResultsByUser } from '../services/resultModelService.mjs';
@@ -25,6 +26,9 @@ const fixturePrefix = 'TestFixture-f9wan';
 const origin = 'http://localhost:3000';
 const tag = randomBytes(4).toString('hex');
 const cleanup = createCleanupTracker();
+
+/** Q-DESK-1054: "costs 100 EQ a horse". */
+const weeklyFee = 100;
 
 // Monday June 4, 2035, 00:12 Eastern (EDT, UTC-4): the week's first run.
 const mondayRun = new Date('2035-06-04T04:12:00.000Z');
@@ -67,7 +71,7 @@ async function deleteWeeks(weeks) {
 
 /** Weekly shows a killed run opened on the real clock. Their entries and results go with them. */
 async function deleteLeftoverRealWeeks() {
-  await prisma.show.deleteMany({
+  const leftovers = await prisma.show.findMany({
     where: {
       ...gameHeld,
       openDate: { lte: new Date() },
@@ -77,7 +81,11 @@ async function deleteLeftoverRealWeeks() {
         { weeklyConformationSlot: { not: null } },
       ],
     },
+    select: { id: true },
   });
+  const ids = leftovers.map(({ id }) => id);
+  await releaseShowEscrow(ids);
+  await prisma.show.deleteMany({ where: { id: { in: ids } } });
 }
 
 beforeAll(deleteLeftoverRealWeeks);
@@ -108,7 +116,7 @@ describe('the weekly pair', () => {
         hostUserId: null,
         createdByUserId: null,
         createdByClubId: null,
-        entryFee: 0,
+        entryFee: weeklyFee,
         prize: 0,
         prizeEscrow: 0,
         feeEscrow: 0,
@@ -126,6 +134,24 @@ describe('the weekly pair', () => {
     expect(hourLater.opened).toEqual([]);
     expect(lastMinute.opened).toEqual([]);
     expect(await showsOfWeek('June 4, 2035')).toEqual(first);
+  });
+
+  it('shows that opened free stay free, and only the ones opened after them cost 100 EQ', async () => {
+    // The week's pair as the server before the fee opened it (Q-DESK-801: a fee never changes).
+    const { opened } = await run(mondayRun);
+    await prisma.show.updateMany({
+      where: { id: { in: opened.map(({ id }) => id) } },
+      data: { entryFee: 0 },
+    });
+    const free = await gameShowsOfJune4();
+
+    expect((await run(hourly(1))).opened).toEqual([]);
+    expect(await gameShowsOfJune4()).toEqual(free);
+    expect(free.map(show => show.entryFee)).toEqual([0, 0]);
+
+    const nextWeek = await run(new Date('2035-06-11T04:12:00.000Z'));
+    expect(nextWeek.opened.map(show => show.entryFee)).toEqual([weeklyFee, weeklyFee]);
+    expect(await gameShowsOfJune4()).toEqual(free);
   });
 
   it('runs at the same moment open two shows between them', async () => {
@@ -350,89 +376,153 @@ describe('the Eastern week', () => {
   });
 });
 
-describe('a horse enters a weekly show', () => {
+describe('horses enter a weekly show', () => {
   let show;
   let entrant;
   let csrf;
 
-  beforeAll(async () => {
+  /** A player with this much EQ, and a horse with a groom for each label. */
+  async function makeEntrant(label, money, horseCount = 1) {
     const { user, token } = await createTestUser({
-      username: `${fixturePrefix}-entrant-${tag}`,
-      email: `${fixturePrefix}-entrant-${tag}@example.com`,
-      money: 500,
+      username: `${fixturePrefix}-${label}-${tag}`,
+      email: `${fixturePrefix}-${label}-${tag}@example.com`,
+      money,
     });
-    const horse = await createTestHorse({
-      name: `${fixturePrefix}-horse-${tag}`,
-      userId: user.id,
-      healthStatus: 'Excellent',
-      lastFedDate: new Date(),
-      lastVettedDate: new Date(),
-      temperament: 'Calm',
-      bondScore: 40,
-      conformationScores: {
-        head: 70,
-        neck: 70,
-        shoulders: 70,
-        back: 70,
-        hindquarters: 70,
-        legs: 70,
-        hooves: 70,
-        topline: 70,
-      },
-      gaitScores: { walk: 70, trot: 70, canter: 70, gallop: 70, gaiting: null },
-    });
-    const groom = await prisma.groom.create({
-      data: { name: `${fixturePrefix}-groom-${tag}`, personality: 'gentle', userId: user.id },
-    });
-    await prisma.groomAssignment.create({
-      data: { groomId: groom.id, foalId: horse.id, userId: user.id, isActive: true },
-    });
-    entrant = { user, token, horse, groom };
+    const entries = [];
+    for (let n = 1; n <= horseCount; n += 1) {
+      const horse = await createTestHorse({
+        name: `${fixturePrefix}-${label}-horse${n}-${tag}`,
+        userId: user.id,
+        healthStatus: 'Excellent',
+        lastFedDate: new Date(),
+        lastVettedDate: new Date(),
+        temperament: 'Calm',
+        bondScore: 40,
+        conformationScores: {
+          head: 70,
+          neck: 70,
+          shoulders: 70,
+          back: 70,
+          hindquarters: 70,
+          legs: 70,
+          hooves: 70,
+          topline: 70,
+        },
+        gaitScores: { walk: 70, trot: 70, canter: 70, gallop: 70, gaiting: null },
+      });
+      const groom = await prisma.groom.create({
+        data: { name: `${fixturePrefix}-${label}-groom${n}-${tag}`, personality: 'gentle', userId: user.id },
+      });
+      await prisma.groomAssignment.create({
+        data: { groomId: groom.id, foalId: horse.id, userId: user.id, isActive: true },
+      });
+      cleanup.add(() => prisma.competitionResult.deleteMany({ where: { horseId: horse.id } }), 'competitionResult');
+      cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: groom.id } }), 'assignment');
+      entries.push({ horse, groom });
+    }
+    cleanup.add(() => prisma.groom.deleteMany({ where: { userId: user.id } }), 'groom');
+    return { user, token, entries, horse: entries[0].horse, groom: entries[0].groom };
+  }
+
+  const enter = (player, { horse, groom } = player) =>
+    request(app)
+      .post('/api/v1/competition/conformation/enter')
+      .set('Authorization', `Bearer ${player.token}`)
+      .set('Origin', origin)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ horseId: horse.id, groomId: groom.id, showId: show.id });
+
+  const moneyOf = async player =>
+    Number((await prisma.user.findUnique({ where: { id: player.user.id }, select: { money: true } })).money);
+  /** The player's ledger rows for this show, by category. */
+  const ledgerOf = async (player, category) =>
+    (await prisma.userTransaction.findMany({ where: { userId: player.user.id, category } }))
+      .filter(row => Number(row.metadata?.showId) === show.id)
+      .map(row => Number(row.amount));
+  const escrowOf = () =>
+    prisma.show.findUnique({ where: { id: show.id }, select: { feeEscrow: true, prizeEscrow: true } });
+
+  beforeAll(async () => {
+    entrant = await makeEntrant('entrant', 500);
     csrf = await fetchCsrf(app);
 
     // Make sure of this week's pair, then read one back through the player's own list.
     const { opened } = await runWeeklyConformationShows();
-    cleanup.add(() => prisma.competitionResult.deleteMany({ where: { horseId: horse.id } }), 'competitionResult');
-    cleanup.add(() => prisma.showEntry.deleteMany({ where: { horseId: horse.id } }), 'showEntry');
-    cleanup.add(
-      () => prisma.show.deleteMany({ where: { id: { in: opened.map(({ id }) => id) } } }),
-      "this week's shows",
-    );
-    cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: groom.id } }), 'assignment');
-    cleanup.add(() => prisma.groom.deleteMany({ where: { id: groom.id } }), 'groom');
-  }, 60000);
-
-  it('finds it in the open shows, enters through the API, and is judged after seven days', async () => {
+    const openedIds = opened.map(({ id }) => id);
+    cleanup.add(async () => {
+      await releaseShowEscrow(openedIds);
+      await prisma.show.deleteMany({ where: { id: { in: openedIds } } });
+    }, "this week's shows");
     const list = await request(app)
       .get('/api/v1/competition?showType=conformation&limit=100')
       .set('Authorization', `Bearer ${entrant.token}`)
       .set('Origin', origin);
     expect(list.status).toBe(200);
     show = list.body.data.find(({ name }) => name.startsWith('Conformation Show One, week of '));
-    expect(show).toMatchObject({ showType: 'conformation', status: 'open', entryFee: 0 });
+  }, 60000);
 
-    const entered = await request(app)
-      .post('/api/v1/competition/conformation/enter')
-      .set('Authorization', `Bearer ${entrant.token}`)
-      .set('Origin', origin)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: entrant.horse.id, groomId: entrant.groom.id, showId: show.id });
-    expect(entered.status).toBe(201);
-    const entry = await prisma.showEntry.findFirst({
-      where: { showId: show.id, horseId: entrant.horse.id },
-    });
-    expect(entry).toMatchObject({ userId: entrant.user.id, feePaid: 0, groomId: entrant.groom.id });
+  it('is in the open shows at 100 EQ', () => {
+    expect(show).toMatchObject({ showType: 'conformation', status: 'open', entryFee: weeklyFee });
+  });
+
+  it('a player with 99 EQ is refused and nothing is written', async () => {
+    const poor = await makeEntrant('poor', weeklyFee - 1);
+    const before = await escrowOf();
+
+    expect((await enter(poor)).status).toBe(402);
+
+    expect(await moneyOf(poor)).toBe(weeklyFee - 1);
+    expect(await escrowOf()).toEqual(before);
+    expect(await prisma.showEntry.count({ where: { horseId: poor.horse.id } })).toBe(0);
+    expect(await prisma.userTransaction.count({ where: { userId: poor.user.id } })).toBe(0);
+  });
+
+  it('takes 100 EQ once however often the button is pressed, holds it, and pays it all out after seven days', async () => {
+    // Three presses at once, then one more: one entry, one fee.
+    const presses = await Promise.all([enter(entrant), enter(entrant), enter(entrant)]);
+    expect(presses.map(res => res.status).sort()).toEqual([201, 409, 409]);
+    expect((await enter(entrant)).status).toBe(409);
+    expect(await moneyOf(entrant)).toBe(500 - weeklyFee);
+    expect(await ledgerOf(entrant, 'competitionEntry')).toEqual([weeklyFee]);
+    expect(await escrowOf()).toEqual({ feeEscrow: weeklyFee, prizeEscrow: 0 });
+    const entries = await prisma.showEntry.findMany({ where: { showId: show.id, horseId: entrant.horse.id } });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ userId: entrant.user.id, feePaid: weeklyFee, groomId: entrant.groom.id });
+
+    // Two horses at once with EQ for one: one gets in, and the balance never goes below zero.
+    const twoHorses = await makeEntrant('two', 150, 2);
+    const both = await Promise.all(twoHorses.entries.map(pair => enter(twoHorses, pair)));
+    expect(both.map(res => res.status).sort()).toEqual([201, 402]);
+    expect(await moneyOf(twoHorses)).toBe(50);
+    expect(await ledgerOf(twoHorses, 'competitionEntry')).toEqual([weeklyFee]);
+
+    const third = await makeEntrant('third', weeklyFee);
+    expect((await enter(third)).status).toBe(201);
+    expect(await moneyOf(third)).toBe(0);
+    expect(await escrowOf()).toEqual({ feeEscrow: 3 * weeklyFee, prizeEscrow: 0 });
 
     // The existing nightly settlement takes a show with no host.
     const closeDate = new Date(show.closeDate);
     const justBefore = new Date(closeDate.getTime() - 1);
     expect(await settleDueConformationShows({ now: justBefore, showIds: [show.id] })).toBe(0);
     expect(await settleDueConformationShows({ now: closeDate, showIds: [show.id] })).toBe(1);
-    const result = await prisma.competitionResult.findFirst({
-      where: { showId: show.id, horseId: entrant.horse.id },
-    });
-    expect(result).not.toBeNull();
+
+    // 300 EQ of fees, 50/30/20 (Q-DESK-1054): all of it back out, to whoever placed.
+    const results = await prisma.competitionResult.findMany({ where: { showId: show.id } });
+    const prizeByPlace = Object.fromEntries(results.map(r => [r.placement, Number(r.prizeWon)]));
+    expect(prizeByPlace).toEqual({ 1: 150, 2: 90, 3: 60 });
+    const balanceAfterEntry = new Map([
+      [entrant, 400],
+      [twoHorses, 50],
+      [third, 0],
+    ]);
+    for (const [player, balance] of balanceAfterEntry) {
+      const won = Number(results.find(r => r.entrantUserId === player.user.id).prizeWon);
+      expect(await moneyOf(player)).toBe(balance + won);
+      expect(await ledgerOf(player, 'showPayoutPrize')).toEqual([won]);
+    }
+    expect(await escrowOf()).toEqual({ feeEscrow: 0, prizeEscrow: 0 });
     expect((await prisma.show.findUnique({ where: { id: show.id } })).status).toBe('completed');
   }, 60000);
 

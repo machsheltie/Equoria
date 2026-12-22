@@ -3,8 +3,9 @@
  *
  * Surfaces the conformation show entry flow: pick a horse + groom, check
  * eligibility (warnings, blocking errors, ageClass, groomAssigned), and submit
- * on confirm. There is no class to pick: conformation classes are not settled
- * yet (owner ruling 2026-10-20, Equoria-mwjst).
+ * on one click. The fee is on the button that takes it, with no confirm step or
+ * separate fee line (owner ruling 2026-10-26). There is no class to pick:
+ * conformation classes are not settled yet (owner ruling 2026-10-20, Equoria-mwjst).
  *
  * Backend contract (controller: conformationShowController.mjs):
  *   GET  /api/v1/competition/conformation/eligibility/:horseId
@@ -18,7 +19,7 @@
  */
 
 import { actionMessageFor, enterShowRefused } from '@/lib/http/actionMessage';
-import { type JSX, useState } from 'react';
+import { type JSX, useRef, useState } from 'react';
 import {
   GameDialog,
   GameDialogContent,
@@ -28,7 +29,6 @@ import {
   GameDialogFooter,
 } from '@/components/ui/game/GameDialog';
 import { Button } from '@/components/ui/button';
-import Currency from '@/components/ui/Currency';
 import {
   useConformationEligibility,
   useEnterConformationShow,
@@ -37,6 +37,7 @@ import { useUserGrooms } from '@/hooks/api/useGrooms';
 import { useAuth } from '@/contexts/AuthContext';
 import { personalityLabel } from '@/lib/staffLabels';
 import { staffLevelPhrase } from '@/lib/staffLevels';
+import { entryFeeLabel } from '@/lib/utils/entryFeeLabel';
 
 export interface ConformationEntryModalProps {
   /** Whether the modal is open */
@@ -45,8 +46,8 @@ export interface ConformationEntryModalProps {
   onClose: () => void;
   /**
    * Show to enter — must be a conformation show. `entryFee` is the server's
-   * configured fee, debited on entry (Equoria-mwjst) and shown before the
-   * player confirms (Equoria-wgfbf).
+   * configured fee, debited on entry (Equoria-mwjst) and shown on the button
+   * that enters (Equoria-wgfbf).
    */
   show: { id: number; name: string; entryFee: number };
   /** Horse to enter */
@@ -71,17 +72,21 @@ export default function ConformationEntryModal({
   const eligibility = useConformationEligibility(isOpen ? horse.id : null);
   const grooms = useUserGrooms(userId ?? '');
   const enterMutation = useEnterConformationShow();
+  // Set at the click itself: a second click can land before the button redraws as busy.
+  const entering = useRef(false);
 
   const eligData = eligibility.data;
   const eligLoading = eligibility.isLoading;
   const eligError = eligibility.error;
 
   const handleSubmit = async () => {
+    if (entering.current) return;
     setFormError(null);
     if (typeof groomId !== 'number') {
       setFormError('Select a groom to handle this entry.');
       return;
     }
+    entering.current = true;
     try {
       await enterMutation.mutateAsync({
         horseId: horse.id,
@@ -92,6 +97,8 @@ export default function ConformationEntryModal({
       onClose();
     } catch (err: unknown) {
       setFormError(actionMessageFor(err, enterShowRefused));
+    } finally {
+      entering.current = false;
     }
   };
 
@@ -128,9 +135,6 @@ export default function ConformationEntryModal({
           <div className="space-y-4">
             <div className="text-sm text-gray-700">
               <strong>Horse:</strong> {horse.name}
-            </div>
-            <div className="text-sm text-gray-700" data-testid="conformation-entry-fee">
-              <strong>Entry fee:</strong> <Currency amount={show.entryFee} zeroLabel="Free" />
             </div>
 
             {eligLoading && <p className="text-sm text-gray-500">Checking eligibility…</p>}
@@ -212,7 +216,7 @@ export default function ConformationEntryModal({
         </GameDialogBody>
 
         {/* Action hierarchy (DECISIONS.md §5): one gold primary per surface —
-            "Confirm Entry" is primary; Cancel is secondary. Canonical Button
+            the entry button is primary; Cancel is secondary. Canonical Button
             `pending` renders the spinner while the mutation is in flight. */}
         <GameDialogFooter>
           <Button
@@ -230,7 +234,7 @@ export default function ConformationEntryModal({
             pending={enterMutation.isPending}
             data-testid="conformation-entry-submit"
           >
-            Confirm Entry
+            {entryFeeLabel(show.entryFee)}
           </Button>
         </GameDialogFooter>
       </GameDialogContent>

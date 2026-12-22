@@ -55,7 +55,7 @@ export interface ShowResultRow {
   isViewerHorse: boolean;
   placement: number | null;
   score: number;
-  /** null for conformation results, which pay no prize money. */
+  /** null for the results of a conformation show that held no entry fees. */
   prizeWon: number | null;
   runDate: string | null;
   /** null on results settled before Horse Points were recorded. */
@@ -122,7 +122,7 @@ export interface CompetitionResults {
   showType: string | null;
   date: string | null;
   totalParticipants: number;
-  /** null for conformation shows (no prize money) or a missing show. */
+  /** null for a conformation show that paid no coins, or a missing show. */
   prizePool: number | null;
   /** What each podium place was actually paid; null where nobody took it. */
   prizeDistribution: {
@@ -157,7 +157,10 @@ export function resultIdOf(row: ParticipantResult): number | undefined {
  */
 export function toCompetitionResults(envelope: ShowResultsEnvelope): CompetitionResults {
   const { show, results } = envelope;
-  const paysPrizes = show !== null && show.showType !== 'conformation';
+  // A conformation show pays its entry fees out as prizes, so a free one paid none.
+  const paysPrizes =
+    show !== null &&
+    (show.showType !== 'conformation' || results.some((r) => (r.prizeWon ?? 0) > 0));
   const isPending = show !== null && show.status !== 'completed';
   const paidFor = (placement: number): number | null =>
     results.find((r) => r.placement === placement)?.prizeWon ?? null;

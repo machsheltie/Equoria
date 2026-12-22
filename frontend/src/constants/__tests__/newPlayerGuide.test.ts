@@ -173,6 +173,14 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
     );
   });
 
+  it('says a conformation show pays its entry fees back out 50/30/20 (Q-DESK-1054)', () => {
+    const joined = allText.join(' ');
+    expect(joined).toContain(
+      'All the entry fees go back out as prizes: half to first, 30% to second and 20% to third.'
+    );
+    expect(joined).not.toMatch(/no prize money/i);
+  });
+
   it('says traits do not change a show score yet, and promises no premium trainers', () => {
     const joined = allText.join(' ');
     expect(joined).toContain("Right now traits don't change a show score.");

@@ -178,7 +178,7 @@ describe('toCompetitionResults', () => {
     expect(mapped.prizeDistribution).toEqual({ first: 500, second: 300, third: null });
   });
 
-  it('has no prize pool or distribution for a conformation show', () => {
+  it('has no prize pool or distribution for a conformation show that paid no coins', () => {
     const mapped = toCompetitionResults(
       envelope({
         show: { ...header, discipline: 'conformation', showType: 'conformation', prize: 0 },
@@ -192,6 +192,28 @@ describe('toCompetitionResults', () => {
       prizeWon: null,
       conformationAward: { ribbon: 'Blue', titlePoints: 10 },
     });
+  });
+
+  it('has the pool and what each place was paid for a conformation show that paid (Q-DESK-1054)', () => {
+    const blue = { ribbon: 'Blue', titlePoints: 10 };
+    const mapped = toCompetitionResults(
+      envelope({
+        show: { ...header, discipline: 'Conformation', showType: 'conformation', prize: 200 },
+        results: [
+          row({ prizeWon: 125, conformationAward: blue }),
+          row({
+            horseId: 2,
+            placement: 2,
+            prizeWon: 75,
+            conformationAward: { ribbon: 'Red', titlePoints: 7 },
+          }),
+        ],
+      })
+    );
+
+    expect(mapped.prizePool).toBe(200);
+    expect(mapped.prizeDistribution).toEqual({ first: 125, second: 75, third: null });
+    expect(mapped.results[0]).toMatchObject({ prizeWon: 125, conformationAward: blue });
   });
 
   it('falls back to the execution time when there are no results, and to null without a show', () => {

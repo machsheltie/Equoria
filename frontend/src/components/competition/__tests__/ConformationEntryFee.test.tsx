@@ -9,13 +9,17 @@
  * list and its entry dialog showed no price at all, so a player could be
  * charged without seeing one.
  *
+ * In the entry dialog the fee is on the button that takes it, with no separate fee
+ * line and no confirm step (owner ruling 2026-10-26, Equoria-cjz1j.2).
+ *
  * Boundary-level: real components and React Query hooks, the network stubbed
  * with MSW — the fee rendered must be the server's `entryFee`, never a constant.
  */
 
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
@@ -88,7 +92,7 @@ describe('conformation pages show the entry fee (Equoria-wgfbf)', () => {
     );
   });
 
-  it('the entry dialog states the fee the player is about to pay', async () => {
+  it('the entry button carries the fee the player is about to pay, and nothing else asks', async () => {
     stubEligibleHorse(7);
     renderWithProviders(
       <ConformationEntryModal
@@ -99,12 +103,13 @@ describe('conformation pages show the entry fee (Equoria-wgfbf)', () => {
       />
     );
 
-    expect(await screen.findByTestId('conformation-entry-fee')).toHaveTextContent(
-      /Entry fee:\s*250/
+    expect(await screen.findByTestId('conformation-entry-submit')).toHaveTextContent(
+      /^Enter for 250 EQ$/
     );
+    expect(screen.queryByText(/entry fee|confirm/i)).not.toBeInTheDocument();
   });
 
-  it('a free conformation show says so in the entry dialog', async () => {
+  it('a free conformation show says so on the entry button', async () => {
     stubEligibleHorse(7);
     renderWithProviders(
       <ConformationEntryModal
@@ -115,8 +120,83 @@ describe('conformation pages show the entry fee (Equoria-wgfbf)', () => {
       />
     );
 
-    expect(await screen.findByTestId('conformation-entry-fee')).toHaveTextContent(
-      /Entry fee:\s*Free/
+    expect(await screen.findByTestId('conformation-entry-submit')).toHaveTextContent(
+      /^Enter for free$/
     );
+  });
+
+  describe('pressing the button', () => {
+    const show = { id: paidShow.id, name: paidShow.name, entryFee: 100 };
+
+    async function openReadyDialog(onClose: () => void) {
+      stubEligibleHorse(7);
+      server.use(
+        http.get(`${base}/api/v1/grooms/user/:userId`, () =>
+          HttpResponse.json({
+            success: true,
+            data: [{ id: 3, name: 'Mara Quill', personality: 'gentle', starLevel: 2 }],
+          })
+        )
+      );
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ConformationEntryModal
+          isOpen={true}
+          onClose={onClose}
+          show={show}
+          horse={{ id: 7, name: 'Starlight', sex: 'Mare' }}
+        />
+      );
+      await screen.findByRole('option', { name: /mara quill/i });
+      await user.selectOptions(screen.getByTestId('conformation-groom-select'), '3');
+      await waitFor(() => expect(screen.getByTestId('conformation-entry-submit')).toBeEnabled());
+      return user;
+    }
+
+    it('a double click sends one entry', async () => {
+      let sent = 0;
+      let closed = 0;
+      server.use(
+        http.post(`${base}/api/v1/competition/conformation/enter`, async () => {
+          sent += 1;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          return HttpResponse.json(
+            { success: true, data: { entryId: 1, horseId: 7, showId: show.id, feePaid: 100 } },
+            { status: 201 }
+          );
+        })
+      );
+      const user = await openReadyDialog(() => {
+        closed += 1;
+      });
+
+      const button = screen.getByTestId('conformation-entry-submit');
+      // Two clicks in the same moment, before React can redraw the button as busy.
+      button.click();
+      button.click();
+      await user.click(button);
+
+      await waitFor(() => expect(closed).toBe(1));
+      expect(sent).toBe(1);
+    });
+
+    it('says plainly that the EQ does not cover the fee, and can be pressed again', async () => {
+      server.use(
+        http.post(`${base}/api/v1/competition/conformation/enter`, () =>
+          HttpResponse.json(
+            { success: false, message: 'Insufficient funds for entry fee' },
+            { status: 402 }
+          )
+        )
+      );
+      const user = await openReadyDialog(() => undefined);
+
+      await user.click(screen.getByTestId('conformation-entry-submit'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "You don't have enough EQ for this entry fee."
+      );
+      await waitFor(() => expect(screen.getByTestId('conformation-entry-submit')).toBeEnabled());
+    });
   });
 });

@@ -304,7 +304,7 @@
   color: var(--text-primary);
 }
 
-/* A Parade ribbon in the results list, named in words (P-18). */
+/* A Parade or conformation ribbon in the results list, named in words (P-18). */
 .parade-ribbon {
   font-size: var(--text-sm);
   color: var(--gold-light);

@@ -139,6 +139,7 @@ export const trainRefusalCodes: ActionCodeCopy = {
 /** A refused show entry, ridden or conformation (Equoria-mr1kq). */
 export const enterShowRefused: ActionCopy = {
   400: "That horse can't be entered in this show right now.",
+  402: "You don't have enough EQ for this entry fee.",
   404: "That show or horse couldn't be found. Reload and try again.",
   409: 'That entry conflicts with the show as it stands now. Reload and try again.',
 };

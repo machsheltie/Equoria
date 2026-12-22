@@ -6,6 +6,9 @@
  *                            the monthly themes add extra ones.
  *   Q-DESK-976 (2026-12-21)  Two new shows open every week, so two are always
  *                            open; monthly theme extras come on top.
+ *   Q-DESK-1054 (2026-12-22) Each costs 100 EQ a horse, and all the fees go back out
+ *                            as prizes split 50/30/20.
+ *   Q-DESK-801               A show's fee never changes, so one that opened free stays free.
  *
  * A game week begins Monday 00:00 Eastern, the week every show count uses
  * (startOfShowWeek). Each week has two shows, and `Show.weeklyConformationSlot`
@@ -34,10 +37,10 @@ const weeklyShowNumbers = Object.freeze(['One', 'Two']);
 const entryDays = 7;
 
 /**
- * No ruling sets a fee for these shows, and a show with no host burns the fees it
- * collects until placings pay coins (Equoria-cjz1j), so entry is free.
+ * Q-DESK-1054: 100 EQ a horse. The entry holds it in the show's escrow, and the
+ * settlement pays everything held back out to the placings (conformationShowPayout.mjs).
  */
-const weeklyConformationShowEntryFee = 0;
+const weeklyConformationShowEntryFee = 100;
 
 /** A show the game itself holds: nobody hosts it and no club created it. */
 const gameHeldConformation = Object.freeze({

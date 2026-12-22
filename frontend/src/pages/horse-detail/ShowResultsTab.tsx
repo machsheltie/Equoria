@@ -81,22 +81,22 @@ function PlacementCell({ row }: { row: HorseShowResultRow }) {
 }
 
 function WinningsCell({ row }: { row: HorseShowResultRow }) {
-  if (row.conformationAward) {
-    return <>{`${row.conformationAward.ribbon} ribbon`}</>;
-  }
-  // A Parade pays its ribbon beside any prize (P-18, Equoria-6y89o).
-  const paradeRibbon = row.paradeAward ? (
-    <span className="show-ledger__ribbon" data-ribbon={row.paradeAward.ribbon.toLowerCase()}>
-      {`${row.paradeAward.ribbon} ribbon`}
+  // Parades (P-18, Equoria-6y89o) and conformation shows (Q-DESK-1054) give a ribbon
+  // beside any prize.
+  const award = row.conformationAward ?? row.paradeAward;
+  const ribbon = award ? (
+    <span className="show-ledger__ribbon" data-ribbon={award.ribbon.toLowerCase()}>
+      {`${award.ribbon} ribbon`}
     </span>
   ) : null;
-  if (row.winnings === null) {
-    return paradeRibbon ?? <>{UNKNOWN}</>;
+  // A conformation placing that was paid nothing has its ribbon alone.
+  if (row.winnings === null || (row.conformationAward && row.winnings === 0)) {
+    return ribbon ?? <>{UNKNOWN}</>;
   }
   return (
     <>
       <Currency amount={row.winnings} />
-      {paradeRibbon}
+      {ribbon}
     </>
   );
 }

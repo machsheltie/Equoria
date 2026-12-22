@@ -15,6 +15,11 @@ interface ResultsSummaryProps {
 }
 
 export default function ResultsSummary({ results }: ResultsSummaryProps) {
+  // Fewer than three horses in a conformation show share its whole pool, so the usual
+  // 50/30/20 would be untrue beside what they were paid.
+  const namesShares =
+    results?.showType !== 'conformation' || typeof results.prizeDistribution?.third === 'number';
+
   return (
     <>
       {/* Subtitle row: discipline, date, participants */}
@@ -40,7 +45,7 @@ export default function ResultsSummary({ results }: ResultsSummaryProps) {
       </div>
 
       {/* Prize Distribution */}
-      {/* Shows that pay no prize money (conformation) have no pool to show. */}
+      {/* Shows that pay no prize money (free conformation shows) have no pool to show. */}
       {results && results.prizePool !== null && results.prizeDistribution && (
         <div
           className="bg-[var(--alpha-gold-primary-10)] border border-amber-500/20 rounded-lg p-4"
@@ -55,21 +60,21 @@ export default function ResultsSummary({ results }: ResultsSummaryProps) {
           <div className="grid grid-cols-3 gap-4">
             <div className="text-center" data-testid="prize-1st">
               <div className="text-lg font-bold text-amber-400">1st</div>
-              <div className="text-sm text-slate-400">50%</div>
+              {namesShares && <div className="text-sm text-slate-400">50%</div>}
               <div className="font-semibold text-[rgb(220,235,255)]">
                 <Currency amount={results.prizeDistribution.first ?? Number.NaN} />
               </div>
             </div>
             <div className="text-center" data-testid="prize-2nd">
               <div className="text-lg font-bold text-slate-400">2nd</div>
-              <div className="text-sm text-slate-400">30%</div>
+              {namesShares && <div className="text-sm text-slate-400">30%</div>}
               <div className="font-semibold text-[rgb(220,235,255)]">
                 <Currency amount={results.prizeDistribution.second ?? Number.NaN} />
               </div>
             </div>
             <div className="text-center" data-testid="prize-3rd">
               <div className="text-lg font-bold text-orange-600">3rd</div>
-              <div className="text-sm text-slate-400">20%</div>
+              {namesShares && <div className="text-sm text-slate-400">20%</div>}
               <div className="font-semibold text-orange-600">
                 <Currency amount={results.prizeDistribution.third ?? Number.NaN} />
               </div>

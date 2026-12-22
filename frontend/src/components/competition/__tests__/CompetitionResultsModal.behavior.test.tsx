@@ -448,7 +448,7 @@ describe('CompetitionResultsModal — behavior (Equoria-o5hub.34)', () => {
     expect(screen.queryByText('N/A')).not.toBeInTheDocument();
   });
 
-  it('shows no prize pool and no prize amount for a conformation show', async () => {
+  it('shows a free conformation show’s ribbon with no prize pool and no prize amount', async () => {
     const ribbonRow: ParticipantResult = {
       ...RESULTS.results[1],
       prizeWon: null,
@@ -467,7 +467,51 @@ describe('CompetitionResultsModal — behavior (Equoria-o5hub.34)', () => {
 
     expect(screen.queryByTestId('prize-distribution')).not.toBeInTheDocument();
     expect(screen.getByTestId('prize-value')).toHaveTextContent('—');
+    expect(screen.getByTestId('conformation-ribbon')).toHaveTextContent('Blue ribbon');
+    expect(screen.queryByText(/\b0 EQ/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('prize-summary-card')).not.toBeInTheDocument();
+  });
+
+  describe('a conformation show that paid its entry fees out (Q-DESK-1054)', () => {
+    const ribbons = ['Blue', 'Red', 'Yellow'];
+    const paid = (prizes: number[]): CompetitionResults => ({
+      ...RESULTS,
+      discipline: 'Conformation',
+      showType: 'conformation',
+      prizePool: prizes.reduce((sum, prize) => sum + prize, 0),
+      totalParticipants: prizes.length,
+      results: prizes.map((prizeWon, index) => ({
+        ...RESULTS.results[1],
+        rank: index + 1,
+        horseId: 201 + index,
+        isCurrentUser: index === 0,
+        prizeWon,
+        conformationAward: { ribbon: ribbons[index], titlePoints: 5 },
+      })),
+    });
+
+    it('shows each place’s ribbon and winnings, the pool, and the player’s own prize', async () => {
+      renderModal(paid([150, 90, 60]));
+      await screen.findByTestId('results-table');
+
+      const winner = within(screen.getByTestId('result-row-201'));
+      expect(winner.getByTestId('conformation-ribbon')).toHaveTextContent('Blue ribbon');
+      expect(winner.getByTestId('prize-value')).toHaveTextContent('150 EQ');
+      const dist = within(screen.getByTestId('prize-distribution'));
+      expect(dist.getByText(/prize pool/i)).toHaveTextContent('300 EQ');
+      expect(dist.getByTestId('prize-1st')).toHaveTextContent(/^1st50%150 EQ$/);
+      expect(dist.getByTestId('prize-3rd')).toHaveTextContent(/^3rd20%60 EQ$/);
+      expect(screen.getByTestId('prize-summary-card')).toBeInTheDocument();
+    });
+
+    it('names no 50/30/20 share when a short field split the pool between fewer places', async () => {
+      renderModal(paid([125, 75]));
+      const dist = within(await screen.findByTestId('prize-distribution'));
+
+      expect(dist.getByTestId('prize-1st')).toHaveTextContent(/^1st125 EQ$/);
+      expect(dist.getByTestId('prize-2nd')).toHaveTextContent(/^2nd75 EQ$/);
+      expect(dist.getByTestId('prize-3rd')).toHaveTextContent(/^3rd—$/);
+    });
   });
 
   it('shows a loading skeleton while the results are fetched, then the table', async () => {

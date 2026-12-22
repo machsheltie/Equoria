@@ -91,7 +91,7 @@ export function useCompetitionResultsModal({
   const userPrizes: HorsePrize[] = useMemo(() => {
     if (!results?.results) return [];
 
-    // Only placings that were actually paid prize money (conformation pays none).
+    // Only placings that were actually paid prize money (a free conformation show pays none).
     // `isCurrentUser` is the player's own entry, never the horse's current owner:
     // after a sale the prize stays with the seller who entered (q256, Equoria-j52zs).
     return results.results.flatMap((r) =>

@@ -352,6 +352,11 @@ const ResultsRankings = memo(function ResultsRankings({
                       {result.rank ?? '—'}
                     </span>
                     {result.rank !== null && <PlacementBadge rank={result.rank} />}
+                    {result.conformationAward && (
+                      <span className="parade-ribbon" data-testid="conformation-ribbon">
+                        {`${result.conformationAward.ribbon} ribbon`}
+                      </span>
+                    )}
                     {/* A Parade ribbon by place, named in words (P-18, Equoria-6y89o). */}
                     {result.paradeAward && (
                       <span className="parade-ribbon" data-testid="parade-ribbon">

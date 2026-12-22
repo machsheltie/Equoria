@@ -5,7 +5,7 @@
  * upcoming first, then past shows newest first (the server's order). Columns
  * per R7: date (Eastern calendar), show, competition type, placement (podium
  * metals + ordinal text; "Upcoming" before a show runs), Horse Points,
- * winnings (a ribbon for conformation), and the owner's stat gain. Unknown
+ * winnings (a conformation ribbon, beside any EQ it paid), and the owner's stat gain. Unknown
  * values show "—", never 0. No score breakdown (R5) and no "XP" anywhere.
  *
  * Real component + React Query; the network boundary is MSW on the real route
@@ -188,7 +188,7 @@ describe('ShowResultsTab', () => {
       '500 EQ',
       '+1 Intelligence',
     ]);
-    // Conformation: its own type and the ribbon in place of coins.
+    // Conformation: its own type, and only the ribbon when the show paid no coins.
     expect(cells('Starfall Breed Show')).toEqual([
       'Oct 10, 2026',
       'Starfall Breed Show',
@@ -208,6 +208,33 @@ describe('ShowResultsTab', () => {
       '—',
       '—',
     ]);
+  });
+
+  it('shows EQ beside the ribbon of a conformation show that paid (Q-DESK-1054)', async () => {
+    const shown = (showId: number, placement: number, winnings: number, ribbon: string) =>
+      row({
+        showId,
+        showName: `Conformation Show ${showId}`,
+        competitionType: { showType: 'conformation', discipline: 'Conformation' },
+        placement,
+        winnings,
+        conformationAward: { ribbon, titlePoints: 2 },
+      });
+    server.use(
+      http.get(ROUTE, () =>
+        HttpResponse.json({
+          success: true,
+          data: [shown(12, 1, 150, 'Blue'), shown(11, 4, 0, 'White')],
+          pagination: pagination(1, 1, 2),
+        })
+      )
+    );
+    renderTab();
+    await findLedger();
+
+    expect(cellsOf(rowFor('Conformation Show 12'))[5]).toBe('150 EQBlue ribbon');
+    // Fourth is paid nothing: its ribbon alone, never "0 EQ".
+    expect(cellsOf(rowFor('Conformation Show 11'))[5]).toBe('White ribbon');
   });
 
   it('says a held show has delayed results, and nothing else about it', async () => {

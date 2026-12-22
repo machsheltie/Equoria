@@ -43,8 +43,8 @@ export function useConformationEligibility(
  * POST /api/v1/competition/conformation/enter
  *
  * Invalidates: competitions cache (entry list / participant counts), user
- * balance (the show's entry fee is debited on entry — Equoria-mwjst), and the
- * eligibility cache for the entered horse.
+ * balance and the Bank's history (the show's entry fee is debited on entry —
+ * Equoria-mwjst), and the eligibility cache for the entered horse.
  */
 export function useEnterConformationShow() {
   const queryClient = useQueryClient();
@@ -58,6 +58,7 @@ export function useEnterConformationShow() {
       // no component reads (see Equoria-bvddn.41). Kept symmetric with
       // useEnterCompetition's real ['profile'] invalidation.
       queryClient.invalidateQueries({ queryKey: ['profile'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({
         queryKey: ['competitions', 'conformation', 'eligibility', variables.horseId],
       });
