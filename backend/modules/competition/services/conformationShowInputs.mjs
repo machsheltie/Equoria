@@ -13,7 +13,8 @@
  * born-in-game test, the familiarity pairs, the launch-day assignments and the
  * groom profiles an old entry needs. Read-only: nothing here writes or locks.
  *
- * The arithmetic is in ../rules/conformationShowRules.mjs.
+ * The arithmetic is in ../rules/conformationShowRules.mjs, the age classes in
+ * ../rules/conformationClassRules.mjs.
  */
 
 import { activeTraitSet } from '../../horses/index.mjs';
@@ -39,6 +40,7 @@ import {
   turnoutPoints,
   turnoutWindowDayIndexes,
 } from '../rules/conformationShowRules.mjs';
+import { conformationClassOnShowNight } from '../rules/conformationClassRules.mjs';
 import { rollLuckPercent } from './competitionScoring.mjs';
 
 /** The horse fields a Conformation Show score reads. */
@@ -267,6 +269,7 @@ export async function freezeConformationEntries(tx, show, resolved, { now, rng }
       entrantUserId: entry.userId,
       // Read under the claim, before any wait on a horse row; a held class keeps it.
       runOwnerUserId: horse.userId ?? null,
+      ageClass: conformationClassOnShowNight(horse, show.closeDate, now).key,
       feePaid: entry.feePaid ?? 0,
       groomId: groom.id ?? null,
       liveGroomId: entry.groom?.id ?? null,
@@ -336,4 +339,32 @@ export async function repairHeldEntries(tx, frozen) {
       movement: f.broken.includes('gaits') ? live.gaits : f.movement,
     };
   });
+}
+
+/**
+ * The entries of a held show, each with its age class (Equoria-ywt9y.1). A show held before
+ * there were classes saved none: its horses get the class of the same show night. A horse
+ * deleted since has no birth date left to read, so it stays without one.
+ *
+ * @param {object} tx
+ * @param {{ closeDate: Date }} show
+ * @param {Array<object>} frozen - the held show's frozen entries
+ * @param {Date} now
+ * @returns {Promise<Array<object>>}
+ */
+export async function withHeldClasses(tx, show, frozen, now) {
+  const unclassed = frozen.filter(f => !f.ageClass).map(f => f.horseId);
+  if (unclassed.length === 0) {
+    return frozen;
+  }
+  const rows = await tx.horse.findMany({
+    where: { id: { in: unclassed } },
+    select: { id: true, age: true, dateOfBirth: true },
+  });
+  const classByHorse = new Map(
+    rows.map(h => [h.id, conformationClassOnShowNight(h, show.closeDate, now).key]),
+  );
+  return frozen.map(f =>
+    f.ageClass ? f : { ...f, ageClass: classByHorse.get(f.horseId) ?? null },
+  );
 }

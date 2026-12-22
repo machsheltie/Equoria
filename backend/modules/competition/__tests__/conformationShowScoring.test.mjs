@@ -19,10 +19,8 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
   calculateConformationScore,
-  getConformationAgeClass,
   validateConformationEntry,
   conformationShowConfig,
-  conformationAgeClasses,
 } from '../services/conformationShowService.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
@@ -114,70 +112,11 @@ describe('calculateConformationScore', () => {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Task 4.4: getConformationAgeClass — all 5 bands + boundary values
+// RETIRED (Equoria-ywt9y.1). Old contract: getConformationAgeClass gave five labels
+// (Weanling, Yearling, Youngstock, Junior 3-5, Senior 6+) that nothing was judged by. New
+// rulings (Stacey, Q-DESK-880 and Q-DESK-991): four classes, by the age on the show night,
+// and horses are judged in them. Pinned in conformationClassRules.test.mjs.
 // ---------------------------------------------------------------------------
-
-describe('getConformationAgeClass', () => {
-  test('age 0 → Weanling', () => {
-    expect(getConformationAgeClass(0)).toBe(conformationAgeClasses.WEANLING);
-  });
-
-  test('age 0.5 → Weanling', () => {
-    expect(getConformationAgeClass(0.5)).toBe(conformationAgeClasses.WEANLING);
-  });
-
-  test('age 1 → Yearling (boundary: exactly 1)', () => {
-    expect(getConformationAgeClass(1)).toBe(conformationAgeClasses.YEARLING);
-  });
-
-  test('age 1.5 → Yearling', () => {
-    expect(getConformationAgeClass(1.5)).toBe(conformationAgeClasses.YEARLING);
-  });
-
-  test('age 2 → Youngstock (boundary: exactly 2)', () => {
-    expect(getConformationAgeClass(2)).toBe(conformationAgeClasses.YOUNGSTOCK);
-  });
-
-  test('age 2.9 → Youngstock', () => {
-    expect(getConformationAgeClass(2.9)).toBe(conformationAgeClasses.YOUNGSTOCK);
-  });
-
-  test('age 3 → Junior (boundary: exactly 3)', () => {
-    expect(getConformationAgeClass(3)).toBe(conformationAgeClasses.JUNIOR);
-  });
-
-  test('age 5 → Junior (upper boundary of Junior band)', () => {
-    expect(getConformationAgeClass(5)).toBe(conformationAgeClasses.JUNIOR);
-  });
-
-  test('age 5.9 → Junior', () => {
-    expect(getConformationAgeClass(5.9)).toBe(conformationAgeClasses.JUNIOR);
-  });
-
-  test('age 6 → Senior (boundary: exactly 6)', () => {
-    expect(getConformationAgeClass(6)).toBe(conformationAgeClasses.SENIOR);
-  });
-
-  test('age 20 → Senior', () => {
-    expect(getConformationAgeClass(20)).toBe(conformationAgeClasses.SENIOR);
-  });
-
-  test('conformationAgeClasses has 5 entries', () => {
-    expect(Object.keys(conformationAgeClasses)).toHaveLength(5);
-  });
-
-  test('age -1 (negative) → Weanling (guarded, not SENIOR)', () => {
-    expect(getConformationAgeClass(-1)).toBe(conformationAgeClasses.WEANLING);
-  });
-
-  test('NaN → Weanling (guarded, not SENIOR)', () => {
-    expect(getConformationAgeClass(NaN)).toBe(conformationAgeClasses.WEANLING);
-  });
-
-  test('Infinity → Weanling (guarded, not SENIOR)', () => {
-    expect(getConformationAgeClass(Infinity)).toBe(conformationAgeClasses.WEANLING);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // calculateSynergy and the 65/20/8/7 calculateConformationShowScore — RETIRED
@@ -285,7 +224,7 @@ describe('validateConformationEntry (real DB)', () => {
 
   test('assigns correct age class for valid horse', async () => {
     const result = await validateConformationEntry(horse, groom, user.id);
-    expect(result.ageClass).toBe(conformationAgeClasses.JUNIOR);
+    expect(result.ageClass).toBe('Adults');
   });
 
   test('rejects when groom is not assigned to horse', async () => {
@@ -374,11 +313,11 @@ describe('validateConformationEntry (real DB)', () => {
     },
   );
 
-  test('accepts horse with age 0 (Weanling)', async () => {
-    const weanling = { ...horse, age: 0, health: 'Excellent' };
-    const result = await validateConformationEntry(weanling, groom, user.id);
+  test('accepts a newborn foal', async () => {
+    const newborn = { ...horse, age: 0, health: 'Excellent' };
+    const result = await validateConformationEntry(newborn, groom, user.id);
     expect(result.valid).toBe(true);
-    expect(result.ageClass).toBe(conformationAgeClasses.WEANLING);
+    expect(result.ageClass).toBe('Foals and Yearlings');
   });
 
   test('rejects horse with age < 0 (invalid age)', async () => {

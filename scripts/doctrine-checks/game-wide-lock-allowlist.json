@@ -496,6 +496,16 @@
       "reason": "repairHeldEntries(tx, frozen): re-reads the broken horses of the one held class handed; no writes."
     },
     {
+      "name": "withHeldClasses",
+      "files": ["backend/modules/competition/services/conformationShowInputs.mjs"],
+      "reason": "withHeldClasses(tx, show, frozen, now): reads the age and birth date of the horses of the one held show handed; no writes (Equoria-ywt9y.1)."
+    },
+    {
+      "name": "rankConformationClasses",
+      "files": ["backend/modules/competition/services/conformationShowRanking.mjs"],
+      "reason": "rankConformationClasses(frozen, presentHorseIds, rng): ranks the entries handed, one show's; no database (Equoria-ywt9y.1)."
+    },
+    {
       "name": "creditIncrementedHorsePointsCore",
       "files": ["backend/modules/horses/services/horseXpModelService.mjs"],
       "reason": "creditIncrementedHorsePointsCore(db, awards): stat points and audit rows for the horses handed, whose Points its caller has just added."
@@ -516,14 +526,14 @@
       "reason": "lockConformationPlayersTx(tx, userIds): locks the user rows handed, the entrants of one show; no writes (Equoria-cjz1j.1)."
     },
     {
-      "name": "conformationPotTx",
+      "name": "conformationPotsTx",
       "files": ["backend/modules/competition/services/conformationShowPayout.mjs"],
-      "reason": "conformationPotTx(tx, showId, withdrawn): reads the one show and returns the fees it has to share; no writes (Equoria-cjz1j.1)."
+      "reason": "conformationPotsTx(tx, showId, classes, withdrawn): reads the one show and returns the fees each of its classes has to share; no writes (Equoria-cjz1j.1, Equoria-ywt9y.1)."
     },
     {
       "name": "planConformationPrizes",
       "files": ["backend/modules/competition/services/conformationShowPayout.mjs"],
-      "reason": "planConformationPrizes(groups): pure arithmetic on the placings handed; no database (Equoria-cjz1j.1)."
+      "reason": "planConformationPrizes(classes): pure arithmetic on the placings handed; no database (Equoria-cjz1j.1)."
     },
     {
       "name": "payConformationPrizesInTx",
@@ -1151,6 +1161,7 @@
       "backend/modules/competition/rules/competitionRewards.mjs",
       "backend/modules/competition/rules/competitiveRiderSynergy.mjs",
       "backend/modules/competition/rules/confidentComposure.mjs",
+      "backend/modules/competition/rules/conformationClassRules.mjs",
       "backend/modules/competition/rules/conformationShowRules.mjs",
       "backend/modules/competition/rules/disciplineRules.mjs",
       "backend/modules/competition/rules/excitablePenalty.mjs",

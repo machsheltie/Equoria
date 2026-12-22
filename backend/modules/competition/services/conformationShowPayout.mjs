@@ -5,9 +5,11 @@
  * Coins (Q-DESK-986: "all the fees go back out as prizes split 50/30/20, like the
  * game's Parades"): only a show the game itself holds, and only the entry fees it holds.
  * A show with a creator or a club still sends its fees there, and a show that holds no
- * fees moves no coins. Experience (Q-DESK-881): 20/15/10 for the top three of every
- * Conformation Show, from the ridden award table. The player who entered the horse gets
- * both, even if the horse is sold or gone since (q256, Q-DESK-950, Q-DESK-972).
+ * fees moves no coins. Each age class pays out the fees of its own horses (Q-DESK-1058,
+ * Equoria-ywt9y.1), so a horse alone in its class gets its fee back. Experience
+ * (Q-DESK-881): 20/15/10 for the top three of every class, from the ridden award table. The
+ * player who entered the horse gets both, even if the horse is sold or gone since (q256,
+ * Q-DESK-950, Q-DESK-972).
  *
  * A settlement writes each result's prize before it moves the coins, so the shares are
  * planned first and paid exactly, or the whole settlement rolls back.
@@ -42,17 +44,24 @@ export async function lockConformationPlayersTx(tx, userIds) {
   return new Set(ids);
 }
 
+const feesOf = entries => entries.reduce((sum, f) => sum + (f.feePaid ?? 0), 0);
+
 /**
- * The coins a claimed show has to share out: the fees it holds, less those that go back to
- * withdrawn entries. 0 for a show that is not the game's own, or that holds none. Read under
- * the claim, so nothing can add to it.
+ * The coins each class of a claimed show has to share out: what its own horses paid
+ * (Q-DESK-1058). Withdrawn entries have theirs back. All 0 for a show that is not the game's
+ * own, or that holds none. Read under the claim, so nothing can add to it.
+ *
+ * A horse deleted before the show was judged took its entry with it, and with that the class
+ * its fee belonged to. Those coins go to the class with the most horses (the youngest of
+ * equals), so that everything the show holds is paid out.
  *
  * @param {object} tx
  * @param {number} showId
+ * @param {Array<Array<{ feePaid: number }>>} classes - the entries of each class
  * @param {Array<{ feePaid: number }>} withdrawn
- * @returns {Promise<number>}
+ * @returns {Promise<number[]>} the pot of each class, in the order given
  */
-export async function conformationPotTx(tx, showId, withdrawn) {
+export async function conformationPotsTx(tx, showId, classes, withdrawn) {
   const show = await tx.show.findUnique({
     where: { id: showId },
     select: {
@@ -64,27 +73,32 @@ export async function conformationPotTx(tx, showId, withdrawn) {
     },
   });
   if (!isGameHeldConformationShow(show) || show.feeEscrow <= 0) {
-    return 0;
+    return classes.map(() => 0);
   }
-  const pot = show.feeEscrow - withdrawn.reduce((sum, f) => sum + (f.feePaid ?? 0), 0);
-  if (pot < 0) {
+  const pots = classes.map(feesOf);
+  const left = show.feeEscrow - feesOf(withdrawn) - feesOf(classes.flat());
+  if (left < 0) {
     throw new Error(
-      `Conformation show ${showId} holds ${show.feeEscrow} coins of entry fees, less than its withdrawn entries paid`,
+      `Conformation show ${showId} holds ${show.feeEscrow} coins of entry fees, ${-left} less than its entries paid`,
     );
   }
-  return pot;
+  if (left > 0 && classes.length > 0) {
+    const most = Math.max(...classes.map(entries => entries.length));
+    pots[classes.findIndex(entries => entries.length === most)] += left;
+  }
+  return pots;
 }
 
 /**
- * The prize of every placed horse. Each group is ranked on its own and shares its own pot,
+ * The prize of every placed horse. Each class is ranked on its own and shares its own pot,
  * 50/30/20, a short field in the same proportion, the rounding to first (the Parade rule).
  *
- * @param {Array<{ pot: number, placed: Array<{ horse: { id: number }, placement: number }> }>} groups
- * @returns {Map<number, number|null>} by horse id; null where the group has no pot
+ * @param {Array<{ pot: number, placed: Array<{ horse: { id: number }, placement: number }> }>} classes
+ * @returns {Map<number, number|null>} by horse id; null where the class has no pot
  */
-export function planConformationPrizes(groups) {
+export function planConformationPrizes(classes) {
   const prizes = new Map();
-  for (const { pot, placed } of groups) {
+  for (const { pot, placed } of classes) {
     for (const { horse, placement } of placed) {
       prizes.set(horse.id, pot > 0 ? calculateParadePrize(pot, placement, placed.length) : null);
     }
@@ -133,7 +147,7 @@ export async function payConformationPrizesInTx(tx, show, placed) {
 }
 
 /**
- * Give the top three their player experience, players in ascending order.
+ * Give the top three of every class their player experience, players in ascending order.
  *
  * @param {object} tx
  * @param {{ id: number }} show

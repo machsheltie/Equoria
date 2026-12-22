@@ -38,7 +38,6 @@ export {
   fragilePercent,
   hasActiveFragile,
 } from './rules/fragilePenalty.mjs';
-export { isValidConformationClass } from './services/conformationShowScoring.mjs';
 export { backfillQueuedConformationShowHandling } from './services/conformationShowHandlingBackfill.mjs';
 // executeClosedShows is the overnight show executor: a service with an optional
 // Express (req, res) signature, called by the nightly jobs

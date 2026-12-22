@@ -26,10 +26,12 @@ import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { checkGroomMayWork } from '../../grooms/index.mjs';
 import { invalidateHorseXpCaches } from '../../horses/index.mjs';
 import { finalizeStaffNews } from '../../staff/index.mjs';
+import { entryRefusals, maxEntryAgeYears } from '../../../utils/competitionEntryRules.mjs';
+import { conformationClassOnShowNight } from '../rules/conformationClassRules.mjs';
 import { EntryRefusalError } from './entryEligibility.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 
-import { conformationShowConfig, getConformationAgeClass } from './conformationShowScoring.mjs';
+import { conformationShowConfig } from './conformationShowScoring.mjs';
 import { showHandlingFor } from './conformationShowInputs.mjs';
 import { announcePlacement } from '../shows/placementNotice.mjs';
 import {
@@ -46,10 +48,7 @@ import {
 // by the split. Public-export parity per Equoria-urqic.7.
 export {
   conformationShowConfig,
-  conformationAgeClasses,
-  isValidConformationClass,
   calculateConformationScore,
-  getConformationAgeClass,
   calculateConformationShowScore,
   rewardTable,
   breedingBoostCap,
@@ -95,9 +94,9 @@ export function conformationGroomSnapshot(groom, showHandling) {
 /**
  * Validate conformation show entry requirements — AC3, AC4.
  *
- * There is no class to choose: conformation classes are not settled yet (owner
- * ruling 2026-10-20, Equoria-mwjst), so entry takes none and scoring is
- * class-neutral.
+ * There is no class to choose: the server puts the horse in the age class it is in on
+ * the show night (conformationClassRules.mjs; owner rulings Q-DESK-880 and Q-DESK-991),
+ * the class it is then judged in.
  *
  * Rejects if:
  *  - horse is not owned by userId
@@ -106,6 +105,8 @@ export function conformationGroomSnapshot(groom, showHandling) {
  *  - groom is not actively assigned to the horse (how long it has been
  *    assigned does not matter: owner ruling 2026-10-29, q272, Equoria-roa3f)
  *  - horse.age < 0 (negative age is invalid)
+ *  - the horse is over 20 today, as in ridden shows. One that turns 21 after it entered
+ *    keeps its entry (Equoria-ywt9y.1).
  *
  * Health is not judged here. Owner rulings 2026-10-23 (Equoria-0d4wa,
  * Equoria-u0jop): the only health bar is Fair or better (displayed health not
@@ -119,9 +120,18 @@ export function conformationGroomSnapshot(groom, showHandling) {
  * @param {Object} groom
  * @param {string} userId
  * @param {Object} [client] - Prisma client or the entry transaction
+ * @param {{ closeDate?: Date|null }} [show] - the show entered; without one, `ageClass` is the
+ *   class of the horse's age today
  * @returns {Promise<{valid: boolean, errors: string[], warnings: string[], assignment: Object|null, ageClass: string|null}>}
+ *   `ageClass`: the class name players read; null for a horse whose age keeps it out
  */
-export async function validateConformationEntry(horse, groom, userId, client = prisma) {
+export async function validateConformationEntry(
+  horse,
+  groom,
+  userId,
+  client = prisma,
+  { closeDate = null } = {},
+) {
   try {
     if (!horse || !groom) {
       return {
@@ -177,9 +187,15 @@ export async function validateConformationEntry(horse, groom, userId, client = p
       errors.push('Horse age is invalid (negative)');
     }
 
-    // Assign age class for the entry on the live Eastern age (Equoria-66qkj: a
-    // birthday the nightly job has not recorded yet counts).
-    const ageClass = ageIsInvalid ? null : getConformationAgeClass(liveHorseAgeYears(horse));
+    // The live Eastern age (Equoria-66qkj: a birthday the nightly job has not
+    // recorded yet counts).
+    const now = new Date();
+    const isTooOld = !ageIsInvalid && liveHorseAgeYears(horse, now) > maxEntryAgeYears;
+    if (isTooOld) {
+      errors.push(entryRefusals.ageTooOld.message);
+    }
+    const ageClass =
+      ageIsInvalid || isTooOld ? null : conformationClassOnShowNight(horse, closeDate, now).name;
 
     // Conformation scores advisory: a horse without them is never judged on an
     // invented value; its class is held until they are restored (Q-DESK-482).
@@ -225,11 +241,15 @@ export async function validateConformationEntry(horse, groom, userId, client = p
  * otherwise eligible (validateConformationEntry, on this transaction).
  *
  * @param {Object} tx - the entry transaction
- * @param {{ horseId: number, groomId: number, userId: string }} input
+ * @param {{ horseId: number, groomId: number, userId: string, closeDate?: Date|null }} input -
+ *   `closeDate`: the show's closing, which fixes the class the entry is told
  * @returns {Promise<{ groomId: number, groomSnapshot: Object, ageClass: string|null, warnings: string[] }>}
  * @throws {EntryRefusalError}
  */
-export async function checkConformationEntryInTx(tx, { horseId, groomId, userId }) {
+export async function checkConformationEntryInTx(
+  tx,
+  { horseId, groomId, userId, closeDate = null },
+) {
   const locked = await tx.$queryRaw`
     SELECT "id" FROM "grooms" WHERE "id" = ${groomId} AND "userId" = ${userId} FOR UPDATE`;
   if (locked.length !== 1) {
@@ -248,7 +268,7 @@ export async function checkConformationEntryInTx(tx, { horseId, groomId, userId 
       badHealthMessage(horse.name, 'enter competitions'),
     );
   }
-  const result = await validateConformationEntry(horse, groom, userId, tx);
+  const result = await validateConformationEntry(horse, groom, userId, tx, { closeDate });
   if (!result.valid) {
     throw new EntryRefusalError('conformationIneligible', undefined, result.errors);
   }
@@ -346,11 +366,11 @@ async function dropHorsePointsCaches(results) {
 
 /**
  * Settle one due conformation show, or hold it (Equoria-k1p62.9): score every
- * entry from its inputs frozen at the run, rank (ties re-roll luck), award
+ * entry from its inputs frozen at the run, rank each age class (ties re-roll luck), award
  * ribbons, title points, titles, breeding-value boosts, Horse Points and the top three
  * players' experience, write a CompetitionResult per horse with its score inputs, and
  * complete the show. The entry fees it holds go to its creator or club or, at a show the
- * game itself holds, to the top three as prizes (Equoria-cjz1j.1). A class
+ * game itself holds, to each class's top three as prizes (Equoria-cjz1j.1). A show
  * with a horse whose core data is broken is held instead and re-run nightly
  * (owner ruling Q-DESK-482); a held class returns no results.
  *
@@ -361,7 +381,7 @@ async function dropHorsePointsCaches(results) {
  * @param {number} showId
  * @param {{ now?: Date, rng?: () => number }} [options] - the settlement clock and the
  *   luck source (one roll per entry, then the tie re-rolls)
- * @returns {Promise<Array<{horseId, placement, score, ribbon, titlePoints, horsePoints, newTitle, breedingValueBoost}>>}
+ * @returns {Promise<Array<{horseId, ageClass, placement, score, ribbon, titlePoints, horsePoints, newTitle, breedingValueBoost}>>}
  * @throws {Error} statusCode 400 for a missing or non-conformation show
  * @throws {ConformationShowAlreadySettledError} already settled or claimed
  * @throws {ConformationShowNotDueError} closeDate has not passed

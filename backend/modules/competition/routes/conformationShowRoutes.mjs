@@ -17,7 +17,7 @@
  */
 
 import express from 'express';
-import { body, param, validationResult } from 'express-validator';
+import { body, param, query, validationResult } from 'express-validator';
 import {
   queryRateLimiter,
   mutationRateLimiter,
@@ -66,6 +66,13 @@ const validateHorseIdParam = [
   param('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
 ];
 
+const validateOptionalShowId = [
+  query('showId')
+    .optional()
+    .isInt({ min: 1, max: 2147483647 })
+    .withMessage('showId must be a positive integer'),
+];
+
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
@@ -88,7 +95,8 @@ router.post(
 
 /**
  * GET /api/v1/competition/conformation/eligibility/:horseId
- * Check if a horse is eligible for conformation shows.
+ * Check if a horse is eligible for conformation shows. `?showId=` (optional) names the show
+ * it would enter, so the answer has the age class it shows in there.
  *
  * Ownership validated via requireOwnership middleware (params-based,
  * Equoria-s433); controller reads req.horse instead of inline lookup.
@@ -97,6 +105,7 @@ router.get(
   '/eligibility/:horseId',
   queryRateLimiter,
   validateHorseIdParam,
+  validateOptionalShowId,
   enforceValidation,
   requireOwnership('horse', { idParam: 'horseId' }),
   checkConformationEligibility,

@@ -322,12 +322,14 @@ describe('in-memory age reads and shown ages follow the live age (real clock)', 
     expect(ageRefusal(daysAgo(21 * 7))).toBe('ageTooOld');
   });
 
-  it('the conformation age class moves on the 1st birthday; a negative stored age is still invalid', async () => {
+  // Old contract: the label moved from Weanling to Yearling on the 1st birthday. New rulings
+  // (Q-DESK-880, Equoria-ywt9y.1): foals and yearlings share a class, so the 2nd birthday moves it.
+  it('the conformation age class moves on the 2nd birthday; a negative stored age is still invalid', async () => {
     // id null: the pure-input path (no groom-assignment read).
     const classOf = async horse =>
       (await validateConformationEntry({ id: null, ...horse }, { id: null }, 'uid')).ageClass;
-    expect(await classOf({ age: 0, dateOfBirth: daysAgo(6) })).toBe('Weanling');
-    expect(await classOf({ age: 0, dateOfBirth: daysAgo(7) })).toBe('Yearling');
+    expect(await classOf({ age: 1, dateOfBirth: daysAgo(13) })).toBe('Foals and Yearlings');
+    expect(await classOf({ age: 1, dateOfBirth: daysAgo(14) })).toBe('Youngstock');
     const invalid = await validateConformationEntry(
       { id: null, age: -1, dateOfBirth: daysAgo(0) },
       { id: null },

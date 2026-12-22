@@ -8,8 +8,6 @@ import {
   horseHealthStatusValues,
   DISCIPLINES,
   disciplineValues,
-  conformationClasses,
-  conformationClassValues,
   competitionPlacements,
   competitionPlacementValues,
   groomPersonalities,
@@ -148,23 +146,6 @@ describe('disciplineValues', () => {
     for (const v of disciplineValues) {
       expect(typeof v).toBe('string');
     }
-  });
-});
-
-// ─── conformationClasses ─────────────────────────────────────────────────────
-
-describe('conformationClasses', () => {
-  it('is an object with string values', () => {
-    expect(typeof conformationClasses).toBe('object');
-    for (const v of Object.values(conformationClasses)) {
-      expect(typeof v).toBe('string');
-    }
-  });
-});
-
-describe('conformationClassValues', () => {
-  it('is an array', () => {
-    expect(Array.isArray(conformationClassValues)).toBe(true);
   });
 });
 

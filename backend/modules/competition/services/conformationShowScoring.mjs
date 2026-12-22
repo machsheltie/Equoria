@@ -2,10 +2,11 @@
  * Conformation Show Scoring & Rewards
  *
  * Pure, DB-free helpers extracted from conformationShowService.mjs
- * (Equoria-urqic.7 file-size split): the score, age-class assignment and the
- * placement -> reward / title-threshold / breeding-boost resolution. No Prisma
- * I/O here; the settlement reads and freezes the inputs
- * (conformationShowInputs.mjs) and settles them (conformationShowRun.mjs).
+ * (Equoria-urqic.7 file-size split): the score and the placement -> reward /
+ * title-threshold / breeding-boost resolution. No Prisma I/O here; the
+ * settlement reads and freezes the inputs (conformationShowInputs.mjs) and
+ * settles them (conformationShowRun.mjs). The age classes are in
+ * ../rules/conformationClassRules.mjs.
  *
  * The score (Equoria-k1p62.9; owner rulings Q-G6, Q-G6-FINAL, Q-DESK-463,
  * Q-DESK-479..483, Q-DESK-530/531; arithmetic in ../rules/conformationShowRules.mjs):
@@ -22,7 +23,6 @@
  */
 
 import logger from '../../../utils/logger.mjs';
-import { conformationClasses } from '../../../constants/schema.mjs';
 
 import { calculateOverallConformation } from '../../horses/index.mjs';
 import {
@@ -45,33 +45,8 @@ export const conformationShowConfig = Object.freeze({
 });
 
 // ---------------------------------------------------------------------------
-// Age classes — AC4
-// ---------------------------------------------------------------------------
-
-/**
- * Age class definitions for conformation shows.
- * SEPARATE from conformationClasses (sex/category) in schema.mjs — do NOT merge.
- */
-export const conformationAgeClasses = {
-  WEANLING: 'Weanling',
-  YEARLING: 'Yearling',
-  YOUNGSTOCK: 'Youngstock',
-  JUNIOR: 'Junior',
-  SENIOR: 'Senior',
-};
-
-// ---------------------------------------------------------------------------
 // Pure helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Check if a class name is a valid conformation show class (sex/category).
- * @param {string} className
- * @returns {boolean}
- */
-export function isValidConformationClass(className) {
-  return Object.values(conformationClasses).includes(className);
-}
 
 /**
  * The overall conformation of 8 regions for display and entry advice. Returns
@@ -94,30 +69,6 @@ export function calculateConformationScore(conformationScores) {
     );
     return 50;
   }
-}
-
-/**
- * Assign an age class to a horse based on age in years — AC4.
- * @param {number} ageInYears
- * @returns {string} One of conformationAgeClasses values
- */
-export function getConformationAgeClass(ageInYears) {
-  if (!Number.isFinite(ageInYears) || ageInYears < 0) {
-    return conformationAgeClasses.WEANLING;
-  }
-  if (ageInYears < 1) {
-    return conformationAgeClasses.WEANLING;
-  }
-  if (ageInYears < 2) {
-    return conformationAgeClasses.YEARLING;
-  }
-  if (ageInYears < 3) {
-    return conformationAgeClasses.YOUNGSTOCK;
-  }
-  if (ageInYears < 6) {
-    return conformationAgeClasses.JUNIOR;
-  }
-  return conformationAgeClasses.SENIOR;
 }
 
 /**

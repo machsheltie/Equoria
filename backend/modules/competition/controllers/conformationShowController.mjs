@@ -52,8 +52,8 @@ async function resolveOwnedHorse(req, horseId, userId) {
  * - groomId: must be on the authenticated user's STAFF (Equoria-ypb7d.2: players
  *   engage grooms, they never own them)
  * - showId: must reference a show with showType === 'conformation'
- * There is no class: conformation classes are not settled yet, and entry takes
- * none (owner ruling 2026-10-20, Equoria-mwjst).
+ * There is no class to send: the server decides it from the horse's age on the show
+ * night (Equoria-ywt9y.1), and a class in the body is ignored.
  *
  * Returns 201 on success with entry data including ageClass.
  */
@@ -175,7 +175,7 @@ export async function enterConformationShow(req, res) {
     }
 
     // Run full validation via service layer
-    const result = await validateConformationEntry(horse, groom, userId);
+    const result = await validateConformationEntry(horse, groom, userId, prisma, show);
     if (!result.valid) {
       logger.warn(
         `[conformationShowController.POST /enter] Entry validation failed for horse ${horseId}: ${result.errors.join(', ')}`,
@@ -214,7 +214,12 @@ export async function enterConformationShow(req, res) {
         horseId,
         userId,
         prepareEntry: async tx => {
-          decided = await checkConformationEntryInTx(tx, { horseId, groomId: groom.id, userId });
+          decided = await checkConformationEntryInTx(tx, {
+            horseId,
+            groomId: groom.id,
+            userId,
+            closeDate: show.closeDate,
+          });
           return decided;
         },
       });
@@ -281,6 +286,8 @@ export async function enterConformationShow(req, res) {
  *
  * Automatically resolves the horse's active groom assignment — no groomId
  * required in the request. Returns eligibility status with detailed reasons.
+ * With `?showId=` the class is the one the horse shows in there, by its age on that
+ * show's night (Equoria-ywt9y.1); without it, the class of its age today.
  *
  * Returns 200 with eligibility data (eligible, errors, warnings, ageClass, groomAssigned).
  */
@@ -312,6 +319,20 @@ export async function checkConformationEligibility(req, res) {
       return res.status(404).json({ success: false, message: 'Horse not found' });
     }
 
+    let show = null;
+    if (req.query?.showId !== undefined) {
+      show = await prisma.show.findUnique({
+        where: { id: parseInt(req.query.showId, 10) },
+        select: { showType: true, closeDate: true },
+      });
+      if (!show) {
+        return res.status(400).json({ success: false, message: 'Show not found' });
+      }
+      if (show.showType !== 'conformation') {
+        return res.status(400).json({ success: false, message: 'Show is not a conformation show' });
+      }
+    }
+
     // Resolve active groom assignment
     const assignment = await prisma.groomAssignment.findFirst({
       where: { foalId: horseId, userId, isActive: true },
@@ -325,7 +346,7 @@ export async function checkConformationEligibility(req, res) {
     // Run eligibility check via service layer, plus the entry route's health
     // bar (Fair or better, owner ruling 2026-10-23, Equoria-u0jop) so this
     // never calls a horse eligible for an entry the route refuses.
-    const result = await validateConformationEntry(horse, groom, userId);
+    const result = await validateConformationEntry(horse, groom, userId, prisma, show ?? {});
     if (hasBadHealth(horse)) {
       result.valid = false;
       result.errors.push(badHealthMessage(horse.name, 'enter competitions'));

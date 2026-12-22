@@ -3,8 +3,12 @@
  *
  * One Conformation Show settlement, on executeConformationShow's transaction:
  * claim the show, freeze every entry's inputs at the run, then either settle
- * the class or, when a horse's core data is broken, hold it (owner ruling
+ * the show or, when a horse's core data is broken, hold it (owner ruling
  * Q-DESK-482).
+ *
+ * Horses compete only within their age class on the show night (conformationClassRules.mjs;
+ * Equoria-ywt9y.1, owner rulings Q-DESK-880 and Q-DESK-991): places, ties, every award,
+ * Prestige and the prize pot (Q-DESK-1058) are worked out inside each class.
  *
  * Settling scores each frozen entry (conformationShowScoring.mjs), orders
  * equal final scores by a fresh 1..10 luck re-roll among the tied horses, again
@@ -21,7 +25,7 @@
  * night (the frozen entries, kept in Show.stagedOrdering while the show waits as
  * 'closed'). Each nightly run re-reads only the broken parts of the broken
  * horses: an admin repairs them from a saved record. When every one is whole
- * the class is published from the recorded state. A horse still broken 7 days
+ * the show is published from the recorded state. A horse still broken 7 days
  * after the run is withdrawn: its fee goes back to the player who entered it
  * (the host never receives it), it gets no place or award and is not counted
  * in the field, and its result row records only the withdrawal.
@@ -35,14 +39,10 @@ import { refundWithdrawnEntryFeeInTx, settleShowFeeEscrowInTx } from '../shows/s
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
 import { recordClassPrestigeTx } from '../../horses/index.mjs';
-import { computePlacementAwards, paidPlaceCount } from '../rules/competitionRewards.mjs';
+import { paidPlaceCount } from '../rules/competitionRewards.mjs';
 import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
-import { rankScoredEntries } from './competitionScoring.mjs';
-import {
-  breedingBoostCap,
-  calculateConformationShowScore,
-  resolveReward,
-} from './conformationShowScoring.mjs';
+import { rankConformationClasses } from './conformationShowRanking.mjs';
+import { breedingBoostCap } from './conformationShowScoring.mjs';
 import {
   activeGroomsForLegacyEntries,
   applyConformationRewards,
@@ -51,7 +51,7 @@ import {
 } from './conformationShowSettlement.mjs';
 import {
   awardConformationExperienceInTx,
-  conformationPotTx,
+  conformationPotsTx,
   lockConformationPlayersTx,
   payConformationPrizesInTx,
   planConformationPrizes,
@@ -60,6 +60,7 @@ import {
   conformationScoringHorseSelect,
   freezeConformationEntries,
   repairHeldEntries,
+  withHeldClasses,
 } from './conformationShowInputs.mjs';
 
 /** Version of the stored score-input payload. */
@@ -219,6 +220,7 @@ function scoreInputsOf(f, scored, tieRolls) {
     runOwnerUserId: _runOwner,
     feePaid: _fee,
     liveGroomId: _live,
+    ageClass: _class,
     ...inputs
   } = f;
   return {
@@ -233,46 +235,26 @@ function scoreInputsOf(f, scored, tieRolls) {
 }
 
 /**
- * Score, rank and pay out a class from its frozen entries. The caller holds the User row of
- * every entrant and the show.
+ * Score, rank and pay out a show's classes from its frozen entries. The caller holds the User
+ * row of every entrant and the show.
  * @returns {Promise<{ status: 'completed', results: Array<object>, staffNews: Array<object>,
- *   placings: Array<object> }>} `placings`: the top three, to be told after the commit
+ *   placings: Array<object> }>} `placings`: each class's top three, to be told after the commit
  */
-async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
+async function settleClasses(tx, show, frozen, withdrawn, { now, rng }) {
   const showId = show.id;
-  const scored = frozen.map(f => {
-    const score = calculateConformationShowScore(f);
-    return { entry: { horseId: f.horseId }, f, calc: score, score: score.finalScore };
-  });
-  const tieRolls = new Map();
-  const ranked = rankScoredEntries(scored, rng, ({ horseId, round, roll }) => {
-    if (!tieRolls.has(horseId)) {
-      tieRolls.set(horseId, []);
-    }
-    tieRolls.get(horseId).push({ round, roll });
-  });
   const presentHorseIds = await lockPresentHorsesTx(
     tx,
     [...frozen, ...withdrawn].map(f => f.horseId),
   );
-  const ranking = ranked.map(({ f, calc }, i) => ({
-    horse: { id: f.horseId },
-    // A horse deleted while the class was held keeps its place: its entrant is paid, but no
-    // row can reference it (Equoria-cjz1j.1).
-    horseGone: !presentHorseIds.has(f.horseId),
-    f,
-    calc,
-    finalScore: calc.finalScore,
-    entrantUserId: f.entrantUserId,
-    placement: i + 1,
-    reward: resolveReward(i + 1),
-    horsePoints: computePlacementAwards(i + 1).horseXp,
-    horsePointsReason: `Competition: ${computePlacementAwards(i + 1).ordinal} place in conformation`,
-  }));
-
-  const pot = await conformationPotTx(tx, showId, withdrawn);
-  const prizes = planConformationPrizes([{ pot, placed: ranking }]);
-  const placed = ranking.map(p => ({ ...p, prize: prizes.get(p.horse.id) }));
+  const { classes, tieRolls } = rankConformationClasses(frozen, presentHorseIds, rng);
+  const pots = await conformationPotsTx(
+    tx,
+    showId,
+    classes.map(ranking => ranking.map(p => p.f)),
+    withdrawn,
+  );
+  const prizes = planConformationPrizes(classes.map((placed, i) => ({ pot: pots[i], placed })));
+  const placed = classes.flat().map(p => ({ ...p, prize: prizes.get(p.horse.id) }));
   const present = placed.filter(p => !p.horseGone);
 
   const rewarded = present.length
@@ -291,7 +273,7 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
         runDate: now,
         showName: show.name ?? `Show #${showId}`,
         prizeWon: won.prize,
-        statGains: { ribbon: reward.ribbon, titlePoints: reward.titlePoints },
+        statGains: { ribbon: reward.ribbon, titlePoints: reward.titlePoints, ageClass: f.ageClass },
         horsePointsAwarded: won.horsePoints,
         scoreInputs: scoreInputsOf(f, calc, tieRolls.get(f.horseId) ?? []),
       })),
@@ -319,17 +301,19 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
 
   // Equoria-jyf8c: the Prestige Event Ledger rows of the placed horses (a withdrawn
   // horse is not in the field), in this transaction; the rewards above hold the horses. Each
-  // horse counts for its owner at the run, frozen then (Equoria-vc855).
-  await recordClassPrestigeTx(tx, {
-    show,
-    field: placed.map(p => ({
-      horseId: p.f.horseId,
-      ownerId: runOwnerOrEntrant(p.f, p.entrantUserId),
-      placement: p.placement,
-      horseGone: p.horseGone,
-    })),
-    settledAt: now,
-  });
+  // horse counts for its owner at the run, frozen then (Equoria-vc855). The field is the class.
+  for (const ranking of classes) {
+    await recordClassPrestigeTx(tx, {
+      show,
+      field: ranking.map(p => ({
+        horseId: p.f.horseId,
+        ownerId: runOwnerOrEntrant(p.f, p.entrantUserId),
+        placement: p.placement,
+        horseGone: p.horseGone,
+      })),
+      settledAt: now,
+    });
+  }
 
   // Equoria-m1wpx: a top-three finish counts for the entrant in the week the results come in.
   const topThree = placed.filter(p => p.placement <= paidPlaceCount);
@@ -375,7 +359,7 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
   for (const f of withdrawn) {
     await refundWithdrawnEntryFeeInTx(tx, { showId, userId: f.entrantUserId, amount: f.feePaid });
   }
-  // Q-DESK-986: the game's own show pays the fees it still holds to its top three.
+  // Q-DESK-986: the game's own show pays the fees it still holds to each class's top three.
   await payConformationPrizesInTx(tx, show, placed);
   // Equoria-mwjst: the fees leave escrow on the SAME transaction as the results. A creator's or
   // club's show pays them there; a show that just paid its placings has none left.
@@ -399,10 +383,11 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
     now,
   );
 
-  const results = present.map(({ horse, finalScore, placement, reward, horsePoints }) => {
+  const results = present.map(({ horse, f, finalScore, placement, reward, horsePoints }) => {
     const after = rewarded.get(horse.id);
     return {
       horseId: horse.id,
+      ageClass: f.ageClass,
       placement,
       score: finalScore,
       ribbon: reward.ribbon,
@@ -485,7 +470,7 @@ async function runOpenShow(tx, show, { now, rng }) {
       entries: frozen,
     });
   }
-  return settleClass(tx, show, frozen, [], { now, rng });
+  return settleClasses(tx, show, frozen, [], { now, rng });
 }
 
 /** A later nightly run of a held class (Q-DESK-482). */
@@ -521,21 +506,24 @@ async function runHeldShow(tx, show, { now, rng }) {
     hold.entries.map(f => f.entrantUserId),
     lockedUserIds,
   );
-  const entries = await repairHeldEntries(tx, hold.entries);
+  const repaired = await repairHeldEntries(tx, hold.entries);
+  const entries = await withHeldClasses(tx, show, repaired, now);
   const stillBroken = entries.filter(f => f.broken.length > 0);
   if (stillBroken.length > 0 && gameDayIndex(now) < gameDayIndex(new Date(hold.withdrawAfter))) {
     return holdClass(tx, show, { ...hold, entries });
   }
-  const withdrawn = stillBroken;
+  // A deleted horse from a show held before there were classes: its class cannot be known, so
+  // it is withdrawn, fee back, like a horse whose data nothing restores.
+  const withdrawn = entries.filter(f => f.broken.length > 0 || !f.ageClass);
   if (withdrawn.length > 0) {
     logger.warn(
-      `[conformationShowRun] Show ${show.id}: horse(s) ${withdrawn.map(f => f.horseId).join(', ')} withdrawn; no saved record restored their data within ${brokenDataRepairDays} days`,
+      `[conformationShowRun] Show ${show.id}: horse(s) ${withdrawn.map(f => f.horseId).join(', ')} withdrawn; their data could not be restored within ${brokenDataRepairDays} days`,
     );
   }
-  return settleClass(
+  return settleClasses(
     tx,
     show,
-    entries.filter(f => f.broken.length === 0),
+    entries.filter(f => !withdrawn.includes(f)),
     withdrawn,
     { now, rng },
   );

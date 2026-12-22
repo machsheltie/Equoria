@@ -9,10 +9,7 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
-  conformationAgeClasses,
-  isValidConformationClass,
   calculateConformationScore,
-  getConformationAgeClass,
   calculateConformationShowScore,
   resolveReward,
   resolveTitle,
@@ -26,29 +23,10 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
-// ── isValidConformationClass ──────────────────────────────────────────────────
-
-describe('isValidConformationClass', () => {
-  it('returns true for Foals/Youngstock', () => {
-    expect(isValidConformationClass('Foals/Youngstock')).toBe(true);
-  });
-
-  it('returns true for Mares', () => {
-    expect(isValidConformationClass('Mares')).toBe(true);
-  });
-
-  it('returns true for Stallions', () => {
-    expect(isValidConformationClass('Stallions')).toBe(true);
-  });
-
-  it('returns false for regular discipline Dressage', () => {
-    expect(isValidConformationClass('Dressage')).toBe(false);
-  });
-
-  it('returns false for unknown class', () => {
-    expect(isValidConformationClass('NotAClass')).toBe(false);
-  });
-});
+// Equoria-ywt9y.1 retired two contracts here. Old: isValidConformationClass accepted a list of
+// classes by sex and breed (Mares, Stallions, Breed-Specific), and getConformationAgeClass gave
+// five age labels. New rulings (Stacey, Q-DESK-880 and Q-DESK-991): four classes by age only,
+// decided by the server. Pinned in conformationClassRules.test.mjs.
 
 // ── calculateConformationScore ────────────────────────────────────────────────
 
@@ -76,26 +54,6 @@ describe('calculateConformationScore', () => {
     expect(typeof result).toBe('number');
     expect(result).toBeGreaterThan(0);
     expect(result).toBeLessThanOrEqual(100);
-  });
-});
-
-// ── getConformationAgeClass ───────────────────────────────────────────────────
-
-describe('getConformationAgeClass', () => {
-  it('returns Weanling for age 0', () => {
-    expect(getConformationAgeClass(0)).toBe(conformationAgeClasses.WEANLING);
-  });
-
-  it('returns Weanling for age 0.5', () => {
-    expect(getConformationAgeClass(0.5)).toBe(conformationAgeClasses.WEANLING);
-  });
-
-  it('returns Yearling for age 1', () => {
-    expect(getConformationAgeClass(1)).toBe(conformationAgeClasses.YEARLING);
-  });
-
-  it('returns Weanling for negative age', () => {
-    expect(getConformationAgeClass(-1)).toBe(conformationAgeClasses.WEANLING);
   });
 });
 
@@ -137,26 +95,6 @@ describe('resolveTitle', () => {
   it('returns a string for high accumulated points', () => {
     const result = resolveTitle(1000);
     expect(typeof result === 'string' || result === null).toBe(true);
-  });
-});
-
-// ── getConformationAgeClass — missing age-class branches (Equoria-jkht) ────────
-
-describe('getConformationAgeClass — all age-class branches (Equoria-jkht)', () => {
-  it('returns Youngstock for age=2 (2 <= age < 3)', () => {
-    expect(getConformationAgeClass(2)).toBe(conformationAgeClasses.YOUNGSTOCK);
-  });
-
-  it('returns Junior for age=4 (3 <= age < 6)', () => {
-    expect(getConformationAgeClass(4)).toBe(conformationAgeClasses.JUNIOR);
-  });
-
-  it('returns Senior for age=7 (age >= 6)', () => {
-    expect(getConformationAgeClass(7)).toBe(conformationAgeClasses.SENIOR);
-  });
-
-  it('returns Weanling for NaN (!Number.isFinite branch)', () => {
-    expect(getConformationAgeClass(NaN)).toBe(conformationAgeClasses.WEANLING);
   });
 });
 

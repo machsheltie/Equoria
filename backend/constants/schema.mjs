@@ -118,22 +118,8 @@ export const DISCIPLINES = {
   pleasureDriving: 'Pleasure Driving',
 };
 
-/**
- * Conformation show classes (separate from performance disciplines)
- * These are not added to DISCIPLINES as they're a separate competition system
- */
-export const conformationClasses = {
-  foalsYoungstock: 'Foals/Youngstock',
-  MARES: 'Mares',
-  STALLIONS: 'Stallions',
-  VETERANS: 'Veterans',
-  openAllBreed: 'Open All-Breed',
-  breedSpecific: 'Breed-Specific',
-};
-
 /** Every competition discipline. */
 export const disciplineValues = Object.values(DISCIPLINES);
-export const conformationClassValues = Object.values(conformationClasses);
 
 /**
  * Competition placements

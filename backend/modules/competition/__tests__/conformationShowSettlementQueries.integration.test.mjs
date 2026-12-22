@@ -265,7 +265,13 @@ describe('conformation show settlement work (Equoria-cmw85.11)', () => {
       expect(row.placement).toBe(placement);
       expect(Number(row.score)).toBe(score);
       expect(row.prizeWon).toBeNull();
-      expect(row.statGains).toEqual({ ribbon: reward.ribbon, titlePoints: reward.titlePoints });
+      // Q-DESK-880 (Equoria-ywt9y.1): the result also keeps the class it was won in. Every
+      // horse here is 2, so the whole field is one class.
+      expect(row.statGains).toEqual({
+        ribbon: reward.ribbon,
+        titlePoints: reward.titlePoints,
+        ageClass: 'youngstock',
+      });
       expect(row.horsePointsAwarded).toBe(placement === 1 ? 10 : placement === 2 ? 5 : placement === 3 ? 3 : 1);
 
       const after = horses.find(h => h.id === horse.id);
