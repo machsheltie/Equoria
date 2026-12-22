@@ -1,0 +1,467 @@
+/*
+ * The doors into Equoria (Equoria-efso8.1): sign in, sign up, forgotten password,
+ * email letters, and the short wait while a session is checked. One lantern-lit
+ * card on the night scene; the shared panel, fields and buttons keep their own look.
+ *
+ * The session check loads with the app, so this file can arrive before index.css.
+ * Wherever a rule here must win over a shared class (.glass-panel, .fantasy-*, a
+ * field's own padding) it names two classes, so load order never decides.
+ */
+
+/* ── The page and its card ─────────────────────────────────────────────── */
+
+.auth-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: 100vh;
+  padding-block: 2rem;
+  overflow: hidden;
+}
+
+.auth-page__content {
+  position: relative;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  inline-size: 100%;
+  max-inline-size: 24rem;
+  padding-inline: 1rem;
+}
+
+.auth-wordmark {
+  text-align: center;
+  user-select: none;
+}
+
+.auth-wordmark__title {
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.auth-card {
+  inline-size: 100%;
+}
+
+.auth-card.glass-panel {
+  padding: 1.75rem 1.5rem;
+}
+
+.auth-legal-footer__copyright {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+
+/* ── Vertical rhythm: each block spaces its own children ───────────────── */
+
+.auth-message > * + * {
+  margin-block-start: 0.5rem;
+}
+
+.auth-heading-group > * + *,
+.auth-password > * + * {
+  margin-block-start: 0.25rem;
+}
+
+.auth-form > * + *,
+.auth-actions > * + * {
+  margin-block-start: 0.75rem;
+}
+
+.auth-card > * + * {
+  margin-block-start: 1rem;
+}
+
+.auth-state > * + * {
+  margin-block-start: 1.25rem;
+}
+
+.auth-state--close > * + * {
+  margin-block-start: 1rem;
+}
+
+.auth-message,
+.auth-heading-group,
+.auth-state--centered {
+  text-align: center;
+}
+
+.auth-actions--spaced {
+  padding-block-start: 0.25rem;
+}
+
+.auth-message--actions {
+  padding-block-start: 0.5rem;
+}
+
+/* ── Medallion and headings ────────────────────────────────────────────── */
+
+.auth-medallion-row {
+  display: flex;
+  justify-content: center;
+}
+
+.auth-medallion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  background: linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%);
+  border-radius: var(--radius-full);
+}
+
+.auth-medallion--refused {
+  background: var(--status-error);
+}
+
+.auth-medallion__icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+.auth-medallion__icon--bright {
+  color: white;
+}
+
+.auth-medallion__icon--moonlit {
+  color: var(--text-primary);
+}
+
+.auth-heading {
+  font-size: var(--text-xl);
+  line-height: 1.75rem;
+}
+
+.auth-heading--welcome {
+  font-size: var(--text-2xl);
+  line-height: 2rem;
+}
+
+/* ── Words ─────────────────────────────────────────────────────────────── */
+
+.auth-text,
+.auth-subtitle,
+.auth-address,
+.auth-gate,
+.auth-good-news,
+.auth-refusal {
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+
+.auth-text {
+  color: var(--text-primary);
+}
+
+.auth-text--centered {
+  text-align: center;
+}
+
+.auth-text--quiet,
+.auth-subtitle {
+  color: var(--text-secondary);
+}
+
+.auth-text__address {
+  color: white;
+}
+
+.auth-address {
+  color: var(--text-primary);
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+
+.auth-gate {
+  color: var(--gold-light);
+  font-weight: 500;
+}
+
+/* The info blue measured 4.0:1 on this card over the night scene; the lighter step clears 4.5:1. */
+.auth-good-news {
+  color: var(--electric-blue-300);
+}
+
+.auth-refusal {
+  color: var(--role-danger-text);
+  text-align: center;
+}
+
+.auth-note {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+
+.auth-note--secondary {
+  color: var(--text-secondary);
+}
+
+.auth-wait {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.auth-wait--spaced {
+  padding-block-start: 0.25rem;
+}
+
+.auth-alert {
+  padding: 0.75rem;
+  background: var(--badge-danger-bg);
+  border: 1px solid var(--role-danger-border);
+  border-radius: 0.5rem;
+}
+
+/* ── Fields and buttons ────────────────────────────────────────────────── */
+
+.auth-field {
+  position: relative;
+}
+
+.auth-field__icon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0.875rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--icon-accent);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.auth-field__icon--raised {
+  z-index: var(--z-raised);
+}
+
+/* Room for the icon, over the shared field's own side padding. */
+.auth-field .auth-field__input {
+  padding-inline-start: 2.5rem;
+}
+
+.auth-name-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.auth-button {
+  inline-size: 100%;
+}
+
+.auth-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.auth-small-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* ── Links ─────────────────────────────────────────────────────────────── */
+
+.auth-form__aside {
+  text-align: end;
+}
+
+.auth-link {
+  position: relative;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  transition: color var(--duration-fast) var(--ease-default);
+}
+
+.auth-link--back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-muted);
+}
+
+.auth-link:hover,
+.auth-footer-line__link:hover {
+  color: white;
+}
+
+/* A finger-sized press area that stops short of the field and button beside it. */
+.auth-link::after {
+  position: absolute;
+  inset: -1rem -0.5rem;
+  content: '';
+}
+
+.auth-link--back::after {
+  inset-block: -0.875rem;
+}
+
+.auth-link__icon {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+
+.auth-footer-line {
+  padding-block-start: 0.25rem;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1rem;
+  text-align: center;
+  border-block-start: 1px solid rgb(30 55 100 / 0.5);
+}
+
+.auth-footer-line--muted {
+  color: var(--text-muted);
+}
+
+.auth-footer-line__link {
+  color: var(--link-gold);
+  font-weight: 500;
+  transition: color var(--duration-fast) var(--ease-default);
+}
+
+.auth-crosslink {
+  padding-block-start: 1rem;
+  text-align: center;
+  border-block-start: 1px solid var(--border-muted);
+}
+
+.auth-crosslink__link {
+  color: var(--gold-primary);
+  font-weight: 500;
+  transition: color var(--duration-fast) var(--ease-default);
+}
+
+.auth-crosslink__link:hover {
+  color: var(--text-primary);
+}
+
+/* ── Password strength ─────────────────────────────────────────────────── */
+
+.auth-strength {
+  padding-block-start: 0.25rem;
+}
+
+.auth-strength > * + * {
+  margin-block-start: 0.5rem;
+}
+
+.auth-strength__meter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.auth-strength__track {
+  flex: 1 1 0%;
+  block-size: 0.25rem;
+  overflow: hidden;
+  background: var(--glass-surface-subtle-bg);
+  border-radius: var(--radius-full);
+}
+
+/* Width and color come from the password itself. */
+.auth-strength__fill {
+  block-size: 100%;
+  border-radius: var(--radius-full);
+  transition: all 300ms var(--ease-default);
+}
+
+.auth-strength__label {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1rem;
+  text-transform: capitalize;
+}
+
+.auth-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.125rem 1rem;
+}
+
+.auth-check {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--text-xs);
+  line-height: 1rem;
+}
+
+.auth-check__icon {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+}
+
+.auth-check__icon,
+.auth-check__label {
+  color: var(--text-muted);
+}
+
+.auth-check__icon--met,
+.auth-check__label--met {
+  color: var(--status-success);
+}
+
+/* The standalone meter: a taller bar and wider rows. */
+.auth-strength--standalone {
+  padding-block-start: 0.5rem;
+}
+
+.auth-strength--standalone .auth-strength__track {
+  block-size: 0.375rem;
+  background: rgb(37 99 235 / 0.2);
+}
+
+.auth-strength--standalone .auth-checks {
+  gap: 0.25rem;
+}
+
+.auth-strength--standalone .auth-check {
+  gap: 0.5rem;
+}
+
+.auth-check__icon--unmet {
+  color: var(--status-danger);
+}
+
+/* ── Session check ─────────────────────────────────────────────────────── */
+
+.auth-session {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 100vh;
+  background: var(--bg-deep-space);
+}
+
+.auth-session__body {
+  text-align: center;
+}
+
+.auth-session__body > * + * {
+  margin-block-start: 1rem;
+}
+
+.auth-session__spinner {
+  inline-size: 3rem;
+  block-size: 3rem;
+  margin-inline: auto;
+  border: 4px solid var(--gold-primary);
+  border-block-start-color: transparent;
+  border-radius: var(--radius-full);
+}
+
+.auth-session .auth-session__text {
+  color: var(--text-secondary);
+}

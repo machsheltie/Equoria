@@ -21,6 +21,7 @@ import { useRegister } from '../hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
 import { AuthLayout, AuthError } from '@/components/auth/AuthLayout';
+import '@/styles/auth.css';
 
 const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -116,13 +117,13 @@ const RegisterPage: React.FC = () => {
 
   // RequirementCheck — met: --status-success token; unmet: --text-muted token (D-11 compliant)
   const RequirementCheck = ({ met, label }: { met: boolean; label: string }) => (
-    <div className="flex items-center gap-1.5 text-xs" data-testid="password-requirement-row">
+    <div className="auth-check" data-testid="password-requirement-row">
       {met ? (
-        <Check className="w-3 h-3 text-[var(--status-success)]" />
+        <Check className="auth-check__icon auth-check__icon--met" />
       ) : (
-        <X className="w-3 h-3 text-[var(--text-muted)]" />
+        <X className="auth-check__icon" />
       )}
-      <span className={met ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}>
+      <span className={met ? 'auth-check__label auth-check__label--met' : 'auth-check__label'}>
         {label}
       </span>
     </div>
@@ -133,9 +134,9 @@ const RegisterPage: React.FC = () => {
       {/* API error — AuthError renders role="alert" with text-role-danger token */}
       <AuthError error={error} fallbackMessage="Registration failed. Please try again." />
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} className="auth-form">
         {/* First + Last name — side by side (FormField + Input, Equoria-o5hub.12) */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="auth-name-pair">
           <FormField label="First Name" htmlFor="firstName" error={validationErrors.firstName}>
             {({ id, ...ariaProps }) => (
               <Input
@@ -169,8 +170,8 @@ const RegisterPage: React.FC = () => {
         {/* Username */}
         <FormField label="Username" htmlFor="username" error={validationErrors.username}>
           {({ id, ...ariaProps }) => (
-            <div className="relative">
-              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+            <div className="auth-field">
+              <User className="auth-field__icon" />
               <Input
                 id={id}
                 name="username"
@@ -179,7 +180,7 @@ const RegisterPage: React.FC = () => {
                 value={formData.username}
                 onChange={handleChange}
                 autoComplete="username"
-                className="pl-10"
+                className="auth-field__input"
                 {...ariaProps}
               />
             </div>
@@ -206,8 +207,8 @@ const RegisterPage: React.FC = () => {
         {/* Email */}
         <FormField label="Email Address" htmlFor="email" error={validationErrors.email}>
           {({ id, ...ariaProps }) => (
-            <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+            <div className="auth-field">
+              <Mail className="auth-field__icon" />
               <Input
                 id={id}
                 name="email"
@@ -216,7 +217,7 @@ const RegisterPage: React.FC = () => {
                 value={formData.email}
                 onChange={handleChange}
                 autoComplete="email"
-                className="pl-10"
+                className="auth-field__input"
                 {...ariaProps}
               />
             </div>
@@ -224,11 +225,11 @@ const RegisterPage: React.FC = () => {
         </FormField>
 
         {/* Password — PasswordInput owns the show/hide toggle */}
-        <div className="space-y-1">
+        <div className="auth-password">
           <FormField label="Password" htmlFor="password" error={validationErrors.password}>
             {({ id, ...ariaProps }) => (
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none z-10" />
+              <div className="auth-field">
+                <Lock className="auth-field__icon auth-field__icon--raised" />
                 <PasswordInput
                   id={id}
                   name="password"
@@ -236,7 +237,7 @@ const RegisterPage: React.FC = () => {
                   value={formData.password}
                   onChange={handleChange}
                   autoComplete="new-password"
-                  className="pl-10"
+                  className="auth-field__input"
                   {...ariaProps}
                 />
               </div>
@@ -245,28 +246,22 @@ const RegisterPage: React.FC = () => {
 
           {/* Password strength indicator */}
           {formData.password && (
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center gap-2">
-                <div
-                  className="flex-1 h-1 rounded-full overflow-hidden"
-                  style={{ background: 'var(--glass-surface-subtle-bg)' }}
-                >
+            <div className="auth-strength">
+              <div className="auth-strength__meter">
+                <div className="auth-strength__track">
                   <div
-                    className="h-full transition-all duration-300 rounded-full"
+                    className="auth-strength__fill"
                     style={{
                       width: `${(passwordStrength.score / 4) * 100}%`,
                       backgroundColor: passwordStrength.color,
                     }}
                   />
                 </div>
-                <span
-                  className="text-xs font-medium capitalize"
-                  style={{ color: passwordStrength.color }}
-                >
+                <span className="auth-strength__label" style={{ color: passwordStrength.color }}>
                   {passwordStrength.label}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+              <div className="auth-checks">
                 <RequirementCheck
                   met={passwordRequirements.minLength}
                   label={`${passwordPolicy.minLength}+ characters`}
@@ -290,8 +285,8 @@ const RegisterPage: React.FC = () => {
           error={validationErrors.confirmPassword}
         >
           {({ id, ...ariaProps }) => (
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none z-10" />
+            <div className="auth-field">
+              <Lock className="auth-field__icon auth-field__icon--raised" />
               <PasswordInput
                 id={id}
                 name="confirmPassword"
@@ -299,7 +294,7 @@ const RegisterPage: React.FC = () => {
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 autoComplete="new-password"
-                className="pl-10"
+                className="auth-field__input"
                 {...ariaProps}
               />
             </div>
@@ -307,18 +302,15 @@ const RegisterPage: React.FC = () => {
         </FormField>
 
         {/* Submit */}
-        <Button type="submit" disabled={isPending} className="w-full mt-1">
+        <Button type="submit" disabled={isPending} className="auth-button">
           {isPending ? 'Creating Account...' : 'Begin Your Journey'}
         </Button>
       </form>
 
       {/* Login link */}
-      <p className="text-center text-xs text-[var(--text-secondary)] pt-1 border-t border-[rgba(30,55,100,0.5)]">
+      <p className="auth-footer-line">
         Already have an account?{' '}
-        <Link
-          to="/login"
-          className="text-[var(--link-gold)] hover:text-white font-medium transition-colors"
-        >
+        <Link to="/login" className="auth-footer-line__link">
           Sign In
         </Link>
       </p>

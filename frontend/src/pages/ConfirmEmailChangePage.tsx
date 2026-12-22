@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { useConfirmEmailChange } from '@/hooks/useAuth';
 import { useAuth } from '@/contexts/AuthContext';
 import { confirmRecoveryAddressMessage } from '@/lib/http/authErrorMessages';
+import '@/styles/auth.css';
 
 const ConfirmEmailChangePage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -43,11 +44,11 @@ const ConfirmEmailChangePage: React.FC = () => {
   const { data, isPending, isError, error } = useConfirmEmailChange(token);
 
   const onward = isAuthenticated ? (
-    <Button asChild size="default" className="w-full">
+    <Button asChild size="default" className="auth-button">
       <Link to="/">Back to the Stable</Link>
     </Button>
   ) : (
-    <Button asChild size="default" className="w-full">
+    <Button asChild size="default" className="auth-button">
       <Link to="/login">Sign In</Link>
     </Button>
   );
@@ -58,9 +59,9 @@ const ConfirmEmailChangePage: React.FC = () => {
       <AuthLayout
         title="Something Is Missing"
         subtitle="This confirmation link did not bring its key."
-        icon={<Mail className="w-8 h-8 text-role-inverse" aria-hidden="true" />}
+        icon={<Mail className="auth-medallion__icon text-role-inverse" aria-hidden="true" />}
       >
-        <p role="alert" className="text-sm text-role-primary text-center">
+        <p role="alert" className="auth-text auth-text--centered">
           The link is incomplete. Open the confirmation message again and follow the whole link, or
           ask for a fresh one from your settings.
         </p>
@@ -75,9 +76,13 @@ const ConfirmEmailChangePage: React.FC = () => {
       <AuthLayout
         title="Opening the Letter"
         subtitle="One moment while we check it."
-        icon={<Mail className="w-8 h-8 text-role-inverse" aria-hidden="true" />}
+        icon={<Mail className="auth-medallion__icon text-role-inverse" aria-hidden="true" />}
       >
-        <p role="status" aria-busy="true" className="text-sm text-role-secondary text-center">
+        <p
+          role="status"
+          aria-busy="true"
+          className="auth-text auth-text--quiet auth-text--centered"
+        >
           Confirming your new address…
         </p>
       </AuthLayout>
@@ -90,9 +95,9 @@ const ConfirmEmailChangePage: React.FC = () => {
       <AuthLayout
         title="This Link Is Spent"
         subtitle="Your account has not changed."
-        icon={<MailX className="w-8 h-8 text-role-inverse" aria-hidden="true" />}
+        icon={<MailX className="auth-medallion__icon text-role-inverse" aria-hidden="true" />}
       >
-        <p role="alert" className="text-sm text-role-primary text-center">
+        <p role="alert" className="auth-text auth-text--centered">
           {confirmRecoveryAddressMessage(error) ??
             'This link could not be used. Ask for a fresh one from your settings.'}
         </p>
@@ -106,19 +111,19 @@ const ConfirmEmailChangePage: React.FC = () => {
     <AuthLayout
       title="Your Way Back In"
       subtitle="Equoria will write to your new address from now on."
-      icon={<MailCheck className="w-8 h-8 text-role-inverse" aria-hidden="true" />}
+      icon={<MailCheck className="auth-medallion__icon text-role-inverse" aria-hidden="true" />}
     >
-      <div className="text-center space-y-2">
-        <p className="text-sm text-role-primary break-words font-medium">{data.email}</p>
-        <p className="text-xs text-role-secondary">
+      <div className="auth-message">
+        <p className="auth-address">{data.email}</p>
+        <p className="auth-note auth-note--secondary">
           This is the address that finds you if you are ever locked out. Your old address no longer
           works for password recovery.
         </p>
-        <p className="text-xs text-role-secondary">
+        <p className="auth-note auth-note--secondary">
           For your safety every device has been signed out. Sign in with your new address.
         </p>
       </div>
-      <Button asChild size="default" className="w-full">
+      <Button asChild size="default" className="auth-button">
         <Link to="/login">Sign In</Link>
       </Button>
     </AuthLayout>

@@ -13,6 +13,7 @@ import { Link } from 'react-router';
 import { Sparkles } from 'lucide-react';
 import { usePageBackground, PageBackground } from '@/components/layout/PageBackground';
 import { LegalFooterLinks } from '@/components/layout/LegalFooterLinks';
+import '@/styles/auth.css';
 
 // =============================================================================
 // Types
@@ -66,12 +67,12 @@ export interface AuthFooterLinkProps {
  * Authentication page header with logo wordmark.
  * Renders the Equoria h1 wordmark. AuthLayout renders this once — pages must NOT
  * render their own wordmark h1 (DECISIONS.md §2, Equoria-o5hub.16).
- * text-5xl matches the pages' existing design; .wordmark-title owns the face
+ * .auth-wordmark__title sets the size; .wordmark-title owns the face
  * (Dragon Tales via --font-wordmark).
  */
 export const AuthHeader: React.FC = () => (
-  <div className="text-center select-none">
-    <h1 className="wordmark-title text-5xl tracking-widest">Equoria</h1>
+  <div className="auth-wordmark">
+    <h1 className="wordmark-title auth-wordmark__title">Equoria</h1>
   </div>
 );
 
@@ -80,7 +81,7 @@ export const AuthHeader: React.FC = () => (
  */
 export const AuthFooter: React.FC = () => (
   <footer className="auth-legal-footer">
-    <p className="text-xs text-[var(--text-muted)]">
+    <p className="auth-legal-footer__copyright">
       &copy; {new Date().getFullYear()} Equoria. All rights reserved.
     </p>
     <LegalFooterLinks />
@@ -91,19 +92,19 @@ export const AuthFooter: React.FC = () => (
  * Card header with icon, title, and subtitle
  */
 export const AuthCardHeader: React.FC<AuthCardHeaderProps> = ({ title, subtitle, icon }) => (
-  <div className="text-center space-y-2">
-    <div className="flex justify-center">
-      <div
-        className="w-16 h-16 rounded-full flex items-center justify-center magical-glow"
-        style={{
-          background: 'linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%)',
-        }}
-      >
-        {icon || <Sparkles className="w-8 h-8 text-[var(--text-primary)]" aria-hidden="true" />}
+  <div className="auth-message">
+    <div className="auth-medallion-row">
+      <div className="auth-medallion magical-glow">
+        {icon || (
+          <Sparkles
+            className="auth-medallion__icon auth-medallion__icon--moonlit"
+            aria-hidden="true"
+          />
+        )}
       </div>
     </div>
-    <h2 className="fantasy-header text-2xl text-[var(--gold-primary)]">{title}</h2>
-    <p className="text-sm text-[var(--text-secondary)]">{subtitle}</p>
+    <h2 className="fantasy-header auth-heading auth-heading--welcome">{title}</h2>
+    <p className="auth-subtitle">{subtitle}</p>
   </div>
 );
 
@@ -119,15 +120,8 @@ export const AuthError: React.FC<AuthErrorProps> = ({
   if (!error) return null;
 
   return (
-    <div
-      className="rounded-lg p-3"
-      style={{
-        background: 'var(--badge-danger-bg, rgba(239,68,68,0.1))',
-        border: '1px solid var(--role-danger-border, rgba(239,68,68,0.3))',
-      }}
-      role="alert"
-    >
-      <p className="text-role-danger text-sm text-center">{error.message || fallbackMessage}</p>
+    <div className="auth-alert" role="alert">
+      <p className="auth-refusal">{error.message || fallbackMessage}</p>
     </div>
   );
 };
@@ -138,13 +132,10 @@ export const AuthError: React.FC<AuthErrorProps> = ({
  */
 export const AuthFooterLink: React.FC<AuthFooterLinkProps> = ({ prompt, linkText, linkTo }) => {
   return (
-    <div className="text-center pt-4 border-t" style={{ borderColor: 'var(--border-muted)' }}>
-      <p className="text-sm text-[var(--text-secondary)]">
+    <div className="auth-crosslink">
+      <p className="auth-subtitle">
         {prompt}{' '}
-        <Link
-          to={linkTo}
-          className="text-[var(--gold-primary)] hover:text-[var(--text-primary)] font-medium transition-colors"
-        >
+        <Link to={linkTo} className="auth-crosslink__link">
           {linkText}
         </Link>
       </p>
@@ -188,19 +179,15 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
   const bgStyle = usePageBackground({ scene: 'auth' });
 
   return (
-    <div
-      className="min-h-screen w-full flex flex-col items-center justify-center relative overflow-hidden py-8"
-      style={bgStyle}
-      data-testid={testId}
-    >
+    <div className="auth-page" style={bgStyle} data-testid={testId}>
       <PageBackground scene="auth" />
 
       {/* Content sits above the fixed overlay */}
-      <div className="relative z-[var(--z-raised)] w-full max-w-sm px-4 flex flex-col items-center gap-8">
+      <div className="auth-page__content">
         <AuthHeader />
 
-        {/* Auth Card — max-w-sm matches all five auth pages (Equoria-o5hub.16) */}
-        <div className={`glass-panel w-full px-6 py-7 space-y-4 ${cardClassName}`}>
+        {/* Auth Card — one width for every auth page (Equoria-o5hub.16) */}
+        <div className={`glass-panel auth-card ${cardClassName}`}>
           {/* AuthCardHeader only when title provided; multi-state pages omit it and render their own h2 */}
           {title && <AuthCardHeader title={title} subtitle={subtitle ?? ''} icon={icon} />}
           {children}

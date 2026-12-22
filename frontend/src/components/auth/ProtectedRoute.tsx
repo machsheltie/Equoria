@@ -14,19 +14,17 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useSessionGuard } from '../../hooks/useSessionGuard';
 import { subscribeSessionEnd, type SessionEndReason } from '../../lib/sessionEnd';
 import { safeRedirectTarget } from '../../lib/safeRedirect';
+import '@/styles/auth.css';
 
 export interface ProtectedRouteProps {
   children: ReactNode;
 }
 
 const DefaultLoading: React.FC = () => (
-  <div
-    data-testid="protected-route-loading"
-    className="min-h-screen flex items-center justify-center bg-[var(--bg-deep-space)]"
-  >
-    <div className="text-center space-y-4">
-      <div className="w-12 h-12 border-4 border-[var(--gold-primary)] border-t-transparent rounded-full animate-spin mx-auto" />
-      <p className="fantasy-body text-[var(--text-secondary)]">Verifying session...</p>
+  <div data-testid="protected-route-loading" className="auth-session">
+    <div className="auth-session__body">
+      <div className="auth-session__spinner animate-spin" />
+      <p className="fantasy-body auth-session__text">Verifying session...</p>
     </div>
   </div>
 );

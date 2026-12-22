@@ -25,6 +25,7 @@ import { AuthLayout, AuthError } from '@/components/auth/AuthLayout';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
 import { credentialsMessage, signInCodeMessage } from '@/lib/http/authErrorMessages';
+import '@/styles/auth.css';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -139,7 +140,7 @@ const LoginPage: React.FC = () => {
       )}
 
       {challengeToken ? (
-        <form onSubmit={handleVerifyCode} className="space-y-3">
+        <form onSubmit={handleVerifyCode} className="auth-form">
           <p role="status" className="text-role-secondary">
             We sent a six-digit sign-in code to your email. Enter it here to continue.
           </p>
@@ -161,7 +162,7 @@ const LoginPage: React.FC = () => {
               />
             )}
           </FormField>
-          <p id="email-login-code-help" className="text-xs text-role-muted">
+          <p id="email-login-code-help" className="auth-note">
             The code is six numbers and works for ten minutes. Need a new one? Go back to sign in.
           </p>
 
@@ -169,7 +170,7 @@ const LoginPage: React.FC = () => {
             type="submit"
             pending={verifyLoginCode.isPending}
             size="default"
-            className="w-full"
+            className="auth-button"
           >
             Verify Code
           </Button>
@@ -178,7 +179,7 @@ const LoginPage: React.FC = () => {
             type="button"
             variant="secondary"
             size="default"
-            className="w-full"
+            className="auth-button"
             disabled={verifyLoginCode.isPending}
             onClick={handleBackToSignIn}
           >
@@ -186,12 +187,12 @@ const LoginPage: React.FC = () => {
           </Button>
         </form>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="auth-form">
           {/* Email — FormField + Input (Finding 2 migration) */}
           <FormField label="Email Address" htmlFor="email" error={validationErrors.email}>
             {({ id, ...ariaProps }) => (
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+              <div className="auth-field">
+                <Mail className="auth-field__icon" />
                 <Input
                   id={id}
                   name="email"
@@ -200,7 +201,7 @@ const LoginPage: React.FC = () => {
                   value={formData.email}
                   onChange={handleChange}
                   autoComplete="email"
-                  className="pl-10"
+                  className="auth-field__input"
                   {...ariaProps}
                 />
               </div>
@@ -210,8 +211,8 @@ const LoginPage: React.FC = () => {
           {/* Password — FormField + PasswordInput (Finding 2 migration) */}
           <FormField label="Password" htmlFor="password" error={validationErrors.password}>
             {({ id, ...ariaProps }) => (
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+              <div className="auth-field">
+                <Lock className="auth-field__icon" />
                 <PasswordInput
                   id={id}
                   name="password"
@@ -219,31 +220,28 @@ const LoginPage: React.FC = () => {
                   value={formData.password}
                   onChange={handleChange}
                   autoComplete="current-password"
-                  className="pl-10"
+                  className="auth-field__input"
                   {...ariaProps}
                 />
               </div>
             )}
           </FormField>
 
-          <div className="text-right">
-            <Link
-              to="/forgot-password"
-              className="text-xs text-[var(--text-secondary)] hover:text-white transition-colors"
-            >
+          <div className="auth-form__aside">
+            <Link to="/forgot-password" className="auth-link">
               Forgot Your Password?
             </Link>
           </div>
 
           {/* Primary CTA — D-08: one gold primary per surface */}
-          <Button type="submit" disabled={isPending} size="default" className="w-full">
+          <Button type="submit" disabled={isPending} size="default" className="auth-button">
             {isPending ? 'Entering…' : 'Enter'}
           </Button>
         </form>
       )}
 
       {/* Secondary CTA — D-08: register link is secondary, not a competing gold primary */}
-      <Button asChild variant="secondary" size="default" className="w-full">
+      <Button asChild variant="secondary" size="default" className="auth-button">
         <Link to="/register">Create an Account</Link>
       </Button>
     </AuthLayout>

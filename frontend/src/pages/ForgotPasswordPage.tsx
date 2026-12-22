@@ -18,6 +18,7 @@ import { useForgotPassword } from '../hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { FormField, Input } from '@/components/ui/form';
 import { AuthLayout } from '@/components/auth/AuthLayout';
+import '@/styles/auth.css';
 
 const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -50,36 +51,29 @@ const ForgotPasswordPage: React.FC = () => {
     /* ── Success state ─────────────────────────────────── */
     return (
       <AuthLayout>
-        <div className="text-center space-y-4">
-          <div className="flex justify-center">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center magical-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%)',
-              }}
-            >
-              <CheckCircle className="w-8 h-8 text-white" />
+        <div className="auth-state auth-state--close auth-state--centered">
+          <div className="auth-medallion-row">
+            <div className="auth-medallion magical-glow">
+              <CheckCircle className="auth-medallion__icon auth-medallion__icon--bright" />
             </div>
           </div>
 
-          <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-            Check Your Inbox
-          </h2>
+          <h2 className="fantasy-header auth-heading">Check Your Inbox</h2>
 
-          <p className="text-sm text-[var(--text-primary)]">
-            If an account exists with <strong className="text-white">{email}</strong>, we've sent
-            instructions to reset your password.
+          <p className="auth-text">
+            If an account exists with <strong className="auth-text__address">{email}</strong>, we've
+            sent instructions to reset your password.
           </p>
 
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="auth-note">
             The link will expire in 1 hour. Check your spam folder if you don't see it.
           </p>
 
-          <div className="space-y-2 pt-2">
+          <div className="auth-message auth-message--actions">
             <Button
               type="button"
               variant="secondary"
-              className="w-full"
+              className="auth-button"
               onClick={() => {
                 reset();
                 setEmail('');
@@ -87,7 +81,7 @@ const ForgotPasswordPage: React.FC = () => {
             >
               Try Another Email
             </Button>
-            <Button type="button" className="w-full" onClick={() => navigate('/login')}>
+            <Button type="button" className="auth-button" onClick={() => navigate('/login')}>
               Return to Login
             </Button>
           </div>
@@ -99,41 +93,36 @@ const ForgotPasswordPage: React.FC = () => {
   /* ── Form state ────────────────────────────────────── */
   return (
     <AuthLayout>
-      <div className="space-y-5">
+      <div className="auth-state">
         {/* Back link */}
-        <Link
-          to="/login"
-          className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
+        <Link to="/login" className="auth-link auth-link--back">
+          <ArrowLeft className="auth-link__icon" />
           Back to Login
         </Link>
 
         {/* Heading */}
-        <div className="text-center space-y-1">
-          <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-            Forgot Password?
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
+        <div className="auth-heading-group">
+          <h2 className="fantasy-header auth-heading">Forgot Password?</h2>
+          <p className="auth-note">
             No worries! Enter your email and we'll send you reset instructions.
           </p>
         </div>
 
         {/* API error */}
         {error && (
-          <p className="text-role-danger text-sm text-center" role="alert">
+          <p className="auth-refusal" role="alert">
             {actionMessageFor(error, {
               400: "That email address couldn't be used. Check it and try again.",
             })}
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="auth-form">
           {/* Email — FormField + Input (Equoria-o5hub.12) */}
           <FormField label="Email Address" htmlFor="email" error={validationErrors.email}>
             {({ id, ...ariaProps }) => (
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+              <div className="auth-field">
+                <Mail className="auth-field__icon" />
                 <Input
                   id={id}
                   name="email"
@@ -142,25 +131,22 @@ const ForgotPasswordPage: React.FC = () => {
                   value={email}
                   onChange={handleChange}
                   autoComplete="email"
-                  className="pl-10"
+                  className="auth-field__input"
                   {...ariaProps}
                 />
               </div>
             )}
           </FormField>
 
-          <Button type="submit" disabled={isPending} className="w-full">
+          <Button type="submit" disabled={isPending} className="auth-button">
             {isPending ? 'Sending...' : 'Send Reset Link'}
           </Button>
         </form>
 
         {/* Sign in link */}
-        <p className="text-center text-xs text-[var(--text-muted)] pt-1 border-t border-[rgba(30,55,100,0.5)]">
+        <p className="auth-footer-line auth-footer-line--muted">
           Remember your password?{' '}
-          <Link
-            to="/login"
-            className="text-[var(--link-gold)] hover:text-white font-medium transition-colors"
-          >
+          <Link to="/login" className="auth-footer-line__link">
             Sign In
           </Link>
         </p>

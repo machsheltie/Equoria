@@ -11,6 +11,7 @@ import React, { useMemo } from 'react';
 import { Check, X } from 'lucide-react';
 import { calculatePasswordStrength } from '../../lib/validation-schemas';
 import { passwordPolicy } from '../../lib/constants';
+import '@/styles/auth.css';
 
 // =============================================================================
 // Types
@@ -47,15 +48,17 @@ interface RequirementCheckProps {
  */
 const RequirementCheck: React.FC<RequirementCheckProps> = ({ met, label }) => (
   <div
-    className="flex items-center gap-2 text-xs"
+    className="auth-check"
     data-testid={`requirement-${label.toLowerCase().replace(/\s+/g, '-').replace(/\+/g, '')}`}
   >
     {met ? (
-      <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+      <Check className="auth-check__icon auth-check__icon--met" aria-hidden="true" />
     ) : (
-      <X className="w-3 h-3 text-red-500" aria-hidden="true" />
+      <X className="auth-check__icon auth-check__icon--unmet" aria-hidden="true" />
     )}
-    <span className={met ? 'text-[rgb(37,99,235)]' : 'text-slate-400'}>{label}</span>
+    <span className={met ? 'auth-check__label auth-check__label--met' : 'auth-check__label'}>
+      {label}
+    </span>
   </div>
 );
 
@@ -102,16 +105,15 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({
   }
 
   return (
-    <div className={`space-y-2 pt-2 ${className}`} data-testid="password-strength">
+    <div
+      className={`auth-strength auth-strength--standalone ${className}`}
+      data-testid="password-strength"
+    >
       {/* Strength Bar */}
-      <div
-        className="flex items-center gap-2"
-        role="group"
-        aria-label="Password strength indicator"
-      >
-        <div className="flex-1 h-1.5 bg-[rgba(37,99,235,0.2)] rounded-full overflow-hidden">
+      <div className="auth-strength__meter" role="group" aria-label="Password strength indicator">
+        <div className="auth-strength__track">
           <div
-            className="h-full transition-all duration-300 rounded-full"
+            className="auth-strength__fill"
             style={{
               width: `${(strength.score / 4) * 100}%`,
               backgroundColor: strength.color,
@@ -125,7 +127,7 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({
           />
         </div>
         <span
-          className="text-xs font-medium capitalize"
+          className="auth-strength__label"
           style={{ color: strength.color }}
           data-testid="password-strength-label"
         >
@@ -135,7 +137,7 @@ export const PasswordStrength: React.FC<PasswordStrengthProps> = ({
 
       {/* Requirements Checklist */}
       {showRequirements && (
-        <div className="grid grid-cols-2 gap-1" role="list" aria-label="Password requirements">
+        <div className="auth-checks" role="list" aria-label="Password requirements">
           <RequirementCheck
             met={requirements.minLength}
             label={`${passwordPolicy.minLength}+ characters`}
