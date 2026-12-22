@@ -179,7 +179,7 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
           <ShoppingCart className="w-3 h-3" />
           {/* A missing price is not "0 coins" (Equoria-qqhwh): name no price. */}
           {typeof horse.salePrice === 'number'
-            ? `For Sale — ${horse.salePrice.toLocaleString()} coins`
+            ? `For Sale — ${horse.salePrice.toLocaleString()} EQ`
             : 'For Sale'}
         </div>
       )}

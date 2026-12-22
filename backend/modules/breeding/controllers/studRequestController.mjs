@@ -133,7 +133,7 @@ export async function requestPrivateStud(req, res) {
             throw new BookingRefusal(400, {
               success: false,
               code: 'insufficientFunds',
-              message: `You need ${expectedStudFee} coins to ask for this stallion.`,
+              message: `You need ${expectedStudFee.toLocaleString('en-US')} EQ to ask for this stallion.`,
             });
           }
 
@@ -372,7 +372,7 @@ export async function approveStudRequest(req, res) {
                 (await declineForMareState()) ??
                 new Decline(
                   'insufficientFunds',
-                  `The mare's owner could not pay the ${fee}-coin stud fee.`,
+                  `The mare's owner could not pay the ${fee.toLocaleString('en-US')} EQ stud fee.`,
                 )
               );
             }

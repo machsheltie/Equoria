@@ -185,7 +185,7 @@ describe('ShowResultsTab', () => {
       'Dressage',
       '1st',
       '10',
-      '500',
+      '500 EQ',
       '+1 Intelligence',
     ]);
     // Conformation: its own type and the ribbon in place of coins.

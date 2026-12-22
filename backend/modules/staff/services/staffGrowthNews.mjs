@@ -45,7 +45,7 @@ export function staffNewsLine(type, payload) {
       ? ` (${p.stars} ${p.stars === 1 ? 'star' : 'stars'})`
       : '';
     const price = Number.isInteger(p.weeklyPrice)
-      ? `The weekly price rises to ${p.weeklyPrice} coins from the next payday.`
+      ? `The weekly price rises to ${p.weeklyPrice} EQ from the next payday.`
       : 'The weekly price rises from the next payday.';
     return `${name} earned a star and is now ${level}${stars}. ${price}`;
   }

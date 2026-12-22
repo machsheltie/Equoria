@@ -66,13 +66,13 @@ export async function getWhileYouWereGone(req, res) {
 
       for (const result of competitionResults) {
         // CompetitionResult.prizeWon is a Decimal (Equoria-oey96.70); the game
-        // pays in coins, never dollars.
+        // pays in EQ, never dollars.
         const prizeWon = Number(result.prizeWon ?? 0);
         items.push({
           type: 'competition-result',
           priority: 1,
           title: `${result.horse?.name ?? 'Your horse'} competed in ${result.show?.name ?? 'a show'}`,
-          description: `Placed ${result.placement ?? '?'} — Prize: ${prizeWon} coins`,
+          description: `Placed ${result.placement ?? '?'} — Prize: ${prizeWon.toLocaleString('en-US')} EQ`,
           timestamp: result.createdAt.toISOString(),
           // Equoria-jrgw9: open this show's results, not the list of shows to enter.
           actionUrl: `/competition-results/${result.showId}`,

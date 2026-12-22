@@ -392,7 +392,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
 
     expect(await screen.findByRole('heading', { name: /Standing at stud/ })).toBeInTheDocument();
     expect(screen.getByText('Private Stud')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500 EQ)' })).toBeEnabled();
     expect(screen.queryByRole('radiogroup', { name: 'Stud standing' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('sale-listing-btn')).not.toBeInTheDocument();
   });
@@ -407,7 +407,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     await openTab('Stud / Sale');
 
     expect(
-      await screen.findByRole('button', { name: 'Buy Moonrise Sonata (4,200)' })
+      await screen.findByRole('button', { name: 'Buy Moonrise Sonata (4,200 EQ)' })
     ).toBeEnabled();
     expect(screen.queryByRole('heading', { name: /Standing at stud/ })).not.toBeInTheDocument();
   });
@@ -440,7 +440,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     await screen.findByRole('heading', { name: 'Wren' });
     await openTab('Stud / Sale');
 
-    expect(await screen.findByRole('button', { name: 'Accept Wren (500)' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Accept Wren (500 EQ)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
   });
 
@@ -482,7 +482,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     await screen.findByRole('heading', { name: 'Wren' });
     await openTab('Stud / Sale');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Accept Wren (500)' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept Wren (500 EQ)' }));
     // The answer refetches the requests; wait until the refetched list (now
     // COMPLETED) has landed and rendered.
     await waitFor(() => expect(reads).toBeGreaterThan(1));
@@ -491,7 +491,7 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     expect(
       screen.getByText('Wren is in foal to Thunder Orchard. Maple Run has been told.')
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Accept Wren (500)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept Wren (500 EQ)' })).not.toBeInTheDocument();
   });
 
   it('a horse that does not exist is still "Horse Not Found"', async () => {

@@ -91,7 +91,7 @@ const RequestEntry: React.FC<{ side: Side; request: StudRequest }> = ({ side, re
   // Answered from this row: keep its controls mounted after the refetch so the
   // outcome line or the refusal stays (Equoria-e7tgc.10).
   const [answeredHere, setAnsweredHere] = useState(false);
-  const fee = request.fee.toLocaleString();
+  const fee = `${request.fee.toLocaleString()} EQ`;
   return (
     <li className="stud-request" data-status={request.status.toLowerCase()}>
       {side === 'stallion' ? (

@@ -46,7 +46,7 @@ const glitterSprayItemId = 'glitter-spray';
 /** Refusals of the entry POST the entry-options verdict cannot foresee. */
 const paradeEntryCodes = {
   alreadyEntered: 'That horse is already on this Parade list.',
-  insufficientFunds: "You don't have enough coins for this entry fee.",
+  insufficientFunds: "You don't have enough EQ for this entry fee.",
   entryPeriodClosed: 'Entries for this Parade have closed.',
   showNotOpen: 'This Parade is no longer taking entries.',
   riderRequired: 'A Parade horse needs its rider. Assign a rider to this horse first.',
@@ -57,7 +57,7 @@ function heldByLine(heldBy: string): string {
 }
 
 function feeLabel(fee: number): string {
-  return fee > 0 ? `Enter for ${fee.toLocaleString('en-US')} coins` : 'Enter for free';
+  return fee > 0 ? `Enter for ${fee.toLocaleString('en-US')} EQ` : 'Enter for free';
 }
 
 export interface ParadeEntryDialogProps {

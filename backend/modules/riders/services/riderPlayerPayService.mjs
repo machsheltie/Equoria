@@ -168,7 +168,7 @@ export async function payRider(userId, riderId, now = new Date()) {
       throw new RiderPayRefusal(
         400,
         'insufficientFunds',
-        `You do not have enough coins to pay ${riderName(rider)}.`,
+        `You do not have enough EQ to pay ${riderName(rider)}.`,
       );
     }
     throw error;

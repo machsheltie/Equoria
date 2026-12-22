@@ -67,7 +67,7 @@ export async function listHorse(req, res) {
     if (isNaN(parsedPrice) || parsedPrice < 100 || parsedPrice > 9_999_999) {
       return res.status(400).json({
         success: false,
-        message: 'Price must be between 100 and 9,999,999 coins',
+        message: 'Price must be between 100 and 9,999,999 EQ',
       });
     }
 
@@ -95,7 +95,7 @@ export async function listHorse(req, res) {
     // read-back could describe a state a concurrent buy/delist had replaced.
     return res.json({
       success: true,
-      message: `${horse.name} is now listed for ${parsedPrice} coins`,
+      message: `${horse.name} is now listed for ${parsedPrice.toLocaleString('en-US')} EQ`,
       data: { horseId: horse.id, salePrice: parsedPrice },
     });
   } catch (err) {

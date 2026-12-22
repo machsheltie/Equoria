@@ -19,7 +19,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { Users, Coins, RefreshCw, AlertCircle } from 'lucide-react';
+import { Users, RefreshCw, AlertCircle, Wallet } from 'lucide-react';
 import {
   useRiderMarketplace,
   useHireRider,
@@ -215,7 +215,7 @@ const RiderList: React.FC<RiderListProps> = ({
       {user && (
         <Surface variant="subtle" className="flex items-center justify-between px-4 py-2.5 text-sm">
           <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-            <Coins className="w-4 h-4 text-[var(--gold-primary)]" aria-hidden="true" />
+            <Wallet className="w-4 h-4 text-[var(--gold-primary)]" aria-hidden="true" />
             <span>Your Balance</span>
           </div>
           <Currency amount={user.money ?? 0} variant="balance" className="text-base" />

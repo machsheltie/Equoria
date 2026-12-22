@@ -79,25 +79,25 @@ describe('HorseProfileCard sale badge (Equoria-qqhwh)', () => {
   it('does not claim "0 coins" when a listed horse has no price', () => {
     renderCard({ forSale: true });
     expect(screen.getByText(/for sale/i)).toBeInTheDocument();
-    expect(screen.queryByText(/0 coins/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 EQ/i)).not.toBeInTheDocument();
   });
 
   it('shows the real price when there is one', () => {
     renderCard({ forSale: true, salePrice: 12500 });
-    expect(screen.getByText(/For Sale — 12,500 coins/)).toBeInTheDocument();
+    expect(screen.getByText(/For Sale — 12,500 EQ/)).toBeInTheDocument();
   });
 });
 
 describe('StudSaleTab status (Equoria-qqhwh)', () => {
   it('does not claim "0 coins" when a listed horse has no price', () => {
     renderTab({ forSale: true });
-    expect(screen.queryByText(/listed for 0 coins/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/listed for 0 EQ/i)).not.toBeInTheDocument();
     expect(screen.getByText(/^Listed for sale$/i)).toBeInTheDocument();
   });
 
   it('shows the real sale price', () => {
     renderTab({ forSale: true, salePrice: 9000 });
-    expect(screen.getByText('Listed for 9,000 coins')).toBeInTheDocument();
+    expect(screen.getByText('Listed for 9,000 EQ')).toBeInTheDocument();
   });
 
   // Owner ruling q93 (2026-10-26, Equoria-q4uem.9): a stallion's standing is one

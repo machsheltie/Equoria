@@ -18,7 +18,7 @@
  */
 
 import React, { memo } from 'react';
-import { Calendar, Coins, Trophy, Users, AlertCircle } from 'lucide-react';
+import { Calendar, Trophy, Users, AlertCircle, Ticket } from 'lucide-react';
 import {
   GameDialog,
   GameDialogContent,
@@ -310,7 +310,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                   className="flex items-center space-x-3 p-3 bg-emerald-500/10 rounded-lg"
                   data-testid="competition-entry-fee"
                 >
-                  <Coins className="h-5 w-5 text-[var(--gold-light)]" aria-hidden="true" />
+                  <Ticket className="h-5 w-5 text-[var(--gold-light)]" aria-hidden="true" />
                   <div>
                     <p className="text-xs text-[var(--status-success)] uppercase tracking-wider">
                       Entry Fee

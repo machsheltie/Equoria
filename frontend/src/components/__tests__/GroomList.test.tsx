@@ -406,7 +406,7 @@ describe('GroomList Component', () => {
       await waitFor(() => {
         // Refresh cost renders via the canonical Currency component inside the
         // button — assert on the button's combined text content.
-        expect(screen.getByTestId('refresh-button')).toHaveTextContent(/refresh \(100\)/i);
+        expect(screen.getByTestId('refresh-button')).toHaveTextContent(/refresh \(100 EQ\)/i);
       });
     });
 

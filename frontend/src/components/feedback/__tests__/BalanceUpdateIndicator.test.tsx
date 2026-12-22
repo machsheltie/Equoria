@@ -34,7 +34,7 @@ describe('BalanceUpdateIndicator', () => {
 
       const display = screen.getByTestId('balance-display');
       expect(display).toBeInTheDocument();
-      expect(screen.getByText('1,000')).toBeInTheDocument();
+      expect(screen.getByText('1,000 EQ')).toBeInTheDocument();
     });
 
     it('should update to new value after animation', async () => {
@@ -46,14 +46,14 @@ describe('BalanceUpdateIndicator', () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText('1,500')).toBeInTheDocument();
+        expect(screen.getByText('1,500 EQ')).toBeInTheDocument();
       });
     });
 
     it('should format currency correctly with comma separators and decimals', () => {
       render(<BalanceUpdateIndicator oldValue={1234567.89} newValue={1234567.89} />);
 
-      expect(screen.getByText('1,234,567')).toBeInTheDocument();
+      expect(screen.getByText('1,234,567 EQ')).toBeInTheDocument();
     });
   });
 
@@ -77,7 +77,7 @@ describe('BalanceUpdateIndicator', () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText('200')).toBeInTheDocument();
+        expect(screen.getByText('200 EQ')).toBeInTheDocument();
       });
     });
 
@@ -207,7 +207,7 @@ describe('BalanceUpdateIndicator', () => {
 
       const display = screen.getByTestId('balance-display');
       expect(display).toBeInTheDocument();
-      expect(screen.getByText('1,000')).toBeInTheDocument();
+      expect(screen.getByText('1,000 EQ')).toBeInTheDocument();
 
       // Should not show overlay when there's no change
       expect(screen.queryByTestId('balance-overlay')).not.toBeInTheDocument();
@@ -247,11 +247,11 @@ describe('BalanceUpdateIndicator', () => {
   // (DECISIONS §9 / Equoria-o5hub.21). The legacy USD prefix/decimals props
   // were removed with the USD formatter.
   describe('Coin Formatting Tests', () => {
-    it('renders the canonical Currency component with a coins aria-label', () => {
+    it('renders the canonical Currency component with an EQ aria-label', () => {
       render(<BalanceUpdateIndicator oldValue={1000} newValue={1000} />);
 
       const display = screen.getByTestId('balance-display');
-      expect(display.querySelector('[aria-label="1,000 coins"]')).toBeInTheDocument();
+      expect(display.querySelector('[aria-label="1,000 EQ"]')).toBeInTheDocument();
     });
 
     it('never renders a USD dollar sign', () => {
@@ -259,7 +259,7 @@ describe('BalanceUpdateIndicator', () => {
 
       expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
       // Coins are integer-valued — fractional input is truncated, not shown
-      expect(screen.getByText('1,234')).toBeInTheDocument();
+      expect(screen.getByText('1,234 EQ')).toBeInTheDocument();
     });
   });
 });

@@ -75,7 +75,7 @@ describe('BreedingRequests', () => {
     expect(queries[0]).toContain('sireId=5');
     expect(screen.getByText('Waiting on you')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Accept Wren (500)' }));
+    await user.click(screen.getByRole('button', { name: 'Accept Wren (500 EQ)' }));
     expect(
       await screen.findByText('Wren is in foal to Thunder Orchard. Maple Run has been told.')
     ).toBeInTheDocument();
@@ -192,7 +192,7 @@ describe('BreedingRequests', () => {
     renderRequests();
 
     await user.click(screen.getByRole('button', { name: 'Breeding requests' }));
-    await user.click(await screen.findByRole('button', { name: 'Accept Wren (500)' }));
+    await user.click(await screen.findByRole('button', { name: 'Accept Wren (500 EQ)' }));
 
     expect(await screen.findByText('Could not go ahead')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/couldn't go ahead and was declined/);
@@ -219,7 +219,7 @@ describe('BreedingRequests', () => {
     renderRequests();
 
     await user.click(screen.getByRole('button', { name: 'Breeding requests' }));
-    await user.click(await screen.findByRole('button', { name: 'Accept Wren (500)' }));
+    await user.click(await screen.findByRole('button', { name: 'Accept Wren (500 EQ)' }));
 
     expect(await screen.findByText('Accepted')).toBeInTheDocument();
     expect(

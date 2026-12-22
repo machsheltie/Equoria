@@ -185,7 +185,7 @@ export async function purchaseFeed(req, res) {
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient funds. ${packs} pack(s) of ${tier.name} cost ${totalCost} coins.`,
+          message: `Insufficient funds. ${packs} pack(s) of ${tier.name} cost ${totalCost.toLocaleString('en-US')} EQ.`,
           data: null,
         });
       }

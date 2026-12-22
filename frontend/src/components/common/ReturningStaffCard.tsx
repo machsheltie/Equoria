@@ -106,7 +106,7 @@ const ReturningStaffCard: React.FC<ReturningStaffCardProps> = ({
         disabled={!affordable || disabled}
         aria-busy={hiring || undefined}
         className="returning-staff__hire-button"
-        aria-label={`Hire ${name}, ${weeklyPrice.toLocaleString('en-US')} coins a week`}
+        aria-label={`Hire ${name}, ${weeklyPrice.toLocaleString('en-US')} EQ a week`}
         data-testid={`${testId}-hire`}
       >
         {hiring ? (

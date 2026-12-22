@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { Gem, Trophy, Heart, Coins, BarChart3, ArrowUp, ArrowDown, Minus } from 'lucide-react';
+import { Gem, Trophy, Heart, BarChart3, ArrowUp, ArrowDown, Minus, Wallet } from 'lucide-react';
 import {
   formatStatistic,
   formatPercentage,
@@ -50,7 +50,7 @@ const getIconComponent = (
     horse: <Gem data-testid="stat-icon" data-icon="horse" className={iconClassName} />,
     trophy: <Trophy data-testid="stat-icon" data-icon="trophy" className={iconClassName} />,
     heart: <Heart data-testid="stat-icon" data-icon="heart" className={iconClassName} />,
-    coins: <Coins data-testid="stat-icon" data-icon="coins" className={iconClassName} />,
+    coins: <Wallet data-testid="stat-icon" data-icon="coins" className={iconClassName} />,
     chart: <BarChart3 data-testid="stat-icon" data-icon="chart" className={iconClassName} />,
   };
 

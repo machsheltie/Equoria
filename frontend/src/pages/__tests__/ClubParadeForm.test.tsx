@@ -101,7 +101,7 @@ describe('a club officer opens a club Parade', () => {
       const user = await openMyClubTab();
       await user.click(await screen.findByTestId('club-parade-toggle-10'));
       // The officer is told what the club pays and that it can never be changed.
-      expect(screen.getByText(/1,000 coins from its own coins/)).toBeInTheDocument();
+      expect(screen.getByText(/1,000 EQ from its own EQ/)).toBeInTheDocument();
       expect(screen.getByText(/neither the fee nor the prize can change/)).toBeInTheDocument();
       await fillForm(user);
       await user.click(screen.getByTestId('club-parade-submit'));
@@ -134,7 +134,7 @@ describe('a club officer opens a club Parade', () => {
     await fillForm(user);
     await user.click(screen.getByTestId('club-parade-submit'));
 
-    expect(await screen.findByText(/doesn’t have enough coins for the prize/)).toBeInTheDocument();
+    expect(await screen.findByText(/doesn’t have enough EQ for the prize/)).toBeInTheDocument();
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
     expect(screen.getByTestId('club-parade-name')).toHaveValue('Spring Pageant');
   });

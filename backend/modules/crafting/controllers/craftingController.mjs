@@ -332,7 +332,7 @@ export async function craftItem(req, res) {
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient coins (need ${recipe.cost})`,
+          message: `Insufficient EQ (need ${recipe.cost.toLocaleString('en-US')} EQ)`,
         });
       }
       throw txErr;

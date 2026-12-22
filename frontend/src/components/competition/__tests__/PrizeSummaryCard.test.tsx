@@ -253,7 +253,9 @@ describe('PrizeSummaryCard', () => {
       expect(screen.queryByTestId('total-xp')).not.toBeInTheDocument();
       expect(screen.queryByText(/\bXP\b/)).not.toBeInTheDocument();
       // Thunder's entry shows its 5,000 prize and nothing else numeric.
-      expect(screen.getAllByTestId('horse-prize-entry')[0]).toHaveTextContent(/^.*Thunder.*5,000$/);
+      expect(screen.getAllByTestId('horse-prize-entry')[0]).toHaveTextContent(
+        /^.*Thunder.*5,000 EQ$/
+      );
     });
 
     it('shows number of placed horses', () => {

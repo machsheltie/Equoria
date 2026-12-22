@@ -53,14 +53,14 @@ describe('CompetitionFieldPreview', () => {
   it('displays entry fee', () => {
     render(<CompetitionFieldPreview show={baseShow} />);
     // Entry fee renders as coins via the canonical Currency component
-    expect(screen.getByText('500')).toBeInTheDocument();
-    expect(screen.getByLabelText('500 coins')).toBeInTheDocument();
+    expect(screen.getByText('500 EQ')).toBeInTheDocument();
+    expect(screen.getByLabelText('500 EQ')).toBeInTheDocument();
   });
 
   it('does not display entry fee when 0', () => {
     const freeShow = { ...baseShow, entryFee: 0 };
     render(<CompetitionFieldPreview show={freeShow} />);
-    expect(screen.queryByLabelText(/coins/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/EQ/)).not.toBeInTheDocument();
   });
 
   describe('Scout the Field', () => {

@@ -65,7 +65,7 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
         <p className="font-semibold text-lg text-[var(--text-primary)]">
           {horse.forSale
             ? typeof horse.salePrice === 'number'
-              ? `Listed for ${horse.salePrice.toLocaleString()} coins`
+              ? `Listed for ${horse.salePrice.toLocaleString()} EQ`
               : 'Listed for sale'
             : 'Not Listed'}
         </p>

@@ -425,7 +425,7 @@ describe('MyGroomsDashboard Component', () => {
       // "Weekly Cost" label and the Currency-rendered total live in separate
       // elements. The summary's weekly total, as the server sent it.
       expect(screen.getByText(/weekly cost/i)).toBeInTheDocument();
-      expect(screen.getByText('210')).toBeInTheDocument();
+      expect(screen.getByText('210 EQ')).toBeInTheDocument();
     });
 
     it('displays how many horses the weekly cost is made of', () => {

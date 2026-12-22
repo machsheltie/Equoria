@@ -14,7 +14,7 @@
 import React, { useState } from 'react';
 import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { Users, Coins, AlertCircle, Heart, Trash2 } from 'lucide-react';
+import { Users, AlertCircle, Heart, Trash2, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
 import { Surface } from '@/components/ui/Surface';
@@ -268,7 +268,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                 />
               </div>
               <div className="p-3 rounded-full bg-[var(--role-info-bg)] border border-[var(--role-info-border)]">
-                <Coins className="w-8 h-8 text-[var(--role-info-text)]" aria-hidden="true" />
+                <Wallet className="w-8 h-8 text-[var(--role-info-text)]" aria-hidden="true" />
               </div>
             </div>
           </Surface>

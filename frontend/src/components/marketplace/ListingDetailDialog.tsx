@@ -102,8 +102,7 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
           </div>
           {!canBuy && (
             <p className="text-xs text-role-danger mt-4 text-center">
-              Insufficient funds — you need{' '}
-              <Currency amount={shownPrice - userBalance} showIcon={false} /> more coins
+              Insufficient funds — you need <Currency amount={shownPrice - userBalance} /> more
             </p>
           )}
         </GameDialogBody>

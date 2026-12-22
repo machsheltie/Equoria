@@ -81,7 +81,7 @@ describe('GroomList — marketplace refresh', () => {
     const user = userEvent.setup();
     renderList();
 
-    const button = await screen.findByRole('button', { name: /^refresh \(50 coins\)$/i });
+    const button = await screen.findByRole('button', { name: /^refresh \(50 EQ\)$/i });
     await user.click(button);
 
     await waitFor(() => expect(posts).toEqual([true]));
@@ -112,7 +112,7 @@ describe('GroomList — marketplace refresh', () => {
     const user = userEvent.setup();
     renderList();
 
-    await user.click(await screen.findByRole('button', { name: /^refresh \(50 coins\)$/i }));
+    await user.click(await screen.findByRole('button', { name: /^refresh \(50 EQ\)$/i }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(

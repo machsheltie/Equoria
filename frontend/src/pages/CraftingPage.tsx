@@ -181,7 +181,7 @@ function RecipeCard({
       )}
       {!recipe.locked && coinsShort && (
         <p className="text-xs text-[var(--role-danger-text)] mb-3">
-          Need: {recipe.cost - coins} more coins
+          Need: {(recipe.cost - coins).toLocaleString('en-US')} more EQ
         </p>
       )}
 
@@ -194,7 +194,7 @@ function RecipeCard({
           disabled={!ready || isCrafting}
           pending={isCrafting}
         >
-          Craft for {recipe.cost} coins
+          Craft for {recipe.cost.toLocaleString('en-US')} EQ
         </Button>
       )}
       {errorMessage && <InlineError className="mt-2" message={errorMessage} />}

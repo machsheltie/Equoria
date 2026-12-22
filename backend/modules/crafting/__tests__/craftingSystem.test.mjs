@@ -308,7 +308,7 @@ describe('craftingController (real DB)', () => {
       await craftItem(makeReq(user.id, { body: { recipeId: 'basic-halter' } }), res);
 
       expect(res._status).toBe(400);
-      expect(res._body.message).toMatch(/insufficient coins/i);
+      expect(res._body.message).toMatch(/insufficient EQ/i);
     });
 
     it('returns 400 when user has insufficient materials', async () => {

@@ -6,8 +6,8 @@
  *  - compact variant threshold boundary: 9,999 renders full, 10,000 renders compact
  *  - signed variant: +/− prefix, success/danger class presence
  *  - balance variant: font-semibold, gold colour class, stat-size class token
- *  - icon presence/absence via showIcon prop
- *  - aria-label text (always "N coins" using full number)
+ *  - "N EQ" wording with no coin mark (owner ruling Q-DESK-919 B)
+ *  - aria-label text (always "N EQ" using full number)
  *  - non-finite guard: NaN, Infinity, -Infinity → em-dash + "unknown amount"
  *  - negative amounts in standard and compact
  *  - className forwarding
@@ -26,7 +26,7 @@ describe('Currency — standard variant', () => {
   it('formats zero correctly', () => {
     render(<Currency amount={0} />);
     expect(screen.getByTestId('currency')).toHaveTextContent('0');
-    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '0 coins');
+    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '0 EQ');
   });
 
   it('formats a three-digit amount without comma', () => {
@@ -42,7 +42,7 @@ describe('Currency — standard variant', () => {
   it('formats a large amount with multiple commas', () => {
     render(<Currency amount={1234567} />);
     expect(screen.getByTestId('currency')).toHaveTextContent('1,234,567');
-    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '1,234,567 coins');
+    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '1,234,567 EQ');
   });
 
   it('truncates decimals (in-game currency is whole numbers)', () => {
@@ -96,7 +96,7 @@ describe('Currency — compact variant', () => {
 
   it('aria-label always shows full standard number regardless of compact display', () => {
     render(<Currency amount={12345} variant="compact" />);
-    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '12,345 coins');
+    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '12,345 EQ');
   });
 
   it('does not apply role-colour classes on compact variant', () => {
@@ -184,27 +184,17 @@ describe('Currency — balance variant', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Icon presence / absence
+// Money reads "N EQ", with no coin mark (owner ruling Q-DESK-919 B)
 // ---------------------------------------------------------------------------
-describe('Currency — showIcon prop', () => {
-  it('renders an icon by default (showIcon defaults to true)', () => {
-    render(<Currency amount={100} />);
-    // lucide-react Coins renders an svg; check aria-hidden is present
-    const svgs = screen.getByTestId('currency').querySelectorAll('svg');
-    expect(svgs.length).toBe(1);
-    expect(svgs[0]).toHaveAttribute('aria-hidden', 'true');
+describe('Currency — EQ wording', () => {
+  it('writes EQ after the amount', () => {
+    render(<Currency amount={10000} />);
+    expect(screen.getByTestId('currency').textContent).toBe('10,000 EQ');
   });
 
-  it('icon is aria-hidden (not exposed to screen reader — aria-label on root instead)', () => {
+  it('renders no icon', () => {
     render(<Currency amount={100} />);
-    const svg = screen.getByTestId('currency').querySelector('svg');
-    expect(svg).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  it('does NOT render an icon when showIcon={false}', () => {
-    render(<Currency amount={100} showIcon={false} />);
-    const svgs = screen.getByTestId('currency').querySelectorAll('svg');
-    expect(svgs.length).toBe(0);
+    expect(screen.getByTestId('currency').querySelectorAll('svg').length).toBe(0);
   });
 });
 
@@ -212,15 +202,15 @@ describe('Currency — showIcon prop', () => {
 // Accessibility — aria-label
 // ---------------------------------------------------------------------------
 describe('Currency — accessibility', () => {
-  it('aria-label is always full standard number + "coins"', () => {
+  it('aria-label is always full standard number + "EQ"', () => {
     render(<Currency amount={42000} variant="compact" />);
     // compact display might show "42K" but aria-label must read the full amount
-    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '42,000 coins');
+    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '42,000 EQ');
   });
 
   it('aria-label for balance variant uses full standard formatting', () => {
     render(<Currency amount={1000} variant="balance" />);
-    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '1,000 coins');
+    expect(screen.getByTestId('currency')).toHaveAttribute('aria-label', '1,000 EQ');
   });
 
   it('root element is a span (inline, not a block element)', () => {
@@ -254,16 +244,11 @@ describe('Currency — non-finite input guard', () => {
     expect(el).toHaveAttribute('aria-label', 'unknown amount');
   });
 
-  it('still shows icon for NaN when showIcon is true (default)', () => {
+  it('renders no icon and no EQ for NaN', () => {
     render(<Currency amount={NaN} />);
-    const svgs = screen.getByTestId('currency').querySelectorAll('svg');
-    expect(svgs.length).toBe(1);
-  });
-
-  it('hides icon for NaN when showIcon={false}', () => {
-    render(<Currency amount={NaN} showIcon={false} />);
-    const svgs = screen.getByTestId('currency').querySelectorAll('svg');
-    expect(svgs.length).toBe(0);
+    const el = screen.getByTestId('currency');
+    expect(el.querySelectorAll('svg').length).toBe(0);
+    expect(el.textContent).not.toContain('EQ');
   });
 });
 
@@ -288,12 +273,12 @@ describe('Currency — className and testid', () => {
 // zeroLabel prop (Equoria-o5hub ratchet — replaces page-local Free-wrappers)
 // ---------------------------------------------------------------------------
 describe('Currency — zeroLabel prop', () => {
-  it('renders the zeroLabel instead of icon + 0 when amount is 0', () => {
+  it('renders the zeroLabel instead of 0 EQ when amount is 0', () => {
     render(<Currency amount={0} zeroLabel="Free" />);
     const el = screen.getByTestId('currency');
     expect(el).toHaveTextContent('Free');
     expect(el.textContent).not.toContain('0');
-    // No coin icon in the zeroLabel branch
+    // No coin mark in the zeroLabel branch
     expect(el.querySelectorAll('svg').length).toBe(0);
   });
 
@@ -304,12 +289,12 @@ describe('Currency — zeroLabel prop', () => {
     expect(el.textContent).not.toContain('Free');
   });
 
-  it('zero without zeroLabel renders icon + "0" unchanged (existing consumers)', () => {
+  it('zero without zeroLabel renders "0 EQ"', () => {
     render(<Currency amount={0} />);
     const el = screen.getByTestId('currency');
-    expect(el).toHaveTextContent('0');
-    expect(el).toHaveAttribute('aria-label', '0 coins');
-    expect(el.querySelectorAll('svg').length).toBe(1);
+    expect(el).toHaveTextContent('0 EQ');
+    expect(el).toHaveAttribute('aria-label', '0 EQ');
+    expect(el.querySelectorAll('svg').length).toBe(0);
   });
 
   it('non-finite amounts still render the em-dash guard, not the zeroLabel', () => {

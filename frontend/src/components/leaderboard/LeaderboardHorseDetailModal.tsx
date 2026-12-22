@@ -377,7 +377,7 @@ const LeaderboardHorseDetailModal = ({
                               {comp.rank}/{comp.totalParticipants}
                             </td>
                             <td className="px-3 py-2 text-right text-[var(--text-primary)]">
-                              <Currency amount={comp.prizeWon} showIcon={false} />
+                              <Currency amount={comp.prizeWon} />
                             </td>
                           </tr>
                         ))}

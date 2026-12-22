@@ -221,7 +221,7 @@ async function purchaseIntoInventory(req, res, item) {
     if (txErr instanceof InsufficientFundsError) {
       return res.status(400).json({
         success: false,
-        message: `Insufficient funds. ${item.name} costs ${item.cost} coins`,
+        message: `Insufficient funds. ${item.name} costs ${item.cost.toLocaleString('en-US')} EQ`,
         data: { required: item.cost },
       });
     }

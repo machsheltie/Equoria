@@ -201,7 +201,6 @@ const HistoryTab: React.FC = () => {
           <Currency
             amount={entry.type === 'sold' ? entry.salePrice : -entry.salePrice}
             variant="signed"
-            showIcon={false}
             className="text-sm font-bold flex-shrink-0"
           />
         </Surface>

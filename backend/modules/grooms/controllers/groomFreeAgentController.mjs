@@ -315,7 +315,7 @@ export async function hireFreeAgent(req, res) {
         return res.status(400).json({
           success: false,
           code: staffHireRefusal.insufficientFunds,
-          message: `Insufficient funds. Hiring costs $${hiringCost} (one week upfront)`,
+          message: `Insufficient funds. Hiring costs ${hiringCost.toLocaleString('en-US')} EQ (one week upfront)`,
           data: { required: hiringCost },
         });
       }

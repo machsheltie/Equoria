@@ -353,7 +353,7 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     expect(result).toBeDefined();
     // The fixture result persists prizeWon: 500 (Decimal column). The block used
     // to read the non-existent `result.prize`, so it always said "Prize: $0".
-    expect(result.description).toContain('500 coins');
+    expect(result.description).toContain('500 EQ');
     expect(result.description).not.toContain('$');
     expect(result.metadata.prize).toBe(500);
   });

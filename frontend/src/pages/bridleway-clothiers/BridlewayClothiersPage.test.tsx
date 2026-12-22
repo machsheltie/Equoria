@@ -101,7 +101,7 @@ describe('Bridleway Clothiers before any piece is released', () => {
     const soon = await screen.findByTestId('bridleway-clothiers-coming-soon');
     expect(soon).toHaveTextContent('Coming soon');
     expect(screen.queryByRole('button', { name: /buy/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/coins/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\bEQ\b/)).not.toBeInTheDocument();
   });
 
   it('stays Coming soon while the dressing room is closed, even if the shop lists pieces', async () => {
@@ -128,7 +128,7 @@ describe('Bridleway Clothiers once pieces are released', () => {
     expect(within(piece).getByText('Navy')).toBeInTheDocument();
     expect(within(piece).getByText('Black')).toBeInTheDocument();
     const buyNavy = within(piece).getByRole('button', {
-      name: 'Buy the navy show jacket for 500 coins',
+      name: 'Buy the navy show jacket for 500 EQ',
     });
     expect(buyNavy).toHaveTextContent('500');
     // The unreleased tall boots are not on the rack, and no opaque id is shown.
@@ -179,7 +179,7 @@ describe('Bridleway Clothiers once pieces are released', () => {
     openShop();
     server.use(
       http.post(PURCHASE, () =>
-        HttpResponse.json({ success: false, message: 'Not enough coins.' }, { status: 400 })
+        HttpResponse.json({ success: false, message: 'Not enough EQ.' }, { status: 400 })
       )
     );
     const user = userEvent.setup();
@@ -187,7 +187,7 @@ describe('Bridleway Clothiers once pieces are released', () => {
     const piece = await screen.findByTestId(`clothiers-piece-${jacket}`);
     await user.click(within(piece).getByRole('button', { name: /navy show jacket/i }));
     expect(await within(piece).findByRole('alert')).toHaveTextContent(
-      'Not enough coins for this piece.'
+      'Not enough EQ for this piece.'
     );
     expect(within(piece).getByRole('button', { name: /navy show jacket/i })).toBeEnabled();
     expect(within(piece).queryByText('In your wardrobe')).not.toBeInTheDocument();

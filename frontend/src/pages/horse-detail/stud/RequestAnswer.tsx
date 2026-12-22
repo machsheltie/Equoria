@@ -69,7 +69,7 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
       {open && (
         <div className="stud-answer__buttons">
           <Button type="button" disabled={answer.isPending} onClick={() => reply('approve')}>
-            Accept {mareName} ({fee.toLocaleString()})
+            Accept {mareName} ({fee.toLocaleString()} EQ)
           </Button>
           <Button
             type="button"

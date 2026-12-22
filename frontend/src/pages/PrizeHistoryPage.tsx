@@ -27,7 +27,7 @@
 
 import React, { type JSX, memo, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Coins, Trophy, TrendingUp, ChevronRight, Home } from 'lucide-react';
+import { Trophy, TrendingUp, ChevronRight, Home } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
@@ -233,7 +233,7 @@ const PrizeHistoryPage = (): JSX.Element => {
       <PageHeader
         title="Prize History"
         subtitle="View your competition earnings and prize transaction history"
-        icon={<Coins className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
+        icon={<Trophy className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
         breadcrumbs={<Breadcrumbs />}
       />
 
@@ -278,7 +278,7 @@ const PrizeHistoryPage = (): JSX.Element => {
                 <StatCard
                   title="Total Prize Money"
                   value={<Currency amount={stats.totalPrizeMoney} />}
-                  icon={Coins}
+                  icon={Trophy}
                   iconVariant="success"
                   testId="stat-total-prize-money"
                 />

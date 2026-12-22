@@ -54,7 +54,7 @@ export function mareChoices(
 /** The button: "Breed to Moonrise Sonata (500)", or no fee for her own stallion. */
 export function breedButtonLabel(stallionName: string, kind: BreedingKind, fee: number): string {
   if (kind === 'own') return `Breed to ${stallionName}`;
-  return `Breed to ${stallionName} (${fee.toLocaleString()})`;
+  return `Breed to ${stallionName} (${fee.toLocaleString()} EQ)`;
 }
 
 /** What happened, said in place of the picker. */
@@ -86,7 +86,7 @@ export function breedingRefusal(error: unknown, stallionName: string): string {
       // ruling q106; Equoria-e7tgc.9). The other stud codes are still
       // SCREAMING_CASE until the camelCase conversion (Equoria-pjvp8) reaches
       // them, so they are covered by the status copy above.
-      insufficientFunds: "You don't have enough coins for this stud fee.",
+      insufficientFunds: "You don't have enough EQ for this stud fee.",
     }
   );
 }

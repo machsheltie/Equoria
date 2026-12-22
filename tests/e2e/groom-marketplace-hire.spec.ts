@@ -123,12 +123,12 @@ async function fetchBalance(page: import('@playwright/test').Page): Promise<numb
  * ANCESTOR div containing the label (up to the page wrapper) and so `.first()`
  * picked the OUTERMOST one, sweeping in the refresh-cost coin span that renders
  * earlier in the DOM — this scopes to the innermost Surface, which contains the
- * balance Currency and nothing else with a "coins" aria-label.
+ * balance Currency and nothing else with an "EQ" aria-label.
  */
 function readBalanceLocator(page: import('@playwright/test').Page) {
   return page
     .locator('[data-testid="surface"]', { has: page.getByText('Your Balance', { exact: true }) })
-    .locator('[aria-label$="coins"]')
+    .locator('[aria-label$="EQ"]')
     .last();
 }
 

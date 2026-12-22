@@ -228,7 +228,7 @@ export function getActivityDescription(activity: Activity): string {
       const horseName = data.horseName as string;
       const price = data.price as number;
       if (horseName && price) {
-        return `Purchased ${horseName} for ${formatNumber(price)} coins`;
+        return `Purchased ${horseName} for ${formatNumber(price)} EQ`;
       }
       return 'Completed purchase activity';
     }
@@ -253,7 +253,7 @@ export function getActivityDescription(activity: Activity): string {
       const horseName = data.horseName as string;
       const price = data.price as number;
       if (horseName && price) {
-        return `Sold ${horseName} for ${formatNumber(price)} coins`;
+        return `Sold ${horseName} for ${formatNumber(price)} EQ`;
       }
       return 'Completed sale activity';
     }

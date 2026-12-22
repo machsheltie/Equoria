@@ -369,7 +369,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
   {
     id: 'economy',
     title: 'Economy basics',
-    tagline: 'Coins in, coins out.',
+    tagline: 'EQ in, EQ out.',
     blocks: [
       { kind: 'paragraph', text: '**Coming in:**' },
       {
@@ -391,10 +391,10 @@ export const guideSectionsWorld: readonly GuideSection[] = [
           ['Riders', 'their star level price (100 to 500), per rider, each week'],
           ['Training', "the trainer's star level price (100 to 500), once per session"],
           ['Feed', 'when you buy the bag'],
-          ['Tack', '500 coins a piece, when you buy it'],
-          ['Vet health check', '100 coins for each level below Excellent, each visit'],
-          ['Genetic Testing', '500 coins, once per horse'],
-          ['Farrier', '50 coins, once a week per horse'],
+          ['Tack', '500 EQ a piece, when you buy it'],
+          ['Vet health check', '100 EQ for each level below Excellent, each visit'],
+          ['Genetic Testing', '500 EQ, once per horse'],
+          ['Farrier', '50 EQ, once a week per horse'],
           ['Show entry', 'when you enter'],
           ['Hosting a show', 'the prize money, 10 times the entry fee, when you create it'],
         ],
@@ -412,7 +412,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
           '**Horse Marketplace** is where players sell to each other. The seller sets the price, and there are no listing fees or commissions. Its search covers every horse: tick **For sale**, **At stud**, or both.',
         ],
       },
-      { kind: 'paragraph', text: "Coins are for play only. They're never real money." },
+      { kind: 'paragraph', text: "EQ is for play only. It's never real money." },
     ],
   },
   {

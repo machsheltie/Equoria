@@ -29,7 +29,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router';
-import { GraduationCap, Coins, RefreshCw } from 'lucide-react';
+import { GraduationCap, RefreshCw, Wallet } from 'lucide-react';
 import TrainerPersonalityBadge from './TrainerPersonalityBadge';
 import {
   useTrainerMarketplace,
@@ -185,7 +185,7 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
       {user && (
         <Surface variant="subtle" className="flex items-center justify-between px-4 py-2.5 text-sm">
           <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-            <Coins className="w-4 h-4 text-[var(--gold-primary)]" aria-hidden="true" />
+            <Wallet className="w-4 h-4 text-[var(--gold-primary)]" aria-hidden="true" />
             <span>Your Balance</span>
           </div>
           <Currency amount={user.money ?? 0} variant="balance" className="text-base" />

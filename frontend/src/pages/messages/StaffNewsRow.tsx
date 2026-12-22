@@ -29,7 +29,7 @@ export const StaffNewsRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
         : '';
     const price =
       typeof p.weeklyPrice === 'number' && Number.isInteger(p.weeklyPrice)
-        ? `The weekly price rises to ${p.weeklyPrice} coins from the next payday.`
+        ? `The weekly price rises to ${p.weeklyPrice} EQ from the next payday.`
         : 'The weekly price rises from the next payday.';
     line = `${name} earned a star and is now ${level}${stars}. ${price}`;
   } else {

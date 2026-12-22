@@ -83,7 +83,7 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
     const next: FieldErrors = {};
     if (name.trim().length < 2) next.name = 'Give your show a name of at least two characters.';
     if (discipline === '') next.discipline = 'Choose a discipline.';
-    if (!feeIsValid) next.entryFee = 'The entry fee is a whole number of coins, from 0 to 100,000.';
+    if (!feeIsValid) next.entryFee = 'The entry fee is a whole number of EQ, from 0 to 100,000.';
     else if (cannotCover) next.entryFee = createShowRefusalCodes.insufficientFunds;
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -192,7 +192,7 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
               <FormField
                 label="Entry fee"
                 required
-                description="Coins each entrant pays. You receive all of them when the show is judged. The prize is ten times the entry fee, paid by you now."
+                description="EQ each entrant pays. You receive all of it when the show is judged. The prize is ten times the entry fee, paid by you now."
                 error={errors.entryFee}
               >
                 {(field) => (
@@ -238,7 +238,7 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
                 ? 'Host Show'
                 : prize === 0
                   ? 'Host Show (free)'
-                  : `Host Show (prize ${prize.toLocaleString('en-US')})`}
+                  : `Host Show (prize ${prize.toLocaleString('en-US')} EQ)`}
             </Button>
           </div>
         </GameDialogFooter>

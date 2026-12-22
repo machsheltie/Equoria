@@ -14,7 +14,7 @@
  */
 
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Trophy, Star, Calendar, Coins, Filter, X } from 'lucide-react';
+import { Trophy, Star, Calendar, Filter, X } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
 import PlacementBadge from './PlacementBadge';
 import { Surface } from '@/components/ui/Surface';
@@ -207,9 +207,9 @@ const ResultCard = memo(
         {/* Summary Row */}
         <div className="flex items-center justify-between border-t border-[var(--glass-border)] pt-3 text-sm">
           <div className="flex items-center">
-            <Coins className="h-4 w-4 text-[var(--role-success-text)] mr-1" aria-hidden="true" />
+            <Trophy className="h-4 w-4 text-[var(--role-success-text)] mr-1" aria-hidden="true" />
             <span className="text-role-primary">
-              <Currency amount={totalPrize} showIcon={false} />
+              <Currency amount={totalPrize} />
             </span>
           </div>
           <div className="flex items-center" data-testid="horse-points-total">

@@ -66,7 +66,7 @@ describe('StudStanding', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
-      await screen.findByText('Thunder Orchard stands at Public Stud for 750.')
+      await screen.findByText('Thunder Orchard stands at Public Stud for 750 EQ.')
     ).toBeInTheDocument();
     expect(seen).toEqual([{ studFee: 750, mode: 'public' }]);
   });

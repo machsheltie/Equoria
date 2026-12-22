@@ -200,14 +200,14 @@ describe('CompetitionFilters', () => {
   // Prize and Run Date. The prize is always 10x the entry fee (owner ruling
   // 2026-10-23), so the prize buckets are the entry-fee buckets times ten.
   describe('Prize Filter', () => {
-    it('renders the prize options in coins', () => {
+    it('renders the prize options in EQ', () => {
       render(<CompetitionFilters {...defaultProps} />);
       for (const value of ['all', 'none', 'under1000', 'range', 'over5000']) {
         expect(screen.getByTestId(`filter-prize-${value}`)).toBeInTheDocument();
       }
       expect(screen.getByTestId('filter-prize-range')).toHaveAttribute(
         'aria-label',
-        '1,000 to 5,000 coins'
+        '1,000 to 5,000 EQ'
       );
     });
 

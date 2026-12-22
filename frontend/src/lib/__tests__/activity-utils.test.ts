@@ -258,7 +258,7 @@ describe('activity-utils', () => {
         timestamp: new Date(),
         data: { horseName: 'Star', price: 5000 },
       };
-      expect(getActivityDescription(activity)).toBe('Purchased Star for 5,000 coins');
+      expect(getActivityDescription(activity)).toBe('Purchased Star for 5,000 EQ');
     });
 
     it('should generate description for ACHIEVEMENT', () => {
@@ -299,7 +299,7 @@ describe('activity-utils', () => {
         timestamp: new Date(),
         data: { horseName: 'Comet', price: 3000 },
       };
-      expect(getActivityDescription(activity)).toBe('Sold Comet for 3,000 coins');
+      expect(getActivityDescription(activity)).toBe('Sold Comet for 3,000 EQ');
     });
 
     it('should handle missing data gracefully', () => {

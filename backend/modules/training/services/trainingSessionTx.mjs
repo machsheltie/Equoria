@@ -256,7 +256,7 @@ export async function commitTrainingSession({
     }
     if (txError instanceof InsufficientFundsError && trainerFee) {
       return {
-        refused: `Not enough coins to pay ${trainerFee.trainerName}'s training fee of ${trainerFee.amount}`,
+        refused: `Not enough EQ to pay ${trainerFee.trainerName}'s training fee of ${trainerFee.amount.toLocaleString('en-US')} EQ`,
       };
     }
     throw txError;

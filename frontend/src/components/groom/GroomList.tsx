@@ -21,7 +21,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatTime } from '@/lib/formatDate';
-import { Users, Coins, Star, RefreshCw, Clock, AlertCircle } from 'lucide-react';
+import { Users, Star, RefreshCw, Clock, AlertCircle, Wallet } from 'lucide-react';
 import {
   useGroomMarketplace,
   useHireGroom,
@@ -281,7 +281,7 @@ const GroomList: React.FC<GroomListProps> = ({
         {user && (
           <Surface variant="subtle" className="p-4 flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <Coins className="w-5 h-5 text-[var(--gold-primary)]" aria-hidden="true" />
+              <Wallet className="w-5 h-5 text-[var(--gold-primary)]" aria-hidden="true" />
               <span className="text-sm font-medium text-[var(--text-secondary)]">Your Balance</span>
             </div>
             <Currency amount={user.money ?? 0} variant="balance" />

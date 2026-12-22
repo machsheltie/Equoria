@@ -190,7 +190,7 @@ export async function buyHorse(req, res) {
 
     return res.json({
       success: true,
-      message: `You purchased ${result.horseName} for ${result.salePrice} coins!`,
+      message: `You purchased ${result.horseName} for ${result.salePrice.toLocaleString('en-US')} EQ!`,
       data: result,
     });
   } catch (err) {

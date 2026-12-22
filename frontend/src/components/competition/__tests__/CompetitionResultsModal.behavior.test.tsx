@@ -240,9 +240,9 @@ describe('CompetitionResultsModal — behavior (Equoria-o5hub.34)', () => {
     // Prize distribution block reflects the served 50/30/20 split of 6000.
     const dist = screen.getByTestId('prize-distribution');
     expect(within(dist).getByText('Prize Pool:').parentElement).toHaveTextContent('6,000');
-    expect(within(within(dist).getByTestId('prize-1st')).getByText('3,000')).toBeInTheDocument();
-    expect(within(within(dist).getByTestId('prize-2nd')).getByText('1,800')).toBeInTheDocument();
-    expect(within(within(dist).getByTestId('prize-3rd')).getByText('1,200')).toBeInTheDocument();
+    expect(within(within(dist).getByTestId('prize-1st')).getByText('3,000 EQ')).toBeInTheDocument();
+    expect(within(within(dist).getByTestId('prize-2nd')).getByText('1,800 EQ')).toBeInTheDocument();
+    expect(within(within(dist).getByTestId('prize-3rd')).getByText('1,200 EQ')).toBeInTheDocument();
 
     // Per-row prize values map to each finisher's winnings.
     const table = screen.getByTestId('results-table');

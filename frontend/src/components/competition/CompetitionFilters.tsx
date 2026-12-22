@@ -22,7 +22,7 @@
  * for consistency with other competition components.
  */
 
-import { Filter, Calendar, Coins, Award, Trophy, CheckCircle2, X } from 'lucide-react';
+import { Filter, Calendar, Award, Trophy, CheckCircle2, X, Ticket } from 'lucide-react';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
 import { Select } from '@/components/ui/form';
 import { type JSX, useMemo, memo } from 'react';
@@ -76,9 +76,9 @@ const entryFeeOptions: readonly {
 }[] = [
   { value: 'all', label: 'All', coins: 'Any entry fee' },
   { value: 'free', label: 'Free', coins: 'Free entry' },
-  { value: 'under100', label: 'Under 100', coins: 'Under 100 coins' },
-  { value: 'range', label: '100-500', coins: '100 to 500 coins' },
-  { value: 'over500', label: 'Over 500', coins: 'Over 500 coins' },
+  { value: 'under100', label: 'Under 100', coins: 'Under 100 EQ' },
+  { value: 'range', label: '100-500', coins: '100 to 500 EQ' },
+  { value: 'over500', label: 'Over 500', coins: 'Over 500 EQ' },
 ] as const;
 
 // The prize is always 10x the entry fee (owner ruling 2026-10-23), so these are
@@ -90,9 +90,9 @@ const prizeOptions: readonly {
 }[] = [
   { value: 'all', label: 'All', coins: 'Any prize' },
   { value: 'none', label: 'None', coins: 'No prize' },
-  { value: 'under1000', label: 'Under 1k', coins: 'Under 1,000 coins' },
-  { value: 'range', label: '1k-5k', coins: '1,000 to 5,000 coins' },
-  { value: 'over5000', label: 'Over 5k', coins: 'Over 5,000 coins' },
+  { value: 'under1000', label: 'Under 1k', coins: 'Under 1,000 EQ' },
+  { value: 'range', label: '1k-5k', coins: '1,000 to 5,000 EQ' },
+  { value: 'over5000', label: 'Over 5k', coins: 'Over 5,000 EQ' },
 ] as const;
 
 // Horse and show levels run 1 to 20 (owner ruling 2026-10-23).
@@ -212,7 +212,7 @@ const CompetitionFilters = ({
         {/* Entry Fee Filter */}
         <div>
           <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-            <Coins className="inline h-4 w-4 mr-1" aria-hidden="true" />
+            <Ticket className="inline h-4 w-4 mr-1" aria-hidden="true" />
             Entry Fee
           </label>
           <div className="flex flex-wrap gap-1" role="group" aria-label="Entry fee filters">

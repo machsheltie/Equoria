@@ -38,9 +38,9 @@ const horseMarketplaceCard: LocationCardProps = {
 
 function buildHorseTraderDescription(breedCount: number): string {
   if (breedCount > 0) {
-    return `Buy a 3-year-old horse of any breed. ${breedCount.toLocaleString()} breeds available. 1,000 coins each.`;
+    return `Buy a 3-year-old horse of any breed. ${breedCount.toLocaleString()} breeds available. 1,000 EQ each.`;
   }
-  return 'Buy a 3-year-old horse of any breed. 1,000 coins each.';
+  return 'Buy a 3-year-old horse of any breed. 1,000 EQ each.';
 }
 
 const MarketplaceHubPage: React.FC = () => {

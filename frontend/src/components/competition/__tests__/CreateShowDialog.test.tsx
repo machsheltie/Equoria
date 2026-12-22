@@ -166,8 +166,8 @@ describe('CreateShowDialog (Equoria-oey96.13)', () => {
     renderDialog();
     expect(await screen.findByRole('button', { name: 'Host Show' })).toBeInTheDocument();
     await fillForm(user, '50');
-    expect(screen.getByRole('button', { name: 'Host Show (prize 500)' })).toBeInTheDocument();
-    expect(screen.queryByText(/your coins/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Host Show (prize 500 EQ)' })).toBeInTheDocument();
+    expect(screen.queryByText(/your EQ/i)).toBeNull();
     expect(screen.queryByTestId('create-show-confirm')).toBeNull();
     expect(world.posted).toHaveLength(0);
   });
@@ -179,14 +179,14 @@ describe('CreateShowDialog (Equoria-oey96.13)', () => {
     const onOpenChange = vi.fn();
     renderDialog(onOpenChange);
     await fillForm(user, '50');
-    await user.click(screen.getByRole('button', { name: 'Host Show (prize 500)' }));
+    await user.click(screen.getByRole('button', { name: 'Host Show (prize 500 EQ)' }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(world.posted).toEqual([
       { name: 'Starlit Dressage Cup', discipline: 'Dressage', level: 3, entryFee: 50 },
     ]);
     expect(screen.queryByTestId('create-show-receipt')).toBeNull();
-    expect(document.body).not.toHaveTextContent(/your coins/i);
+    expect(document.body).not.toHaveTextContent(/your EQ/i);
   });
 
   it('labels a free show as free on the button', async () => {
@@ -205,7 +205,7 @@ describe('CreateShowDialog (Equoria-oey96.13)', () => {
     await fillForm(user, '50');
     await waitFor(() => expect(screen.getByLabelText(/show name/i)).toBeInTheDocument());
     await user.click(await screen.findByRole('button', { name: /^host show/i }));
-    expect(await screen.findByText(/coins don't cover the prize/i)).toBeInTheDocument();
+    expect(await screen.findByText(/EQ doesn't cover the prize/i)).toBeInTheDocument();
     expect(world.posted).toHaveLength(0);
   });
 

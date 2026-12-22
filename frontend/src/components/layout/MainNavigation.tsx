@@ -50,13 +50,13 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
   const gameUnread = gameNotifsData?.unreadCount ?? 0;
   const totalUnread = dmUnread + gameUnread;
   // Unknown balance is "—", never a believable 0 (Equoria-bvddn.39); a real 0 stays 0.
-  const displayMoney = user?.money?.toLocaleString() ?? '—';
+  const displayMoney = user?.money == null ? '—' : `${user.money.toLocaleString()} EQ`;
   const showBreadcrumb = location.pathname !== '/';
 
   return (
     <header role="banner" className="equoria-top-hud" data-testid="main-navigation">
       <div className="equoria-top-hud__bar">
-        {/* Left: optional mobile hamburger + Coins pill + Messages button */}
+        {/* Left: optional mobile hamburger + Money pill + Messages button */}
         <div className="equoria-top-hud__left">
           {!hideHamburger && (
             <button
@@ -75,14 +75,13 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
             </button>
           )}
 
-          {/* Coins pill */}
+          {/* Money pill */}
           <Link
             to="/bank"
             className="nav-touch-target equoria-hud-pill tabular-nums"
             data-testid="coins-display"
             data-onboarding-target="nav-coins"
           >
-            <span aria-hidden="true">🪙</span>
             <span>{displayMoney}</span>
           </Link>
 

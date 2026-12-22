@@ -149,7 +149,7 @@ export const refreshRefused: ActionCopy = {
  * 400 and 409 copy covers an older answer with no code.
  */
 export const createShowRefused: ActionCopy = {
-  400: "That show couldn't be hosted. Check the name, discipline, level and entry fee, and that your coins cover the prize.",
+  400: "That show couldn't be hosted. Check the name, discipline, level and entry fee, and that your EQ covers the prize.",
   409: "That show couldn't be hosted. You may have reached this week's limit, or the name is already taken.",
 };
 
@@ -157,7 +157,7 @@ export const createShowRefusalCodes: ActionCodeCopy = {
   weeklyShowLimitReached:
     "You've hosted all the shows you can this week. A new week of hosting begins on Monday.",
   insufficientFunds:
-    "Your coins don't cover the prize for that entry fee. Lower the entry fee, or hold a show once you have more coins.",
+    "Your EQ doesn't cover the prize for that entry fee. Lower the entry fee, or hold a show once you have more EQ.",
   showNameTaken: 'Another show already has that name. Give yours a different one.',
 };
 
@@ -170,7 +170,7 @@ export const createShowRefusalCodes: ActionCodeCopy = {
  * mean for that request.
  */
 export const listHorseRefused: ActionCopy = {
-  400: "That horse couldn't be listed. Set a price from 100 to 9,999,999 coins, and check it isn't already for sale.",
+  400: "That horse couldn't be listed. Set a price from 100 to 9,999,999 EQ, and check it isn't already for sale.",
   409: 'That horse changed while you were listing it. It may already be listed or sold.',
 };
 
@@ -185,7 +185,7 @@ export const buyHorseRefusalCodes: ActionCodeCopy = {
 };
 
 export const buyHorseRefused: ActionCopy = {
-  400: "That horse couldn't be bought. Your coins may not cover the price, or it's no longer for sale.",
+  400: "That horse couldn't be bought. Your EQ may not cover the price, or it's no longer for sale.",
   404: "That horse couldn't be found. It may already have been sold.",
   409: 'That listing changed before your purchase went through. It may already be sold.',
 };
@@ -196,7 +196,7 @@ export const saveProfileRefused: ActionCopy = {
 };
 
 export const craftItemRefused: ActionCopy = {
-  400: "You don't have the coins or materials this recipe needs.",
+  400: "You don't have the EQ or materials this recipe needs.",
   403: 'Your workshop needs an upgrade before you can craft this.',
   404: "That recipe couldn't be found. Reload and try again.",
   409: 'Your inventory changed while you were crafting. Try again.',
@@ -211,7 +211,7 @@ export const craftItemRefused: ActionCopy = {
  * to tell them apart, so each status gets one authored line.
  */
 export const buyFeedRefused: ActionCopy = {
-  400: "That feed couldn't be bought. Your coins may not cover it.",
+  400: "That feed couldn't be bought. Your EQ may not cover it.",
   404: "That feed isn't in the shop any more. Reload and try again.",
 };
 

@@ -94,10 +94,10 @@ describe('CraftingPage tells the truth (Equoria-2enlz)', () => {
   it('a recipe with the materials but too few coins is not ready', async () => {
     stub(300);
     renderPage();
-    const saddle = await screen.findByRole('button', { name: 'Craft for 500 coins' });
+    const saddle = await screen.findByRole('button', { name: 'Craft for 500 EQ' });
     expect(saddle).toBeDisabled();
-    expect(screen.getByText('Need: 200 more coins')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Craft for 100 coins' })).toBeEnabled();
+    expect(screen.getByText('Need: 200 more EQ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Craft for 100 EQ' })).toBeEnabled();
   });
 
   it('crafts in one click with the cost on the button and no confirm step', async () => {
@@ -105,7 +105,7 @@ describe('CraftingPage tells the truth (Equoria-2enlz)', () => {
     stub(1000, calls);
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole('button', { name: 'Craft for 100 coins' }));
+    await user.click(await screen.findByRole('button', { name: 'Craft for 100 EQ' }));
     await screen.findByRole('alert');
     expect(calls).toEqual([JSON.stringify({ recipeId: 'bridle' })]);
     expect(screen.queryByRole('button', { name: /confirm/i })).not.toBeInTheDocument();

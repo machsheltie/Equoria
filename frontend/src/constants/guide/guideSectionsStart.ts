@@ -44,7 +44,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: '**Your starter kit.** Along with your horse and your 10,000 coins, you get an **All Purpose Saddle** and an **All Purpose Bridle**, plus a few crafting materials for the Leathersmith.',
+        text: '**Your starter kit.** Along with your horse and your 10,000 EQ, you get an **All Purpose Saddle** and an **All Purpose Bridle**, plus a few crafting materials for the Leathersmith.',
       },
       {
         kind: 'paragraph',
@@ -166,11 +166,11 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**The Vet Clinic.** Choose a horse and press **Vet Horse**. A health check always brings the horse's vet care back to Excellent. It costs **100 coins for each level** its vet care has slipped below Excellent: Very Good 100, Good 200, Fair 300 and Bad 400. A horse whose vet care is already Excellent doesn't need one.",
+        text: "**The Vet Clinic.** Choose a horse and press **Vet Horse**. A health check always brings the horse's vet care back to Excellent. It costs **100 EQ for each level** its vet care has slipped below Excellent: Very Good 100, Good 200, Fair 300 and Bad 400. A horse whose vet care is already Excellent doesn't need one.",
       },
       {
         kind: 'paragraph',
-        text: "**Genetic Testing.** A horse's color genes stay hidden until you test it. Choose the horse at the Vet Clinic and press **Run Panel** (500 coins).",
+        text: "**Genetic Testing.** A horse's color genes stay hidden until you test it. Choose the horse at the Vet Clinic and press **Run Panel** (500 EQ).",
       },
       {
         kind: 'paragraph',
@@ -195,7 +195,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: '**The Farrier.** Once a week, choose a horse at the Farrier and press **Shoe Horse** (50 coins). The horse is recorded as shod, and for now it gains +1 in one stat, picked at random.',
+        text: '**The Farrier.** Once a week, choose a horse at the Farrier and press **Shoe Horse** (50 EQ). The horse is recorded as shod, and for now it gains +1 in one stat, picked at random.',
       },
       {
         kind: 'paragraph',
@@ -257,7 +257,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
         items: [
           'A horse needs an assigned trainer to train. **Hiring a trainer is free** at **Trainers** in the Marketplace.',
           '**How many trainers:** 2 at player level 1, and one more for each level after that, up to 10.',
-          "Each trainer's **session fee** comes from their star level, 100 to 500 coins. You pay it **once**, when you press **Train** at the **Training Center**. You're never charged twice for the same session.",
+          "Each trainer's **session fee** comes from their star level, 100 to 500 EQ. You pay it **once**, when you press **Train** at the **Training Center**. You're never charged twice for the same session.",
         ],
       },
       {
@@ -304,7 +304,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       {
         kind: 'table',
         caption: 'Staff star levels and their prices',
-        columns: ['Level', 'Stars', 'Price (coins)'],
+        columns: ['Level', 'Stars', 'Price (EQ)'],
         rows: [
           ['Rookie', '★', '100'],
           ['Novice', '★★', '200'],

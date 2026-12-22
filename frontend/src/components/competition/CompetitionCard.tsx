@@ -11,7 +11,7 @@
  * Story 5-1: Competition Entry System - Task 3
  */
 
-import { Calendar, Trophy, Coins, Users } from 'lucide-react';
+import { Calendar, Trophy, Users, Ticket } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
 import { Surface } from '@/components/ui/Surface';
 import { Skeleton } from '@/components/ui/state';
@@ -128,7 +128,7 @@ const CompetitionCard = ({
 
         {/* Entry Fee */}
         <div className="flex items-center" data-testid="competition-fee">
-          <Coins className="h-4 w-4 text-[var(--gold-light)] mr-2" aria-hidden="true" />
+          <Ticket className="h-4 w-4 text-[var(--gold-light)] mr-2" aria-hidden="true" />
           <span className="text-[var(--text-primary)]">
             Entry: <Currency amount={entryFee} zeroLabel="Free" />
           </span>

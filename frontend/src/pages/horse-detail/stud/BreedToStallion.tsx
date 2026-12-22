@@ -125,7 +125,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
       </Button>
       {cannotAfford && (
         <p className="stud-quiet">
-          You need {fee.toLocaleString()} coins to {kind === 'private' ? 'ask for' : 'breed to'}{' '}
+          You need {fee.toLocaleString()} EQ to {kind === 'private' ? 'ask for' : 'breed to'}{' '}
           {stallion.name}.
         </p>
       )}

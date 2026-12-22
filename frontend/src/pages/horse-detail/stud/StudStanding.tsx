@@ -63,7 +63,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
     setFeeProblem(null);
     const fee = Number(feeInput);
     if (standing !== 'none' && (feeInput.trim() === '' || !Number.isInteger(fee) || fee < 0)) {
-      setFeeProblem('The stud fee is a whole number of coins, 0 or more.');
+      setFeeProblem('The stud fee is a whole number of EQ, 0 or more.');
       return;
     }
     setStanding.mutate({ standing, fee: standing === 'none' ? 0 : fee });
@@ -138,7 +138,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
         <p className="stud-saved" role="status">
           {choice === 'none'
             ? `${horseName} is no longer standing at stud.`
-            : `${horseName} stands at ${choice === 'public' ? 'Public' : 'Private'} Stud for ${Number(feeInput).toLocaleString()}.`}
+            : `${horseName} stands at ${choice === 'public' ? 'Public' : 'Private'} Stud for ${Number(feeInput).toLocaleString()} EQ.`}
         </p>
       )}
     </section>

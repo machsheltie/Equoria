@@ -103,7 +103,7 @@ export async function purchaseClothiersPiece(req, res, next) {
     if (error instanceof InsufficientFundsError) {
       return res.status(400).json({
         success: false,
-        message: `Not enough coins. Each piece costs ${clothiersStorefront.price} coins.`,
+        message: `Not enough EQ. Each piece costs ${clothiersStorefront.price.toLocaleString('en-US')} EQ.`,
       });
     }
     return next(error);

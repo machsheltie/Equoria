@@ -79,7 +79,7 @@ describe('TackShopPage (Equoria-dslww)', () => {
     stubCatalogue();
     renderPage();
     const card = await screen.findByTestId('tack-item-dressage-saddle');
-    expect(within(card).getByText('500')).toBeInTheDocument();
+    expect(within(card).getByText('500 EQ')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Buy' })).toBeEnabled();
   });
 

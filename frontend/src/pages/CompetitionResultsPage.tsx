@@ -31,7 +31,6 @@ import {
   Trophy,
   Medal,
   TrendingUp,
-  Coins,
   ChevronRight,
   Home,
   RefreshCw,
@@ -430,8 +429,8 @@ const CompetitionResultsPage = (): JSX.Element => {
               />
               <StatCard
                 title="Total Prize Money"
-                value={<Currency amount={userStats.totalPrizeMoney} showIcon={false} />}
-                icon={Coins}
+                value={<Currency amount={userStats.totalPrizeMoney} />}
+                icon={Trophy}
                 iconBgColor="bg-[var(--btn-gold-bg)]"
                 iconColor="text-[var(--gold-light)]"
                 testId="stat-total-prize-money"

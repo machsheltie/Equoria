@@ -333,7 +333,7 @@ const StaffPayRow: React.FC<{
       <GameNotifShell
         notif={notif}
         iconBg="bg-[var(--role-warning-bg)]"
-        emoji="🪙"
+        emoji="📋"
         badgeLabel={kind === 'groom' ? 'Groom Not Paid' : 'Rider Not Paid'}
         badgeVariant="warning"
         title={name}
@@ -467,7 +467,7 @@ function studSentence(notif: GameNotification): string {
   const fee = typeof p.fee === 'number' ? p.fee.toLocaleString() : null;
   switch (notif.type) {
     case 'studBooked':
-      return `${text(p.mareOwnerName, 'A player')} bred ${dam} to ${sire}.${fee ? ` You earned ${fee}.` : ''}`;
+      return `${text(p.mareOwnerName, 'A player')} bred ${dam} to ${sire}.${fee ? ` You earned ${fee} EQ.` : ''}`;
     case 'studRequestReceived':
       return `${text(p.mareOwnerName, 'A player')} asks to breed ${dam} to ${sire}.`;
     case 'studRequestApproved':

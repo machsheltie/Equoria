@@ -268,8 +268,8 @@ describe('PrizeHistoryPage', () => {
       // Total: 2500 + 1500 + 1000 + 2000 = 7000 — rendered by the canonical
       // Currency component (coin icon + grouped digits; game currency is
       // coins, not USD — DECISIONS.md §9).
-      expect(within(prizeCard).getByText('7,000')).toBeInTheDocument();
-      expect(within(prizeCard).getByLabelText('7,000 coins')).toBeInTheDocument();
+      expect(within(prizeCard).getByText('7,000 EQ')).toBeInTheDocument();
+      expect(within(prizeCard).getByLabelText('7,000 EQ')).toBeInTheDocument();
     });
 
     it('total competitions count is correct', async () => {
@@ -433,8 +433,8 @@ describe('PrizeHistoryPage', () => {
 
       // Stats should show zeros (Currency renders "0" with the coin icon).
       const prizeCard = await screen.findByTestId('stat-total-prize-money');
-      expect(within(prizeCard).getByText('0')).toBeInTheDocument();
-      expect(within(prizeCard).getByLabelText('0 coins')).toBeInTheDocument();
+      expect(within(prizeCard).getByText('0 EQ')).toBeInTheDocument();
+      expect(within(prizeCard).getByLabelText('0 EQ')).toBeInTheDocument();
 
       const compCard = screen.getByTestId('stat-total-competitions');
       expect(within(compCard).getByText('0')).toBeInTheDocument();

@@ -213,7 +213,7 @@ describe('riders back for hire, in the rider hire list (Equoria-266h7, q284)', (
     expect(reveals).not.toHaveTextContent('Temperaments');
     expect(reveals).not.toHaveTextContent(/not yet discovered|\?/i);
 
-    const hire = within(card).getByRole('button', { name: /hire wren hollis, 200 coins a week/i });
+    const hire = within(card).getByRole('button', { name: /hire wren hollis, 200 EQ a week/i });
     expect(hire).toHaveTextContent('200');
     expect(hire).toHaveTextContent('/wk');
     expect(hire).toBeEnabled();
@@ -372,7 +372,7 @@ describe('grooms back for hire, in the groom hire list (Equoria-266h7, q284)', (
     expect(card).not.toHaveTextContent('foalCare');
     expect(within(card).getByTestId('returning-staff-reveals')).toHaveTextContent('Bold Heart');
     expect(
-      within(card).getByRole('button', { name: /hire maeve corran, 200 coins a week/i })
+      within(card).getByRole('button', { name: /hire maeve corran, 200 EQ a week/i })
     ).toBeEnabled();
   });
 

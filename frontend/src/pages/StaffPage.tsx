@@ -123,7 +123,7 @@ function PayAction({
 }) {
   return (
     <>
-      <p className="text-[var(--text-secondary)]">{coins(line.weeklyFee)} coins a week</p>
+      <p className="text-[var(--text-secondary)]">{coins(line.weeklyFee)} EQ a week</p>
       <Button
         type="button"
         variant="secondary"
@@ -134,7 +134,7 @@ function PayAction({
         pending={pending}
         data-testid={testId}
       >
-        {label} · {coins(line.amountDue)} coins
+        {label} · {coins(line.amountDue)} EQ
       </Button>
       {line.paidThisWeek ? (
         <p className="mt-1 flex items-center gap-1.5 text-[var(--status-success)] sm:justify-end">
@@ -147,11 +147,11 @@ function PayAction({
           {unpaidLabel}
         </p>
       ) : !line.canAfford ? (
-        <p className="mt-1 text-[var(--text-secondary)]">Not enough coins</p>
+        <p className="mt-1 text-[var(--text-secondary)]">Not enough EQ</p>
       ) : null}
       {!line.paidThisWeek && line.amountDue > line.weeklyFee && (
         <p className="text-xs text-[var(--text-secondary)]">
-          Includes {coins(line.amountDue - line.weeklyFee)} coins owed from earlier weeks
+          Includes {coins(line.amountDue - line.weeklyFee)} EQ owed from earlier weeks
         </p>
       )}
       {error ? (
@@ -434,7 +434,7 @@ const StaffPage: React.FC = () => {
                   line={<StaffLevelStars level={trainer.starLevel} />}
                   side={
                     <p className="text-[var(--text-secondary)]">
-                      {coins(trainer.sessionRate)} coins a session
+                      {coins(trainer.sessionRate)} EQ a session
                     </p>
                   }
                 />

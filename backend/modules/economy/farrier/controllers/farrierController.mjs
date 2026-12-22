@@ -191,7 +191,7 @@ export async function shoeHorse(req, res) {
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient funds. ${service.name} costs ${service.cost} coins`,
+          message: `Insufficient funds. ${service.name} costs ${service.cost.toLocaleString('en-US')} EQ`,
           data: { required: service.cost },
         });
       }

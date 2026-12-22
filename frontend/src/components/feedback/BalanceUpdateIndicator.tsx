@@ -131,7 +131,7 @@ const BalanceUpdateIndicator = memo(function BalanceUpdateIndicator({
           setShowOverlayState(false);
         }, overlayDuration);
       }
-      setAnnouncement(`Balance updated to ${announceFormatter.format(newValue)} coins`);
+      setAnnouncement(`Balance updated to ${announceFormatter.format(newValue)} EQ`);
       onAnimationComplete?.();
       return;
     }
@@ -159,7 +159,7 @@ const BalanceUpdateIndicator = memo(function BalanceUpdateIndicator({
         // Animation complete
         setDisplayValue(newValue);
         setIsAnimating(false);
-        setAnnouncement(`Balance updated to ${announceFormatter.format(newValue)} coins`);
+        setAnnouncement(`Balance updated to ${announceFormatter.format(newValue)} EQ`);
 
         // Call completion callback
         completionTimerRef.current = setTimeout(() => {
@@ -245,7 +245,7 @@ const BalanceUpdateIndicator = memo(function BalanceUpdateIndicator({
             <TrendingDown className="h-3 w-3 text-[var(--role-danger-text)]" aria-hidden="true" />
           )}
           {/* signed variant supplies the +/− prefix and success/danger text role */}
-          <Currency amount={changeAmount} variant="signed" showIcon={false} />
+          <Currency amount={changeAmount} variant="signed" />
         </div>
       )}
 

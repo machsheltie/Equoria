@@ -194,7 +194,7 @@ export async function payGroom(userId, groomId, now = new Date()) {
       throw new GroomPayRefusal(
         400,
         'insufficientFunds',
-        `You do not have enough coins to pay ${groom.name}.`,
+        `You do not have enough EQ to pay ${groom.name}.`,
       );
     }
     throw error;

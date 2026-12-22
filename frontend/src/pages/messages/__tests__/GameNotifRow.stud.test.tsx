@@ -46,7 +46,7 @@ describe('GameNotifRow — breeding at stud', () => {
     [
       'studBooked',
       { ...base, mareOwnerName: 'Heron Fields' },
-      'Heron Fields bred Wren to Thunder Orchard. You earned 500.',
+      'Heron Fields bred Wren to Thunder Orchard. You earned 500 EQ.',
     ],
     ['studRequestApproved', base, 'Accepted. Wren is in foal to Thunder Orchard, due in 7 days.'],
     [

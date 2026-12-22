@@ -129,7 +129,7 @@ async function standAtStud(
   await page.getByLabel('Stud fee').fill(String(fee));
   await page.locator('form.stud-feeset').getByRole('button', { name: 'Save' }).click();
   await expect(
-    page.getByText(`${stallion.name} stands at ${mode} for ${fee.toLocaleString('en-US')}.`)
+    page.getByText(`${stallion.name} stands at ${mode} for ${fee.toLocaleString('en-US')} EQ.`)
   ).toBeVisible();
 }
 
@@ -137,7 +137,7 @@ async function standAtStud(
 async function breedTo(page: Page, stallion: SeededHorse, fee: number, mare: SeededHorse) {
   await openStudSale(page, stallion);
   await page
-    .getByRole('button', { name: `Breed to ${stallion.name} (${fee.toLocaleString('en-US')})` })
+    .getByRole('button', { name: `Breed to ${stallion.name} (${fee.toLocaleString('en-US')} EQ)` })
     .click();
   await page.getByLabel('Choose one of your mares').selectOption(String(mare.id));
 }
@@ -230,7 +230,7 @@ test('Private Stud: a request waits on the stallion page; Accept moves the fee o
   await expect(row.getByText('Waiting on you')).toBeVisible();
   await row
     .getByRole('button', {
-      name: `Accept ${mareToAccept.name} (${privateFee.toLocaleString('en-US')})`,
+      name: `Accept ${mareToAccept.name} (${privateFee.toLocaleString('en-US')} EQ)`,
     })
     .click();
   await expect(
@@ -303,7 +303,7 @@ test('One waiting request per mare: the picker says so, and Withdraw frees her',
   // Back on the stallion: her option is greyed out with the reason.
   await openStudSale(visitor, privateSire);
   await visitor
-    .getByRole('button', { name: `Breed to ${privateSire.name} (${privateFee})` })
+    .getByRole('button', { name: `Breed to ${privateSire.name} (${privateFee} EQ)` })
     .click();
   const waiting = visitor
     .getByLabel('Choose one of your mares')
@@ -318,7 +318,7 @@ test('One waiting request per mare: the picker says so, and Withdraw frees her',
 
   await openStudSale(visitor, privateSire);
   await visitor
-    .getByRole('button', { name: `Breed to ${privateSire.name} (${privateFee})` })
+    .getByRole('button', { name: `Breed to ${privateSire.name} (${privateFee} EQ)` })
     .click();
   const freed = visitor
     .getByLabel('Choose one of your mares')
@@ -335,7 +335,9 @@ test('A mare already in foal is refused with her real reason, on screen and from
 }) => {
   const visitor = await openAs(browser, mareOwner);
   await openStudSale(visitor, publicSire);
-  await visitor.getByRole('button', { name: `Breed to ${publicSire.name} (${publicFee})` }).click();
+  await visitor
+    .getByRole('button', { name: `Breed to ${publicSire.name} (${publicFee} EQ)` })
+    .click();
   const inFoal = visitor
     .getByLabel('Choose one of your mares')
     .locator(`option[value="${mareForPublic.id}"]`);

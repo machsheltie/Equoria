@@ -37,7 +37,7 @@ describe('GameNotifRow — staff news', () => {
       weeklyPrice: 200,
     });
     expect(r).toHaveTextContent(
-      'Ada Fox earned a star and is now Novice (2 stars). The weekly price rises to 200 coins from the next payday.'
+      'Ada Fox earned a star and is now Novice (2 stars). The weekly price rises to 200 EQ from the next payday.'
     );
     expect(screen.getByRole('link')).toHaveAttribute('href', '/riders');
     expect(r).not.toHaveTextContent('New notification');

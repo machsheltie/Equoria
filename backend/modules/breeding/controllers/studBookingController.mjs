@@ -158,7 +158,7 @@ export async function bookPublicStud(req, res) {
               throw new BookingRefusal(400, {
                 success: false,
                 code: 'insufficientFunds',
-                message: `You need ${fee} coins to pay this stud fee.`,
+                message: `You need ${fee.toLocaleString('en-US')} EQ to pay this stud fee.`,
               });
             }
           }

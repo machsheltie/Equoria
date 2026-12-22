@@ -8,16 +8,7 @@
  */
 
 import React from 'react';
-import {
-  Heart,
-  Dumbbell,
-  Trophy,
-  ShoppingCart,
-  Star,
-  ArrowUp,
-  Coins,
-  Activity,
-} from 'lucide-react';
+import { Heart, Dumbbell, Trophy, ShoppingCart, Star, ArrowUp, Activity, Tag } from 'lucide-react';
 import {
   ActivityType,
   formatRelativeTime,
@@ -53,7 +44,7 @@ const IconComponents: Record<
   'shopping-cart': ShoppingCart,
   star: Star,
   'arrow-up': ArrowUp,
-  coins: Coins,
+  coins: Tag,
   activity: Activity,
 };
 

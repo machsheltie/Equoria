@@ -146,7 +146,7 @@ export async function refreshMarketplace(req, res) {
         : new Date();
       return res.status(400).json({
         success: false,
-        message: `Marketplace refresh costs $${refreshCost}. Set force=true to pay for refresh.`,
+        message: `Marketplace refresh costs ${refreshCost.toLocaleString('en-US')} EQ. Set force=true to pay for refresh.`,
         data: { cost: refreshCost, nextFreeRefresh },
       });
     }
@@ -163,7 +163,7 @@ export async function refreshMarketplace(req, res) {
       if (user.money < refreshCost) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient funds. Refresh costs $${refreshCost}`,
+          message: `Insufficient funds. Refresh costs ${refreshCost.toLocaleString('en-US')} EQ`,
           data: { required: refreshCost, available: user.money },
         });
       }
@@ -218,7 +218,7 @@ export async function refreshMarketplace(req, res) {
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient funds. Refresh costs $${refreshCost}`,
+          message: `Insufficient funds. Refresh costs ${refreshCost.toLocaleString('en-US')} EQ`,
           data: { required: refreshCost },
         });
       }
@@ -443,7 +443,7 @@ export async function hireFromMarketplace(req, res) {
         return res.status(400).json({
           success: false,
           code: staffHireRefusal.insufficientFunds,
-          message: `Insufficient funds. Hiring costs $${hiringCost} (one week upfront)`,
+          message: `Insufficient funds. Hiring costs ${hiringCost.toLocaleString('en-US')} EQ (one week upfront)`,
           data: { required: hiringCost },
         });
       }

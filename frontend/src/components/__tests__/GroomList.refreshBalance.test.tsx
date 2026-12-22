@@ -106,7 +106,7 @@ describe('GroomList — coin balance after a paid refresh (Equoria-7rh8m)', () =
     renderList();
 
     await waitFor(() => expect(screen.getByTestId('shown-balance')).toHaveTextContent('5000'));
-    await user.click(await screen.findByRole('button', { name: /^refresh \(50 coins\)$/i }));
+    await user.click(await screen.findByRole('button', { name: /^refresh \(50 EQ\)$/i }));
 
     await waitFor(() => expect(posts).toEqual([true]));
     await waitFor(() => expect(screen.getByTestId('shown-balance')).toHaveTextContent('4950'));
@@ -118,7 +118,7 @@ describe('GroomList — coin balance after a paid refresh (Equoria-7rh8m)', () =
     renderList();
 
     await waitFor(() => expect(screen.getByTestId('shown-balance')).toHaveTextContent('5000'));
-    await user.click(await screen.findByRole('button', { name: /^refresh \(50 coins\)$/i }));
+    await user.click(await screen.findByRole('button', { name: /^refresh \(50 EQ\)$/i }));
 
     await screen.findByRole('alert');
     await waitFor(() => expect(posts).toEqual([true]));

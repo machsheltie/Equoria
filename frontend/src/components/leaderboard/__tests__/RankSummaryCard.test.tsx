@@ -63,7 +63,7 @@ describe('RankSummaryCard', () => {
       });
       render(<RankSummaryCard ranking={ranking} />);
       // Prize money renders as coins via the canonical Currency component
-      expect(screen.getByText('125,340')).toBeInTheDocument();
+      expect(screen.getByText('125,340 EQ')).toBeInTheDocument();
       expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
     });
 

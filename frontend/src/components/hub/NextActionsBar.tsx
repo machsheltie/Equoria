@@ -16,11 +16,11 @@ import {
   Trophy,
   Heart,
   Star,
-  Coins,
   Medal,
   Stethoscope,
   Wheat,
   ChevronRight,
+  Gift,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useNextActions } from '@/hooks/api/useNextActions';
@@ -59,7 +59,7 @@ const ICONS: Record<NextAction['type'], React.ReactNode> = {
   compete: <Trophy className="w-5 h-5" />,
   breed: <Heart className="w-5 h-5" />,
   'groom-foal': <Star className="w-5 h-5" />,
-  'claim-prize': <Coins className="w-5 h-5" />,
+  'claim-prize': <Gift className="w-5 h-5" />,
   // A ribbon, not the trophy that compete already wears — the two cards can sit
   // side by side and must not read as the same errand.
   'check-results': <Medal className="w-5 h-5" />,

@@ -40,7 +40,7 @@ const StudPlaque: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
       <dl className="stud-plaque__terms">
         <div>
           <dt>Fee</dt>
-          <dd className="stud-plaque__fee">{horse.stud.fee.toLocaleString()}</dd>
+          <dd className="stud-plaque__fee">{horse.stud.fee.toLocaleString()} EQ</dd>
         </div>
         <div>
           <dt>Booking</dt>
@@ -90,7 +90,7 @@ const RequestFromLink: React.FC<{ horse: HorseVisit; requestId: number }> = ({
     <section className="stud-request-link" aria-label="Breeding request">
       <p className="stud-quiet">
         {request.counterparty.username} asks to breed {horse.name} to {request.sire.name} for{' '}
-        {request.fee.toLocaleString()}.
+        {request.fee.toLocaleString()} EQ.
       </p>
       <RequestAnswer
         requestId={request.id}
@@ -120,7 +120,7 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
         disabled={buy.isPending}
         aria-busy={buy.isPending}
       >
-        {buy.isPending ? 'Buying…' : `Buy ${horse.name} (${price.toLocaleString()})`}
+        {buy.isPending ? 'Buying…' : `Buy ${horse.name} (${price.toLocaleString()} EQ)`}
       </Button>
       {buy.isError && (
         <InlineError message={actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)} />

@@ -60,7 +60,7 @@ export const vetServices = [
     description: 'Restores a horse to Excellent health',
     // Base price (a horse one level down). The fee for a horse is healthCheckFee().
     cost: 100,
-    costNote: '100 coins for a horse at Very Good health, and 100 more for each level below',
+    costNote: '100 EQ for a horse at Very Good health, and 100 EQ more for each level below',
     actionLabel: 'Vet Horse',
   },
   {
@@ -303,7 +303,7 @@ export async function bookVetAppointment(req, res) {
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient funds. ${service.name} for ${horse.name} costs ${charge} coins`,
+          message: `Insufficient funds. ${service.name} for ${horse.name} costs ${charge.toLocaleString('en-US')} EQ`,
           data: { required: charge },
         });
       }

@@ -35,7 +35,7 @@ const paradeRefused: ActionCopy = {
 const paradeRefusedByCode: ActionCodeCopy = {
   notClubOfficer: 'Only the club’s president or an officer can open a Parade.',
   clubTreasuryShort:
-    'The club doesn’t have enough coins for the prize right now. It can try again after the club’s next weekly pay.',
+    'The club doesn’t have enough EQ for the prize right now. It can try again after the club’s next weekly pay.',
   clubWeeklyShowLimitReached:
     'The club has already opened ten shows this week. Try again next week.',
   showNameTaken: 'A show with that name already exists. Choose another name.',
@@ -83,7 +83,7 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
       >
         <p role="status" className="text-sm text-role-primary">
           <span className="font-semibold">{openedName}</span> is open. {membership.club.name} has
-          set aside {clubParadePrize.toLocaleString()} coins for its prize, and the Parade runs in
+          set aside {clubParadePrize.toLocaleString()} EQ for its prize, and the Parade runs in
           seven days.
         </p>
         <div className="flex justify-end">
@@ -105,9 +105,9 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
         <Sparkles className="w-4 h-4" aria-hidden="true" />A Parade for {membership.club.name}
       </h3>
       <p className="text-xs text-role-muted">
-        The club pays a prize of {clubParadePrize.toLocaleString()} coins from its own coins when
-        the Parade opens, shared among the top three horses. Once it is open, neither the fee nor
-        the prize can change, and the club cannot call it off. Any player can enter.
+        The club pays a prize of {clubParadePrize.toLocaleString()} EQ from its own EQ when the
+        Parade opens, shared among the top three horses. Once it is open, neither the fee nor the
+        prize can change, and the club cannot call it off. Any player can enter.
       </p>
       <FormField label="Parade name">
         {(fieldProps) => (
@@ -150,8 +150,8 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
         </FormField>
       </div>
       <FormField
-        label="Entry fee (coins)"
-        description="Between 0 and 100,000. Entry fees go into the club’s coins."
+        label="Entry fee (EQ)"
+        description="Between 0 and 100,000. Entry fees go into the club’s EQ."
         error={entryFee !== '' && !feeValid ? 'Enter a whole number from 0 to 100,000.' : null}
       >
         {(fieldProps) => (

@@ -43,7 +43,6 @@ import {
   Shirt,
   Flag,
   Crown,
-  HandCoins,
   Sparkles,
   PersonStanding,
   UserRound,
@@ -53,6 +52,7 @@ import {
   CalendarDays,
   Flower2,
   type LucideIcon,
+  Handshake,
 } from 'lucide-react';
 import { sortWorldPlaces } from '@/constants/worldPlaces';
 
@@ -191,7 +191,7 @@ export const navRealms: NavRealm[] = [
     href: '/marketplace',
     Icon: ShoppingCart,
     items: [
-      { name: 'Horse Trader', href: '/marketplace/horse-trader', Icon: HandCoins },
+      { name: 'Horse Trader', href: '/marketplace/horse-trader', Icon: Handshake },
       { name: 'Horse Marketplace', href: '/marketplace/horses', Icon: ShoppingCart },
       { name: 'Grooms', href: '/grooms', Icon: Sparkles },
       { name: 'Riders', href: '/riders', Icon: PersonStanding },

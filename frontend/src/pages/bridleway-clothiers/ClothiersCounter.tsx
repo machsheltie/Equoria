@@ -64,7 +64,7 @@ const keyOf = (item: string, color: string) => `${item}:${color}`;
 /** Words for a failed purchase, beside its button (q173); never the server's own text. */
 function purchaseFailure(error: unknown): string {
   const status = (error as { statusCode?: unknown } | null)?.statusCode;
-  if (status === 400) return 'Not enough coins for this piece.';
+  if (status === 400) return 'Not enough EQ for this piece.';
   if (status === 404 || status === 409) return "That piece isn't on sale right now.";
   return userMessageFor(error).message;
 }
@@ -197,7 +197,7 @@ export const ClothiersCounter: React.FC = () => {
                           disabled={purchase.isPending}
                           pending={isBuying}
                           onClick={() => buy(piece.item, color.id)}
-                          aria-label={`Buy the ${color.label.toLowerCase()} ${piece.label.toLowerCase()} for ${price} coins`}
+                          aria-label={`Buy the ${color.label.toLowerCase()} ${piece.label.toLowerCase()} for ${price.toLocaleString('en-US')} EQ`}
                         >
                           Buy <Currency amount={price} />
                         </Button>

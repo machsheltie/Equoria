@@ -127,10 +127,10 @@ describe('StaffPage', () => {
     const row = await screen.findByTestId('staff-groom-1');
     expect(within(row).getByText('Alice Thornton')).toBeInTheDocument();
     expect(within(row).getByText(/Paid this week/)).toBeInTheDocument();
-    expect(within(row).getByText(/300 coins a week/)).toBeInTheDocument();
+    expect(within(row).getByText(/300 EQ a week/)).toBeInTheDocument();
     expect(within(row).getByTestId('staff-level')).toHaveTextContent('Intermediate');
     const button = within(row).getByTestId('pay-groom-1');
-    expect(button).toHaveTextContent('Pay Groom · 300 coins');
+    expect(button).toHaveTextContent('Pay Groom · 300 EQ');
     expect(button).toBeDisabled();
     expect(screen.queryByTestId('staff-leaving-warning')).not.toBeInTheDocument();
   });
@@ -159,7 +159,7 @@ describe('StaffPage', () => {
     renderPage();
 
     const button = await screen.findByTestId('pay-groom-1');
-    expect(button).toHaveTextContent('Pay Groom · 300 coins');
+    expect(button).toHaveTextContent('Pay Groom · 300 EQ');
     expect(button).toBeEnabled();
     await userEvent.click(button);
 
@@ -180,9 +180,9 @@ describe('StaffPage', () => {
 
     const row = await screen.findByTestId('staff-groom-1');
     const button = within(row).getByTestId('pay-groom-1');
-    expect(button).toHaveTextContent('Pay Groom · 300 coins');
+    expect(button).toHaveTextContent('Pay Groom · 300 EQ');
     expect(button).toBeDisabled();
-    expect(within(row).getByText('Not enough coins')).toBeInTheDocument();
+    expect(within(row).getByText('Not enough EQ')).toBeInTheDocument();
   });
 
   it('a refused press names the reason in words, never the code', async () => {
@@ -231,8 +231,8 @@ describe('StaffPage', () => {
 
     const unpaidRow = screen.getByTestId('staff-groom-2');
     expect(within(unpaidRow).getByText(/Not paid/)).toBeInTheDocument();
-    expect(within(unpaidRow).getByTestId('pay-groom-2')).toHaveTextContent('Pay Groom · 200 coins');
-    expect(within(unpaidRow).getByText(/Includes 100 coins owed/)).toBeInTheDocument();
+    expect(within(unpaidRow).getByTestId('pay-groom-2')).toHaveTextContent('Pay Groom · 200 EQ');
+    expect(within(unpaidRow).getByText(/Includes 100 EQ owed/)).toBeInTheDocument();
     expect(within(unpaidRow).getByText(/leaves if this week ends unpaid/)).toBeInTheDocument();
   });
 
@@ -249,13 +249,13 @@ describe('StaffPage', () => {
 
     const riderRow = await screen.findByTestId('staff-rider-5');
     expect(within(riderRow).getByText('Mara Quill')).toBeInTheDocument();
-    expect(within(riderRow).getByText(/200 coins a week/)).toBeInTheDocument();
-    expect(within(riderRow).getByTestId('pay-rider-5')).toHaveTextContent('Pay Rider · 200 coins');
+    expect(within(riderRow).getByText(/200 EQ a week/)).toBeInTheDocument();
+    expect(within(riderRow).getByTestId('pay-rider-5')).toHaveTextContent('Pay Rider · 200 EQ');
     expect(within(riderRow).getByTestId('pay-rider-5')).toBeEnabled();
     expect(screen.queryByTestId('staff-leaving-warning')).not.toBeInTheDocument();
 
     const trainerRow = await screen.findByTestId('staff-trainer-7');
-    expect(within(trainerRow).getByText(/150 coins a session/)).toBeInTheDocument();
+    expect(within(trainerRow).getByText(/150 EQ a session/)).toBeInTheDocument();
     expect(within(trainerRow).queryByText(/paid/i)).not.toBeInTheDocument();
     expect(within(trainerRow).queryByRole('button', { name: /pay/i })).not.toBeInTheDocument();
     // A novice trainer's speciality stays unknown (owner q100).
@@ -315,7 +315,7 @@ describe('StaffPage', () => {
 
     const unpaidRow = screen.getByTestId('staff-rider-6');
     expect(within(unpaidRow).getByText(/Not paid/)).toBeInTheDocument();
-    expect(within(unpaidRow).getByTestId('pay-rider-6')).toHaveTextContent('Pay Rider · 400 coins');
+    expect(within(unpaidRow).getByTestId('pay-rider-6')).toHaveTextContent('Pay Rider · 400 EQ');
     expect(within(unpaidRow).getByText(/Joss leaves if this week ends unpaid/)).toBeInTheDocument();
     expect(
       within(screen.getByTestId('staff-rider-5')).getByText(/Paid this week/)

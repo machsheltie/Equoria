@@ -209,7 +209,7 @@ describe('ParadeEntryDialog: entering (fee on the button, one entry)', () => {
   it('the Enter button carries the fee; a free Parade says so', async () => {
     stubParade();
     const { unmount } = renderDialog();
-    expect(await screen.findByTestId('parade-enter')).toHaveTextContent('Enter for 250 coins');
+    expect(await screen.findByTestId('parade-enter')).toHaveTextContent('Enter for 250 EQ');
     unmount();
 
     stubParade({ show: { ...parade, entryFee: 0 } });
@@ -267,7 +267,7 @@ describe('ParadeEntryDialog: entering (fee on the button, one entry)', () => {
 
   it.each([
     [409, 'alreadyEntered', 'That horse is already on this Parade list.'],
-    [402, 'insufficientFunds', "You don't have enough coins for this entry fee."],
+    [402, 'insufficientFunds', "You don't have enough EQ for this entry fee."],
     [409, 'showNotOpen', 'This Parade is no longer taking entries.'],
     [400, 'riderRequired', 'A Parade horse needs its rider. Assign a rider to this horse first.'],
   ])(
@@ -509,7 +509,7 @@ describe('ParadeShowsPanel: the Parades tab', () => {
 
     fireEvent.click(screen.getByTestId(`parade-choose-${showId}`));
     expect(await screen.findByTestId('parade-entry-dialog')).toBeInTheDocument();
-    expect(await screen.findByTestId('parade-enter')).toHaveTextContent('Enter for 250 coins');
+    expect(await screen.findByTestId('parade-enter')).toHaveTextContent('Enter for 250 EQ');
   });
 
   it('says so when no Parade is open', async () => {

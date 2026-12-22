@@ -98,7 +98,7 @@ describe('Refused actions show their reason at the button (Equoria-bvddn.40)', (
 
     const modal = screen.getByTestId('list-for-sale-modal');
     expect(await within(modal).findByRole('alert')).toHaveTextContent(
-      "That horse couldn't be listed. Set a price from 100 to 9,999,999 coins, and check it isn't already for sale."
+      "That horse couldn't be listed. Set a price from 100 to 9,999,999 EQ, and check it isn't already for sale."
     );
     expect(screen.queryByText(/already listed for sale/i)).not.toBeInTheDocument();
   });
@@ -134,7 +134,7 @@ describe('Refused actions show their reason at the button (Equoria-bvddn.40)', (
 
     const dialog = screen.getByTestId('listing-detail-dialog');
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      "That horse couldn't be bought. Your coins may not cover the price, or it's no longer for sale."
+      "That horse couldn't be bought. Your EQ may not cover the price, or it's no longer for sale."
     );
     expect(screen.queryByText('Insufficient funds')).not.toBeInTheDocument();
   });
@@ -248,7 +248,7 @@ describe('Refused actions show their reason at the button (Equoria-bvddn.40)', (
           },
         })
       ),
-      http.post(`${base}/api/v1/crafting/craft`, () => refusal('Insufficient coins (need 10)', 400))
+      http.post(`${base}/api/v1/crafting/craft`, () => refusal('Insufficient EQ (need 10 EQ)', 400))
     );
     const user = userEvent.setup();
     renderWith(<CraftingPage />);
@@ -257,10 +257,10 @@ describe('Refused actions show their reason at the button (Equoria-bvddn.40)', (
     await user.click(first);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent("You don't have the coins or materials this recipe needs.");
+    expect(alert).toHaveTextContent("You don't have the EQ or materials this recipe needs.");
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.getByText('Bridle').closest('div.p-4')).toContainElement(alert);
-    expect(screen.queryByText(/insufficient coins/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/insufficient EQ/i)).not.toBeInTheDocument();
   });
 
   it('a refused username change in Settings shows at Save Changes in plain words', async () => {
@@ -350,7 +350,7 @@ describe('Refused feed, inventory and Settings actions show at the control (Equo
         HttpResponse.json([tier('basic', 'Basic Feed'), tier('elite', 'Elite Feed')])
       ),
       http.post('*/api/v1/feed-shop/purchase', () =>
-        refusal('Insufficient funds. 1 pack(s) of Basic Feed cost 100 coins.', 400)
+        refusal('Insufficient funds. 1 pack(s) of Basic Feed cost 100 EQ.', 400)
       )
     );
     const user = userEvent.setup();
@@ -360,7 +360,7 @@ describe('Refused feed, inventory and Settings actions show at the control (Equo
 
     const card = screen.getByTestId('feed-tier-basic');
     expect(await within(card).findByRole('alert')).toHaveTextContent(
-      "That feed couldn't be bought. Your coins may not cover it."
+      "That feed couldn't be bought. Your EQ may not cover it."
     );
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByText(/insufficient funds/i)).not.toBeInTheDocument();

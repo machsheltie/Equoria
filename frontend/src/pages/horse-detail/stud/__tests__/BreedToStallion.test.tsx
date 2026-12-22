@@ -141,7 +141,7 @@ describe('BreedToStallion', () => {
     const user = userEvent.setup();
     renderBreed();
 
-    await user.click(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500)' }));
+    await user.click(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500 EQ)' }));
     const select = await screen.findByLabelText('Choose one of your mares');
     const options = within(select).getAllByRole('option');
     const byText = (text: RegExp) =>
@@ -197,7 +197,7 @@ describe('BreedToStallion', () => {
     const user = userEvent.setup();
     renderBreed({ kind: 'private' });
 
-    await user.click(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500)' }));
+    await user.click(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500 EQ)' }));
     await user.selectOptions(await screen.findByLabelText('Choose one of your mares'), '11');
 
     expect(
@@ -210,24 +210,28 @@ describe('BreedToStallion', () => {
     serveHorses();
     renderBreed({ kind: 'private' }, 499);
 
-    expect(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500)' })).toBeDisabled();
-    expect(screen.getByText('You need 500 coins to ask for Moonrise Sonata.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500 EQ)' })
+    ).toBeDisabled();
+    expect(screen.getByText('You need 500 EQ to ask for Moonrise Sonata.')).toBeInTheDocument();
   });
 
   it('q286: a Public Stud she cannot afford is disabled, the fee still on the button', () => {
     serveHorses();
     renderBreed({ kind: 'public' }, 499);
 
-    expect(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500)' })).toBeDisabled();
-    expect(screen.getByText('You need 500 coins to breed to Moonrise Sonata.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500 EQ)' })
+    ).toBeDisabled();
+    expect(screen.getByText('You need 500 EQ to breed to Moonrise Sonata.')).toBeInTheDocument();
   });
 
   it('q286: a Public Stud she can just afford stays open', () => {
     serveHorses();
     renderBreed({ kind: 'public' }, 500);
 
-    expect(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500)' })).toBeEnabled();
-    expect(screen.queryByText(/You need 500 coins/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Breed to Moonrise Sonata (500 EQ)' })).toBeEnabled();
+    expect(screen.queryByText(/You need 500 EQ/)).not.toBeInTheDocument();
   });
 
   it('her own stallion is free, so an empty purse never disables it', () => {
@@ -278,7 +282,7 @@ describe('BreedToStallion', () => {
     await user.selectOptions(select, '11');
 
     expect(
-      await screen.findByText("You don't have enough coins for this stud fee.")
+      await screen.findByText("You don't have enough EQ for this stud fee.")
     ).toBeInTheDocument();
     expect(screen.queryByText(/SERVER-SIDE-TEXT|insufficientFunds/)).not.toBeInTheDocument();
     expect((select as HTMLSelectElement).value).toBe('11');
@@ -333,7 +337,7 @@ describe('BreedToStallion', () => {
     await user.selectOptions(await screen.findByLabelText('Choose one of your mares'), '11');
 
     expect(
-      await screen.findByText("You don't have enough coins for this stud fee.")
+      await screen.findByText("You don't have enough EQ for this stud fee.")
     ).toBeInTheDocument();
     expect(screen.queryByText(/SERVER-SIDE-TEXT/)).not.toBeInTheDocument();
   });

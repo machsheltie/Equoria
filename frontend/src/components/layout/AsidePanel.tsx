@@ -18,7 +18,7 @@ export function AsidePanel() {
   const { data: horses } = useHorses();
 
   // Unknown balance is "—", never a believable 0 (Equoria-bvddn.39); a real 0 stays 0.
-  const balance = user?.money?.toLocaleString() ?? '—';
+  const balance = user?.money == null ? '—' : `${user.money.toLocaleString()} EQ`;
   const horseList = (Array.isArray(horses) ? horses : []) as unknown as Record<string, unknown>[];
   // Unknown until the list has loaded: an empty `horseList` also stands in for
   // "still loading" and "failed", and must not read as zero horses
@@ -42,7 +42,7 @@ export function AsidePanel() {
         </h3>
         <div className="space-y-0">
           <AsideStat label="Total Horses" value={rosterKnown ? String(totalHorses) : '—'} />
-          <AsideStat label="Balance" value={`${balance} 🪙`} variant="gold" />
+          <AsideStat label="Balance" value={balance} variant="gold" />
           <AsideStat
             label="Ready to Train"
             value={rosterKnown && readyCount !== null ? String(readyCount) : '—'}

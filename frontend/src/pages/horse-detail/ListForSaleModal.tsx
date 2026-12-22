@@ -69,7 +69,7 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
         </GameDialogHeader>
 
         <div className="pt-4">
-          <FormField label="Price (coins)" className="mb-5">
+          <FormField label="Price (EQ)" className="mb-5">
             {(fieldProps) => (
               <Input
                 {...fieldProps}

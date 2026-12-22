@@ -263,7 +263,7 @@ describe('CompetitionResultsPage', () => {
       const prizeCard = screen.getByTestId('stat-total-prize-money');
       expect(within(prizeCard).getByText(/125,000/)).toBeInTheDocument();
       expect(within(prizeCard).queryByText(/\$/)).not.toBeInTheDocument();
-      expect(within(prizeCard).getByLabelText('125,000 coins')).toBeInTheDocument();
+      expect(within(prizeCard).getByLabelText('125,000 EQ')).toBeInTheDocument();
     });
 
     it('queries the boundary for the authenticated user stats', async () => {
