@@ -216,6 +216,7 @@ export const correctingMigrations = {
     'Timor Pony',
     'Turkoman horse',
   ],
+  '20261222720000_venezuelan_criollo_horse_cream_rabicano': ['Venezuelan Criollo horse'],
 };
 
 /**

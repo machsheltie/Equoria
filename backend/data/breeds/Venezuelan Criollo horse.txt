@@ -5,7 +5,14 @@
 -- Bayo (yellow phenotype, dilution unresolved) is mapped to the closest existing mechanism: DUN (D/nd2)
 -- on any base, not cream/buckskin. Dun shows as Bay Dun (yellow), Grulla and Red Dun, and Seal Dun on
 -- the seal brown base; the Bayo family in the test is all four dun coats together. This is a stand-in
--- (owner question Q-DESK-736 queued); no cream is allowed, so no buckskin, palomino or Smoky coat exists.
+-- (owner question Q-DESK-736 queued).
+-- Cream (Equoria-5exib, Q-DESK-681): one Cream copy on about 1 in 200 starting horses (n/n 0.995, n/Cr 0.005,
+-- no Cr/Cr founders), from one palomino among 50 randomly chosen Apure Criollo geldings (Canelon, Paez and Rojas
+-- 2004; by appearance, not a DNA test; not read from the word bayo). It takes from every coat in proportion, so
+-- 99.5% of each share above remains (gray 60 is unchanged). Visible cream is about 0.13% (Palomino, Buckskin,
+-- Smoky Black, Seal Buckskin) and dun with cream about 0.07% (Dunalino, Dunskin, Smoky Grulla, Seal Brown
+-- Dunskin). Cream coats follow the Novokirghiz shade tables; each dun-with-cream coat has one shade. No rabicano
+-- (Q-DESK-760: no pure-breed evidence). The shares and shade weights below are those before Cream.
 -- Solved in order, gray hides dun: gray 60 (G/g 0.55 + G/G 0.05); dun 14 / (1 - 0.60) = 0.35 (D/nd2);
 -- the base mix of what is left is bay 15 : chestnut 8 : black 3 of 26 (e/e 8/26 = 0.3077; a/a 3/18 =
 -- 0.1667 of the non-chestnut horses). Dun lands on every base, so it keeps the same base mix.
@@ -13,13 +20,15 @@
 -- A/A 1/6 and A/a 2/3 of the non-chestnut horses become A/A 0.1067, A/At 0.0533, At/At 0.0067 and
 -- A/a 0.5333, At/a 0.1333. Seal Brown (At/At, At/a) is 0.14 of the non-chestnut horses, so 16.8% of the
 -- bay share of 15 rolls as Seal Brown (2.52 of all horses) and the named bay coats keep 83.2%. Modifier
--- on the seal brown base: Seal Dun (dun on At/At or At/a); gray hides it. It is counted inside Bayo.
--- No roan, cream, champagne, silver, pinto or white is allowed.
+-- on the seal brown base: Seal Dun (dun on At/At or At/a; counted inside Bayo), Seal Buckskin and Seal Brown
+-- Dunskin (with Cream); gray hides them.
+-- No roan, champagne, silver, pinto or white is allowed.
 -- Shade weights are each target / family total (Bay /15, Chestnut /8, Black /3): Bay 7.35, 1.35 (Golden),
 -- 1.8, 1.35, 2.4 (Mahogany), 0.75, Wild 0; Chestnut 2.32, 2.56, 0.88, 0.56, Dark+Liver 1.2+0.48; Black
 -- 2.31 / 0.69. The bead has no Seal Brown or dun shade targets: all seven Seal Brown shades at 0.143,
 -- one shade per dun coat. Wild Bay is 0 (no sourced low black-point evidence). Markings and modifier
--- prevalences are the standard defaults. Not gaited; default discipline Team Penning. Conformation, gait and
+-- prevalences are the standard defaults, except rabicano 0. Not gaited; default discipline Team Penning.
+-- Conformation, gait and
 -- temperament values are the bead's. appearanceTendencyMeans are ruleComputedMeans on this profile,
 -- status derived.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
@@ -27,7 +36,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
-    "Cr_Cream": ["n/n"],
+    "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
@@ -49,7 +58,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.3077, "E/e": 0.40, "E/E": 0.2923},
     "A_Agouti": {"a/a": 0.1667, "A/a": 0.5333, "A/A": 0.1067, "A/At": 0.0533, "At/At": 0.0067, "At/a": 0.1333},
-    "Cr_Cream": {"n/n": 1.0},
+    "Cr_Cream": {"n/n": 0.995, "n/Cr": 0.005},
     "D_Dun": {"D/nd2": 0.35, "nd2/nd2": 0.65},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
@@ -79,7 +88,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.25,
     "flaxen": 0.08,
     "pangare": 0.15,
-    "rabicano": 0.05
+    "rabicano": 0.0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
@@ -95,7 +104,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Black": {"standard": 0.77, "faded": 0.23},
     "Bay Dun": {"standard": 1},
     "Red Dun": {"standard": 1},
-    "Grulla": {"standard": 1}
+    "Grulla": {"standard": 1},
+    "Palomino": {"classic": 0.167, "golden": 0.167, "light": 0.167, "dark": 0.167, "chocolate": 0.167, "isabella": 0.167},
+    "Buckskin": {"standard": 0.25, "golden": 0.25, "cream": 0.25, "copper": 0.25},
+    "Smoky Black": {"standard": 1},
+    "Dunalino": {"standard": 1},
+    "Dunskin": {"standard": 1},
+    "Smoky Grulla": {"standard": 1},
+    "Seal Brown Dunskin": {"standard": 1}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

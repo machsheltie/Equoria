@@ -11,9 +11,12 @@
  *   Bold 13, Steady 23, Willing 17, Independent 12, Reactive 4, Stubborn 4, Driven 1,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed; no extra gait.
  *
- * Real DB (equoria_test), real generators, seeded RNG, no mocks.
+ * Equoria-5exib (Cream on 1 in 200, rabicano 0): migration 20261222720000 turns the prior row into the seed row, run
+ * twice, and touches no other breed.
+ *
+ * Real DB (equoria_test or its private lane), real generators, seeded RNG, no mocks.
  */
-import { describe, it, expect, beforeAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -38,6 +41,23 @@ import { breedDefaultDiscipline } from '../services/birthDiscipline.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Venezuelan Criollo horse';
+const migrationSql = readFileSync(
+  join(
+    here,
+    '..',
+    '..',
+    '..',
+    '..',
+    'packages',
+    'database',
+    'prisma',
+    'migrations',
+    '20261222720000_venezuelan_criollo_horse_cream_rabicano',
+    'migration.sql',
+  ),
+  'utf8',
+  // The file wraps itself in BEGIN/COMMIT; the test's own transaction replaces that.
+).replace(/^\s*(BEGIN|COMMIT);\s*$/gm, '');
 const conformationMeans = {
   head: 71,
   neck: 73,
@@ -66,7 +86,7 @@ const temperamentPercents = {
 
 const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-describe('Venezuelan Criollo horse in the real database (Equoria-89nld)', () => {
+describe('Venezuelan Criollo horse in the real database (Equoria-89nld, Equoria-5exib)', () => {
   let row;
   let seedProfile;
   let seedDefaultTrait;
@@ -90,9 +110,46 @@ describe('Venezuelan Criollo horse in the real database (Equoria-89nld)', () => 
     await invalidateCachePattern('breeds:*');
   }, 60000);
 
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
   it('the database row is the seed file: same profile, same default discipline', () => {
     expect(row.breedGeneticProfile).toEqual(seedProfile);
     expect(row.defaultTrait).toBe(seedDefaultTrait);
+  });
+
+  it('replays the migration twice on the old row, reaches the seed and leaves other rows alone', async () => {
+    // The row as Equoria-89nld left it: no Cream, rabicano 0.05, no cream shade tables.
+    const prior = JSON.parse(JSON.stringify(seedProfile));
+    prior.allowedAlleles.Cr_Cream = ['n/n'];
+    prior.alleleWeights.Cr_Cream = { 'n/n': 1 };
+    prior.booleanModifiersPrevalence.rabicano = 0.05;
+    for (const coat of [
+      'Palomino',
+      'Buckskin',
+      'Smoky Black',
+      'Dunalino',
+      'Dunskin',
+      'Smoky Grulla',
+      'Seal Brown Dunskin',
+    ]) {
+      delete prior.shadeBias[coat];
+    }
+    expect(prior).not.toEqual(seedProfile);
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+        (${breedName}, ${JSON.stringify(prior)}::jsonb), ('otherBreed', ${JSON.stringify(prior)}::jsonb)`;
+      for (let pass = 0; pass < 2; pass++) {
+        await tx.$executeRawUnsafe(migrationSql);
+        const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
+        expect(rows).toEqual([
+          { name: breedName, breedGeneticProfile: seedProfile },
+          { name: 'otherBreed', breedGeneticProfile: prior },
+        ]);
+      }
+    });
   });
 
   it('defaults to Team Penning, and a new horse of the breed is born with that discipline', () => {
