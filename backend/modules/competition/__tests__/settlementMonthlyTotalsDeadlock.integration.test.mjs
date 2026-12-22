@@ -429,8 +429,10 @@ describe('ridden payouts vs conformation settlement over Monthly totals (Equoria
     expect(settled.result.map(r => r.horseId)).toEqual([fixture.shown.id]);
     expect(ran.error).toBeUndefined();
     expect(ran.result).toEqual({ showId: fixture.riddenShowId, status: 'completed', settled: 1 });
-    // A settlement held before any coin moves holds nothing Run Show writes.
-    expect(secondWhileHeld).toBe('finished');
+    // Was 'finished': the settlement only referenced its entrants, so Run Show went ahead.
+    // Since Q-DESK-881 a placing pays its player, so both lock that player's User row and
+    // take turns (Equoria-cjz1j.1).
+    expect(secondWhileHeld).toBe('queued');
     await expectBothSettledAlone(fixture, gameMonthKey(now));
   }, 120000);
 
@@ -454,7 +456,10 @@ describe('ridden payouts vs conformation settlement over Monthly totals (Equoria
     expect(paid.error).toBeUndefined();
     expect((await readShowFailures(fixture.riddenShowId)).map(f => f.message)).toEqual([]);
     expect(payoutRes.statusCode).toBe(200);
-    expect(secondWhileHeld).toBe('finished');
+    // Was 'finished': the settlement only referenced its entrants, so the payout went ahead.
+    // Since Q-DESK-881 a placing pays its player, so both lock that player's User row and
+    // take turns (Equoria-cjz1j.1).
+    expect(secondWhileHeld).toBe('queued');
     await expectBothSettledAlone(fixture, gameMonthKey(now));
   }, 120000);
 
@@ -508,7 +513,10 @@ describe('ridden payouts vs conformation settlement over Monthly totals (Equoria
     expect(settled.result.map(r => r.horseId).sort((x, y) => x - y)).toEqual(
       [shownA.id, shownB.id].sort((x, y) => x - y),
     );
-    expect(secondWhileHeld).toBe('finished');
+    // Was 'finished': the settlement only referenced its entrants, so it went ahead.
+    // Since Q-DESK-881 a placing pays its player, so both lock that player's User row and
+    // take turns (Equoria-cjz1j.1).
+    expect(secondWhileHeld).toBe('queued');
 
     // Paid as alone: 50% to b, 30% to a, the unpaid 20% and both fees to the host.
     const placed = await prisma.competitionResult.findMany({
