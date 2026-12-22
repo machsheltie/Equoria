@@ -49,7 +49,8 @@ function settleBalance(queryClient: QueryClient, remainingMoney: number | undefi
 
 /**
  * 404 (no longer in the pool) and 409 (another stable hired them first) both mean the
- * list on screen is out of date; fetch it again so the card goes away.
+ * list on screen is out of date; fetch it again. The list keeps the refused card and its
+ * message until the player's next choice.
  */
 function refreshStalePool(queryClient: QueryClient, error: unknown, queryKey: readonly unknown[]) {
   const status = statusOf(error);
@@ -125,6 +126,7 @@ export function useHireGroomFromPool() {
       // The groom joins the roster (and the weekly fees) and leaves the pool.
       void queryClient.invalidateQueries({ queryKey: groomKeys.all });
     },
-    onError: (error) => refreshStalePool(queryClient, error, groomPoolKey),
+    // The roster too, as for riders above.
+    onError: (error) => refreshStalePool(queryClient, error, groomKeys.all),
   });
 }

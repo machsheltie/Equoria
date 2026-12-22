@@ -93,14 +93,9 @@ const RiderList: React.FC = () => {
   const listed = (id: number) => riders.some((r) => r.id === id);
   // Another player got there first: the card stays where it is, with the refusal in the
   // Hire button's place, until the player's next choice. The list may still name the rider
-  // after its reload (let go again since): then they can be hired after all.
+  // after its reload (let go again since): that choice makes them hirable again.
   const refusedStatus = poolHire.error?.statusCode;
-  const taken =
-    attempt &&
-    (refusedStatus === 404 || refusedStatus === 409) &&
-    (isFetching || !listed(attempt.rider.id))
-      ? attempt
-      : null;
+  const taken = refusedStatus === 404 || refusedStatus === 409 ? attempt : null;
   const shown = [...riders];
   if (taken && !listed(taken.rider.id)) shown.splice(taken.index, 0, taken.rider);
 
@@ -168,6 +163,19 @@ const RiderList: React.FC = () => {
     />
   ));
 
+  // Where the hired card stood, a slip says so, where the player is looking. Screen readers
+  // hear the status line below instead (Equoria-00yz6).
+  if (joined && cardLeft) {
+    cards.splice(
+      joined.index,
+      0,
+      <div key={joined.rider.id} className="returning-staff__joined-slip" aria-hidden="true">
+        <p className="returning-staff__joined-name">{joined.rider.name}</p>
+        <p>Joined your riders.</p>
+      </div>
+    );
+  }
+
   return (
     <main role="main" aria-label="Rider marketplace" data-testid="rider-list" className="space-y-6">
       {/* Header */}
@@ -191,7 +199,7 @@ const RiderList: React.FC = () => {
 
       {/* Owner rulings 2026-10-28/29 (q160, q282, q283): every new rider is a Rookie whose
           strengths and weaknesses, disciplines included, show only as it grows. */}
-      <div className="px-4 py-3 rounded-[var(--radius-md)] bg-[var(--role-info-bg)] border border-[var(--role-info-border)] text-xs text-[var(--role-info-text)]">
+      <div className="returning-staff__notice">
         Every player sees these same riders. When a new rider is hired, another new one takes their
         place. Every new rider starts as a Rookie. What they are good at, disciplines included,
         shows itself as they ride in shows and climb the levels.
@@ -327,7 +335,7 @@ const RiderList: React.FC = () => {
         )}
       </div>
 
-      <p role="status" className="returning-staff__joined">
+      <p role="status" className="returning-staff__announcement">
         {joined ? `${joined.rider.name} has joined your riders.` : ''}
       </p>
 

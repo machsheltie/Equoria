@@ -118,8 +118,13 @@ const GroomList: React.FC<GroomListProps> = ({
   const pool = useGroomPool();
   const poolHire = useHireGroomFromPool();
   // The returning groom the last Hire click was for: its card shows "Hiring..." and any refusal.
-  const [poolHiringId, setPoolHiringId] = useState<number | null>(null);
+  const [poolAttempt, setPoolAttempt] = useState<PoolGroom | null>(null);
   const [joined, setJoined] = useState<string | null>(null);
+
+  // Another stable got there first: the card stays, with the refusal in the Hire button's
+  // place, until the player's next choice, whatever the reloaded list says (Equoria-00yz6).
+  const refusedStatus = poolHire.error?.statusCode;
+  const taken = refusedStatus === 404 || refusedStatus === 409 ? poolAttempt : null;
 
   // Filter and sort the new grooms and the grooms back for hire together
   const filteredAndSortedGrooms = useMemo(() => {
@@ -131,6 +136,9 @@ const GroomList: React.FC<GroomListProps> = ({
     // Apply filters
     if (filterStarLevel !== 'all') {
       filtered = filtered.filter((e) => e.groom.starLevel === filterStarLevel);
+    }
+    if (taken && !filtered.some((e) => e.kind === 'returning' && e.groom.id === taken.id)) {
+      filtered.push({ kind: 'returning', groom: taken });
     }
 
     // Apply sorting
@@ -151,16 +159,29 @@ const GroomList: React.FC<GroomListProps> = ({
     });
 
     return filtered;
-  }, [marketplaceData, pool.data, filterStarLevel, sortBy]);
+  }, [marketplaceData, pool.data, filterStarLevel, sortBy, taken]);
+
+  // A refusal belongs to the click that earned it; don't carry it to the next choice.
+  // A hire still on its way keeps its card: its answer has yet to come.
+  const clearPoolAttempt = () => {
+    if (poolHire.isPending) return;
+    poolHire.reset();
+    setPoolAttempt(null);
+    setJoined(null);
+  };
+
+  const choose = (set: (_value: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    clearPoolAttempt();
+    set(e.target.value);
+  };
 
   // One click hires a groom back for hire, the weekly price on the button (q230).
   const handlePoolHire = (groom: PoolGroom) => {
-    poolHire.reset();
-    setJoined(null);
-    setPoolHiringId(groom.id);
+    clearPoolAttempt();
+    setPoolAttempt(groom);
     poolHire.mutate(groom.id, {
       onSuccess: () => {
-        setPoolHiringId(null);
+        setPoolAttempt(null);
         setJoined(groom.name);
       },
     });
@@ -176,6 +197,7 @@ const GroomList: React.FC<GroomListProps> = ({
   const handleHireClick = (groom: MarketplaceGroom) => {
     // A refusal belongs to the attempt that earned it; don't carry it to the next.
     hireMutation.reset();
+    clearPoolAttempt();
     setSelectedGroom(groom);
     {
       hireMutation.mutate(groom.marketplaceId, {
@@ -197,6 +219,7 @@ const GroomList: React.FC<GroomListProps> = ({
   // refresh opened a confirmation dialog first.
   const isFreeRefresh = Boolean(marketplaceData?.canRefreshFree);
   const handleRefresh = () => {
+    clearPoolAttempt();
     refreshMutation.mutate(!isFreeRefresh);
   };
   const refreshLabel = isFreeRefresh ? (
@@ -270,9 +293,9 @@ const GroomList: React.FC<GroomListProps> = ({
       {/* User Info & Refresh Status */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {marketplaceData?.nextFreeRefresh && (
-          <div className="bg-[var(--role-info-bg)] border border-[var(--role-info-border)] rounded-[var(--radius-md)] p-4 flex items-center space-x-3">
-            <Clock className="w-5 h-5 text-[var(--role-info-text)]" aria-hidden="true" />
-            <span className="text-sm text-[var(--role-info-text)] font-medium">
+          <div className="returning-staff__notice">
+            <Clock className="returning-staff__notice-icon" aria-hidden="true" />
+            <span>
               {/* Equoria-2dnd2: shared util (guard; normalized to "3:04 PM", was h:m:s). */}
               Next free refresh: {formatTime(marketplaceData.nextFreeRefresh)}
             </span>
@@ -304,7 +327,7 @@ const GroomList: React.FC<GroomListProps> = ({
               id="star-level-filter"
               data-testid="star-level-filter"
               value={filterStarLevel}
-              onChange={(e) => setFilterStarLevel(e.target.value)}
+              onChange={choose(setFilterStarLevel)}
               className="w-full"
             >
               <option value="all">All Levels</option>
@@ -328,7 +351,7 @@ const GroomList: React.FC<GroomListProps> = ({
               id="sort-select"
               data-testid="sort-select"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={choose(setSortBy)}
               className="w-full"
             >
               <option value="name">Name</option>
@@ -375,11 +398,11 @@ const GroomList: React.FC<GroomListProps> = ({
                     bio={returning.bio}
                     weeklyPrice={returning.weeklyFee}
                     affordable={(user?.money ?? 0) >= returning.weeklyFee}
-                    hiring={poolHire.isPending && poolHiringId === returning.id}
+                    hiring={poolHire.isPending && poolAttempt?.id === returning.id}
                     disabled={poolHire.isPending}
                     onHire={() => handlePoolHire(returning)}
                     errorMessage={
-                      poolHire.isError && poolHiringId === returning.id
+                      poolHire.isError && poolAttempt?.id === returning.id
                         ? actionMessageFor(
                             poolHire.error,
                             poolHireRefused,
@@ -387,6 +410,7 @@ const GroomList: React.FC<GroomListProps> = ({
                           )
                         : null
                     }
+                    taken={taken?.id === returning.id}
                   />
                 );
               }

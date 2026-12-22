@@ -150,19 +150,54 @@
   margin-top: var(--space-5);
 }
 
-/* The shared list is long: the news of a hire stays in view, above the travel ribbon,
-   wherever in the list the player pressed Hire. */
-.returning-staff__joined:not(:empty) {
-  position: sticky;
-  bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + var(--space-3));
-  z-index: var(--z-sticky);
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-  padding: var(--space-2) var(--space-4);
+/* The news of a hire, standing where the hired card stood. */
+.returning-staff__joined-slip {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-4);
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--text-secondary);
+  border: 1px dashed var(--glass-border);
+  border-radius: var(--radius-md);
+}
+
+.returning-staff__joined-name {
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  color: var(--text-primary);
+}
+
+/* The same news for screen readers only. */
+.returning-staff__announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A quiet blue note above the list. The words take the body color: the blue words were
+   under 4.5:1 on this tint. */
+.returning-staff__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-primary);
-  background: var(--bg-midnight);
-  border: 1px solid var(--glass-border);
+  background: var(--role-info-bg);
+  border: 1px solid var(--role-info-border);
   border-radius: var(--radius-md);
+}
+
+.returning-staff__notice-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--role-info-text);
 }

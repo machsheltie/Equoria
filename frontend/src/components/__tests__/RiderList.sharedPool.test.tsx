@@ -354,6 +354,32 @@ describe('RiderList: another player got there first (Equoria-cs5sh.7)', () => {
     expect(screen.queryByTestId('returning-rider-1')).not.toBeInTheDocument();
   });
 
+  it('offers no Hire button beside the refusal when the reloaded list still names the rider', async () => {
+    servePool(() => mixedPool);
+    server.use(refuseHire(409));
+    const user = userEvent.setup();
+    renderList();
+    await user.click(await screen.findByTestId('returning-rider-1-hire'));
+
+    const card = screen.getByTestId('returning-rider-1');
+    expect(await within(card).findByRole('alert')).toHaveTextContent(
+      'Another stable hired that rider a moment ago.'
+    );
+    await waitFor(() =>
+      expect(requested.filter((p) => p.endsWith('/free-agents'))).toHaveLength(2)
+    );
+    // The reload has arrived when the pressed card would offer Hire again.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(within(card).getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('returning-rider-1-hire')).not.toBeInTheDocument();
+    expect(names()).toEqual(['Mara Vale', 'Zoe Vale', 'Abel Vale']);
+
+    // The player's next choice: this rider was let go again, so they can be hired.
+    await user.selectOptions(screen.getByTestId('sort-select'), 'name');
+    expect(screen.getByTestId('returning-rider-1-hire')).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('gives the keyboard the message when the pressed button goes away', async () => {
     await loseZoe(404);
 
@@ -392,5 +418,52 @@ describe('RiderList: the keyboard after a hire (Equoria-cs5sh.7)', () => {
     expect(screen.getByRole('heading', { name: 'Abel Vale' })).toHaveFocus();
     await user.tab();
     expect(screen.getByTestId('returning-rider-2-hire')).toHaveFocus();
+  });
+});
+
+describe('RiderList: the news of a hire (Equoria-00yz6)', () => {
+  /** This player hires Zoe out of the riders given. */
+  async function hireZoe(waiting: Rider[]) {
+    let pool = waiting;
+    servePool(() => pool);
+    server.use(
+      http.post(hireUrl, () => {
+        pool = waiting.filter((r) => r.id !== 1);
+        return HttpResponse.json(
+          {
+            success: true,
+            data: { rider: { id: 1, name: 'Zoe Vale' }, cost: 200, remainingMoney: 4800 },
+          },
+          { status: 201 }
+        );
+      })
+    );
+    const user = userEvent.setup();
+    renderList();
+    await user.click(await screen.findByTestId('returning-rider-1-hire'));
+    await waitFor(() => expect(screen.queryByTestId('returning-rider-1')).not.toBeInTheDocument());
+    return user;
+  }
+
+  it('stands in the list where the hired card stood, with nothing to press', async () => {
+    const user = await hireZoe(mixedPool);
+
+    const slip = screen.getByText('Joined your riders.').parentElement as HTMLElement;
+    expect(slip).toHaveTextContent('Zoe Vale');
+    expect([...screen.getByTestId('rider-grid').children].indexOf(slip)).toBe(1);
+    expect(within(slip).queryByRole('button', { hidden: true })).not.toBeInTheDocument();
+    // Screen readers hear the sentence once, from the status line, and never the slip.
+    expect(slip).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Zoe Vale has joined your riders.')).toHaveAttribute('role', 'status');
+
+    await user.selectOptions(screen.getByTestId('sort-select'), 'name');
+    expect(screen.queryByText('Joined your riders.')).not.toBeInTheDocument();
+  });
+
+  it('is still there when the hired rider was the last one waiting', async () => {
+    await hireZoe(mixedPool.filter((r) => r.id === 1));
+
+    expect(within(screen.getByTestId('rider-grid')).getByText('Joined your riders.')).toBeVisible();
+    expect(screen.queryByText('No Riders Available')).not.toBeInTheDocument();
   });
 });
