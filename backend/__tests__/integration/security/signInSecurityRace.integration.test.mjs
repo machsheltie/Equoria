@@ -40,7 +40,7 @@ import {
 
 const ORIGIN = 'http://localhost:3000';
 const PASSWORD = 'PlayerPassword123!';
-const NEW_PASSWORD = 'RescuedPass9!x';
+const newPassword = 'RescuedPass9!x';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('signinrace');
@@ -142,10 +142,10 @@ const revocations = {
   'a password reset': async user => {
     expect((await post('/api/v1/auth/forgot-password', { email: user.email })).status).toBe(200);
     const token = linkToken('password-reset');
-    return () => post('/api/v1/auth/reset-password', { token, newPassword: NEW_PASSWORD });
+    return () => post('/api/v1/auth/reset-password', { token, newPassword });
   },
   'a password change': user =>
-    preparePost('/api/v1/auth/change-password', user, { oldPassword: PASSWORD, newPassword: NEW_PASSWORD }),
+    preparePost('/api/v1/auth/change-password', user, { oldPassword: PASSWORD, newPassword }),
   'an email change': async user => {
     const email = `signinrace-new-${uid()}${uid()}@test.com`;
     const stage = await preparePost('/api/v1/auth/email-change/request', user, { email, password: PASSWORD });
