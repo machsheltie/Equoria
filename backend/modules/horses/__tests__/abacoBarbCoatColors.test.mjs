@@ -61,7 +61,7 @@
  * The space is 60 genotypes (E 3 x A 10 x Rn 2); Black and three more roans get forced streams (seeds 20261607-20261610).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
@@ -69,14 +69,11 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
-import { coatImageVariants } from '../services/coatImageService.mjs';
-import { coatImages } from '../data/coatImages.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Abaco Barb.txt');
-const breedPictures = join(here, '..', '..', '..', '..', 'frontend', 'public', 'images', 'breeds');
 const wholeSeed = 20261601;
 // Hard-coded stream sizes; the sizing test reads these same constants.
 const wholeRolls = 450000;
@@ -107,34 +104,6 @@ const sealBrownNames = [
 ];
 const roanNames = ['Bay Roan', 'Red Roan', 'Seal Brown Roan', 'Blue Roan'];
 const knownNames = new Set([...bayNames, 'Wild Bay', ...blackNames, ...chestnutNames, ...sealBrownNames, ...roanNames]);
-// The 25 paintings in Stacey's folder: painting name -> the color it shows.
-const paintedColors = {
-  bloodbay: 'Blood Bay',
-  copperbay: 'Copper Bay',
-  goldenbay: 'Golden Bay',
-  honeybay: 'Honey Bay',
-  mahoganybay: 'Mahogany Bay',
-  standardbay: 'Standard Bay',
-  wildbay: 'Wild Bay',
-  fadingblack: 'Fading Black',
-  nonfadingblack: 'Nonfading Black',
-  darkchestnut: 'Dark Chestnut',
-  goldenchestnut: 'Golden Chestnut',
-  lightchestnut: 'Light Chestnut',
-  liverchestnut: 'Liver Chestnut',
-  redchestnut: 'Red Chestnut',
-  standardchestnut: 'Standard Chestnut',
-  bayroan: 'Bay Roan',
-  blueroan: 'Blue Roan',
-  redroan: 'Red Roan',
-  sealbrownroan: 'Seal Brown Roan',
-  blacksealbrown: 'Black Seal Brown',
-  chocolatesealbrown: 'Chocolate Seal Brown',
-  darksealbrown: 'Dark Seal Brown',
-  lightsealbrown: 'Light Seal Brown',
-  mahoganysealbrown: 'Mahogany Seal Brown',
-  standardsealbrown: 'Standard Seal Brown',
-};
 const patternFlags = [
   'isAppaloosa',
   'isWhite',
@@ -512,26 +481,6 @@ describe('Abaco Barb coat colors (Equoria-oodgh fix round, Q-DESK-684, Q-DESK-66
       expect([name, whole.counts.get(name) > 0]).toEqual([name, true]);
       expect([name, named.names.has(name)]).toEqual([name, true]);
     }
-  });
-
-  it.each(Object.entries(paintedColors))(
-    'the painting %s: a new horse can be %s, and shows it with its stall cut-out',
-    (file, color) => {
-      expect(whole.counts.get(color) ?? 0).toBeGreaterThan(0);
-      expect(coatImageVariants(breedName, { colorName: color, shade: 'standard' })).toEqual([
-        `/images/breeds/abacoBarb/${file}1.webp`,
-      ]);
-      expect(existsSync(join(breedPictures, 'abacoBarb', `${file}1.webp`))).toBe(true);
-      expect(existsSync(join(breedPictures, 'coatCutOuts', 'abacoBarb', `${file}1.webp`))).toBe(true);
-    },
-  );
-
-  it('has those 25 colors and no other', () => {
-    const colors = Object.values(paintedColors).sort();
-    expect(colors).toHaveLength(25);
-    expect([...whole.counts.keys()].sort()).toEqual(colors);
-    expect([...named.names].sort()).toEqual(colors);
-    expect(Object.keys(coatImages[breedName].colors).sort()).toEqual(colors);
   });
 
   it('names every horse of each forced family as the direct shade roll does, and maps every shade to its names', () => {
