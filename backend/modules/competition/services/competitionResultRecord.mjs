@@ -13,44 +13,13 @@
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
-import { isResultOfPlayer } from '../../users/index.mjs';
+import { isResultOfPlayer, readStatGain, statGainsObject } from '../../users/index.mjs';
 import { paradeRibbon } from '../rules/competitionRewards.mjs';
 import { getSettledShowIds } from '../shows/showSettlementRecovery.mjs';
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/**
- * `statGains` as an object. The executors store an object;
- * the retired resultModelService.saveResult (deleted, Equoria-wb427) stored a JSON
- * string; rows it wrote may still exist, so a string is parsed.
- * Anything unparseable reads as nothing.
- */
-function statGainsObject(raw) {
-  if (typeof raw !== 'string') {
-    return raw;
-  }
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The stat gain stored on a ridden result, or null. `statGains` also carries
- * conformation awards, and legacy rows may hold anything, so the shape is
- * checked before it is trusted.
- *
- * @param {unknown} raw - CompetitionResult.statGains.
- * @returns {{ stat: string, gain: number } | null}
- */
-export function readStatGain(raw) {
-  const value = statGainsObject(raw);
-  if (!isPlainObject(value) || typeof value.stat !== 'string' || !Number.isInteger(value.gain)) {
-    return null;
-  }
-  return { stat: value.stat, gain: value.gain };
-}
+export { readStatGain };
 
 /**
  * The ribbon and title points stored on a conformation result, or null.

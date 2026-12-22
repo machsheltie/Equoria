@@ -331,3 +331,34 @@ describe("the show moves on while a horse's figures are read", () => {
     expect(await read(horse, show, {})).toEqual(settled);
   });
 });
+
+describe('a result written in the older form, its stat gain held as a string', () => {
+  it.each([['completed'], ['quarantined']])(
+    'status %s: the gain stays off the public pages until the show settles',
+    async status => {
+      const owner = await fx.makeUser(0, 'owner');
+      const visitor = await fx.makeUser(0, 'visitor');
+      const horse = await makeHorse(owner.id, { precision: 99 });
+      const show = await makeShow(settling(horse, status));
+      // Strings that name no stat gain, on shows of their own: they take nothing off.
+      const unreadable = await makeShow(settling(horse, status));
+      const ribbon = await makeShow(settling(horse, status));
+      await prisma.competitionResult.createMany({
+        data: [
+          winIn(show, horse, JSON.stringify({ stat: 'precision', gain: 1 })),
+          winIn(unreadable, horse, '{not json'),
+          winIn(ribbon, horse, JSON.stringify({ ribbon: 'Blue', titlePoints: 10 })),
+        ],
+      });
+      await prisma.showEntry.create({ data: { showId: show.id, horseId: horse.id, userId: owner.id, feePaid: 0 } });
+      const read = () => publicPages(visitor, horse.id, show.id);
+
+      expect(await read()).toEqual(pagesWith(stats, 1));
+      expect((await searchRow(owner, horse.id)).stats).toEqual(searchStats({ ...stats, precision: 99 }));
+
+      await clearStagedOrdering(show.id);
+      expect(await read()).toEqual(pagesWith({ ...stats, precision: 99 }, 2));
+    },
+    60000,
+  );
+});

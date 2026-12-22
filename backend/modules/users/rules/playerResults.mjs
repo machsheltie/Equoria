@@ -1,6 +1,7 @@
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { ownerPlacementXp } from '../../../constants/ownerPlacementXp.mjs';
 import { horseStatValues } from '../../../constants/schema.mjs';
+import { readStatGain } from './storedStatGains.mjs';
 
 /**
  * Results of shows that have paid every placement (Equoria-54vp8). A show keeps its
@@ -72,9 +73,9 @@ export async function withoutUnsettledStatGains(db, horses, { exceptOwnerId } = 
     select: { horseId: true, statGains: true },
   });
   for (const { horseId, statGains } of results) {
-    // The column also holds conformation awards, which name no stat.
-    const { stat, gain } = statGains ?? {};
-    if (horseStatValues.includes(stat) && Number.isInteger(gain)) {
+    // Null for a conformation award, which names no stat.
+    const { stat, gain } = readStatGain(statGains) ?? {};
+    if (horseStatValues.includes(stat)) {
       settled.get(horseId)[stat] -= gain;
     }
   }
