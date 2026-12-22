@@ -571,6 +571,16 @@
       "reason": "scoreOrdering(show, entries, ...): scores the entries of one show; writes only the growth profile of those entries' riders."
     },
     {
+      "name": "stageScoredOrdering",
+      "files": ["backend/modules/competition/shows/showOrdering.mjs"],
+      "reason": "stageScoredOrdering(showId, ordering, ...): claims or restages one show and saves its scored ordering on that show's row; reads the owners of the horses in that ordering only (Equoria-vc855)."
+    },
+    {
+      "name": "claimReplay",
+      "files": ["backend/modules/competition/shows/showOrdering.mjs"],
+      "reason": "claimReplay(showId, stagedOrdering, claim): claims one open show with the ordering it already holds; writes only that show's row (Equoria-vc855)."
+    },
+    {
       "name": "settleShowFeeEscrow",
       "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "settleShowFeeEscrow(showId): settles the one show's fee escrow."
@@ -1093,6 +1103,7 @@
       "backend/modules/competition/rules/insecureRiderPenalty.mjs",
       "backend/modules/competition/rules/paradeShowRules.mjs",
       "backend/modules/competition/rules/resilientCancellation.mjs",
+      "backend/modules/competition/rules/runOwner.mjs",
       "backend/modules/competition/rules/showHostingLimits.mjs",
       "backend/modules/competition/rules/skittishStartlePenalty.mjs",
       "backend/modules/competition/rules/stagedRanking.mjs",
