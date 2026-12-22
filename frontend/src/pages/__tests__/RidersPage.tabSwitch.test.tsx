@@ -6,7 +6,7 @@
  * which calls onBrowseMarketplace={() => setActiveTab('hire')}. This is the
  * cross-tab handler the issue calls out. It is RTL-testable against the default
  * MSW handlers (riders/user → [], riders/assignments → [], horses, and
- * riders/marketplace). No vi.mock of our API client (CLAUDE.md §3); MockAuthProvider
+ * riders/free-agents). No vi.mock of our API client (CLAUDE.md §3); MockAuthProvider
  * supplies the authenticated user the page reads for userId.
  */
 

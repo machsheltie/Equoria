@@ -170,7 +170,7 @@ describe('RiderList: the shared list (Equoria-cs5sh.7)', () => {
     renderList();
 
     await screen.findByTestId('returning-rider-3');
-    await user.selectOptions(screen.getByTestId('star-level-filter'), 'skilled');
+    await user.selectOptions(screen.getByTestId('star-level-filter'), 'advanced');
     expect(
       await screen.findByText('No rider waiting for hire fits those choices.')
     ).toBeInTheDocument();

@@ -1,5 +1,5 @@
 /**
- * Riders and grooms back for hire (Equoria-266h7, Equoria-hwboq).
+ * Riders for hire, and grooms back for hire (Equoria-266h7, Equoria-hwboq).
  *
  * Owner rulings 2026-10-28: released and unpaid staff return to a hiring pool (q153) at
  * their current level with their reveals intact (q177); a card shows name, stars,
@@ -10,9 +10,16 @@
  * staff, with no separate section. (Old contract, Equoria-266h7: a "Riders / Grooms
  * Back for Hire" section below the marketplace, with its own empty state.)
  *
+ * Test contract changed by owner ruling Q-DESK-873 (2026-12-18, Equoria-cs5sh.7): every
+ * player sees one shared list of riders for hire. New riders and returned ones both
+ * come from the pool. Old contract: new riders were the player's own private offers, read
+ * beside the pool, so a failed pool load kept them on screen, the default sort was by
+ * name, and a long pool said how many riders "came back most recently". Grooms are
+ * unchanged.
+ *
  * Boundary-level: the real pool hooks run through the real api-client; only the network
  * is stubbed (MSW), with bodies shaped like the backend's free-agents responses. The
- * new staff come in through the lists' marketplaceData prop.
+ * new grooms come in through the marketplaceData prop.
  */
 
 import React from 'react';
@@ -27,7 +34,7 @@ import { MockAuthProvider } from '@/test/utils';
 import RiderList from '../rider/RiderList';
 import GroomList from '../groom/GroomList';
 import RidersPage from '@/pages/RidersPage';
-import type { RiderMarketplaceData, StaffGrowthView } from '@/lib/api/types';
+import type { StaffGrowthView } from '@/lib/api/types';
 import type { PoolGroom } from '@/lib/api/staffPoolTypes';
 import type { MarketplaceData } from '@/lib/api/groomStaffTypes';
 
@@ -95,25 +102,17 @@ const poolGroom = {
   } satisfies NonNullable<PoolGroom['growth']>,
 };
 
-// One newly generated rider / groom, so a test can see both kinds in one list.
-const riderMarket: RiderMarketplaceData = {
-  riders: [
-    {
-      marketplaceId: 'mktRiderNew',
-      firstName: 'Ada',
-      lastName: 'Brooks',
-      starLevel: 'rookie',
-      personality: 'methodical',
-      experience: 0,
-      weeklyRate: 100,
-      bio: 'New to the circuit.',
-      availability: true,
-    },
-  ],
-  lastRefresh: '2026-10-29T00:00:00Z',
-  nextFreeRefresh: '2026-10-30T00:00:00Z',
-  refreshCost: 0,
-  canRefreshFree: true,
+// One new rider / groom, so a test can see both kinds in one list.
+const newRider = {
+  id: 12,
+  firstName: 'Ada',
+  lastName: 'Brooks',
+  name: 'Ada Brooks',
+  personality: 'methodical',
+  personalityLabel: 'Methodical',
+  starLevel: 'rookie',
+  bio: 'New to the circuit.',
+  weeklyRate: 100,
 };
 
 const groomMarket: MarketplaceData = {
@@ -159,36 +158,42 @@ function renderWith(node: React.ReactNode, money = 5000) {
   );
 }
 
-const riderList = <RiderList marketplaceData={riderMarket} />;
+const riderList = <RiderList />;
 const groomList = <GroomList marketplaceData={groomMarket} />;
 
-describe('riders back for hire, in the rider hire list (Equoria-266h7, q284)', () => {
+describe('riders for hire, new and returned, in one list (Equoria-266h7, q284)', () => {
   it('sits in the same list as the new riders, with no separate section', async () => {
-    server.use(http.get(riderPoolUrl, () => riderPage([poolRider])));
+    server.use(http.get(riderPoolUrl, () => riderPage([poolRider, newRider])));
     renderWith(riderList);
 
     const grid = await screen.findByTestId('rider-grid');
     expect(await within(grid).findByTestId('returning-rider-41')).toBeInTheDocument();
-    expect(within(grid).getByTestId('rider-card-mktRiderNew')).toBeInTheDocument();
+    expect(within(grid).getByTestId('returning-rider-12')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /back for hire/i })).not.toBeInTheDocument();
   });
 
   it('is filtered and sorted with the new riders', async () => {
-    server.use(http.get(riderPoolUrl, () => riderPage([poolRider])));
+    server.use(
+      http.get(riderPoolUrl, ({ request }) => {
+        const level = new URL(request.url).searchParams.get('level');
+        return riderPage([poolRider, newRider].filter((r) => !level || r.starLevel === level));
+      })
+    );
     const user = userEvent.setup();
     renderWith(riderList);
 
-    const grid = await screen.findByTestId('rider-grid');
-    await within(grid).findByTestId('returning-rider-41');
-    // By name: Ada Brooks, then Wren Hollis.
-    const names = within(grid)
-      .getAllByRole('heading', { level: 3 })
-      .map((h) => h.textContent);
-    expect(names).toEqual(['Ada Brooks', 'Wren Hollis']);
+    await screen.findByTestId('returning-rider-41');
+    const names = () =>
+      within(screen.getByTestId('rider-grid'))
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent);
+    // The most stars first; by name, Ada Brooks, then Wren Hollis.
+    expect(names()).toEqual(['Wren Hollis', 'Ada Brooks']);
+    await user.selectOptions(screen.getByTestId('sort-select'), 'name');
+    expect(names()).toEqual(['Ada Brooks', 'Wren Hollis']);
 
     await user.selectOptions(screen.getByTestId('star-level-filter'), 'novice');
-    expect(within(grid).getByTestId('returning-rider-41')).toBeInTheDocument();
-    expect(within(grid).queryByTestId('rider-card-mktRiderNew')).not.toBeInTheDocument();
+    await waitFor(() => expect(names()).toEqual(['Wren Hollis']));
   });
 
   it('shows name, stars, personality and only the revealed items, with the weekly price on Hire', async () => {
@@ -238,15 +243,17 @@ describe('riders back for hire, in the rider hire list (Equoria-266h7, q284)', (
     );
   });
 
-  it('a successful empty pool leaves just the new riders, and no error', async () => {
+  it('a successful empty pool says nobody is waiting, and shows no error', async () => {
     server.use(http.get(riderPoolUrl, () => riderPage([])));
     renderWith(riderList);
 
-    expect(await screen.findByTestId('rider-card-mktRiderNew')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No riders are waiting for hire right now.')
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('rider-pool-error')).not.toBeInTheDocument();
   });
 
-  it('a failed load says so beside the list, keeps the new riders, and its retry refetches', async () => {
+  it('a failed load says so, never as an empty list, and its retry refetches', async () => {
     let calls = 0;
     server.use(
       http.get(riderPoolUrl, () => {
@@ -257,12 +264,11 @@ describe('riders back for hire, in the rider hire list (Equoria-266h7, q284)', (
     const user = userEvent.setup();
     renderWith(riderList);
 
-    const failure = await screen.findByTestId('rider-pool-error');
-    expect(failure).toHaveTextContent("The riders back for hire didn't load.");
-    expect(screen.getByTestId('rider-card-mktRiderNew')).toBeInTheDocument();
+    expect(await screen.findByText('Error Loading Marketplace')).toBeInTheDocument();
+    expect(screen.queryByText('No Riders Available')).not.toBeInTheDocument();
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
 
-    await user.click(within(failure).getByRole('button', { name: /try again/i }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByTestId('returning-rider-41')).toBeInTheDocument();
     expect(calls).toBe(2);
@@ -348,9 +354,7 @@ describe('riders back for hire, in the rider hire list (Equoria-266h7, q284)', (
     server.use(http.get(riderPoolUrl, () => riderPage([poolRider], 140)));
     renderWith(riderList);
 
-    expect(
-      await screen.findByText('Showing the 1 riders who came back most recently, of 140.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Showing 1 of 140 riders.')).toBeInTheDocument();
   });
 });
 

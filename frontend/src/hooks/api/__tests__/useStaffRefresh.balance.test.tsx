@@ -1,11 +1,16 @@
 /**
  * Staff marketplace refresh hooks — balance invalidation (Equoria-7rh8m, audit F2).
  *
- * A paid refresh of the groom, rider or trainer offers spends coins server-side
- * (groom 100, rider and trainer 50 in the paid case). The live balance lives under
+ * A paid refresh of the groom or trainer offers spends coins server-side
+ * (groom 100, trainer 50 in the paid case). The live balance lives under
  * ['profile'], so each refresh mutation must invalidate it on success, the way
  * useShoeHorse does (Equoria-z3yv3). A refused refresh spends nothing, so it must
  * not invalidate the balance.
+ *
+ * Test contract changed by owner ruling Q-DESK-873 (2026-12-18, Equoria-cs5sh.7): every
+ * player sees one shared list of riders for hire. Old contract: riders had a paid
+ * Refresh of private offers too, checked here. It is gone; what a rider hire does to the
+ * balance is checked in RiderList.hireBalance and useHireRiderFromPool.
  *
  * Real hooks and api-client run; only the network is stubbed (MSW).
  */
@@ -16,7 +21,6 @@ import { http, HttpResponse } from 'msw';
 import React from 'react';
 import { server } from '@/test/msw/server';
 import { useRefreshMarketplace } from '../useGrooms';
-import { useRefreshRiderMarketplace } from '../useRiders';
 import { useRefreshTrainerMarketplace } from '../useTrainers';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -27,12 +31,6 @@ const cases = [
     path: '/api/v1/groom-marketplace/refresh',
     useHook: useRefreshMarketplace,
     data: { grooms: [], refreshCost: 0, canRefreshFree: true, refreshCount: 1 },
-  },
-  {
-    name: 'rider',
-    path: '/api/v1/riders/marketplace/refresh',
-    useHook: useRefreshRiderMarketplace,
-    data: { riders: [], refreshCost: 0, canRefreshFree: true, refreshCount: 1 },
   },
   {
     name: 'trainer',

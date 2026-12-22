@@ -5,6 +5,10 @@
  *
  * Boundary-level: the real hooks and api-client run; only the network is
  * stubbed (MSW).
+ *
+ * Test contract changed by owner ruling Q-DESK-873 (2026-12-18, Equoria-cs5sh.7): every
+ * player sees one shared list of riders for hire. Old contract: the same checks on the
+ * player's own private offers (/riders/marketplace), which are gone.
  */
 
 import React from 'react';
@@ -18,25 +22,24 @@ import { MockAuthProvider } from '@/test/utils';
 import RiderList from '../rider/RiderList';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const MARKETPLACE = `${base}/api/v1/riders/marketplace`;
-const HIRE = `${base}/api/v1/riders/marketplace/hire`;
+const poolUrl = `${base}/api/v1/riders/free-agents`;
+const hireUrl = `${base}/api/v1/riders/free-agents/hire`;
 
-const marketplace = {
+const pool = {
   riders: [
     {
-      marketplaceId: 'mk-1',
+      id: 41,
       firstName: 'Ada',
       lastName: 'Vane',
+      name: 'Ada Vane',
       personality: 'methodical',
-      experience: 300,
+      personalityLabel: 'Methodical',
+      starLevel: 'rookie',
       weeklyRate: 100,
       bio: 'Steady in the saddle.',
     },
   ],
-  lastRefresh: '2026-10-01T00:00:00Z',
-  nextFreeRefresh: '2026-10-08T00:00:00Z',
-  refreshCost: 50,
-  canRefreshFree: false,
+  total: 1,
 };
 
 const refusal = (code: string) =>
@@ -60,15 +63,15 @@ function renderList(money = 5000) {
 describe('RiderList — refusal codes (Equoria-dosig)', () => {
   it('a full roster is named as a full roster, not as a short balance', async () => {
     server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace })),
-      http.post(HIRE, () => refusal('rosterCapReached'))
+      http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })),
+      http.post(hireUrl, () => refusal('rosterCapReached'))
     );
     const user = userEvent.setup();
     renderList();
 
-    await user.click(await screen.findByTestId('hire-button-mk-1'));
+    await user.click(await screen.findByTestId('returning-rider-41-hire'));
 
-    const alert = await within(screen.getByTestId('rider-card-mk-1')).findByRole('alert');
+    const alert = await within(screen.getByTestId('returning-rider-41')).findByRole('alert');
     expect(alert).toHaveTextContent(/roster is full/i);
     // Players dismiss riders; they never retire them (Equoria-6xm6b).
     expect(alert).toHaveTextContent(/Dismiss a rider/);
@@ -79,15 +82,15 @@ describe('RiderList — refusal codes (Equoria-dosig)', () => {
 
   it('a short balance is named as a short balance, not as a full roster', async () => {
     server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace })),
-      http.post(HIRE, () => refusal('insufficientFunds'))
+      http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })),
+      http.post(hireUrl, () => refusal('insufficientFunds'))
     );
     const user = userEvent.setup();
     renderList();
 
-    await user.click(await screen.findByTestId('hire-button-mk-1'));
+    await user.click(await screen.findByTestId('returning-rider-41-hire'));
 
-    const alert = await within(screen.getByTestId('rider-card-mk-1')).findByRole('alert');
+    const alert = await within(screen.getByTestId('returning-rider-41')).findByRole('alert');
     expect(alert).toHaveTextContent(/balance/i);
     expect(alert).not.toHaveTextContent(/roster/i);
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
@@ -96,30 +99,26 @@ describe('RiderList — refusal codes (Equoria-dosig)', () => {
 
 describe('RiderList — one week at a time (Equoria-yw6w1)', () => {
   it('a player who can pay one week (but not four) can hire, and is quoted one week', async () => {
-    server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace }))
-    );
+    server.use(http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })));
     renderList(150); // weeklyRate 100: affordable for one week, not for four
 
-    const hireButton = await screen.findByTestId('hire-button-mk-1');
+    const hireButton = await screen.findByTestId('returning-rider-41-hire');
     expect(hireButton).toBeEnabled();
     expect(hireButton).not.toHaveTextContent(/insufficient/i);
     expect(hireButton).toHaveTextContent('100');
 
     // One click, one week: the button itself carries the one-week fee (q230).
     expect(hireButton).not.toHaveTextContent('400');
-    expect(screen.getByTestId('rider-card-mk-1')).not.toHaveTextContent(
+    expect(screen.getByTestId('returning-rider-41')).not.toHaveTextContent(
       /4 weeks|four weeks|4-week/i
     );
   });
 
   it('the low-balance note does not promise a four-week payment', async () => {
-    server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace }))
-    );
+    server.use(http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })));
     renderList(150);
 
-    await screen.findByTestId('hire-button-mk-1');
+    await screen.findByTestId('returning-rider-41-hire');
     expect(screen.getByText(/low balance/i)).toBeInTheDocument();
     expect(screen.queryByText(/4-week|4 weeks|four weeks/i)).not.toBeInTheDocument();
   });

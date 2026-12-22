@@ -1,8 +1,8 @@
 /**
- * Riders and grooms back for hire (Equoria-266h7; owner rulings 2026-10-28 q153,
- * q177, q230). Their cards sit in the Rider Hall and Groom Quarters hire lists beside the newly
- * generated staff, with no separate section (q284). Authored CSS over the Celestial
- * Night tokens.
+ * The hire cards of the staff pools: every rider for hire (one shared list, Q-DESK-873),
+ * and grooms back for hire beside the newly generated grooms (Equoria-266h7; owner
+ * rulings 2026-10-28 q153, q177, q230, and q284). Authored CSS over the Celestial Night
+ * tokens.
  */
 
 .returning-staff__card {
@@ -125,4 +125,29 @@
 .returning-staff__more {
   font-size: var(--text-sm);
   color: var(--text-secondary);
+}
+
+.returning-staff__pager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+/* The shared list is long: the news of a hire stays in view, above the travel ribbon,
+   wherever in the list the player pressed Hire. */
+.returning-staff__joined:not(:empty) {
+  position: sticky;
+  bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + var(--space-3));
+  z-index: var(--z-sticky);
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--bg-midnight);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
 }

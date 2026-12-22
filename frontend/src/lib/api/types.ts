@@ -449,27 +449,6 @@ export interface RiderAssignment {
   isActive: boolean;
 }
 
-export interface MarketplaceRider {
-  marketplaceId: string;
-  firstName: string;
-  lastName: string;
-  /** Equoria-nawn5: star level (rookie..expert); shown through StaffLevelStars, never raw. */
-  starLevel?: string;
-  personality: string;
-  experience: number;
-  weeklyRate: number;
-  bio: string;
-  availability: boolean;
-}
-
-export interface RiderMarketplaceData {
-  riders: MarketplaceRider[];
-  lastRefresh: string;
-  nextFreeRefresh: string;
-  refreshCost: number;
-  canRefreshFree: boolean;
-}
-
 /**
  * What a rider or groom has revealed of its twelve hidden items (owner rulings
  * 2026-10-28, q160/q177; Equoria-xlw03). Only revealed items are sent, as authored labels;

@@ -1,15 +1,18 @@
 /**
- * RiderList — a paid marketplace refresh updates the coin balance shown at the
- * top, without another action (Equoria-2xa5s, mirrors GroomList.refreshBalance;
- * the staff refresh fee story is Equoria-7rh8m).
+ * RiderList — a hire updates the coin balance shown at the top, without another action
+ * (Equoria-2xa5s, mirrors GroomList.refreshBalance; the staff refresh fee story is
+ * Equoria-7rh8m).
  *
  * The balance is server state under ['profile'] (useProfile in hooks/useAuth).
- * useRefreshRiderMarketplace must invalidate ['profile'] after a paid refresh.
  *
- * Boundary-level: the real RiderList, useRefreshRiderMarketplace and useProfile
- * run; only the network is stubbed (MSW). The refresh fee is the one the backend
- * charges: riderMarketplaceConfig.premiumRefreshCost = 50
- * (backend/modules/riders/services/riderMarketplace.mjs), served as refreshCost.
+ * Test contract changed by owner ruling Q-DESK-873 (2026-12-18, Equoria-cs5sh.7): every
+ * player sees one shared list of riders for hire. Old contract (RiderList.refreshBalance):
+ * a paid Refresh of the player's private offers cost 50 and moved the shown balance. That
+ * Refresh is gone; a hire is now the only spending in this list, so the same two checks
+ * are made on it.
+ *
+ * Boundary-level: the real RiderList, useHireRiderFromPool and useProfile run; only the
+ * network is stubbed (MSW).
  */
 
 import React from 'react';
@@ -24,31 +27,28 @@ import { useProfile } from '@/hooks/useAuth';
 import RiderList from '../rider/RiderList';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const MARKETPLACE = `${base}/api/v1/riders/marketplace`;
-const REFRESH = `${base}/api/v1/riders/marketplace/refresh`;
-const freeAgentsUrl = `${base}/api/v1/riders/free-agents`;
+const poolUrl = `${base}/api/v1/riders/free-agents`;
+const hireUrl = `${base}/api/v1/riders/free-agents/hire`;
 const PROFILE = `${base}/api/v1/auth/profile`;
 
-/** Backend riderMarketplaceConfig.premiumRefreshCost (riderMarketplace.mjs). */
-const paidRefreshCost = 50;
+const weeklyRate = 200;
 
-const marketplace = (paid: boolean) => ({
+const pool = {
   riders: [
     {
-      marketplaceId: 'mk-1',
+      id: 41,
       firstName: 'Ada',
       lastName: 'Vane',
+      name: 'Ada Vane',
       personality: 'methodical',
-      experience: 300,
-      weeklyRate: 100,
+      personalityLabel: 'Methodical',
+      starLevel: 'novice',
+      weeklyRate,
       bio: 'Steady in the saddle.',
     },
   ],
-  lastRefresh: new Date().toISOString(),
-  nextFreeRefresh: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-  refreshCost: paid ? paidRefreshCost : 0,
-  canRefreshFree: !paid,
-});
+  total: 1,
+};
 
 /** Stands in for the coin count at the top of the page: the real ['profile'] query. */
 function ShownBalance() {
@@ -58,10 +58,10 @@ function ShownBalance() {
 
 /**
  * The server holds the balance. The profile reads return whatever it holds; a
- * successful refresh debits the fee server-side. `refreshOutcome` decides whether
- * the refresh succeeds or is refused.
+ * successful hire debits the week server-side. `hireOutcome` decides whether the hire
+ * succeeds or is refused.
  */
-function serve(refreshOutcome: 'success' | 'refused') {
+function serve(hireOutcome: 'success' | 'refused') {
   let money = 5000;
   const posts: unknown[] = [];
   server.use(
@@ -70,20 +70,27 @@ function serve(refreshOutcome: 'success' | 'refused') {
         data: { user: { id: 'u1', username: 'player', email: 'p@example.com', money } },
       })
     ),
-    http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace(true) })),
-    http.get(freeAgentsUrl, () =>
-      HttpResponse.json({ success: true, data: { riders: [], total: 0 } })
-    ),
-    http.post(REFRESH, async ({ request }) => {
-      posts.push(((await request.json()) as { force?: unknown }).force);
-      if (refreshOutcome === 'refused') {
+    http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })),
+    http.post(hireUrl, async ({ request }) => {
+      posts.push(((await request.json()) as { riderId?: unknown }).riderId);
+      if (hireOutcome === 'refused') {
         return HttpResponse.json(
           { success: false, message: 'RAW-SERVER-TEXT leak' },
           { status: 400 }
         );
       }
-      money -= paidRefreshCost;
-      return HttpResponse.json({ success: true, data: marketplace(true) });
+      money -= weeklyRate;
+      return HttpResponse.json(
+        {
+          success: true,
+          data: {
+            rider: { id: 41, name: 'Ada Vane', starLevel: 'novice' },
+            cost: weeklyRate,
+            remainingMoney: money,
+          },
+        },
+        { status: 201 }
+      );
     })
   );
   return { posts };
@@ -103,30 +110,30 @@ function renderList() {
   );
 }
 
-describe('RiderList — coin balance after a paid refresh (Equoria-2xa5s)', () => {
-  it('the shown balance drops by the fee after a successful paid refresh, without another action', async () => {
+describe('RiderList — coin balance after a hire (Equoria-2xa5s)', () => {
+  it('the shown balance drops by one week of pay after a hire, without another action', async () => {
     const { posts } = serve('success');
     const user = userEvent.setup();
     renderList();
 
     await waitFor(() => expect(screen.getByTestId('shown-balance')).toHaveTextContent('5000'));
-    await user.click(await screen.findByTestId('refresh-marketplace-button'));
+    await user.click(await screen.findByTestId('returning-rider-41-hire'));
 
-    await waitFor(() => expect(posts).toEqual([true]));
+    await waitFor(() => expect(posts).toEqual([41]));
     await waitFor(() =>
-      expect(screen.getByTestId('shown-balance')).toHaveTextContent(String(5000 - paidRefreshCost))
+      expect(screen.getByTestId('shown-balance')).toHaveTextContent(String(5000 - weeklyRate))
     );
   });
 
-  it('a refused paid refresh leaves the shown balance unchanged', async () => {
+  it('a refused hire leaves the shown balance unchanged', async () => {
     const { posts } = serve('refused');
     const user = userEvent.setup();
     renderList();
 
     await waitFor(() => expect(screen.getByTestId('shown-balance')).toHaveTextContent('5000'));
-    await user.click(await screen.findByTestId('refresh-marketplace-button'));
+    await user.click(await screen.findByTestId('returning-rider-41-hire'));
 
-    await waitFor(() => expect(posts).toEqual([true]));
+    await waitFor(() => expect(posts).toEqual([41]));
     await waitFor(() => expect(screen.getByTestId('shown-balance')).toHaveTextContent('5000'));
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
   });

@@ -222,10 +222,7 @@ export const clubHandlers = [
   // Used by HorseDetailPage to fetch assigned riders.
   http.get(`${base}/api/v1/riders/user/:userId`, () => HttpResponse.json([])),
   http.get(`${base}/api/v1/riders/assignments`, () => HttpResponse.json([])),
-  http.get(`${base}/api/v1/riders/marketplace`, () =>
-    HttpResponse.json({ success: true, data: { riders: [], refreshedAt: null } })
-  ),
-  // Equoria-266h7: the riders-for-hire pool on the Rider Hall's Hire tab; empty by default.
+  // Equoria-266h7: every rider for hire, on the Rider Hall's Hire tab; empty by default.
   http.get(`${base}/api/v1/riders/free-agents`, () =>
     HttpResponse.json({ success: true, data: { riders: [], total: 0 } })
   ),

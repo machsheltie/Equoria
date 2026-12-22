@@ -1,12 +1,12 @@
 /**
- * Regression test for Equoria-bvddn.27 (useHireRider slice).
+ * Regression test for Equoria-bvddn.27 (rider hire slice).
  *
  * apiClient.ts unwraps the backend `{ success, data }` envelope and returns
  * `data.data` directly (frontend/src/lib/http/apiClient.ts:249). The backend
- * hire endpoint (backend/modules/riders/controllers/riderMarketplaceController.mjs)
+ * hire endpoint (backend/modules/riders/controllers/riderFreeAgentController.mjs)
  * answers:
  *   { success: true, message: '...', data: { rider, cost, remainingMoney } }
- * so the value useHireRider's onSuccess actually receives is the UNWRAPPED
+ * so the value the hire's onSuccess actually receives is the UNWRAPPED
  * `{ rider, cost, remainingMoney }` object — not the `{ success, data }`
  * envelope the old generic type and `result.data.remainingMoney` read assumed.
  * That mismatch threw inside onSuccess (TypeError: Cannot read properties of
@@ -17,6 +17,11 @@
  * This test seeds the exact backend response shape via MSW (the network
  * boundary) and asserts the mutation resolves successfully and the ['profile']
  * cache money field is updated from the unwrapped result.
+ *
+ * Test contract changed by owner ruling Q-DESK-873 (2026-12-18, Equoria-cs5sh.7): every
+ * player sees one shared list of riders for hire. Old contract: useHireRider hired a
+ * private offer by marketplaceId (/riders/marketplace/hire). That hook is gone; the same
+ * check is made on useHireRiderFromPool, the one way to hire a rider.
  */
 
 import React from 'react';
@@ -24,7 +29,7 @@ import { describe, it, expect } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useHireRider } from '../useRiders';
+import { useHireRiderFromPool } from '../useStaffPool';
 import { server } from '../../../test/msw/server';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -35,16 +40,16 @@ function createWrapper(queryClient: QueryClient) {
   );
 }
 
-describe('useHireRider (Equoria-bvddn.27)', () => {
+describe('useHireRiderFromPool (Equoria-bvddn.27)', () => {
   it('resolves successfully and updates the profile cache balance from the unwrapped backend response', async () => {
-    // Exact shape returned by riderMarketplaceController.mjs on a successful hire.
+    // Exact shape returned by riderFreeAgentController.mjs on a successful hire.
     server.use(
-      http.post(`${base}/api/v1/riders/marketplace/hire`, () =>
+      http.post(`${base}/api/v1/riders/free-agents/hire`, () =>
         HttpResponse.json({
           success: true,
-          message: 'Rider hired successfully',
+          message: 'Hired Jordan Ashcroft',
           data: {
-            rider: { id: 501, name: 'Jordan Ashcroft', firstName: 'Jordan', lastName: 'Ashcroft' },
+            rider: { id: 501, name: 'Jordan Ashcroft', starLevel: 'rookie' },
             cost: 750,
             remainingMoney: 4250,
           },
@@ -59,10 +64,12 @@ describe('useHireRider (Equoria-bvddn.27)', () => {
       user: { id: 'u1', username: 'rider-owner', money: 5000 },
     });
 
-    const { result } = renderHook(() => useHireRider(), { wrapper: createWrapper(queryClient) });
+    const { result } = renderHook(() => useHireRiderFromPool(), {
+      wrapper: createWrapper(queryClient),
+    });
 
     await act(async () => {
-      result.current.mutate('mp-501');
+      result.current.mutate(501);
     });
 
     // Before the fix this failed: the mutation landed in isError with a
@@ -72,7 +79,7 @@ describe('useHireRider (Equoria-bvddn.27)', () => {
 
     // onSuccess must read the unwrapped shape directly.
     expect(result.current.data).toEqual({
-      rider: { id: 501, name: 'Jordan Ashcroft', firstName: 'Jordan', lastName: 'Ashcroft' },
+      rider: { id: 501, name: 'Jordan Ashcroft', starLevel: 'rookie' },
       cost: 750,
       remainingMoney: 4250,
     });

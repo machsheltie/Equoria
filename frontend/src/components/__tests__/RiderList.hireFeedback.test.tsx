@@ -1,12 +1,18 @@
 /**
- * RiderList — hire + refresh failure feedback, and an honest load failure
- * (Equoria-ln49p, Equoria-oe9y8; FRONTEND_ASYNC_STATE_DOCTRINE §1/§2/§3).
+ * RiderList — hire failure feedback, and an honest load failure
+ * (Equoria-ln49p; FRONTEND_ASYNC_STATE_DOCTRINE §1/§2/§3).
  *
- * Boundary-level: the REAL useRiderMarketplace / useHireRider /
- * useRefreshRiderMarketplace hooks run through the REAL api-client; only the
+ * Boundary-level: the REAL useRiderPool / useHireRiderFromPool hooks run through the REAL api-client; only the
  * network is stubbed (MSW). The defects: a rejected hire (roster cap, funds)
- * and a rejected refresh left the screen exactly as it was, so the player saw
+ * left the screen exactly as it was, so the player saw
  * nothing; a failed marketplace load printed the raw server message.
+ *
+ * Test contract changed by owner ruling Q-DESK-873 (2026-12-18, Equoria-cs5sh.7): every
+ * player sees one shared list of riders for hire. Old contract: these cards were the
+ * player's own private offers (/riders/marketplace, hired by marketplaceId), with a paid
+ * Refresh whose refusal was announced beside it (Equoria-oe9y8). The offers and the
+ * Refresh are gone, and the refresh test with them; every other check is the same, on the
+ * shared list.
  */
 
 import React from 'react';
@@ -20,26 +26,24 @@ import { MockAuthProvider } from '@/test/utils';
 import RiderList from '../rider/RiderList';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const MARKETPLACE = `${base}/api/v1/riders/marketplace`;
-const HIRE = `${base}/api/v1/riders/marketplace/hire`;
-const REFRESH = `${base}/api/v1/riders/marketplace/refresh`;
+const poolUrl = `${base}/api/v1/riders/free-agents`;
+const hireUrl = `${base}/api/v1/riders/free-agents/hire`;
 
-const marketplace = {
+const pool = {
   riders: [
     {
-      marketplaceId: 'mk-1',
+      id: 41,
       firstName: 'Ada',
       lastName: 'Vane',
+      name: 'Ada Vane',
       personality: 'methodical',
-      experience: 300,
+      personalityLabel: 'Methodical',
+      starLevel: 'rookie',
       weeklyRate: 100,
       bio: 'Steady in the saddle.',
     },
   ],
-  lastRefresh: '2026-10-01T00:00:00Z',
-  nextFreeRefresh: '2026-10-08T00:00:00Z',
-  refreshCost: 50,
-  canRefreshFree: false,
+  total: 1,
 };
 
 // A deliberately recognisable server body: it must never reach the screen.
@@ -64,35 +68,35 @@ function renderList() {
 describe('RiderList — hire feedback (Equoria-ln49p)', () => {
   it('a refused hire says so on the clicked card, with no server text', async () => {
     server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace })),
-      http.post(HIRE, () => refusal(400))
+      http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })),
+      http.post(hireUrl, () => refusal(400))
     );
     const user = userEvent.setup();
     renderList();
 
-    await user.click(await screen.findByTestId('hire-button-mk-1'));
+    await user.click(await screen.findByTestId('returning-rider-41-hire'));
 
-    const card = screen.getByTestId('rider-card-mk-1');
+    const card = screen.getByTestId('returning-rider-41');
     const alert = await within(card).findByRole('alert');
     expect(alert).toHaveTextContent(/roster/i);
     expect(alert).toHaveTextContent(/balance|funds/i);
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
     // No confirmation box, and the button is ready for another try.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByTestId('hire-button-mk-1')).toBeEnabled();
+    expect(screen.getByTestId('returning-rider-41-hire')).toBeEnabled();
   });
 
   it('a server fault on hire shows the shared class copy, not server text', async () => {
     server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace })),
-      http.post(HIRE, () => refusal(500))
+      http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })),
+      http.post(hireUrl, () => refusal(500))
     );
     const user = userEvent.setup();
     renderList();
 
-    await user.click(await screen.findByTestId('hire-button-mk-1'));
+    await user.click(await screen.findByTestId('returning-rider-41-hire'));
 
-    const alert = await within(screen.getByTestId('rider-card-mk-1')).findByRole('alert');
+    const alert = await within(screen.getByTestId('returning-rider-41')).findByRole('alert');
     expect(alert).toHaveTextContent(/something went wrong/i);
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
   });
@@ -100,8 +104,8 @@ describe('RiderList — hire feedback (Equoria-ln49p)', () => {
   it('a stale hire error is cleared by the next click', async () => {
     let calls = 0;
     server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace })),
-      http.post(HIRE, () => {
+      http.get(poolUrl, () => HttpResponse.json({ success: true, data: pool })),
+      http.post(hireUrl, () => {
         calls += 1;
         return calls === 1
           ? refusal(500)
@@ -114,55 +118,31 @@ describe('RiderList — hire feedback (Equoria-ln49p)', () => {
     const user = userEvent.setup();
     renderList();
 
-    await user.click(await screen.findByTestId('hire-button-mk-1'));
-    const card = screen.getByTestId('rider-card-mk-1');
+    await user.click(await screen.findByTestId('returning-rider-41-hire'));
+    const card = screen.getByTestId('returning-rider-41');
     await within(card).findByRole('alert');
-    await user.click(screen.getByTestId('hire-button-mk-1'));
+    await user.click(screen.getByTestId('returning-rider-41-hire'));
 
     await waitFor(() => expect(within(card).queryByRole('alert')).not.toBeInTheDocument());
     expect(calls).toBe(2);
   });
 });
 
-describe('RiderList — refresh feedback (Equoria-oe9y8)', () => {
-  it('a refused refresh is announced beside the refresh control', async () => {
-    server.use(
-      http.get(MARKETPLACE, () => HttpResponse.json({ success: true, data: marketplace })),
-      http.post(REFRESH, () => refusal(400))
-    );
-    const user = userEvent.setup();
-    renderList();
-
-    await user.click(await screen.findByTestId('refresh-marketplace-button'));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/refresh/i);
-    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
-    // The riders already on show are untouched.
-    expect(screen.getByTestId('rider-card-mk-1')).toBeInTheDocument();
-  });
-});
-
 describe('RiderList — load failure copy', () => {
   it('a failed marketplace load shows class copy, never the server text', async () => {
-    server.use(http.get(MARKETPLACE, () => refusal(500)));
+    server.use(http.get(poolUrl, () => refusal(500)));
     renderList();
 
     expect(await screen.findByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
   });
 
-  it('retry on a failed load refetches the marketplace (it does not spend a refresh)', async () => {
+  it('retry on a failed load refetches the list', async () => {
     let gets = 0;
-    let refreshes = 0;
     server.use(
-      http.get(MARKETPLACE, () => {
+      http.get(poolUrl, () => {
         gets += 1;
-        return gets === 1 ? refusal(500) : HttpResponse.json({ success: true, data: marketplace });
-      }),
-      http.post(REFRESH, () => {
-        refreshes += 1;
-        return HttpResponse.json({ success: true, data: marketplace });
+        return gets === 1 ? refusal(500) : HttpResponse.json({ success: true, data: pool });
       })
     );
     const user = userEvent.setup();
@@ -170,7 +150,7 @@ describe('RiderList — load failure copy', () => {
 
     await user.click(await screen.findByRole('button', { name: /retry|try again/i }));
 
-    expect(await screen.findByTestId('rider-card-mk-1')).toBeInTheDocument();
-    expect(refreshes).toBe(0);
+    expect(await screen.findByTestId('returning-rider-41')).toBeInTheDocument();
+    expect(gets).toBe(2);
   });
 });

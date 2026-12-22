@@ -1,17 +1,28 @@
 /**
- * The staff hiring pools: riders and grooms back for hire (Equoria-266h7).
+ * The staff hiring pools: every rider for hire, and grooms back for hire (Equoria-266h7).
  *
  * Owner rulings 2026-10-28: there is a hiring pool where released and unpaid staff
  * return (q153), at their current level with what they have revealed intact (q177),
- * and hiring is one click with the fee on the button (q230).
+ * and hiring is one click with the fee on the button (q230). New riders wait in the same
+ * pool, one list for every player (Q-DESK-873, 2026-12-18; Equoria-cs5sh.7).
  *
  * The pool queries sit under the riders / grooms key prefixes, so every existing
  * invalidation of those prefixes (a hire, a dismissal) refreshes the pool too.
  */
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { ridersApi, groomsApi, type ApiError } from '@/lib/api-client';
-import type { PoolGroomList, PoolRiderList } from '@/lib/api/staffPoolTypes';
+import {
+  staffPoolPageSize,
+  type PoolGroomList,
+  type PoolRiderFilters,
+} from '@/lib/api/staffPoolTypes';
 import { riderKeys } from './useRiders';
 import { groomKeys } from './useGrooms';
 
@@ -38,18 +49,27 @@ function settleBalance(queryClient: QueryClient, remainingMoney: number | undefi
  * 404 (no longer in the pool) and 409 (another stable hired them first) both mean the
  * list on screen is out of date; fetch it again so the card goes away.
  */
-function refreshStalePool(queryClient: QueryClient, error: unknown, poolKey: readonly unknown[]) {
+function refreshStalePool(queryClient: QueryClient, error: unknown, queryKey: readonly unknown[]) {
   const status = statusOf(error);
   if (status === 404 || status === 409) {
-    void queryClient.invalidateQueries({ queryKey: poolKey });
+    void queryClient.invalidateQueries({ queryKey });
   }
 }
 
-export function useRiderPool() {
-  return useQuery<PoolRiderList, ApiError>({
-    queryKey: riderPoolKey,
-    queryFn: ridersApi.getFreeAgents,
+/** The riders for hire, a page at a time in the server's order (Expert first). */
+export function useRiderPool(filters: PoolRiderFilters = {}) {
+  return useInfiniteQuery({
+    queryKey: [...riderPoolKey, filters],
+    queryFn: ({ pageParam }) => ridersApi.getFreeAgents(filters, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, _pages, offset) => {
+      const next = offset + staffPoolPageSize;
+      return next < lastPage.total ? next : undefined;
+    },
     staleTime: 60 * 1000,
+    // An offline read ends in the list's error with Try Again, never in a false "none
+    // for hire" (owner ruling 2026-10-23, Equoria-i2xxj).
+    networkMode: 'always',
   });
 }
 
@@ -62,7 +82,8 @@ export function useHireRiderFromPool() {
       // The rider joins the roster and leaves the pool; both live under riderKeys.all.
       void queryClient.invalidateQueries({ queryKey: riderKeys.all });
     },
-    onError: (error) => refreshStalePool(queryClient, error, riderPoolKey),
+    // The roster too: a repeated click can be refused because the first one did hire.
+    onError: (error) => refreshStalePool(queryClient, error, riderKeys.all),
   });
 }
 

@@ -6,6 +6,9 @@
  * GET /api/v1/riders/free-agents and GET /api/v1/groom-marketplace/free-agents: real
  * staff rows (hired by `id`, not a marketplace offer id), each with its weekly price
  * and only its revealed growth items, as authored labels.
+ *
+ * New riders wait in the rider pool too: it is the one list of riders for hire, the same
+ * for every player (owner ruling Q-DESK-873, 2026-12-18; Equoria-cs5sh).
  */
 
 import type { StaffGrowthView } from './types';
@@ -44,6 +47,12 @@ export interface PoolGroom {
 export interface PoolRiderList {
   riders: PoolRider[];
   total: number;
+}
+
+/** What the rider list can be narrowed to; the server filters. */
+export interface PoolRiderFilters {
+  level?: string;
+  personality?: string;
 }
 
 /** GET /api/v1/groom-marketplace/free-agents (unwrapped `data`). */

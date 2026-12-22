@@ -1,16 +1,13 @@
 /**
  * RiderList Component — Rider Marketplace (Epic 9C — Story 9C-1)
  *
- * Rider hiring marketplace interface providing:
- * - Marketplace rider listing with filtering and sorting
- * - One-click rider hiring, fee on the button (owner ruling 2026-10-28, q230)
- * - Marketplace refresh mechanics
- * - Riders back for hire (released or unpaid riders, owner rulings 2026-10-28 q153/q177)
- *   in the same list as the new riders, filtered and sorted with them, with no separate
- *   section (owner ruling 2026-10-29, q284, Equoria-hwboq)
- * - Accessibility support with ARIA labels
- *
- * Mirrors GroomList.tsx for the Rider System.
+ * The riders for hire: one shared list, the same for every player (owner ruling
+ * Q-DESK-873, 2026-12-18; Equoria-cs5sh.7).
+ * - New riders and riders let go or left unpaid (owner rulings 2026-10-28 q153/q177) in
+ *   one list, with no separate section (owner ruling 2026-10-29, q284, Equoria-hwboq)
+ * - The server orders (Expert first), filters and pages the list
+ * - One-click rider hiring, fee on the button (owner ruling 2026-10-28, q230): one week's
+ *   pay, once (owner ruling 2026-10-22, Equoria-yw6w1)
  *
  * Design-system migration (Equoria-o5hub, world-services family): Surface
  * for panels/cards, form Select for filters, Currency for all money amounts,
@@ -18,15 +15,8 @@
  * palette / text-white/NN).
  */
 
-import React, { useState, useMemo } from 'react';
-import { Users, RefreshCw, AlertCircle, Wallet } from 'lucide-react';
-import {
-  useRiderMarketplace,
-  useHireRider,
-  useRefreshRiderMarketplace,
-  type MarketplaceRider,
-  type RiderMarketplaceData,
-} from '@/hooks/api/useRiders';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Users, AlertCircle, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import RiderPersonalityBadge from './RiderPersonalityBadge';
 import { Button } from '@/components/ui/button';
@@ -35,181 +25,146 @@ import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
-import {
-  actionMessageFor,
-  hireRefusalCodes,
-  hireRefused,
-  refreshRefused,
-} from '@/lib/http/actionMessage';
+import { actionMessageFor, hireRefusalCodes, hireRefused } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
-import StaffLevelStars from '@/components/common/StaffLevelStars';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
 import { useHireRiderFromPool, useRiderPool } from '@/hooks/api/useStaffPool';
 import type { PoolRider } from '@/lib/api/staffPoolTypes';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 import '@/styles/returningStaff.css';
 
-/** A refused hire of a rider back for hire, beyond the shared hire copy. */
+/** A refused hire from the shared list, beyond the shared hire copy. */
 const poolHireRefused = {
   ...hireRefused,
   404: 'That rider has already left the hiring list.',
   409: 'Another stable hired that rider a moment ago.',
 };
 
-/** One card in the hire list: a new rider, or one back for hire (q284). */
-type RiderEntry =
-  | { kind: 'offer'; rider: MarketplaceRider }
-  | { kind: 'returning'; rider: PoolRider };
+/** The sorts beside the server's own order, which is stars, high to low. */
+const comparators: Record<string, (_a: PoolRider, _b: PoolRider) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  'rate-asc': (a, b) => a.weeklyRate - b.weeklyRate,
+  'rate-desc': (a, b) => b.weeklyRate - a.weeklyRate,
+};
 
-const entryName = (e: RiderEntry) => `${e.rider.firstName} ${e.rider.lastName}`;
-const entryExperience = (e: RiderEntry) => (e.kind === 'offer' ? e.rider.experience : 0);
-
-interface RiderListProps {
-  onRiderHired?: (_rider: MarketplaceRider) => void;
-  marketplaceData?: RiderMarketplaceData;
-}
-
-const RiderList: React.FC<RiderListProps> = ({
-  onRiderHired: _onRiderHired,
-  marketplaceData: propMarketplaceData,
-}) => {
+const RiderList: React.FC = () => {
   const { user } = useAuth();
-  // The rider the last Hire click was for: its card shows "Hiring..." and any refusal.
-  const [selectedRider, setSelectedRider] = useState<MarketplaceRider | null>(null);
   const [filterStarLevel, setFilterStarLevel] = useState<string>('all');
   const [filterPersonality, setFilterPersonality] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<string>('name');
+  const [sortBy, setSortBy] = useState<string>('stars');
 
-  const marketplaceQuery = useRiderMarketplace({ enabled: !propMarketplaceData });
-  const marketplaceData = propMarketplaceData ?? marketplaceQuery.data;
-  const marketplaceLoading = !propMarketplaceData && marketplaceQuery.isLoading;
-  const marketplaceError = !propMarketplaceData ? marketplaceQuery.error : null;
+  const pool = useRiderPool({
+    level: filterStarLevel === 'all' ? undefined : filterStarLevel,
+    personality: filterPersonality === 'all' ? undefined : filterPersonality,
+  });
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = pool;
 
-  const hireMutation = useHireRider();
-  const refreshMutation = useRefreshRiderMarketplace();
-
-  // Riders back for hire share the list (q284). Their load never holds up the new riders.
-  const pool = useRiderPool();
   const poolHire = useHireRiderFromPool();
-  // The returning rider the last Hire click was for: its card shows "Hiring..." and any refusal.
-  const [poolHiringId, setPoolHiringId] = useState<number | null>(null);
+  // The rider the last Hire click was for, and where its card stood: the card shows
+  // "Hiring..." and any refusal.
+  const [attempt, setAttempt] = useState<{ rider: PoolRider; index: number } | null>(null);
   const [joined, setJoined] = useState<string | null>(null);
 
-  const filteredAndSortedRiders = useMemo(() => {
-    let filtered: RiderEntry[] = [
-      ...(marketplaceData?.riders ?? []).map((rider) => ({ kind: 'offer' as const, rider })),
-      ...(pool.data?.riders ?? []).map((rider) => ({ kind: 'returning' as const, rider })),
-    ];
-
-    if (filterStarLevel !== 'all') {
-      filtered = filtered.filter((e) => e.rider.starLevel === filterStarLevel);
+  // Any other order needs every rider: the server's pages run from the most stars down.
+  useEffect(() => {
+    if (sortBy !== 'stars' && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
     }
-    if (filterPersonality !== 'all') {
-      filtered = filtered.filter((e) => e.rider.personality === filterPersonality);
+  }, [sortBy, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+
+  const riders = useMemo(() => {
+    // Hires move the list between two page reads, so a rider can be on both: show it once.
+    const byId = new Map<number, PoolRider>();
+    for (const page of pool.data?.pages ?? []) {
+      for (const rider of page.riders) byId.set(rider.id, rider);
     }
+    const shown = [...byId.values()];
+    const compare = comparators[sortBy];
+    return compare ? shown.sort(compare) : shown;
+  }, [pool.data, sortBy]);
+  const total = pool.data?.pages[pool.data.pages.length - 1]?.total ?? 0;
 
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'rate-asc':
-          return a.rider.weeklyRate - b.rider.weeklyRate;
-        case 'rate-desc':
-          return b.rider.weeklyRate - a.rider.weeklyRate;
-        case 'experience-desc':
-          return entryExperience(b) - entryExperience(a);
-        default:
-          return entryName(a).localeCompare(entryName(b));
-      }
-    });
+  const refusal =
+    poolHire.isError && attempt
+      ? actionMessageFor(poolHire.error, poolHireRefused, hireRefusalCodes('rider'))
+      : null;
+  // Another player got there first and the list has reloaded without that rider: the
+  // refusal stands where the card was.
+  const goneRider =
+    refusal && attempt && !riders.some((r) => r.id === attempt.rider.id) ? attempt : null;
 
-    return filtered;
-  }, [marketplaceData, pool.data, filterStarLevel, filterPersonality, sortBy]);
-
-  // One click hires a rider back for hire, the weekly price on the button (q230).
-  const handlePoolHire = (rider: PoolRider) => {
+  // A refusal belongs to the click that earned it; don't carry it to the next choice.
+  const clearAttempt = () => {
     poolHire.reset();
+    setAttempt(null);
     setJoined(null);
-    setPoolHiringId(rider.id);
+  };
+
+  // One click hires, the weekly price on the button (q230).
+  const handleHire = (rider: PoolRider, index: number) => {
+    clearAttempt();
+    setAttempt({ rider, index });
     poolHire.mutate(rider.id, {
       onSuccess: () => {
-        setPoolHiringId(null);
+        setAttempt(null);
         setJoined(rider.name);
       },
     });
   };
 
-  // Hiring a rider charges one week's pay, once (owner ruling 2026-10-22,
-  // Equoria-yw6w1); the server charges the same figure.
-  const calculateHiringCost = (weeklyRate: number) => weeklyRate;
-
-  const canAfford = (weeklyRate: number) => (user?.money ?? 0) >= calculateHiringCost(weeklyRate);
-
-  // Owner ruling 2026-10-28 (q230): one click hires; the fee is on the button.
-  const handleHireClick = (rider: MarketplaceRider) => {
-    // A refusal belongs to the attempt that earned it; don't carry it to the next.
-    hireMutation.reset();
-    setSelectedRider(rider);
-    hireMutation.mutate(rider.marketplaceId, { onSuccess: () => setSelectedRider(null) });
+  const choose = (set: (_value: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    clearAttempt();
+    set(e.target.value);
   };
 
-  const handleRefresh = () => {
-    const force = !marketplaceData?.canRefreshFree;
-    refreshMutation.mutate(force);
+  const showAllRiders = () => {
+    setFilterStarLevel('all');
+    setFilterPersonality('all');
   };
+  const filtered = filterStarLevel !== 'all' || filterPersonality !== 'all';
 
-  if (marketplaceLoading) {
-    return (
-      <div data-testid="rider-list">
-        <SectionLoading label="Loading rider marketplace" minHeight="192px" />
-      </div>
-    );
-  }
-
-  if (marketplaceError) {
-    return (
-      <ErrorState
-        title="Error Loading Marketplace"
-        message={userMessageFor(marketplaceError).message}
-        retry={{ label: 'Retry', onClick: () => marketplaceQuery.refetch() }}
-      />
+  const cards = riders.map((rider, index) => (
+    <ReturningStaffCard
+      key={rider.id}
+      testId={`returning-rider-${rider.id}`}
+      name={rider.name}
+      starLevel={rider.starLevel}
+      personality={<RiderPersonalityBadge personality={rider.personality} size="sm" />}
+      growth={rider.growth}
+      bio={rider.bio}
+      weeklyPrice={rider.weeklyRate}
+      affordable={(user?.money ?? 0) >= rider.weeklyRate}
+      hiring={poolHire.isPending && attempt?.rider.id === rider.id}
+      disabled={poolHire.isPending}
+      onHire={() => handleHire(rider, index)}
+      errorMessage={attempt?.rider.id === rider.id ? refusal : null}
+    />
+  ));
+  if (goneRider) {
+    cards.splice(
+      goneRider.index,
+      0,
+      <Surface
+        key="goneRider"
+        variant="panel"
+        data-testid="rider-hire-refusal"
+        className="returning-staff__card"
+      >
+        <h3 className="returning-staff__name">{goneRider.rider.name}</h3>
+        <InlineError message={refusal ?? ''} />
+      </Surface>
     );
   }
 
   return (
     <main role="main" aria-label="Rider marketplace" data-testid="rider-list" className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="type-section-heading">Rider Marketplace</h2>
-          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-            Hire riders to compete with your horses
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          data-testid="refresh-marketplace-button"
-          onClick={handleRefresh}
-          disabled={refreshMutation.isPending}
-          aria-label="Refresh marketplace"
-        >
-          <RefreshCw className={`w-4 h-4 ${refreshMutation.isPending ? 'animate-spin' : ''}`} />
-          {marketplaceData?.canRefreshFree ? (
-            'Free Refresh'
-          ) : (
-            <span className="inline-flex items-center gap-1">
-              Refresh (<Currency amount={marketplaceData?.refreshCost ?? 0} />)
-            </span>
-          )}
-        </Button>
+      <div>
+        <h2 className="type-section-heading">Rider Marketplace</h2>
+        <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+          Hire riders to compete with your horses
+        </p>
       </div>
-
-      {refreshMutation.isError && (
-        <InlineError
-          message={actionMessageFor(refreshMutation.error, refreshRefused)}
-          className="-mt-3"
-        />
-      )}
 
       {/* User Balance */}
       {user && (
@@ -225,8 +180,9 @@ const RiderList: React.FC<RiderListProps> = ({
       {/* Owner rulings 2026-10-28/29 (q160, q282, q283): every new rider is a Rookie whose
           strengths and weaknesses, disciplines included, show only as it grows. */}
       <div className="px-4 py-3 rounded-[var(--radius-md)] bg-[var(--role-info-bg)] border border-[var(--role-info-border)] text-xs text-[var(--role-info-text)]">
-        Every new rider starts as a Rookie. What they are good at, disciplines included, shows
-        itself as they ride in shows and climb the levels.
+        Every player sees these same riders. When a new rider is hired, another new one takes their
+        place. Every new rider starts as a Rookie. What they are good at, disciplines included,
+        shows itself as they ride in shows and climb the levels.
       </div>
 
       {/* Filters */}
@@ -243,7 +199,7 @@ const RiderList: React.FC<RiderListProps> = ({
             id="star-level-filter"
             data-testid="star-level-filter"
             value={filterStarLevel}
-            onChange={(e) => setFilterStarLevel(e.target.value)}
+            onChange={choose(setFilterStarLevel)}
             className="w-full"
           >
             <option value="all">All Levels</option>
@@ -262,7 +218,7 @@ const RiderList: React.FC<RiderListProps> = ({
             id="personality-filter"
             data-testid="personality-filter"
             value={filterPersonality}
-            onChange={(e) => setFilterPersonality(e.target.value)}
+            onChange={choose(setFilterPersonality)}
             className="w-full"
           >
             <option value="all">All Personalities</option>
@@ -280,162 +236,88 @@ const RiderList: React.FC<RiderListProps> = ({
             id="sort-select"
             data-testid="sort-select"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            onChange={choose(setSortBy)}
             className="w-full"
           >
+            <option value="stars">Stars (High → Low)</option>
             <option value="name">Name</option>
             <option value="rate-asc">Rate (Low → High)</option>
             <option value="rate-desc">Rate (High → Low)</option>
-            <option value="experience-desc">Most Experienced</option>
           </Select>
         </div>
       </Surface>
 
       {/* Rider Grid */}
       <div data-testid="rider-marketplace">
-        {filteredAndSortedRiders.length === 0 ? (
+        {pool.isPending ? (
+          <SectionLoading label="Loading rider marketplace" minHeight="192px" />
+        ) : !pool.data ? (
+          <ErrorState
+            title="Error Loading Marketplace"
+            message={userMessageFor(pool.error).message}
+            retry={{ label: 'Retry', onClick: () => void pool.refetch() }}
+          />
+        ) : cards.length === 0 ? (
           <EmptyState
             variant="no-results"
             icon={<Users className="w-8 h-8" aria-hidden="true" />}
             title="No Riders Available"
-            description="Try refreshing the marketplace"
-            primaryAction={{ label: 'Refresh', onClick: handleRefresh }}
+            description={
+              filtered
+                ? 'No rider waiting for hire fits those choices.'
+                : 'No riders are waiting for hire right now.'
+            }
+            primaryAction={
+              filtered ? { label: 'Show All Riders', onClick: showAllRiders } : undefined
+            }
           />
         ) : (
           <div
             data-testid="rider-grid"
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
           >
-            {filteredAndSortedRiders.map((entry) => {
-              if (entry.kind === 'returning') {
-                const returning = entry.rider;
-                return (
-                  <ReturningStaffCard
-                    key={`returning-${returning.id}`}
-                    testId={`returning-rider-${returning.id}`}
-                    name={returning.name}
-                    starLevel={returning.starLevel}
-                    personality={
-                      <RiderPersonalityBadge personality={returning.personality} size="sm" />
-                    }
-                    growth={returning.growth}
-                    bio={returning.bio}
-                    weeklyPrice={returning.weeklyRate}
-                    affordable={(user?.money ?? 0) >= returning.weeklyRate}
-                    hiring={poolHire.isPending && poolHiringId === returning.id}
-                    disabled={poolHire.isPending}
-                    onHire={() => handlePoolHire(returning)}
-                    errorMessage={
-                      poolHire.isError && poolHiringId === returning.id
-                        ? actionMessageFor(
-                            poolHire.error,
-                            poolHireRefused,
-                            hireRefusalCodes('rider')
-                          )
-                        : null
-                    }
-                  />
-                );
+            {cards}
+          </div>
+        )}
+
+        {pool.data && pool.isError && (
+          <div data-testid="rider-pool-error" className="returning-staff__pager">
+            <InlineError
+              message={
+                isFetchNextPageError
+                  ? "More riders didn't load."
+                  : "The newest list of riders didn't load."
               }
-              const rider = entry.rider;
-              const hiringCost = calculateHiringCost(rider.weeklyRate);
-              const affordable = canAfford(rider.weeklyRate);
-
-              return (
-                <Surface
-                  variant="panel"
-                  key={rider.marketplaceId}
-                  data-testid={`rider-card-${rider.marketplaceId}`}
-                  // Static card — no hover lift/glow (D-05, Equoria-o5hub.26)
-                >
-                  {/* Header */}
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
-                      <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                        {rider.firstName} {rider.lastName}
-                      </h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <StaffLevelStars level={rider.starLevel} />
-                        <RiderPersonalityBadge personality={rider.personality} size="sm" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Details */}
-                  <div className="space-y-2 text-sm border-y border-[var(--glass-border)] py-3 mb-4">
-                    {/* Equoria-dea06: riders are fixed NPCs with no XP, so the
-                        card no longer shows an "Experience: n XP" row. */}
-                    <div className="flex justify-between">
-                      <span className="text-[var(--text-muted)]">Weekly Rate:</span>
-                      <span className="font-semibold inline-flex items-center gap-1">
-                        <Currency amount={rider.weeklyRate} />
-                        /wk
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Equoria-xlw03 (owner rulings 2026-10-28): the old "Known Affinities"
-                      hint is gone; every new rider is a Rookie whose hidden items are
-                      revealed only as it levels up. */}
-                  {/* Bio */}
-                  <p className="text-xs text-[var(--text-muted)] italic mb-4 line-clamp-2">
-                    "{rider.bio}"
-                  </p>
-
-                  {/* Hire Button */}
-                  <Button
-                    type="button"
-                    onClick={() => handleHireClick(rider)}
-                    disabled={!affordable || hireMutation.isPending}
-                    className="w-full"
-                    aria-label={`Hire ${rider.firstName} ${rider.lastName}`}
-                    data-testid={`hire-button-${rider.marketplaceId}`}
-                  >
-                    {hireMutation.isPending &&
-                    selectedRider?.marketplaceId === rider.marketplaceId ? (
-                      'Hiring...'
-                    ) : affordable ? (
-                      <span className="inline-flex items-center gap-1.5">
-                        Hire — <Currency amount={hiringCost} />
-                      </span>
-                    ) : (
-                      'Insufficient Funds'
-                    )}
-                  </Button>
-                  {hireMutation.isError && selectedRider?.marketplaceId === rider.marketplaceId && (
-                    <InlineError
-                      message={actionMessageFor(
-                        hireMutation.error,
-                        hireRefused,
-                        hireRefusalCodes('rider')
-                      )}
-                      className="mt-3"
-                    />
-                  )}
-                </Surface>
-              );
-            })}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void (isFetchNextPageError ? fetchNextPage() : pool.refetch())}
+            >
+              Try Again
+            </Button>
+          </div>
+        )}
+        {hasNextPage && !pool.isError && (
+          <div className="returning-staff__pager">
+            <p className="returning-staff__more">
+              Showing {riders.length} of {total} riders.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void fetchNextPage()}
+              pending={isFetchingNextPage}
+            >
+              Show More
+            </Button>
           </div>
         )}
       </div>
 
-      <p role="status" className="returning-staff__more">
+      <p role="status" className="returning-staff__joined">
         {joined ? `${joined} has joined your riders.` : ''}
       </p>
-      {pool.isError && (
-        <div data-testid="rider-pool-error" className="space-y-2">
-          <InlineError message={"The riders back for hire didn't load."} />
-          <Button type="button" variant="secondary" size="sm" onClick={() => void pool.refetch()}>
-            Try Again
-          </Button>
-        </div>
-      )}
-      {pool.data && pool.data.total > pool.data.riders.length && (
-        <p className="returning-staff__more">
-          Showing the {pool.data.riders.length} riders who came back most recently, of{' '}
-          {pool.data.total}.
-        </p>
-      )}
 
       {/* Low balance warning */}
       {user && (user.money ?? 0) < 5000 && (

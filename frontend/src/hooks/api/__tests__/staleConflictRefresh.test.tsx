@@ -10,6 +10,11 @@
  * Real hooks, real QueryClient, MSW at the network boundary. A query is "owned"
  * by a mutation when the mutation's own success path invalidates it, so those
  * are the keys a 409 must invalidate too.
+ *
+ * Test contract changed by owner ruling Q-DESK-873 (2026-12-18, Equoria-cs5sh.7): every
+ * player sees one shared list of riders for hire. Old contract: a refused hire of a
+ * private offer (useHireRider) refreshed the offers and the roster. Now a refused hire
+ * from the shared list refreshes that list and the roster.
  */
 
 import React from 'react';
@@ -18,13 +23,8 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query';
 import { useBuyHorse } from '../useMarketplace';
-import {
-  useAssignRider,
-  useDeleteRiderAssignment,
-  useDismissRider,
-  useHireRider,
-  riderKeys,
-} from '../useRiders';
+import { useAssignRider, useDeleteRiderAssignment, useDismissRider, riderKeys } from '../useRiders';
+import { riderPoolKey, useHireRiderFromPool } from '../useStaffPool';
 import { server } from '../../../test/msw/server';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -62,17 +62,17 @@ describe('a 409 refreshes the surface that was acting on stale data (Equoria-6p3
     expect(isStale(HORSES)).toBe(true);
   });
 
-  it('hiring a rider whose marketplace entry is gone invalidates the marketplace and the roster', async () => {
-    server.use(http.post(`${base}/api/v1/riders/marketplace/hire`, () => refusal(409)));
-    const { wrapper, isStale } = setup([riderKeys.marketplace(), riderKeys.user('u1')]);
-    const { result } = renderHook(() => useHireRider(), { wrapper });
+  it('hiring a rider another player just hired invalidates the shared list and the roster', async () => {
+    server.use(http.post(`${base}/api/v1/riders/free-agents/hire`, () => refusal(409)));
+    const { wrapper, isStale } = setup([riderPoolKey, riderKeys.user('u1')]);
+    const { result } = renderHook(() => useHireRiderFromPool(), { wrapper });
 
     await act(async () => {
-      result.current.mutate('mp-1');
+      result.current.mutate(501);
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
 
-    expect(isStale(riderKeys.marketplace())).toBe(true);
+    expect(isStale(riderPoolKey)).toBe(true);
     expect(isStale(riderKeys.user('u1'))).toBe(true);
   });
 

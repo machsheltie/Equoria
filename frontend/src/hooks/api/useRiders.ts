@@ -4,9 +4,10 @@
  * Centralized hooks for rider-related API calls:
  * - List user's riders
  * - Rider assignments
- * - Rider marketplace
- * - Hire and assign riders
+ * - Assign and dismiss riders
  * - Rider discovery data
+ *
+ * Riders for hire: useRiderPool and useHireRiderFromPool in useStaffPool.ts.
  *
  * Mirrors useGrooms.ts pattern.
  */
@@ -14,18 +15,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { invalidateStaffFamiliarity } from '@/hooks/api/useHorses';
 import { refreshOnConflict } from '@/lib/http/conflict';
-import {
-  ridersApi,
-  ApiError,
-  Rider,
-  RiderAssignment,
-  MarketplaceRider,
-  RiderMarketplaceData,
-  RiderDiscoveryData,
-} from '@/lib/api-client';
+import { ridersApi, ApiError, Rider, RiderAssignment, RiderDiscoveryData } from '@/lib/api-client';
 
 // Re-export types for convenience
-export type { Rider, RiderAssignment, MarketplaceRider, RiderMarketplaceData, RiderDiscoveryData };
+export type { Rider, RiderAssignment, RiderDiscoveryData };
 
 // Query Keys
 export const riderKeys = {
@@ -34,7 +27,6 @@ export const riderKeys = {
   rosterLimit: () => [...riderKeys.all, 'rosterLimit'] as const,
   assignments: () => [...riderKeys.all, 'assignments'] as const,
   assignmentsForHorse: (horseId: number) => [...riderKeys.assignments(), 'horse', horseId] as const,
-  marketplace: () => [...riderKeys.all, 'marketplace'] as const,
   discovery: (riderId: number) => [...riderKeys.all, 'discovery', riderId] as const,
 };
 
@@ -78,55 +70,12 @@ export function useRiderAssignments() {
   });
 }
 
-export function useRiderMarketplace(options: Record<string, unknown> = {}) {
-  return useQuery<RiderMarketplaceData, ApiError>({
-    queryKey: riderKeys.marketplace(),
-    queryFn: ridersApi.getMarketplace,
-    staleTime: 60 * 1000, // 1 minute
-    ...options,
-  });
-}
-
 export function useRiderDiscovery(riderId: number) {
   return useQuery<RiderDiscoveryData, ApiError>({
     queryKey: riderKeys.discovery(riderId),
     queryFn: () => ridersApi.getDiscovery(riderId),
     enabled: Boolean(riderId),
     staleTime: 5 * 60 * 1000, // 5 minutes
-  });
-}
-
-export function useHireRider() {
-  const queryClient = useQueryClient();
-
-  return useMutation<{ rider: Rider; cost: number; remainingMoney: number }, ApiError, string>({
-    mutationFn: (marketplaceId) => ridersApi.hireRider(marketplaceId),
-    onSuccess: (result) => {
-      queryClient.setQueryData(
-        ['profile'],
-        (old: { user: Record<string, unknown> } | undefined) => {
-          if (!old?.user) return old;
-          return { ...old, user: { ...old.user, money: result.remainingMoney } };
-        }
-      );
-      queryClient.invalidateQueries({ queryKey: riderKeys.all });
-      queryClient.invalidateQueries({ queryKey: ['profile'] });
-    },
-    // 409: the marketplace entry was already taken or replaced (Equoria-6p398.13).
-    onError: (error) => refreshOnConflict(queryClient, error, [riderKeys.all]),
-  });
-}
-
-export function useRefreshRiderMarketplace() {
-  const queryClient = useQueryClient();
-
-  return useMutation<RiderMarketplaceData, ApiError, boolean | undefined>({
-    mutationFn: (force) => ridersApi.refreshMarketplace(force),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: riderKeys.marketplace() });
-      // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m
-      queryClient.invalidateQueries({ queryKey: ['profile'] });
-    },
   });
 }
 
