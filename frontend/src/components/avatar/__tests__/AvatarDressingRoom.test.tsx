@@ -14,6 +14,7 @@ import AvatarPage from '../../../pages/AvatarPage';
 import { AvatarEntryLink } from '../AvatarEntryLink';
 import { layersFor } from '../AvatarFigure';
 import { emptyOwnAvatar, readyCatalog } from './avatarFixture';
+import type { AvatarAsset } from '../../../lib/api/avatar';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -243,5 +244,130 @@ describe('the figure: layer order and conditions (A-12)', () => {
 
   it('leaves out a layer that does not exist in the requested tier', () => {
     expect(layersFor(readyCatalog, readyCatalog.defaultLook, 'portrait')).toEqual([]);
+  });
+
+  const serverItemAssets: AvatarAsset[] = [
+    {
+      fileId: 'fileShirtMain',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemShirt', part: 'main' },
+      paths: { mid: '/images/avatar/mid/fileShirtMain.png' },
+    },
+    {
+      fileId: 'fileShirtDetail',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemShirt', part: 'detail' },
+      paths: { mid: '/images/avatar/mid/fileShirtDetail.png' },
+    },
+    {
+      fileId: 'fileShirtCuff',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemShirt', part: 'cuff' },
+      paths: { mid: '/images/avatar/mid/fileShirtCuff.png' },
+    },
+    {
+      fileId: 'fileLegwearUpper',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemJeans', part: 'upper' },
+      paths: { mid: '/images/avatar/mid/fileLegwearUpper.png' },
+    },
+    {
+      fileId: 'fileLegwearDetail',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemJeans', part: 'detail' },
+      paths: { mid: '/images/avatar/mid/fileLegwearDetail.png' },
+    },
+    {
+      fileId: 'fileLegwearLower',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemJeans', part: 'lower' },
+      paths: { mid: '/images/avatar/mid/fileLegwearLower.png' },
+    },
+    {
+      fileId: 'fileBootsMain',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemBoots', part: 'main' },
+      paths: { mid: '/images/avatar/mid/fileBootsMain.png' },
+    },
+    {
+      fileId: 'fileBootsDetail',
+      layer: { kind: 'item', base: 'baseQ1', item: 'itemBoots', part: 'detail' },
+      paths: { mid: '/images/avatar/mid/fileBootsDetail.png' },
+    },
+  ];
+  const serverCatalog = {
+    ...readyCatalog,
+    drawOrder: [
+      'hairBack',
+      'body',
+      'eyes',
+      'brows',
+      'legwearUpper',
+      'legwearLowerTucked',
+      'boots',
+      'legwearLowerOver',
+      'shirt',
+      'hairShoulder',
+      'jacket',
+      'gloves',
+      'shirtCuff',
+      'jacketCuff',
+      'eyewear',
+      'hairFront',
+      'hairCrown',
+      'headwear',
+    ],
+    items: readyCatalog.items.map((item) => {
+      if (item.id === 'itemShirt') return { ...item, parts: ['main', 'cuff', 'detail'] };
+      if (item.id === 'itemJeans') {
+        return { ...item, parts: ['upper', 'lower', 'detail'], overBoots: true };
+      }
+      if (item.id === 'itemBoots') return { ...item, parts: ['main', 'detail'] };
+      return item;
+    }),
+    assets: [
+      ...readyCatalog.assets.filter((asset) => asset.layer.kind !== 'item'),
+      ...serverItemAssets,
+    ],
+  };
+
+  it('draws the server manifest garment parts, with untinted details and over-boot legwear', () => {
+    expect(
+      layersFor(serverCatalog, serverCatalog.defaultLook, 'mid').map(({ name, tint }) => ({
+        name,
+        tint,
+      }))
+    ).toEqual([
+      { name: 'hairBack', tint: '#8b3a1e' },
+      { name: 'body', tint: undefined },
+      { name: 'eyes', tint: '#8a6b3a' },
+      { name: 'legwearUpper', tint: '#1b2a4a' },
+      { name: 'legwearDetail', tint: undefined },
+      { name: 'boots', tint: '#8c2a2a' },
+      { name: 'bootsDetail', tint: undefined },
+      { name: 'legwearLowerOver', tint: '#1b2a4a' },
+      { name: 'shirt', tint: '#1b2a4a' },
+      { name: 'shirtDetail', tint: undefined },
+      { name: 'shirtCuff', tint: '#1b2a4a' },
+      { name: 'hairCrown', tint: '#8b3a1e' },
+    ]);
+  });
+
+  it('draws lower legwear under boots when the server marks the piece as tucked', () => {
+    const tuckedCatalog = {
+      ...serverCatalog,
+      items: serverCatalog.items.map((item) =>
+        item.id === 'itemJeans' ? { ...item, overBoots: false } : item
+      ),
+    };
+    expect(
+      layersFor(tuckedCatalog, tuckedCatalog.defaultLook, 'mid').map((layer) => layer.name)
+    ).toEqual([
+      'hairBack',
+      'body',
+      'eyes',
+      'legwearUpper',
+      'legwearDetail',
+      'legwearLowerTucked',
+      'boots',
+      'bootsDetail',
+      'shirt',
+      'shirtDetail',
+      'shirtCuff',
+      'hairCrown',
+    ]);
   });
 });

@@ -12,28 +12,6 @@ import '@/styles/avatar.css';
 
 export type AvatarTier = 'full' | 'mid' | 'portrait';
 
-/** Back to front (A-12). Hair, body, eyes, brows and each piece's parts use these names. */
-const drawOrder = [
-  'hairBack',
-  'body',
-  'eyes',
-  'brows',
-  'legwearUpper',
-  'legwearLowerTucked',
-  'boots',
-  'legwearLowerOver',
-  'shirt',
-  'hairShoulder',
-  'jacket',
-  'gloves',
-  'shirtCuff',
-  'jacketCuff',
-  'eyewear',
-  'hairFront',
-  'hairCrown',
-  'headwear',
-] as const;
-
 interface DrawnLayer {
   asset: AvatarAsset;
   name: string;
@@ -42,6 +20,32 @@ interface DrawnLayer {
 
 function swatchOf(list: { id: string; swatch?: string }[], id: string): string | undefined {
   return list.find((entry) => entry.id === id)?.swatch;
+}
+
+function itemLayerName(
+  item: AvatarCatalogReady['items'][number],
+  part: string | undefined
+): string | undefined {
+  if (!part) return undefined;
+  if (part === 'main') return item.slot;
+  if (part === 'cuff') return `${item.slot}Cuff`;
+  if (part === 'upper') return `${item.slot}Upper`;
+  if (part === 'lower' && item.slot === 'legwear') {
+    return item.overBoots ? 'legwearLowerOver' : 'legwearLowerTucked';
+  }
+  if (part === 'detail') return `${item.slot}Detail`;
+  return undefined;
+}
+
+function orderAnchor(name: string): string {
+  if (name === 'legwearDetail') return 'legwearUpper';
+  return name.endsWith('Detail') ? name.slice(0, -'Detail'.length) : name;
+}
+
+function orderOf(drawOrder: string[], name: string): number {
+  const anchor = orderAnchor(name);
+  const index = drawOrder.indexOf(anchor);
+  return index < 0 ? index : index + (name.endsWith('Detail') ? 0.5 : 0);
 }
 
 /** The layers this look draws, in order. Exported for tests of the order and conditions. */
@@ -57,6 +61,7 @@ export function layersFor(
       .filter((piece) => piece != null)
       .map((piece) => [piece!.item, piece!.color])
   );
+  const items = new Map(catalog.items.map((item) => [item.id, item]));
   const drawn: DrawnLayer[] = [];
 
   for (const asset of catalog.assets) {
@@ -82,19 +87,20 @@ export function layersFor(
       name = layer.part;
       tint = swatchOf(catalog.hairColors, look.hairColor);
     } else if (layer.kind === 'item' && layer.item && wornItems.has(layer.item)) {
-      name = layer.part;
-      tint = swatchOf(catalog.garmentColors, wornItems.get(layer.item) ?? '');
+      const item = items.get(layer.item);
+      name = item ? itemLayerName(item, layer.part) : undefined;
+      if (layer.part !== 'detail') {
+        tint = swatchOf(catalog.garmentColors, wornItems.get(layer.item) ?? '');
+      }
     }
-    if (!name || !drawOrder.includes(name as (typeof drawOrder)[number])) continue;
+    if (!name || orderOf(catalog.drawOrder, name) < 0) continue;
     // A-12: the crown of the hair is hidden under headwear; the shirt cuff under a jacket.
     if (name === 'hairCrown' && wearingHeadwear) continue;
     if (name === 'shirtCuff' && wearingJacket) continue;
     drawn.push({ asset, name, tint });
   }
   return drawn.sort(
-    (a, b) =>
-      drawOrder.indexOf(a.name as (typeof drawOrder)[number]) -
-      drawOrder.indexOf(b.name as (typeof drawOrder)[number])
+    (a, b) => orderOf(catalog.drawOrder, a.name) - orderOf(catalog.drawOrder, b.name)
   );
 }
 

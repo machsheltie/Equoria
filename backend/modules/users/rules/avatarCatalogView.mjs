@@ -8,7 +8,7 @@
  * Built from named keys, so a field added to the catalog stays private until named here.
  */
 
-import { avatarCatalog, avatarSlots } from './avatarCatalog.mjs';
+import { avatarCatalog, avatarDrawOrder, avatarSlots } from './avatarCatalog.mjs';
 import { avatarAssetManifest, avatarTierFormats } from './avatarAssetManifest.mjs';
 
 const offered = list => list.filter(entry => entry.released === true && entry.retired !== true);
@@ -26,6 +26,7 @@ export function toClientCatalog(catalog = avatarCatalog) {
     assetRevision: catalog.assetRevision,
     ready: true,
     documentVersion: catalog.documentVersion,
+    drawOrder: [...avatarDrawOrder],
     tierFormats: { ...avatarTierFormats },
     slots: avatarSlots.map(({ slot, required, tiers }) => ({ slot, required, tiers: [...tiers] })),
     bases: offered(catalog.bases).map(plain),
@@ -44,6 +45,7 @@ export function toClientCatalog(catalog = avatarCatalog) {
       colors: [...entry.colors],
       parts: [...entry.parts],
       starter: catalog.starterItems.includes(entry.id),
+      ...(typeof entry.overBoots === 'boolean' ? { overBoots: entry.overBoots } : {}),
     })),
     incompatiblePairs: catalog.incompatiblePairs.map(pair => [...pair]),
     defaultLook: catalog.defaultLook,

@@ -7,7 +7,8 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { avatarArtNeeded, avatarCatalog, avatarSlots } from '../rules/avatarCatalog.mjs';
+import { avatarArtNeeded, avatarCatalog, avatarDrawOrder, avatarSlots } from '../rules/avatarCatalog.mjs';
+import { toClientCatalog } from '../rules/avatarCatalogView.mjs';
 import { avatarDocumentMaxBytes, avatarRefusals, validateAvatarDocument } from '../rules/avatarValidation.mjs';
 import { toPublicAvatar } from '../rules/avatarPublicView.mjs';
 import { avatarTestCatalog, testLook } from './fixtures/avatarTestCatalog.mjs';
@@ -111,6 +112,13 @@ describe('avatar catalog (D-06, D-13)', () => {
       const lowerBody = /^(legwear|boots|gloves) /.test(row.layer);
       expect(row.tiers.includes('portrait')).toBe(!lowerBody);
     }
+  });
+
+  it('gives the browser the canonical draw order and the legwear boot rule', () => {
+    const view = toClientCatalog(releasedCopy(avatarCatalog));
+    expect(view.drawOrder).toEqual(avatarDrawOrder);
+    expect(view.items.find(item => item.id === 'f6y6hj')).toMatchObject({ overBoots: true });
+    expect(view.items.find(item => item.id === 'rsjh87')).toMatchObject({ overBoots: false });
   });
 });
 

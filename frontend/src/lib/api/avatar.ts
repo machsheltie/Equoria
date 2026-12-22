@@ -29,6 +29,8 @@ export interface AvatarItemOption extends AvatarOption {
   parts: string[];
   /** A free starter piece (no wardrobe entry needed). */
   starter: boolean;
+  /** Whether this legwear's lower layer sits over, rather than under, boots. */
+  overBoots?: boolean;
 }
 
 export interface AvatarSlot {
@@ -79,6 +81,8 @@ export interface AvatarCatalogReady {
   assetRevision: string;
   ready: true;
   documentVersion: number;
+  /** Canonical back-to-front layer order supplied by the server. */
+  drawOrder: string[];
   slots: AvatarSlot[];
   bases: AvatarOption[];
   skinTones: AvatarOption[];
