@@ -24,6 +24,8 @@ export interface TrainableHorse {
   ageYears?: number;
   canTrain?: boolean;
   ineligibleReason?: string | null;
+  // Set for a refusal the client may branch on ('trainerRequired'); never shown.
+  ineligibleCode?: string;
   bestDisciplines?: string[];
   trainableDisciplines?: string[];
   nextEligibleAt?: string | null;

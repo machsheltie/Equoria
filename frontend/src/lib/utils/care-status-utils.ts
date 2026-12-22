@@ -9,6 +9,8 @@
  * count comes from the server's verdict — useReadyToTrainCount.
  */
 
+import { retirementAgeYears } from '../horseAgePolicy';
+
 /** Determine care urgency from a date field and day thresholds.
  *  Returns 'bad' if the field was never set (horse needs care). */
 export function careChipStatus(
@@ -57,6 +59,8 @@ export function trainingCooldownChip(cooldown: unknown): {
  * `Record<string, unknown>` to reach these).
  */
 export interface CareStatusFields {
+  ageYears?: number;
+  inFoalSinceDate?: unknown;
   lastFedDate?: unknown;
   lastShod?: unknown;
   lastGroomed?: unknown;
@@ -65,8 +69,11 @@ export interface CareStatusFields {
 }
 
 /** Check if a horse needs any care (for summary counts).
- *  Horses with no care data (never fed/shod/etc.) are counted as needing care. */
+ *  Horses with no care data (never fed/shod/etc.) are counted as needing care.
+ *  A retired horse cannot be fed and is not listed at the vet or farrier, so she
+ *  needs care only while in foal (Equoria-1sx3d.3). */
 export function horseNeedsCare(horse: CareStatusFields): boolean {
+  if ((horse.ageYears ?? 0) >= retirementAgeYears && !horse.inFoalSinceDate) return false;
   const statuses = [
     careChipStatus(horse.lastFedDate, 1, 3),
     careChipStatus(horse.lastShod, 7, 14),

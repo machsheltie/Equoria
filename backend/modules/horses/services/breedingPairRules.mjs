@@ -34,6 +34,7 @@ import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAg
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { getHorseAgeDays, getHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { calendarDateDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
+import { listedStudStatuses } from '../../../constants/schema.mjs';
 
 /** Minimum breeding age in game-years (PRD-08 s2.5). 3 game-years = 21 real days. */
 export const minBreedingAgeYears = minActiveAgeYears;
@@ -63,10 +64,20 @@ function refuse(status, message, kind) {
   return { ok: false, status, message, kind };
 }
 
+/** 'tooYoung', 'retired' or null: the breeding age window, the same for both sexes. */
+function breedingAgeState(horse, now) {
+  const ageYears = getHorseAgeYears(horse.dateOfBirth, now);
+  if (ageYears < minBreedingAgeYears) {
+    return 'tooYoung';
+  }
+  return ageYears > maxBreedingAgeYears ? 'retired' : null;
+}
+
 /*
- * The mare's own half of the rules (Equoria-7ho8q.3). validateBreedingPair applies
- * each in its place among the pair's checks; mareBreedingRefusal applies them all.
- * Each returns a refusal, or null when the mare passes.
+ * Each horse's own half of the rules (Equoria-7ho8q.3, Equoria-1sx3d.3).
+ * validateBreedingPair applies each in its place among the pair's checks;
+ * mareBreedingRefusal and stallionBreedingRefusal apply one side's all.
+ * Each returns a refusal, or null when the horse passes.
  */
 
 function mareHealthRefusal(dam, now) {
@@ -80,15 +91,16 @@ function mareSexRefusal(dam) {
 }
 
 function mareAgeRefusal(dam, now) {
+  const ageState = breedingAgeState(dam, now);
   const damAgeYears = getHorseAgeYears(dam.dateOfBirth, now);
-  if (damAgeYears < minBreedingAgeYears) {
+  if (ageState === 'tooYoung') {
     return refuse(
       400,
       `${dam.name} is too young to breed (${damAgeYears} game-year(s); minimum is ${minBreedingAgeYears})`,
       'mare',
     );
   }
-  if (damAgeYears > maxBreedingAgeYears) {
+  if (ageState === 'retired') {
     return refuse(
       400,
       `${dam.name} is retired and can no longer breed (${damAgeYears} game-years; horses breed until ${maxBreedingAgeYears})`,
@@ -98,15 +110,15 @@ function mareAgeRefusal(dam, now) {
   return null;
 }
 
-function mareInFoalOrRestingRefusal(dam, now) {
+function mareInFoalRefusal(dam) {
   // Already in foal (advisory 400 on the common path; the race is closed by the
   // caller's guarded claim WHERE inFoalSinceDate IS NULL). Checked before
   // post-foaling cooldown and breed so a pregnant mare always reports "already
   // in foal" (matching frontend studBreeding.ts).
-  if (dam.inFoalSinceDate) {
-    return refuse(400, `${dam.name} is already in foal.`, 'mare');
-  }
+  return dam.inFoalSinceDate ? refuse(400, `${dam.name} is already in foal.`, 'mare') : null;
+}
 
+function mareRestingRefusal(dam, now) {
   // Post-foaling cooldown (1 game year = 7 real days after foaling; owner ruling
   // 2026-12-04 BF-06 / Equoria-kvire). Stallions are unrestricted. Null-check
   // FIRST — getHorseAgeDays(null) returns 0 which would be <
@@ -125,8 +137,10 @@ function mareInFoalOrRestingRefusal(dam, now) {
   return null;
 }
 
+const hasBreedOnRecord = horse => Number.isInteger(horse.breedId) && horse.breedId > 0;
+
 function mareBreedOnRecordRefusal(dam) {
-  if (Number.isInteger(dam.breedId) && dam.breedId > 0) {
+  if (hasBreedOnRecord(dam)) {
     return null;
   }
   // COPY EDITORS — this message is REACHABLE and its wording is load-bearing
@@ -194,9 +208,56 @@ export function mareBreedingRefusal(dam, now = new Date()) {
     mareHealthRefusal(dam, now) ??
     mareSexRefusal(dam) ??
     mareAgeRefusal(dam, now) ??
-    mareInFoalOrRestingRefusal(dam, now) ??
+    mareInFoalRefusal(dam) ??
+    mareRestingRefusal(dam, now) ??
     mareBreedOnRecordRefusal(dam) ??
     foalBreedRefusal(dam.breedId, dam.breed?.name)
+  );
+}
+
+function sireHealthRefusal(sire, now) {
+  return hasBadHealth(sire, now) ? refuse(400, badHealthMessage(sire.name, 'breed'), 'sire') : null;
+}
+
+function sireSexRefusal(sire) {
+  return sire.sex === 'Stallion'
+    ? null
+    : refuse(400, `Sire must be a Stallion (${sire.name} is ${sire.sex})`, 'sire');
+}
+
+function sireAgeRefusal(sire, now) {
+  const ageState = breedingAgeState(sire, now);
+  const sireAgeYears = getHorseAgeYears(sire.dateOfBirth, now);
+  if (ageState === 'tooYoung') {
+    return refuse(
+      400,
+      `${sire.name} is too young to breed (${sireAgeYears} game-year(s); minimum is ${minBreedingAgeYears})`,
+      'sire',
+    );
+  }
+  if (ageState === 'retired') {
+    return refuse(
+      400,
+      `${sire.name} is retired and can no longer breed (${sireAgeYears} game-years; horses breed until ${maxBreedingAgeYears})`,
+      'sire',
+    );
+  }
+  return null;
+}
+
+/**
+ * Every check a stallion must pass whichever mare comes to him: the sire's half
+ * of validateBreedingPair, plus a breed a foal can be born as (the pair rule
+ * refuses a sire whose breed is not the mare's, and hers must be one).
+ */
+function stallionBreedingRefusal(sire, now) {
+  return (
+    sireHealthRefusal(sire, now) ??
+    sireSexRefusal(sire) ??
+    sireAgeRefusal(sire, now) ??
+    (hasBreedOnRecord(sire)
+      ? foalBreedRefusal(sire.breedId, sire.breed?.name)
+      : refuse(400, `${sire.name} has no breed on record`, 'sire'))
   );
 }
 
@@ -212,9 +273,10 @@ export function mareBreedingRefusal(dam, now = new Date()) {
 export async function validateBreedingPair({ sire, dam, client = prisma }) {
   const now = new Date();
   // Health gate (Equoria-2e7e, Equoria-u0jop): both horses Fair or better.
-  if (hasBadHealth(sire)) {
+  const sireUnwell = sireHealthRefusal(sire, now);
+  if (sireUnwell) {
     logger.info(`[breedingPairRules] Rejected: sire ${sire.id} is in Bad health`);
-    return refuse(400, badHealthMessage(sire.name, 'breed'), 'sire');
+    return sireUnwell;
   }
   const healthRefusal = mareHealthRefusal(dam, now);
   if (healthRefusal) {
@@ -228,10 +290,7 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
   }
 
   // Guard 2: sex validation
-  if (sire.sex !== 'Stallion') {
-    return refuse(400, `Sire must be a Stallion (${sire.name} is ${sire.sex})`, 'sire');
-  }
-  const sexRefusal = mareSexRefusal(dam);
+  const sexRefusal = sireSexRefusal(sire) ?? mareSexRefusal(dam);
   if (sexRefusal) {
     return sexRefusal;
   }
@@ -239,23 +298,12 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
   // Guard 3: breeding age window, 3-20 game-years inclusive (3 game-years = 21
   // real days; owner ruling 2026-10-23 closes the top at 20 for both sexes).
   // Uses horseAge.mjs date-only, Eastern game clock arithmetic (Equoria-vdw5) — never inline math.
-  const sireAgeYears = getHorseAgeYears(sire.dateOfBirth, now);
-  if (sireAgeYears < minBreedingAgeYears) {
-    return refuse(
-      400,
-      `${sire.name} is too young to breed (${sireAgeYears} game-year(s); minimum is ${minBreedingAgeYears})`,
-      'sire',
-    );
-  }
-  if (sireAgeYears > maxBreedingAgeYears) {
-    return refuse(
-      400,
-      `${sire.name} is retired and can no longer breed (${sireAgeYears} game-years; horses breed until ${maxBreedingAgeYears})`,
-      'sire',
-    );
-  }
   // Guard 4: the mare's age, then already in foal, then resting after a foal.
-  const ageOrRestRefusal = mareAgeRefusal(dam, now) ?? mareInFoalOrRestingRefusal(dam, now);
+  const ageOrRestRefusal =
+    sireAgeRefusal(sire, now) ??
+    mareAgeRefusal(dam, now) ??
+    mareInFoalRefusal(dam) ??
+    mareRestingRefusal(dam, now);
   if (ageOrRestRefusal) {
     return ageOrRestRefusal;
   }
@@ -347,18 +395,60 @@ export function damBreedingCooldownEndsAt(horse, now = new Date()) {
 }
 
 /**
- * The breeding-state fields the horse list and detail add (slice 6):
- * mare-only cooldown end, in-foal flag, and — for the horse's OWNER only —
- * the pending private stud request holding her (S-Q4). `pending` is the
- * PENDING BreedingRecord for this dam, or null; pass null for a viewer who
- * does not own the horse.
+ * The one breeding state the Horse Roster writes under a horse (Equoria-1sx3d.3;
+ * rebuild plan section 4). The first that applies wins, and null means none does,
+ * which the screen shows as a dash. A mare is 'breedable' only when
+ * mareBreedingRefusal passes her and no stud request holds her, the same answer
+ * GET /stable-home gives (Equoria-7ho8q.3). Reads nothing.
  *
- * @param {object} horse
- * @param {{ id: number, sireId: number|null, sireName: string } | null} pending
- * @param {Date} [now]
+ * A request is its owner's to know, so for another viewer a mare who would
+ * otherwise be 'breedable' gets null: the request was not read.
+ *
+ * @returns {'inFoal'|'tooYoung'|'retired'|'badHealth'|'resting'|'requestWaiting'|'atStud'|'breedable'|null}
  */
-export function breedingStateFields(horse, pending, now = new Date()) {
+function rosterBreedingState(horse, pending, { viewerOwns, now }) {
+  if (horse.inFoalSinceDate) {
+    return 'inFoal';
+  }
+  const ageState = breedingAgeState(horse, now);
+  if (ageState) {
+    return ageState;
+  }
+  if (hasBadHealth(horse, now)) {
+    return 'badHealth';
+  }
+  if (horse.sex === 'Stallion') {
+    if (listedStudStatuses.includes(horse.studStatus)) {
+      return 'atStud';
+    }
+    return stallionBreedingRefusal(horse, now) ? null : 'breedable';
+  }
+  if (mareRestingRefusal(horse, now)) {
+    return 'resting';
+  }
+  if (mareBreedingRefusal(horse, now)) {
+    return null;
+  }
+  if (pending) {
+    return 'requestWaiting';
+  }
+  return viewerOwns ? 'breedable' : null;
+}
+
+/**
+ * The breeding-state fields the horse list and detail add (slice 6):
+ * mare-only cooldown end, in-foal flag, the roster's one breedingState, and —
+ * for the horse's OWNER only — the pending private stud request holding her
+ * (S-Q4). `pending` is the PENDING BreedingRecord for this dam, or null; pass
+ * null and `viewerOwns: false` for a viewer who does not own the horse.
+ *
+ * @param {object} horse - with `breed: { name }` loaded
+ * @param {{ id: number, sireId: number|null, sireName: string } | null} pending
+ * @param {{ viewerOwns?: boolean, now?: Date }} [options]
+ */
+export function breedingStateFields(horse, pending, { viewerOwns = true, now = new Date() } = {}) {
   return {
+    breedingState: rosterBreedingState(horse, pending, { viewerOwns, now }),
     breedingCooldownEndsAt: damBreedingCooldownEndsAt(horse, now),
     inFoal: Boolean(horse.inFoalSinceDate),
     pendingStudRequest: pending

@@ -24,7 +24,22 @@ import type { HorseSummary } from './types.js';
 export type HorseListItemDto = Omit<
   HorseSummary,
   'disciplineScores' | 'tack' | 'equippedFeedType' | 'pregnancySireId' | 'pregnancyFeedingsByTier'
->;
+> & {
+  // Equoria-1sx3d.3: worked out by the server with the breeding rules; null when
+  // no state applies. A code, never shown (lib/rosterStates.ts has the words).
+  breedingState?: RosterBreedingState | null;
+};
+
+/** The breeding states of the Horse Roster (backend breedingPairRules.mjs). */
+export type RosterBreedingState =
+  | 'inFoal'
+  | 'tooYoung'
+  | 'retired'
+  | 'badHealth'
+  | 'resting'
+  | 'requestWaiting'
+  | 'atStud'
+  | 'breedable';
 
 /**
  * A horse a card or row renders, whether it came from the list or the detail

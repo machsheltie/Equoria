@@ -11,3 +11,6 @@
 
 /** The age, in game-years, at which a horse retires. Not a gate by itself: the backend enforces eligibility. */
 export const retirementAgeYears = 21;
+
+/** The first game-year a horse may train, compete or breed (the backend's minActiveAgeYears). */
+export const minActiveAgeYears = 3;

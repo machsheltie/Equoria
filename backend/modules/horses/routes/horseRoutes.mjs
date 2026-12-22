@@ -162,7 +162,9 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
         return {
           ...withAgeYears(withHealth(h)),
           studFee: h.studFee ?? 0,
-          ...breedingStateFields(h, pendingByDam.get(h.id) ?? null),
+          ...breedingStateFields(h, pendingByDam.get(h.id) ?? null, {
+            viewerOwns: h.userId === req.user.id,
+          }),
           // Explicit null (not undefined) so the frontend key always exists
           // and deriveLatestChapter can branch on its presence.
           latestEvent: latestEventByHorse.get(h.id) ?? null,

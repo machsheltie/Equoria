@@ -1,0 +1,144 @@
+/**
+ * The words the Horse Roster writes under a horse (Equoria-1sx3d.3; rebuild plan
+ * section 4). Each comes from an answer the server already gives. Anything not
+ * known is null, for the caller to draw as a dash; a code is never shown.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  rosterBreedingWords,
+  rosterCareWord,
+  rosterStates,
+  rosterTrainingWords,
+} from '../rosterStates';
+import type { RosterBreedingState } from '../api/horseList';
+
+// Noon Eastern on 22 December 2026.
+const now = new Date('2026-12-22T17:00:00.000Z').getTime();
+const hour = 3_600_000;
+const day = 24 * hour;
+const at = (ms: number) => new Date(now + ms).toISOString();
+
+const caredFor = () => {
+  const today = new Date().toISOString();
+  return {
+    ageYears: 7,
+    lastFedDate: today,
+    lastShod: today,
+    lastGroomed: today,
+    lastVettedDate: today,
+  };
+};
+
+describe('rosterCareWord', () => {
+  it('says Well or Needs Care by the shared care rule', () => {
+    expect(rosterCareWord(caredFor())).toBe('Well');
+    expect(rosterCareWord({ ageYears: 7 })).toBe('Needs Care');
+    expect(rosterCareWord({ ageYears: 21 })).toBe('Well');
+  });
+});
+
+describe('rosterTrainingWords', () => {
+  const ready = { age: 7, canTrain: true, nextEligibleAt: null, ineligibleReason: null };
+  const refused = (age: number, ineligibleReason: string, ineligibleCode?: string) => ({
+    age,
+    canTrain: false,
+    nextEligibleAt: null,
+    ineligibleReason,
+    ineligibleCode,
+  });
+  const waiting = (ms: number) => ({ ...ready, canTrain: false, nextEligibleAt: at(ms) });
+
+  it('says Ready when the server says the horse can train', () => {
+    expect(rosterTrainingWords(ready, now)).toBe('Ready');
+  });
+
+  it.each([
+    [7 * day - 1000, '7 days'],
+    [2 * day + hour, '3 days'],
+    [day + 1000, '2 days'],
+    [day, '24h 0m'],
+    [18 * hour + 40 * 60_000, '18h 40m'],
+    [18 * hour + 39 * 60_000 + 1, '18h 40m'],
+    [40 * 60_000, '40m'],
+    [1000, '1m'],
+  ])('writes a wait of %i ms as %s', (ms, words) => {
+    expect(rosterTrainingWords(waiting(ms), now)).toBe(words);
+  });
+
+  it('says Ready once the wait has run out', () => {
+    expect(rosterTrainingWords(waiting(0), now)).toBe('Ready');
+  });
+
+  it.each([
+    [refused(2, 'Horse is under age'), 'Too young'],
+    [refused(21, 'Horse is too old to train'), 'Retired'],
+    [refused(7, 'A horse in Bad health cannot train - visit the Vet'), 'Bad health'],
+    [refused(7, 'Juniper is in Bad health and cannot train. Feed and vet.'), 'Bad health'],
+    [refused(7, 'Juniper needs a trainer before training.', 'trainerRequired'), 'No trainer'],
+  ])('writes the server refusal in our words: %o', (trainable, words) => {
+    expect(rosterTrainingWords(trainable, now)).toBe(words);
+  });
+
+  it('writes nothing for a refusal it does not know, or with no answer', () => {
+    expect(rosterTrainingWords(refused(7, 'someNewRefusal', 'someNewCode'), now)).toBeNull();
+    expect(rosterTrainingWords(undefined, now)).toBeNull();
+  });
+});
+
+describe('rosterBreedingWords', () => {
+  it.each([
+    ['tooYoung', 'Too young'],
+    ['retired', 'Retired'],
+    ['badHealth', 'Bad health'],
+    ['requestWaiting', 'Request waiting'],
+    ['atStud', 'At Stud'],
+    ['breedable', 'Breedable'],
+  ] as const)('writes %s as %s', (breedingState, words) => {
+    expect(rosterBreedingWords({ breedingState }, now)).toBe(words);
+  });
+
+  it('counts the days of a mare in foal as her own page does', () => {
+    const inFoal = (daysAgo: number) =>
+      rosterBreedingWords({ breedingState: 'inFoal', inFoalSinceDate: at(-daysAgo * day) }, now);
+    expect(inFoal(2)).toBe('In Foal, 5 days');
+    expect(inFoal(6)).toBe('In Foal, 1 day');
+    expect(inFoal(7)).toBe('In Foal, foaling imminent');
+    expect(rosterBreedingWords({ breedingState: 'inFoal' }, now)).toBe('In Foal');
+  });
+
+  it('counts the game days left of a mare resting after a foal', () => {
+    // 00:00 Eastern on 25 and on 23 December.
+    const resting = (breedingCooldownEndsAt: string) =>
+      rosterBreedingWords({ breedingState: 'resting', breedingCooldownEndsAt }, now);
+    expect(resting('2026-12-25T05:00:00.000Z')).toBe('Resting, 3 days');
+    expect(resting('2026-12-23T05:00:00.000Z')).toBe('Resting, 1 day');
+    // The wait ended since the list was read: not known until it is read again.
+    expect(resting('2026-12-22T05:00:00.000Z')).toBeNull();
+    expect(rosterBreedingWords({ breedingState: 'resting' }, now)).toBeNull();
+  });
+
+  it('never shows a code it does not know', () => {
+    const unknown = { breedingState: 'someNewState' as unknown as RosterBreedingState };
+    expect(rosterBreedingWords(unknown, now)).toBeNull();
+    const inherited = { breedingState: 'constructor' as unknown as RosterBreedingState };
+    expect(rosterBreedingWords(inherited, now)).toBeNull();
+    expect(rosterBreedingWords({ breedingState: null }, now)).toBeNull();
+    expect(rosterBreedingWords({}, now)).toBeNull();
+  });
+});
+
+describe('rosterStates', () => {
+  it('gives the three words together, null where an answer is missing', () => {
+    const horse = { ...caredFor(), breedingState: 'breedable' as const };
+    expect(rosterStates(horse, { age: 7, canTrain: true }, now)).toEqual({
+      care: 'Well',
+      training: 'Ready',
+      breeding: 'Breedable',
+    });
+    expect(rosterStates({ ageYears: 7 }, undefined, now)).toEqual({
+      care: 'Needs Care',
+      training: null,
+      breeding: null,
+    });
+  });
+});
