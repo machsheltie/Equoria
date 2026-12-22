@@ -7,7 +7,6 @@
  * ancestor, on every foal birth inside the sequential foaling job.
  */
 
-import logger from '../../../utils/logger.mjs';
 import { fetchPedigreeGraph, walkPedigreesInGraph } from './pedigreeWalker.mjs';
 
 /**
@@ -17,43 +16,43 @@ import { fetchPedigreeGraph, walkPedigreesInGraph } from './pedigreeWalker.mjs';
  * shape matches the legacy controller output so trait roll logic keeps its
  * existing behavior.
  *
+ * A failed read throws. An empty list would look like a family that does not
+ * qualify and cost the foal its lineage bonus for good; a birth that fails here
+ * has written nothing, so the nightly job delivers the mare the next night
+ * (Equoria-mdwp6).
+ *
  * @param {number} sireId
  * @param {number} damId
  * @param {number} generations
  * @returns {Promise<Array<{id:number,name:string,discipline:string|null,disciplineScores:unknown,generation:number,temperament:unknown}>>}
  */
 export async function gatherLineage(sireId, damId, generations) {
-  try {
-    const graph = await fetchPedigreeGraph([sireId, damId], generations, {
-      disciplineScores: true,
-      temperament: true,
-    });
+  const graph = await fetchPedigreeGraph([sireId, damId], generations, {
+    disciplineScores: true,
+    temperament: true,
+  });
 
-    return walkPedigreesInGraph(graph, [sireId, damId], generations).map(({ id, generation }) => {
-      const horse = graph.get(id);
+  return walkPedigreesInGraph(graph, [sireId, damId], generations).map(({ id, generation }) => {
+    const horse = graph.get(id);
 
-      let primaryDiscipline = null;
-      if (horse.disciplineScores && typeof horse.disciplineScores === 'object') {
-        let maxScore = 0;
-        Object.entries(horse.disciplineScores).forEach(([discipline, score]) => {
-          if (typeof score === 'number' && score > maxScore) {
-            maxScore = score;
-            primaryDiscipline = discipline;
-          }
-        });
-      }
+    let primaryDiscipline = null;
+    if (horse.disciplineScores && typeof horse.disciplineScores === 'object') {
+      let maxScore = 0;
+      Object.entries(horse.disciplineScores).forEach(([discipline, score]) => {
+        if (typeof score === 'number' && score > maxScore) {
+          maxScore = score;
+          primaryDiscipline = discipline;
+        }
+      });
+    }
 
-      return {
-        id: horse.id,
-        name: horse.name,
-        discipline: primaryDiscipline,
-        disciplineScores: horse.disciplineScores,
-        generation,
-        temperament: horse.temperament,
-      };
-    });
-  } catch (error) {
-    logger.error(`[foalLineage.gatherLineage] Error: ${error.message}`);
-    return [];
-  }
+    return {
+      id: horse.id,
+      name: horse.name,
+      discipline: primaryDiscipline,
+      disciplineScores: horse.disciplineScores,
+      generation,
+      temperament: horse.temperament,
+    };
+  });
 }
