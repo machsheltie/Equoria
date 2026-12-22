@@ -54,11 +54,13 @@ function stubBank() {
   return seen;
 }
 
-function renderVault() {
-  const queryClient = new QueryClient({
+const newClient = () =>
+  new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  render(
+
+function renderVault(queryClient = newClient()) {
+  return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={['/bank']}>
@@ -98,6 +100,90 @@ describe('BankPage — the week’s pay pickup (Equoria-lvq5w)', () => {
     expect(screen.getByRole('button', { name: 'Collected' })).toBeDisabled();
     expect(screen.getByText(/come back next week/i)).toHaveTextContent(/Sunday, Eastern time/);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('a double click sends one claim', async () => {
+    stubBank();
+    let claims = 0;
+    server.use(
+      http.post(`${base}/api/v1/bank/claim`, async () => {
+        claims += 1;
+        await delay(100);
+        return HttpResponse.json({
+          success: true,
+          data: { amount: 7250, newBalance: 22250, nextClaimDate: '2026-12-27T05:00:00Z' },
+        });
+      })
+    );
+    const user = userEvent.setup();
+    renderVault();
+
+    await user.dblClick(await screen.findByRole('button', { name: 'Collect 7,250 EQ' }));
+
+    expect(await screen.findByRole('button', { name: 'Collected' })).toBeDisabled();
+    expect(claims).toBe(1);
+  });
+
+  it('coming back after collecting never offers the pay again while the status is re-read', async () => {
+    stubBank();
+    const queryClient = newClient();
+    const user = userEvent.setup();
+    const firstVisit = renderVault(queryClient);
+    await user.click(await screen.findByRole('button', { name: 'Collect 7,250 EQ' }));
+    await screen.findByRole('button', { name: 'Collected' });
+    firstVisit.unmount();
+
+    let reads = 0;
+    server.use(
+      http.get(`${base}/api/v1/bank/claim-status`, async () => {
+        reads += 1;
+        await delay('infinite');
+        return HttpResponse.json({});
+      })
+    );
+    renderVault(queryClient);
+
+    await waitFor(() => expect(reads).toBe(1));
+    expect(screen.getByTestId('claim-button')).toHaveTextContent('Collected');
+    expect(screen.getByTestId('claim-button')).toBeDisabled();
+  });
+
+  it('a page left open past the weekly reset offers the new week’s pay', async () => {
+    stubBank();
+    let weekStart = 0;
+    server.use(
+      http.get(`${base}/api/v1/bank/claim-status`, () => {
+        const canClaim = weekStart === 0 || Date.now() >= weekStart;
+        return HttpResponse.json({
+          success: true,
+          data: {
+            canClaim,
+            nextClaimDate: canClaim ? null : new Date(weekStart).toISOString(),
+            rewardAmount: 7250,
+          },
+        });
+      }),
+      http.post(`${base}/api/v1/bank/claim`, () => {
+        weekStart = Date.now() + 600;
+        return HttpResponse.json({
+          success: true,
+          data: {
+            amount: 7250,
+            newBalance: 22250,
+            nextClaimDate: new Date(weekStart).toISOString(),
+          },
+        });
+      })
+    );
+    const user = userEvent.setup();
+    renderVault();
+
+    await user.click(await screen.findByRole('button', { name: 'Collect 7,250 EQ' }));
+    expect(await screen.findByRole('button', { name: 'Collected' })).toBeDisabled();
+
+    expect(
+      await screen.findByRole('button', { name: 'Collect 7,250 EQ' }, { timeout: 3000 })
+    ).toBeEnabled();
   });
 
   it('names no amount before the server has given one', async () => {

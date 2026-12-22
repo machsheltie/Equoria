@@ -43,6 +43,31 @@ test('bank claim reward updates displayed balance by 5000 coins', async ({ page 
   const claimBtn = page.locator('[data-testid="claim-button"]');
   await expect(claimBtn).toBeEnabled();
 
+  // Equoria-lvq5w: the one action is in reach on a short laptop window and a
+  // phone, never under the fixed bottom navigation, focused or not.
+  const inReach = () =>
+    claimBtn.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return [box.top + 2, box.top + box.height / 2, box.bottom - 2].every((y) =>
+        button.contains(document.elementFromPoint(box.left + box.width / 2, y))
+      );
+    });
+  const fullSize = page.viewportSize();
+  for (const viewport of [
+    { width: 1366, height: 650 },
+    { width: 390, height: 664 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(inReach, { message: `in reach at ${viewport.width}` }).toBe(true);
+  }
+  // Too short to fit: keyboard focus alone must bring the button clear of the ribbon.
+  await page.setViewportSize({ width: 1366, height: 420 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await claimBtn.focus();
+  await expect.poll(inReach, { message: 'in reach when focused' }).toBe(true);
+  if (fullSize) await page.setViewportSize(fullSize);
+
   // Set up listener before click so we don't miss the claim response.
   const claimApiSettled = page.waitForResponse(
     (response) =>
@@ -75,6 +100,10 @@ test('bank claim reward updates displayed balance by 5000 coins', async ({ page 
 
   // Claim button must now be disabled — reward already claimed this week.
   await expect(claimBtn).toBeDisabled();
+  // "Collected" is the player's receipt: full strength, not the faded disabled gold.
+  await expect(claimBtn).toHaveText('Collected');
+  await expect(claimBtn).toHaveCSS('opacity', '1');
+  await expect(claimBtn).toHaveCSS('background-image', 'none');
 
   guard.assertClean();
 });

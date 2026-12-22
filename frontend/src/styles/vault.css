@@ -3,6 +3,19 @@
  * lantern-lit spot for the week's pay; open composition, no card.
  */
 
+/* The Vault is a place, so its arrival title takes the announcer face (DESIGN.md). */
+.vault-page .type-page-title {
+  font-family: var(--font-announcer);
+  font-weight: 700;
+  font-synthesis: none;
+}
+
+/* The shell reserves the bottom ribbon's height at the end of the page only.
+   Focus scrolling needs the same room, or a focused button stops under it. */
+.vault button {
+  scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 1rem);
+}
+
 .vault {
   display: flex;
   flex-direction: column;
@@ -10,7 +23,11 @@
   gap: var(--space-3);
   padding: var(--space-7) var(--space-4) var(--space-8);
   text-align: center;
-  background: radial-gradient(ellipse 60% 55% at 50% 30%, var(--glass-glow) 0%, transparent 70%);
+  /* Lantern glow around the pouch; dusk behind the words, so they stay readable
+     over the bright spots of the scene. */
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 25%, var(--glass-glow) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 38% at 50% 62%, var(--alpha-bg-deep-space-70) 0%, transparent 100%);
 }
 
 .vault__pouch {
@@ -61,7 +78,17 @@
 .vault__line {
   max-width: 28rem;
   margin: 0 0 var(--space-2);
-  color: var(--text-secondary);
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+/* Collected is the player's receipt: plain readable words where the gold was,
+   not the faded look of a disabled button. */
+.vault .vault__collected:disabled {
+  color: var(--gold-light);
+  background: none;
+  box-shadow: none;
+  opacity: 1;
 }
 
 .vault__trouble {
@@ -70,4 +97,21 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
+}
+
+/* Short windows (small laptops, phones with browser bars): the pay and its
+   button fit above the bottom ribbon. */
+@media (max-height: 760px) {
+  .vault-page.vault-page {
+    padding-top: 0;
+  }
+
+  .vault {
+    padding-top: var(--space-5);
+  }
+
+  .vault__pouch {
+    width: 6rem;
+    height: 6rem;
+  }
 }

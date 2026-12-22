@@ -7,14 +7,16 @@
  */
 
 import React, { useState } from 'react';
-import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { bankApi } from '@/lib/api-client';
+import type { ClaimStatusResponse } from '@/lib/api/bank';
+import { actionMessageFor, claimPayRefused } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import '@/styles/vault.css';
 
@@ -36,23 +38,38 @@ const PayPouch: React.FC<{ collected: boolean }> = ({ collected }) => (
   </svg>
 );
 
+/** How often an open page asks again when the new pay week is due but not up yet. */
+const resetRetryMs = 60_000;
+
+/** A failed claim; a refusal only holds while there is nothing to collect. */
+interface ClaimFailure {
+  message: string;
+  alreadyCollected: boolean;
+}
+
 const BankPage: React.FC = () => {
   const { user, refetchProfile } = useAuth();
   const queryClient = useQueryClient();
-  // Which user just collected in this session (so it never leaks across users).
-  const [claimedUserId, setClaimedUserId] = useState<string | number | null>(null);
   const [claiming, setClaiming] = useState(false);
-  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState<ClaimFailure | null>(null);
 
   // Pay status is server truth, cached per user. A failed read is an error with
   // a retry — never "collectable" (Equoria-ffj5j, doctrine §1/§4).
-  const claimStatus = useQuery({
-    queryKey: ['bank', 'claim-status', user?.id],
+  const claimStatusKey = ['bank', 'claim-status', user?.id];
+  const claimStatus = useQuery<ClaimStatusResponse>({
+    queryKey: claimStatusKey,
     queryFn: () => bankApi.getClaimStatus(),
     enabled: !!user?.id,
     retry: false,
+    // A page left open asks again when the next pay week starts.
+    refetchInterval: (query) => {
+      const nextClaimDate = query.state.data?.nextClaimDate;
+      if (!nextClaimDate) return false;
+      const untilReset = Date.parse(nextClaimDate) - Date.now();
+      return untilReset > 0 ? untilReset : resetRetryMs;
+    },
   });
-  const claimed = claimedUserId === user?.id || claimStatus.data?.canClaim === false;
+  const claimed = claimStatus.data?.canClaim === false;
   // Weeks an outage took whole are owed back and paid with this click (Equoria-puj1e.5).
   const rewardAmount = claimStatus.data?.rewardAmount;
   const owedWeeks = claimStatus.data?.owedClaims ?? 0;
@@ -79,12 +96,23 @@ const BankPage: React.FC = () => {
       ? 'Collect pay'
       : `Collect ${claimAmount.toLocaleString('en-US')} EQ`;
 
+  // The server has just said nothing is left to collect. Kept in the cached status,
+  // so leaving and coming back never shows a live button; a read already under
+  // way may carry the older answer and is dropped.
+  const markCollected = async (nextClaimDate: string | null) => {
+    await queryClient.cancelQueries({ queryKey: claimStatusKey });
+    queryClient.setQueryData<ClaimStatusResponse>(
+      claimStatusKey,
+      (old) => old && { ...old, canClaim: false, nextClaimDate, owedClaims: 0, claimAmount: 0 }
+    );
+  };
+
   const handleClaim = async () => {
     setClaiming(true);
     setClaimError(null);
     try {
       const result = await bankApi.claimWeekly();
-      setClaimedUserId(user?.id ?? null);
+      await markCollected(result.nextClaimDate);
       // Apply the authoritative newBalance from the claim response so the
       // top-bar total moves even if the background refetch is slow or fails.
       queryClient.setQueryData(
@@ -98,7 +126,9 @@ const BankPage: React.FC = () => {
       void Promise.allSettled([refetchProfile()]);
     } catch (err: unknown) {
       // Class-mapped copy only — never the raw server text (doctrine §3/§4).
-      setClaimError(userMessageFor(err).message);
+      const alreadyCollected = (err as { statusCode?: number } | null)?.statusCode === 400;
+      setClaimError({ message: actionMessageFor(err, claimPayRefused), alreadyCollected });
+      if (alreadyCollected) await markCollected(null);
       // The click may have failed BECAUSE the pay is already collected: re-read
       // the server's truth so the page reflects it.
       void claimStatus.refetch();
@@ -108,18 +138,8 @@ const BankPage: React.FC = () => {
   };
 
   return (
-    <PageContainer variant="narrow" data-testid="bank-page">
-      <PageHeader
-        title="The Vault"
-        subtitle="Where your week’s pay waits for you."
-        breadcrumbs={
-          <div className="flex items-center gap-2">
-            <Link to="/">Home</Link>
-            <span aria-hidden="true">/</span>
-            <span>Bank</span>
-          </div>
-        }
-      />
+    <PageContainer variant="narrow" className="vault-page" data-testid="bank-page">
+      <PageHeader title="The Vault" subtitle="Where your week’s pay waits for you." />
 
       <section
         className="vault"
@@ -137,12 +157,14 @@ const BankPage: React.FC = () => {
         <Button
           type="button"
           size="lg"
+          className={claimed ? 'vault__collected' : undefined}
           onClick={handleClaim}
           disabled={claimed || !claimStatus.isSuccess}
           pending={claiming}
           data-testid="claim-button"
           data-onboarding-target="bank-claim-button"
         >
+          {claimed && <Check className="h-5 w-5" aria-hidden="true" />}
           {buttonLabel}
         </Button>
         {claimStatus.isError && !claimed && (
@@ -159,9 +181,9 @@ const BankPage: React.FC = () => {
             </Button>
           </div>
         )}
-        {claimError && (
+        {claimError && (claimed || !claimError.alreadyCollected) && (
           <div className="vault__trouble">
-            <InlineError message={claimError} />
+            <InlineError message={claimError.message} />
           </div>
         )}
       </section>

@@ -133,6 +133,11 @@ export const equipRefused: ActionCopy = {
   409: 'Your stable changed while that was in flight. Reload and try again.',
 };
 
+/** Collecting the week's pay: the endpoint's only 400 is pay already taken (Equoria-lvq5w). */
+export const claimPayRefused: ActionCopy = {
+  400: 'You’ve already collected this week’s pay.',
+};
+
 /** Refreshing a staff marketplace: a 400 is the refresh fee the balance can't cover. */
 export const refreshRefused: ActionCopy = {
   400: "The marketplace couldn't be refreshed. Your balance may not cover the fee.",
