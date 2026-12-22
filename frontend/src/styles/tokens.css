@@ -930,3 +930,36 @@
   --studbook-leather-dark: #24130a;
   --studbook-gutter-shadow: rgba(46, 34, 19, 0.22);
 }
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/*  HORSE PAGE (Equoria-mz0at.2; Q-DESK-922, horsepage.jpg)                    */
+/*  Slate boards, brass plates and lamplight for everything below the stall.   */
+/*  Used only by horsePage.css and the horse page's section files. Text on     */
+/*  --horse-page-slate is measured at its lightest point, with both lights on. */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Slate */
+  --horse-page-ground: #0b1322; /* the quiet slate behind an open section */
+  --horse-page-slate: linear-gradient(180deg, #141e34 0%, #101a2d 55%, #0c1425 100%);
+  --horse-page-lamplight: rgba(255, 170, 72, 0.08); /* warm light from the lantern side */
+  --horse-page-moonlight: rgba(96, 145, 230, 0.08); /* cool light from the window side */
+  --horse-page-well: #060b16; /* cut into the slate: meter tracks */
+  --horse-page-groove: rgba(3, 6, 14, 0.9); /* dark side of an engraved line */
+  --horse-page-ridge: rgba(196, 214, 245, 0.14); /* lit side of an engraved line */
+  --horse-page-engraved: 0 1px 0 rgba(0, 0, 0, 0.85); /* text-shadow for cut lettering */
+  --horse-page-field-edge: #6b7f9e; /* edge of a field you can type in */
+
+  /* Slate plates (ordinary buttons) */
+  --horse-page-plate: linear-gradient(180deg, #233150 0%, #151f37 100%);
+  --horse-page-plate-hover: linear-gradient(180deg, #2d3e64 0%, #1b2745 100%);
+  --horse-page-plate-pressed: linear-gradient(180deg, #111a2e 0%, #18233d 100%);
+  --horse-page-plate-off: #151f37;
+
+  /* Brass plates (the one main action) */
+  --horse-page-brass: linear-gradient(180deg, #f0dc98 0%, #d2b25a 45%, #b8963f 100%);
+  --horse-page-brass-hover: linear-gradient(180deg, #f8eab6 0%, #e2c56f 45%, #c8a84e 100%);
+  --horse-page-brass-pressed: linear-gradient(180deg, #b8963f 0%, #d2b25a 100%);
+  --horse-page-brass-edge: #6f5a22;
+  --horse-page-brass-ink: var(--bg-deep-space);
+}

@@ -1,0 +1,918 @@
+/**
+ * The horse page's shared look (Equoria-mz0at.2; Q-DESK-922, horsepage.jpg).
+ *
+ * Everything below the stall is lettering and brass on dark slate. This file
+ * holds the pieces every section uses; a section's own layout goes in its own
+ * file. Import it as '@/styles/horsePage.css'. Colors come from the HORSE PAGE
+ * block in tokens.css.
+ *
+ *   Slate     horse-page-strip, horse-page-panel, horse-page-section,
+ *             horse-page-columns
+ *   Words     horse-page-title, -subtitle, -text, -quiet, -label, -notation,
+ *             horse-page-tone--good | --warning | --danger | --gold
+ *   Actions   horse-page-button (--primary, --danger, --quiet, --wide),
+ *             horse-page-actions, horse-page-link (--standalone)
+ *   Records   horse-page-ledger (--paired), horse-page-engraved (--line),
+ *             horse-page-table, horse-page-meter
+ *   Choosing  horse-page-choices, horse-page-choice, horse-page-field
+ *   States    horse-page-notice (--good, --warning, --danger),
+ *             horse-page-loading
+ */
+
+/* ── Slate ─────────────────────────────────────────────────────────── */
+
+/*
+ * The slate strip directly under the stall: a gilt double rule along the top,
+ * lamplight on the left, moonlight on the right. Runs edge to edge; put each
+ * line of content in a horse-page-strip__row.
+ */
+.horse-page-strip {
+  position: relative;
+  padding: calc(var(--space-2) + 6px) max(var(--space-4), calc((100% - 1200px) / 2)) var(--space-2);
+  border-bottom: 1px solid var(--shell-gilt-border-subtle);
+  background:
+    radial-gradient(ellipse 45% 120% at 12% 0%, var(--horse-page-lamplight), transparent 75%),
+    radial-gradient(ellipse 45% 120% at 88% 0%, var(--horse-page-moonlight), transparent 75%),
+    var(--horse-page-slate);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.horse-page-strip::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  border-top: 2px solid var(--gold-primary);
+  border-bottom: 1px solid var(--gold-dim);
+  background: var(--horse-page-groove);
+  content: '';
+}
+
+.horse-page-strip__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) 0;
+}
+
+.horse-page-strip__row + .horse-page-strip__row {
+  border-top: 1px solid var(--horse-page-groove);
+  box-shadow: inset 0 1px 0 var(--horse-page-ridge);
+}
+
+/* The quiet dark slate behind the open section, below the four signs. */
+.horse-page-panel {
+  padding: var(--space-5) max(var(--space-4), calc((100% - 1200px) / 2)) var(--space-7);
+  background: var(--horse-page-ground);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+/* One titled part of a section. Consecutive parts space themselves. */
+.horse-page-section + .horse-page-section {
+  margin-top: var(--space-7);
+}
+
+/* Two parts side by side from 768 px, one above the other on a phone. */
+.horse-page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .horse-page-columns {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--space-5) var(--space-7);
+  }
+}
+
+/* ── Words ─────────────────────────────────────────────────────────── */
+
+/* A section title, with a gilt rule running out to the right. */
+.horse-page-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-3);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+.horse-page-title::after {
+  flex: 1 1 var(--space-6);
+  height: 1px;
+  background: linear-gradient(90deg, var(--gold-dim), transparent);
+  content: '';
+}
+
+/* A smaller heading inside a section, or a dialog's list heading. */
+.horse-page-subtitle {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+/* Reading text. */
+.horse-page-text {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+
+/* Supporting text: hints, "no foals yet", the reason a button is disabled. */
+.horse-page-quiet {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* The name of a field, a meter or a single value. */
+.horse-page-label {
+  display: block;
+  margin: 0 0 var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* Recorded notation: alleles and registry numbers. Not for scores or prices. */
+.horse-page-notation {
+  color: var(--gold-light);
+  font-family: var(--font-mono);
+}
+
+/* Tones color a word that already says the same thing. Never color alone. */
+.horse-page-tone--good {
+  color: var(--status-success);
+}
+
+.horse-page-tone--warning {
+  color: var(--status-warning);
+}
+
+.horse-page-tone--danger {
+  color: var(--status-danger);
+}
+
+.horse-page-tone--gold {
+  color: var(--gold-light);
+}
+
+/* ── Buttons and links ─────────────────────────────────────────────── */
+
+/*
+ * A button, on a <button> or a link. On its own it is a slate plate with a gilt
+ * edge. Add one of:
+ *   --primary  brass plate; one per section
+ *   --danger   cannot be undone
+ *   --quiet    Cancel, Try Again
+ *   --wide     fills its container
+ * Disabled: `disabled`, or aria-disabled="true" on a link; say why beside it in
+ * horse-page-quiet. Pending: set `disabled` and aria-busy="true"; the size
+ * stays the same and a spinner appears before the words.
+ */
+:is(a, button).horse-page-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) 30px;
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-button);
+  background: var(--horse-page-plate);
+  box-shadow:
+    inset 0 0 0 2px var(--horse-page-groove),
+    inset 0 0 0 3px var(--shell-gilt-border-subtle),
+    var(--shadow-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: var(--transition-hover);
+}
+
+.horse-page-button.horse-page-button:hover {
+  border-color: var(--gold-primary);
+  background: var(--horse-page-plate-hover);
+}
+
+.horse-page-button.horse-page-button:active {
+  background: var(--horse-page-plate-pressed);
+  transform: translateY(1px);
+}
+
+/* Brass, with the nameplate's notched corners. The plate is drawn behind the
+   words so the notches never cut the focus ring. */
+.horse-page-button.horse-page-button--primary,
+.horse-page-button.horse-page-button--primary:hover,
+.horse-page-button.horse-page-button--primary:active {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--horse-page-brass-ink);
+}
+
+.horse-page-button--primary::before {
+  --notch: 7px;
+  --rim:
+    transparent var(--notch), var(--horse-page-brass-edge) var(--notch) calc(var(--notch) + 1.5px),
+    transparent calc(var(--notch) + 2px);
+
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  background:
+    radial-gradient(circle at 0 0, var(--rim)), radial-gradient(circle at 100% 0, var(--rim)),
+    radial-gradient(circle at 0 100%, var(--rim)), radial-gradient(circle at 100% 100%, var(--rim)),
+    var(--horse-page-brass);
+  box-shadow:
+    inset 0 0 0 1.5px var(--horse-page-brass-edge),
+    inset 0 3px 0 -1px var(--gold-bright);
+  content: '';
+  mask:
+    radial-gradient(circle at 0 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) 0 0,
+    radial-gradient(circle at 100% 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px))
+      100% 0,
+    radial-gradient(circle at 0 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) 0
+      100%,
+    radial-gradient(circle at 100% 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px))
+      100% 100%;
+  mask-repeat: no-repeat;
+  mask-size: 51% 51%;
+}
+
+.horse-page-button--primary:hover::before {
+  --horse-page-brass: var(--horse-page-brass-hover);
+}
+
+.horse-page-button--primary:active::before {
+  --horse-page-brass: var(--horse-page-brass-pressed);
+}
+
+/* The coin and any other icon take the ink color; a gold coin vanishes on brass.
+   Currency sets its gold inline, so only !important reaches it. */
+.horse-page-button--primary:not(:disabled) svg {
+  color: inherit !important;
+}
+
+.horse-page-button.horse-page-button--danger {
+  border-color: var(--status-danger);
+  background:
+    linear-gradient(var(--role-danger-bg), var(--role-danger-bg)), var(--horse-page-ground);
+  box-shadow: none;
+  color: var(--status-danger);
+}
+
+.horse-page-button.horse-page-button--danger:hover {
+  background:
+    linear-gradient(var(--btn-destructive-bg-hover), var(--btn-destructive-bg-hover)),
+    var(--horse-page-ground);
+  color: var(--text-primary);
+}
+
+.horse-page-button.horse-page-button--quiet {
+  border-color: var(--shell-gilt-border-subtle);
+  background: none;
+  box-shadow: none;
+  color: var(--gold-light);
+}
+
+.horse-page-button.horse-page-button--quiet:hover {
+  border-color: var(--gold-dim);
+  color: var(--gold-bright);
+}
+
+.horse-page-button.horse-page-button--wide {
+  display: flex;
+  width: 100%;
+}
+
+.horse-page-button.horse-page-button:focus-visible {
+  border-radius: var(--radius-button);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Disabled: no brass, no shine, no movement, so it never looks ready. */
+.horse-page-button.horse-page-button:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+  border-color: var(--gold-dim);
+  background: var(--horse-page-plate-off);
+  box-shadow: none;
+  color: var(--text-primary);
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.horse-page-button--primary:is(:disabled, [aria-disabled='true']):not([aria-busy='true'])::before {
+  content: none;
+}
+
+/* Pending: the words stay readable and the size does not change. */
+.horse-page-button.horse-page-button[aria-busy='true'] {
+  cursor: progress;
+  transform: none;
+}
+
+.horse-page-button[aria-busy='true']::after {
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 9px;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-circle);
+  content: '';
+  animation: horse-page-turn 800ms linear infinite;
+}
+
+/* A row of buttons. Wraps; never scrolls sideways. */
+.horse-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+* + .horse-page-actions {
+  margin-top: var(--space-4);
+}
+
+.horse-page-actions + .horse-page-quiet {
+  margin-top: var(--space-2);
+}
+
+/*
+ * A link, or a <button> that reads as one ("Learn more"). --standalone is for a
+ * link on its own line: it gets the full 44 px height to tap.
+ */
+.horse-page-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link-gold);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: var(--transition-color);
+}
+
+.horse-page-link:hover {
+  color: var(--gold-light);
+  text-decoration-thickness: 2px;
+}
+
+.horse-page-link:active {
+  color: var(--gold-bright);
+}
+
+.horse-page-link:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.horse-page-link:is(:disabled, [aria-disabled='true']) {
+  color: var(--text-secondary);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.horse-page-link--standalone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+}
+
+/* ── Records ───────────────────────────────────────────────────────── */
+
+/*
+ * Ledger rows: a name on the left, its value on the right, an engraved line
+ * between rows. Use on a <dl> (rows are <div>) or a <ul> (rows are <li>).
+ *   __label   the name
+ *   __value   the value
+ *   __detail  optional full-width line under both: a note, date or meter
+ *   --paired  two columns of rows from 768 px, for long lists
+ */
+.horse-page-ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.horse-page-ledger__row {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center;
+  gap: var(--space-1) var(--space-4);
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--horse-page-ridge);
+}
+
+.horse-page-ledger__label {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.horse-page-ledger__value {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.horse-page-ledger__detail {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 768px) {
+  .horse-page-ledger--paired {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-7);
+  }
+}
+
+/*
+ * Values engraved in a row on the slate strip: the ten stats. Use on a <dl>;
+ * each __entry holds a __label and a __value. Ten across on a computer, five
+ * across on a tablet or phone, fewer when text is enlarged.
+ * --line sets the entries in running order instead, for the show record.
+ */
+.horse-page-engraved {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(max(4rem, 18%), 1fr));
+  gap: var(--space-3) 0;
+  margin: 0;
+}
+
+.horse-page-engraved__entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.horse-page-engraved__label {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.horse-page-engraved__value {
+  margin: 0;
+  color: var(--gold-light);
+  font-size: var(--text-stat);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+@media (min-width: 1024px) {
+  .horse-page-engraved {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .horse-page-engraved__label {
+    font-size: var(--text-sm);
+  }
+}
+
+.horse-page-engraved--line {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+
+.horse-page-engraved--line .horse-page-engraved__entry {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.horse-page-engraved--line .horse-page-engraved__label {
+  font-size: var(--text-sm);
+}
+
+/* A real <table> for records with three or more columns. Cells wrap, so it
+   fits a phone without scrolling sideways. */
+.horse-page-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.horse-page-table :is(th, td) {
+  padding: var(--space-3) var(--space-4) var(--space-3) 0;
+  border-bottom: 1px solid var(--horse-page-ridge);
+  font-weight: 400;
+  vertical-align: baseline;
+}
+
+.horse-page-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.horse-page-table thead th {
+  border-bottom-color: var(--gold-dim);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.horse-page-table tbody th {
+  font-weight: 600;
+}
+
+/*
+ * A meter cut into the slate, for values with a real maximum (bond, points
+ * toward the next stat). Not for discipline scores, which have none. Set
+ * --horse-page-meter-value from 0 to 1 on __fill, and print the number beside it.
+ */
+.horse-page-meter {
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--horse-page-field-edge);
+  border-radius: var(--radius-sm);
+  background: var(--horse-page-well);
+}
+
+.horse-page-meter__fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-primary));
+  transform: scaleX(var(--horse-page-meter-value, 0));
+  transform-origin: left center;
+  transition: transform var(--duration-slow) var(--ease-reward);
+}
+
+/* ── Choosing and typing ───────────────────────────────────────────── */
+
+/*
+ * A list to pick one thing from: a rider, a discipline, a mare. The list is
+ * horse-page-choices; each <button> in it is horse-page-choice, and the picked
+ * one carries aria-pressed, aria-checked or aria-selected="true" and shows a
+ * gilt tick. __note is the quiet second line.
+ */
+.horse-page-choices {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--horse-page-ridge);
+  list-style: none;
+}
+
+button.horse-page-choice {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: var(--touch-target-min);
+  padding: var(--space-3) 44px var(--space-3) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--horse-page-ridge);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-hover);
+}
+
+.horse-page-choice__note {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.horse-page-choice.horse-page-choice:hover {
+  background: var(--horse-page-plate-off);
+}
+
+.horse-page-choice.horse-page-choice:is(
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [aria-selected='true']
+  ) {
+  background: var(--shell-slate-link-active);
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.horse-page-choice:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])::after {
+  position: absolute;
+  top: calc(50% - 9px);
+  right: var(--space-4);
+  width: 7px;
+  height: 13px;
+  border: solid var(--gold-light);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.horse-page-choice.horse-page-choice:focus-visible {
+  z-index: 1;
+  border-radius: 3px;
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
+/* The name dims; the note stays readable, because it says why. */
+.horse-page-choice.horse-page-choice:disabled {
+  background: none;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.horse-page-choice.horse-page-choice[aria-busy='true'] {
+  color: var(--text-primary);
+  cursor: progress;
+}
+
+/* A text box, number box or select. Put a horse-page-label above it; mark a
+   refused value with aria-invalid="true" and say why in a danger notice. */
+.horse-page-field {
+  width: 100%;
+  max-width: 28rem;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--horse-page-field-edge);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-midnight);
+  color: var(--text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.horse-page-field::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.horse-page-field[aria-invalid='true'] {
+  border-color: var(--status-danger);
+  box-shadow: 0 0 0 1px var(--status-danger);
+}
+
+.horse-page-field:focus-visible {
+  border-color: var(--gold-primary);
+  border-radius: var(--radius-md);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.horse-page-field:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Notices and waiting ───────────────────────────────────────────── */
+
+/*
+ * Something the player must know, where it matters: a refusal, a failed read, a
+ * Bad-health warning, a success. Two hairlines, not a box. Markup: an optional
+ * __mark (icon, aria-hidden), then __body holding an optional __title, the
+ * words, and any button. The tone never replaces the words.
+ */
+.horse-page-notice {
+  --horse-page-notice-tone: var(--gold-light);
+
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--horse-page-notice-tone);
+  border-bottom: 1px solid var(--horse-page-notice-tone);
+  color: var(--text-primary);
+  line-height: var(--leading-normal);
+}
+
+.horse-page-notice--good {
+  --horse-page-notice-tone: var(--status-success);
+}
+
+.horse-page-notice--warning {
+  --horse-page-notice-tone: var(--status-warning);
+}
+
+.horse-page-notice--danger {
+  --horse-page-notice-tone: var(--status-danger);
+}
+
+.horse-page-notice__mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--horse-page-notice-tone);
+}
+
+.horse-page-notice__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.horse-page-notice__title {
+  margin: 0;
+  color: var(--horse-page-notice-tone);
+  font-weight: 600;
+}
+
+/* A section still being read: a turning ring and the words, on role="status". */
+.horse-page-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-8);
+  color: var(--text-secondary);
+}
+
+.horse-page-loading::before {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--gold-primary);
+  border-top-color: transparent;
+  border-radius: var(--radius-circle);
+  content: '';
+  animation: horse-page-turn 800ms linear infinite;
+}
+
+@keyframes horse-page-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────── */
+
+/*
+ * Durations already drop to zero in tokens.css; the press movement goes too.
+ * The spinners keep turning, slower: they are the only sign that work is under
+ * way (MOTION.md, essential state communication).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .horse-page-button.horse-page-button:active {
+    transform: none;
+  }
+
+  .horse-page-button[aria-busy='true']::after,
+  .horse-page-loading::before {
+    animation-duration: 1600ms;
+  }
+}
+
+/* The same, for the Reduced Motion switch in Settings. It stops every
+   animation with !important, so the spinners need it here to keep turning. */
+:root[data-reduced-motion='true'] .horse-page-button.horse-page-button:active {
+  transform: none;
+}
+
+:root[data-reduced-motion='true'] .horse-page-button[aria-busy='true']::after,
+:root[data-reduced-motion='true'] .horse-page-loading::before {
+  animation: horse-page-turn 1600ms linear infinite !important;
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+/*
+ * The browser drops gradients and shadows here, so plates get a real edge,
+ * labels stop using the gray that means "disabled", and the meter and picked
+ * row are drawn in system colors.
+ */
+@media (forced-colors: active) {
+  .horse-page-button.horse-page-button,
+  .horse-page-button.horse-page-button:hover,
+  .horse-page-button.horse-page-button:active {
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+
+  a.horse-page-button.horse-page-button {
+    border-color: LinkText;
+    color: LinkText;
+  }
+
+  .horse-page-button.horse-page-button--primary {
+    border-width: 2px;
+  }
+
+  .horse-page-button--primary::before {
+    content: none;
+  }
+
+  .horse-page-button.horse-page-button:hover,
+  .horse-page-choice.horse-page-choice:hover {
+    border-color: Highlight;
+  }
+
+  .horse-page-button.horse-page-button:is(:disabled, [aria-disabled='true']):not(
+      [aria-busy='true']
+    ),
+  .horse-page-choice.horse-page-choice:disabled:not([aria-busy='true']),
+  .horse-page-field:disabled,
+  .horse-page-link:is(:disabled, [aria-disabled='true']) {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+
+  .horse-page-quiet,
+  .horse-page-label,
+  .horse-page-ledger__label,
+  .horse-page-ledger__detail,
+  .horse-page-engraved__label,
+  .horse-page-choice__note,
+  .horse-page-loading,
+  .horse-page-table thead th,
+  .horse-page-field::placeholder {
+    color: CanvasText;
+  }
+
+  .horse-page-button:focus-visible,
+  .horse-page-link:focus-visible,
+  .horse-page-choice:focus-visible,
+  .horse-page-field:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .horse-page-choice.horse-page-choice:is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true']
+    ) {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .horse-page-choice:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])
+    .horse-page-choice__note {
+    color: HighlightText;
+  }
+
+  .horse-page-choice:is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true']
+    )::after {
+    border-color: HighlightText;
+  }
+
+  .horse-page-field[aria-invalid='true'] {
+    border-width: 3px;
+  }
+
+  .horse-page-meter__fill {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .horse-page-button[aria-busy='true']::after,
+  .horse-page-loading::before {
+    border-color: CanvasText;
+    border-top-color: Canvas;
+    forced-color-adjust: none;
+  }
+}
