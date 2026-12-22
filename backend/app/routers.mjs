@@ -164,6 +164,8 @@ import horseVisitRoutes from './queries/horseVisitRoutes.mjs';
 import crestBadgeRoutes from './queries/crestBadgeRoutes.mjs';
 // Equoria-7ho8q.3 (Q-DESK-848 A): GET /stable-home, the player's own Stable Home.
 import stableHomeRoutes from './queries/stableHomeRoutes.mjs';
+// Equoria-y82j8 (Q-DESK-906 A): GET /seasonal-coming-up, the Seasonal Events page's strip.
+import seasonalComingUpRoutes from './queries/seasonalComingUpRoutes.mjs';
 // Equoria-a0fim: GET /horses/:id/discipline-scores, the owner's Discipline Scores
 // (the show scorer's flat score and its level). Its one two-segment path has no
 // competing pattern in the routers around it.
@@ -298,6 +300,7 @@ export function buildRouters() {
   authRouter.use('/bridleway-clothiers', clothiersRoutes);
   authRouter.use('/farrier', farrierRoutes);
   authRouter.use('/weekly-tasks', weeklyRewardRoutes);
+  authRouter.use('/seasonal-coming-up', seasonalComingUpRoutes);
   authRouter.use('/feed-shop', feedShopRoutes);
   authRouter.use('/inventory', inventoryRoutes);
   authRouter.use('/forum', forumRoutes);

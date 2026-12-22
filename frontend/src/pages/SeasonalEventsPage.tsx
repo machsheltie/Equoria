@@ -7,6 +7,9 @@
  * above this one while it is open. Weeks an outage took are granted by the nightly job
  * (Q-DESK-661); the page never lists or claims them.
  *
+ * The "Coming up" strip under the opening (Equoria-y82j8, Q-DESK-906 A) has its own read, so
+ * its failure never takes the tasks with it.
+ *
  * Composition: an open page in a register's voice, not a dashboard. The theme leads, the
  * tasks are written lines with progress in words, and the reward closes the page as a plaque
  * with the claim button. States are separate: loading, error with a real retry, and empty
@@ -16,8 +19,10 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
+import { SeasonalComingUp } from '@/components/competition/SeasonalComingUp';
 import { WeeklyRewardClaim } from '@/components/competition/WeeklyRewardClaim';
 import { WeeklyTaskList } from '@/components/competition/WeeklyTaskList';
+import { useSeasonalComingUp } from '@/hooks/api/useSeasonalComingUp';
 import { useWeeklyTasks } from '@/hooks/api/useWeeklyTasks';
 import type { WeeklyTaskWeek } from '@/lib/api/weeklyTasks';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -48,6 +53,20 @@ function standing(week: WeeklyTaskWeek): string {
   return `Any ${week.unlockCount} of these ${total} earn the reward. ${week.doneCount} ${
     week.doneCount === 1 ? 'is' : 'are'
   } done.`;
+}
+
+/**
+ * The page's opening line. A week keeps the theme of its Monday (Q-DESK-574), so on the first
+ * days of a month the tasks may still be last month's; then nothing says that theme is in season.
+ */
+function opening(week: WeeklyTaskWeek | null, today: string | undefined): string {
+  if (!week) {
+    return 'Each month has a theme, and each week brings five small tasks that earn a piece of its tack.';
+  }
+  if (today && today.slice(0, 7) !== week.weekKey.slice(0, 7)) {
+    return `This week still belongs to ${week.themeName}. Finish four of the week’s five tasks and a piece of its tack is yours.`;
+  }
+  return `${week.themeName} is in season. Finish four of the week’s five tasks and a piece of the theme tack is yours.`;
 }
 
 function WeekBoard({
@@ -89,6 +108,7 @@ function WeekBoard({
 
 const SeasonalEventsPage = () => {
   const current = useWeeklyTasks();
+  const comingUp = useSeasonalComingUp();
   const previousKey = current.data?.previousWeekKey ?? null;
   const previous = useWeeklyTasks(previousKey, previousKey !== null);
 
@@ -116,12 +136,10 @@ const SeasonalEventsPage = () => {
     <div className="weekly-board" data-testid="seasonal-events-page">
       <header className="weekly-board__hero">
         <h1 className="weekly-board__title">Seasonal Events</h1>
-        <p className="weekly-board__lede">
-          {week
-            ? `${week.themeName} is in season. Finish four of the week’s five tasks and a piece of the theme tack is yours.`
-            : 'Each month has a theme, and each week brings five small tasks that earn a piece of its tack.'}
-        </p>
+        <p className="weekly-board__lede">{opening(week, comingUp.data?.today)}</p>
       </header>
+
+      <SeasonalComingUp />
 
       {current.isPending ? (
         <SectionLoading label="Reading the week’s board" />
@@ -163,10 +181,14 @@ const SeasonalEventsPage = () => {
             <WeekBoard key={week.weekKey} week={week} onClaimed={noteClaimed} />
           ) : (
             <section className="weekly-board__section" data-testid="weekly-empty">
-              <h2 className="weekly-board__heading">No theme this month</h2>
+              {/* A month can have its theme and still have no tasks this week. */}
+              <h2 className="weekly-board__heading">
+                {comingUp.data?.themeName ? 'No tasks this week' : 'No theme this month'}
+              </h2>
               <p className="weekly-board__note">
-                There are no seasonal tasks this week. When the next theme opens, its tasks will be
-                posted here.
+                {comingUp.data?.themeName
+                  ? 'There are no seasonal tasks this week. When the next ones are set, they will be posted here.'
+                  : 'There are no seasonal tasks this week. When the next theme opens, its tasks will be posted here.'}
               </p>
             </section>
           )}

@@ -32,6 +32,35 @@
   color: var(--text-secondary);
 }
 
+/* "Coming up": a few written lines between two hairlines, centred under the page opening. */
+.weekly-board__coming {
+  padding: var(--space-4) 0;
+  border-block: 1px solid var(--glass-border);
+  text-align: center;
+}
+
+.weekly-board__coming-heading {
+  margin: 0 0 var(--space-2);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: 1.25rem;
+}
+
+.weekly-board__coming-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-primary);
+}
+
+.weekly-board__coming-line {
+  overflow-wrap: anywhere;
+}
+
+.weekly-board__coming-line + .weekly-board__coming-line {
+  margin-top: var(--space-2);
+}
+
 .weekly-board__section {
   margin-top: var(--space-8);
 }

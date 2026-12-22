@@ -84,7 +84,12 @@ export {
 
 // Equoria-m1wpx (owner ruling Q-DESK-661): owed weekly rewards are granted automatically by
 // the nightly job (services/jobs/owedWeeklyRewardsJob.mjs).
-export { grantOwedWeeklyRewards } from './inventory/services/weeklyRewardClaim.mjs';
+// Equoria-y82j8: the Seasonal Events strip (app/queries/seasonalComingUpQuery.mjs) says when
+// the week ends only while the player has a week to see, by the page's own read.
+export {
+  getWeeklyRewardView,
+  grantOwedWeeklyRewards,
+} from './inventory/services/weeklyRewardClaim.mjs';
 
 // Equoria-ni6lx: the monthly theme's Parades reach the competition module through a port the
 // app layer fills (competition imports economy, so not the other way).

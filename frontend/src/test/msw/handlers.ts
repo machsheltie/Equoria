@@ -159,6 +159,7 @@ import { v1TrailingMirrorHandlers } from './handlers/v1-trailing-mirrors';
 import { avatarHandlers } from './handlers/avatar';
 import { crestHandlers } from './handlers/crest';
 import { clothiersHandlers } from './handlers/clothiers';
+import { seasonalComingUpHandlers } from './handlers/seasonalComingUp';
 
 /**
  * v1-migration mirror — Epic 20 moved api-client to /api/v1/... while these
@@ -189,4 +190,5 @@ export const handlers = [
   ...avatarHandlers,
   ...crestHandlers,
   ...clothiersHandlers,
+  ...seasonalComingUpHandlers,
 ];
