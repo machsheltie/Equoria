@@ -17,7 +17,8 @@
 //
 // The check asserts, for every critical job named in the sentinel's `needs:`:
 //   1. it has a `check <job> "$R_*" <expectation>` line in the sentinel;
-//   2. if the expectation is literal `true`, the job has NO job-level `if:`;
+//   2. if the expectation is literal `true`, the job has NO job-level `if:`,
+//      or only `if: always()`, which excludes no run (Equoria-orvio);
 //   3. if the expectation is `"$EXPECT_FOO"`, the job HAS a job-level `if:`,
 //      and EXPECT_FOO's value is exactly `${{ <that same expression> }}`.
 // And inversely, that every `check` line names a job in `needs:`.
@@ -148,7 +149,8 @@ for (const job of needs) {
   const realIf = jobIf.get(job);
 
   if (expectation === 'true') {
-    if (realIf !== undefined) {
+    // `always()` (exactly that) is the one condition that excludes no run.
+    if (realIf !== undefined && realIf !== 'always()') {
       failures.push(
         `\`${job}\` is checked as unconditional (\`true\`) but declares a job-level \`if:\`:\n` +
           `        if: ${realIf}\n` +
@@ -229,5 +231,5 @@ const conditional = [...checks.entries()].filter(([, e]) => e !== 'true').length
 console.log(
   `[critical-jobs-mirrors] OK — ${needs.length} critical job(s) guarded by \`${sentinelJob}\`; ` +
     `${conditional} mirror(s) match their job's \`if:\` verbatim; ` +
-    `${needs.length - conditional} unconditional job(s) confirmed to have no \`if:\`.`
+    `${needs.length - conditional} unconditional job(s) confirmed to exclude no run.`
 );

@@ -52,7 +52,7 @@ to fix the underlying problem. It is not a license to weaken the check.
   env values that mirror each conditional job's own `if:`. Nothing in YAML ties
   a mirror to what it mirrors. This check asserts each mirror is character-
   identical to its job's `if:`, that every job checked as unconditional really
-  has no `if:`, and that the sentinel's `needs:` list and its `check` lines are
+  has no `if:` (or only `if: always()`), and that the sentinel's `needs:` list and its `check` lines are
   the same set. Optional argv[2] points it at an alternate workflow copy, which
   is how the drift cases were proven RED without editing the tree.
 - `check-no-skips-in-readiness.sh` — no `it.skip` / `test.skip` /

@@ -56,8 +56,9 @@
 # the security gate — the full suite had not run on master since. A lint
 # failure stays red on its own job; it no longer hides test results.
 #   lint, db-preflight, burn-in,
-#   frontend-tests, performance-tests,
+#   frontend-tests-shard, performance-tests,
 #   load-contention, security-gate      -> (no needs)
+#   frontend-tests (Equoria-orvio)      -> [frontend-tests-shard], if: always()
 #   backend-tests                       -> [db-preflight]   (unmigrated DB = wasted run)
 #   coverage-gate                       -> [backend-tests]
 #   e2e-tests                           -> [backend-tests, frontend-tests]
@@ -68,7 +69,7 @@
 #                                           beta-readiness-gate, e2e-tests,
 #                                           production-build]
 #   changes (Equoria-rhet)              -> (no needs) notes-only detection
-#   critical-jobs-ran (NEW)             -> all eleven critical jobs, if: always()
+#   critical-jobs-ran (NEW)             -> all twelve critical jobs, if: always()
 #
 # The `critical-jobs-ran` job ("Critical Jobs Ran") is the skip sentinel. A
 # skipped job satisfies a required status check and renders grey, so a cascade
@@ -663,12 +664,19 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 5 — Frontend Tests
   # ──────────────────────────────────────────────────────────────────────────────
-  frontend-tests:
-    name: 'Frontend Tests (Vitest)'
+  frontend-tests-shard:
+    name: 'Frontend Tests (Shard ${{ matrix.shard }})'
     # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # Equoria-zstml: no needs. A lint failure must not skip the suite.
+    # Equoria-orvio: one job ran out of its 15 minutes, so Vitest deals the test
+    # files out over four. Add a shard when one passes about 8 minutes. The
+    # list below and the count in frontend-tests' shard check change together.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v6
@@ -695,8 +703,10 @@ jobs:
 
       - name: Typecheck frontend tests
         id: typecheckFrontendTests
-        # Equoria-uzgyc: gate frontend test types in the existing frontend-tests
-        # job (~10s; reuses the root + frontend installs already done above).
+        # Equoria-uzgyc: gate frontend test types with the frontend tests (~20s;
+        # reuses the root + frontend installs already done above). Once is
+        # enough, so only the first shard does it.
+        if: matrix.shard == 1
         run: npm run typecheck:frontend-tests
 
       # The next two steps still run when only the typecheck failed, so a test
@@ -707,7 +717,7 @@ jobs:
         working-directory: ./frontend
         run: npx playwright install --with-deps chromium
 
-      - name: Run Vitest with coverage
+      - name: Run Vitest with coverage — shard ${{ matrix.shard }}
         if: ${{ !cancelled() && (success() || steps.typecheckFrontendTests.outcome == 'failure') }}
         working-directory: ./frontend
         # Equoria-zzlh (2026-05-04): removed continue-on-error: true. The
@@ -725,7 +735,70 @@ jobs:
         # had since added (Footprints, Tooltip, advanceOnboarding hoist).
         # vitest.config.ts testTimeout bumped 10s → 20s for jsdom 4-fork
         # contention headroom. Suite now 243/243 green.
-        run: npm run test:coverage
+        run: >-
+          npm run test:coverage --
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --reporter=default --reporter=blob
+          --outputFile.blob=vitest-blobs/blob-${{ matrix.shard }}.json
+
+      - name: Upload test and coverage results — shard ${{ matrix.shard }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-blob-${{ matrix.shard }}
+          path: ./frontend/vitest-blobs/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────────────────────
+  # The frontend result (Equoria-orvio). Branch protection requires a check by
+  # this exact name, so it stays one job: it fails unless every shard passed and
+  # sent its results, then merges them into one test report and one coverage
+  # report. `always()` keeps a failed or cancelled shard from turning this check
+  # into a skip, which GitHub would accept as a pass.
+  # ──────────────────────────────────────────────────────────────────────────────
+  frontend-tests:
+    name: 'Frontend Tests (Vitest)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [frontend-tests-shard]
+    if: always()
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Download the results of every shard
+        uses: actions/download-artifact@v8
+        with:
+          pattern: frontend-blob-*
+          path: ./frontend/vitest-blobs
+          merge-multiple: true
+
+      - name: Fail unless every shard passed and reported
+        env:
+          SHARD_RESULT: ${{ needs.frontend-tests-shard.result }}
+        run: node scripts/check-frontend-shards.mjs frontend/vitest-blobs 4
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install frontend dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      # A merged run is not a sharded one, so the reporter in vitest.config.ts
+      # that fails when a configured project ran nothing (Equoria-bnwip) checks
+      # the whole suite here.
+      - name: Merge test and coverage results
+        working-directory: ./frontend
+        run: npx vitest run --merge-reports=vitest-blobs --coverage
 
       - name: Upload frontend coverage
         uses: actions/upload-artifact@v7
@@ -1598,6 +1671,7 @@ jobs:
       - db-preflight
       - backend-tests
       - coverage-gate
+      - frontend-tests-shard
       - frontend-tests
       - security-gate
       - beta-readiness-gate
@@ -1613,6 +1687,7 @@ jobs:
           R_DB_PREFLIGHT: ${{ needs.db-preflight.result }}
           R_BACKEND_TESTS: ${{ needs.backend-tests.result }}
           R_COVERAGE_GATE: ${{ needs.coverage-gate.result }}
+          R_FRONTEND_SHARDS: ${{ needs.frontend-tests-shard.result }}
           R_FRONTEND_TESTS: ${{ needs.frontend-tests.result }}
           R_SECURITY_GATE: ${{ needs.security-gate.result }}
           R_BETA_READINESS: ${{ needs.beta-readiness-gate.result }}
@@ -1659,6 +1734,7 @@ jobs:
           check db-preflight        "$R_DB_PREFLIGHT"    true
           check backend-tests       "$R_BACKEND_TESTS"   true
           check coverage-gate       "$R_COVERAGE_GATE"   true
+          check frontend-tests-shard "$R_FRONTEND_SHARDS" true
           check frontend-tests      "$R_FRONTEND_TESTS"  true
           check security-gate       "$R_SECURITY_GATE"   true
           check beta-readiness-gate "$R_BETA_READINESS"  "$EXPECT_BETA_READINESS"

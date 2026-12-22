@@ -52,7 +52,7 @@ steps. A branch other than `master` is pushed untested, and the hook says so.
 | Check                                | Laptop, `.husky/pre-push`                                                                                                                          | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Backend Jest                         | Not run: `master` needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
-| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage (`test.yml` Frontend Tests)                        |
+| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 4 shards (`test.yml` Frontend Tests)              |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules                                                                                                    | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                                                                                                            | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
 | Doctrine checks                      | `run-all.sh --fast`: all but the whole-tree lint check (~45s)                                                                                      | `run-all.sh`, every check (`doctrine-gate.yml`)                              |
@@ -468,6 +468,32 @@ artifacts into separate directories. `backend/scripts/collect-ci-coverage.mjs`
 reads the checked-out matrix and requires a nonempty coverage map for
 every shard. Only the merged map goes to `nyc report`, which enforces
 `backend/.nycrc.json`.
+
+## Frontend shards (Equoria-orvio)
+
+`test.yml` runs the frontend Vitest suite as four shards
+(`Frontend Tests (Shard n)`), each on its own runner with the same two workers
+as before. One job had run out of its 15 minutes: Quality Gate run 51143101526
+was still logging passing files when it was cancelled. A third of its test time
+was one file, `horseStallImage.test.ts`, which decodes every coat painting
+pixel by pixel (about four times slower under coverage) and grew with each set
+of paintings. A shard cannot split a file, so those checks now sit in
+`horseCutOuts.part1.test.ts` to `part8`. A file that reads many pictures should
+be dealt out the same way.
+
+`Frontend Tests (Vitest)` is the required check and stands for all four. It
+runs even when a shard fails or is cancelled (`if: always()`), and
+`scripts/check-frontend-shards.mjs` fails it unless the matrix succeeded and
+every shard sent its results. It then merges them (`vitest --merge-reports`),
+which gives the one `frontend-coverage` artifact and lets
+`RequireAllProjectsReporter` check that both Vitest projects ran (it stands
+down inside a shard). No frontend coverage thresholds are set today. One added
+to `vitest.config.ts` would also apply to each shard's partial coverage, so
+switch it off on the shard command then and leave it to the merge step.
+
+Add a shard when one passes about 8 minutes: change the matrix list and the
+count on the check's command line together
+(`backend/__tests__/ciFrontendShards.test.mjs` holds them equal).
 
 ## Backend memory records (Equoria-8yra7)
 
