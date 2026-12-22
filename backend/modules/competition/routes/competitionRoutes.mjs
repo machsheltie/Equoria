@@ -142,7 +142,7 @@ router.get(
       // A horse's top stats come from its ten stats (CHAT-1208-TEN-STAT, Equoria-10u77.2).
       const statKeys = starterStatKeys;
 
-      const entries = await getShowEntriesWithHorseStats(showId);
+      const entries = await getShowEntriesWithHorseStats(showId, req.user.id);
 
       const field = entries.map(e => {
         const h = e.horse;

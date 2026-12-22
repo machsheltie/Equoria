@@ -1,5 +1,6 @@
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { ownerPlacementXp } from '../../../constants/ownerPlacementXp.mjs';
+import { horseStatValues } from '../../../constants/schema.mjs';
 
 /**
  * Results of shows that have paid every placement (Equoria-54vp8). A show keeps its
@@ -38,6 +39,46 @@ export async function unsettledGainsOfHorse(db, horseId) {
     _sum: { horsePointsAwarded: true, prizeWon: true },
   });
   return { horsePoints: sum.horsePointsAwarded ?? 0, winnings: Number(sum.prizeWon ?? 0) };
+}
+
+/**
+ * These horses with the stat points of shows that are still paying taken off (Equoria-54vp8).
+ * A top-three finish can raise a stat as its placement is paid, and the result written in
+ * that same transaction records which stat and by how much, so the figure is exact. Every
+ * read that shows another player's horse's stats, or anything worked out from them, uses it.
+ * Read the horses and call this in one snapshot.
+ *
+ * @param {object} db - Prisma client or transaction client.
+ * @param {Array<{ id: number, userId?: string|null }>} horses - rows with `id` and their stats
+ * @param {{ exceptOwnerId?: string }} [options] a player whose own horses are left as stored;
+ *   the rows then need `userId`
+ * @returns {Promise<object[]>} the horses in the same order
+ */
+export async function withoutUnsettledStatGains(db, horses, { exceptOwnerId } = {}) {
+  const settled = new Map(
+    horses
+      .filter(horse => exceptOwnerId === undefined || horse.userId !== exceptOwnerId)
+      .map(horse => [horse.id, { ...horse }]),
+  );
+  if (settled.size === 0) {
+    return horses;
+  }
+  const results = await db.competitionResult.findMany({
+    where: {
+      horseId: { in: [...settled.keys()] },
+      statGains: { not: Prisma.DbNull },
+      ...resultsOfUnsettledShows,
+    },
+    select: { horseId: true, statGains: true },
+  });
+  for (const { horseId, statGains } of results) {
+    // The column also holds conformation awards, which name no stat.
+    const { stat, gain } = statGains ?? {};
+    if (horseStatValues.includes(stat) && Number.isInteger(gain)) {
+      settled.get(horseId)[stat] -= gain;
+    }
+  }
+  return horses.map(horse => settled.get(horse.id) ?? horse);
 }
 
 /**

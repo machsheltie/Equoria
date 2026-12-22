@@ -7,7 +7,11 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { resultsOfSettledShows, unsettledGainsOfHorse } from '../../users/index.mjs';
+import {
+  resultsOfSettledShows,
+  unsettledGainsOfHorse,
+  withoutUnsettledStatGains,
+} from '../../users/index.mjs';
 
 /**
  * Equoria-xxdqh (owner ruling 2026-10-22): the minimum shows entered before a
@@ -19,8 +23,8 @@ export const winPercentageMinShows = 100;
  * Fetch the horse-leaderboard-profile row + competitionResults summary
  * used by `GET /api/leaderboards/horse/:horseId`. Returns `null` if the
  * row no longer exists. Any player may read it, so a show still paying its
- * placements is in neither the results nor `totalEarnings` (Equoria-54vp8), as on the
- * boards. The reads share one snapshot, so a placement paid between them is in both or in
+ * placements is in neither the results, `totalEarnings` nor the stats (Equoria-54vp8), as on
+ * the boards. The reads share one snapshot, so a placement paid between them is in both or in
  * neither (Equoria-g31m4).
  *
  * @param {number} horseId
@@ -29,8 +33,8 @@ export const winPercentageMinShows = 100;
  */
 export async function getHorseProfileForLeaderboard(horseId, { client = prisma } = {}) {
   const { horse, unsettled } = await client.$transaction(
-    async tx => ({
-      horse: await tx.horse.findUnique({
+    async tx => {
+      const horse = await tx.horse.findUnique({
         where: { id: horseId },
         select: {
           id: true,
@@ -55,9 +59,10 @@ export async function getHorseProfileForLeaderboard(horseId, { client = prisma }
             where: { placement: { not: null }, ...resultsOfSettledShows },
           },
         },
-      }),
-      unsettled: await unsettledGainsOfHorse(tx, horseId),
-    }),
+      });
+      const [settled] = horse ? await withoutUnsettledStatGains(tx, [horse]) : [null];
+      return { horse: settled, unsettled: await unsettledGainsOfHorse(tx, horseId) };
+    },
     // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
     { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
   );

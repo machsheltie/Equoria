@@ -13,13 +13,16 @@
  * Everything is validated here, before Prisma: a refusal throws BadQuery and the
  * controller answers with a 400 and the standard body.
  */
+import prisma from '../../../../packages/database/prismaClient.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { clampLimit, findKeysetPage } from '../../../utils/paginationHelper.mjs';
 import {
   canonicalCoatColorName,
   minBreedingAgeYears,
   maxBreedingAgeYears,
 } from '../../horses/index.mjs';
+import { withoutUnsettledStatGains } from '../../users/index.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 import { BadQuery, boundedInt, ownValue, single } from './listingQueryParams.mjs';
 
@@ -211,4 +214,35 @@ export function horseSearchWhere(p, viewerId) {
     and.push({ OR: sides });
   }
   return { AND: and };
+}
+
+/**
+ * One page of the search. A stat point of a show still paying its placements is left out
+ * (Equoria-54vp8), except on the viewer's own horses. Both reads share one snapshot.
+ *
+ * @param {object} params - from parseHorseSearch
+ * @param {string} viewerId
+ * @param {{ client?: object }} [options] a Prisma client
+ * @returns {Promise<{ items: object[], pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
+ */
+export function horseSearchPage(params, viewerId, { client = prisma } = {}) {
+  const limit = clampLimit(params.limit);
+  return client.$transaction(
+    async tx => {
+      const { items, pageInfo } = await findKeysetPage(args => tx.horse.findMany(args), {
+        where: horseSearchWhere(params, viewerId),
+        sort: params.sort,
+        limit,
+        cursor: params.cursor,
+        skip: (Math.max(1, params.page || 1) - 1) * limit,
+        extra: {
+          include: { breed: { select: { name: true } }, user: { select: { username: true } } },
+        },
+      });
+      const horses = await withoutUnsettledStatGains(tx, items, { exceptOwnerId: viewerId });
+      return { items: horses, pageInfo };
+    },
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
+  );
 }

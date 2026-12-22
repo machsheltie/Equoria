@@ -9,6 +9,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { withoutUnsettledStatGains } from '../../users/index.mjs';
 import { enterShowTx } from '../shows/showEscrowTx.mjs';
 import { toShowListItem } from './showListView.mjs';
 import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
@@ -55,8 +56,33 @@ export function getShowMetadata(showId) {
   });
 }
 
-export function getShowEntriesWithHorseStats(showId) {
-  return prisma.showEntry.findMany({
+/**
+ * A show's entered field with what the level and top stats are worked out from. Any player may
+ * read it, so a stat point of a show still paying its placements is left out (Equoria-54vp8),
+ * except on the viewer's own horses. Both reads share one snapshot.
+ *
+ * @param {number} showId
+ * @param {string} viewerId
+ * @param {{ client?: object }} [options] a Prisma client
+ */
+export function getShowEntriesWithHorseStats(showId, viewerId, { client = prisma } = {}) {
+  return client.$transaction(
+    async tx => {
+      const entries = await findEntriesWithHorseStats(tx, showId);
+      const horses = await withoutUnsettledStatGains(
+        tx,
+        entries.map(entry => entry.horse),
+        { exceptOwnerId: viewerId },
+      );
+      return entries.map((entry, index) => ({ ...entry, horse: horses[index] }));
+    },
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
+  );
+}
+
+function findEntriesWithHorseStats(db, showId) {
+  return db.showEntry.findMany({
     where: { showId },
     orderBy: { createdAt: 'asc' },
     select: {
@@ -68,6 +94,7 @@ export function getShowEntriesWithHorseStats(showId) {
       horse: {
         select: {
           id: true,
+          userId: true, // for the rule above; never sent
           name: true,
           breed: { select: { name: true } },
           precision: true,

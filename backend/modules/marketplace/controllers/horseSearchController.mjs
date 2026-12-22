@@ -8,11 +8,7 @@
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import {
-  InvalidCursorError,
-  clampLimit,
-  findKeysetPage,
-} from '../../../utils/paginationHelper.mjs';
+import { InvalidCursorError, clampLimit } from '../../../utils/paginationHelper.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { birthDateForAge, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { getDisplayedHealth } from '../../../utils/horseHealth.mjs';
@@ -25,7 +21,11 @@ import {
   maxBreedingAgeYears,
 } from '../../horses/index.mjs';
 import { parseOr400 } from '../services/listingQueryParams.mjs';
-import { horseSearchWhere, parseHorseSearch } from '../services/horseSearchQuery.mjs';
+import {
+  horseSearchPage,
+  horseSearchWhere,
+  parseHorseSearch,
+} from '../services/horseSearchQuery.mjs';
 
 const modeByStatus = Object.freeze({
   [studStatuses.public]: 'public',
@@ -83,20 +83,11 @@ export async function searchHorses(req, res) {
     }
     const pageNum = Math.max(1, params.page || 1);
     const pageSize = clampLimit(params.limit);
-    const where = horseSearchWhere(params, req.user.id);
-
     const [{ items, pageInfo }, total] = await Promise.all([
-      findKeysetPage(args => prisma.horse.findMany(args), {
-        where,
-        sort: params.sort,
-        limit: pageSize,
-        cursor: params.cursor,
-        skip: (pageNum - 1) * pageSize,
-        extra: {
-          include: { breed: { select: { name: true } }, user: { select: { username: true } } },
-        },
-      }),
-      params.cursor ? Promise.resolve(undefined) : prisma.horse.count({ where }),
+      horseSearchPage(params, req.user.id),
+      params.cursor
+        ? Promise.resolve(undefined)
+        : prisma.horse.count({ where: horseSearchWhere(params, req.user.id) }),
     ]);
 
     return res.json({

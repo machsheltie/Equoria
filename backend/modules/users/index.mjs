@@ -28,6 +28,7 @@ export {
   resultsOfSettledShows,
   isResultOfUnsettledShowSql,
   unsettledGainsOfHorse,
+  withoutUnsettledStatGains,
   listedResultIdsOfPlayer,
   myResultsListLimit,
   myResultsOrder,

@@ -38,7 +38,11 @@ import { getHorseAgeYears, liveHorseSex } from '../../utils/horseAge.mjs';
 import { asFlagObject } from '../../utils/jsonbArrayGuard.mjs';
 import { withoutUnrevealedTraits } from '../../modules/breeding/index.mjs';
 import { getHorseShowResults } from '../../modules/competition/index.mjs';
-import { resultsOfSettledShows, unsettledGainsOfHorse } from '../../modules/users/index.mjs';
+import {
+  resultsOfSettledShows,
+  unsettledGainsOfHorse,
+  withoutUnsettledStatGains,
+} from '../../modules/users/index.mjs';
 import {
   dormantTraitKeys,
   playerTraitDefinition,
@@ -150,30 +154,28 @@ const staffName = staff => `${staff.firstName} ${staff.lastName}`.trim();
 /**
  * The horse's Care Team as a visitor sees it (q205): each assigned staff
  * member's name and star level, or null. Only staff on the horse owner's own
- * books count, as on the owner's page.
+ * books count, as on the owner's page. `tx` is the snapshot the horse row was read in.
  */
-async function careTeamOf(row) {
+async function careTeamOf(row, tx) {
   const ownerId = row.userId;
   if (!ownerId) {
     return { trainer: null, groom: null, rider: null };
   }
-  const [trainer, groom, rider] = await Promise.all([
-    prisma.trainerAssignment.findFirst({
-      where: { horseId: row.id, isActive: true, trainer: { userId: ownerId } },
-      orderBy: { id: 'asc' },
-      select: { trainer: { select: staffSelect } },
-    }),
-    prisma.groomAssignment.findFirst({
-      where: { foalId: row.id, isActive: true, groom: { userId: ownerId } },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { groom: { select: { name: true, starLevel: true } } },
-    }),
-    prisma.riderAssignment.findFirst({
-      where: { horseId: row.id, isActive: true, rider: { userId: ownerId } },
-      orderBy: { id: 'asc' },
-      select: { rider: { select: staffSelect } },
-    }),
-  ]);
+  const trainer = await tx.trainerAssignment.findFirst({
+    where: { horseId: row.id, isActive: true, trainer: { userId: ownerId } },
+    orderBy: { id: 'asc' },
+    select: { trainer: { select: staffSelect } },
+  });
+  const groom = await tx.groomAssignment.findFirst({
+    where: { foalId: row.id, isActive: true, groom: { userId: ownerId } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { groom: { select: { name: true, starLevel: true } } },
+  });
+  const rider = await tx.riderAssignment.findFirst({
+    where: { horseId: row.id, isActive: true, rider: { userId: ownerId } },
+    orderBy: { id: 'asc' },
+    select: { rider: { select: staffSelect } },
+  });
   return {
     trainer: trainer
       ? { name: staffName(trainer.trainer), starLevel: trainer.trainer.starLevel }
@@ -231,18 +233,18 @@ function coatOf(phenotype) {
  * @param {string} viewerId
  * @param {{ includeHiddenTraits?: boolean, client?: object }} [options] - includeHiddenTraits:
  *   true only for the game owner (`traits.hidden.view`): Trait Discovery then names hidden
- *   traits too; client: a Prisma client for the horse and its show record.
+ *   traits too; client: a Prisma client.
  */
 export async function getHorseVisit(
   horseId,
   viewerId,
   { includeHiddenTraits = false, client = prisma } = {},
 ) {
-  // The horse and its show record share one snapshot, so a placement paid between the reads
-  // is in both or in neither (Equoria-g31m4).
-  const { row, showRecord } = await client.$transaction(
+  // Every read shares one snapshot, so a placement paid between them is in all of them or in
+  // none, and what a show still paying has added to the horse is left out (Equoria-54vp8).
+  const visit = await client.$transaction(
     async tx => {
-      const row = await tx.horse.findUnique({
+      const stored = await tx.horse.findUnique({
         where: { id: horseId },
         include: {
           breed: { select: { name: true } },
@@ -251,27 +253,33 @@ export async function getHorseVisit(
           dam: { select: { id: true, name: true } },
         },
       });
-      return { row, showRecord: row && (await showRecordOf(row, tx)) };
+      if (!stored) {
+        return null;
+      }
+      const [row] = await withoutUnsettledStatGains(tx, [stored]);
+      return {
+        row,
+        showRecord: await showRecordOf(row, tx),
+        careTeam: await careTeamOf(row, tx),
+        offspring: await tx.horse.findMany({
+          where: { OR: [{ sireId: row.id }, { damId: row.id }] },
+          select: { id: true, name: true },
+          orderBy: [{ dateOfBirth: 'asc' }, { id: 'asc' }],
+        }),
+      };
     },
     // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
     { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
   );
-  if (!row) {
+  if (!visit) {
     return null;
   }
+  const { row, showRecord, careTeam, offspring } = visit;
   const view = withoutUnrevealedTraits(row);
   const traits = asFlagObject(view.epigeneticModifiers);
   const phenotype = asFlagObject(row.phenotype);
   const studMode = studModeByStatus[row.studStatus] ?? null;
   const health = withHealth(row);
-  const [careTeam, offspring] = await Promise.all([
-    careTeamOf(row),
-    prisma.horse.findMany({
-      where: { OR: [{ sireId: row.id }, { damId: row.id }] },
-      select: { id: true, name: true },
-      orderBy: [{ dateOfBirth: 'asc' }, { id: 'asc' }],
-    }),
-  ]);
 
   return {
     id: row.id,
