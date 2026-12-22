@@ -365,10 +365,23 @@ const abacoBarb = paintedBreed('abacoBarb', [
   'Standard Seal Brown',
 ]);
 
+const abaga = paintedBreed('abaga', [
+  'Fading Black',
+  'Nonfading Black',
+  'Sealskin',
+  'Black Seal Brown',
+  'Chocolate Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Mahogany Seal Brown',
+  'Standard Seal Brown',
+]);
+
 export const coatImages = Object.freeze({
   'American Saddlebred': americanSaddlebred,
   Morgan: morgan,
   Adaev: adaev,
   Abyssinian: abyssinian,
   'Abaco Barb': abacoBarb,
+  Abaga: abaga,
 });

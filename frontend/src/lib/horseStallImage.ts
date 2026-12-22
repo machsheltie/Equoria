@@ -175,6 +175,13 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     chocolatesealbrown darksealbrown lightsealbrown mahoganysealbrown standardsealbrown
     `),
   ],
+  [
+    'abaga',
+    coatPortraits(`
+    fadingblack nonfadingblack sealskin blacksealbrown chocolatesealbrown
+    darksealbrown lightsealbrown mahoganysealbrown standardsealbrown
+    `),
+  ],
 ]);
 
 /** The portrait folder of this name, whatever its capitals: a stored URL may differ. */

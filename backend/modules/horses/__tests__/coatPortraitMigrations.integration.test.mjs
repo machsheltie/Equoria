@@ -127,6 +127,7 @@ describe('portrait migrations', () => {
 
   /** Breeds that had no coat pictures before. */
   it.each([
+    ['Abaga', '20261222830000_abaga_portraits', 'Fading Black', 'Nonfading Black'],
     ['Abaco Barb', '20261222820000_abaco_barb_portraits', 'Blood Bay', 'Copper Bay'],
     ['Abyssinian', '20261222810000_abyssinian_portraits', 'Blood Bay', 'Copper Bay'],
     ['Adaev', '20261222800000_adaev_portraits', 'Blood Bay', 'Copper Bay'],
