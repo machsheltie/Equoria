@@ -210,6 +210,30 @@ describe('ShowResultsTab', () => {
     ]);
   });
 
+  it('says a held show has delayed results, and nothing else about it', async () => {
+    const held = row({
+      showName: 'Willow Creek Classic',
+      status: 'resultsDelayed',
+      statusLabel: 'Results delayed',
+    });
+    server.use(
+      http.get(ROUTE, () =>
+        HttpResponse.json({ success: true, data: [held], pagination: pagination(1, 1, 1) })
+      )
+    );
+    renderTab();
+    await findLedger();
+    expect(cellsOf(rowFor('Willow Creek Classic'))).toEqual([
+      'Oct 10, 2026',
+      'Willow Creek Classic',
+      'Dressage',
+      'Results delayed',
+      '—',
+      '—',
+      '—',
+    ]);
+  });
+
   it('marks the podium with metal and ordinal text, never color alone', async () => {
     server.use(
       http.get(ROUTE, () =>

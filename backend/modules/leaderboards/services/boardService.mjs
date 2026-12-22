@@ -12,11 +12,18 @@
  * current Eastern game month. Win percentage needs at least
  * winPercentageMinShows shows entered in the period. Ties break on the subject
  * id, ascending. Everything a board shows is computed in SQL.
+ *
+ * A show counts on a board once all its placements are paid (owner ruling
+ * Q-DESK-1053 A, Equoria-g31m4), as on the horse's visit page and leaderboard
+ * profile. The stored figures grow as each placement is paid, so every board takes
+ * off what the shows still paying have added (gainsOfUnsettledShows).
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
-import { gameMonthKey } from '../../../utils/gameTime.mjs';
+import { gameMonthKey, gameTimeZone } from '../../../utils/gameTime.mjs';
 import { disciplineWinsCategory } from '../../../utils/monthlyTotals.mjs';
+import { computePlacementAwards, paidPlaceCount } from '../../competition/index.mjs';
+import { isResultOfUnsettledShowSql } from '../../users/index.mjs';
 import { winPercentageMinShows } from './leaderboardCompetitionQueries.mjs';
 
 export const boardPeriods = ['overall', 'monthly'];
@@ -121,6 +128,67 @@ const monthlyRecords = (kind, month) =>
     ON w."month" = s."month" AND w."category" = 'wins' AND w."horseId" = s."horseId"
   WHERE s."month" = ${month} AND s."category" = 'shows'`;
 
+/** The game month ('YYYY-MM') of a timestamp column, which holds a UTC instant. */
+const monthOf = column =>
+  Prisma.sql`to_char((${column} AT TIME ZONE 'UTC') AT TIME ZONE ${gameTimeZone}, 'YYYY-MM')`;
+
+// The owner XP each paid place earned its entrant (competitionRewards).
+const ownerXpOfPlacement = Prisma.sql`CASE r."placement" ${Prisma.join(
+  Array.from({ length: paidPlaceCount }, (_, i) => i + 1).map(
+    place => Prisma.sql`WHEN ${place}::int THEN ${computePlacementAwards(place).userXp}::int`,
+  ),
+  ' ',
+)} ELSE 0 END`;
+
+// What one result added to a stored figure, and the column that dates it for the Monthly
+// totals: the settlement counts Horse Points and XP when it writes them, the rest on the
+// run date (utils/monthlyTotals.mjs).
+const gainColumns = {
+  xp: { amount: ownerXpOfPlacement, datedBy: Prisma.sql`r."createdAt"` },
+  points: { amount: Prisma.sql`r."horsePointsAwarded"`, datedBy: Prisma.sql`r."createdAt"` },
+  earnings: { amount: Prisma.sql`r."prizeWon"`, datedBy: Prisma.sql`r."runDate"` },
+  wins: {
+    amount: Prisma.sql`CASE WHEN r."placement" = 1 THEN 1 ELSE 0 END`,
+    datedBy: Prisma.sql`r."runDate"`,
+  },
+};
+
+/**
+ * What the shows still paying their placements have already added, per player or horse:
+ * `value` is the named gain, `wins` and `shows` the record. With a month, only that
+ * game month's; with a discipline, only its shows. There are few such shows at any time,
+ * so this reads few results.
+ */
+const gainsOfUnsettledShows = (kind, gain, { month, discipline } = {}) => {
+  const { amount, datedBy } = gainColumns[gain];
+  const subject = kind === 'player' ? resultPlayer : Prisma.sql`r."horseId"`;
+  return Prisma.sql`
+  SELECT ${subject} AS "subjectId", COALESCE(SUM(${amount}), 0)::float8 AS "value",
+         (COUNT(*) FILTER (WHERE r."placement" = 1))::int AS "wins",
+         COUNT(*)::int AS "shows"
+  FROM "competition_results" r
+  JOIN "horses" h ON h."id" = r."horseId"
+  WHERE ${isResultOfUnsettledShowSql} AND r."placement" IS NOT NULL${
+    month === undefined ? Prisma.empty : Prisma.sql` AND ${monthOf(datedBy)} = ${month}`
+  }${discipline === undefined ? Prisma.empty : Prisma.sql` AND r."discipline" = ${discipline}`}
+  GROUP BY 1`;
+};
+
+/** A board ranked by one stored figure, less what unsettled shows added to it. */
+const settledValues = (stored, gained) => Prisma.sql`
+  SELECT "subjectId", "value", ${noRecord}
+  FROM (
+    SELECT b."subjectId", b."value" - COALESCE(g."value", 0) AS "value"
+    FROM (${stored}) AS b LEFT JOIN (${gained}) AS g ON g."subjectId" = b."subjectId"
+  ) AS "settled"
+  WHERE "value" > 0`;
+
+/** Wins and shows entered, less those of unsettled shows. */
+const settledRecords = (records, gained) => Prisma.sql`
+  SELECT b."subjectId", b."wins" - COALESCE(g."wins", 0) AS "wins",
+         b."shows" - COALESCE(g."shows", 0) AS "shows"
+  FROM (${records}) AS b LEFT JOIN (${gained}) AS g ON g."subjectId" = b."subjectId"`;
+
 const winsOf = records => Prisma.sql`
   SELECT "subjectId", "wins" AS "value", "wins", "shows" FROM (${records}) AS "record"
   WHERE "wins" >= 1`;
@@ -140,72 +208,80 @@ const horseCounter = (month, category) => Prisma.sql`
   FROM "horse_monthly_totals"
   WHERE "month" = ${month} AND "category" = ${category} AND "value" > 0`;
 
+/** The Overall figure each value board reads from the tables the game keeps. */
+const overallValues = {
+  playerXp: Prisma.sql`SELECT "id" AS "subjectId", "xp"::float8 AS "value" FROM "User" WHERE "xp" > 0`,
+  playerEarnings: playerLifetimeEarnings,
+  horsePoints: Prisma.sql`SELECT "id" AS "subjectId", "horseXp"::float8 AS "value" FROM "horses" WHERE "horseXp" > 0`,
+  horseEarnings: Prisma.sql`SELECT "id" AS "subjectId", "totalEarnings"::float8 AS "value" FROM "horses" WHERE "totalEarnings" > 0`,
+};
+
+/** `records` of a board ranked by a figure that is `gain` (also its monthly category). */
+const valueBoard = (name, kind, gain) => ({
+  kind,
+  stat: 'value',
+  records: (period, { month }) =>
+    period === 'monthly'
+      ? settledValues(
+          (kind === 'player' ? playerCounter : horseCounter)(month, gain),
+          gainsOfUnsettledShows(kind, gain, { month }),
+        )
+      : settledValues(overallValues[name], gainsOfUnsettledShows(kind, gain)),
+});
+
+/** Every subject's settled wins and shows entered in the period. */
+const recordsOf = (kind, period, month) =>
+  period === 'monthly'
+    ? settledRecords(monthlyRecords(kind, month), gainsOfUnsettledShows(kind, 'wins', { month }))
+    : settledRecords(
+        kind === 'player' ? playerRecords : horseRecords(),
+        gainsOfUnsettledShows(kind, 'wins'),
+      );
+
 /**
  * Each board: its subject kind, which figure ranks it, and `records(period,
  * context)`, SQL with the columns subjectId, value, wins, shows.
  */
 const boards = {
-  playerXp: {
-    kind: 'player',
-    stat: 'value',
-    records: (period, { month }) =>
-      period === 'monthly'
-        ? playerCounter(month, 'xp')
-        : Prisma.sql`SELECT "id" AS "subjectId", "xp"::float8 AS "value", ${noRecord} FROM "User" WHERE "xp" > 0`,
-  },
-  playerEarnings: {
-    kind: 'player',
-    stat: 'value',
-    records: (period, { month }) =>
-      period === 'monthly' ? playerCounter(month, 'earnings') : playerLifetimeEarnings,
-  },
+  playerXp: valueBoard('playerXp', 'player', 'xp'),
+  playerEarnings: valueBoard('playerEarnings', 'player', 'earnings'),
   playerWins: {
     kind: 'player',
     stat: 'wins',
-    records: (period, { month }) =>
-      winsOf(period === 'monthly' ? monthlyRecords('player', month) : playerRecords),
+    records: (period, { month }) => winsOf(recordsOf('player', period, month)),
   },
   playerWinPercentage: {
     kind: 'player',
     stat: 'winPercentage',
-    records: (period, { month }) =>
-      winPercentageOf(period === 'monthly' ? monthlyRecords('player', month) : playerRecords),
+    records: (period, { month }) => winPercentageOf(recordsOf('player', period, month)),
   },
-  horsePoints: {
-    kind: 'horse',
-    stat: 'value',
-    records: (period, { month }) =>
-      period === 'monthly'
-        ? horseCounter(month, 'points')
-        : Prisma.sql`SELECT "id" AS "subjectId", "horseXp"::float8 AS "value", ${noRecord} FROM "horses" WHERE "horseXp" > 0`,
-  },
-  horseEarnings: {
-    kind: 'horse',
-    stat: 'value',
-    records: (period, { month }) =>
-      period === 'monthly'
-        ? horseCounter(month, 'earnings')
-        : Prisma.sql`SELECT "id" AS "subjectId", "totalEarnings"::float8 AS "value", ${noRecord} FROM "horses" WHERE "totalEarnings" > 0`,
-  },
+  horsePoints: valueBoard('horsePoints', 'horse', 'points'),
+  horseEarnings: valueBoard('horseEarnings', 'horse', 'earnings'),
   horseWins: {
     kind: 'horse',
     stat: 'wins',
-    records: (period, { month }) =>
-      winsOf(period === 'monthly' ? monthlyRecords('horse', month) : horseRecords()),
+    records: (period, { month }) => winsOf(recordsOf('horse', period, month)),
   },
   horseWinPercentage: {
     kind: 'horse',
     stat: 'winPercentage',
-    records: (period, { month }) =>
-      winPercentageOf(period === 'monthly' ? monthlyRecords('horse', month) : horseRecords()),
+    records: (period, { month }) => winPercentageOf(recordsOf('horse', period, month)),
   },
   discipline: {
     kind: 'horse',
     stat: 'wins',
     records: (period, { month, discipline }) =>
       period === 'monthly'
-        ? horseCounter(month, disciplineWinsCategory(discipline))
-        : winsOf(horseRecords(discipline)),
+        ? settledValues(
+            horseCounter(month, disciplineWinsCategory(discipline)),
+            gainsOfUnsettledShows('horse', 'wins', { month, discipline }),
+          )
+        : winsOf(
+            settledRecords(
+              horseRecords(discipline),
+              gainsOfUnsettledShows('horse', 'wins', { discipline }),
+            ),
+          ),
   },
 };
 

@@ -38,6 +38,8 @@ export {
   fragilePercent,
   hasActiveFragile,
 } from './rules/fragilePenalty.mjs';
+// What a placing awards: the leaderboards read its owner XP (Equoria-g31m4).
+export { computePlacementAwards, paidPlaceCount } from './rules/competitionRewards.mjs';
 export { isValidConformationClass } from './services/conformationShowScoring.mjs';
 export { backfillQueuedConformationShowHandling } from './services/conformationShowHandlingBackfill.mjs';
 // executeClosedShows is the overnight show executor: a service with an optional

@@ -432,8 +432,12 @@ export interface HorseShowResultRow {
   showId: number;
   showName: string | null;
   competitionType: { showType: string; discipline: string | null };
-  /** 'upcoming' before the show runs, 'running' while it settles, then 'completed'. */
-  status: 'upcoming' | 'running' | 'completed';
+  /**
+   * 'upcoming' before the show runs, 'running' while it settles, then 'completed';
+   * 'resultsDelayed' while it is held for staff, with the words to show for it.
+   */
+  status: 'upcoming' | 'running' | 'resultsDelayed' | 'completed';
+  statusLabel?: string;
   date: string | null;
   placement: number | null;
   horsePointsAwarded: number | null;

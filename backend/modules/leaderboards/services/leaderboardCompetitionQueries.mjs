@@ -19,41 +19,48 @@ export const winPercentageMinShows = 100;
  * Fetch the horse-leaderboard-profile row + competitionResults summary
  * used by `GET /api/leaderboards/horse/:horseId`. Returns `null` if the
  * row no longer exists. Any player may read it, so a show still paying its
- * placements is in neither the results nor `totalEarnings` (Equoria-54vp8).
+ * placements is in neither the results nor `totalEarnings` (Equoria-54vp8), as on the
+ * boards. The reads share one snapshot, so a placement paid between them is in both or in
+ * neither (Equoria-g31m4).
  *
  * @param {number} horseId
+ * @param {{ client?: object }} [options] a Prisma client
  * @returns {Promise<object|null>}
  */
-export async function getHorseProfileForLeaderboard(horseId) {
-  const [horse, unsettled] = await Promise.all([
-    prisma.horse.findUnique({
-      where: { id: horseId },
-      select: {
-        id: true,
-        name: true,
-        age: true,
-        dateOfBirth: true,
-        sex: true,
-        speed: true,
-        stamina: true,
-        agility: true,
-        balance: true,
-        strength: true,
-        precision: true,
-        intelligence: true,
-        flexibility: true,
-        obedience: true,
-        focus: true,
-        totalEarnings: true,
-        breed: { select: { name: true } },
-        competitionResults: {
-          select: { placement: true },
-          where: { placement: { not: null }, ...resultsOfSettledShows },
+export async function getHorseProfileForLeaderboard(horseId, { client = prisma } = {}) {
+  const { horse, unsettled } = await client.$transaction(
+    async tx => ({
+      horse: await tx.horse.findUnique({
+        where: { id: horseId },
+        select: {
+          id: true,
+          name: true,
+          age: true,
+          dateOfBirth: true,
+          sex: true,
+          speed: true,
+          stamina: true,
+          agility: true,
+          balance: true,
+          strength: true,
+          precision: true,
+          intelligence: true,
+          flexibility: true,
+          obedience: true,
+          focus: true,
+          totalEarnings: true,
+          breed: { select: { name: true } },
+          competitionResults: {
+            select: { placement: true },
+            where: { placement: { not: null }, ...resultsOfSettledShows },
+          },
         },
-      },
+      }),
+      unsettled: await unsettledGainsOfHorse(tx, horseId),
     }),
-    unsettledGainsOfHorse(prisma, horseId),
-  ]);
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
+  );
   return (
     horse && {
       ...horse,

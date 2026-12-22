@@ -66,6 +66,9 @@ function PlacementCell({ row }: { row: HorseShowResultRow }) {
   if (row.status === 'running') {
     return <span className="show-ledger__pending">Running</span>;
   }
+  if (row.status === 'resultsDelayed') {
+    return <span className="show-ledger__pending">{row.statusLabel ?? 'Results delayed'}</span>;
+  }
   if (row.placement === null) {
     return <>{UNKNOWN}</>;
   }

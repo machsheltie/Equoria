@@ -113,17 +113,16 @@ function placementNumber(placement) {
  * every result) and Points (cumulative Horse Points): the line under the
  * horse's name (q225), the same counts the owner's competition history reads,
  * less any show still paying its placements (Equoria-54vp8), as the show list below it.
+ * `tx` is the snapshot the horse row was read in.
  */
-async function showRecordOf(row) {
-  const [groups, unsettled] = await Promise.all([
-    prisma.competitionResult.groupBy({
-      by: ['placement'],
-      where: { horseId: row.id, ...resultsOfSettledShows },
-      _count: { _all: true },
-      _sum: { prizeWon: true },
-    }),
-    unsettledGainsOfHorse(prisma, row.id),
-  ]);
+async function showRecordOf(row, tx) {
+  const groups = await tx.competitionResult.groupBy({
+    by: ['placement'],
+    where: { horseId: row.id, ...resultsOfSettledShows },
+    _count: { _all: true },
+    _sum: { prizeWon: true },
+  });
+  const unsettled = await unsettledGainsOfHorse(tx, row.id);
   const record = {
     wins: 0,
     secondPlaces: 0,
@@ -230,19 +229,33 @@ function coatOf(phenotype) {
  *
  * @param {number} horseId
  * @param {string} viewerId
- * @param {{ includeHiddenTraits?: boolean }} [options] - true only for the game
- *   owner (`traits.hidden.view`): Trait Discovery then names hidden traits too.
+ * @param {{ includeHiddenTraits?: boolean, client?: object }} [options] - includeHiddenTraits:
+ *   true only for the game owner (`traits.hidden.view`): Trait Discovery then names hidden
+ *   traits too; client: a Prisma client for the horse and its show record.
  */
-export async function getHorseVisit(horseId, viewerId, { includeHiddenTraits = false } = {}) {
-  const row = await prisma.horse.findUnique({
-    where: { id: horseId },
-    include: {
-      breed: { select: { name: true } },
-      user: { select: { username: true } },
-      sire: { select: { id: true, name: true } },
-      dam: { select: { id: true, name: true } },
+export async function getHorseVisit(
+  horseId,
+  viewerId,
+  { includeHiddenTraits = false, client = prisma } = {},
+) {
+  // The horse and its show record share one snapshot, so a placement paid between the reads
+  // is in both or in neither (Equoria-g31m4).
+  const { row, showRecord } = await client.$transaction(
+    async tx => {
+      const row = await tx.horse.findUnique({
+        where: { id: horseId },
+        include: {
+          breed: { select: { name: true } },
+          user: { select: { username: true } },
+          sire: { select: { id: true, name: true } },
+          dam: { select: { id: true, name: true } },
+        },
+      });
+      return { row, showRecord: row && (await showRecordOf(row, tx)) };
     },
-  });
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
+  );
   if (!row) {
     return null;
   }
@@ -251,8 +264,7 @@ export async function getHorseVisit(horseId, viewerId, { includeHiddenTraits = f
   const phenotype = asFlagObject(row.phenotype);
   const studMode = studModeByStatus[row.studStatus] ?? null;
   const health = withHealth(row);
-  const [showRecord, careTeam, offspring] = await Promise.all([
-    showRecordOf(row),
+  const [careTeam, offspring] = await Promise.all([
     careTeamOf(row),
     prisma.horse.findMany({
       where: { OR: [{ sireId: row.id }, { damId: row.id }] },

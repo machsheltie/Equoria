@@ -10,6 +10,14 @@ export const resultsOfSettledShows = Object.freeze({
 });
 
 /**
+ * The same rule for raw SQL that reads "competition_results" as r: true for a result whose
+ * show has placements left to pay (Equoria-g31m4). Keep the two in step.
+ */
+export const isResultOfUnsettledShowSql = Prisma.sql`EXISTS (
+  SELECT 1 FROM "shows" s WHERE s."id" = r."showId" AND s."stagedOrdering" IS NOT NULL
+)`;
+
+/**
  * What a horse's shows that are still paying have already added to its stored lifetime
  * figures (Horse.horseXp and Horse.totalEarnings grow as each placement is paid). A read
  * that leaves those results out takes this off too, or the difference tells the outcome.
