@@ -212,6 +212,47 @@ export function confirmRecoveryAddressMessage(error: ApiError | null | undefined
 }
 
 /**
+ * Copy for a refused email verification link (Equoria-are38).
+ *
+ * Unknown, expired and wrong-address links are all one 400. The page sorts an
+ * already used link into its own "Already Verified" screen before this is read.
+ */
+export function verifyLinkMessage(error: ApiError | null | undefined): string {
+  const status = error?.statusCode;
+
+  if (status === 0) {
+    return "Can't reach the stable. Check your connection and try again.";
+  }
+  if (status === 429) {
+    return 'Too many tries. Wait a few minutes, then open the link again.';
+  }
+  if (status !== undefined && status >= 500) {
+    return 'Something went wrong on our end. Try the link again in a moment.';
+  }
+  return 'This link is no good or has run out. A verification link lasts 24 hours.';
+}
+
+/** Copy for a refused request for another verification email (Equoria-are38). */
+export function resendVerificationMessage(error: ApiError): string {
+  const status = error.statusCode;
+
+  if (status === 0) {
+    return "Can't reach the stable. Check your connection and try again.";
+  }
+  if (status === 400) {
+    // Five verification emails are still live.
+    return 'Several emails are already waiting for you. Use the newest one, or try again tomorrow.';
+  }
+  if (status === 401) {
+    return 'Your session expired. Log in again.';
+  }
+  if (status === 429) {
+    return 'Please wait a few minutes before asking for another email.';
+  }
+  return "We couldn't send the email. Try again in a moment.";
+}
+
+/**
  * Copy for a refused password reset (the reset-password page).
  *
  * A 4xx is the backend's authored refusal (an expired or used link, a policy

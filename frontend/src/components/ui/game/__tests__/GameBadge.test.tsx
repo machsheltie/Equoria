@@ -59,4 +59,17 @@ describe('GameBadge', () => {
     );
     expect(screen.getByTestId('badge').className).toContain('text-[var(--gold-bright)]');
   });
+
+  it('primary keeps its info tint and edge, with words in the primary text color (Equoria-are38)', () => {
+    render(
+      <GameBadge data-testid="badge" variant="primary">
+        System
+      </GameBadge>
+    );
+    const { className } = screen.getByTestId('badge');
+    expect(className).toContain('text-[var(--text-primary)]');
+    expect(className).not.toContain('text-[var(--status-info)]');
+    expect(className).toContain('bg-[var(--badge-info-bg)]');
+    expect(className).toContain('border-[var(--status-info)]');
+  });
 });

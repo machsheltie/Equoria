@@ -15,6 +15,8 @@ import { useVerifyEmail, useResendVerification, useVerificationStatus } from '..
 import { useAuth } from '../contexts/AuthContext';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
+import { resendVerificationMessage, verifyLinkMessage } from '@/lib/http/authErrorMessages';
+import '@/styles/auth.css';
 
 type VerificationState = 'idle' | 'verifying' | 'success' | 'error' | 'already-verified';
 
@@ -95,33 +97,26 @@ const VerifyEmailPage: React.FC = () => {
   if (state === 'already-verified') {
     return (
       <AuthLayout>
-        <div className="text-center space-y-5">
-          <div className="flex justify-center">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center magical-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%)',
-              }}
-            >
-              <CheckCircle className="w-8 h-8 text-white" />
+        <div className="auth-state auth-state--centered">
+          <div className="auth-medallion-row">
+            <div className="auth-medallion magical-glow">
+              <CheckCircle className="auth-medallion__icon auth-medallion__icon--bright" />
             </div>
           </div>
-          <div className="space-y-2">
-            <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-              Already Verified
-            </h2>
-            <p className="text-sm text-[var(--text-primary)]">
+          <div className="auth-message">
+            <h2 className="fantasy-header auth-heading">Already Verified</h2>
+            <p className="auth-text">
               Your email
               {verifiedEmail && (
                 <>
                   {' '}
-                  <strong className="text-white">{verifiedEmail}</strong>
+                  <strong className="auth-text__address">{verifiedEmail}</strong>
                 </>
               )}{' '}
               is already verified.
             </p>
           </div>
-          <Button type="button" className="w-full" onClick={enterGame}>
+          <Button type="button" className="auth-button" onClick={enterGame}>
             Continue to Home
           </Button>
         </div>
@@ -133,24 +128,15 @@ const VerifyEmailPage: React.FC = () => {
   if (state === 'verifying' || isVerifying) {
     return (
       <AuthLayout>
-        <div className="text-center space-y-5">
-          <div className="flex justify-center">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center"
-              style={{
-                background: 'linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%)',
-              }}
-            >
-              <Loader2 className="w-8 h-8 text-white animate-spin" />
+        <div className="auth-state auth-state--centered">
+          <div className="auth-medallion-row">
+            <div className="auth-medallion">
+              <Loader2 className="auth-medallion__icon auth-medallion__icon--bright animate-spin" />
             </div>
           </div>
-          <div className="space-y-2">
-            <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-              Verifying Your Email
-            </h2>
-            <p className="text-sm text-[var(--text-primary)]">
-              Please wait while we verify your email…
-            </p>
+          <div className="auth-message">
+            <h2 className="fantasy-header auth-heading">Verifying Your Email</h2>
+            <p className="auth-text">Please wait while we verify your email…</p>
           </div>
         </div>
       </AuthLayout>
@@ -161,36 +147,27 @@ const VerifyEmailPage: React.FC = () => {
   if (state === 'success') {
     return (
       <AuthLayout>
-        <div className="text-center space-y-5">
-          <div className="flex justify-center">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center magical-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%)',
-              }}
-            >
-              <CheckCircle className="w-8 h-8 text-white" />
+        <div className="auth-state auth-state--centered">
+          <div className="auth-medallion-row">
+            <div className="auth-medallion magical-glow">
+              <CheckCircle className="auth-medallion__icon auth-medallion__icon--bright" />
             </div>
           </div>
-          <div className="space-y-2">
-            <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-              Email Verified!
-            </h2>
-            <p className="text-sm text-[var(--text-primary)]">
+          <div className="auth-message">
+            <h2 className="fantasy-header auth-heading">Email Verified!</h2>
+            <p className="auth-text">
               Your email
               {verifiedEmail && (
                 <>
                   {' '}
-                  <strong className="text-white">{verifiedEmail}</strong>
+                  <strong className="auth-text__address">{verifiedEmail}</strong>
                 </>
               )}{' '}
               has been successfully verified.
             </p>
-            <p className="text-sm" style={{ color: 'var(--celestial-primary)' }}>
-              You now have full access to Equoria!
-            </p>
+            <p className="auth-good-news">You now have full access to Equoria!</p>
           </div>
-          <Button type="button" className="w-full" onClick={enterGame}>
+          <Button type="button" className="auth-button" onClick={enterGame}>
             Enter the Realm
           </Button>
         </div>
@@ -202,69 +179,56 @@ const VerifyEmailPage: React.FC = () => {
   if (state === 'error' || verifyError) {
     return (
       <AuthLayout>
-        <div className="text-center space-y-5">
-          <div className="flex justify-center">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center"
-              style={{ background: 'var(--status-error)' }}
-            >
-              <XCircle className="w-8 h-8 text-white" />
+        <div className="auth-state auth-state--centered">
+          <div className="auth-medallion-row">
+            <div className="auth-medallion auth-medallion--refused">
+              <XCircle className="auth-medallion__icon auth-medallion__icon--bright" />
             </div>
           </div>
-          <div className="space-y-2">
-            <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-              Verification Failed
-            </h2>
-            <p className="text-sm text-[var(--text-primary)]">
-              {verifyError?.message || 'The verification link is invalid or has expired.'}
-            </p>
+          <div className="auth-message">
+            <h2 className="fantasy-header auth-heading">Verification Failed</h2>
+            <p className="auth-text">{verifyLinkMessage(verifyError)}</p>
           </div>
 
           {isAuthLoading ? (
-            <p className="text-sm text-[var(--text-primary)] inline-flex items-center justify-center gap-2 pt-1">
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <p className="auth-text auth-wait auth-wait--spaced">
+              <Loader2 className="auth-small-icon animate-spin" aria-hidden="true" />
               Checking your account…
             </p>
           ) : isAuthenticated ? (
-            <div className="space-y-3 pt-1">
-              <p className="text-xs text-[var(--text-muted)]">
-                Would you like us to send a new verification email?
-              </p>
+            <div className="auth-actions auth-actions--spaced">
+              <p className="auth-note">Would you like us to send a new verification email?</p>
               <Button
                 type="button"
-                className="w-full"
+                className="auth-button"
                 onClick={handleResend}
                 disabled={isResending}
               >
                 {isResending ? (
-                  <span className="inline-flex items-center gap-2">
-                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span className="auth-button__label">
+                    <RefreshCw className="auth-small-icon animate-spin" />
                     Sending…
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-2">
-                    <Mail className="w-4 h-4" />
+                  <span className="auth-button__label">
+                    <Mail className="auth-small-icon" />
                     Resend Verification Email
                   </span>
                 )}
               </Button>
               {resendSuccess && (
-                <p className="text-sm" style={{ color: 'var(--celestial-primary)' }}>
+                <p className="auth-good-news">
                   A new verification email has been sent. Check your inbox!
                 </p>
               )}
               {resendError && (
-                <p className="text-[var(--role-danger-text)] text-sm">
-                  {resendError.message || 'Failed to send verification email. Try again later.'}
-                </p>
+                <p className="auth-refusal">{resendVerificationMessage(resendError)}</p>
               )}
             </div>
           ) : (
-            <div className="space-y-2 pt-1">
-              <p className="text-xs text-[var(--text-muted)]">
-                Please log in to request a new verification email.
-              </p>
-              <Button type="button" className="w-full" onClick={() => navigate('/login')}>
+            <div className="auth-message auth-actions--spaced">
+              <p className="auth-note">Please log in to request a new verification email.</p>
+              <Button type="button" className="auth-button" onClick={() => navigate('/login')}>
                 Go to Login
               </Button>
             </div>
@@ -277,83 +241,71 @@ const VerifyEmailPage: React.FC = () => {
   // ── Idle (no token, not verified) ────────────────────────────────────
   return (
     <AuthLayout>
-      <div className="text-center space-y-5">
-        <div className="flex justify-center">
-          <div
-            className="w-16 h-16 rounded-full flex items-center justify-center"
-            style={{
-              background: 'linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%)',
-            }}
-          >
-            <Mail className="w-8 h-8 text-white" />
+      <div className="auth-state auth-state--centered">
+        <div className="auth-medallion-row">
+          <div className="auth-medallion">
+            <Mail className="auth-medallion__icon auth-medallion__icon--bright" />
           </div>
         </div>
-        <div className="space-y-2">
-          <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-            Verify Your Email
-          </h2>
+        <div className="auth-message">
+          <h2 className="fantasy-header auth-heading">Verify Your Email</h2>
         </div>
 
         {isAuthLoading ? (
-          <div className="space-y-3" data-testid="verify-email-loading">
+          <div className="auth-actions" data-testid="verify-email-loading">
             {fromLogin && (
-              <p
-                role="status"
-                data-testid="verify-email-login-gate"
-                className="text-sm font-medium text-[var(--gold-light)]"
-              >
+              <p role="status" data-testid="verify-email-login-gate" className="auth-gate">
                 Your email address must be verified before you can enter Equoria.
               </p>
             )}
-            <p className="text-sm text-[var(--text-primary)] inline-flex items-center justify-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <p className="auth-text auth-wait">
+              <Loader2 className="auth-small-icon animate-spin" aria-hidden="true" />
               Checking your verification status…
             </p>
           </div>
         ) : isAuthenticated ? (
-          <div className="space-y-3">
+          <div className="auth-actions">
             {fromLogin && (
-              <p
-                role="status"
-                data-testid="verify-email-login-gate"
-                className="text-sm font-medium text-[var(--gold-light)]"
-              >
+              <p role="status" data-testid="verify-email-login-gate" className="auth-gate">
                 Your email address must be verified before you can enter Equoria.
               </p>
             )}
-            <p className="text-sm text-[var(--text-primary)]">
+            <p className="auth-text">
               Please check your inbox for a verification email. Click the link to verify your
               account.
             </p>
-            <Button type="button" className="w-full" onClick={handleResend} disabled={isResending}>
+            <Button
+              type="button"
+              className="auth-button"
+              onClick={handleResend}
+              disabled={isResending}
+            >
               {isResending ? (
-                <span className="inline-flex items-center gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin" />
+                <span className="auth-button__label">
+                  <RefreshCw className="auth-small-icon animate-spin" />
                   Sending…
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-2">
-                  <Mail className="w-4 h-4" />
+                <span className="auth-button__label">
+                  <Mail className="auth-small-icon" />
                   Resend Verification Email
                 </span>
               )}
             </Button>
             {resendSuccess && (
-              <p className="text-sm" style={{ color: 'var(--celestial-primary)' }}>
+              <p className="auth-good-news">
                 A new verification email has been sent. Check your inbox!
               </p>
             )}
             {resendError && (
-              <p className="text-[var(--role-danger-text)] text-sm">
-                {resendError.message || 'Failed to send verification email. Try again later.'}
-              </p>
+              <p className="auth-refusal">{resendVerificationMessage(resendError)}</p>
             )}
             {/* Equoria-voasj: nothing past this page opens until the email is
                 confirmed, so the only other way out is signing out. */}
             <Button
               type="button"
               variant="secondary"
-              className="w-full"
+              className="auth-button"
               onClick={logout}
               disabled={isLoggingOut}
             >
@@ -361,17 +313,15 @@ const VerifyEmailPage: React.FC = () => {
             </Button>
           </div>
         ) : (
-          <div className="space-y-2">
-            <p className="text-sm text-[var(--text-primary)]">
-              Please log in to verify your email or access your account.
-            </p>
-            <Button type="button" className="w-full" onClick={() => navigate('/login')}>
+          <div className="auth-message">
+            <p className="auth-text">Please log in to verify your email or access your account.</p>
+            <Button type="button" className="auth-button" onClick={() => navigate('/login')}>
               Go to Login
             </Button>
             <Button
               type="button"
               variant="secondary"
-              className="w-full"
+              className="auth-button"
               onClick={() => navigate('/register')}
             >
               Create Account

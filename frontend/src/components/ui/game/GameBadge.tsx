@@ -31,7 +31,8 @@ const gameBadgeVariants = cva(
           'bg-[var(--badge-success-bg)] border-[var(--status-success)] text-[var(--status-success)]',
         warning:
           'bg-[var(--badge-warning-bg)] border-[var(--status-warning)] text-[var(--status-warning)]',
-        primary: 'bg-[var(--badge-info-bg)] border-[var(--status-info)] text-[var(--status-info)]',
+        // Info blue words on their own tint fall under 4.5:1 at this size; the tint and edge carry the blue.
+        primary: 'bg-[var(--badge-info-bg)] border-[var(--status-info)] text-[var(--text-primary)]',
         outline: 'bg-transparent border-[var(--glass-border)] text-[var(--text-primary)]',
         common:
           'bg-[var(--badge-common-bg)] border-[var(--rarity-common)] text-[var(--rarity-common)]',
