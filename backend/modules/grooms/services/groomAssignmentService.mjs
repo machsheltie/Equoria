@@ -329,22 +329,30 @@ export async function removeAssignment(assignmentId, userId, reason = 'Manual re
     throw new Error('Assignment is already inactive');
   }
 
-  // Deactivate the assignment
-  const updatedAssignment = await prisma.groomAssignment.update({
-    where: { id: assignmentId },
-    data: {
-      isActive: false,
-      endDate: new Date(),
-    },
-    include: {
-      groom: {
-        select: { id: true, name: true },
-      },
-      foal: {
-        select: { id: true, name: true },
-      },
-    },
-  });
+  // Deactivate the assignment. The groom's row is locked first (Equoria-6y89o), as a
+  // release and a retirement write it first: a show entry holds that row while it takes
+  // the fee, so the groom cannot leave the horse between its check and its commit.
+  const updatedAssignment = await withRetryableTxMapping(
+    prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${assignment.groom.id} FOR NO KEY UPDATE`;
+      return tx.groomAssignment.update({
+        where: { id: assignmentId },
+        data: {
+          isActive: false,
+          endDate: new Date(),
+        },
+        include: {
+          groom: {
+            select: { id: true, name: true },
+          },
+          foal: {
+            select: { id: true, name: true },
+          },
+        },
+      });
+    }),
+    { message: 'Could not unassign the groom just now. Please try again.' },
+  );
 
   logger.info(
     `[groomAssignmentService] Removed assignment: ${assignment.groom.name} -> ${assignment.foal.name} (${reason})`,

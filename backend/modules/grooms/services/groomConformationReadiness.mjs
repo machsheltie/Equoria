@@ -24,20 +24,58 @@ export async function loadHorsesWithConformationGroom(db, horseIds, userId) {
   if (horseIds.length === 0) {
     return new Set();
   }
+  const ready = await findReadyAssignments(db, { foalId: { in: horseIds } }, userId);
+  return new Set(ready.map(row => row.foalId));
+}
+
+/** The active assignments matching `where` whose groom is on `userId`'s staff and may work, by groom id. */
+async function findReadyAssignments(db, where, userId) {
   const rows = await db.groomAssignment.findMany({
-    where: { foalId: { in: horseIds }, userId, isActive: true },
+    where: { ...where, userId, isActive: true },
+    orderBy: { groomId: 'asc' },
     select: {
+      id: true,
       foalId: true,
+      groomId: true,
       groom: {
         select: { userId: true, name: true, retired: true, isActive: true, feeUnpaidSince: true },
       },
     },
   });
-  const ready = new Set();
-  for (const row of rows) {
-    if (row.groom?.userId === userId && checkGroomMayWork(row.groom).allowed) {
-      ready.add(row.foalId);
+  return rows.filter(row => row.groom?.userId === userId && checkGroomMayWork(row.groom).allowed);
+}
+
+/**
+ * Hold one ready groom of this horse for the rest of the caller's transaction
+ * (Equoria-6y89o, owner ruling Q-DESK-549): true when the horse has one, and then
+ * it still has one when the caller commits. The rule is
+ * loadHorsesWithConformationGroom's, read again once the groom's row is locked.
+ *
+ * What the two locks shut out:
+ * - The Groom row (FOR NO KEY UPDATE, the lock an update of it takes): a release,
+ *   a retirement, an unpaid fee and a removed assignment each write or lock it
+ *   before they end anything.
+ * - The Horse row (FOR KEY SHARE, the lock a row naming the horse takes anyway): a
+ *   new or replacing assignment locks the horse FOR UPDATE first. That door does not
+ *   touch the groom it replaces, so the horse is what orders it.
+ * A sale is ordered by the seller's User row, which the caller already holds. A horse
+ * retiring at 21 loses its staff under its own row only, but the entry rules refuse a
+ * horse that old before this is asked.
+ *
+ * Lock order: Horse, then Groom, as the assignment and the show settlements take
+ * them; several grooms in ascending id. Call it with the User and show rows held.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {{ horseId: number, userId: string }} input
+ * @returns {Promise<boolean>}
+ */
+export async function holdReadyGroomTx(tx, { horseId, userId }) {
+  await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR KEY SHARE`;
+  for (const { id, groomId } of await findReadyAssignments(tx, { foalId: horseId }, userId)) {
+    await tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${groomId} FOR NO KEY UPDATE`;
+    if ((await findReadyAssignments(tx, { id }, userId)).length === 1) {
+      return true;
     }
   }
-  return ready;
+  return false;
 }

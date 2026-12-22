@@ -16,8 +16,9 @@ import {
   evaluateEntryRules,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
+  paradeGroomRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
-import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
+import { holdReadyGroomTx, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 
 export { entryRefusals } from '../../../utils/competitionEntryRules.mjs';
 
@@ -100,6 +101,26 @@ export async function checkEntryEligibility(
   });
   if (code) {
     throw new EntryRefusalError(code, entryRefusalMessage(code, { activeTypes }));
+  }
+}
+
+/**
+ * Parades only (owner ruling Q-DESK-549, Equoria-6y89o): decide the groom rule
+ * again with the groom's row held, so the groom cannot leave between this check and
+ * the entry's commit. checkEntryEligibility only reads it, before the show row is
+ * locked; the groom has to come after the show (enterShowTx, lock order). Call it
+ * before any money moves. Throws the same refusal; other shows take no lock here.
+ *
+ * @param {object} tx - the entry transaction's Prisma client
+ * @param {{ show: { showType?: string }, horseId: number, userId: string }} input
+ */
+export async function holdParadeGroomTx(tx, { show, horseId, userId }) {
+  if (show.showType !== 'parade') {
+    return;
+  }
+  const code = paradeGroomRefusal(show, await holdReadyGroomTx(tx, { horseId, userId }));
+  if (code) {
+    throw new EntryRefusalError(code);
   }
 }
 
