@@ -62,10 +62,11 @@ describe('SectionLoading', () => {
 });
 
 describe('SectionLoading visible line (Equoria-wj2no)', () => {
-  it('stays steady in the readable supporting color, never fading', () => {
+  it('stays steady in the supporting color on its own dark ground, never fading', () => {
     render(<SectionLoading />);
     const line = screen.getByText('Loading…');
     expect(line).toHaveStyle({ color: 'var(--text-secondary)' });
+    expect(line.getAttribute('style')).toContain('background-color: var(--bg-midnight)');
     expect(line).not.toHaveClass('animate-pulse');
   });
 });
