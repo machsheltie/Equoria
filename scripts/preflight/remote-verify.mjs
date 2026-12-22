@@ -12,9 +12,10 @@
  * the same decision through acceptRemoteResult() unless EQUORIA_CHANGED_TESTS=local.
  *
  * It passes only when the newest changed-tests.yml run for exactly this commit
- * is a completed, successful push run in this repository, its test step really
- * ran, and its evidence shows every test this commit needs (selected again
- * here, against the master tip GitHub reports now) passed. Everything else
+ * is a completed, successful push run in this repository, the test step of each
+ * of its parts really ran, and their evidence shows that every test this commit
+ * needs (selected and split again here, against the master tip GitHub reports
+ * now) passed in the one part it belongs to. Everything else
  * blocks, including any error while asking; with --wait-minutes a passing
  * network or GitHub error is asked again until then. A green run alone is not
  * proof:
@@ -40,10 +41,12 @@ import {
   evidenceFileName,
   evidenceSchema,
   jobName,
+  planJobName,
   remoteRepo,
   repoRoot,
   requiredSteps,
   selectForCommit,
+  splitIntoParts,
   workflowPath,
 } from './remote-selection.mjs';
 
@@ -97,27 +100,44 @@ export function chooseRun(runsResponse, sha, newerThan = 0) {
   return { run: runs.reduce((a, b) => (b.run_number > a.run_number ? b : a)), reason: null };
 }
 
-function jobReasons(jobsResponse, sha) {
+function jobReasons(jobsResponse, sha, partCount) {
   const jobs = Array.isArray(jobsResponse?.jobs) ? jobsResponse.jobs : [];
-  const job = jobs.find((j) => j.name === jobName);
-  if (!job || jobs.length !== 1 || jobsResponse.total_count !== 1) {
-    return [['jobNotProved', `the run does not have exactly one job named "${jobName}"`]];
+  const partNames = Array.from({ length: partCount }, (_, i) => jobName(i + 1, partCount));
+  const wanted = [planJobName, ...partNames];
+  if (jobs.length !== wanted.length || jobsResponse.total_count !== wanted.length) {
+    return [
+      [
+        'jobNotProved',
+        `the run does not have exactly the ${wanted.length} jobs this commit needs (${partCount} part(s) and the plan)`,
+      ],
+    ];
   }
-  if (job.status !== 'completed' || job.conclusion !== 'success' || job.head_sha !== sha) {
-    return [['jobNotProved', `job "${jobName}" is ${job.conclusion ?? job.status}`]];
-  }
-  return requiredSteps
-    .map((name) => [name, (job.steps ?? []).filter((s) => s.name === name)])
-    .filter(([, steps]) => steps.length !== 1 || steps[0].conclusion !== 'success')
-    .map(([name, steps]) => [
-      'stepNotProved',
-      `step "${name}" is ${steps.length === 1 ? steps[0].conclusion : 'missing or repeated'}`,
-    ]);
+  return wanted.flatMap((name) => {
+    // The number of jobs is right, so a repeated one means another is missing.
+    const job = jobs.find((j) => j.name === name);
+    if (!job) {
+      return [['jobNotProved', `job "${name}" is missing`]];
+    }
+    if (job.status !== 'completed' || job.conclusion !== 'success' || job.head_sha !== sha) {
+      return [['jobNotProved', `job "${name}" is ${job.conclusion ?? job.status}`]];
+    }
+    return (name === planJobName ? [] : requiredSteps)
+      .map((step) => [step, (job.steps ?? []).filter((s) => s.name === step)])
+      .filter(([, steps]) => steps.length !== 1 || steps[0].conclusion !== 'success')
+      .map(([step, steps]) => [
+        'stepNotProved',
+        `step "${step}" of "${name}" is ${steps.length === 1 ? steps[0].conclusion : 'missing or repeated'}`,
+      ]);
+  });
 }
 
-function evidenceReasons({ evidence, run, sha, base, selection }) {
+const hasPassed = (row) =>
+  Number.isInteger(row?.passed) && row.passed > 0 && row.failed === 0 && row.notRun === 0;
+
+/** What is wrong with one part's evidence. `planned` lists the files that part had to run. */
+function partReasons({ evidence, part, partCount, planned, run, sha, base }) {
   if (!evidence || evidence.schema !== evidenceSchema || !Array.isArray(evidence.files)) {
-    return [['evidenceMissing', 'the run left no readable evidence of which tests it ran']];
+    return [['evidenceMissing', 'no readable evidence of which tests ran']];
   }
   const reasons = [];
   if (evidence.sha !== sha) {
@@ -130,6 +150,12 @@ function evidenceReasons({ evidence, run, sha, base, selection }) {
   ) {
     reasons.push(['evidenceWrongRun', 'the evidence belongs to another run or attempt']);
   }
+  if (evidence.part !== part || evidence.partCount !== partCount) {
+    reasons.push([
+      'evidenceWrongPart',
+      `the evidence is for part ${evidence.part} of ${evidence.partCount}`,
+    ]);
+  }
   if (evidence.base !== base) {
     reasons.push([
       'staleBase',
@@ -137,20 +163,46 @@ function evidenceReasons({ evidence, run, sha, base, selection }) {
     ]);
   }
   const rows = new Map(evidence.files.map((row) => [row?.file, row]));
-  const missing = [...selection.backend, ...selection.frontend].filter((file) => {
-    const row = rows.get(file);
-    return !(
-      row &&
-      Number.isInteger(row.passed) &&
-      row.passed > 0 &&
-      row.failed === 0 &&
-      row.notRun === 0
-    );
-  });
+  const missing = planned.filter((file) => !hasPassed(rows.get(file)));
   if (missing.length > 0) {
     reasons.push([
       'testsNotProved',
       `${missing.length} required test file(s) have no passing result: ${missing.slice(0, 5).join(', ')}`,
+    ]);
+  }
+  // With every planned file present, any other row is a repeat or another part's
+  // file. The parts share no file, so this is what makes "exactly once" true.
+  if (missing.length === 0 && evidence.files.length !== planned.length) {
+    reasons.push([
+      'testsNotAsPlanned',
+      `the evidence lists ${evidence.files.length} test file(s), but this part has ${planned.length}`,
+    ]);
+  }
+  return reasons;
+}
+
+function evidenceReasons({ evidence, run, sha, base, parts }) {
+  if (!Array.isArray(evidence)) {
+    return [['evidenceMissing', 'the run left no readable evidence of which tests it ran']];
+  }
+  const reasons = parts.flatMap(({ backend, frontend }, i) =>
+    partReasons({
+      evidence: evidence[i],
+      part: i + 1,
+      partCount: parts.length,
+      planned: [...backend, ...frontend],
+      run,
+      sha,
+      base,
+    }).map(([code, message]) => [
+      code,
+      parts.length === 1 ? message : `part ${i + 1} of ${parts.length}: ${message}`,
+    ])
+  );
+  if (evidence.length > parts.length) {
+    reasons.push([
+      'evidenceWrongPart',
+      `there are ${evidence.length} evidence files for ${parts.length} part(s)`,
     ]);
   }
   return reasons;
@@ -181,7 +233,7 @@ function uncoveredNotes(selection) {
  * @param {object|null} input.selection     selectForCommit() result for sha and base
  * @param {object|null} input.runs          GET actions/runs?head_sha=
  * @param {object|null} input.jobs          GET actions/runs/<id>/jobs
- * @param {object|null} input.evidence      parsed evidence.json of that run attempt
+ * @param {object[]|null} input.evidence    parsed evidence.json of each part of that run attempt, in order
  * @param {string[]} [input.errors]         anything that went wrong while asking
  * @param {number} [input.newerThan]        ignore runs up to this run number
  * @returns {{ ok: boolean, waitable: boolean, reasons: {code: string, message: string}[], notes: string[], run: object|null }}
@@ -238,17 +290,12 @@ export function decideRemoteResult({
       reasons.push(['runNotFinished', `the run is ${run.status}`]);
     } else if (run.conclusion !== 'success') {
       reasons.push(['runNotSuccessful', `the run ended "${run.conclusion}"`]);
-    } else {
-      reasons.push(...jobReasons(jobs, sha));
-      reasons.push(
-        ...evidenceReasons({
-          evidence,
-          run,
-          sha,
-          base,
-          selection: selection ?? { backend: [], frontend: [] },
-        })
-      );
+    } else if (selection && selection.problems.length === 0) {
+      // Without a usable selection (already a reason above) there is no split to
+      // compare the run with.
+      const parts = splitIntoParts(selection);
+      reasons.push(...jobReasons(jobs, sha, parts.length));
+      reasons.push(...evidenceReasons({ evidence, run, sha, base, parts }));
     }
   }
   const blocking = reasons.map(([code, message]) => ({ code, message }));
@@ -296,7 +343,7 @@ function gh(args) {
 const ghApi = (route) =>
   JSON.parse(gh(['api', '--hostname', 'github.com', `repos/${remoteRepo}/${route}`]));
 
-function downloadEvidence(run) {
+function downloadEvidence(run, part) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'equoriaRemoteEvidence-'));
   try {
     gh([
@@ -306,7 +353,7 @@ function downloadEvidence(run) {
       '--repo',
       `github.com/${remoteRepo}`,
       '--name',
-      artifactName(run.run_attempt),
+      artifactName(run.run_attempt, part),
       '--dir',
       dir,
     ]);
@@ -333,7 +380,12 @@ export async function verifyRemote({ sha, expectedBase = null, newerThan = 0 }) 
     const { run } = chooseRun(asked.runs, sha, newerThan);
     if (run?.status === 'completed' && run.conclusion === 'success') {
       asked.jobs = ghApi(`actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
-      asked.evidence = downloadEvidence(run);
+      if (asked.selection) {
+        // Kept only when complete: after an error, some parts say nothing.
+        asked.evidence = splitIntoParts(asked.selection).map((_, i) =>
+          downloadEvidence(run, i + 1)
+        );
+      }
     }
   } catch (error) {
     errors.push(error.message);

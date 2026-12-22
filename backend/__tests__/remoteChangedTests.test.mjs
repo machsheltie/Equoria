@@ -25,85 +25,16 @@ import {
   isCheckDefinition,
   jobName,
   migrationTests,
+  planJobName,
   requiredSteps,
   requiredTests,
   selectForCommit,
   workflowPath,
 } from '../../scripts/preflight/remote-selection.mjs';
+import { base, codes, horseTest, otherSha, pageTest, proved, sha } from './helpers/remoteLanding.mjs';
 import { acceptRemoteResult, decideRemoteResult, waitForVerdict } from '../../scripts/preflight/remote-verify.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const sha = 'a'.repeat(40);
-const base = 'b'.repeat(40);
-const otherSha = 'c'.repeat(40);
-const repository = { full_name: 'machsheltie/Equoria' };
-const horseTest = 'backend/modules/horses/__tests__/horseService.test.mjs';
-const pageTest = 'frontend/src/pages/StablePage.test.tsx';
-
-/** A landing GitHub has proved; `change` edits one part of it. */
-function proved(change = () => {}) {
-  const input = {
-    sha,
-    base,
-    expectedBase: base,
-    selection: {
-      backend: [...alwaysTests, horseTest],
-      frontend: [pageTest],
-      changedTests: [horseTest, pageTest],
-      definitionChanges: [],
-      problems: [],
-    },
-    runs: {
-      total_count: 1,
-      workflow_runs: [
-        {
-          id: 50923461909,
-          path: workflowPath,
-          event: 'push',
-          status: 'completed',
-          conclusion: 'success',
-          head_branch: `${branchPrefix}0frao`,
-          head_sha: sha,
-          run_attempt: 1,
-          run_number: 7,
-          repository,
-          head_repository: repository,
-        },
-      ],
-    },
-    jobs: {
-      total_count: 1,
-      jobs: [
-        {
-          name: jobName,
-          status: 'completed',
-          conclusion: 'success',
-          head_sha: sha,
-          steps: ['Set up job', ...requiredSteps, 'Complete job'].map(name => ({
-            name,
-            conclusion: 'success',
-          })),
-        },
-      ],
-    },
-    evidence: {
-      schema: 1,
-      repository: repository.full_name,
-      runId: 50923461909,
-      runAttempt: 1,
-      sha,
-      base,
-      files: [...alwaysTests, horseTest, pageTest].map(file => ({
-        file,
-        passed: 3,
-        failed: 0,
-        notRun: 0,
-      })),
-    },
-  };
-  change(input, input.runs.workflow_runs[0]);
-  return input;
-}
 
 const tempRoots = [];
 afterEach(() => {
@@ -133,8 +64,6 @@ function tempRepo() {
   git('init', '-q');
   return { cwd, write, commit };
 }
-
-const codes = verdict => verdict.reasons.map(r => r.code);
 
 describe('decideRemoteResult', () => {
   it('accepts a successful run of every needed test for exactly this commit and master', () => {
@@ -760,26 +689,49 @@ describe('the GitHub runner', () => {
 describe('changed-tests.yml', () => {
   const text = fs.readFileSync(path.join(root, workflowPath), 'utf8');
   const workflow = yaml.load(text);
-  const [job] = Object.values(workflow.jobs);
+  const { planParts: plan, changedTests: job } = workflow.jobs;
 
   it('can only be started by a push to remoteCheck/**, read-only and without secrets', () => {
     expect(workflow.on).toEqual({ push: { branches: [`${branchPrefix}**`] } });
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(job.permissions).toBeUndefined();
+    expect(plan.permissions).toBeUndefined();
     expect(text).not.toMatch(/secrets\.|continue-on-error/);
-    expect(job.steps[0].with['persist-credentials']).toBe(false);
-    expect(job['timeout-minutes']).toBeGreaterThan(0);
+    for (const { steps } of [plan, job]) {
+      expect(steps[0].with['persist-credentials']).toBe(false);
+    }
+    expect(plan['timeout-minutes']).toBeGreaterThan(0);
+    expect(job['timeout-minutes']).toBe(90);
   });
 
-  it('has the one job, the unconditional steps and the artifact the verifier looks for', () => {
-    expect(Object.keys(workflow.jobs)).toHaveLength(1);
-    expect(job.name).toBe(jobName);
+  it('has the plan job, one job per part, the unconditional steps and the artifact the verifier looks for', () => {
+    expect(Object.keys(workflow.jobs)).toEqual(['planParts', 'changedTests']);
+    expect(plan.name).toBe(planJobName);
+    expect(job.name).toBe(jobName('${{ matrix.part }}', '${{ needs.planParts.outputs.partCount }}'));
+    expect(plan.if).toBeUndefined();
     expect(job.if).toBeUndefined();
+    expect(plan.steps.every(s => s.if === undefined)).toBe(true);
+    expect(job.needs).toBe('planParts');
+    // Only the planned parts: no include, exclude or limit beside them.
+    expect(job.strategy).toEqual({
+      'fail-fast': false,
+      matrix: { part: '${{ fromJSON(needs.planParts.outputs.parts) }}' },
+    });
+    expect(plan.outputs).toEqual({
+      parts: '${{ steps.plan.outputs.parts }}',
+      partCount: '${{ steps.plan.outputs.partCount }}',
+    });
+    expect(plan.steps.find(s => s.id === 'plan').run).toBe('node scripts/preflight/remote-run.mjs plan');
+    // The test steps are told which part they are, and nothing else narrows them.
+    expect(job.env).toEqual({
+      TEST_PART: '${{ matrix.part }}',
+      TEST_PART_COUNT: '${{ needs.planParts.outputs.partCount }}',
+    });
     const steps = requiredSteps.map(name => job.steps.filter(s => s.name === name));
     expect(steps.map(s => s.length)).toEqual(requiredSteps.map(() => 1));
     expect(steps.every(([s]) => s.if === undefined)).toBe(true);
     const upload = steps.at(-1)[0].with;
-    expect(upload.name).toBe(artifactName('${{ github.run_attempt }}'));
+    expect(upload.name).toBe(artifactName('${{ github.run_attempt }}', '${{ matrix.part }}'));
     expect(path.posix.basename(upload.path)).toBe(evidenceFileName);
   });
 });

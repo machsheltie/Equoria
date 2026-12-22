@@ -27,11 +27,17 @@ export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 export const remoteRepo = 'machsheltie/Equoria';
 export const workflowPath = '.github/workflows/changed-tests.yml';
 export const branchPrefix = 'remoteCheck/';
-export const jobName = 'Changed tests';
+export const planJobName = 'Plan the parts';
+export const jobName = (part, partCount) => `Changed tests (${part} of ${partCount})`;
 export const requiredSteps = ['Select changed tests', 'Run changed tests', 'Upload evidence'];
 export const evidenceFileName = 'evidence.json';
-export const evidenceSchema = 1;
-export const artifactName = (runAttempt) => `changedTestsEvidence-${runAttempt}`;
+export const evidenceSchema = 2;
+export const artifactName = (runAttempt, part) => `changedTestsEvidence-${runAttempt}-part${part}`;
+
+// A commit with more test files than this is tested in several jobs side by
+// side (Equoria-nflo6). Measured: 48 mixed files took 18 to 31 minutes of the
+// job's 90; the slowest single file took 211 seconds.
+export const filesPerPart = 50;
 
 export const alwaysTests = ['backend/modules/horses/__tests__/bayBreedsCarrySealBrown.test.mjs'];
 export const migrationTests = [
@@ -103,6 +109,33 @@ export function requiredTests({
       .filter((p) => !exists(p))
       .map((p) => `${p} must always run but is not in the commit; update remote-selection.mjs`),
   };
+}
+
+const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const backwards = (text) => [...text].reverse().join('');
+
+/**
+ * Deals the selected tests out to as many parts as they need; a small commit
+ * has one. Each file is in exactly one part. The runner and the verifier both
+ * call this, so they expect the same files in the same part.
+ *
+ * Files are dealt in the order of their endings, because the ending names the
+ * kind of test: every part gets its share of the slow kinds.
+ */
+export function splitIntoParts({ backend, frontend }) {
+  const deal = [...backend, ...frontend]
+    .map((file) => ({ file, key: backwards(file) }))
+    .sort((a, b) => compareText(a.key, b.key))
+    .map(({ file }) => file);
+  const partCount = Math.max(1, Math.ceil(deal.length / filesPerPart));
+  const inFrontend = new Set(frontend);
+  return Array.from({ length: partCount }, (_, part) => {
+    const files = deal.filter((_file, i) => i % partCount === part).sort();
+    return {
+      backend: files.filter((file) => !inFrontend.has(file)),
+      frontend: files.filter((file) => inFrontend.has(file)),
+    };
+  });
 }
 
 /**

@@ -13,8 +13,13 @@
 #   - The credentials below are throwaway test values for the Postgres service
 #     container inside this job, the same ones test.yml uses.
 #
-# scripts/preflight/remote-verify.mjs reads the file path, job name, step names
-# and artifact name; the constants are in scripts/preflight/remote-selection.mjs
+# The first job splits the selected tests into parts and one job runs each: a
+# small commit has one part, one with hundreds of test files has several, side by
+# side (Equoria-nflo6). A landing needs every part of the same run attempt, so to
+# repeat a run choose "Re-run all jobs", never "Re-run failed jobs".
+#
+# scripts/preflight/remote-verify.mjs reads the file path, job names, step names
+# and artifact names; the constants are in scripts/preflight/remote-selection.mjs
 # and backend/__tests__/remoteChangedTests.test.mjs keeps the two in step.
 
 name: 'Changed Tests'
@@ -40,10 +45,46 @@ env:
   FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 
 jobs:
+  planParts:
+    name: 'Plan the parts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      partCount: ${{ steps.plan.outputs.partCount }}
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Commit history (without old file contents) to find where the branch
+          # leaves master.
+          fetch-depth: 0
+          filter: 'blob:none'
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Before any install, so a branch that is behind master fails in seconds.
+      - name: Plan the parts
+        id: plan
+        run: node scripts/preflight/remote-run.mjs plan
+
   changedTests:
-    name: 'Changed tests'
+    name: 'Changed tests (${{ matrix.part }} of ${{ needs.planParts.outputs.partCount }})'
+    needs: planParts
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      # Let the other parts finish, so one run names every failing test.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.planParts.outputs.parts) }}
+    env:
+      TEST_PART: ${{ matrix.part }}
+      TEST_PART_COUNT: ${{ needs.planParts.outputs.partCount }}
 
     services:
       postgres:
@@ -80,7 +121,7 @@ jobs:
             frontend/package-lock.json
             packages/database/package-lock.json
 
-      # Before any install, so a branch that is behind master fails in seconds.
+      # This part's share. Fails if master moved after the plan.
       - name: Select changed tests
         id: select
         run: node scripts/preflight/remote-run.mjs select
@@ -115,14 +156,14 @@ jobs:
           npm run seed
           npm run seed:breeds
 
-      # Writes the evidence file only when every selected test file ran and passed.
+      # Writes the evidence file only when every test file of this part ran and passed.
       - name: Run changed tests
         run: node scripts/preflight/remote-run.mjs run "$RUNNER_TEMP/changedTestsEvidence/evidence.json"
 
       - name: Upload evidence
         uses: actions/upload-artifact@v7
         with:
-          name: changedTestsEvidence-${{ github.run_attempt }}
+          name: changedTestsEvidence-${{ github.run_attempt }}-part${{ matrix.part }}
           path: ${{ runner.temp }}/changedTestsEvidence/evidence.json
           if-no-files-found: error
           retention-days: 7

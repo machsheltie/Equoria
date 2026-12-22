@@ -2,12 +2,20 @@
 /**
  * GitHub-runner side of .github/workflows/changed-tests.yml (Equoria-0frao).
  *
+ *   node scripts/preflight/remote-run.mjs plan
+ *     Refuses a commit that does not contain the current master and sets the
+ *     step outputs `parts` ("[1,2]") and `partCount`: one job runs each part.
  *   node scripts/preflight/remote-run.mjs select
- *     Refuses a commit that does not contain the current master, prints the
- *     tests it will run and sets the `frontendCount` step output.
+ *     Prints the tests of this job's part and sets the `frontendCount` step
+ *     output.
  *   node scripts/preflight/remote-run.mjs run <evidence-file>
  *     Runs those tests and, only when every one of them ran and passed, writes
- *     the evidence remote-verify.mjs demands before a landing.
+ *     the part's evidence. remote-verify.mjs demands it of every part before a
+ *     landing.
+ *
+ * TEST_PART and TEST_PART_COUNT say which part `select` and `run` are for. Each
+ * job selects and splits the tests again, and fails if its part does not fit,
+ * for example because master moved after the plan.
  *
  * A Jest or Vitest exit code of 0 is not enough: each selected file must appear
  * in the runner's JSON report and every test in it must have run and passed, so
@@ -30,7 +38,13 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baseRef, profileArgv, withoutGitEnv } from './changed-checks.mjs';
-import { branchPrefix, evidenceSchema, repoRoot, selectForCommit } from './remote-selection.mjs';
+import {
+  branchPrefix,
+  evidenceSchema,
+  repoRoot,
+  selectForCommit,
+  splitIntoParts,
+} from './remote-selection.mjs';
 
 const backendBatchSize = 10;
 const log = (msg) => console.error(`[changed-tests] ${msg}`);
@@ -182,10 +196,33 @@ function runTests(selection, reportDir) {
   return { rows, problems };
 }
 
+/** The part named by TEST_PART and TEST_PART_COUNT. Throws unless it fits this commit's split. */
+export function partToRun(selection, env) {
+  const parts = splitIntoParts(selection);
+  const part = parts.findIndex((_, i) => String(i + 1) === env.TEST_PART) + 1;
+  if (part === 0 || env.TEST_PART_COUNT !== String(parts.length)) {
+    throw new Error(
+      `asked for part ${env.TEST_PART} of ${env.TEST_PART_COUNT}, but this commit needs parts 1 to ${parts.length}`
+    );
+  }
+  return { part, partCount: parts.length, ...parts[part - 1] };
+}
+
+const setOutputs = (env, outputs) => {
+  if (env.GITHUB_OUTPUT) {
+    appendFileSync(
+      env.GITHUB_OUTPUT,
+      Object.entries(outputs)
+        .map(([name, value]) => `${name}=${value}\n`)
+        .join('')
+    );
+  }
+};
+
 async function main() {
   const [command, evidenceFile] = process.argv.slice(2);
-  if (command !== 'select' && !(command === 'run' && evidenceFile)) {
-    console.error('usage: remote-run.mjs select | run <evidence-file>');
+  if (!['plan', 'select'].includes(command) && !(command === 'run' && evidenceFile)) {
+    console.error('usage: remote-run.mjs plan | select | run <evidence-file>');
     return 2;
   }
   const env = process.env;
@@ -205,9 +242,6 @@ async function main() {
 
   const selection = await selectForCommit({ sha, base });
   log(`commit ${sha}, master ${base}`);
-  for (const file of [...selection.backend, ...selection.frontend]) {
-    log(`  ${file}`);
-  }
   for (const file of selection.notCovered) {
     log(`note: changed test not run here (GitHub's full gate runs it after landing): ${file}`);
   }
@@ -226,15 +260,30 @@ async function main() {
     return 1;
   }
 
+  if (command === 'plan') {
+    const parts = splitIntoParts(selection);
+    log(
+      `${selection.backend.length + selection.frontend.length} test file(s), ${parts.length} part(s)`
+    );
+    setOutputs(env, {
+      parts: JSON.stringify(parts.map((_, i) => i + 1)),
+      partCount: parts.length,
+    });
+    return 0;
+  }
+
+  const mine = partToRun(selection, env);
+  log(`part ${mine.part} of ${mine.partCount}`);
+  for (const file of [...mine.backend, ...mine.frontend]) {
+    log(`  ${file}`);
+  }
   if (command === 'select') {
-    if (env.GITHUB_OUTPUT) {
-      appendFileSync(env.GITHUB_OUTPUT, `frontendCount=${selection.frontend.length}\n`);
-    }
+    setOutputs(env, { frontendCount: mine.frontend.length });
     return 0;
   }
 
   const reportDir = path.join(path.dirname(path.resolve(evidenceFile)), 'reports');
-  const { rows, problems } = runTests(selection, reportDir);
+  const { rows, problems } = runTests(mine, reportDir);
   if (problems.length > 0) {
     problems.forEach((p) => log(`FAILED: ${p}`));
     return 1;
@@ -250,6 +299,8 @@ async function main() {
         runAttempt: Number(env.GITHUB_RUN_ATTEMPT),
         sha,
         base,
+        part: mine.part,
+        partCount: mine.partCount,
         files: rows,
       },
       null,

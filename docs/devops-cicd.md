@@ -160,23 +160,31 @@ changes the check itself. Both are on the laptop, not in Git. By hand:
    `scripts/preflight/remote-selection.mjs` selects: every changed test file (no
    cap), the related tests `changed-checks.mjs` picks (its caps), the bay-breed
    test, and the migration parity and replay tests when breed data or a
-   migration changed. Backend files run one at a time. Only when every selected
-   file is reported and every test in it ran and passed does it upload an
-   evidence file naming the commit, the master tip and each test file. A skipped
-   or filtered-out test fails the run.
+   migration changed. Up to 50 test files run in one job. A commit with more is
+   split into parts of at most 50, one job each, side by side, because hundreds
+   of files do not fit one job's 90 minutes (Equoria-nflo6); the first job,
+   "Plan the parts", works out how many. Backend files run one at a time within
+   a job. Only when every file of its part is reported and every test in it ran
+   and passed does a job upload an evidence file naming the commit, the master
+   tip, the part and each test file. A skipped or filtered-out test fails the
+   run.
 3. **Verify.** `node scripts/preflight/remote-verify.mjs --wait-minutes 110`
    waits and decides; the hook asks the same question again, once, when master
-   is pushed. It selects the tests again on the laptop, from the commit, and
-   requires evidence for each. While waiting, a network or GitHub error is asked
+   is pushed. It selects and splits the tests again on the laptop, from the commit,
+   and requires each part's own evidence, listing exactly the files of that part,
+   so together the parts ran every needed file once. While waiting, a network or GitHub error is asked
    again; one that is still there at the end of the wait blocks. Lines starting
    `NOT RUN` name changed tests this check does not cover.
 
 **What blocks:** no run for this exact commit and workflow file; a run that is
 queued, running, cancelled, skipped, timed out or failed; a newer run that is not
-green; a pull-request or fork run; a skipped or missing test step; missing or
+green; a pull-request or fork run; a missing, extra, repeated or unfinished part;
+a skipped or missing test step; missing or
 expired evidence (kept 7 days), or evidence from another commit, run or attempt;
 a master that moved since the tests ran; a needed test file that did not run, or
-in which any test was skipped; and any error while asking GitHub.
+in which any test was skipped; a test file listed twice or in another part; and
+any error while asking GitHub. "Re-run failed jobs" does not help: the parts that
+passed then belong to the earlier attempt. Use "Re-run all jobs" or push again.
 
 **A commit that changes the check itself** must land with local tests
 (`EQUORIA_CHANGED_TESTS=local`), because its own edited copy would be judging
