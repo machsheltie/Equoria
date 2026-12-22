@@ -1,3 +1,9 @@
+-- Equoria-wupyn. Swiss Warmblood = the home studbook (ZVCH/FECH), purebred (Q-DESK-680 A, Q-DESK-760). Founder weights are game estimates.
+-- Black one 5-point step into the Bay family (Q-DESK-682 B): the Elite Suisse mare list 2026 has 12 Rappe among 670 CH mares and the Swiss
+-- Breed Classic 3-year-old catalogues (2019, 2021-2025, n=280) none. A_Agouti a/a 0.20 -> 0.15; the other five weights x 1.0625, so A/a : At/a
+-- stays 0.8 : 0.2 and A/A : A/At : At/At stays 0.64 : 0.32 : 0.04 (Q-DESK-672). Visible Black 12.3% -> 9.2%.
+-- Tobiano added at 1 in 200 (Q-DESK-681 A): Unique von Gurbrue CH is registered as bay tobiano from a tobiano sire line (no lab certificate
+-- seen). No TO/TO founders. Grey, Cream, rabicano and the other modifiers, shades and markings do not move.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Swiss Warmblood', 'Show Jumping', $json${
   "allowedAlleles": {
@@ -40,7 +46,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w"
     ],
     "TO_Tobiano": [
-      "to/to"
+      "to/to",
+      "TO/to"
     ],
     "O_FrameOvero": [
       "n/n"
@@ -78,12 +85,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/E": 0.27
     },
     "A_Agouti": {
-      "a/a": 0.2,
-      "A/a": 0.384,
-      "A/A": 0.2048,
-      "A/At": 0.1024,
-      "At/At": 0.0128,
-      "At/a": 0.096
+      "a/a": 0.15,
+      "A/a": 0.408,
+      "A/A": 0.2176,
+      "A/At": 0.1088,
+      "At/At": 0.0136,
+      "At/a": 0.102
     },
     "Cr_Cream": {
       "n/n": 0.98,
@@ -111,7 +118,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w": 1
     },
     "TO_Tobiano": {
-      "to/to": 1
+      "to/to": 0.995,
+      "TO/to": 0.005
     },
     "O_FrameOvero": {
       "n/n": 1
