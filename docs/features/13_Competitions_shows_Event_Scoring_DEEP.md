@@ -5,7 +5,7 @@ Recovered design intent • consolidated 6 October 2026
 > **Current ridden-show scoring (later owner rulings).** The October reconstruction below remains useful for historical context; it does not override the later scoring decisions.
 >
 > - Luck is a single positive roll of **+1% to +10%** in whole percentages; it never subtracts points. Active **Heart** sets a **+5% minimum**, not an extra five points or a reroll.
-> - There is **no generic +5 matching-trait bonus**. Active **Fragile** applies a separate **−1%** modifier in qualifying disciplines; other traits do not currently alter ridden-show scores.
+> - There is **no generic +5 matching-trait bonus**. Active **Fragile** applies a separate **−1%** modifier in qualifying disciplines. Some other traits (Biddable, Brave and Excitable, for example) also change the score, each only through its own rule; the scorer linked below lists every one.
 > - See [`scoreShowEntries`, `rollLuckPercent` and `effectiveLuckPercent`](../../backend/modules/competition/services/competitionScoring.mjs) and the [golden ridden-show settlement test](../../backend/modules/competition/__tests__/goldenRiddenShowScore.integration.test.mjs) for the later rulings and regression coverage. These rules are for standard ridden shows, not conformation or parades.
 
 Purpose of this volume
