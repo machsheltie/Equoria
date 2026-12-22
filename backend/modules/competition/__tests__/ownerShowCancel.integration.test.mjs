@@ -10,6 +10,14 @@
  *
  * Real Express app, real JWT, real CSRF, real staff check-in, real database.
  * No mocks.
+ *
+ * Game-wide suite lock exclusive (Equoria-0ynxh): the file asserts the
+ * game-wide show escrow balance, so another file paying from that escrow at the
+ * same moment breaks the count (showExecutionProgression did, by its 200-coin
+ * third prize). The balance stays asserted because a club prize going back to
+ * the treasury writes no ledger row: nothing else proves it left the escrow.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -188,6 +196,17 @@ const escrowAccountBalance = async () =>
   Number(
     (await prisma.systemAccount.findUnique({ where: { name: 'showEscrow' }, select: { balance: true } }))?.balance ?? 0,
   );
+/** What the player's ledger says about this show's cancel, the escrow's side and the player's. */
+const cancelLedgerOf = (userId, showId) =>
+  prisma.userTransaction.findMany({
+    where: {
+      userId,
+      category: { in: ['showCancelledEntryRefund', 'showCancelledEntryFeeRefund'] },
+      metadata: { path: ['showId'], equals: showId },
+    },
+    select: { type: true, amount: true, category: true, balanceAfter: true, metadata: true },
+    orderBy: { id: 'asc' },
+  });
 const showRow = showId => prisma.show.findUnique({ where: { id: showId } });
 
 describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => {
@@ -260,6 +279,28 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
     expect(await moneyOf(second.owner.id)).toBe(40);
     expect(await treasuryOf(club.id)).toBe(100_000);
     expect(await escrowAccountBalance()).toBe(escrowBefore - 1_050);
+    // Each fee left the escrow for its own entrant, on the record, once.
+    for (const [entrant, balanceAfter] of [
+      [first, 100],
+      [second, 40],
+    ]) {
+      expect(await cancelLedgerOf(entrant.owner.id, show.id)).toEqual([
+        {
+          type: 'debit',
+          amount: 25,
+          category: 'showCancelledEntryRefund',
+          balanceAfter: null,
+          metadata: { showId: show.id, systemAccount: 'showEscrow', systemAccountSide: 'debit' },
+        },
+        {
+          type: 'credit',
+          amount: 25,
+          category: 'showCancelledEntryFeeRefund',
+          balanceAfter,
+          metadata: { showId: show.id },
+        },
+      ]);
+    }
   });
 
   it('a second cancel is refused and changes nothing; two at once refund once', async () => {

@@ -8,6 +8,12 @@
  * pattern): `buyClothiersPiece` with an explicit storefront fixture that puts real
  * catalog pieces on sale, against the real database, the real ledger and the real grant
  * seam. The fixture changes nothing but the sale switch.
+ *
+ * Game-wide suite lock exclusive (Equoria-0ynxh): the file asserts the exact
+ * change of the game-wide burn balance, so another file paying into it at the
+ * same moment breaks the count. It runs alone.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

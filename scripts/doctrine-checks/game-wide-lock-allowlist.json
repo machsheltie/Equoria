@@ -84,6 +84,14 @@
   ],
   "exclusiveWithoutAllRowJob": [
     {
+      "file": "backend/modules/competition/__tests__/ownerShowCancel.integration.test.mjs",
+      "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying from that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-0ynxh)."
+    },
+    {
+      "file": "backend/modules/economy/clothiers/__tests__/clothiersPurchase.integration.test.mjs",
+      "reason": "The file asserts the exact change of the game-wide burn balance (a SystemAccount every purchase pays into), so another file paying into it at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-0ynxh)."
+    },
+    {
       "file": "backend/modules/competition/__tests__/vanishedShareRegularAndClubShows.integration.test.mjs",
       "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying into that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-0mnse)."
     },
