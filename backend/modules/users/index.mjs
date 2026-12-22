@@ -26,6 +26,7 @@ export {
   resultsOfPlayer,
   isResultOfPlayer,
   resultsOfSettledShows,
+  unsettledGainsOfHorse,
   listedResultIdsOfPlayer,
   myResultsListLimit,
   myResultsOrder,

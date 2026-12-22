@@ -29,11 +29,14 @@ export default function ResultsSummary({ results }: ResultsSummaryProps) {
           <Calendar className="h-4 w-4 mr-1" aria-hidden="true" />
           {results?.date ? formatDate(results.date) : '—'}
         </div>
-        <div className="flex items-center text-sm text-slate-400">
-          <Users className="h-4 w-4 mr-1" aria-hidden="true" />
-          <span data-testid="total-participants">{results?.totalParticipants || 0}</span>
-          <span className="ml-1">participants</span>
-        </div>
+        {/* The count is read from the results, so there is none until they are in. */}
+        {!results?.resultsPending && (
+          <div className="flex items-center text-sm text-slate-400">
+            <Users className="h-4 w-4 mr-1" aria-hidden="true" />
+            <span data-testid="total-participants">{results?.totalParticipants || 0}</span>
+            <span className="ml-1">participants</span>
+          </div>
+        )}
       </div>
 
       {/* Prize Distribution */}

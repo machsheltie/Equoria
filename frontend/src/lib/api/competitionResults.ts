@@ -131,6 +131,12 @@ export interface CompetitionResults {
     third: number | null;
   } | null;
   results: ParticipantResult[];
+  /**
+   * True while the show's results are not in yet: the server sends none until every
+   * placing is paid, then all of them together (owner ruling Q-DESK-1053 A). Absent
+   * once they are in, and for a missing show.
+   */
+  resultsPending?: true;
 }
 
 /**
@@ -152,6 +158,7 @@ export function resultIdOf(row: ParticipantResult): number | undefined {
 export function toCompetitionResults(envelope: ShowResultsEnvelope): CompetitionResults {
   const { show, results } = envelope;
   const paysPrizes = show !== null && show.showType !== 'conformation';
+  const isPending = show !== null && show.status !== 'completed';
   const paidFor = (placement: number): number | null =>
     results.find((r) => r.placement === placement)?.prizeWon ?? null;
 
@@ -183,6 +190,7 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
       resultIds.set(row, r.resultId);
       return row;
     }),
+    ...(isPending ? { resultsPending: true as const } : {}),
   };
 }
 

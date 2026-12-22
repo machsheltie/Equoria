@@ -157,7 +157,8 @@ export async function listBrowseShows(where, { skip, take }, { client = prisma }
       const settledIds = new Set(await getSettledShowIds(completedIds, { client: tx }));
       return { shows: rows.map(row => toBrowseShow(row, settledIds)), total };
     },
-    { isolationLevel: 'RepeatableRead' },
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
   );
 }
 

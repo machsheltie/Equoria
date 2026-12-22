@@ -7,6 +7,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { resultsOfSettledShows, unsettledGainsOfHorse } from '../../users/index.mjs';
 
 /**
  * Equoria-xxdqh (owner ruling 2026-10-22): the minimum shows entered before a
@@ -17,35 +18,45 @@ export const winPercentageMinShows = 100;
 /**
  * Fetch the horse-leaderboard-profile row + competitionResults summary
  * used by `GET /api/leaderboards/horse/:horseId`. Returns `null` if the
- * row no longer exists.
+ * row no longer exists. Any player may read it, so a show still paying its
+ * placements is in neither the results nor `totalEarnings` (Equoria-54vp8).
  *
  * @param {number} horseId
  * @returns {Promise<object|null>}
  */
-export function getHorseProfileForLeaderboard(horseId) {
-  return prisma.horse.findUnique({
-    where: { id: horseId },
-    select: {
-      id: true,
-      name: true,
-      dateOfBirth: true,
-      sex: true,
-      speed: true,
-      stamina: true,
-      agility: true,
-      balance: true,
-      strength: true,
-      precision: true,
-      intelligence: true,
-      flexibility: true,
-      obedience: true,
-      focus: true,
-      totalEarnings: true,
-      breed: { select: { name: true } },
-      competitionResults: {
-        select: { placement: true },
-        where: { placement: { not: null } },
+export async function getHorseProfileForLeaderboard(horseId) {
+  const [horse, unsettled] = await Promise.all([
+    prisma.horse.findUnique({
+      where: { id: horseId },
+      select: {
+        id: true,
+        name: true,
+        dateOfBirth: true,
+        sex: true,
+        speed: true,
+        stamina: true,
+        agility: true,
+        balance: true,
+        strength: true,
+        precision: true,
+        intelligence: true,
+        flexibility: true,
+        obedience: true,
+        focus: true,
+        totalEarnings: true,
+        breed: { select: { name: true } },
+        competitionResults: {
+          select: { placement: true },
+          where: { placement: { not: null }, ...resultsOfSettledShows },
+        },
       },
-    },
-  });
+    }),
+    unsettledGainsOfHorse(prisma, horseId),
+  ]);
+  return (
+    horse && {
+      ...horse,
+      totalEarnings: Math.max(0, (Number(horse.totalEarnings) || 0) - unsettled.winnings),
+    }
+  );
 }

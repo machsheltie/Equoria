@@ -80,7 +80,8 @@ export async function getShowResultCrests(showId, viewerId, { client = prisma } 
  *   keyed by the `showId` of each row of the page
  */
 export async function getHorseHistoryCrests(horseId, page, { client = prisma } = {}) {
-  const { rows } = await getHorseShowResults(horseId, page);
+  // The owner's own list, so the page holds the same rows in the same order.
+  const { rows } = await getHorseShowResults(horseId, page, { includeUnsettled: true });
   const showIds = [...new Set(rows.map(row => row.showId))];
   if (showIds.length === 0) {
     return {};

@@ -38,7 +38,7 @@ import { getHorseAgeYears } from '../../utils/horseAge.mjs';
 import { asFlagObject } from '../../utils/jsonbArrayGuard.mjs';
 import { withoutUnrevealedTraits } from '../../modules/breeding/index.mjs';
 import { getHorseShowResults } from '../../modules/competition/index.mjs';
-import { resultsOfSettledShows } from '../../modules/users/index.mjs';
+import { resultsOfSettledShows, unsettledGainsOfHorse } from '../../modules/users/index.mjs';
 import {
   dormantTraitKeys,
   playerTraitDefinition,
@@ -115,18 +115,21 @@ function placementNumber(placement) {
  * less any show still paying its placements (Equoria-54vp8), as the show list below it.
  */
 async function showRecordOf(row) {
-  const groups = await prisma.competitionResult.groupBy({
-    by: ['placement'],
-    where: { horseId: row.id, ...resultsOfSettledShows },
-    _count: { _all: true },
-    _sum: { prizeWon: true },
-  });
+  const [groups, unsettled] = await Promise.all([
+    prisma.competitionResult.groupBy({
+      by: ['placement'],
+      where: { horseId: row.id, ...resultsOfSettledShows },
+      _count: { _all: true },
+      _sum: { prizeWon: true },
+    }),
+    unsettledGainsOfHorse(prisma, row.id),
+  ]);
   const record = {
     wins: 0,
     secondPlaces: 0,
     thirdPlaces: 0,
     winnings: 0,
-    points: row.horseXp ?? 0,
+    points: Math.max(0, (row.horseXp ?? 0) - unsettled.horsePoints),
   };
   for (const group of groups) {
     const place = placementNumber(group.placement);

@@ -15,6 +15,7 @@
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { isResultOfPlayer } from '../../users/index.mjs';
 import { paradeRibbon } from '../rules/competitionRewards.mjs';
+import { getSettledShowIds } from '../shows/showSettlementRecovery.mjs';
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -202,23 +203,36 @@ const showSelect = {
  * A show that does not exist answers with `show: null` and no results (the
  * route's long-standing 200 + [] contract).
  *
+ * The results stay hidden from everyone until every placing is paid, then show all
+ * together (owner ruling Q-DESK-1053 A, Equoria-54vp8). Until then a show that is running
+ * or only partly paid answers as a closed show with no results yet. The settled check
+ * comes first: a settled show stays settled, so the rows read after it are complete.
+ *
  * @param {number} showId
  * @param {string} viewerId - req.user.id; never taken from the client.
  * @returns {Promise<{ success: true, showId: number, count: number, show: object|null, results: object[] }>}
  */
 export async function getShowResultsView(showId, viewerId) {
+  const settled = (await getSettledShowIds([showId])).includes(showId);
   const [show, rows] = await Promise.all([
     prisma.show.findUnique({ where: { id: showId }, select: showSelect }),
-    prisma.competitionResult.findMany({
-      where: { showId },
-      select: resultSelect,
-      // The same order byPlacementThenScore applies below, so the rows kept are
-      // the top of the field: placement ascending (unplaced last), score
-      // descending, id breaking ties so the cut is stable.
-      orderBy: [{ placement: { sort: 'asc', nulls: 'last' } }, { score: 'desc' }, { id: 'asc' }],
-      take: showResultsLimit,
-    }),
+    settled
+      ? prisma.competitionResult.findMany({
+          where: { showId },
+          select: resultSelect,
+          // The same order byPlacementThenScore applies below, so the rows kept are
+          // the top of the field: placement ascending (unplaced last), score
+          // descending, id breaking ties so the cut is stable.
+          orderBy: [
+            { placement: { sort: 'asc', nulls: 'last' } },
+            { score: 'desc' },
+            { id: 'asc' },
+          ],
+          take: showResultsLimit,
+        })
+      : [],
   ]);
+  const isSettling = !settled && ['executing', 'completed'].includes(show?.status);
   const results = rows.map(row => toResultView(row, viewerId)).sort(byPlacementThenScore);
   return {
     success: true,
@@ -233,9 +247,9 @@ export async function getShowResultsView(showId, viewerId) {
             name: show.name,
             discipline: show.discipline,
             showType: show.showType,
-            ...toPlayerShowStatus(show.status),
+            ...toPlayerShowStatus(isSettling ? 'closed' : show.status),
             scheduledRunDate: toIsoOrNull(show.runDate),
-            executedAt: toIsoOrNull(show.executedAt),
+            executedAt: settled ? toIsoOrNull(show.executedAt) : null,
             prize: show.prize,
           }
         : null,
@@ -321,15 +335,23 @@ export function toHorseShowRow(show, result) {
  *
  * A show that still holds its staged ordering has placements left to pay
  * (Equoria-54vp8). It is listed without its result, as running (or as results
- * delayed while it is held for the owner), until the last one is paid. The reads
- * share one snapshot, so a show that settles between them is not half seen.
+ * delayed while it is held for staff), until the last one is paid. The horse's
+ * own owner is the exception: this horse's result was paid and announced to them
+ * when it was written, so their list carries it at once. The reads share one
+ * snapshot, so a show that settles between them is not half seen.
  *
  * @param {number} horseId
  * @param {{ skip: number, take: number }} page
+ * @param {{ includeUnsettled?: boolean, client?: object }} [options] includeUnsettled:
+ *   true only when the caller has proved the viewer owns the horse; client: a Prisma client
  * @returns {Promise<{ rows: object[], total: number }>}
  */
-export async function getHorseShowResults(horseId, { skip, take }) {
-  const { entries, results, settlingIds } = await prisma.$transaction(
+export async function getHorseShowResults(
+  horseId,
+  { skip, take },
+  { includeUnsettled = false, client = prisma } = {},
+) {
+  const { entries, results, settlingIds } = await client.$transaction(
     async tx => {
       const entries = await tx.showEntry.findMany({
         where: { horseId },
@@ -356,11 +378,12 @@ export async function getHorseShowResults(horseId, { skip, take }) {
       });
       return { entries, results, settlingIds: new Set(settling.map(s => s.id)) };
     },
-    { isolationLevel: 'RepeatableRead' },
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
   );
 
   const resultByShow = new Map(
-    results.filter(r => !settlingIds.has(r.showId)).map(r => [r.showId, r]),
+    results.filter(r => includeUnsettled || !settlingIds.has(r.showId)).map(r => [r.showId, r]),
   );
   const showsById = new Map(entries.map(e => [e.show.id, e.show]));
   for (const r of results) {
@@ -373,7 +396,7 @@ export async function getHorseShowResults(horseId, { skip, take }) {
     // A show the owner cancelled disappears from the list (Equoria-mm47a, P-25m).
     .filter(show => show.status !== 'cancelled' || resultByShow.has(show.id))
     .map(show =>
-      settlingIds.has(show.id) && show.status === 'completed'
+      settlingIds.has(show.id) && show.status === 'completed' && !resultByShow.has(show.id)
         ? toHorseShowRow({ ...show, status: 'executing' }, null)
         : toHorseShowRow(show, resultByShow.get(show.id) ?? null),
     )

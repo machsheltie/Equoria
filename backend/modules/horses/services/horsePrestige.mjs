@@ -248,20 +248,26 @@ export async function computeHorsePrestige(horseId, client = prisma) {
 /**
  * A horse's Prestige by discipline/type (bible: recorded in the discipline and
  * overall; overall is the sum of these, never a second grant). A show still paying its
- * placements counts once the last one is paid (Equoria-54vp8).
+ * placements counts once the last one is paid (Equoria-54vp8), unless the horse's own
+ * owner is reading.
  *
  * @param {number} horseId
  * @param {object} [client]
+ * @param {{ includeUnsettled?: boolean }} [options] true only for the horse's owner
  * @returns {Promise<Array<{ showType: string, discipline: string, prestige: number }>>}
  */
-export async function horsePrestigeByDiscipline(horseId, client = prisma) {
+export async function horsePrestigeByDiscipline(
+  horseId,
+  client = prisma,
+  { includeUnsettled = false } = {},
+) {
   return client.$queryRaw`
     SELECT "showType", "discipline", SUM("prestigeAwarded")::int AS "prestige"
     FROM "horse_prestige_events" e
     WHERE "horseId" = ${horseId}
-      AND NOT EXISTS (
+      AND (${includeUnsettled} OR NOT EXISTS (
         SELECT 1 FROM "shows" s WHERE s."id" = e."showId" AND s."stagedOrdering" IS NOT NULL
-      )
+      ))
     GROUP BY "showType", "discipline"
     ORDER BY "showType", "discipline"`;
 }
@@ -272,23 +278,28 @@ export async function horsePrestigeByDiscipline(horseId, client = prisma) {
  * newest settled first. Only rows that awarded Prestige are listed as earning
  * shows; the totals are sums of the same ledger rows, so they always agree. Any player
  * may read it, so a show still paying its placements is in none of the three
- * (Equoria-54vp8).
+ * (Equoria-54vp8). The horse's own owner, already paid and told, sees it in all three.
  * No rank (ranks do not exist yet, Equoria-jyf8c.1) and no ownership history.
  *
  * @param {number} horseId
  * @param {object} [client]
+ * @param {{ includeUnsettled?: boolean }} [options] true only for the horse's owner
  * @returns {Promise<{ total: number,
  *   byType: Array<{ showType: string, discipline: string, prestige: number }>,
  *   shows: Array<{ showId: number, showName: string|null, showType: string,
  *     discipline: string, placement: number, prestigeAwarded: number, settledAt: Date }> }>}
  */
-export async function getHorsePrestigeRecord(horseId, client = prisma) {
+export async function getHorsePrestigeRecord(
+  horseId,
+  client = prisma,
+  { includeUnsettled = false } = {},
+) {
   // One snapshot for both reads: a Prestige row committed between them (a show
   // settling) is seen by both of them or by neither, so the total always equals the sum of
   // the per-type totals and of the listed shows. A caller already inside a transaction
   // keeps its own snapshot.
   const read = async db => {
-    const byType = await horsePrestigeByDiscipline(horseId, db);
+    const byType = await horsePrestigeByDiscipline(horseId, db, { includeUnsettled });
     const total = byType.reduce((sum, type) => sum + type.prestige, 0);
     const shows = await db.$queryRaw`
       SELECT e."showId", s."name" AS "showName", e."showType", e."discipline",
@@ -296,7 +307,7 @@ export async function getHorsePrestigeRecord(horseId, client = prisma) {
       FROM "horse_prestige_events" e
       LEFT JOIN "shows" s ON s."id" = e."showId"
       WHERE e."horseId" = ${horseId} AND e."prestigeAwarded" > 0
-        AND s."stagedOrdering" IS NULL
+        AND (${includeUnsettled} OR s."stagedOrdering" IS NULL)
       ORDER BY e."settledAt" DESC, e."id" DESC`;
     return { total, byType: byType.filter(t => t.prestige > 0), shows };
   };

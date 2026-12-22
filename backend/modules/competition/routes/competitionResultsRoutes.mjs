@@ -137,7 +137,12 @@ router.get(
     try {
       const horseId = parseInt(req.params.horseId, 10);
       const { page, limit, skip } = parsePaginationParams(req, { defaultLimit: 50, maxLimit: 100 });
-      const { rows, total } = await getHorseShowResults(horseId, { skip, take: limit });
+      // requireOwnership above proved this is the owner, who sees their own result at once.
+      const { rows, total } = await getHorseShowResults(
+        horseId,
+        { skip, take: limit },
+        { includeUnsettled: true },
+      );
       return buildPaginatedResponse(res, rows, { page, limit, total });
     } catch (error) {
       logger.error(`[competitionResultsRoutes.GET /horse/:horseId] Error: ${error.message}`);

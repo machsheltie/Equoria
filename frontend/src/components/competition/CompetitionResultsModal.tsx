@@ -102,7 +102,9 @@ const CompetitionResultsModal = memo(function CompetitionResultsModal({
   } = useCompetitionResultsModal({ isOpen, competitionId, onFirstView });
 
   // Entrants' small crests, read once the results are on screen (Equoria-rxkkf).
-  const showCrests = useShowResultCrests(isOpen && results ? competitionId : null);
+  const showCrests = useShowResultCrests(
+    isOpen && results && !results.resultsPending ? competitionId : null
+  );
 
   // Handle prize notification close
   const handlePrizeNotificationClose = useCallback(() => {
@@ -156,6 +158,7 @@ const CompetitionResultsModal = memo(function CompetitionResultsModal({
                 error={error}
                 onRetry={onRetry}
                 rows={rows}
+                resultsPending={results?.resultsPending ?? false}
                 sortField={sortField}
                 sortDirection={sortDirection}
                 onSort={handleSort}

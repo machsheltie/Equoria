@@ -71,7 +71,6 @@ function showData(label) {
     prize: 1000,
     runDate: new Date(),
     status: 'completed',
-    stagedOrdering: [{ horseId: 1, userId: 'someone-else', score: 1, placement: 1 }],
   };
 }
 

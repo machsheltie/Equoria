@@ -317,6 +317,80 @@ describe('CompetitionResultsModal — behavior (Equoria-o5hub.34)', () => {
     expect(screen.queryByTestId('results-table')).not.toBeInTheDocument();
   });
 
+  // Owner ruling Q-DESK-1053 A (2026-12-22): a show's results stay hidden until every
+  // placing is paid, then show all together. The server sends such a show with no rows and
+  // a status that is not completed ('resultsDelayed' when it is held back).
+  describe('a show whose results are not in yet', () => {
+    const settled = toWire(RESULTS);
+
+    /** Serves the show unsettled until `settle()`, and renders the modal on one query cache. */
+    function renderUnsettled(status: string) {
+      let isSettled = false;
+      server.use(
+        http.get(`${apiBase}/api/v1/competition/show/555/results`, () =>
+          HttpResponse.json(
+            isSettled
+              ? settled
+              : {
+                  ...settled,
+                  count: 0,
+                  results: [],
+                  show: { ...settled.show, status, executedAt: null },
+                }
+          )
+        )
+      );
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const open = () =>
+        render(
+          <QueryClientProvider client={qc}>
+            <MemoryRouter>
+              <CompetitionResultsModal isOpen onClose={() => {}} competitionId={555} />
+            </MemoryRouter>
+          </QueryClientProvider>
+        );
+      return {
+        open,
+        settle: () => {
+          isSettled = true;
+        },
+      };
+    }
+
+    it.each([['closed'], ['resultsDelayed']])(
+      'says so in plain words, with no count of entrants (%s)',
+      async (status) => {
+        const { open } = renderUnsettled(status);
+        open();
+
+        const notice = await screen.findByTestId('empty-state');
+        expect(notice).toHaveTextContent("The results aren't in yet");
+        expect(notice).toHaveTextContent(
+          'Every placing will appear here together once the show is finished.'
+        );
+        expect(notice).not.toHaveTextContent(/no results/i);
+        expect(screen.getByRole('heading', { name: 'TestFixture-Spring Classic' })).toBeVisible();
+        expect(screen.queryByTestId('total-participants')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('results-table')).not.toBeInTheDocument();
+      }
+    );
+
+    it('asks again the next time it is opened, and shows every placing once they are in', async () => {
+      const { open, settle } = renderUnsettled('closed');
+      const first = open();
+      expect(await screen.findByText("The results aren't in yet")).toBeInTheDocument();
+      first.unmount();
+
+      settle();
+      open();
+
+      await screen.findByTestId('results-table');
+      expect(visibleHorseOrder()).toEqual(['Comet', 'Zephyr', 'Apple']);
+      expect(screen.getByTestId('total-participants')).toHaveTextContent('3');
+      expect(screen.queryByText("The results aren't in yet")).not.toBeInTheDocument();
+    });
+  });
+
   // Owner ruling R7 (2026-10-15): the modal's XP column, horse level badge,
   // prize ÷ 10 "XP" and fallback 50 XP were invented. Old contract: an
   // "XP Progress" column and a level badge on every row (from the first user

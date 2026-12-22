@@ -106,6 +106,24 @@ const EmptyState = memo(() => (
 EmptyState.displayName = 'EmptyState';
 
 /**
+ * The show's results are not in yet (owner ruling Q-DESK-1053 A): they stay hidden until
+ * every placing is paid, then show all together.
+ */
+const ResultsPendingState = memo(() => (
+  <div className="py-12 text-center" data-testid="empty-state">
+    <Trophy className="mx-auto h-12 w-12 text-slate-400 mb-4" aria-hidden="true" />
+    <h3 className="text-lg font-medium text-[rgb(220,235,255)] mb-2">
+      The results aren&apos;t in yet
+    </h3>
+    <p className="text-sm text-slate-400">
+      Every placing will appear here together once the show is finished.
+    </p>
+  </div>
+));
+
+ResultsPendingState.displayName = 'ResultsPendingState';
+
+/**
  * Error state component
  */
 const ErrorState = memo(({ message, onRetry }: { message: string; onRetry?: () => void }) => (
@@ -184,6 +202,8 @@ interface ResultsRankingsProps {
   /** Callback for retrying data fetch on error */
   onRetry?: () => void;
   rows: ParticipantResult[];
+  /** The show's results are not in yet, which is not the same as having none. */
+  resultsPending?: boolean;
   sortField: SortField;
   sortDirection: SortDirection;
   onSort: (field: SortField) => void;
@@ -199,6 +219,7 @@ const ResultsRankings = memo(function ResultsRankings({
   error,
   onRetry,
   rows,
+  resultsPending = false,
   sortField,
   sortDirection,
   onSort,
@@ -257,7 +278,7 @@ const ResultsRankings = memo(function ResultsRankings({
 
   // No competition, no results, or empty results
   if (rows.length === 0) {
-    return <EmptyState />;
+    return resultsPending ? <ResultsPendingState /> : <EmptyState />;
   }
 
   // Results table

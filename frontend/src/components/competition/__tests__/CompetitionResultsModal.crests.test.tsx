@@ -135,4 +135,48 @@ describe('Show results: small crests (Equoria-rxkkf)', () => {
     expect(asked).toEqual([]);
     expect(screen.queryByTestId('crest-badge')).toBeNull();
   });
+
+  // The server sends no crests until a show's results are in (Q-DESK-1053 A). Asking early
+  // would keep that empty answer for a minute after the results arrive.
+  it('shows the crests as soon as results that were not in yet have arrived', async () => {
+    const asked = serve(true);
+    const pending = {
+      ...wire,
+      count: 0,
+      results: [],
+      show: { ...wire.show, status: 'closed', executedAt: null },
+    };
+    server.use(
+      http.get(`${base}/api/v1/competition/show/${showId}/results`, () =>
+        HttpResponse.json(pending)
+      ),
+      http.get(`${base}/api/v1/crest-badges/show/${showId}`, () => {
+        asked.push('early');
+        return HttpResponse.json({
+          success: true,
+          message: 'Crests retrieved',
+          data: { crests: {} },
+        });
+      })
+    );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const open = () =>
+      render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <CompetitionResultsModal isOpen onClose={() => {}} competitionId={showId} />
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+    const first = open();
+    await screen.findByText("The results aren't in yet");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    first.unmount();
+    expect(asked).toEqual([]);
+
+    serve(true);
+    open();
+    await screen.findByTestId('results-table');
+    await waitFor(() => expect(screen.getAllByTestId('crest-badge')).toHaveLength(1));
+  });
 });

@@ -10,6 +10,23 @@ export const resultsOfSettledShows = Object.freeze({
 });
 
 /**
+ * What a horse's shows that are still paying have already added to its stored lifetime
+ * figures (Horse.horseXp and Horse.totalEarnings grow as each placement is paid). A read
+ * that leaves those results out takes this off too, or the difference tells the outcome.
+ *
+ * @param {object} db - Prisma client or transaction client.
+ * @param {number} horseId
+ * @returns {Promise<{ horsePoints: number, winnings: number }>}
+ */
+export async function unsettledGainsOfHorse(db, horseId) {
+  const { _sum: sum } = await db.competitionResult.aggregate({
+    where: { horseId, show: { stagedOrdering: { not: Prisma.DbNull } } },
+    _sum: { horsePointsAwarded: true, prizeWon: true },
+  });
+  return { horsePoints: sum.horsePointsAwarded ?? 0, winnings: Number(sum.prizeWon ?? 0) };
+}
+
+/**
  * Which competition results belong to a player (Equoria-jea5a): one rule for
  * every surface that lists, counts or marks "this player's results".
  *

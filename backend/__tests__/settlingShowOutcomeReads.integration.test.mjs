@@ -4,8 +4,10 @@
  * A ridden show is written completed, then pays its placements one at a time, and its
  * stagedOrdering is cleared when the last one is paid. Until then the reads any
  * signed-in player can make of a named show's outcome leave that show's result out: a
- * horse's show list and show record, its Prestige record, and the Community news. Once
- * the last placement is paid they all carry it. Real routes, real database.
+ * horse's show list and show record, its Prestige record, its leaderboard profile, and the
+ * Community news. The horse's own owner, who has been paid and told, keeps seeing it on
+ * their own horse. Once the last placement is paid every read carries it. Real routes,
+ * real database.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -17,7 +19,7 @@ import { generateTestToken } from '../tests/helpers/authHelper.mjs';
 import { createTestHorse } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { clearStagedOrdering } from '../modules/competition/shows/showSettlementRecovery.mjs';
-import { recordHorsePrestigeTx } from '../modules/horses/services/horsePrestige.mjs';
+import { getHorsePrestigeRecord, recordHorsePrestigeTx } from '../modules/horses/services/horsePrestige.mjs';
 
 const uid = () => randomBytes(5).toString('hex');
 const prefix = `TestFixture-54vp8o-${uid()}`;
@@ -55,6 +57,8 @@ async function makeWinner(label, state) {
     userId: owner.id,
   });
   horseIds.push(horse.id);
+  // What the payout added (30 Horse Points, 250 coins) on top of an earlier career.
+  await prisma.horse.update({ where: { id: horse.id }, data: { horseXp: 130, totalEarnings: 1250 } });
   const show = await prisma.show.create({
     data: {
       name: `${prefix}-show-${label}`,
@@ -108,7 +112,8 @@ async function get(user, path) {
 const visitorList = async horse => (await get(visitor, `/api/v1/horses/${horse.id}/visit/show-results`)).data;
 const ownerList = async horse => (await get(owner, `/api/v1/competition/results/horse/${horse.id}`)).data;
 const showRecord = async horse => (await get(visitor, `/api/v1/horses/${horse.id}/visit`)).data.showRecord;
-const prestige = async horse => get(visitor, `/api/v1/horses/${horse.id}/prestige`);
+const prestige = async (horse, user = visitor) => get(user, `/api/v1/horses/${horse.id}/prestige`);
+const leaderboardProfile = async horse => (await get(visitor, `/api/v1/leaderboards/horse/${horse.id}`)).data;
 const newsOf = async show => {
   const { data } = await get(visitor, '/api/v1/users/community/activity');
   return data.filter(item => item.description.includes(show.name));
@@ -131,6 +136,7 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 30000);
 
 const noOutcome = { placement: null, winnings: null, horsePointsAwarded: null, statGain: null };
+const outcome = { status: 'completed', placement: 1, winnings: 250, horsePointsAwarded: 30 };
 
 // Each case has a horse and show of its own, so no case depends on another.
 describe.each([
@@ -144,19 +150,40 @@ describe.each([
     ({ horse, show } = await makeWinner(label.replaceAll(' ', '-'), state));
   }, 30000);
 
-  it("the horse's show list, for a visitor and for its owner, names the show without its outcome", async () => {
-    for (const rows of [await visitorList(horse), await ownerList(horse)]) {
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ showId: show.id, ...shown, ...noOutcome });
-    }
+  it("a visitor's copy of the horse's show list names the show without its outcome", async () => {
+    const rows = await visitorList(horse);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ showId: show.id, ...shown, ...noOutcome });
   });
 
-  it("the horse's show record does not count it", async () => {
-    expect(await showRecord(horse)).toMatchObject({ wins: 0, secondPlaces: 0, thirdPlaces: 0, winnings: 0 });
+  it("the owner's own list keeps the result they were paid for", async () => {
+    const rows = await ownerList(horse);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ showId: show.id, ...outcome });
+  });
+
+  it("the horse's show record does not count it, its Horse Points included", async () => {
+    expect(await showRecord(horse)).toEqual({ wins: 0, secondPlaces: 0, thirdPlaces: 0, winnings: 0, points: 100 });
+  });
+
+  it("the horse's leaderboard profile does not count it, its earnings included", async () => {
+    expect(await leaderboardProfile(horse)).toMatchObject({
+      competitionWins: 0,
+      topThreeFinishes: 0,
+      totalEarnings: 1000,
+    });
   });
 
   it("the horse's Prestige record leaves it out of the shows and of every total", async () => {
     expect(await prestige(horse)).toMatchObject({ total: 0, byType: [], shows: [] });
+  });
+
+  it("the owner's own view of that Prestige record keeps it", async () => {
+    expect(await prestige(horse, owner)).toMatchObject({
+      total: 10,
+      byType: [{ prestige: 10 }],
+      shows: [{ showId: show.id, placement: 1, prestigeAwarded: 10 }],
+    });
   });
 
   it('the Community news does not name its winner', async () => {
@@ -171,20 +198,44 @@ describe('once the last placement is paid', () => {
 
     for (const rows of [await visitorList(horse), await ownerList(horse)]) {
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({
-        showId: show.id,
-        status: 'completed',
-        placement: 1,
-        winnings: 250,
-        horsePointsAwarded: 30,
-      });
+      expect(rows[0]).toMatchObject({ showId: show.id, ...outcome });
     }
-    expect(await showRecord(horse)).toMatchObject({ wins: 1, winnings: 250 });
+    expect(await showRecord(horse)).toMatchObject({ wins: 1, winnings: 250, points: 130 });
+    expect(await leaderboardProfile(horse)).toMatchObject({
+      competitionWins: 1,
+      topThreeFinishes: 1,
+      totalEarnings: 1250,
+    });
     expect(await prestige(horse)).toMatchObject({
       total: 10,
       byType: [{ prestige: 10 }],
       shows: [{ showId: show.id, placement: 1, prestigeAwarded: 10 }],
     });
     expect(await newsOf(show)).toHaveLength(1);
+  });
+});
+
+describe('a show finishes settling while its Prestige record is read', () => {
+  it('the total and the shows listed agree', async () => {
+    const { horse, show } = await makeWinner('prestige-race', { status: 'completed', executedAt: runDate });
+    // The real client with one hook: once the first read is done, the last placement is
+    // committed on another connection before the second read starts.
+    let reads = 0;
+    const client = prisma.$extends({
+      query: {
+        async $queryRaw({ args, query }) {
+          const rows = await query(args);
+          reads += 1;
+          if (reads === 1) {
+            await clearStagedOrdering(show.id);
+          }
+          return rows;
+        },
+      },
+    });
+
+    expect(await getHorsePrestigeRecord(horse.id, client)).toEqual({ total: 0, byType: [], shows: [] });
+    expect(reads).toBe(2);
+    expect(await getHorsePrestigeRecord(horse.id)).toMatchObject({ total: 10, shows: [{ showId: show.id }] });
   });
 });

@@ -248,12 +248,15 @@ export async function getHorsePrestige(req, res, next) {
     }
     const horse = await prisma.horse.findUnique({
       where: { id: horseId },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
     if (!horse) {
       return res.status(404).json({ success: false, message: 'Horse not found' });
     }
-    const record = await getHorsePrestigeRecord(horseId);
+    const viewerId = req.user?.id;
+    const record = await getHorsePrestigeRecord(horseId, prisma, {
+      includeUnsettled: Boolean(viewerId) && horse.userId === viewerId,
+    });
     return res.json({ success: true, horseId, ...record });
   } catch (error) {
     logger.error(`[horseOverviewController.getHorsePrestige] Error: ${error.message}`);

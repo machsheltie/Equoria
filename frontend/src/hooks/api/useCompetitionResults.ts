@@ -81,7 +81,8 @@ export function useCompetitionResults(competitionId: number | null) {
     queryKey: competitionResultsQueryKeys.results(competitionId!),
     queryFn: () => fetchCompetitionResults(competitionId!),
     enabled: competitionId !== null,
-    staleTime: 10 * 60 * 1000, // 10 minutes - results rarely change
+    // 10 minutes - results rarely change; ask again at once while they are not in yet
+    staleTime: (query) => (query.state.data?.resultsPending ? 0 : 10 * 60 * 1000),
     gcTime: 30 * 60 * 1000, // 30 minutes - cache retention
   });
 }
