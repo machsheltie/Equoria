@@ -150,6 +150,16 @@ export const systemAccountShowEscrow = 'showEscrow';
 export const systemAccountBurn = 'burn';
 
 /**
+ * Lock a SystemAccount row ahead of the debit or credit that will change it (FOR NO KEY
+ * UPDATE, the lock that change takes). For a transaction that must lock other rows before it
+ * knows the amount: money movements take the player, then the system account, then the rest,
+ * and locking the rest first deadlocks with them (Equoria-fxtvl).
+ */
+export async function lockSystemAccountTx(tx, name) {
+  await tx.$queryRaw`SELECT "name" FROM "system_accounts" WHERE "name" = ${name} FOR NO KEY UPDATE`;
+}
+
+/**
  * Equoria-si69u: thrown when a debit against a SystemAccount would drive its
  * balance negative. Symmetric with `InsufficientFundsError` for user-money so
  * call sites can `instanceof` discriminate either type from the same try/catch.

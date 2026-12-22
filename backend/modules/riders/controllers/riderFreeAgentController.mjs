@@ -29,6 +29,7 @@ import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { listFreeAgentRiders, riderFreeAgentWhere } from '../services/riderFreeAgentPool.mjs';
+import { riderDebtOnHireTx } from '../services/riderUnpaidService.mjs';
 
 const notAvailableMessage = 'That rider is not available for hire';
 
@@ -92,7 +93,7 @@ export async function hireFreeAgentRider(req, res) {
     try {
       result = await withRetryableTxMapping(
         prisma.$transaction(async tx => {
-          // User row first (project lock order: User before staff rows), then the rider row.
+          // Lock order (riderUnpaidService.mjs): the player and the burn account, then the rider.
           const moneyAfter = await debitMoneyOrThrow(tx, {
             userId,
             amount: hiringCost,
@@ -132,7 +133,8 @@ export async function hireFreeAgentRider(req, res) {
           // rider let go earlier this same week already has this week's 'paid' row (one
           // per rider per week, a partial unique index), which equally stops the Monday
           // pass charging the week twice, so none is added.
-          const weekKey = riderPayWeekKey(getRiderPayWeekStart(hiredAt));
+          const payWeekStart = getRiderPayWeekStart(hiredAt);
+          const weekKey = riderPayWeekKey(payWeekStart);
           const paidThisWeek = await tx.riderSalaryPayment.findFirst({
             where: { riderId, weekKey, status: 'paid' },
             select: { id: true },
@@ -141,6 +143,12 @@ export async function hireFreeAgentRider(req, res) {
             await tx.riderSalaryPayment.create({
               data: { riderId, userId, amount: hiringCost, weekKey, status: 'paid' },
             });
+          }
+          // A player hiring back a rider they still owe cannot ride it until Pay Rider takes
+          // the debt (q142, Equoria-tpxbu).
+          const feeUnpaidSince = await riderDebtOnHireTx(tx, { riderId, userId, payWeekStart });
+          if (feeUnpaidSince) {
+            await tx.rider.update({ where: { id: riderId }, data: { feeUnpaidSince } });
           }
           await recordTransactionTx(tx, {
             userId,

@@ -24,23 +24,15 @@ export async function replayRiderPayrollTx(tx, { staffId, userId, source, weekSt
   }
   const rider = await tx.rider.findUnique({
     where: { id: staffId },
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      starLevel: true,
-      userId: true,
-      feeUnpaidSince: true,
-      retired: true,
-    },
+    select: { id: true, starLevel: true, userId: true, retired: true },
   });
   if (!rider || rider.userId !== userId || rider.retired) {
     return nothing('noLongerOnStaff');
   }
   // Throws while the rider's price still cannot be read: the test run fails.
-  const weeklyRate = hiredStaffFee(rider);
+  hiredStaffFee(rider);
   const settled = await resettleRiderWeekTx(tx, {
-    rider: { ...rider, weeklyRate },
+    riderId: rider.id,
     userId,
     payWeekStart: new Date(weekStart),
   });

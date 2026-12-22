@@ -14,13 +14,21 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { InsufficientFundsError } from '../../economy/index.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
-import { getRiderPayWeekEnd, getRiderPayWeekStart, riderPayWeekKey } from './riderPayWeek.mjs';
+import {
+  getPreviousRiderPayWeekStart,
+  getRiderPayWeekEnd,
+  getRiderPayWeekStart,
+  riderPayWeekKey,
+} from './riderPayWeek.mjs';
 import { collectRiderPayTx } from './riderSalaryService.mjs';
-import { handleUnpaidRiders, riderArrearsOwedStatus } from './riderUnpaidService.mjs';
+import {
+  handleUnpaidRiders,
+  hiredAfterPayWeek,
+  riderArrearsOwedStatus,
+} from './riderUnpaidService.mjs';
 import { riderPayrollFailureRecorder } from './riderPayrollFailures.mjs';
 
 /** A refused press of Pay Rider: the route answers with `status`, `code` and `message`. */
@@ -39,6 +47,8 @@ const riderSelect = {
   starLevel: true,
   userId: true,
   feeUnpaidSince: true,
+  hiredAt: true,
+  createdAt: true,
 };
 
 const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
@@ -68,8 +78,9 @@ async function paidRiderIds(riderIds, weekStart) {
 
 /**
  * This week's pay state for every rider on the player's roster. `amountDue` is what
- * one press takes: this week's pay plus every owed week (q142); when the week is
- * already paid it is the weekly pay, for the label.
+ * one press takes: this week's pay, unless already paid, plus every owed week (q142).
+ * `paidThisWeek` means nothing at all is due; `amountDue` is then the weekly pay, for the
+ * label.
  *
  * @param {string} userId
  * @param {Date} [now]
@@ -103,8 +114,9 @@ export async function getRiderPayStatus(userId, now = new Date()) {
   const riders = roster.map(rider => {
     const weeklyFee = hiredStaffFee(rider);
     const owed = owedBy.get(rider.id) ?? 0;
-    const paidThisWeek = paid.has(rider.id);
-    const amountDue = paidThisWeek ? weeklyFee : weeklyFee + owed;
+    const weekPaid = paid.has(rider.id);
+    const paidThisWeek = weekPaid && owed === 0;
+    const amountDue = weekPaid && owed > 0 ? owed : weeklyFee + owed;
     return {
       riderId: rider.id,
       weeklyFee,
@@ -132,12 +144,13 @@ export async function getRiderPayStatus(userId, now = new Date()) {
  * @throws {RiderPayRefusal} 404 riderNotFound, 409 alreadyPaid, 400 insufficientFunds
  */
 export async function payRider(userId, riderId, now = new Date()) {
+  const notFound = new RiderPayRefusal(404, 'riderNotFound', 'Rider not found');
   const row = await prisma.rider.findFirst({
     where: { id: riderId, userId, retired: false },
     select: { ...riderSelect, user: { select: { username: true } } },
   });
   if (!row) {
-    throw new RiderPayRefusal(404, 'riderNotFound', 'Rider not found');
+    throw notFound;
   }
   const rider = { ...row, weeklyRate: hiredStaffFee(row) };
   const alreadyPaid = new RiderPayRefusal(
@@ -173,6 +186,9 @@ export async function payRider(userId, riderId, now = new Date()) {
     }
     throw error;
   }
+  if (outcome.notHeld) {
+    throw notFound;
+  }
   if (outcome.skipped) {
     throw alreadyPaid;
   }
@@ -181,14 +197,15 @@ export async function payRider(userId, riderId, now = new Date()) {
 
 /**
  * The end of a pay week: every rider on a roster whose week went unpaid gets the unpaid
- * consequence. Takes no money. Run by the weekly job just after Sunday midnight Eastern.
+ * consequence. A rider hired after that week ended is passed over: its holder never had it then.
+ * Takes no money. Run by the weekly job just after Sunday midnight Eastern.
  *
  * @param {Date} [now] - any instant in the pay week AFTER the one to settle
  * @param {{userId?: string|null}} [options] - scope to ONE player (tests must)
  */
 export async function settleEndedRiderPayWeek(now = new Date(), { userId = null } = {}) {
   const weekEnd = getRiderPayWeekStart(now);
-  const weekStart = startOfGameDayIndex(gameDayIndex(weekEnd) - 7);
+  const weekStart = getPreviousRiderPayWeekStart(weekEnd);
   const results = { users: 0, graced: 0, released: 0, errors: [] };
   // Equoria-brh8c: each rider this pass could not settle is recorded for the owner.
   const recordFailure = riderPayrollFailureRecorder('weeklySettlement', weekStart);
@@ -210,12 +227,14 @@ export async function settleEndedRiderPayWeek(now = new Date(), { userId = null 
         riders.map(rider => rider.id),
         weekStart,
       );
-      const unpaid = riders.filter(rider => !paid.has(rider.id));
+      const unpaid = riders.filter(
+        rider => !paid.has(rider.id) && !hiredAfterPayWeek(rider, weekStart),
+      );
       if (unpaid.length === 0) {
         continue;
       }
       results.users++;
-      // Re-checks each rider's paid row under the pay-week lock before marking it.
+      // Decides each rider again on its locked row before marking it.
       const outcome = await handleUnpaidRiders(ownerId, unpaid, weekStart, {
         onFailure: recordFailure,
       });

@@ -278,6 +278,47 @@ describe('a pool hire by an older server during a deploy (Codex r81 finding 2)',
     expect((await riderRow(rider.id)).hiredAt).toEqual(recordedAt);
   }, 60000);
 
+  // Equoria-5t2uj: the week that ended before the hire is the old holder's, never the new one's.
+  it('the job dates the hire first, so the new holder owes nothing for the week before it', async () => {
+    const player = await makeUser();
+    const rider = await makeRider({ hiredAt: hiredInJune });
+    await hireByOldServer(player.token, rider.id);
+
+    await runSalaryProcessing();
+
+    expect((await riderRow(rider.id)).feeUnpaidSince).toBeNull();
+    expect(await prisma.riderSalaryPayment.count({ where: { riderId: rider.id, status: 'missed' } })).toBe(0);
+    expect(await prisma.notification.count({ where: { userId: player.user.id } })).toBe(0);
+  }, 60000);
+
+  it('a repair that fails does not stop the settlement', async () => {
+    const player = await makeUser();
+    const toRepair = await makeRider({ hiredAt: hiredInJune });
+    await hireByOldServer(player.token, toRepair.id);
+    const unpaid = await makeRider({ userId: player.user.id, freeAgentSince: null, hiredAt: hiredInJune });
+    // The database itself refuses the repair of that one rider.
+    const name = `refuseRepair_${tag()}`;
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION "${name}"() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'hire date refused'; END $$ LANGUAGE plpgsql`);
+    try {
+      await prisma.$executeRawUnsafe(`
+        CREATE TRIGGER "${name}" BEFORE UPDATE OF "hiredAt" ON "riders" FOR EACH ROW
+        WHEN (NEW."id" = ${Number(toRepair.id)}) EXECUTE FUNCTION "${name}"()`);
+      await expect(repairRiderHireDates()).rejects.toMatchObject({
+        message: expect.stringContaining('hire date refused'),
+      });
+
+      await runSalaryProcessing();
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${name}" ON "riders"`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${name}"()`);
+    }
+
+    expect((await riderRow(toRepair.id)).hiredAt).toEqual(hiredInJune);
+    expect((await riderRow(unpaid.id)).feeUnpaidSince).not.toBeNull();
+  }, 60000);
+
   it('a rider with no hire date, hired and let go by the old server, gets its date and ages again', async () => {
     const player = await makeUser();
     const rider = await makeRider();

@@ -28,6 +28,11 @@ export function getRiderPayWeekEnd(payWeekStart) {
   return startOfGameDayIndex(gameDayIndex(payWeekStart) + 7);
 }
 
+/** Start of the pay week BEFORE the one starting `payWeekStart`. */
+export function getPreviousRiderPayWeekStart(payWeekStart) {
+  return startOfGameDayIndex(gameDayIndex(payWeekStart) - 7);
+}
+
 /** The pay week's 'YYYY-MM-DD' key. */
 export function riderPayWeekKey(payWeekStart) {
   return gameDateKey(payWeekStart);

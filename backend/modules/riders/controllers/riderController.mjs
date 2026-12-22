@@ -20,7 +20,7 @@ import {
   ensureGrowthProfileTx,
   revealedGrowthView,
 } from '../../../services/staffGrowthService.mjs';
-import { returnRiderToPoolTx } from '../services/riderFreeAgentPool.mjs';
+import { letRiderGoTx } from '../services/riderUnpaidService.mjs';
 
 /**
  * Build an error the assignment catch blocks turn into a specific HTTP status.
@@ -426,51 +426,31 @@ export async function getRiderDiscovery(req, res) {
 /**
  * DELETE /api/riders/:id/dismiss
  * Dismiss a rider from the user's stable. The rider returns to the riders-for-hire pool
- * at its current level with its reveals intact (owner ruling 2026-10-28, q177).
+ * at its current level with its reveals intact (owner ruling 2026-10-28, q177). A week the
+ * player did not pay stays theirs if they hire the rider back (letRiderGoTx).
  */
 export async function dismissRider(req, res) {
   const userId = req.user.id;
   const riderId = parseInt(req.params.id, 10);
   try {
-    // Equoria-6p398.6 (finding 6): dismissing ends the assignment rows and
-    // retires the rider in one transaction, in lock order (Horse rows, then
-    // staff rows), locking only horses the caller still owns.
-    await withRetryableTxMapping(
-      prisma.$transaction(async tx => {
-        const rider = await tx.rider.findFirst({
-          where: { id: riderId, userId },
-          select: { id: true },
-        });
-        if (!rider) {
-          throw httpError(404, 'Rider not found');
-        }
-
-        const active = await tx.riderAssignment.findMany({
-          where: { riderId, isActive: true },
-          select: { horseId: true },
-        });
-        // Ascending primary-key order for the multi-row write (project lock
-        // ordering ruling).
-        const horseIds = [...new Set(active.map(a => a.horseId))].sort((a, b) => a - b);
-
-        if (horseIds.length > 0) {
-          // Lock the caller's horses in ascending id order before the staff rows.
-          await tx.$queryRaw`
-            SELECT "id" FROM "horses" WHERE "id" = ANY(${horseIds}) AND "userId" = ${userId} ORDER BY "id" FOR UPDATE`;
-        }
-
-        // Deactivate all active assignments before dismissing
-        await tx.riderAssignment.updateMany({
-          where: { riderId, isActive: true },
-          data: { isActive: false },
-        });
-        const moved = await returnRiderToPoolTx(tx, { riderId, userId });
-        if (moved !== 1) {
-          throw httpError(400, 'That rider has already retired');
-        }
-      }),
-      { message: 'Rider assignments are busy right now, please retry in a moment.' },
-    );
+    // Refused before any lock: a player cannot hold up another player's rider.
+    const held = await prisma.rider.findFirst({
+      where: { id: riderId, userId },
+      select: { id: true },
+    });
+    // Equoria-6p398.6 (finding 6): the assignments end and the rider leaves in one transaction.
+    const outcome = held
+      ? await withRetryableTxMapping(
+          prisma.$transaction(tx => letRiderGoTx(tx, { riderId, userId })),
+          { message: 'Rider assignments are busy right now, please retry in a moment.' },
+        )
+      : 'notFound';
+    if (outcome === 'notFound') {
+      throw httpError(404, 'Rider not found');
+    }
+    if (outcome === 'retired') {
+      throw httpError(400, 'That rider has already retired');
+    }
 
     logger.info(`[riderController] Rider ${riderId} dismissed by user ${userId}`);
 

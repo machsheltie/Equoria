@@ -18,6 +18,7 @@ export {
   debitMoneyOrThrow,
   debitSystemAccountOrThrow,
   getTransactionsForUser,
+  lockSystemAccountTx,
   recordTransaction,
   recordTransactionTx,
 } from './services/financialLedgerService.mjs';

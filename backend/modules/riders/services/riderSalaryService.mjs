@@ -18,30 +18,31 @@
  * the rider is paid, the 'missed' rows for earlier pay weeks are collected in the same
  * single debit and marked 'arrearsSettled'. Owed weeks first (q142, which differs from
  * grooms): the rider cannot ride until this week AND every owed week are paid. If the
- * wallet cannot cover the full amount nothing is taken. A rider who leaves has their owed
- * weeks written off (riderUnpaidService). All or nothing still applies to the week itself
- * (q132).
+ * wallet cannot cover the full amount nothing is taken. A debt is payable even when this week
+ * is already paid (Equoria-5t2uj): a week can turn out missed after the player paid the next
+ * one. A rider who leaves has their owed weeks written off (riderUnpaidService). All or
+ * nothing still applies to the week itself (q132).
  */
 
-import { debitMoneyOrThrow } from '../../economy/index.mjs';
+import { debitMoneyOrThrow, lockSystemAccountTx, systemAccountBurn } from '../../economy/index.mjs';
 import { acquireRiderPayWeekLockTx, getRiderPayWeekEnd, riderPayWeekKey } from './riderPayWeek.mjs';
 import { riderArrearsOwedStatus, riderArrearsSettledStatus } from './riderUnpaidService.mjs';
-
-// The economy module's burn sink, whose constant name is snake-case (ratchet): its value.
-const burnAccount = 'burn';
 
 /**
  * Take this week's pay for some of one player's riders, inside the caller's transaction.
  *
  * Used by the player's Pay Rider button (owner ruling 2026-10-28; q268,
- * Equoria-hc96y), so money moves by one definition: the per-(user, pay
- * week) advisory lock first, the paid-this-week read, this week plus every owed week in
- * ONE debit (q142), the paid rows, and the unpaid marker cleared.
+ * Equoria-hc96y), so money moves by one definition: the locks, in the order in
+ * riderUnpaidService.mjs; this week, where unpaid, plus every owed week in ONE debit (q142);
+ * the paid rows; and the unpaid marker cleared.
  *
  * A rider counts as paid for the week, whoever paid it (Equoria-cs5sh.1: a new holder
  * in the same week paid it as their hire fee), when it has a 'paid' row with this week's
  * key OR dated inside the week: rows written before the pay week moved from Monday to Sunday
  * carry the old Monday key, and must not let the same week be charged twice.
+ *
+ * `notHeld`: a rider in the list left this player's roster, or retired, before its lock was
+ * taken; `skipped`: nothing is due. Either way nothing is taken or written.
  *
  * Throws `InsufficientFundsError` when the wallet cannot cover the whole amount; nothing
  * is taken.
@@ -49,26 +50,35 @@ const burnAccount = 'burn';
  * @param {Object} tx
  * @param {{userId: string, username: string, riders: Array, payWeekStart: Date,
  *   now: Date}} params - each rider carries its star-level `weeklyRate`
- * @returns {Promise<{skipped: boolean, amount: number}>}
+ * @returns {Promise<{skipped: boolean, notHeld: boolean, amount: number}>}
  */
 export async function collectRiderPayTx(tx, params) {
   const { userId, username, riders, payWeekStart, now } = params;
   const weekKey = riderPayWeekKey(payWeekStart);
   const payWeekEnd = getRiderPayWeekEnd(payWeekStart);
+  const riderIds = riders.map(r => r.id);
   await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
+  // The player and the burn account before the riders, as a hire takes them: the amount is only
+  // known under the riders' locks, too late to take these two in order.
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  await lockSystemAccountTx(tx, systemAccountBurn);
+  const held = await tx.$queryRaw`
+    SELECT "id" FROM "riders"
+    WHERE "id" = ANY(${riderIds}) AND "userId" = ${userId} AND "retired" = false
+    ORDER BY "id" FOR UPDATE`;
+  if (held.length !== riders.length) {
+    return { skipped: false, notHeld: true, amount: 0 };
+  }
   const paidRows = await tx.riderSalaryPayment.findMany({
     where: {
       status: 'paid',
-      riderId: { in: riders.map(r => r.id) },
+      riderId: { in: riderIds },
       OR: [{ weekKey }, { paymentDate: { gte: payWeekStart, lt: payWeekEnd } }],
     },
     select: { riderId: true },
   });
   const paidIds = new Set(paidRows.map(row => row.riderId));
   const unpaid = riders.filter(r => !paidIds.has(r.id));
-  if (unpaid.length === 0) {
-    return { skipped: true, amount: 0 };
-  }
   const total = unpaid.reduce((sum, r) => sum + r.weeklyRate, 0);
   // Earlier weeks these riders still owe. A missed row is dated with its own pay week's
   // start, so `lt: payWeekStart` can never pick up this week.
@@ -76,11 +86,15 @@ export async function collectRiderPayTx(tx, params) {
     where: {
       userId,
       status: riderArrearsOwedStatus,
-      riderId: { in: unpaid.map(r => r.id) },
+      riderId: { in: riderIds },
       paymentDate: { lt: payWeekStart },
     },
-    select: { id: true, amount: true },
+    select: { id: true, riderId: true, amount: true },
   });
+  if (unpaid.length === 0 && owedRows.length === 0) {
+    return { skipped: true, notHeld: false, amount: 0 };
+  }
+  const covered = [...new Set([...unpaid.map(r => r.id), ...owedRows.map(row => row.riderId)])];
   const owedTotal = owedRows.reduce((sum, row) => sum + row.amount, 0);
   // Owed weeks first (owner q142): this week plus the debt in ONE debit. If the wallet
   // cannot cover all of it nothing is taken (InsufficientFundsError).
@@ -88,11 +102,11 @@ export async function collectRiderPayTx(tx, params) {
     await debitMoneyOrThrow(tx, {
       userId,
       amount: total + owedTotal,
-      systemAccount: burnAccount,
+      systemAccount: systemAccountBurn,
       category: 'riderSalaryBurn',
       description: `Rider weekly pay: user ${username}`,
       metadata: {
-        riderCount: unpaid.length,
+        riderCount: covered.length,
         totalSalary: total,
         arrears: owedTotal,
         payWeekStart: payWeekStart.toISOString(),
@@ -116,8 +130,8 @@ export async function collectRiderPayTx(tx, params) {
     })),
   });
   await tx.rider.updateMany({
-    where: { id: { in: unpaid.map(r => r.id) }, feeUnpaidSince: { not: null } },
+    where: { id: { in: covered }, feeUnpaidSince: { not: null } },
     data: { feeUnpaidSince: null },
   });
-  return { skipped: false, amount: total + owedTotal };
+  return { skipped: false, notHeld: false, amount: total + owedTotal };
 }
