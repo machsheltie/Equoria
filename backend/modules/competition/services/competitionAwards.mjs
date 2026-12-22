@@ -34,12 +34,15 @@ import { calculateStatGains, computePlacementAwards } from '../rules/competition
 export { computePlacementAwards };
 
 /**
- * The XpEvent reason of a placing's owner XP. The payout of a placing whose horse has since gone
- * looks it up to see whether that XP was already given (shows/vanishedShare.mjs).
+ * The XpEvent reason of a placing's owner XP. It names the show, so the event is the record that
+ * this show gave this place its XP: the payout of a placing whose horse has since gone looks it
+ * up (shows/vanishedShare.mjs), so its wording must not change. Without a `showId` it is the
+ * wording used before Equoria-74dda fix 1, which events of that time still carry.
  */
-export function ownerPlacementXpReason(placementNumber, horseName, discipline) {
+export function ownerPlacementXpReason(placementNumber, horseName, discipline, showId) {
   const { ordinal } = computePlacementAwards(placementNumber);
-  return `${ordinal} place with horse ${horseName ?? 'Unknown'} in ${discipline}`;
+  const reason = `${ordinal} place with horse ${horseName ?? 'Unknown'} in ${discipline}`;
+  return showId ? `${reason} (show ${showId})` : reason;
 }
 
 /**
@@ -65,7 +68,8 @@ export function ownerPlacementXpReason(placementNumber, horseName, discipline) {
  * @param {number} params.placementNumber - 1-based finishing position.
  * @param {string} params.discipline - Show discipline (reason strings + stat map).
  * @param {string} [params.horseName] - Horse name for the user-XP reason string.
- * @param {number} [params.showId] - Show id, named in the unknown-discipline log.
+ * @param {number} [params.showId] - Show id, named in the owner XP event (the record that this
+ *   show gave this place its XP) and in the unknown-discipline log.
  * @param {boolean} [params.skipStatGain] - True for a Parade (design P-16a): no stat roll at
  *   all; horse XP, owner XP and the awards table are unchanged.
  * @param {number} [params.horsePointsMultiplier] - 2 for a game-run Parade (design P-16b,
@@ -111,7 +115,7 @@ export async function awardPlacementProgression(
       db,
       ownerId,
       awards.userXp,
-      ownerPlacementXpReason(placementNumber, horseName, discipline),
+      ownerPlacementXpReason(placementNumber, horseName, discipline, showId),
     );
   }
 

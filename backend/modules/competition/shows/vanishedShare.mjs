@@ -83,17 +83,29 @@ async function grantVanishedOwnerXpInTx(tx, { showId, userId, placement, isParad
 /**
  * Whether the ordinary payout already gave this placing its owner XP before the horse went. Asked
  * only of a placing that got no coins (an escrow that cannot cover it): one that got coins has
- * its ledger row to say so, but the result row went with the horse. The event names no show, so
- * a player's same place with a horse of the same name in the same discipline since this show ran
- * counts too: the doubt withholds the XP rather than giving it twice.
+ * its ledger row to say so, but the result row went with the horse. The ordinary payout writes
+ * its XpEvent in its own transaction and names the show in it, so that event answers for this
+ * show and place alone; another show's never does (Codex r80).
+ *
+ * Decision for events from before the payout named its show: one for the same place, horse name
+ * and discipline, written since this show ran, may be this show's own. The result row that would
+ * tell is gone, and another show's result can only hint at whose event it is (a horse is renamed
+ * or deleted), so the XP is withheld rather than risk giving it twice. That can only concern a
+ * show that ran before the fix was deployed: no such event is written since.
  */
 async function ordinaryOwnerXpGivenInTx(tx, show, staged) {
   if (!show.executedAt) {
     return false; // never run, so no placing was ever settled
   }
-  const reason = ownerPlacementXpReason(staged.placement, staged.horseName, show.discipline);
+  const placing = [staged.placement, staged.horseName, show.discipline];
   const given = await tx.xpEvent.findFirst({
-    where: { userId: staged.userId, reason, timestamp: { gte: show.executedAt } },
+    where: {
+      userId: staged.userId,
+      OR: [
+        { reason: ownerPlacementXpReason(...placing, show.id) },
+        { reason: ownerPlacementXpReason(...placing), timestamp: { gte: show.executedAt } },
+      ],
+    },
     select: { id: true },
   });
   return given !== null;

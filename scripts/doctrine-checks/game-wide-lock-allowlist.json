@@ -663,7 +663,7 @@
     {
       "name": "ownerPlacementXpReason",
       "files": ["backend/modules/competition/services/competitionAwards.mjs"],
-      "reason": "ownerPlacementXpReason(placementNumber, horseName, discipline): pure, words one event."
+      "reason": "ownerPlacementXpReason(placementNumber, horseName, discipline, showId): pure, words one event."
     },
     {
       "name": "recordProgressionOnResult",
