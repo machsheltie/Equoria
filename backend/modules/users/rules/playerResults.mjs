@@ -1,4 +1,5 @@
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
+import { ownerPlacementXp } from '../../../constants/ownerPlacementXp.mjs';
 
 /**
  * Results of shows that have paid every placement (Equoria-54vp8). A show keeps its
@@ -7,6 +8,11 @@ import { Prisma } from '../../../../packages/database/prismaClient.mjs';
  */
 export const resultsOfSettledShows = Object.freeze({
   show: { stagedOrdering: { equals: Prisma.DbNull } },
+});
+
+/** The other side of the same rule: results of shows that still have placements to pay. */
+const resultsOfUnsettledShows = Object.freeze({
+  show: { stagedOrdering: { not: Prisma.DbNull } },
 });
 
 /**
@@ -28,7 +34,7 @@ export const isResultOfUnsettledShowSql = Prisma.sql`EXISTS (
  */
 export async function unsettledGainsOfHorse(db, horseId) {
   const { _sum: sum } = await db.competitionResult.aggregate({
-    where: { horseId, show: { stagedOrdering: { not: Prisma.DbNull } } },
+    where: { horseId, ...resultsOfUnsettledShows },
     _sum: { horsePointsAwarded: true, prizeWon: true },
   });
   return { horsePoints: sum.horsePointsAwarded ?? 0, winnings: Number(sum.prizeWon ?? 0) };
@@ -60,6 +66,26 @@ export function resultsOfPlayer(userId) {
     throw new Error('A player id is required to scope competition results');
   }
   return { OR: [{ entrantUserId: userId }, { entrantUserId: null, horse: { userId } }] };
+}
+
+/**
+ * What the shows that are still paying have already added to a player's stored XP
+ * (Equoria-g31m4), as the Player XP board counts it: see unsettledGainsOfHorse.
+ *
+ * @param {object} db - Prisma client or transaction client.
+ * @param {string} userId
+ * @returns {Promise<number>}
+ */
+export async function unsettledXpOfPlayer(db, userId) {
+  const places = await db.competitionResult.groupBy({
+    by: ['placement'],
+    where: { ...resultsOfPlayer(userId), ...resultsOfUnsettledShows },
+    _count: { _all: true },
+  });
+  return places.reduce(
+    (xp, { placement, _count }) => xp + (ownerPlacementXp[placement] ?? 0) * _count._all,
+    0,
+  );
 }
 
 /**

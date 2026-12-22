@@ -3,8 +3,8 @@
  *
  * A show's results count once every placement is paid, then all together (owner ruling
  * Q-DESK-1053 A). Every board follows that, in both periods, by the same rule as the horse's
- * visit page and its leaderboard profile, so the pages agree at every step. Real settlement,
- * real reads, real database.
+ * visit page, its leaderboard profile and the player's public profile, so the pages agree at
+ * every step. Real settlement, real reads, real database.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -23,6 +23,8 @@ import { clearStagedOrdering } from '../modules/competition/shows/showSettlement
 import { loadPlayerStanding } from '../modules/leaderboards/index.mjs';
 import { boardNames, boardPeriods, loadBoard } from '../modules/leaderboards/services/boardService.mjs';
 import { getHorseProfileForLeaderboard } from '../modules/leaderboards/services/leaderboardCompetitionQueries.mjs';
+import { levelForXp } from '../modules/users/index.mjs';
+import { getPublicPlayerProfileByUsername } from '../modules/users/services/publicPlayerProfileService.mjs';
 import { addHorseMonthlyTotals, addPlayerMonthlyTotals, disciplineWinsCategory } from '../utils/monthlyTotals.mjs';
 
 const uid = () => randomBytes(5).toString('hex');
@@ -66,6 +68,9 @@ async function expectPagesAgree(horseId, viewerId) {
   });
   expect(profile.competitionResults.filter(r => r.placement === 1)).toHaveLength(showRecord.wins);
 }
+
+/** The level any player sees on this player's public profile. */
+const publicLevel = async user => (await getPublicPlayerProfileByUsername(user.username)).level;
 
 async function makeHorse(label, userId, figures) {
   const horse = await createTestHorse(prisma, {
@@ -121,7 +126,7 @@ describe('a show the game runs, whose payout stops part of the way', () => {
   it('counts on every board once, when its last placement is paid', async () => {
     const show = await fx.buildClosedShow({ prize: 1000, entryFee: 100, entrantCount: 3 });
     for (const { owner, horse } of show.entrants) {
-      await prisma.user.update({ where: { id: owner.id }, data: { xp: 40 } });
+      await prisma.user.update({ where: { id: owner.id }, data: { xp: 92, level: 1 } });
       await prisma.horse.update({ where: { id: horse.id }, data: { horseXp: 100, totalEarnings: 1000 } });
       await addPlayerMonthlyTotals(prisma, owner.id, { xp: 5, earnings: 200, shows: 3 });
       await addHorseMonthlyTotals(prisma, horse.id, { points: 20, earnings: 200, shows: 3 });
@@ -133,6 +138,7 @@ describe('a show the game runs, whose payout stops part of the way', () => {
           horse: await boardFigures('horse', horse.id),
           player: await boardFigures('player', owner.id),
           standing: (await loadPlayerStanding('playerEarnings', owner.id)).primaryStat,
+          level: await publicLevel(owner),
         })),
       );
     /** The game's own run of this show: null when it finished, or what stopped it. */
@@ -142,8 +148,10 @@ describe('a show the game runs, whose payout stops part of the way', () => {
         error => error,
       );
     const expectAgreement = async () => {
-      for (const { horse } of paid) {
+      for (const { owner, horse } of paid) {
         await expectPagesAgree(horse.id, stuck.owner.id);
+        const figures = await boardFigures('player', owner.id);
+        expect(await publicLevel(owner)).toBe(levelForXp(figures['playerXp overall']));
       }
     };
     const before = await read();
@@ -162,12 +170,17 @@ describe('a show the game runs, whose payout stops part of the way', () => {
     expect(await read()).toEqual(before);
     await expectAgreement();
 
-    // The owner's own list of their horse's shows has its result all along.
+    // The owner's own list of their horse's shows has its result all along, and their own
+    // progress has the level it brought.
     const [{ owner, horse }] = paid;
-    const ownList = await request(app)
-      .get(`/api/v1/competition/results/horse/${horse.id}`)
-      .set('Origin', 'http://localhost:3000')
-      .set('Authorization', `Bearer ${generateTestToken({ id: owner.id, email: owner.email, role: 'user' })}`);
+    const ownGet = path =>
+      request(app)
+        .get(`/api/v1${path}`)
+        .set('Origin', 'http://localhost:3000')
+        .set('Authorization', `Bearer ${generateTestToken({ id: owner.id, email: owner.email, role: 'user' })}`);
+    const ownList = await ownGet(`/competition/results/horse/${horse.id}`);
+    expect((await ownGet(`/users/${owner.id}/progress`)).body.data.level).toBe(2);
+    expect((await ownGet(`/users/public/${owner.username}`)).body.data.player.level).toBe(1);
     const own = results.find(r => r.horseId === horse.id);
     expect(ownList.body.data).toEqual([
       expect.objectContaining({ placement: own.placement, winnings: Number(own.prizeWon) }),
@@ -202,7 +215,7 @@ describe('a show the game runs, whose payout stops part of the way', () => {
             'discipline monthly': wins,
           },
           player: {
-            'playerXp overall': 40 + userXp,
+            'playerXp overall': 92 + userXp,
             'playerXp monthly': 5 + userXp,
             'playerEarnings overall': 1000 + prize,
             'playerEarnings monthly': 200 + prize,
@@ -212,6 +225,7 @@ describe('a show the game runs, whose payout stops part of the way', () => {
             'playerWinPercentage monthly': null,
           },
           standing: 1000 + prize,
+          level: 2,
         });
       });
       await expectAgreement();
@@ -322,7 +336,50 @@ describe('a sold horse with 99 counted shows and two that are still settling', (
   );
 });
 
-describe("a placement is paid while the horse's figures are read", () => {
+describe('the level on a public profile while a show is settling', () => {
+  const first = { placement: 1, horsePointsAwarded: 10 };
+  it.each([
+    ['a win that crossed the level', { xp: 102, level: 2 }, [first], 1],
+    ['a third place that landed on the level', { xp: 100, level: 2 }, [{ placement: 3 }], 1],
+    ['a fourth place, which earns no player XP', { xp: 100, level: 2 }, [{ placement: 4 }], 2],
+    ['a win that crossed nothing', { xp: 180, level: 2 }, [first], 2],
+    ['two shows settling at once', { xp: 235, level: 3 }, [first, first], 2],
+    [
+      'a Parade win: only its Horse Points are doubled',
+      { xp: 120, level: 2 },
+      [{ ...first, horsePointsAwarded: 20 }],
+      2,
+    ],
+    ['a result with no recorded entrant', { xp: 105, level: 2 }, [{ placement: 2, entrantUserId: null }], 1],
+    ['a level above the one the XP gives', { xp: 102, level: 7 }, [first], 7],
+  ])('%s', async (label, stored, results, shown) => {
+    const player = await fx.makeUser(0, 'player');
+    await prisma.user.update({ where: { id: player.id }, data: stored });
+    const horse = await makeHorse(`level-${uid()}`, player.id, { horseXp: 100 });
+    const shows = [];
+    for (const result of results) {
+      const show = await makeShow({ status: 'completed', stagedOrdering: [{ horseId: horse.id, userId: player.id }] });
+      await prisma.competitionResult.create({ data: resultRow(show, horse.id, player.id, result) });
+      shows.push(show);
+    }
+    const boardXp = async () => (await boardFigures('player', player.id))['playerXp overall'];
+
+    expect(await publicLevel(player)).toBe(shown);
+    if (stored.level === levelForXp(stored.xp)) {
+      expect(levelForXp(await boardXp())).toBe(shown);
+    }
+    const points = results.reduce((sum, r) => sum + (r.horsePointsAwarded ?? 0), 0);
+    expect((await boardFigures('horse', horse.id))['horsePoints overall']).toBe(100 - points);
+
+    for (const show of shows) {
+      await clearStagedOrdering(show.id);
+    }
+    expect(await publicLevel(player)).toBe(stored.level);
+    expect(await boardXp()).toBe(stored.xp);
+  });
+});
+
+describe("a placement is paid while the horse's or its owner's figures are read", () => {
   it.each([
     [
       'visit page',
@@ -340,39 +397,44 @@ describe("a placement is paid while the horse's figures are read", () => {
       },
       { earnings: 1000, results: 0 },
     ],
+    [
+      'public player profile',
+      async (horseId, options, owner) => {
+        const { level } = await getPublicPlayerProfileByUsername(owner.username, options);
+        return { level };
+      },
+      { level: 2 },
+    ],
   ])('the %s is read from one view', async (label, readFigures, figures) => {
     const owner = await fx.makeUser(0, 'owner');
+    await prisma.user.update({ where: { id: owner.id }, data: { xp: 100, level: 2 } });
     const horse = await makeHorse(`one-view-${uid()}`, owner.id, { horseXp: 100, totalEarnings: 1000 });
     const show = await makeShow({
       status: 'completed',
       stagedOrdering: [{ horseId: horse.id, userId: owner.id, placement: 1 }],
     });
-    // The real client with one hook: once the horse has been read, a placement commits on
-    // another connection before the next read starts.
+    // The real client with one hook: once the horse or the player has been read, a placement
+    // commits on another connection before the next read starts.
     let payments = 0;
-    const client = prisma.$extends({
-      query: {
-        horse: {
-          async findUnique({ args, query }) {
-            const row = await query(args);
-            await prisma.$transaction([
-              prisma.competitionResult.create({
-                data: resultRow(show, horse.id, owner.id, { placement: 1, prizeWon: 250, horsePointsAwarded: 10 }),
-              }),
-              prisma.horse.update({
-                where: { id: horse.id },
-                data: { horseXp: { increment: 10 }, totalEarnings: { increment: 250 } },
-              }),
-            ]);
-            payments += 1;
-            return row;
-          },
-        },
-      },
-    });
+    const payAfter = async ({ args, query }) => {
+      const row = await query(args);
+      await prisma.$transaction([
+        prisma.competitionResult.create({
+          data: resultRow(show, horse.id, owner.id, { placement: 1, prizeWon: 250, horsePointsAwarded: 10 }),
+        }),
+        prisma.horse.update({
+          where: { id: horse.id },
+          data: { horseXp: { increment: 10 }, totalEarnings: { increment: 250 } },
+        }),
+        prisma.user.update({ where: { id: owner.id }, data: { xp: { increment: 20 } } }),
+      ]);
+      payments += 1;
+      return row;
+    };
+    const client = prisma.$extends({ query: { horse: { findUnique: payAfter }, user: { findFirst: payAfter } } });
 
-    expect(await readFigures(horse.id, { client })).toEqual(figures);
+    expect(await readFigures(horse.id, { client }, owner)).toEqual(figures);
     expect(payments).toBe(1);
-    expect(await readFigures(horse.id)).toEqual(figures);
+    expect(await readFigures(horse.id, {}, owner)).toEqual(figures);
   });
 });

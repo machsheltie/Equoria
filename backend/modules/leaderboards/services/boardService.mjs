@@ -15,14 +15,15 @@
  *
  * A show counts on a board once all its placements are paid (owner ruling
  * Q-DESK-1053 A, Equoria-g31m4), as on the horse's visit page and leaderboard
- * profile. The stored figures grow as each placement is paid, so every board takes
- * off what the shows still paying have added (gainsOfUnsettledShows).
+ * profile and in the level on a player's public profile. The stored figures grow as
+ * each placement is paid, so every board takes off what the shows still paying have
+ * added (gainsOfUnsettledShows).
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
+import { ownerPlacementXp } from '../../../constants/ownerPlacementXp.mjs';
 import { gameMonthKey, gameTimeZone } from '../../../utils/gameTime.mjs';
 import { disciplineWinsCategory } from '../../../utils/monthlyTotals.mjs';
-import { computePlacementAwards, paidPlaceCount } from '../../competition/index.mjs';
 import { isResultOfUnsettledShowSql } from '../../users/index.mjs';
 import { winPercentageMinShows } from './leaderboardCompetitionQueries.mjs';
 
@@ -132,10 +133,10 @@ const monthlyRecords = (kind, month) =>
 const monthOf = column =>
   Prisma.sql`to_char((${column} AT TIME ZONE 'UTC') AT TIME ZONE ${gameTimeZone}, 'YYYY-MM')`;
 
-// The owner XP each paid place earned its entrant (competitionRewards).
+// The owner XP each paid place earned its entrant, as unsettledXpOfPlayer counts it.
 const ownerXpOfPlacement = Prisma.sql`CASE r."placement" ${Prisma.join(
-  Array.from({ length: paidPlaceCount }, (_, i) => i + 1).map(
-    place => Prisma.sql`WHEN ${place}::int THEN ${computePlacementAwards(place).userXp}::int`,
+  Object.entries(ownerPlacementXp).map(
+    ([place, xp]) => Prisma.sql`WHEN ${Number(place)}::int THEN ${xp}::int`,
   ),
   ' ',
 )} ELSE 0 END`;

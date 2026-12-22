@@ -1,3 +1,4 @@
+import { ownerPlacementXp } from '../../../constants/ownerPlacementXp.mjs';
 import logger from '../../../utils/logger.mjs';
 import { getDisciplineStats } from './disciplineRules.mjs';
 
@@ -158,9 +159,24 @@ export function calculatePrizeDistribution(totalPrize) {
  * unchanged. Frozen and pinned by competitionAwards.test.mjs.
  */
 const placementAwardTable = Object.freeze({
-  1: Object.freeze({ horseXp: 10, userXp: 20, statGainChance: 0.1, ordinal: '1st' }),
-  2: Object.freeze({ horseXp: 5, userXp: 15, statGainChance: 0.05, ordinal: '2nd' }),
-  3: Object.freeze({ horseXp: 3, userXp: 10, statGainChance: 0.03, ordinal: '3rd' }),
+  1: Object.freeze({
+    horseXp: 10,
+    userXp: ownerPlacementXp[1],
+    statGainChance: 0.1,
+    ordinal: '1st',
+  }),
+  2: Object.freeze({
+    horseXp: 5,
+    userXp: ownerPlacementXp[2],
+    statGainChance: 0.05,
+    ordinal: '2nd',
+  }),
+  3: Object.freeze({
+    horseXp: 3,
+    userXp: ownerPlacementXp[3],
+    statGainChance: 0.03,
+    ordinal: '3rd',
+  }),
 });
 
 // Every completed competition earns Horse Points, including non-placement

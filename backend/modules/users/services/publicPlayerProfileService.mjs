@@ -12,6 +12,8 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { liveHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { toPublicCrest } from '../rules/crestPublicView.mjs';
+import { unsettledXpOfPlayer } from '../rules/playerResults.mjs';
+import { levelForXp } from './userModelService.mjs';
 
 function readOptionalText(settings, key) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
@@ -22,43 +24,63 @@ function readOptionalText(settings, key) {
 }
 
 /**
+ * The level other players see. Like the Player XP board it counts a show once every placement
+ * is paid (Equoria-g31m4); the player's own pages and what the level unlocks use the stored
+ * one. A stored level above the one the XP gives was not raised by a show, so it stays.
+ */
+function settledLevel({ level, xp }, unsettledXp) {
+  return level > levelForXp(xp) ? level : Math.min(level, levelForXp(xp - unsettledXp));
+}
+
+/**
  * Look up a player's safe public profile by username (case-insensitive exact match).
  *
  * @param {string} username
+ * @param {{ client?: object }} [options] a Prisma client
  * @returns {Promise<object|null>}
  */
-export async function getPublicPlayerProfileByUsername(username) {
+export async function getPublicPlayerProfileByUsername(username, { client = prisma } = {}) {
   const clean = typeof username === 'string' ? username.trim() : '';
   if (!clean) {
     return null;
   }
 
-  const user = await prisma.user.findFirst({
-    where: { username: { equals: clean, mode: 'insensitive' } },
-    select: {
-      username: true,
-      level: true,
-      createdAt: true,
-      settings: true,
-      // Equoria-e31ko.2 (CR-08): selected by name; only toPublicCrest's allow-list leaves this file.
-      stableCrest: true,
-      _count: { select: { horses: true } },
-      horses: {
-        take: 50,
-        orderBy: [{ id: 'desc' }],
+  // One snapshot, so a placement paid between the reads is in both or in neither.
+  const { user, unsettledXp } = await client.$transaction(
+    async tx => {
+      const user = await tx.user.findFirst({
+        where: { username: { equals: clean, mode: 'insensitive' } },
         select: {
-          id: true,
-          name: true,
-          age: true,
-          dateOfBirth: true,
-          sex: true,
-          phenotype: true,
-          imageUrl: true,
-          breed: { select: { name: true } },
+          id: true, // for the read below; never returned
+          username: true,
+          level: true,
+          xp: true, // for settledLevel; never returned
+          createdAt: true,
+          settings: true,
+          // Equoria-e31ko.2 (CR-08): selected by name; only toPublicCrest's allow-list leaves this file.
+          stableCrest: true,
+          _count: { select: { horses: true } },
+          horses: {
+            take: 50,
+            orderBy: [{ id: 'desc' }],
+            select: {
+              id: true,
+              name: true,
+              age: true,
+              dateOfBirth: true,
+              sex: true,
+              phenotype: true,
+              imageUrl: true,
+              breed: { select: { name: true } },
+            },
+          },
         },
-      },
+      });
+      return { user, unsettledXp: user ? await unsettledXpOfPlayer(tx, user.id) : 0 };
     },
-  });
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
+  );
 
   if (!user) {
     return null;
@@ -69,7 +91,7 @@ export async function getPublicPlayerProfileByUsername(username) {
     stableName: readOptionalText(user.settings, 'stableName'),
     crest: toPublicCrest(user.stableCrest),
     bio: readOptionalText(user.settings, 'bio'),
-    level: user.level,
+    level: settledLevel(user, unsettledXp),
     joinedAt: user.createdAt,
     horseCount: user._count.horses,
     horses: user.horses.map(horse => ({
