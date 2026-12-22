@@ -12,8 +12,8 @@
  * can occur even by breeding. No roan, dun, cream, pinto, sabino or leopard among starting horses
  * (the earlier profile rolled black, sabino carriers and G/G; this test fails on it). Seal brown
  * (At/At, Q-DESK-672) counts inside bay and has no name modifiers because no modifier gene exists
- * in the breed. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its
- * own: the engine names it Liver Chestnut by genotype, so the two are tested together.
+ * in the breed. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver Chestnut share
+ * one shade weight and split it evenly, so the two are tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

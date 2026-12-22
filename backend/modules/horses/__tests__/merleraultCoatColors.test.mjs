@@ -11,8 +11,8 @@
  * as seal brown (inside Bay 70) and each bay shade keeps 96% of the bead's share. The seed allows no
  * roan, dun, cream, silver, champagne, pinto, gray or leopard allele, so no modifier coat on the seal
  * brown base (Seal Brown Roan, Seal Dun ...) occurs; the test counts any such name as an unknown coat.
- * Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its own: the engine
- * names it Liver Chestnut by genotype, so the two are tested together.
+ * Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver Chestnut share one shade weight
+ * and split it evenly, so the two are tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile. The genotype
  * and the phenotype rolls each have their own seeded stream, so every run checks the same

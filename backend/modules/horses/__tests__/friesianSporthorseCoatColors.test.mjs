@@ -15,9 +15,9 @@
  * and At/a horses (0.031 of the 0.2588 bay-based genotypes) roll as seal brown, so seal brown is
  * counted inside the bead's bay 22 and the bay coats keep the rest (bayKept). The only modifiers
  * on the seal brown base are gray (a grayed seal brown horse is a Grey) and tobiano (counted
- * apart), so no Seal Brown Roan or Seal Dun exists in this breed. Wild Bay has no shade weight, so
- * it never rolls. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by
- * genotype, so the two are tested together.
+ * apart), so no Seal Brown Roan or Seal Dun exists in this breed. Wild Bay has no shade weight: it comes from the
+ * A+ pairs, rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together.
  *
  * Expected shares are hard-coded from the bead's targets, never computed from the seed. The last
  * test proves every shade tolerance is smaller than the shift a 0.05 change in that shade's own

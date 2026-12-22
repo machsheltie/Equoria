@@ -47,7 +47,7 @@ const priorProfile = () => {
   };
   previous.alleleWeights.G_Gray = { 'g/g': 0.9, 'G/g': 0.09, 'G/G': 0.01 };
   previous.alleleWeights.Rn_Roan = { 'rn/rn': 0.78, 'Rn/rn': 0.22 };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 539, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 541, status: 'derived' };
   return previous;
 };
 

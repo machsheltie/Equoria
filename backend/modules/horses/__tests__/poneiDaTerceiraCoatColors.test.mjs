@@ -25,8 +25,8 @@
  * the bead's Nonfading 13.09 / Fading 3.91 cannot both be met: the shade weights 0.7851 / 0.2149
  * minimise the squared error. The buckskin shade expectations are the bead's shares scaled by the
  * fitted-to-bead family ratio (0.61); the palomino and roan shade maps are documented defaults (the
- * bead gives none). Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark
- * and Liver are tested together. Wild Bay has no shade weight (no sourced low black-point evidence).
+ * bead gives none). Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight (no sourced low black-point evidence).
  *
  * Shade tolerances are at most 0.15 points, so the sample is 300,000 rolls. Expected shares below are hard-coded from the bead and the documented fit, never computed from the
  * seed. Genotypes and phenotype shades roll on their own seeded streams.

@@ -14,8 +14,8 @@
  *
  * Documented cost: none against the bead's listed families; the only gap is the Q-DESK-660 default for
  * the unknown share, checked below as a constants-only comparison (bead constants plus the default split
- * equal the fitted constants). Dark Chestnut never rolls on its own (the engine names it Liver
- * Chestnut), so Dark and Liver are tested together. Wild Bay has no shade weight.
+ * equal the fitted constants). Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together. Wild Bay has no shade weight.
  *
  * Expected shares are hard-coded constants (never computed from the seed). The family categories and the
  * shade shares use their own seeded streams, so no shade tolerance exceeds 0.15 and each is smaller than

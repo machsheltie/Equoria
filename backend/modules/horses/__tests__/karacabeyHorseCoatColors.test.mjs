@@ -12,9 +12,8 @@
  * so the shade shares are of the whole breed among the non-gray, non-roan horses. No dun, cream,
  * pinto or leopard among starting horses. Breeding keeps any non-lethal genotype whose alleles both
  * belong to the breed, so two roan parents can foal an Rn/Rn roan and two gray parents a G/G gray;
- * this test covers starting horses only. Wild Bay has no shade weight, so it never rolls. Dark
- * Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the two are
- * tested together.
+ * this test covers starting horses only. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark
+ * and Liver Chestnut share one shade weight and split it evenly, so the two are tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

@@ -7,8 +7,8 @@
  *   Gray 13%
  * Representation, solved in order: gray G/g 0.13 (gray hides the base coat), then e/e = 39/87 gives
  * the chestnut : bay mix of the other 87. A_Agouti allows only A (A/A, A/At, At/At), so no black can
- * be foaled; no roan, dun, cream or pinto. Dark Chestnut never rolls on its own: the engine names it
- * Liver Chestnut by genotype, so the two are tested together (8.19).
+ * be foaled; no roan, dun, cream or pinto. Dark and Liver Chestnut share one shade weight and split it evenly, so
+ * the two are tested together (8.19).
  * The seal brown ruling (Q-DESK-672) moves 4% of the bay family to seal brown (bay kept 0.96, the
  * At/At share). The bead's bay target includes it.
  *

@@ -18,9 +18,9 @@
  * Smoky Black (1.01), counted in the black family, so plain Nonfading and Fading Black are 7.99 of the
  * 9. The bay group includes its seal brown horses (At/At and At/a, 8.65 percent of the bay family,
  * Q-DESK-672), so the named bay shades keep 0.9135 of each target; cream on a seal base is Seal
- * Buckskin, counted in the buckskin family. There is no roan, so no seal brown roan exists. Dark
- * Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the two are
- * tested together. Wild Bay has no shade weight, so it never rolls.
+ * Buckskin, counted in the buckskin family. There is no roan, so no seal brown roan exists. Dark and Liver
+ * Chestnut share one shade weight and split it evenly, so the two are tested together. Wild Bay has no shade
+ * weight: it comes from the A+ pairs, rarely.
  *
  * Every expected share below is a constant taken from the bead's targets (Equoria-c24zs) and the
  * documented fit, never read from the shadeBias or alleleWeights under test, so a wrong weight copied

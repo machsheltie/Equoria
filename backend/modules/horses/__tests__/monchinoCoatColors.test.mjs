@@ -6,7 +6,7 @@
  * The 2000 breed standard permits black and brown or bay coats but gives no frequency split, so
  * these odds are game estimates, not observations, and are never shown to players.
  * Representation: base color only (E/E, A_Agouti solved to a/a 35%), no chestnut, cream, dun,
- * gray, roan or pinto. Wild Bay has no shade weight, so it never rolls.
+ * gray, roan or pinto. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

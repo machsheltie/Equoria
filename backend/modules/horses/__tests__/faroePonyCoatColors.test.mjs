@@ -9,9 +9,8 @@
  * e/e = 21 / 89 and a/a = 32 / 68 of the E/- horses on the remaining 89 percent. No gray, white,
  * cream, dun or roan (the conservation report says white and gray were lost). Breeding keeps any
  * non-lethal genotype whose alleles both belong to the breed, so two tobiano parents can foal a
- * TO/TO; this test covers starting horses only. Wild Bay has no shade weight, so it never rolls.
- * Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the two
- * are tested together.
+ * TO/TO; this test covers starting horses only. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together.
  *
  * KNOWN COST: the bead puts tobiano on black and bay, but the tobiano locus rolls independently
  * of the base colour, so some tobiano horses are chestnut (counted in the Tobiano 11, never in

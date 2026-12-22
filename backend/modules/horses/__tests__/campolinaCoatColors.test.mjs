@@ -18,9 +18,9 @@
  * Chestnut 26.96 (27), Bay 11.94 (12), Black 3.23 (3) and Grullo 3.82 (4), all within 0.25 points of
  * the bead. The bay group includes its seal brown horses (At/At and At/a, 8.79 percent of the bay
  * family, Q-DESK-672); a dun on a seal brown base is Seal Dun and is counted in the Dun family, and a
- * roan on it is Seal Brown Roan, counted in the roan category. Dark Chestnut never rolls on its own:
- * the engine names it Liver Chestnut by genotype, so the two are tested together. Wild Bay has no
- * shade weight, so it never rolls.
+ * roan on it is Seal Brown Roan, counted in the roan category. Dark and Liver Chestnut share one shade weight and
+ * split it evenly, so the two are tested together. Wild Bay has no shade weight: it comes from the A+ pairs,
+ * rarely.
  *
  * Every expected shade share below is a constant taken from the bead's targets (Equoria-gsb9w), never
  * read from the shadeBias or alleleWeights under test, so a wrong weight copied into the seed and

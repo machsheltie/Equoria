@@ -58,7 +58,7 @@ const priorProfile = () => {
     'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
     'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
   });
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 540, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 542, status: 'derived' };
   return previous;
 };
 

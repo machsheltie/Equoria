@@ -13,9 +13,9 @@
  * rest), then the E and A loci and cream (n/Cr 0.165) on the remaining 73 percent. No dun, splash or
  * leopard among starting horses. Breeding keeps any non-lethal genotype whose alleles both belong to
  * the breed, so two tobiano parents can foal a TO/TO, two gray parents a G/G, two roans an Rn/Rn and
- * two cream carriers a Cr/Cr; this test covers starting horses only. Wild Bay has no shade weight, so
- * it never rolls. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by
- * genotype, so the two are tested together.
+ * two cream carriers a Cr/Cr; this test covers starting horses only. Wild Bay has no shade weight: it comes from
+ * the A+ pairs, rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together.
  *
  * KNOWN COST (queued as an owner question): cream rolls independently of base colour, so palomino
  * : buckskin follows chestnut : bay and the bead's palomino 5 / buckskin 5 cannot both be hit.

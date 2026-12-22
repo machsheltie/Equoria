@@ -10,9 +10,9 @@
  *   Gray 8.33%       every gray coat together
  * Gray (G/g 0.0733 + G/G 0.01 = 8.33% of all horses) is the only overlay, hides everything under it
  * and is counted apart. The other 91.67% is the base mix: e/e = 28.125 / 91.667 chestnut; of the rest
- * a/a = 9.375 / 63.542 black, so every named family and shade is expected at its spread target. Dark
- * Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are tested
- * together. Wild Bay has no shade weight. No dun, cream, silver or pinto in the starting list:
+ * a/a = 9.375 / 63.542 black, so every named family and shade is expected at its spread target. Dark and Liver
+ * Chestnut share one shade weight and split it evenly, so the two are tested together. Wild Bay has no shade
+ * weight. No dun, cream, silver or pinto in the starting list:
  * those loci hold one allele pair (breeding keeps any non-lethal genotype whose alleles both belong
  * to the breed, so a foal may carry one beyond the starting list; base colour, gray and roan are the
  * only loci with more than one pair here).

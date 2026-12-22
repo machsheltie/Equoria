@@ -72,7 +72,7 @@ const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.E_Extension = { ...oldExtension };
   previous.alleleWeights.A_Agouti = { ...oldAgouti };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 555, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 557, status: 'derived' };
   previous.markingBias = JSON.parse(JSON.stringify(oldMarkingBias));
   return previous;
 };

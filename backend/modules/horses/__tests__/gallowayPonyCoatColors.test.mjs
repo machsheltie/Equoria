@@ -18,8 +18,8 @@
  * breed) and the bay coats keep the rest (bayKept 0.895): Standard Bay 46.55 x 0.895 and so on.
  * No roan, dun, cream, silver or pinto are allowed, so no modifier on the seal brown base (Seal Brown
  * Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin) rolls; each of those four names is checked
- * to be absent. Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark
- * and Liver are tested together. Wild Bay has no shade weight.
+ * to be absent. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight.
  *
  * The fit reaches every target (the only gap is 4-decimal weight rounding, under 0.01 points), so
  * there is no documented-cost check. Four independent seeded streams: the families, the bay shades,

@@ -8,7 +8,7 @@
  * reconstruction (game estimates), not observations, and are never shown to players.
  * Representation: base color only. Starting horses are E/E with A_Agouti solved to a/a 80%
  * (A/a and A/A split the bay share); no chestnut, cream, dun, gray, roan or pinto is rolled.
- * Wild Bay has no shade weight, so it never rolls.
+ * Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

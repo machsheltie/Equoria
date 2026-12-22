@@ -21,8 +21,8 @@
  * 3 beside no buckskin cannot hold: palomino : buckskin follows chestnut : bay. The least-squares fit
  * gives bay 37.09 (target 37), chestnut 24.19 (24), black 19.36 (plain black; target 20), palomino 1.01
  * (3) and two leak coats the bead does not list: buckskin 1.55 (seal brown inside it) and Smoky Black
- * 0.81 (cream on black). Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so
- * the two are tested together. Wild Bay has no shade weight, so it never rolls.
+ * 0.81 (cream on black). Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Every expected shade share below is a constant taken from the bead's targets (Equoria-fmeua), never
  * read from the shadeBias or alleleWeights under test, so a wrong weight copied into the seed or the

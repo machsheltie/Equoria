@@ -21,8 +21,8 @@
  *   Bay shades Standard .49 / Golden .09 / Blood .12 / Copper .09 / Mahogany .16 / Honey .05
  *   Black 4.2: Nonfading .77 / Fading .23
  *   Chestnut 7: Standard .29 / Red .32 / Light .11 / Golden .07 / Dark and Liver together .21
- * Wild Bay has no shade weight. Dun coats have one shade each. Dark Chestnut never rolls on its own;
- * the engine names it Liver Chestnut, so the two are tested together.
+ * Wild Bay has no shade weight. Dun coats have one shade each. Dark and Liver Chestnut share one shade weight and
+ * split it evenly, so the two are tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile. Each group of
  * checks (families, bay shades, chestnut and black shades) rolls its own seeded stream, so every run

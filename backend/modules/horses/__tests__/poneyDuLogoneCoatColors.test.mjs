@@ -6,8 +6,8 @@
  *   Chestnut shades: Standard 6.09, Red (medium) 6.72, Light 2.31, Golden 1.47, Dark 3.15 + Liver 1.26
  * These odds are game estimates, not observations, and are never shown to players. Representation:
  * gray G/g 0.05, then roan Rn/rn 0.42 / 0.95 of the non-gray horses, then the E locus gives the bay :
- * chestnut mix of the remaining 53 percent. No black in the bead, so A_Agouti has no a/a. Wild Bay has
- * no shade weight, so it never rolls. Roan and gray hide the base coat, so the named shades are shares
+ * chestnut mix of the remaining 53 percent. No black in the bead, so A_Agouti has no a/a. Wild Bay has no shade
+ * weight: it comes from the A+ pairs, rarely. Roan and gray hide the base coat, so the named shades are shares
  * of the whole breed among the non-gray, non-roan horses.
  *
  * Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the

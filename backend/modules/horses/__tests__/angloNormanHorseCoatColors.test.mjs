@@ -11,8 +11,8 @@
  * is counted apart. The unknown 4% is spread over the named families in proportion, so the non-gray
  * base mix is the named 54 : 35 : 4 rescaled to the 97% that is not gray: every named family and
  * shade is expected at its target times 97 / 93 (chestnut 56.3, bay 36.5, black 4.2), and gray stays
- * exactly 3. Base colour: e/e = 54 / 93 chestnut; of the rest a/a = 4 / 39 black. Dark Chestnut never
- * rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are tested together.
+ * exactly 3. Base colour: e/e = 54 / 93 chestnut; of the rest a/a = 4 / 39 black. Dark and Liver Chestnut share
+ * one shade weight and split it evenly, so the two are tested together.
  * Wild Bay has no shade weight. No dun, cream, silver, roan or pinto.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a

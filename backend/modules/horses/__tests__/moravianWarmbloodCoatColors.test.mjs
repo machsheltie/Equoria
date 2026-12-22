@@ -13,8 +13,8 @@
  * At/a: 12 percent of the bay family, counted inside Bay (5.64 of the 47); the named bay shades keep
  * 0.88 of each target. No roan, dun, cream, silver, champagne, pinto or leopard allele is allowed, so
  * no modifier coat on the seal brown base (Seal Brown Roan, Seal Dun ...) can occur; the test proves
- * only the named coats roll. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut
- * by genotype, so the two are tested together. Wild Bay has no shade weight, so it never rolls.
+ * only the named coats roll. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Every expected share below is a constant taken from the bead's targets (Equoria-skpgf) and the ruled
  * 0.88 / 0.12 seal split, never read from the shadeBias or alleleWeights under test, so a wrong weight

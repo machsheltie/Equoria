@@ -309,7 +309,7 @@ describe('Deliboz coat colors (Equoria-rfoye, Equoria-l0o4v, Q-DESK-942 A)', () 
     }
   });
 
-  it('never rolls Wild Bay, and names only the Deliboz coats with no pattern, roan, dun or white', () => {
+  it('rolls Wild Bay from the A+ pairs only, and names only the Deliboz coats with no pattern, roan, dun or white', () => {
     expect(whole.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect([...whole.counts.keys()].filter(name => !knownNames.has(name))).toEqual([]);

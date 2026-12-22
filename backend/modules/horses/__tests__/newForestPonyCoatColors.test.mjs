@@ -24,8 +24,8 @@
  * buckskin lands near 1.65 instead of 2 and bay near 46.8 instead of 47, at the price of about
  * 0.85 palomino the bead does not list. Cream also turns black into Smoky
  * Black (about 0.27), counted in the black family, so the Nonfading shade matches (5.39) and the
- * Fading shade lands near 1.33 against 1.61. Dark Chestnut never rolls on its own (the engine names
- * it Liver Chestnut), so Dark and Liver are tested together. Wild Bay has no shade weight.
+ * Fading shade lands near 1.33 against 1.61. Dark and Liver Chestnut share one shade weight and split it evenly,
+ * so the two are tested together. Wild Bay has no shade weight.
  *
  * Every shade tolerance is smaller than the shift a 0.05 change of that shade's own weight would
  * cause, so a wrong weight cannot hide inside the tolerance (checked in the shade test below).

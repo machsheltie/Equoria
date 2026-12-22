@@ -10,9 +10,9 @@
  * the other 89 percent (e/e 23/89). Every agouti pair carries A or At and none carries a, so no
  * black foal can occur even by breeding. No roan, dun, cream, pinto or leopard among starting
  * horses. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
- * gray parents can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade
- * weight, so it never rolls. Dark Chestnut never rolls on its own: the engine names it Liver
- * Chestnut by genotype, so the two are tested together.
+ * gray parents can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade weight: it comes
+ * from the A+ pairs, rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At (A/A 0.64, A/At
  * 0.32, At/At 0.04), so 4% of the bay share rolls as seal brown and is counted INSIDE Bay 66; the

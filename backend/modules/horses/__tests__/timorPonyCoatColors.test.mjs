@@ -21,8 +21,9 @@
  * seed), percent of all horses: Bay 27.8675 + Seal Brown 4.7876 = 32.6551, Chestnut 26.4834, plain Black 16.0984 + Smoky Black
  * 0.7939 = 16.8923, Palomino 1.3061, Buckskin 1.3744 + Seal Buckskin 0.2361, Gray 12.6300, Dun 8.4225 (Bay Dun 2.9730,
  * Red Dun 2.8254, Grulla 1.7175, Seal Dun 0.5108, Dunskin 0.1466, Dunalino 0.1393, Smoky Grulla 0.0847, Seal Brown Dunskin
- * 0.0252). Each shade keeps the bead's exact fraction of its family; the black shades are fractions of PLAIN black. Dark
- * Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are tested together. Wild Bay has no
+ * 0.0252). Each shade keeps the bead's exact fraction of its family; the black shades are fractions of PLAIN
+ * black. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together. Wild
+ * Bay has no
  * shade weight. Gray hides every other coat; dun counts every dun name. Tobiano or any pinto never rolls.
  *
  * Modifiers on the seal brown base have their own names: Seal Buckskin (cream), Seal Dun and Seal Brown Dunskin (dun) roll;

@@ -11,8 +11,8 @@
  * order: gray 8 (G/g); dun 6 / (1 - gray) on D/nd2 (true dun only; gray hides dun); the E and A
  * loci then give the bay : black : chestnut mix 46 : 24 : 16 of the 86 left. Dun shows as Bay Dun,
  * Grulla or Red Dun by the base underneath, so those three follow the base mix: a documented game
- * default (spread in proportion). No cream, silver, roan or pattern is allowed. Dark Chestnut never
- * rolls on its own; the engine names it Liver Chestnut, so the two are tested together.
+ * default (spread in proportion). No cream, silver, roan or pattern is allowed. Dark and Liver Chestnut share one
+ * shade weight and split it evenly, so the two are tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

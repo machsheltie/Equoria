@@ -19,9 +19,9 @@
  * bay family, counted inside Bay; the named bay shades keep 0.88 of each target. Dun on a seal brown
  * base is Seal Dun (its own name), counted in the dun family and tested here as 0.12 of the bay-based
  * dun horses. Gray hides the base coat. No cream, roan, tobiano, silver or champagne, so no coat the
- * bead does not list can roll. Dark Chestnut never rolls on its own: the engine names it Liver
- * Chestnut by genotype, so the two are tested together. Wild Bay has no shade weight, so it never
- * rolls. The research gives no dun shade split, so each dun coat has one shade.
+ * bead does not list can roll. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. The research gives no dun
+ * shade split, so each dun coat has one shade.
  *
  * Every expected share below is a constant taken from the bead's targets (Equoria-lkcx0), the 0.95
  * resolved share and the ruled 0.88 / 0.12 seal split, never read from the shadeBias or alleleWeights

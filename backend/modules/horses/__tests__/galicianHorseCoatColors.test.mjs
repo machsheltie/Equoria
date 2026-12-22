@@ -5,7 +5,7 @@
  *   Black 21%    Nonfading 16.17, Fading 4.83
  * The two add to 100, so there is no unknown share and no chestnut. Only the A locus varies
  * (E is E/E only; a/a = 0.21); every other locus has one allowed pair, so no overlay or pattern
- * flag ever appears. Wild Bay has no shade weight, so it never rolls.
+ * flag ever appears. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so seal brown is
  * counted INSIDE the Bay 79 (At/a 0.07 and At/At 0.0176, with E/E). The plain bay shades keep

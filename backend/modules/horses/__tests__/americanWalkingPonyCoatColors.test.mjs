@@ -22,8 +22,8 @@
  * against 26 / 22 / 15 / 10 / 6. Cream also turns black into Smoky Black (about 3.8), counted in the
  * black family here, so plain black is about 11.2 of the family's 15 and the bead's Nonfading 11.55 /
  * Fading 3.45 split cannot both be met: the shade weights 0.86 / 0.14 minimise the squared error and
- * give Nonfading about 9.6 and Fading about 1.6. Dark Chestnut never rolls on its own (the engine
- * names it Dark or Liver by genotype), so Dark and Liver are tested together. Wild Bay has no shade
+ * give Nonfading about 9.6 and Fading about 1.6. Dark and Liver Chestnut share one shade weight and split it
+ * evenly, so the two are tested together. Wild Bay has no shade
  * weight (no sourced low black-point evidence).
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a

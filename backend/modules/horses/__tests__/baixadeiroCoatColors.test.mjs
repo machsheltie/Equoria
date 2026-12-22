@@ -25,8 +25,8 @@
  * KNOWN COST (constants-only checks below; owner question Q-DESK-664 for cream): cream is
  * independent of base colour, so it also turns chestnut into Palomino (0.60 of the breed, not in
  * the bead) and smoky black, and bay, buckskin and chestnut land at 28.59, 5.97 and 2.86 against
- * 28.77, 6.17 and 3.08. Dark Chestnut never rolls on its own (the engine names it Liver Chestnut),
- * so Dark and Liver are tested together. Wild Bay has no shade weight.
+ * 28.77, 6.17 and 3.08. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight.
  *
  * Main stream: `mainRolls` seeded rolls sized so every tolerance is at least four standard
  * deviations of the sampling error (checked on six other seeds before this seed was fixed, worst

@@ -10,8 +10,8 @@
  * tobiano horses count as tobiano only and the other families are read on the other 78% of the
  * breed; the study recorded no bases for tobianos, so they take the breed's base mix. Gray is
  * excluded (the current Polish program excludes it). Solved in order: tobiano 22; dun 16 / 78; the
- * E and A loci then give the bay : chestnut : black mix 51 : 4 : 7 of what is left. Dark Chestnut
- * never rolls on its own; the engine names it Liver Chestnut, so the two are tested together.
+ * E and A loci then give the bay : chestnut : black mix 51 : 4 : 7 of what is left. Dark and Liver Chestnut share
+ * one shade weight and split it evenly, so the two are tested together.
  * Wild Bay has no shade weight. Each dun coat has one shade (the research gives no dun shade split).
  * Documented difference: the bead's illustrative dun split (93% blue dun/grulla, 7% yellow dun)
  * cannot be expressed. The engine rolls the dun and base loci independently and names a dun by the

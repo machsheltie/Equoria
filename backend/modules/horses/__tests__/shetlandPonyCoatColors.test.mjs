@@ -20,8 +20,8 @@
  * rate gives Palomino 2.42 (target 3) and Buckskin 2.55 (target 2). Cream also turns black into Smoky
  * Black (5.84 of the 40), counted in the black family, so plain black is 34.13 and the bead's Nonfading
  * 30.8 / Fading 9.2 fall by the same 14.6 percent to 26.28 / 7.85 (the shade weights keep the exact
- * 0.77 / 0.23). Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and
- * Liver are tested together. Wild Bay has no shade weight (no sourced low black-point evidence).
+ * 0.77 / 0.23). Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight (no sourced low black-point evidence).
  *
  * Seal brown (owner ruling Q-DESK-672): 20% of the A copies became At, so 14.737% of the bay family
  * (0.0448 of 0.304) rolls as seal brown and 85.263% stays plain Bay. On a seal brown base a roan, dun

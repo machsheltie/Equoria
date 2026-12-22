@@ -47,7 +47,7 @@ describe('Comtois horse founder colors (Equoria-fx4xa)', () => {
       'At/a': 0.084,
     };
     previous.alleleWeights.Z_Silver = { 'n/n': 0.9, 'Z/n': 0.1 };
-    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 542, status: 'derived' };
+    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 544, status: 'derived' };
     const sql = readFileSync(migration, 'utf8');
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;

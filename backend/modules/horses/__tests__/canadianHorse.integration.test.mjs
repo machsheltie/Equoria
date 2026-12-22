@@ -46,7 +46,7 @@ describe('Canadian horse founder colors, Black step (Equoria-jpvze)', () => {
       'At/At': 0.006,
       'At/a': 0.06,
     };
-    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 550, status: 'derived' };
+    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 552, status: 'derived' };
     const sql = readFileSync(migration, 'utf8');
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;

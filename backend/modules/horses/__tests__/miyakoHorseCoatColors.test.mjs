@@ -8,8 +8,8 @@
  * The three add to 100, so there is no unknown share. The one roan-like chestnut and the dun-looking
  * wording are appearance evidence only: no roan or dun allele is added. Only the E and A loci vary (e/e
  * 0.22, a/a 4 / 78 = 0.0513 of the E/- horses); every other locus has one allowed pair, so no overlay or
- * pattern flag ever appears. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls
- * on its own: the engine names it Liver Chestnut by genotype, so the two are tested together.
+ * pattern flag ever appears. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver
+ * Chestnut share one shade weight and split it evenly, so the two are tested together.
  *
  * Tolerances are tight on purpose: the sample is fixed by the seed, so each tolerance is a statement
  * about the fit, and the last test proves every shade tolerance is smaller than the shift a 0.05 change

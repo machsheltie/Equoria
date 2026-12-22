@@ -8,8 +8,8 @@
  * No other coat is in the starting list (no cream, dun, gray, roan, pinto or white genes), so no
  * unknown share is spread and no modifier sits on the seal brown base. Seal brown (owner ruling
  * 2026-12-11, Q-DESK-672) is carried inside bay: At/At 0.008 and At/a 0.0743 of the horses give 14.4% of
- * the bay share, so the bay coats keep 85.6% of each bay shade target. Dark Chestnut never rolls on its
- * own (the engine names it Liver Chestnut), so Dark and Liver are tested together (0.63).
+ * the bay share, so the bay coats keep 85.6% of each bay shade target. Dark and Liver Chestnut share one shade
+ * weight and split it evenly, so the two are tested together (0.63).
  *
  * The expected shares are hard-coded from the bead (never computed from the seed's weights). Family
  * shares and pattern names roll on one seeded stream; the shade shares roll on their own seeded

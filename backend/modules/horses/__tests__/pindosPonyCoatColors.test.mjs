@@ -19,8 +19,8 @@
  * the other 91.19 percent (bayKept) of each bead shade. A modifier on the seal brown base has its own
  * name and is never bay: dun on it is Seal Dun.
  *
- * Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the two are
- * tested together. Wild Bay has no shade weight, so it never rolls.
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together. Wild Bay has
+ * no shade weight: it comes from the A+ pairs, rarely.
  *
  * Every expected share below is a constant taken from the bead's targets (Equoria-jubgm), never read
  * from the shadeBias or alleleWeights under test, so a wrong weight copied into the seed or the

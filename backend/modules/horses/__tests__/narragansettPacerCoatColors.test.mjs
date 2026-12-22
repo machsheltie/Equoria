@@ -6,8 +6,8 @@
  *   Unknown 10%    colors the accounts do not document. Documented default: no coat of its own;
  *                  these horses roll E/E and show as plain Bay (one owner question queued, since a
  *                  bay coat is not in the bead).
- * Chestnut is e/e at 0.90. Dark Chestnut never rolls on its own: the engine names the dark shade
- * Dark or Liver by genotype, so the two are counted together (8.1).
+ * Chestnut is e/e at 0.90. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together (8.1).
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At (A/A 0.64,
  * A/At 0.32, At/At 0.04). Chestnut hides the A locus, so only the 10 percent Unknown bays can show

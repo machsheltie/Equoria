@@ -7,8 +7,8 @@
  *   Black 3%      Nonfading 2.31, Fading 0.69
  * No other coat is in the starting list (no cream, dun, gray, roan, pinto or white genes), so no
  * unknown share is spread. LP/lp is 0.70 and LP/LP 0.16 (carriers 0.86); the plain base coats roll
- * independently on the rest. Dark Chestnut never rolls on its own (the engine names it Liver
- * Chestnut), so Dark and Liver are tested together (1.05). Wild Bay has no shade weight.
+ * independently on the rest. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together (1.05). Wild Bay has no shade weight.
  *
  * PATTERN NAMES: the pattern name inside the leopard family (Blanket, Leopard, snowflake, frost
  * varnish; or Varnish Roan, Fewspot, Snowcap without PATN1) is chosen by a hash of the genotype

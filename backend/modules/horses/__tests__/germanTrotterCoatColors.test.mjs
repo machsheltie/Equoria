@@ -7,9 +7,8 @@
  *   Chestnut 12%   Standard 3.48, Red 3.84, Light 1.32, Golden 0.84, Dark 1.8, Liver 0.72
  * Base colour only: e/e 0.12 is the chestnut share, a/a = 15 / 88 = 0.1705 among E_ horses. Gray,
  * cream, dun, roan, pinto, silver, champagne, white, splash and leopard have one allowed pair each,
- * so there is no unknown share and no leak coat. Dark Chestnut never rolls on its own (the engine
- * names it Liver Chestnut), so Dark and Liver are counted together (2.52). Wild Bay has no shade
- * weight, so it never rolls.
+ * so there is no unknown share and no leak coat. Dark and Liver Chestnut share one shade weight and split it
+ * evenly, so the two are tested together (2.52). Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so seal brown is
  * counted INSIDE the Bay 73 (At/a 0.1106 and At/At 0.0110, with E_). The plain bay shades keep bayKept

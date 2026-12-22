@@ -8,8 +8,8 @@
  *   Black 13%      Nonfading 10.01, Fading 2.99
  * The three add to 100, so there is no unknown share. Only the E and A loci vary (e/e 0.08, a/a
  * 13 / 92 = 0.1413 of the E/- horses); every other locus has one allowed pair, so no overlay or
- * pattern flag ever appears. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls
- * on its own: the engine names it Liver Chestnut by genotype, so the two are tested together.
+ * pattern flag ever appears. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver
+ * Chestnut share one shade weight and split it evenly, so the two are tested together.
  *
  * Tolerances are tight on purpose: the sample is fixed by the seed, so each tolerance is a statement
  * about the fit, and the last test proves every shade tolerance is smaller than the shift a 0.05 change

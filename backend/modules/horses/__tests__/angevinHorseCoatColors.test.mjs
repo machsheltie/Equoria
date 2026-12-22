@@ -10,8 +10,8 @@
  * and are never shown to players.
  * Representation: E/E with A/a or A/A, no chestnut, black, cream, dun, gray, roan or pinto among
  * starting horses. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so
- * a foal of two A/a parents can be a/a (black); this test covers starting horses only. Wild Bay has
- * no shade weight, so it never rolls.
+ * a foal of two A/a parents can be a/a (black); this test covers starting horses only. Wild Bay has no shade
+ * weight: it comes from the A+ pairs, rarely.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

@@ -18,8 +18,8 @@
  * and an unlisted Palomino 0.74 (bead 0); cream on black names it Smoky Black (0.63), counted in
  * the black family, so plain Nonfading and Fading Black together are 1.29 of the bead's 2 (their
  * shade shares keep the bead's 77 : 23 split). Bay (24.01) and Buckskin (11.83) land within 0.2 of
- * the bead. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype,
- * so the two are tested together. Wild Bay has no shade weight, so it never rolls.
+ * the bead. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together.
+ * Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * SEAL BROWN (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so 9.06% of the
  * bay-like horses (At/At and At/a) roll as seal brown and the bay coats keep bayKept. The seal

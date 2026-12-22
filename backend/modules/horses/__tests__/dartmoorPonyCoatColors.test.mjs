@@ -12,8 +12,8 @@
  * horses; roan horses are counted apart (roan only) and take the breed's base mix underneath. Rn/Rn
  * is never a starting genotype; a foal of two roans can be Rn/Rn, an ordinary roan (not lethal). Base colour: e/e = 5 / 91 chestnut; of the
  * rest a/a = 37 / 86 black, so bay : black : chestnut is 49 : 37 : 5. The standard's brown counts as
- * Bay. Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver
- * are tested together. Wild Bay has no shade weight. No dun, cream, silver or pinto.
+ * Bay. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together. Wild
+ * Bay has no shade weight. No dun, cream, silver or pinto.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

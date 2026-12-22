@@ -4,8 +4,8 @@
  *   Bay 75%       Standard 36.75, Golden 6.75, Blood 9, Copper 6.75, Mahogany 12, Honey 3.75, Wild 0
  *   Chestnut 25%  Standard 7.25, Red 8, Light 2.75, Golden 1.75, Dark 3.75 + Liver 1.5
  * Representation: e/e = chestnut 0.25; A_Agouti allows only A (A/A, A/At, At/At), so no black can
- * be foaled; no gray, roan, dun, cream or pinto. Dark Chestnut never rolls on its own: the engine
- * names it Liver Chestnut by genotype, so the two are tested together (5.25).
+ * be foaled; no gray, roan, dun, cream or pinto. Dark and Liver Chestnut share one shade weight and split it
+ * evenly, so the two are tested together (5.25).
  * The seal brown ruling (Q-DESK-672) moves 4% of the bay family to seal brown (bay kept 0.96, the
  * At/At share; measured 4.05% over the 100k sample). The bead's bay target includes it.
  *

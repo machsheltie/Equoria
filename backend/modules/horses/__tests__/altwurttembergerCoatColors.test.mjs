@@ -8,9 +8,9 @@
  * Representation: gray first (G/g 0.03, gray hides the base coat), then the E and A loci give the
  * bay : black : chestnut mix of the other 97 percent. No dun, cream, roan, pinto or leopard among
  * starting horses. Breeding keeps any non-lethal genotype whose alleles both belong to the breed,
- * so a foal of two gray parents can be G/G gray; this test covers starting horses only. Wild Bay
- * has no shade weight, so it never rolls. Dark Chestnut never rolls on its own: the engine names
- * it Liver Chestnut by genotype, so the two are tested together.
+ * so a foal of two gray parents can be G/G gray; this test covers starting horses only. Wild Bay has no shade
+ * weight: it comes from the A+ pairs, rarely. Dark and Liver Chestnut share one shade weight and split it evenly,
+ * so the two are tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

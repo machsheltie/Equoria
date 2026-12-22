@@ -21,8 +21,8 @@
  * buckskin 4.5 (4), chestnut 17.5 (17), palomino 4.5 (5). Cream also turns black into Smoky Black
  * (about 2.4), counted in the black family here, so plain black is about 9.7 of the family's 12.1 and
  * the bead's Nonfading 9.24 / Fading 2.76 split cannot both be met: the shade weights 0.84 / 0.16
- * minimise the squared error and give Nonfading about 8.2 and Fading about 1.5. Dark Chestnut never
- * rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are tested together.
+ * minimise the squared error and give Nonfading about 8.2 and Fading about 1.5. Dark and Liver Chestnut share one
+ * shade weight and split it evenly, so the two are tested together.
  * Wild Bay has no shade weight (no sourced low black-point evidence).
  *
  * Equoria-tknio (Q-DESK-683, Dot color batch 03). OLD contract: no dominant white, so the shares above

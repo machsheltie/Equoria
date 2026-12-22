@@ -10,8 +10,8 @@
  * No dun, cream, roan or pinto is allowed (nothing in the research establishes them). Solved in
  * order: gray 41.84 (G/g 0.40 + G/G 0.0184); the E and A loci then give bay : chestnut : black
  * 36.73 : 17.35 : 4.08 of the 58.16 left. Gray hides the base color, so gray horses are one family.
- * Dark Chestnut never rolls on its own; the engine names it Liver Chestnut, so the two are tested
- * together. Wild Bay has no shade weight.
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together. Wild Bay has
+ * no shade weight.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

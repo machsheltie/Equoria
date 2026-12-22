@@ -46,7 +46,7 @@ describe('Budyonny founder colors (Equoria-juw85)', () => {
       'At/a': 0.084,
     };
     previous.alleleWeights.G_Gray = { 'g/g': 0.9, 'G/g': 0.085, 'G/G': 0.015 };
-    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 542, status: 'derived' };
+    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 544, status: 'derived' };
     const sql = readFileSync(migration, 'utf8');
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;

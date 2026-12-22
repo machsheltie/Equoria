@@ -14,7 +14,7 @@
  * unchanged; the shade weights are unchanged. No roan, dun, cream or pinto: the breed has no gene for them.
  *
  * Colors by name (the engine names them): Bay (six shades), Seal Brown (seven shades, equal), Black (two), Chestnut (five shade
- * slots; Dark Chestnut never rolls on its own, the namer picks Dark or Liver by genotype, so the two are tested together) and six
+ * slots; Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together) and six
  * Grey stages picked by genotype hash. Every share below is a hard-coded percent of the whole breed, enumerated by script
  * (family x shade weight; Grey stages by the real namer), never read from the seed. Every shade check is capped at 0.15 points,
  * every family check at 0.3, each at 4 sampling deviations or more of its own share (tolerance = min(cap, 4.2 deviations)).

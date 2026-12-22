@@ -7,7 +7,7 @@
  * These odds are an Equoria reconstruction (game estimates), not observations, and are never
  * shown to players.
  * Representation: base color only (E/E, A_Agouti solved to a/a 30%), no chestnut, cream, dun,
- * gray, roan or pinto. Wild Bay has no shade weight, so it never rolls.
+ * gray, roan or pinto. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

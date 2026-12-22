@@ -46,7 +46,7 @@ const priorProfile = () => {
     'At/At': 0.01,
     'At/a': 0.09,
   };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 543, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 545, status: 'derived' };
   return previous;
 };
 

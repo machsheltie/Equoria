@@ -19,8 +19,8 @@
  * no Seal Buckskin and no Seal Brown Roan.
  *
  * No documented cost: the fit reaches every listed coat, so the rolled shares are pinned to the
- * bead's targets themselves. Dark Chestnut never rolls on its own (the engine names it Liver
- * Chestnut), so Dark and Liver are tested together. Wild Bay has no shade weight (no sourced low
+ * bead's targets themselves. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together. Wild Bay has no shade weight (no sourced low
  * black-point evidence).
  *
  * Expected shares are hard-coded constants from the bead targets (never computed from the seed). The

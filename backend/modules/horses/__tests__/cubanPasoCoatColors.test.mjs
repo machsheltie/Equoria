@@ -18,8 +18,8 @@
  * The seed file fits base mix and cream (n/Cr 0.062) by least squares: the shipped breed gives bay
  * about 64.5, chestnut 12.7, black 10.6 (of which Smoky Black 0.66), gray 7, palomino 0.9 (target 4)
  * and buckskin 4.2 (target 3). This test pins that fit, and states the two deviations explicitly.
- * Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are
- * tested together (2.52). Wild Bay has no shade weight. No dun, roan or pinto in the starting list:
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together (2.52). Wild
+ * Bay has no shade weight. No dun, roan or pinto in the starting list:
  * those loci hold one allele pair (breeding keeps any non-lethal genotype whose alleles both belong
  * to the breed, but none appears in a starting horse).
  *

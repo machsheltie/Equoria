@@ -12,8 +12,8 @@
  * Representation: classic roan (Rn/rn, weight 0.45) is the only overlay; roan horses are counted apart
  * and take the same base mix underneath (checked by family name). Rn/Rn is not in the starting list,
  * so no starting horse is Rn/Rn, but a foal of two roans can be Rn/Rn, an ordinary roan (not lethal).
- * Base colour: e/e = 25% chestnut; a/a = 25 / 75 of the non-chestnut horses. Dark Chestnut never
- * rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are tested together. No
+ * Base colour: e/e = 25% chestnut; a/a = 25 / 75 of the non-chestnut horses. Dark and Liver Chestnut share one
+ * shade weight and split it evenly, so the two are tested together. No
  * gray (gris fer is unresolved), dun, cream, silver or pinto; Wild Bay has no shade weight.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a

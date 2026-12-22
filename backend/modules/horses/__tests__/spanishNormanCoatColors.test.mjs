@@ -22,8 +22,8 @@
  * simply Grey.
  *
  * Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two gray parents
- * can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade weight, so it
- * never rolls.
+ * can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade weight: it comes from the A+
+ * pairs, rarely.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded
  * RNGs. The families, the bay shades and the other shades each get their own seeded stream; the shade

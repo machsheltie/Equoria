@@ -9,9 +9,9 @@
  * gives the bay : chestnut mix 50 : 30 of the other 80 percent (e/e = 0.375). No black can be
  * foaled (only A/A-based pairs), no roan, dun, cream, pinto or leopard among starting horses.
  * Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two gray
- * parents can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade
- * weight, so it never rolls. Dark Chestnut never rolls on its own: the engine names it Liver
- * Chestnut by genotype, so the two are tested together.
+ * parents can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade weight: it comes from
+ * the A+ pairs, rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together.
  * The seal brown ruling (Q-DESK-672) moves 4% of the bay family (At/At) to seal brown (kept 0.96);
  * the bay target of 50 counts seal brown inside bay.
  *

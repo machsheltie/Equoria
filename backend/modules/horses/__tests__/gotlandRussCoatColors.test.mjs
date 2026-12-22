@@ -13,9 +13,9 @@
  * gray, dun, roan, pinto, silver, champagne, splash or white among starting horses (the Swedish
  * standard excludes greying, true dun and dorsal piebald patterns). Breeding keeps any non-lethal
  * genotype whose alleles both belong to the breed, so two cream carriers can foal a Cr/Cr and two
- * leopard parents an LP/LP; this test covers starting horses only. Wild Bay has no shade weight,
- * so it never rolls. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by
- * genotype, so the two are tested together.
+ * leopard parents an LP/LP; this test covers starting horses only. Wild Bay has no shade weight: it comes from the
+ * A+ pairs, rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together.
  *
  * KNOWN COST (queued as an owner question): cream (n/Cr 0.141) rolls independently of base colour,
  * so palomino : buckskin follows chestnut : bay (about 1 : 3) and the bead's palomino 4 / buckskin 8

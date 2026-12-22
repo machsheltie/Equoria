@@ -20,8 +20,8 @@
  * 27.99), buckskin about 19.67 (20.29), chestnut about 4.57 (6.37), palomino about 3.20 (1.19), lobuna
  * about 3.93 (4.25) and two leak coats the bead does not list: Red Dun about 0.38 and Dunalino about
  * 0.26 (dun on chestnut). The bay and buckskin groups include their seal brown horses (At/At, 4 percent
- * of each, Q-DESK-672). Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by
- * genotype, so the two are tested together. Wild Bay has no shade weight, so it never rolls.
+ * of each, Q-DESK-672). Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Every expected shade share below is a constant taken from the bead's targets (Equoria-f2n3s), never
  * read from the shadeBias or alleleWeights under test, so a wrong weight copied into the seed and

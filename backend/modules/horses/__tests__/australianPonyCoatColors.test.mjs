@@ -30,8 +30,8 @@
  * so plain black is about 7.6 of 9 and Nonfading 6.93 / Fading 2.07 cannot both be met (weights
  * 0.82 / 0.18 minimise the squared error). The cost factors below (bayCream, chestnutCream,
  * palominoCream, buckskinCream) are the fitted shares over the bead's family targets, fixed numbers,
- * never computed from the seed. Dark Chestnut never rolls on its own: the engine names it Liver
- * Chestnut by genotype, so the two are tested together. Wild Bay has no shade weight.
+ * never computed from the seed. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together. Wild Bay has no shade weight.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so 11.717% of the
  * bay pattern rolls as one of seven Seal Brown shades, counted INSIDE the bay family; the plain bay

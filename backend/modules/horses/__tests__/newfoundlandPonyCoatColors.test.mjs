@@ -25,9 +25,9 @@
  * Roan (counted in the roan family, with or without dun), each 0.12 of the bay-based horses of its
  * family. A horse that is both dun and roan is counted as roan (Q-DESK-718): its dun is not a separate
  * share. Gray hides the base coat. No cream, tobiano, silver or champagne, so no coat the bead
- * does not list can roll beyond the dun-roan coats. Dark Chestnut never rolls on its own: the engine
- * names it Liver Chestnut by genotype, so the two are tested together. Wild Bay has no shade weight, so
- * it never rolls. The research gives no dun or roan shade split, so each dun and roan coat has one shade.
+ * does not list can roll beyond the dun-roan coats. Dark and Liver Chestnut share one shade weight and split it
+ * evenly, so the two are tested together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. The
+ * research gives no dun or roan shade split, so each dun and roan coat has one shade.
  *
  * Every expected share below is a constant taken from the bead's targets (Equoria-ntarr) and the ruled
  * 0.88 / 0.12 seal split, never read from the shadeBias or alleleWeights under test, so a wrong weight

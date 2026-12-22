@@ -28,8 +28,8 @@
  *
  * Classified in the order tobiano, gray, then the coat name. Modifiers on the seal brown base have their own names:
  * Seal Buckskin, Seal Perlino and Seal Brown Roan roll; the other 30 names the real namer can produce never roll (no
- * gene for them). Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are
- * tested together. Wild Bay has no shade weight. W4 (any dominant white) never rolls.
+ * gene for them). Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight. W4 (any dominant white) never rolls.
  *
  * Streams (one whole-breed stream through the real generator and namer; the generator costs about 70 microseconds a
  * horse under jest). Stream sizes are hard-coded constants; the sizing test reads those same constants and fails below

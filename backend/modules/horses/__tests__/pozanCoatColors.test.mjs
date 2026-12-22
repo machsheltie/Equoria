@@ -8,8 +8,8 @@
  *   Gray 5%
  * Representation, solved in order: gray G/g 0.05 (gray hides the base coat), then e/e = 25/95 gives
  * the chestnut share of the other 95, and a/a (0.2144 with the seal brown split) gives black. No roan,
- * dun, cream or pinto. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by
- * genotype, so the two are tested together (5.25).
+ * dun, cream or pinto. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together (5.25).
  * The seal brown ruling (Q-DESK-672) moves the At/At and At/a share of the bay family to seal brown
  * (bay kept 0.8786). The bead's bay target includes it.
  *

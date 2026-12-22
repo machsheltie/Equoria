@@ -66,7 +66,7 @@ const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   Object.assign(previous.allowedAlleles, JSON.parse(JSON.stringify(oldAllowedAlleles)));
   Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldAlleleWeights)));
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 547, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 549, status: 'derived' };
   for (const family of silverShadeFamilies) {
     delete previous.shadeBias[family];
   }

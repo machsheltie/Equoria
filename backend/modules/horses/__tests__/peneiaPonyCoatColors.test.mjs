@@ -9,8 +9,8 @@
  * Loci are solved in order: gray G/g 0.20, then the base mix over the other 80 (e/e 15 / 80 =
  * 0.1875; a/a = 25 / 65 = 0.3846 among E_ horses). Cream, dun, roan, pinto, silver, champagne, white,
  * splash and leopard have one allowed pair each, so there is no unknown share and no leak coat.
- * Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark and Liver are
- * counted together (3.15). Wild Bay has no shade weight, so it never rolls.
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together (3.15). Wild
+ * Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so seal brown is
  * counted INSIDE the Bay 40 (At/a 0.08 and At/At 0.0086, with E_). The plain bay shades keep bayKept

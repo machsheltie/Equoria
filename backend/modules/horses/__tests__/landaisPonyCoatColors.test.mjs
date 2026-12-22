@@ -5,8 +5,8 @@
  *   Chestnut 27%  Standard 7.83, Red 8.64, Light 2.97, Golden 1.89, Dark 4.05, Liver 1.62
  *   Black 14%     Nonfading 10.78, Fading 3.22
  * There is no unknown share and no overlay, so the targets are read directly. Base colour:
- * e/e = 0.27 chestnut; of the rest a/a = 14 / 73 black. Dark Chestnut never rolls on its own (the
- * engine names it Liver Chestnut), so Dark and Liver are tested together (5.67). Wild Bay has no
+ * e/e = 0.27 chestnut; of the rest a/a = 14 / 73 black. Dark and Liver Chestnut share one shade weight and split
+ * it evenly, so the two are tested together (5.67). Wild Bay has no
  * shade weight. No gray, dun, cream, silver, roan or pinto: those loci hold one allele pair.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a

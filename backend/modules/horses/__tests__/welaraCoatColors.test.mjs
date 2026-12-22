@@ -26,8 +26,8 @@
  * category whatever its base, cream on it included, so Seal Buckskin never shows on a roan: it is Seal Brown Roan. No
  * tobiano, dun, splash, sabino, frame or leopard. Breeding keeps any non-lethal genotype whose alleles both belong to
  * the breed, so two grays can foal a G/G, two roans an Rn/Rn and two cream carriers a Cr/Cr; this test covers starting
- * horses only. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its own: the engine names
- * it Liver Chestnut by genotype, so the two are tested together.
+ * horses only. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver Chestnut share one
+ * shade weight and split it evenly, so the two are tested together.
  *
  * Seal brown (owner ruling Q-DESK-672): 20 percent of the A copies are At, so seal brown is 3.0791 of every 100 horses,
  * taken from inside the bay target (bay 31.9108 plain + seal brown 3.0791 = 34.9899), and cream on it is Seal Buckskin

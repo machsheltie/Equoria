@@ -122,7 +122,7 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
     near(only(['Fading Black']), 2.625, 0.15);
   });
 
-  it('rolls every Seal Brown shade by its own name, and Sealskin', () => {
+  it('rolls every Seal Brown shade by its own name', () => {
     const { near } = reader(main);
     for (const shade of [
       'Standard Seal Brown',
@@ -136,7 +136,7 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
     }
   });
 
-  it('splits the Seal Brown family evenly across its seven shades when every horse is Seal Brown', () => {
+  it('splits the Seal Brown family evenly across its six shades when every horse is Seal Brown', () => {
     const { names, near } = reader(forcedSeal);
     expect(names(isSeal).length).toBe(6);
     for (const shade of names(isSeal)) {

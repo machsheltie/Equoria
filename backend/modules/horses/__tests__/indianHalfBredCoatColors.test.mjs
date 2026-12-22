@@ -10,9 +10,9 @@
  * (G/g 0.1546 of the rest), then the E and A loci (e/e 0.3293, a/a 0.1818 of the E/- horses) on the
  * remaining 82 percent. No dun, roan, cream, splash or leopard among starting horses. Breeding keeps
  * any non-lethal genotype whose alleles both belong to the breed, so two tobiano parents can foal a
- * TO/TO and two gray parents a G/G; this test covers starting horses only. Wild Bay has no shade
- * weight, so it never rolls. Dark Chestnut never rolls on its own: the engine names it Liver
- * Chestnut by genotype, so the two are tested together.
+ * TO/TO and two gray parents a G/G; this test covers starting horses only. Wild Bay has no shade weight: it comes
+ * from the A+ pairs, rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.

@@ -290,7 +290,7 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     expect(chestnutNamed).toBe(chestnuts);
   });
 
-  it('never rolls Wild Bay, and never a chestnut, gray, cream or pinto founder', () => {
+  it('rolls Wild Bay from the A+ pairs only, and never a chestnut, gray, cream or pinto founder', () => {
     expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect([...counts.keys()].filter(name => /Chestnut|Grey|Palomino|Buckskin|Cream|Silver/.test(name))).toEqual([]);

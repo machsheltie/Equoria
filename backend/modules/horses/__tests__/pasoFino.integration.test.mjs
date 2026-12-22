@@ -73,7 +73,7 @@ const priorProfile = () => {
   previous.alleleWeights.Rn_Roan = { 'rn/rn': 0.97, 'Rn/rn': 0.03 };
   previous.allowedAlleles.D_Dun = ['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2'];
   previous.alleleWeights.D_Dun = { 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 541, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 543, status: 'derived' };
   const means = {
     conformation: { head: 80, neck: 84, shoulders: 82, back: 80, hindquarters: 80, legs: 82, hooves: 84, topline: 76 },
     gaits: { walk: 80, trot: 58, canter: 74, gallop: 62, gaiting: 86 },

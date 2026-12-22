@@ -14,9 +14,9 @@
  * palomino : buckskin follows chestnut : bay and the bead's buckskin 15 with no palomino target cannot
  * be hit. The least-squares fit gives bay about 34.31 (target 34), buckskin about 12.09 (target 15),
  * chestnut about 14.49 (target 17) and palomino about 5.11 (target 0). The bay and buckskin groups
- * include their seal brown horses (At/At, 4 percent of each, Q-DESK-672). Dark Chestnut never rolls on
- * its own: the engine names it Liver Chestnut by genotype, so the two are tested together. Wild Bay has
- * no shade weight, so it never rolls. The palomino shades have no sourced figure; they use the common
+ * include their seal brown horses (At/At, 4 percent of each, Q-DESK-672). Dark and Liver Chestnut share one shade
+ * weight and split it evenly, so the two are tested together. Wild Bay has no shade weight: it comes from the A+
+ * pairs, rarely. The palomino shades have no sourced figure; they use the common
  * palomino split (documented default).
  *
  * Every expected shade share below is a constant taken from the bead's targets (Equoria-eggr7), never

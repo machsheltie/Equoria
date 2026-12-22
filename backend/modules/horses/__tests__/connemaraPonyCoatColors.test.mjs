@@ -20,8 +20,8 @@
  * palomino about 1.7, chestnut about 3.3, bay about 19.8). Cream also turns black into Smoky Black
  * (about 2.7), counted in the black family here, so plain black is about 5.2 of the family's 8 and
  * the bead's Nonfading 6.16 / Fading 1.84 cannot both be met: the shade weights 0.9075 / 0.0925
- * minimise the squared error. Dark Chestnut never rolls on its own (the engine names it Liver
- * Chestnut), so Dark and Liver are tested together. Wild Bay has no shade weight (no sourced low
+ * minimise the squared error. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together. Wild Bay has no shade weight (no sourced low
  * black-point evidence).
  *
  * Equoria-0jgk1 (Dot's color audit): the breed society programme names cremello, perlino and smoky

@@ -14,8 +14,8 @@
  * A copies are At, so about 13.83% of the bay share (At/At 0.012 and At/a 0.0956 of the A/- 0.7778)
  * rolls as seal brown, counted inside bay (about 6.78 of the 49); the other bay coats keep the rest.
  *
- * Dark Chestnut never rolls on its own: the engine names the dark shade Dark or Liver by genotype,
- * so the two are tested together. Wild Bay has no shade weight, so it never rolls.
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together. Wild Bay has
+ * no shade weight: it comes from the A+ pairs, rarely.
  *
  * Tolerances are tight on purpose: the sample is fixed by the seed, so each tolerance is a statement
  * about the fit, and a test proves every shade tolerance is smaller than the shift a 0.05 change in

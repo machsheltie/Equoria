@@ -17,8 +17,8 @@
  *
  * No documented cost: the fit reaches every coat share above, so the rolled shares are pinned to those
  * targets themselves. The 50 / 25 / 15 / 10 split is the Q-DESK-660 default and is pinned here as a
- * documented constant. Dark Chestnut never rolls on its own (the engine names it Liver Chestnut), so Dark
- * and Liver are tested together. Wild Bay has no shade weight.
+ * documented constant. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. Wild Bay has no shade weight.
  *
  * Expected shares are hard-coded constants (never computed from the seed). The family categories and the
  * shade shares use their own seeded streams, so no shade tolerance exceeds 0.15 and each is smaller than

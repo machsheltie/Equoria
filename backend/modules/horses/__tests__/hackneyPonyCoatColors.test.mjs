@@ -6,8 +6,8 @@
  *   Black 24%      Nonfading 18.48, Fading 5.52
  * The three add to 100, so there is no unknown share. Only the E and A loci vary (e/e 0.11,
  * a/a = 24 / 89 = 0.2697 of the E/- horses); every other locus has one allowed pair, so no overlay or
- * pattern flag ever appears. Dark Chestnut never
- * rolls on its own: the engine names it Liver Chestnut by genotype, so the two are tested together.
+ * pattern flag ever appears. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so seal brown is
  * counted INSIDE the Bay 65 (At/a and At/At with E/-). The plain bay shades keep bayKept of each

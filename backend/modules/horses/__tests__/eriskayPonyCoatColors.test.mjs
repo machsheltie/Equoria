@@ -13,7 +13,7 @@
  * A copies are At, so about 15.2% of the bay share (At/At and At/a) rolls as seal brown, counted
  * inside bay (0.30 of the whole breed); the other bay coats keep the rest.
  *
- * Wild Bay has no shade weight, so it never rolls.
+ * Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Targets are hard-coded percents (never read from the seed). Every statistical check is at least 4 sampling
  * deviations wide (tolerance / sqrt(p(1-p)/n)), and no tolerance was widened to get there: the streams were sized

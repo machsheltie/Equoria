@@ -14,8 +14,8 @@
  * roan). No dun, cream, silver, champagne, splash, frame, sabino or leopard. Breeding keeps any
  * non-lethal genotype whose alleles both belong to the breed, so two roan parents can foal an Rn/Rn
  * roan, two gray parents a G/G gray and two tobiano parents a TO/TO; this test covers starting horses
- * only. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its own: the
- * engine names it Liver Chestnut by genotype, so the two are tested together.
+ * only. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver Chestnut share one shade
+ * weight and split it evenly, so the two are tested together.
  *
  * Every shade tolerance is below 0.15 points and below the shift a 0.05 change of that shade's own
  * weight would cause (the last test computes this from the profile). The shades are measured on

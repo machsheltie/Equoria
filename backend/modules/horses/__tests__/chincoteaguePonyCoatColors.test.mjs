@@ -15,8 +15,8 @@
  * (Q-DESK-672), cream n/Cr 0.182 and Cr/Cr 0.019. Bay family 19.205 (plain bay 17.091, Seal Brown
  * 2.114), chestnut 18.305, plain black 8.832, palomino 4.170, buckskin 3.893 (plus Seal Buckskin
  * 0.482), Smoky Black 2.012, double cream 1.102 (Cremello, Perlino, Smoky Cream, Seal Perlino).
- * Wild Bay never rolls. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by
- * genotype, so the two are tested together. No gray, dun, roan, silver, champagne or leopard, so none
+ * Wild Bay rolls rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
+ * together. No gray, dun, roan, silver, champagne or leopard, so none
  * of the seal brown modifiers except Seal Buckskin and Seal Perlino (cream) may roll; each is checked
  * by name. Breeding keeps any non-lethal genotype whose alleles belong to the breed, so this covers
  * starting horses only.

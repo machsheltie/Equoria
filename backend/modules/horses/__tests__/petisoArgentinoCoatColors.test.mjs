@@ -30,8 +30,9 @@
  * shipped weights: palomino 3.94 (bead 3), buckskin 4.83 (bead 5), bay 30.41 (bead 28), chestnut 24.80
  * (bead 23); cream on black makes Smoky Black (1.78, counted in the black family of 12), so plain
  * Nonfading and Fading Black total 11.23 and keep their 0.77 / 0.23 weights; gray 10.85 (bead 10) and
- * roan 2.17 (bead 2). These are constants worked out from the weights by hand, not read from the seed. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the
- * two are tested together. Wild Bay has no shade weight, so it never rolls.
+ * roan 2.17 (bead 2). These are constants worked out from the weights by hand, not read from the seed. Dark and
+ * Liver Chestnut share one shade weight and split it evenly, so the two are tested together. Wild Bay has no shade
+ * weight: it comes from the A+ pairs, rarely.
  *
  * Every expected shade share below is a constant taken from the bead's targets (Equoria-dkjwv), never
  * read from the shadeBias or alleleWeights under test, so a wrong weight copied into the seed and

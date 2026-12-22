@@ -46,7 +46,7 @@ describe('Borana founder colors, Bay step (Equoria-jpaka)', () => {
       'At/At': 0.018,
       'At/a': 0.09,
     };
-    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 533, status: 'derived' };
+    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 536, status: 'derived' };
     const sql = readFileSync(migration, 'utf8');
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;

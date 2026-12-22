@@ -12,9 +12,8 @@
  * described, so the only A_Agouti pairs are A/A, A/At and At/At. No dun, cream, splash or leopard
  * among starting horses. Breeding keeps any non-lethal genotype whose alleles both belong to the
  * breed, so two tobiano parents can foal a TO/TO, two gray parents a G/G and two roan parents an
- * Rn/Rn; this test covers starting horses only. Wild Bay has no shade weight, so it never rolls.
- * Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype, so the two
- * are tested together.
+ * Rn/Rn; this test covers starting horses only. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): At/At is 4 percent of the A copies' genotypes,
  * so 0.6 of the bay 15 rolls as Seal Brown (the brown end of the bay range) and the Bay shades keep

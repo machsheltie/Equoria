@@ -9,8 +9,8 @@
  * (At/At 0.04 of the A/A copies, At/a 0.2 of the A/a copies); with a/a 12/69 of the non-chestnut
  * horses the rule reaches exactly 11, so no owner question is needed. The bead has no Seal Brown
  * shade targets: all seven are 1/7 of 11 (ruling, 0.143 each). No roan, dun, cream or other
- * modifier is allowed, so no modifier coat on the seal brown base exists. Dark Chestnut never rolls
- * on its own: the engine names it Liver Chestnut by genotype, so the two are counted together.
+ * modifier is allowed, so no modifier coat on the seal brown base exists. Dark and Liver Chestnut share one shade
+ * weight and split it evenly, so the two are tested together.
  *
  * Expected shares are hard-coded constants from the bead, never computed from the seed. Each
  * sample has its own genotype and phenotype streams: a family sample (100,000 rolls) and a shade

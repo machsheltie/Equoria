@@ -12,8 +12,8 @@
  * so no black foal can occur even by breeding. No roan, dun, cream, pinto or leopard, so no
  * modifier coat exists on the seal brown base; breeding keeps any non-lethal genotype whose alleles
  * both belong to the breed, so two gray parents can foal a G/G gray; this test covers starting
- * horses only. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its
- * own: the engine names it Liver Chestnut by genotype, so the two are tested together.
+ * horses only. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver Chestnut share one
+ * shade weight and split it evenly, so the two are tested together.
  *
  * Seal brown (owner ruling Q-DESK-672): 20 percent of the A copies are At, so At/At (0.04 of the
  * bay-based horses) shows as Seal Brown: 0.6 of every 100 horses, taken from inside the bead's bay

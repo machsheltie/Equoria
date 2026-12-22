@@ -22,8 +22,8 @@
  * their own plain-coat family, on the conditional streams below.
  *
  * Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): the breed carries seal brown, counted
- * inside bay. Wild Bay has no shade weight, so it never rolls. Dark Chestnut never rolls on its
- * own: the engine names it Liver Chestnut by genotype, so the two are tested together.
+ * inside bay. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. Dark and Liver Chestnut share one
+ * shade weight and split it evenly, so the two are tested together.
  *
  * Phenotype rolls use a seeded stream of their own, never the genotype stream. Whole-breed shares
  * are measured on 100k rolls. Shade splits are measured as shares of each family on a second

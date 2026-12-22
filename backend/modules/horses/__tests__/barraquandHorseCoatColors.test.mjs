@@ -5,7 +5,7 @@
  * The studbook's initial-entry text defines bay with closely restricted head white and no white leg
  * marks. These odds are game estimates, not observations, and are never shown to players.
  * Representation: base color only (E/E, A_Agouti with no a/a), no chestnut, black, cream, dun, gray,
- * roan or pinto. Wild Bay has no shade weight, so it never rolls.
+ * roan or pinto. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
  * A copies are At (A/A 0.64, A/At 0.32, At/At 0.04). A is dominant over At, so only At/At (4% of the breed)

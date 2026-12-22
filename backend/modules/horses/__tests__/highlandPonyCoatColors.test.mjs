@@ -14,8 +14,8 @@
  * (the bead's "small cream and gray dun weights" cannot be expressed without a cream locus that
  * would also leak onto every bay and chestnut), and the gray target is the gray coat itself.
  * Solved in order: gray 25; dun 52 / (1 - gray); the E and A loci then give the bay : chestnut :
- * black mix 11 : 3 : 9 of what is left. Gray hides dun. Dark Chestnut never rolls on its own;
- * the engine names it Liver Chestnut, so the two are tested together. Wild Bay has no shade weight.
+ * black mix 11 : 3 : 9 of what is left. Gray hides dun. Dark and Liver Chestnut share one shade weight and split
+ * it evenly, so the two are tested together. Wild Bay has no shade weight.
  * Each dun coat has one shade (the research gives no dun shade split).
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a

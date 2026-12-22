@@ -15,9 +15,8 @@
  * At/At 0.0176, A/a 0.3515, At/a 0.0879, a/a 0.1212). Seal brown is At/At and At/a: 12 percent of the
  * bay family, counted inside Bay (6.96 of the 58 points); the named bay shades keep 0.88 of each
  * target. Roan on a seal brown base is Seal Brown Roan, counted in the roan family; gray hides the
- * base coat and tobiano is a flag counted as Pinto. Dark Chestnut never rolls on its own: the
- * engine names it Liver Chestnut by genotype, so the two are tested together. Wild Bay has no shade
- * weight, so it never rolls.
+ * base coat and tobiano is a flag counted as Pinto. Dark and Liver Chestnut share one shade weight and split it
+ * evenly, so the two are tested together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Every expected share below is a constant taken from the bead's targets (Equoria-knqir) and the ruled
  * 0.88 / 0.12 seal split, never read from the shadeBias or alleleWeights under test, so a wrong weight

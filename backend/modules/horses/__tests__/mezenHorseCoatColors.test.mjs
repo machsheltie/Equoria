@@ -21,8 +21,8 @@
  * about 0.48 (no target), bay about 28.9, chestnut about 17.9; cream on black makes Smoky Black (about
  * 0.70, counted in the black family of 27), so plain Nonfading and Fading Black total about 26.25 and keep
  * their 0.77 / 0.23 weights. Cream on a dun horse names it Dunskin, Dunalino or Smoky Grulla; those are
- * counted in the dun family. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by
- * genotype, so the two are tested together. Wild Bay has no shade weight, so it never rolls.
+ * counted in the dun family. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are
+ * tested together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely.
  *
  * Seal brown (Q-DESK-672, Equoria-2raf5): 12 percent of the bay-based horses are seal brown (At/a and
  * At/At), so the bay coats keep 0.88 (bayKept) of each bay target.

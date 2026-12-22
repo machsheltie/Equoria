@@ -37,7 +37,7 @@ const priorProfile = () => {
     'At/At': 0.008,
     'At/a': 0.08,
   };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 546, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 548, status: 'derived' };
   // Before Equoria-zzaox: no Frame Overo (Q-DESK-763 admits it).
   previous.allowedAlleles.O_FrameOvero = ['n/n'];
   previous.alleleWeights.O_FrameOvero = { 'n/n': 1 };

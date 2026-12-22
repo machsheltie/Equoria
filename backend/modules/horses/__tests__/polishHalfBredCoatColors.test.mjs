@@ -18,9 +18,9 @@
  * buckskin cannot both be hit. The shipped least-squares fit gives palomino about 0.25 (target 1)
  * and an unlisted Buckskin about 0.51 (target 0); bay 46.09 and chestnut 22.15 follow from the fit
  * and cream on black makes Smoky Black about 0.12, counted in the black family (so plain Nonfading
- * and Fading Black are the bead's shares of 11 less that). Dark Chestnut never rolls on its own:
- * the engine names it Liver Chestnut by genotype, so the two are tested together. Wild Bay has no
- * shade weight, so it never rolls.
+ * and Fading Black are the bead's shares of 11 less that). Dark and Liver Chestnut share one shade weight and
+ * split it evenly, so the two are tested together. Wild Bay has no shade weight: it comes from the A+ pairs,
+ * rarely.
  *
  * SEAL BROWN (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so 14.67% of the
  * bay-like horses roll as seal brown (At/At and At/a, the brown end of the bay range) and the bay
