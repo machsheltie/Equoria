@@ -155,6 +155,11 @@ export const letGo = (player, rider) =>
 export const pay = (player, rider) => send('post', `/api/v1/riders/${rider.id}/pay`, player);
 export const deleteBarn = (player, barn) =>
   send('delete', `/api/v1/custom-barns/${barn.id}`, player);
+/** The rider profile page's read: it makes a missing growth profile. */
+export const discovery = async (player, rider) =>
+  await request(app)
+    .get(`/api/v1/riders/${rider.id}/discovery`)
+    .set('Authorization', `Bearer ${player.token}`);
 export async function payLine(player, rider) {
   const res = await request(app)
     .get('/api/v1/riders/pay-status')

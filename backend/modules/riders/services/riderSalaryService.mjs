@@ -65,7 +65,7 @@ export async function collectRiderPayTx(tx, params) {
   const held = await tx.$queryRaw`
     SELECT "id" FROM "riders"
     WHERE "id" = ANY(${riderIds}) AND "userId" = ${userId} AND "retired" = false
-    ORDER BY "id" FOR UPDATE`;
+    ORDER BY "id" FOR NO KEY UPDATE`;
   if (held.length !== riders.length) {
     return { skipped: false, notHeld: true, amount: 0 };
   }

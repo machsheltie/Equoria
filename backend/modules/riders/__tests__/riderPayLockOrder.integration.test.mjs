@@ -17,10 +17,12 @@ import {
   openRowLockBarrier,
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 import { handleUnpaidRiders } from '../services/riderUnpaidService.mjs';
 import {
   createRiderPayFixtures,
   deleteBarn,
+  discovery,
   ended,
   hire,
   keyOf,
@@ -227,5 +229,58 @@ describe('rider pay locks: overlapping actions on one rider both finish', () => 
     expect(await moneyOf(late)).toBe(1000);
     expect(await moneyOf(holder)).toBe(600);
     expect((await payRows(holder))[0]).toEqual(['arrearsSettled', keyOf(ended())]);
+  }, 60000);
+});
+
+// A rider with no growth profile gets one from the first reader: its page, a ridden show, or its
+// return to the pool. The new profile's foreign key takes a shared lock on the rider row.
+describe('rider pay locks: a rider whose growth profile is being made', () => {
+  const profileOf = rider => prisma.riderGrowthProfile.findUnique({ where: { riderId: rider.id } });
+
+  // `leave` queues first, so it gets the rider first. The page has written the profile by then:
+  // its only wait is the foreign-key check. `leave` then needs that same profile.
+  it.each([
+    ['the settlement sends the rider away', settle, settledAndGone],
+    ['the player lets the rider go', async (player, rider) => (await letGo(player, rider)).status, 200],
+  ])(
+    '%s while its page makes the profile: both finish',
+    async (_name, leave, left) => {
+      const { player, rider } = await riderAboutToLeave();
+      expect(await profileOf(rider)).toBeNull();
+
+      const [outcome, page] = await overlap(
+        tx => tx.$queryRaw`SELECT "id" FROM "riders" WHERE "id" = ${rider.id} FOR UPDATE`,
+        () => leave(player, rider),
+        () => discovery(player, rider),
+      );
+
+      expect({ outcome, page: page.status }).toEqual({ outcome: left, page: 200 });
+      expect(await profileOf(rider)).not.toBeNull();
+      await expectLeftUncharged(player, rider);
+    },
+    60000,
+  );
+
+  it('Pay Rider holding the rider does not hold up a show making the profile', async () => {
+    const { player, rider } = await riderAboutToLeave();
+    const among = await appPoolSessionPids(prisma);
+    const barrier = await openRowLockBarrier(barrierClient, payRowsOf(rider));
+    let paying;
+    try {
+      paying = pay(player, rider);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among });
+      // The show's own call. The limit only turns waiting for Pay Rider into a failure.
+      const profile = await prisma.$transaction(async tx => {
+        await tx.$executeRaw`SET LOCAL lock_timeout = '3s'`;
+        return ensureGrowthProfileTx(tx, 'rider', rider.id);
+      });
+      expect(profile.starLevel).toBe('novice');
+    } finally {
+      await barrier.release();
+      await paying;
+    }
+
+    expect((await paying).status).toBe(200);
+    expect(await moneyOf(player)).toBe(600);
   }, 60000);
 });

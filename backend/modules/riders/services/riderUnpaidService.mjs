@@ -34,7 +34,10 @@
  *   row -> rider_salary_payments and the rest.
  * A rider's pay rows and its unpaid mark are read and written only under the rider row's lock.
  * The User row is never locked FOR UPDATE here: that would block the foreign-key check of a
- * transaction already holding the rider.
+ * transaction already holding the rider. Nor is the rider row, by Pay Rider, the settlement or
+ * letting go: whoever first reads a rider with no growth profile inserts one and then checks its
+ * foreign key, while a rider leaving needs that same profile. FOR NO KEY UPDATE lets the check
+ * through and still makes these paths, and every update of the rider, wait for each other.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -133,7 +136,7 @@ async function lockRiderForWeekEndTx(tx, { riderId, userId, payWeekStart, ownHor
   } else if (horseIds.length > 0) {
     await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ANY(${horseIds}) ORDER BY "id" FOR UPDATE`;
   }
-  await tx.$queryRaw`SELECT "id" FROM "riders" WHERE "id" = ${riderId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "riders" WHERE "id" = ${riderId} FOR NO KEY UPDATE`;
   return tx.rider.findUnique({
     where: { id: riderId },
     select: {
