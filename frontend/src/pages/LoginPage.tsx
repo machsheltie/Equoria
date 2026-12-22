@@ -15,20 +15,25 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router';
 import { Mail, Lock } from 'lucide-react';
 import { loginSchema, type LoginFormData } from '../lib/validation-schemas';
-import { useLogin } from '../hooks/useAuth';
+import { useLogin, useVerifyLoginCode } from '../hooks/useAuth';
 import type { LoginResult } from '../lib/api/auth';
 import { Button } from '@/components/ui/button';
 import { safeRedirectTarget } from '../lib/safeRedirect';
 import { AuthLayout, AuthError } from '@/components/auth/AuthLayout';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
+import { InlineError } from '@/components/ui/state';
 import { credentialsMessage } from '@/lib/http/authErrorMessages';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { mutate: login, isPending, error } = useLogin();
+  const verifyLoginCode = useVerifyLoginCode();
   const [formData, setFormData] = useState<LoginFormData>({ email: '', password: '' });
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [verificationError, setVerificationError] = useState<string | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -49,6 +54,12 @@ const LoginPage: React.FC = () => {
    * to /verify-email instead of entering gameplay routes (Equoria-ymshj / BF-01).
    */
   const enterTheGame = (result: LoginResult) => {
+    if (result.status !== 'authenticated') {
+      setChallengeToken(result.challengeToken);
+      setVerificationCode('');
+      setVerificationError(null);
+      return;
+    }
     if (result.user.emailVerified === false) {
       navigate('/verify-email', { replace: true, state: { fromLogin: true } });
       return;
@@ -79,6 +90,30 @@ const LoginPage: React.FC = () => {
     login(result.data, { onSuccess: enterTheGame });
   };
 
+  const handleVerificationCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+    setVerificationError(null);
+  };
+
+  const handleVerifyCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!challengeToken || verifyLoginCode.isPending) return;
+    if (!/^\d{6}$/.test(verificationCode)) {
+      setVerificationError('Enter the six-digit code from your email.');
+      return;
+    }
+    setVerificationError(null);
+    verifyLoginCode.mutate(
+      { challengeToken, code: verificationCode },
+      {
+        onSuccess: enterTheGame,
+        onError: () => {
+          setVerificationError("That code didn't work. Check your email and try again.");
+        },
+      }
+    );
+  };
+
   return (
     <AuthLayout title="Welcome Back" subtitle="Enter your credentials to continue playing">
       {/* API error — AuthError renders role="alert" with text-role-danger token.
@@ -86,7 +121,7 @@ const LoginPage: React.FC = () => {
           verbatim, so the transport error is classified here first and the raw
           server string never reaches the player. */}
       <AuthError
-        error={error ? { message: credentialsMessage(error) as string } : null}
+        error={!challengeToken && error ? { message: credentialsMessage(error) as string } : null}
         fallbackMessage="Login failed. Please try again."
       />
 
@@ -96,60 +131,99 @@ const LoginPage: React.FC = () => {
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
-        {/* Email — FormField + Input (Finding 2 migration) */}
-        <FormField label="Email Address" htmlFor="email" error={validationErrors.email}>
-          {({ id, ...ariaProps }) => (
-            <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+      {challengeToken ? (
+        <form onSubmit={handleVerifyCode} className="space-y-3">
+          <p role="status" className="text-role-secondary">
+            We sent a six-digit sign-in code to your email. Enter it here to continue.
+          </p>
+
+          <FormField label="Six-digit email sign-in code" htmlFor="email-login-code">
+            {(fieldProps) => (
               <Input
-                id={id}
-                name="email"
-                type="email"
-                placeholder="your@email.com"
-                value={formData.email}
-                onChange={handleChange}
-                autoComplete="email"
-                className="pl-10"
-                {...ariaProps}
+                {...fieldProps}
+                id="email-login-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={verificationCode}
+                onChange={handleVerificationCodeChange}
+                aria-describedby="email-login-code-help"
               />
-            </div>
-          )}
-        </FormField>
+            )}
+          </FormField>
+          <p id="email-login-code-help" className="text-xs text-role-muted">
+            The code is six numbers and works for a short time.
+          </p>
 
-        {/* Password — FormField + PasswordInput (Finding 2 migration) */}
-        <FormField label="Password" htmlFor="password" error={validationErrors.password}>
-          {({ id, ...ariaProps }) => (
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
-              <PasswordInput
-                id={id}
-                name="password"
-                placeholder="Your password"
-                value={formData.password}
-                onChange={handleChange}
-                autoComplete="current-password"
-                className="pl-10"
-                {...ariaProps}
-              />
-            </div>
-          )}
-        </FormField>
-
-        <div className="text-right">
-          <Link
-            to="/forgot-password"
-            className="text-xs text-[var(--text-secondary)] hover:text-white transition-colors"
+          <Button
+            type="submit"
+            pending={verifyLoginCode.isPending}
+            size="default"
+            className="w-full"
           >
-            Forgot Your Password?
-          </Link>
-        </div>
+            Verify Code
+          </Button>
+          {verificationError && <InlineError message={verificationError} />}
+        </form>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {/* Email — FormField + Input (Finding 2 migration) */}
+          <FormField label="Email Address" htmlFor="email" error={validationErrors.email}>
+            {({ id, ...ariaProps }) => (
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+                <Input
+                  id={id}
+                  name="email"
+                  type="email"
+                  placeholder="your@email.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  className="pl-10"
+                  {...ariaProps}
+                />
+              </div>
+            )}
+          </FormField>
 
-        {/* Primary CTA — D-08: one gold primary per surface */}
-        <Button type="submit" disabled={isPending} size="default" className="w-full">
-          {isPending ? 'Entering…' : 'Enter'}
-        </Button>
-      </form>
+          {/* Password — FormField + PasswordInput (Finding 2 migration) */}
+          <FormField label="Password" htmlFor="password" error={validationErrors.password}>
+            {({ id, ...ariaProps }) => (
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none" />
+                <PasswordInput
+                  id={id}
+                  name="password"
+                  placeholder="Your password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  autoComplete="current-password"
+                  className="pl-10"
+                  {...ariaProps}
+                />
+              </div>
+            )}
+          </FormField>
+
+          <div className="text-right">
+            <Link
+              to="/forgot-password"
+              className="text-xs text-[var(--text-secondary)] hover:text-white transition-colors"
+            >
+              Forgot Your Password?
+            </Link>
+          </div>
+
+          {/* Primary CTA — D-08: one gold primary per surface */}
+          <Button type="submit" disabled={isPending} size="default" className="w-full">
+            {isPending ? 'Entering…' : 'Enter'}
+          </Button>
+        </form>
+      )}
 
       {/* Secondary CTA — D-08: register link is secondary, not a competing gold primary */}
       <Button asChild variant="secondary" size="default" className="w-full">

@@ -40,7 +40,12 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUpdatePreferences } from '@/hooks/api/useUpdatePreferences';
-import { useUpdateProfile, useChangePassword, useLogout } from '@/hooks/useAuth';
+import {
+  useUpdateProfile,
+  useChangePassword,
+  useLogout,
+  useUpdateEmailLoginCode,
+} from '@/hooks/useAuth';
 import { useSound } from '@/hooks/useSound';
 import type { UserPreferences } from '@/lib/api-client';
 import { sections, defaultPreferences, type DisplayKey } from './settings/constants';
@@ -51,6 +56,7 @@ import {
   savePreferenceRefused,
   saveProfileRefused,
 } from '@/lib/http/actionMessage';
+import { emailLoginCodeMessage } from '@/lib/http/authErrorMessages';
 import { DisplaySection } from './settings/DisplaySection';
 import { SoundSection } from './settings/SoundSection';
 import { BlockedPlayersSection } from './settings/BlockedPlayersSection';
@@ -67,6 +73,7 @@ const SettingsPage: React.FC = () => {
   const { user } = useAuth();
   const updatePreferences = useUpdatePreferences();
   const updateProfile = useUpdateProfile();
+  const updateEmailLoginCode = useUpdateEmailLoginCode();
   const changePassword = useChangePassword();
   const logout = useLogout();
   const queryClient = useQueryClient();
@@ -79,6 +86,8 @@ const SettingsPage: React.FC = () => {
   // address with 403, so the old field could no longer succeed. The replacement
   // surface is `pages/settings/RecoveryAddressSection`, which owns its own state.
   const [username, setUsername] = useState<string>(user?.username ?? '');
+  const [emailLoginCodeTarget, setEmailLoginCodeTarget] = useState<boolean | null>(null);
+  const [emailLoginCodeSuccess, setEmailLoginCodeSuccess] = useState<string | null>(null);
 
   // Equoria-ocn9 review fix: re-sync the local form state from the server
   // ONLY when the local state still matches the value we last seeded.
@@ -114,6 +123,18 @@ const SettingsPage: React.FC = () => {
     // AccountSection (owner ruling 2026-10-28, q161), never the server's own
     // message.
     updateProfile.mutate({ username: username.trim() });
+  };
+
+  const handleEmailLoginCodeChange = (enabled: boolean) => {
+    setEmailLoginCodeTarget(enabled);
+    setEmailLoginCodeSuccess(null);
+    updateEmailLoginCode.mutate(enabled, {
+      onSuccess: (result) => {
+        setEmailLoginCodeSuccess(
+          `Email sign-in codes are now ${result.emailLoginCodeEnabled ? 'enabled' : 'disabled'}.`
+        );
+      },
+    });
   };
 
   // -------- Password change form state --------
@@ -295,6 +316,18 @@ const SettingsPage: React.FC = () => {
                     ? actionMessageFor(updateProfile.error, saveProfileRefused)
                     : undefined
                 }
+                emailLoginCodeEnabled={user?.emailLoginCodeEnabled === true}
+                onEmailLoginCodeChange={handleEmailLoginCodeChange}
+                isUpdatingEmailLoginCode={updateEmailLoginCode.isPending}
+                emailLoginCodeError={
+                  updateEmailLoginCode.isError
+                    ? (emailLoginCodeMessage(
+                        updateEmailLoginCode.error,
+                        emailLoginCodeTarget === true
+                      ) ?? undefined)
+                    : undefined
+                }
+                emailLoginCodeSuccess={emailLoginCodeSuccess ?? undefined}
                 showPasswordForm={showPasswordForm}
                 onShowPasswordForm={() => setShowPasswordForm(true)}
                 oldPassword={oldPassword}

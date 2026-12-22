@@ -23,7 +23,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
-import { Input, PasswordInput, FormField } from '@/components/ui/form';
+import { Input, PasswordInput, FormField, Switch } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
 import { RecoveryAddressSection } from './RecoveryAddressSection';
 
@@ -36,6 +36,12 @@ export interface AccountSectionProps {
   saveAccountDisabled?: boolean;
   /** Authored copy for a refused account save, shown at Save Changes (q161). */
   saveAccountError?: string;
+
+  emailLoginCodeEnabled?: boolean;
+  onEmailLoginCodeChange?: (_enabled: boolean) => void;
+  isUpdatingEmailLoginCode?: boolean;
+  emailLoginCodeError?: string;
+  emailLoginCodeSuccess?: string;
 
   showPasswordForm: boolean;
   onShowPasswordForm: () => void;
@@ -59,6 +65,11 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
   isSavingAccount,
   saveAccountDisabled = false,
   saveAccountError,
+  emailLoginCodeEnabled = false,
+  onEmailLoginCodeChange = () => {},
+  isUpdatingEmailLoginCode = false,
+  emailLoginCodeError,
+  emailLoginCodeSuccess,
   showPasswordForm,
   onShowPasswordForm,
   oldPassword,
@@ -98,6 +109,41 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
         Save Changes
       </Button>
       {saveAccountError && <InlineError message={saveAccountError} />}
+    </div>
+
+    <div
+      className="border-t border-[var(--glass-border)] pt-6"
+      data-testid="settings-email-login-code"
+    >
+      <h3 className="type-label mb-1">Email sign-in codes</h3>
+      <p className="text-sm text-role-secondary mb-4">
+        Add a short code from your email when a new sign-in needs extra confirmation.
+      </p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-role-primary">Require email sign-in codes</p>
+          <p className="text-xs text-role-muted" aria-live="polite">
+            Email sign-in codes are currently {emailLoginCodeEnabled ? 'on' : 'off'}.
+          </p>
+        </div>
+        <Switch
+          checked={emailLoginCodeEnabled}
+          onCheckedChange={onEmailLoginCodeChange}
+          disabled={isUpdatingEmailLoginCode}
+          aria-label="Email sign-in codes"
+        />
+      </div>
+      {isUpdatingEmailLoginCode && (
+        <p role="status" className="mt-3 text-sm text-role-secondary">
+          Saving email sign-in codes…
+        </p>
+      )}
+      {!isUpdatingEmailLoginCode && emailLoginCodeSuccess && (
+        <p role="status" className="mt-3 text-sm text-role-secondary">
+          {emailLoginCodeSuccess}
+        </p>
+      )}
+      {emailLoginCodeError && <InlineError message={emailLoginCodeError} />}
     </div>
 
     {/* The recovery address (Equoria-6p398.11). It owns its own server read and

@@ -117,7 +117,7 @@ export function sleep(ms: number): Promise<void> {
  * nothing about protected requests, whose 401 → refresh → retry behavior is the
  * reason the generic branch exists.
  */
-const preSessionAuthEndpoints = ['/api/v1/auth/login'];
+const preSessionAuthEndpoints = ['/api/v1/auth/login', '/api/v1/auth/login/verify-code'];
 
 /** True when a 401 from `endpoint` means "these credentials are wrong". */
 export function isPreSessionAuthEndpoint(endpoint: string): boolean {

@@ -7,8 +7,10 @@
 
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
+  AuthenticatedSessionResult,
   EmailChangeConfirmResult,
   EmailChangeRequestCredentials,
   EmailChangeRequestResult,
@@ -53,6 +55,8 @@ export interface User {
    * the server refuses all play and the client keeps her on /verify-email.
    */
   emailVerified?: boolean;
+  /** Whether this player asks for an emailed code on eligible sign-ins. */
+  emailLoginCodeEnabled?: boolean;
   /** Whether the player has completed the new-user onboarding wizard. Undefined for legacy accounts. */
   completedOnboarding?: boolean;
   /** Current step in the 10-step onboarding spotlight tour (0 = not started, 1-10 = in progress, 10 = complete). */
@@ -102,6 +106,24 @@ export function useProfile() {
   });
 }
 
+/** Seed the identity and verification caches after a session is issued. */
+async function seedAuthenticatedSession(
+  queryClient: QueryClient,
+  result: AuthenticatedSessionResult
+): Promise<void> {
+  // Synchronously replace cached profile/verification truth before a page
+  // navigates so guards never act on a prior account in the same tab.
+  queryClient.setQueryData<{ user: User } | undefined>(['profile'], (prev) =>
+    prev?.user?.id === result.user.id
+      ? { ...prev, user: { ...prev.user, ...result.user } }
+      : { user: result.user }
+  );
+  queryClient.setQueryData(['verificationStatus'], undefined);
+  void queryClient.invalidateQueries({ queryKey: ['profile'] });
+  void queryClient.resetQueries({ queryKey: ['verificationStatus'] });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /**
  * Hook to login user. Resolves to the session; the profile is refetched.
  */
@@ -111,19 +133,40 @@ export function useLogin() {
   return useMutation<LoginResult, ApiError, LoginCredentials>({
     mutationFn: authApi.login,
     onSuccess: async (result) => {
-      // Synchronously replace cached profile/verification truth before LoginPage
-      // navigates so EmailVerificationGuard and VerifyEmailPage never act on a
-      // prior account in the same tab, then yield one tick so AuthProvider
-      // commits the new contextValue before mutate's onSuccess navigates.
-      queryClient.setQueryData<{ user: User } | undefined>(['profile'], (prev) =>
-        prev?.user?.id === result.user.id
-          ? { ...prev, user: { ...prev.user, ...result.user } }
-          : { user: result.user }
+      if (result.status !== 'authenticated') return;
+      await seedAuthenticatedSession(queryClient, result);
+    },
+  });
+}
+
+/** Hook to finish a password login with the emailed sign-in code. */
+export function useVerifyLoginCode() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    AuthenticatedSessionResult,
+    ApiError,
+    { challengeToken: string; code: string }
+  >({
+    mutationFn: authApi.verifyLoginCode,
+    onSuccess: async (result) => {
+      await seedAuthenticatedSession(queryClient, result);
+    },
+  });
+}
+
+/** Hook to update the player's email sign-in code preference. */
+export function useUpdateEmailLoginCode() {
+  const queryClient = useQueryClient();
+
+  return useMutation<{ emailLoginCodeEnabled: boolean }, ApiError, boolean>({
+    mutationFn: authApi.updateEmailLoginCode,
+    onSuccess: (result) => {
+      queryClient.setQueryData<{ user: User } | undefined>(['profile'], (old) =>
+        old?.user
+          ? { ...old, user: { ...old.user, emailLoginCodeEnabled: result.emailLoginCodeEnabled } }
+          : old
       );
-      queryClient.setQueryData(['verificationStatus'], undefined);
-      void queryClient.invalidateQueries({ queryKey: ['profile'] });
-      void queryClient.resetQueries({ queryKey: ['verificationStatus'] });
-      await new Promise((resolve) => setTimeout(resolve, 0));
     },
   });
 }

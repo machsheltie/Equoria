@@ -36,6 +36,7 @@ export interface AuthenticatedUser {
   email: string;
   username: string;
   emailVerified?: boolean;
+  emailLoginCodeEnabled?: boolean;
 }
 
 /**
@@ -48,11 +49,17 @@ export interface AuthenticatedSessionResult {
   csrfToken?: string;
 }
 
-/**
- * A login attempt resolves to a session. (It was a session-or-challenge union
- * until authenticator-app sign-in was removed, owner ruling 2026-10-29, q305.)
- */
-export type LoginResult = AuthenticatedSessionResult;
+/** A password accepted for a player who must finish with an emailed code. */
+export interface LoginChallengeResult {
+  status: 'challenge';
+  challengeToken: string;
+  /** No authenticated identity exists at this stage; kept as `never` so old
+   * session consumers cannot accidentally use a challenge as a session. */
+  user: never;
+}
+
+/** A login attempt either opens a session or starts the email-code step. */
+export type LoginResult = AuthenticatedSessionResult | LoginChallengeResult;
 
 /**
  * What the recovery-address surface must know before it asks for anything
@@ -107,6 +114,8 @@ export interface EmailChangeConfirmResult {
 interface RawAuthResponse {
   user?: AuthenticatedUser;
   csrfToken?: string;
+  codeRequired?: boolean;
+  challengeToken?: string;
 }
 
 /**
@@ -129,6 +138,13 @@ function finalizeAuthenticatedSession(raw: RawAuthResponse): AuthenticatedSessio
  * a silent success.
  */
 function readAuthResponse(raw: RawAuthResponse, endpointLabel: string): LoginResult {
+  if (raw?.codeRequired === true && raw.challengeToken) {
+    return {
+      status: 'challenge',
+      challengeToken: raw.challengeToken,
+      user: undefined as never,
+    };
+  }
   if (raw?.user?.id) {
     return finalizeAuthenticatedSession(raw);
   }
@@ -149,6 +165,31 @@ export const authApi = {
     const result = await apiClient.post<RawAuthResponse>('/api/v1/auth/login', credentials);
     return readAuthResponse(result, 'Login');
   },
+
+  /** Finish a password login that requires a one-time code sent by email. */
+  verifyLoginCode: async (input: {
+    challengeToken: string;
+    code: string;
+  }): Promise<AuthenticatedSessionResult> => {
+    const result = readAuthResponse(
+      await apiClient.post<RawAuthResponse>('/api/v1/auth/login/verify-code', input),
+      'Code verification'
+    );
+    if (result.status !== 'authenticated') {
+      throw {
+        message: 'Code verification returned no session.',
+        status: 'error',
+        statusCode: 500,
+      };
+    }
+    return result;
+  },
+
+  /** Enable or disable the email sign-in code safeguard for this account. */
+  updateEmailLoginCode: (enabled: boolean) =>
+    apiClient.patch<{ emailLoginCodeEnabled: boolean }>('/api/v1/auth/security/email-login-code', {
+      enabled,
+    }),
 
   /**
    * Register new user
@@ -212,6 +253,8 @@ export const authApi = {
         role?: 'user' | 'owner' | 'admin' | 'moderator';
         /** Equoria-voasj: false until the player follows the emailed link. */
         emailVerified?: boolean;
+        /** Whether eligible sign-ins require a short code sent by email. */
+        emailLoginCodeEnabled?: boolean;
         completedOnboarding?: boolean;
         onboardingStep?: number;
         /** Equoria-kd2dd: whether the one-time welcome note has been shown. */

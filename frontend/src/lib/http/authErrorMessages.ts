@@ -79,6 +79,32 @@ export function credentialsMessage(error: ApiError | null | undefined): string |
   return "That didn't work. Check your details and try again.";
 }
 
+/** Copy for a refused email sign-in code preference change. */
+export function emailLoginCodeMessage(
+  error: ApiError | null | undefined,
+  enabling: boolean
+): string | null {
+  if (!error) return null;
+  const status = error.statusCode;
+
+  if (status === 0) {
+    return "Can't reach the stable. Check your connection and try again.";
+  }
+  if (status === 401) {
+    return 'Your session expired. Sign in again, then retry this setting.';
+  }
+  if (status === 409 && enabling) {
+    return 'Verify your email before enabling sign-in codes.';
+  }
+  if (status === 429) {
+    return 'Too many changes at once. Wait a moment, then try again.';
+  }
+  if (status >= 500) {
+    return 'Something went wrong on our end. Try again in a moment.';
+  }
+  return 'Email sign-in codes could not be updated. Try again.';
+}
+
 /**
  * Copy for a refused recovery-address change request (Finding 9,
  * Equoria-6p398.11).
