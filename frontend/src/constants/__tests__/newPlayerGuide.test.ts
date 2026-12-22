@@ -253,7 +253,7 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23 to 2026-10-28', () => {
   });
 
   it('names EQ beside every star level price range (Q-DESK-919 B)', () => {
-    const ranges = joined.match(/100 to 500( EQ)?/g) ?? [];
+    const ranges: string[] = joined.match(/100 to 500( EQ)?/g) ?? [];
     expect(ranges.length).toBeGreaterThan(0);
     expect(ranges.filter((range) => !range.endsWith(' EQ'))).toEqual([]);
   });
