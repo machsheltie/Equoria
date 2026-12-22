@@ -73,7 +73,7 @@ export const entryRefusals = Object.freeze({
   riderFeeUnpaid: Object.freeze({
     status: 400,
     message:
-      "This horse's rider has not been paid and cannot ride. Press Pay Rider on the Staff page. The pay week ends Sunday at midnight Eastern.",
+      "This horse's rider has not been paid and cannot ride. Press Pay Rider on the Staff page. A new pay week starts every Sunday, Eastern time.",
   }),
   // Owner ruling 2026-10-19 (Equoria-uszhf): Gaited is a breed property. camelCase: new
   // codes may not add snake-case names (Equoria-pjvp8 ratchet).

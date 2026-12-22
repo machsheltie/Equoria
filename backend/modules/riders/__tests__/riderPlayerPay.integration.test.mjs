@@ -273,12 +273,12 @@ describe('Pay Rider: the owed part and the button total agree (Equoria-83utn)', 
 });
 
 describe('the show refusal for an unpaid rider (q268)', () => {
-  it('names the Sunday week end and the Pay Rider button, never Monday', () => {
+  it('names the Sunday week start and the Pay Rider button, never Monday', () => {
     const message = entryRefusalMessage('riderFeeUnpaid');
 
     expect(message).not.toMatch(/monday|pay day|morning/i);
     expect(message).toMatch(/Press Pay Rider on the Staff page/);
-    expect(message).toMatch(/pay week ends Sunday at midnight Eastern/);
+    expect(message).toMatch(/A new pay week starts every Sunday, Eastern time/);
   });
 });
 
