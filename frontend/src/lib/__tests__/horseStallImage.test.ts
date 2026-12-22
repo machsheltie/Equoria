@@ -119,23 +119,80 @@ function countLoosePixels(picture: AlphaPicture): number {
   return total(sizes) - Math.max(0, ...sizes);
 }
 
-/**
- * See-through pixels shut in by horse on all sides, in the front of a Saddlebred
- * above the knees. The paintings have no gap there: the tail and the legs, which
- * do have gaps, are left out.
- */
-function countHolesInFront(picture: AlphaPicture): number {
-  const { width, height, alpha } = picture;
-  const holes = findPieces(picture, (at) => !isHorse(alpha[at]), false).slice(1); // the first is the surroundings
-  const inFront = (at: number) => at % width > width * 0.36 && at < width * height * 0.7;
-  return total(holes.map((hole) => hole.filter(inFront).length));
+/** In front of the tail and above the knees: the ears, head, neck, chest and body. */
+const isFrontHalf = ({ width, height }: AlphaPicture, at: number) =>
+  at % width > width * 0.36 && at < width * height * 0.7;
+
+/** The same picture with the horse facing right, as the Saddlebreds do. */
+function facingRight(picture: AlphaPicture, facesLeft: boolean): AlphaPicture {
+  if (!facesLeft) return picture;
+  const { width, alpha } = picture;
+  const flipped = alpha.map((_, at) => alpha[at - (at % width) + width - 1 - (at % width)]);
+  return { ...picture, alpha: flipped };
+}
+
+/** Every group of see-through pixels shut in by horse on all sides. */
+function findHoles(picture: AlphaPicture): number[][] {
+  // The first piece is the surroundings: every picture starts with a clear corner.
+  return findPieces(picture, (at) => !isHorse(picture.alpha[at]), false).slice(1);
 }
 
 /**
- * Bites out of the ears, in pixels, largest first: narrow see-through places that
+ * See-through pixels shut in by horse in the front half. The paintings have no
+ * gap there: the tail and the legs, which do have gaps, are left out.
+ */
+function countHolesInFront(picture: AlphaPicture, holes = findHoles(picture)): number {
+  return total(holes.map((hole) => hole.filter((at) => isFrontHalf(picture, at)).length));
+}
+
+/** Neither clear (10% or less) nor solid (80% or more). */
+const isPartlySolid = (value: number) => value > 25 && value < 204;
+
+/**
+ * Pixels in the middle of a partly solid patch: they and all 8 round them are
+ * neither clear nor solid. A clean painted edge is one or two pixels soft, so it
+ * has none; a washed-out ear, or an outline that is only half there, is full of them.
+ */
+function findWashedOut({ width, height, alpha }: AlphaPicture): number[] {
+  const found: number[] = [];
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      let soft = true;
+      for (let ny = y - 1; soft && ny <= y + 1; ny++) {
+        for (let nx = x - 1; soft && nx <= x + 1; nx++) {
+          soft = isPartlySolid(alpha[ny * width + nx]);
+        }
+      }
+      if (soft) found.push(y * width + x);
+    }
+  }
+  return found;
+}
+
+/** Partly solid pixels inside the ears: more than 2 pixels away from anything clear. */
+function countSoftInsideEars({ width, height, alpha }: AlphaPicture): number {
+  let count = 0;
+  for (let at = 0; at < Math.floor(height * 0.07) * width; at++) {
+    if (!isPartlySolid(alpha[at])) continue;
+    const x = at % width;
+    const y = Math.floor(at / width);
+    let deep = true;
+    for (let by = -2; deep && by <= 2; by++) {
+      for (let bx = -2; deep && bx <= 2; bx++) {
+        const clear = (alpha[(y + by) * width + x + bx] ?? 0) <= 25;
+        deep = !clear || x + bx < 0 || x + bx >= width;
+      }
+    }
+    if (deep) count++;
+  }
+  return count;
+}
+
+/**
+ * Bites out of the ears, largest first: narrow see-through places that
  * a round brush 9 pixels wide cannot reach from outside, holes included.
  */
-function measureEarBites(picture: AlphaPicture): number[] {
+function findEarBites(picture: AlphaPicture): number[][] {
   const { width, height, alpha } = picture;
   const ears = Math.floor(height * 0.07);
   const brush: number[][] = [];
@@ -153,9 +210,7 @@ function measureEarBites(picture: AlphaPicture): number[] {
     }
   }
   const missed = (at: number) => at < ears * width && !reached[at] && !isHorse(alpha[at]);
-  return findPieces(picture, missed, true)
-    .map((piece) => piece.length)
-    .sort((a, b) => b - a);
+  return findPieces(picture, missed, true).sort((a, b) => b.length - a.length);
 }
 
 /**
@@ -187,22 +242,145 @@ describe('every cut-out holds the whole horse and nothing else', () => {
 
 /**
  * The approved shapes above were measured from the cut-outs, so they cannot see
- * damage that was already there. This rule does not depend on them: all 94
- * Saddlebreds are painted in one pose, with solid ears, head, neck and body.
- * White ears once lost the fur inside their outline (14 to 17 pixels a bite);
- * whole ones show no more than 8, plus the real notch between the two ears.
+ * damage that was already there. The rules below do not depend on them. Their
+ * limits come from the 94 Saddlebred portraits, which were painted on plain white
+ * and are whole and crisp, and they are the same for all 103 pictures.
  */
-describe('no Saddlebred has a hole in its front half or a bite out of its ears', () => {
-  const limit = 12;
+describe('every horse is whole and solid', () => {
+  /** Holes and bites: whole ears show no more than 8 pixels, damaged ones 14 to 17. */
+  const holeLimit = 12;
+  /** The portraits have at most 7 washed-out pixels in the front half, 193 with tail and legs. */
+  const washedOutInFrontLimit = 12;
+  const washedOutLimit = 220;
+  /** The portraits have at most 23 partly solid pixels inside their ears. */
+  const softEarLimit = 30;
 
-  it.each(coatPortraits)('%s', (file) => {
+  function expectSolid(picture: AlphaPicture) {
+    const washedOut = findWashedOut(picture);
+    const inFront = washedOut.filter((at) => isFrontHalf(picture, at));
+    expect.soft(inFront.length, 'washed out in the front half').toBeLessThan(washedOutInFrontLimit);
+    expect.soft(washedOut.length, 'washed out anywhere').toBeLessThan(washedOutLimit);
+    expect.soft(countSoftInsideEars(picture), 'soft inside the ears').toBeLessThan(softEarLimit);
+  }
+
+  it.each(coatPortraits)('Saddlebred portrait %s', (file) => {
     const picture = readWebpAlpha(
       readFileSync(join(publicFolder, `${saddlebreds}/cutout/${file}`))
     );
-    expect.soft(countHolesInFront(picture)).toBeLessThan(limit);
-    const [notchBetweenEars, largestBite = 0] = measureEarBites(picture);
+    expectSolid(picture);
+    expect.soft(countHolesInFront(picture)).toBeLessThan(holeLimit);
+    const [notchBetweenEars, largestBite = 0] = findEarBites(picture).map((bite) => bite.length);
     expect.soft(notchBetweenEars).toBeGreaterThan(20);
-    expect.soft(largestBite).toBeLessThan(limit);
+    expect.soft(largestBite).toBeLessThan(holeLimit);
+  });
+
+  /**
+   * The breed pictures differ in pose, so the places where the painted field
+   * really shows through are named: a point inside each, looked up in the painting.
+   * `gaps` are shut in by horse; a `notch` is the narrow corner between the two ears.
+   */
+  type Point = [x: number, y: number];
+  const breedPoses: Record<string, { facesLeft: boolean; gaps: Point[]; notch?: Point }> = {
+    'american_bashkir_curly.webp': {
+      facesLeft: true,
+      gaps: [
+        [54, 104],
+        [45, 158],
+        [978, 600],
+        [1107, 659],
+        [984, 666],
+        [381, 991],
+      ],
+    },
+    'american_cream_draft.webp': { facesLeft: true, gaps: [] },
+    'american_saddlebred.webp': {
+      facesLeft: false,
+      gaps: [
+        [124, 313],
+        [103, 470],
+        [550, 667],
+        [562, 740],
+      ],
+    },
+    'arabian.webp': {
+      facesLeft: true,
+      gaps: [
+        [829, 469],
+        [242, 354],
+        [953, 486],
+        [951, 515],
+        [942, 607],
+      ],
+      notch: [125, 39],
+    },
+    'friesian.webp': {
+      facesLeft: false,
+      gaps: [
+        [751, 78],
+        [136, 612],
+        [583, 657],
+        [127, 681],
+      ],
+    },
+    'lusitano.webp': {
+      facesLeft: true,
+      gaps: [
+        [832, 543],
+        [326, 847],
+      ],
+    },
+    'morgan.webp': {
+      facesLeft: true,
+      gaps: [
+        [741, 461],
+        [289, 732],
+      ],
+    },
+    'thoroughbred.webp': {
+      facesLeft: false,
+      gaps: [
+        [853, 235],
+        [874, 247],
+        [84, 474],
+      ],
+    },
+    'warmblood.webp': {
+      facesLeft: false,
+      gaps: [
+        [90, 481],
+        [10, 638],
+        [549, 655],
+        [559, 737],
+      ],
+    },
+  };
+
+  it.each(breedPictures.map(withoutEnding))('breed picture %s', (breed) => {
+    const { facesLeft, gaps, notch } = breedPoses[`${breed}.webp`];
+    const picture = readWebpAlpha(
+      readFileSync(join(publicFolder, `${breeds}/cutout/${breed}.webp`))
+    );
+    const turned = facingRight(picture, facesLeft);
+    expectSolid(turned);
+
+    const pixelAt = ([x, y]: Point) => y * picture.width + x;
+    const gapPixels = gaps.map(pixelAt);
+    const holes = findHoles(picture);
+    const unpainted = holes.filter((hole) => !gapPixels.some((at) => hole.includes(at)));
+    expect.soft(holes.length - unpainted.length, 'painted gaps that are open').toBe(gaps.length);
+    const places = unpainted
+      .filter((hole) => hole.length >= holeLimit)
+      .map((hole) => [hole[0] % picture.width, Math.floor(hole[0] / picture.width), hole.length]);
+    expect.soft(places, 'holes that are not in the painting: x, y, pixels').toEqual([]);
+    const small = facesLeft
+      ? unpainted.map((hole) =>
+          hole.map((at) => at - (at % picture.width) + picture.width - 1 - (at % picture.width))
+        )
+      : unpainted;
+    expect.soft(countHolesInFront(turned, small)).toBeLessThan(holeLimit);
+
+    const bites = findEarBites(picture).filter((bite) => !notch || !bite.includes(pixelAt(notch)));
+    expect.soft(bites[0]?.length ?? 0, 'bite out of an ear').toBeLessThan(holeLimit);
   });
 });
 
