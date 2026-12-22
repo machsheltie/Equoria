@@ -27,6 +27,7 @@ const paintedBreeds: [folder: string, paintings: number][] = [
   ['american_saddlebred', 92],
   ['morgan', 89],
   ['adaev', 67],
+  ['abyssinian', 46],
 ];
 const coatFolders = paintedBreeds.map(([folder]) => folder);
 /** Every coat portrait, as folder/file. */

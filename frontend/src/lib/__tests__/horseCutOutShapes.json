@@ -1,4 +1,142 @@
 {
+  "coatCutOuts/abyssinian/blacksealbrown1.webp": [
+    5524, 17270, 32627, 45582, 43234, 38329, 19850, 16159, 10204, 9307
+  ],
+  "coatCutOuts/abyssinian/bloodbay1.webp": [
+    5310, 17129, 32408, 45515, 43173, 38116, 19852, 16168, 10347, 9156
+  ],
+  "coatCutOuts/abyssinian/buttermilkbuckskin1.webp": [
+    5385, 17195, 32366, 45470, 43190, 38417, 19832, 16282, 10099, 9180
+  ],
+  "coatCutOuts/abyssinian/chocolatepalomino1.webp": [
+    5333, 17263, 32276, 45582, 43265, 38291, 19979, 16333, 10401, 9186
+  ],
+  "coatCutOuts/abyssinian/chocolatesealbrown1.webp": [
+    5404, 17288, 32819, 45628, 43255, 38366, 20029, 16447, 10345, 9378
+  ],
+  "coatCutOuts/abyssinian/classicbuckskin1.webp": [
+    5456, 17408, 32552, 45703, 43189, 38378, 20095, 16440, 10447, 9417
+  ],
+  "coatCutOuts/abyssinian/classicpalomino1.webp": [
+    5389, 17253, 32636, 45443, 42627, 38173, 19830, 16073, 10375, 9035
+  ],
+  "coatCutOuts/abyssinian/copperbay1.webp": [
+    5287, 17189, 32237, 45739, 43193, 38567, 19892, 16223, 10153, 9216
+  ],
+  "coatCutOuts/abyssinian/copperbuckskin1.webp": [
+    5327, 17202, 32261, 45492, 43177, 38240, 19911, 16312, 10321, 9241
+  ],
+  "coatCutOuts/abyssinian/cremello1.webp": [
+    5382, 17239, 32595, 45237, 43100, 37870, 19684, 15946, 10137, 8956
+  ],
+  "coatCutOuts/abyssinian/dapplegrey1.webp": [
+    5400, 17244, 32483, 45661, 43376, 38254, 19959, 16206, 10267, 9254
+  ],
+  "coatCutOuts/abyssinian/darkchestnut1.webp": [
+    5362, 17206, 32608, 45671, 43221, 38199, 19652, 16128, 10232, 9210
+  ],
+  "coatCutOuts/abyssinian/darkpalomino1.webp": [
+    5405, 17303, 32475, 45761, 43326, 38396, 20199, 16290, 10466, 9215
+  ],
+  "coatCutOuts/abyssinian/darksealbrown1.webp": [
+    5207, 17115, 32103, 45479, 43232, 38920, 19812, 16456, 10539, 9294
+  ],
+  "coatCutOuts/abyssinian/fadingblack1.webp": [
+    5273, 17217, 32334, 45603, 43343, 38772, 20160, 16273, 10285, 9537
+  ],
+  "coatCutOuts/abyssinian/fleabittengrey1.webp": [
+    5513, 17336, 32529, 45506, 43153, 38073, 19796, 16158, 10349, 9029
+  ],
+  "coatCutOuts/abyssinian/goldenbay1.webp": [
+    5511, 17184, 32563, 45438, 42483, 37924, 19811, 16209, 10119, 9140
+  ],
+  "coatCutOuts/abyssinian/goldenbuckskin1.webp": [
+    5436, 17358, 32577, 45609, 43184, 38181, 19890, 16107, 10169, 9162
+  ],
+  "coatCutOuts/abyssinian/goldenchestnut1.webp": [
+    5280, 17206, 32261, 45428, 43073, 38156, 19832, 16131, 10184, 9000
+  ],
+  "coatCutOuts/abyssinian/goldenpalomino1.webp": [
+    5313, 17247, 32208, 45531, 43320, 38295, 20186, 16327, 10273, 9070
+  ],
+  "coatCutOuts/abyssinian/honeybay1.webp": [
+    5262, 17225, 32412, 45453, 43258, 37978, 19716, 16038, 10124, 9279
+  ],
+  "coatCutOuts/abyssinian/isabellapalomino1.webp": [
+    5414, 17444, 32431, 45402, 43231, 38013, 19900, 15939, 10334, 8903
+  ],
+  "coatCutOuts/abyssinian/lightchestnut1.webp": [
+    5427, 17190, 32231, 45423, 43262, 38110, 19850, 15930, 10139, 8972
+  ],
+  "coatCutOuts/abyssinian/lightdapplegrey1.webp": [
+    5412, 17247, 32320, 45464, 43195, 38322, 19845, 16152, 10503, 9129
+  ],
+  "coatCutOuts/abyssinian/lightpalomino1.webp": [
+    5330, 17217, 32084, 45730, 43411, 38902, 20174, 16270, 10196, 8938
+  ],
+  "coatCutOuts/abyssinian/lightsealbrown1.webp": [
+    5385, 17289, 32793, 45413, 43175, 37874, 19868, 16056, 10181, 8992
+  ],
+  "coatCutOuts/abyssinian/liverchestnut1.webp": [
+    5362, 17183, 32425, 45516, 43135, 38176, 19748, 16105, 10157, 9169
+  ],
+  "coatCutOuts/abyssinian/mahoganybay1.webp": [
+    5357, 17267, 32440, 45579, 43309, 38310, 19940, 16090, 10260, 9235
+  ],
+  "coatCutOuts/abyssinian/mahoganysealbrown1.webp": [
+    5447, 17313, 32569, 45691, 43183, 38355, 19927, 16336, 10372, 9233
+  ],
+  "coatCutOuts/abyssinian/nonfadingblack1.webp": [
+    5515, 17370, 32930, 45751, 43364, 38544, 20186, 16615, 10670, 9646
+  ],
+  "coatCutOuts/abyssinian/perlino1.webp": [
+    5212, 17118, 31815, 45700, 43153, 38578, 19999, 16218, 9978, 9185
+  ],
+  "coatCutOuts/abyssinian/redchestnut1.webp": [
+    5452, 17295, 32427, 45648, 43310, 38353, 19966, 16232, 10166, 9118
+  ],
+  "coatCutOuts/abyssinian/rosegrey1.webp": [
+    5429, 17311, 32278, 45621, 43315, 38866, 19827, 16314, 10340, 9222
+  ],
+  "coatCutOuts/abyssinian/sealbuckskin1.webp": [
+    5205, 17121, 32368, 45541, 43239, 38330, 19849, 16057, 10370, 9219
+  ],
+  "coatCutOuts/abyssinian/sealperlino1.webp": [
+    5268, 17176, 32255, 45488, 43205, 37966, 19697, 15970, 9935, 9008
+  ],
+  "coatCutOuts/abyssinian/sealskin1.webp": [
+    5405, 17279, 32437, 45486, 43255, 37965, 19969, 16036, 10175, 9007
+  ],
+  "coatCutOuts/abyssinian/smokyblack1.webp": [
+    5366, 17199, 32527, 45419, 43106, 37998, 19743, 16137, 10479, 9154
+  ],
+  "coatCutOuts/abyssinian/smokycream1.webp": [
+    5338, 17254, 32179, 45389, 43231, 37894, 19683, 16073, 10250, 9247
+  ],
+  "coatCutOuts/abyssinian/standardbay1.webp": [
+    5296, 17282, 32435, 45436, 42550, 38112, 19725, 16123, 10182, 8995
+  ],
+  "coatCutOuts/abyssinian/standardchestnut1.webp": [
+    5306, 17068, 32281, 45493, 43278, 38316, 19807, 16231, 10303, 9233
+  ],
+  "coatCutOuts/abyssinian/standardsealbrown1.webp": [
+    5433, 17179, 32738, 45300, 43148, 37683, 19680, 15962, 10162, 9155
+  ],
+  "coatCutOuts/abyssinian/steelgrey1.webp": [
+    5332, 17218, 32456, 45565, 43340, 38246, 19834, 16342, 10182, 9295
+  ],
+  "coatCutOuts/abyssinian/whitegrey1.webp": [
+    5424, 17414, 32547, 45653, 43468, 38531, 20200, 16445, 10769, 9357
+  ],
+  "coatCutOuts/abyssinian/wildbay1.webp": [
+    5378, 17275, 32053, 45518, 43224, 38275, 19847, 16219, 10223, 9282
+  ],
+  "coatCutOuts/abyssinian/wildbuckskin1.webp": [
+    5261, 17307, 32275, 45392, 43170, 38156, 19780, 15970, 9961, 8872
+  ],
+  "coatCutOuts/abyssinian/wildperlino1.webp": [
+    5225, 17202, 32107, 45654, 43326, 38437, 19858, 16107, 10134, 9059
+  ],
   "coatCutOuts/adaev/baydun1.webp": [
     4107, 17047, 30681, 47208, 46553, 41151, 20589, 16934, 10319, 9271
   ],
