@@ -2,10 +2,14 @@
  * The app's QueryClient (Equoria-bvddn.29).
  *
  * Every query and mutation error passes through the cache-level onError. A 401
- * thrown after a FAILED refresh means the session is dead: clear the cache and
+ * thrown after a REFUSED refresh means the session is dead: clear the cache and
  * send the player to /login. Without this the profile query kept its previous
  * data on the refetch error, `isAuthenticated` stayed true, and the player was
  * stranded on panels that all read "session expired".
+ *
+ * A refresh that could not be done (dropped connection, 429, 5xx) carries that
+ * status instead of 401 and never ends the session (Equoria-zvgzh); as a network
+ * error or 5xx it gets the same three retries as any other read, then stops.
  *
  * `hasCachedSession` gates the end: a signed-out visitor (no profile in the
  * cache) has no session to end, and once the cache is cleared the follow-up

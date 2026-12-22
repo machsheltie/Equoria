@@ -351,6 +351,9 @@ describe('API Client - HttpOnly Cookie Support', () => {
           status: 'error',
         }),
       });
+      // The server refuses the refresh cookie too. This stub used to leave the
+      // refresh unanswered; no answer no longer means signed out (Equoria-zvgzh).
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 401 });
 
       await expect(apiClient.get('/api/v1/auth/profile')).rejects.toMatchObject({
         statusCode: 401,

@@ -19,7 +19,7 @@
  */
 
 import authSessionState from '../authSessionState.js';
-import type { ApiError, ApiResponse } from './types.js';
+import type { ApiError, ApiResponse, RenewalOutcome } from './types.js';
 import { refreshAcrossTabs } from './crossTabRefresh.js';
 
 // Nullish coalescing: empty string = relative URLs (correct for monolithic deploy).
@@ -28,7 +28,29 @@ export const apiBaseUrl = import.meta.env.VITE_API_URL ?? '';
 
 // Single promise acts as deduplication lock — no separate boolean flag needed.
 // All concurrent 401 callers await the same promise until it settles.
-let refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<RenewalOutcome> | null = null;
+
+/**
+ * The refresh answers that mean the sign-in is over (Equoria-zvgzh): 401 the
+ * server no longer honours the token, 403 the account may not sign in, 400 the
+ * browser has no refresh cookie left to send (it expired). Every other answer,
+ * and no answer at all, says nothing about the sign-in: it could not be renewed
+ * just now and the player stays signed in.
+ */
+const refusedRenewalStatuses = [400, 401, 403];
+
+/** A renewal that could not be done, as the error of the request that needed it. */
+function renewalUnavailable(
+  cause: Pick<ApiError, 'message' | 'statusCode' | 'retryAfter'>
+): RenewalOutcome {
+  return { state: 'unavailable', error: { ...cause, status: 'error', renewalUnavailable: true } };
+}
+
+/** Seconds the server asked us to wait on a 429. */
+function retryAfterSeconds(response: Response): number {
+  const header = response.headers.get('Retry-After');
+  return header ? parseInt(header, 10) : 60;
+}
 
 /**
  * Attempt to refresh the access token using the refresh token cookie.
@@ -37,8 +59,11 @@ let refreshPromise: Promise<boolean> | null = null;
  * (refreshAcrossTabs, Equoria-jwfzj): the server honours each refresh token
  * once, so two tabs refreshing with the same cookie at once would end one
  * tab's session although the cookie jar holds a valid rotated one.
+ *
+ * One attempt, no loop: retrying belongs to the caller (the app QueryClient
+ * retries a failed read three times; an action waits for the player).
  */
-export async function refreshAccessToken(): Promise<boolean> {
+export async function refreshAccessToken(): Promise<RenewalOutcome> {
   // If a refresh is already in flight, every caller shares the same promise.
   if (refreshPromise) {
     return refreshPromise;
@@ -47,28 +72,46 @@ export async function refreshAccessToken(): Promise<boolean> {
   // Create the refresh promise *before* any async work so concurrent callers
   // that arrive between now and the first await see it immediately.
   refreshPromise = refreshAcrossTabs(async () => {
+    let response: Response;
     try {
-      const response = await fetch(`${apiBaseUrl}/api/v1/auth/refresh-token`, {
+      response = await fetch(`${apiBaseUrl}/api/v1/auth/refresh-token`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
-      // Only the status matters here; the body is read so the request ends.
-      await releaseBody(response);
-
-      if (response.ok) {
-        // New access token issued — invalidate cached CSRF so the next mutation
-        // fetches a fresh token bound to the new session context.
-        authSessionState.invalidate();
-      } else {
-        // Refresh rejected — session is dead; wipe all cached state.
-        authSessionState.clear();
-      }
-      return response.ok;
-    } catch {
-      authSessionState.clear(); // Network error — treat as session dead
-      return false;
+    } catch (error) {
+      return renewalUnavailable({
+        message: error instanceof Error ? error.message : 'Network error',
+        statusCode: 0,
+      });
     }
+    // Only the status matters here; the body is read so the request ends.
+    await releaseBody(response);
+
+    if (response.ok) {
+      // New access token issued — invalidate cached CSRF so the next mutation
+      // fetches a fresh token bound to the new session context.
+      authSessionState.invalidate();
+      return { state: 'renewed' };
+    }
+    if (refusedRenewalStatuses.includes(response.status)) {
+      // Refresh rejected — session is dead; wipe all cached state.
+      authSessionState.clear();
+      return { state: 'refused' };
+    }
+    if (response.status === 429) {
+      return renewalUnavailable({
+        message: 'Too many requests. Please try again later.',
+        statusCode: 429,
+        retryAfter: retryAfterSeconds(response),
+      });
+    }
+    return renewalUnavailable({
+      message: 'The sign-in could not be renewed just now.',
+      // An answer that is neither a refusal nor a server fault (a proxy's 404
+      // during a deploy) is still the server being unavailable, not a "not found".
+      statusCode: response.status >= 500 ? response.status : 503,
+    });
   });
 
   try {
@@ -211,13 +254,15 @@ export async function fetchWithAuth<T>(
       await releaseBody(response);
       // Don't retry refresh endpoint itself
       if (!endpoint.includes('/refresh')) {
-        const refreshed = await refreshAccessToken();
-        if (refreshed) {
+        const renewal = await refreshAccessToken();
+        if (renewal.state === 'renewed') {
           // Retry the original request
           return fetchWithAuth<T>(endpoint, options, retryCount + 1, envelope);
         }
+        // Still signed in: only this request fails (Equoria-zvgzh).
+        if (renewal.state === 'unavailable') throw renewal.error;
       }
-      // Refresh failed, throw 401 error. `sessionExpired` tells the app
+      // Refresh refused, throw 401 error. `sessionExpired` tells the app
       // QueryClient (lib/queryClient.ts) to end the session (Equoria-bvddn.29).
       throw {
         message: 'Session expired. Please log in again.',
@@ -241,8 +286,7 @@ export async function fetchWithAuth<T>(
 
     // Handle 429 Rate Limiting
     if (response.status === 429) {
-      const retryAfterHeader = response.headers.get('Retry-After');
-      const retryAfter = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 60;
+      const retryAfter = retryAfterSeconds(response);
       // A 429 body may carry a machine-readable code (the Need Help? cooldown,
       // Equoria-vc5x1) so the caller can show its own authored copy. Never rendered.
       let limitCode: unknown;
@@ -307,7 +351,7 @@ export async function fetchWithAuth<T>(
     return (data.data !== undefined ? data.data : data) as T;
   } catch (error) {
     // Re-throw ApiError
-    if ((error as ApiError).statusCode) {
+    if (typeof (error as ApiError | undefined)?.statusCode === 'number') {
       throw error;
     }
 

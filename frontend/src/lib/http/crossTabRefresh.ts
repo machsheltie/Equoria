@@ -20,6 +20,8 @@
  * directly: the previous behaviour, never a failure.
  */
 
+import type { RenewalOutcome } from './types.js';
+
 /** Same-origin hand-off between tabs: when the last successful refresh finished. */
 const lastRefreshKey = 'equoria:lastRefreshAt';
 const refreshLockName = 'equoria:auth-refresh';
@@ -52,18 +54,20 @@ function getLockManager(): LockManager | null {
 
 /**
  * Run `refresh` so that no two tabs of this browser refresh at once.
- * Resolves to the refresh outcome, or `true` when another tab refreshed the
+ * Resolves to the refresh outcome, or `renewed` when another tab refreshed the
  * session while this one waited.
  */
-export async function refreshAcrossTabs(refresh: () => Promise<boolean>): Promise<boolean> {
+export async function refreshAcrossTabs(
+  refresh: () => Promise<RenewalOutcome>
+): Promise<RenewalOutcome> {
   const locks = getLockManager();
   if (!locks) return refresh();
 
   const requestedAt = Date.now();
   return locks.request(refreshLockName, async () => {
-    if (readLastRefreshAt() >= requestedAt) return true;
-    const refreshed = await refresh();
-    if (refreshed) writeLastRefreshAt(Date.now());
-    return refreshed;
+    if (readLastRefreshAt() >= requestedAt) return { state: 'renewed' };
+    const outcome = await refresh();
+    if (outcome.state === 'renewed') writeLastRefreshAt(Date.now());
+    return outcome;
   });
 }

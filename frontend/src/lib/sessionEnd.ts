@@ -33,8 +33,8 @@ export function subscribeSessionEnd(listener: SessionEndListener): () => void {
 }
 
 /**
- * True for the 401 the transport throws after the refresh-token attempt failed
- * (`ApiError.sessionExpired`). A first 401 that the refresh single-flight
+ * "The sign-in is over": the 401 the transport throws after the server refused
+ * the refresh token (`ApiError.sessionExpired`). A first 401 that the refresh single-flight
  * recovers never reaches React Query, and a 401 that survives a successful
  * refresh (or comes from login) is an ordinary error, not a dead session.
  */
@@ -42,6 +42,17 @@ export function isSessionExpiredError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const candidate = error as { statusCode?: unknown; sessionExpired?: unknown };
   return candidate.statusCode === 401 && candidate.sessionExpired === true;
+}
+
+/**
+ * "The sign-in could not be renewed just now": the connection or the server was
+ * unavailable at that moment (`ApiError.renewalUnavailable`, Equoria-zvgzh). The
+ * player stays signed in and the next request tries again. Never true together
+ * with `isSessionExpiredError`; any other error says nothing about the sign-in.
+ */
+export function isRenewalUnavailableError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  return (error as { renewalUnavailable?: unknown }).renewalUnavailable === true;
 }
 
 /** True while the cache still believes a player is signed in. */

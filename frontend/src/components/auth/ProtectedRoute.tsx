@@ -6,11 +6,13 @@
  *
  * Shows a loading spinner while session is being verified, then either:
  * - Renders children if authenticated
+ * - Offers another try if the sign-in could not be renewed just now
  * - Redirects to /login (with session-expired message if 401) if not authenticated
  */
 
 import React, { ReactNode, useEffect, useRef } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
+import { RenewalUnavailable } from './RenewalUnavailable';
 import { useSessionGuard } from '../../hooks/useSessionGuard';
 import { subscribeSessionEnd, type SessionEndReason } from '../../lib/sessionEnd';
 import { safeRedirectTarget } from '../../lib/safeRedirect';
@@ -67,10 +69,12 @@ function useSessionEndRedirect() {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { isLoading, shouldRedirect, redirectPath, redirectState } = useSessionGuard();
+  const { isLoading, shouldRedirect, renewalUnavailable, redirectPath, redirectState } =
+    useSessionGuard();
   useSessionEndRedirect();
 
   if (isLoading) return <DefaultLoading />;
+  if (renewalUnavailable) return <RenewalUnavailable />;
   if (shouldRedirect) return <Navigate to={redirectPath} replace state={redirectState} />;
   return <>{children}</>;
 };

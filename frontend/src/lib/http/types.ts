@@ -26,9 +26,26 @@ export interface ApiError {
    * a pre-session endpoint (login), never carries this flag.
    */
   sessionExpired?: boolean;
+  /**
+   * True only when the access token had run out and the renewal could not be
+   * done just now: a dropped connection, a rate limit or a server fault
+   * (Equoria-zvgzh). The player is still signed in and the next request tries
+   * again. `statusCode` is that cause (0, 429 or 5xx), never 401.
+   */
+  renewalUnavailable?: boolean;
   /** How many the player may hold, on a full-roster refusal. Shown only as a number. */
   maxAllowed?: number;
 }
+
+/**
+ * How a sign-in renewal ended (Equoria-zvgzh). `refused` is the server saying
+ * the sign-in is over; `unavailable` says nothing about the sign-in, only that
+ * it could not be renewed just now, and carries the error for that one request.
+ */
+export type RenewalOutcome =
+  | { state: 'renewed' }
+  | { state: 'refused' }
+  | { state: 'unavailable'; error: ApiError };
 
 /**
  * Canonical success envelope returned by the backend.

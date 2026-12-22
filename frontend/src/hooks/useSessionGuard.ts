@@ -26,6 +26,7 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { rosterOwner } from '../lib/rosterPlace';
+import { isRenewalUnavailableError } from '../lib/sessionEnd';
 
 /**
  * Session guard options
@@ -86,6 +87,11 @@ export interface SessionGuardResult {
   shouldRedirect: boolean;
   /** Message to display to the user (e.g., "Your session has expired") */
   sessionMessage: string | null;
+  /**
+   * True when the page needs a player and the sign-in could not be renewed just
+   * now (Equoria-zvgzh): nobody was refused, so stay here and offer another try.
+   */
+  renewalUnavailable?: boolean;
   /** Path to redirect to */
   redirectPath: string;
   /** State to pass to the redirect location */
@@ -147,6 +153,17 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
 
     // Protected page: user is not authenticated
     if (!isAuthenticated) {
+      if (isRenewalUnavailableError(error)) {
+        return {
+          isLoading: false,
+          shouldRedirect: false,
+          sessionMessage: null,
+          renewalUnavailable: true,
+          redirectPath: loginPath,
+          redirectState: null,
+        };
+      }
+
       // Determine the message based on error type
       let sessionMessage: string | null = null;
 
