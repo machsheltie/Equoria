@@ -33,6 +33,7 @@ import {
   browsableShowStatuses,
   browseShowSelect,
   browseShowsWhere,
+  isRefusedShowStatus,
   toBrowseShow,
   toCreatedShow,
 } from '../services/playerShowView.mjs';
@@ -274,7 +275,7 @@ export async function getShows(req, res) {
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    if (status !== '' && status !== 'cancelled' && !browsableShowStatuses.includes(status)) {
+    if (isRefusedShowStatus(status)) {
       return res.status(400).json({
         success: false,
         code: 'invalidShowStatus',

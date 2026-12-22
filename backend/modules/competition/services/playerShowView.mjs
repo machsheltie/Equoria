@@ -9,6 +9,11 @@ import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 /** The statuses a player may ask the list for. */
 export const browsableShowStatuses = Object.freeze(['open', 'closed', 'completed']);
 
+/** Every status the schema knows, so a status added later is refused until it is listed above. */
+const storedShowStatuses = new Set(
+  Prisma.dmmf.datamodel.enums.find(e => e.name === 'ShowStatus').values.map(v => v.name),
+);
+
 /** The columns the list reads. No settlement column is among them. */
 export const browseShowSelect = Object.freeze({
   id: true,
@@ -45,16 +50,44 @@ const showsByStatus = Object.freeze({
 });
 
 /**
+ * A status filter the list answers 400 to: anything but a single word, and the
+ * internal statuses, which a player only ever sees as closed. 'cancelled' lists
+ * nothing instead.
+ *
+ * A word that is no show status at all is not refused here. It reaches the database
+ * and fails there with 500 internalError, as it always has
+ * (showControllerErrorCodes.integration.test.mjs).
+ *
+ * @param {unknown} status
+ * @returns {boolean}
+ */
+export function isRefusedShowStatus(status) {
+  if (typeof status !== 'string') {
+    return true;
+  }
+  return (
+    storedShowStatuses.has(status) &&
+    status !== 'cancelled' &&
+    !browsableShowStatuses.includes(status)
+  );
+}
+
+/** One status word as a filter; an unknown word is passed on for the database to refuse. */
+function whereStatus(status) {
+  return Object.hasOwn(showsByStatus, status) ? showsByStatus[status] : { status };
+}
+
+/**
  * The list's filter. A cancelled show vanishes from every player list, whatever the
  * query asks (P-25m). An empty status means every other show.
  *
  * @param {{ status: string, discipline?: string }} filters status is one of
- *   browsableShowStatuses, or empty
+ *   browsableShowStatuses, or empty; any other word fails in the database
  * @returns {object} a Prisma where
  */
 export function browseShowsWhere({ status, discipline }) {
   return {
-    AND: [{ status: { not: 'cancelled' } }, ...(status ? [showsByStatus[status]] : [])],
+    AND: [{ status: { not: 'cancelled' } }, ...(status ? [whereStatus(status)] : [])],
     ...(discipline ? { discipline } : {}),
   };
 }

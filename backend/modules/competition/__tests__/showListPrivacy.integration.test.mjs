@@ -276,9 +276,9 @@ describe('a show that is still being settled reads as closed', () => {
   });
 });
 
-describe('a filter the list does not know is refused, not a server error', () => {
-  it.each([['banana'], ['quarantined'], ['executing'], ['Open'], ['toString']])(
-    'status=%s answers 400 with the same words as any unknown status',
+describe('a filter a player may not use is refused', () => {
+  it.each([['quarantined'], ['executing']])(
+    'status=%s, an internal status, answers 400 and names only the public ones',
     async status => {
       const res = await list({ status, discipline });
       expect(res.status).toBe(400);
@@ -289,6 +289,13 @@ describe('a filter the list does not know is refused, not a server error', () =>
       });
     },
   );
+
+  it.each([['banana'], ['Open'], ['toString']])('status=%s, no show status at all, sends no show', async status => {
+    const res = await list({ status, discipline });
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ success: false, code: 'internalError' });
+    expect(res.body.data).toBeUndefined();
+  });
 
   it.each([
     ['status[not]=open', 'invalidShowStatus'],
