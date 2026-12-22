@@ -316,6 +316,7 @@ const SettingsPage: React.FC = () => {
                     ? actionMessageFor(updateProfile.error, saveProfileRefused)
                     : undefined
                 }
+                offersEmailLoginCode={(user?.role ?? 'user') === 'user'}
                 emailLoginCodeEnabled={user?.emailLoginCodeEnabled === true}
                 onEmailLoginCodeChange={handleEmailLoginCodeChange}
                 isUpdatingEmailLoginCode={updateEmailLoginCode.isPending}

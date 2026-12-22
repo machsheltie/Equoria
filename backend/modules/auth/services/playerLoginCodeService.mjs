@@ -5,6 +5,9 @@
  * opted in. Codes and challenge tokens are stored only as hashes. Issuance and
  * both verification phases serialize on the User row so newest-only, rate,
  * guess, and single-use rules hold under concurrent requests.
+ *
+ * The limits and the rule for when a code is dead are the staff check-in codes'
+ * own (staff barrel): a password or verified-email change voids earlier codes.
  */
 
 import crypto from 'node:crypto';
@@ -12,12 +15,15 @@ import bcrypt from 'bcryptjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { AppError } from '../../../errors/index.mjs';
 import { sendPlayerLoginCodeEmail } from './playerLoginCodeEmail.mjs';
-import { isStaffRole } from '../../staff/index.mjs';
-
-export const playerLoginCodeTtlMs = 10 * 60 * 1000;
-export const playerLoginCodeMaxAttempts = 5;
-export const playerLoginCodeRequestLimit = 3;
-export const playerLoginCodeRequestWindowMs = 15 * 60 * 1000;
+import { retirePlayerLoginCodesTx } from './playerLoginCodeRetirement.mjs';
+import {
+  checkinCodeTtlMs,
+  checkinMaxAttempts,
+  checkinRequestLimit,
+  checkinRequestWindowMs,
+  isLiveCode,
+  isStaffRole,
+} from '../../staff/index.mjs';
 
 const codeHashRounds = 10;
 const invalidCodeMessage = 'That code is not valid. Request a new one if it has expired.';
@@ -30,10 +36,18 @@ export class PlayerLoginCodeError extends AppError {
   }
 }
 
-export const invalidPlayerLoginCode = () =>
-  new PlayerLoginCodeError('codeInvalid', 400, invalidCodeMessage);
+/** A wrong guess: the code still stands, so trying again can work. */
+const invalidPlayerLoginCode = () =>
+  new PlayerLoginCodeError('loginCodeInvalid', 400, invalidCodeMessage);
 
-export function hashPlayerLoginChallenge(rawToken) {
+/**
+ * No guess can succeed any more: the code is expired, used, retired or out of
+ * guesses, or the challenge is unknown. One answer for all of them.
+ */
+const deadPlayerLoginCode = () =>
+  new PlayerLoginCodeError('loginCodeExpired', 400, invalidCodeMessage);
+
+function hashPlayerLoginChallenge(rawToken) {
   return crypto.createHash('sha256').update(rawToken, 'utf8').digest('hex');
 }
 
@@ -50,6 +64,8 @@ async function lockPlayerAccountTx(tx, userId) {
       xp: true,
       role: true,
       emailVerified: true,
+      emailVerifiedAt: true,
+      passwordChangedAt: true,
       emailLoginCodeEnabled: true,
       settings: true,
     },
@@ -60,14 +76,19 @@ function isEligiblePlayer(account) {
   return Boolean(account) && !isStaffRole(account.role);
 }
 
-function currentLiveCode(account, code, now, requireAttemptLeft) {
-  if (!code || code.userId !== account.id) {
-    return false;
-  }
-  if (code.usedAt !== null || code.retiredAt !== null || code.expiresAt <= now) {
-    return false;
-  }
-  return !requireAttemptLeft || code.attempts < playerLoginCodeMaxAttempts;
+/** Whether the locked account may still finish a sign-in with an emailed code. */
+const mayFinishSignIn = account =>
+  isEligiblePlayer(account) &&
+  account.emailLoginCodeEnabled === true &&
+  account.emailVerified === true;
+
+/** The account's newest code when it is live. Only the newest code ever counts. */
+async function newestLiveCodeTx(tx, account, { requireAttemptLeft }) {
+  const newest = await tx.playerLoginCode.findFirst({
+    where: { userId: account.id },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+  return isLiveCode(account, newest, new Date(), { requireAttemptLeft }) ? newest : null;
 }
 
 /** Issue and email one fresh player challenge. */
@@ -80,7 +101,7 @@ export async function requestPlayerLoginCode(userId) {
   const email = await prisma.$transaction(async tx => {
     const account = await lockPlayerAccountTx(tx, userId);
     if (!isEligiblePlayer(account) || account.emailLoginCodeEnabled !== true) {
-      throw invalidPlayerLoginCode();
+      throw deadPlayerLoginCode();
     }
     if (account.emailVerified !== true) {
       throw new PlayerLoginCodeError(
@@ -94,10 +115,10 @@ export async function requestPlayerLoginCode(userId) {
     const recent = await tx.playerLoginCode.count({
       where: {
         userId: account.id,
-        createdAt: { gt: new Date(now.getTime() - playerLoginCodeRequestWindowMs) },
+        createdAt: { gt: new Date(now.getTime() - checkinRequestWindowMs) },
       },
     });
-    if (recent >= playerLoginCodeRequestLimit) {
+    if (recent >= checkinRequestLimit) {
       throw new PlayerLoginCodeError(
         'rateLimited',
         429,
@@ -105,17 +126,14 @@ export async function requestPlayerLoginCode(userId) {
       );
     }
 
-    await tx.playerLoginCode.updateMany({
-      where: { userId: account.id, usedAt: null, retiredAt: null },
-      data: { retiredAt: now },
-    });
+    await retirePlayerLoginCodesTx(tx, account.id, now);
     await tx.playerLoginCode.create({
       data: {
         userId: account.id,
         challengeHash,
         codeHash,
         createdAt: now,
-        expiresAt: new Date(now.getTime() + playerLoginCodeTtlMs),
+        expiresAt: new Date(now.getTime() + checkinCodeTtlMs),
       },
     });
     return account.email;
@@ -125,79 +143,74 @@ export async function requestPlayerLoginCode(userId) {
   return { challengeToken: rawChallengeToken };
 }
 
-/** Verify a public challenge and consume it exactly once. */
-export async function verifyPlayerLoginCode(challengeToken, code) {
-  if (typeof challengeToken !== 'string' || challengeToken.length === 0) {
-    throw invalidPlayerLoginCode();
+/**
+ * The sign-in a challenge token belongs to. Proves nothing about the code; the
+ * controller needs the account to repeat login's ban checks before any guess.
+ * @returns {Promise<{ userId: string, challengeHash: string }>}
+ */
+export async function findPlayerLoginChallenge(challengeToken) {
+  const challenge =
+    typeof challengeToken === 'string' && challengeToken.length > 0
+      ? await prisma.playerLoginCode.findUnique({
+          where: { challengeHash: hashPlayerLoginChallenge(challengeToken) },
+          select: { userId: true, challengeHash: true },
+        })
+      : null;
+  if (!challenge) {
+    throw deadPlayerLoginCode();
   }
+  return challenge;
+}
+
+/** Verify a code against its challenge and consume it exactly once. */
+export async function verifyPlayerLoginCode({ userId, challengeHash }, code) {
   const normalizedCode = typeof code === 'string' ? code.trim() : '';
-  const challengeHash = hashPlayerLoginChallenge(challengeToken);
-  const pointer = await prisma.playerLoginCode.findUnique({
-    where: { challengeHash },
-    select: { userId: true },
-  });
-  if (!pointer) {
-    throw invalidPlayerLoginCode();
-  }
 
   const candidate = await prisma.$transaction(async tx => {
-    const account = await lockPlayerAccountTx(tx, pointer.userId);
-    if (
-      !isEligiblePlayer(account) ||
-      account.emailLoginCodeEnabled !== true ||
-      account.emailVerified !== true
-    ) {
+    const account = await lockPlayerAccountTx(tx, userId);
+    if (!mayFinishSignIn(account)) {
       return null;
     }
-    const newest = await tx.playerLoginCode.findFirst({
-      where: { userId: account.id },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-    if (
-      !currentLiveCode(account, newest, new Date(), true) ||
-      newest.challengeHash !== challengeHash
-    ) {
+    const newest = await newestLiveCodeTx(tx, account, { requireAttemptLeft: true });
+    if (newest?.challengeHash !== challengeHash) {
       return null;
     }
-    const reserved = await tx.playerLoginCode.updateMany({
-      where: { id: newest.id, attempts: { lt: playerLoginCodeMaxAttempts } },
+    // The account row lock makes this read-then-add exact under parallel guesses.
+    return tx.playerLoginCode.update({
+      where: { id: newest.id },
       data: { attempts: { increment: 1 } },
+      select: { id: true, codeHash: true, attempts: true },
     });
-    return reserved.count === 1 ? { id: newest.id, codeHash: newest.codeHash } : null;
   });
 
   if (!candidate) {
-    throw invalidPlayerLoginCode();
+    throw deadPlayerLoginCode();
   }
 
   const matches =
     /^\d{6}$/.test(normalizedCode) && (await bcrypt.compare(normalizedCode, candidate.codeHash));
   if (!matches) {
-    throw invalidPlayerLoginCode();
+    throw candidate.attempts >= checkinMaxAttempts
+      ? deadPlayerLoginCode()
+      : invalidPlayerLoginCode();
   }
 
   return prisma.$transaction(async tx => {
-    const account = await lockPlayerAccountTx(tx, pointer.userId);
-    if (
-      !isEligiblePlayer(account) ||
-      account.emailLoginCodeEnabled !== true ||
-      account.emailVerified !== true
-    ) {
-      throw invalidPlayerLoginCode();
+    const account = await lockPlayerAccountTx(tx, userId);
+    if (!mayFinishSignIn(account)) {
+      throw deadPlayerLoginCode();
     }
-    const newest = await tx.playerLoginCode.findFirst({
-      where: { userId: account.id },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-    if (!currentLiveCode(account, newest, new Date(), false) || newest.id !== candidate.id) {
-      throw invalidPlayerLoginCode();
+    // Guess cap not re-checked here: this guess already holds its reservation.
+    const newest = await newestLiveCodeTx(tx, account, { requireAttemptLeft: false });
+    if (newest?.id !== candidate.id) {
+      throw deadPlayerLoginCode();
     }
     const consumed = await tx.playerLoginCode.updateMany({
       where: { id: candidate.id, usedAt: null },
       data: { usedAt: new Date() },
     });
     if (consumed.count !== 1) {
-      throw invalidPlayerLoginCode();
+      throw deadPlayerLoginCode();
     }
     return account;
   });
@@ -220,12 +233,8 @@ export async function setPlayerLoginCodeEnabled(userId, enabled) {
         'Verify your email address before enabling email sign-in codes.',
       );
     }
-    const now = new Date();
     if (!enabled) {
-      await tx.playerLoginCode.updateMany({
-        where: { userId: account.id, usedAt: null, retiredAt: null },
-        data: { retiredAt: now },
-      });
+      await retirePlayerLoginCodesTx(tx, account.id);
     }
     const updated = await tx.user.update({
       where: { id: account.id },
@@ -235,5 +244,3 @@ export async function setPlayerLoginCodeEnabled(userId, enabled) {
     return updated.emailLoginCodeEnabled;
   });
 }
-
-export { invalidCodeMessage };

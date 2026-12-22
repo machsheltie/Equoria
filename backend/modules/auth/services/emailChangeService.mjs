@@ -62,6 +62,7 @@ import {
   verificationResendCooldownMs,
   verificationTokenPurpose,
 } from '../services/emailVerificationService.mjs';
+import { retirePlayerLoginCodesTx } from './playerLoginCodeRetirement.mjs';
 import { retireStaffCheckinCodesTx, revokeStaffTrustedDevicesTx } from '../../staff/index.mjs';
 import { evictPasswordChangedAtCache } from '../../../middleware/auth.mjs';
 
@@ -396,6 +397,8 @@ export async function confirmEmailChange({ rawToken, metadata = {} }) {
       // with it. Staff check-in codes lock User before code rows, so this
       // comes after the User write, never before it.
       await retireStaffCheckinCodesTx(tx, owner.id, now);
+      // Equoria-7gsqq: so does a player's sign-in code sent to the old address.
+      await retirePlayerLoginCodesTx(tx, owner.id, now);
       // q261 (Equoria-8pzlg): its checked-in staff browsers too, durably.
       await revokeStaffTrustedDevicesTx(tx, owner.id, now);
 

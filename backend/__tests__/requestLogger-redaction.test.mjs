@@ -105,6 +105,9 @@ describe('errorRequestLogger redaction (21R-OBS-2)', () => {
       ['privateKey', 'PROOF-OF-EXPOSURE-privkey'],
       ['creditCard', 'PROOF-OF-EXPOSURE-ccard'],
       ['ssn', 'PROOF-OF-EXPOSURE-ssn'],
+      // Equoria-7gsqq: emailed sign-in and staff check-in codes, and the player's challenge.
+      ['code', 'PROOF-OF-EXPOSURE-code'],
+      ['challengeToken', 'PROOF-OF-EXPOSURE-challenge'],
     ];
 
     sensitiveFields.forEach(([fieldName, sentinelValue]) => {

@@ -50,6 +50,14 @@ describe('sanitizeLogData — nested redaction (Equoria-oierg)', () => {
     expect(sanitizeLogData({ credentials: { user: 'a', extra: 1 } })).toEqual({ credentials: REDACTED });
   });
 
+  it('redacts an emailed code by its exact name only (Equoria-7gsqq)', () => {
+    expect(sanitizeLogData({ code: '123456', nested: { code: '654321' }, coatCode: 'bay' })).toEqual({
+      code: '[REDACTED]',
+      nested: { code: '[REDACTED]' },
+      coatCode: 'bay',
+    });
+  });
+
   it('leaves non-plain values such as Date untouched', () => {
     const when = new Date('2026-10-22T00:00:00Z');
     const result = sanitizeLogData({ meta: { when } });

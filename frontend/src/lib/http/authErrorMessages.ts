@@ -79,6 +79,30 @@ export function credentialsMessage(error: ApiError | null | undefined): string |
   return "That didn't work. Check your details and try again.";
 }
 
+/** Copy for a refused emailed code at sign-in. */
+export function signInCodeMessage(error: ApiError): string {
+  const status = error.statusCode;
+
+  if (status === 0) {
+    return "Can't reach the stable. Check your connection and try again.";
+  }
+  const conduct = conductRefusalMessage(error);
+  if (conduct) {
+    return conduct;
+  }
+  // Expired, replaced or out of guesses: nothing typed here can work any more.
+  if (error.code === 'loginCodeExpired') {
+    return "That code has run out. Go back to sign in and we'll send you a fresh one.";
+  }
+  if (status === 429) {
+    return 'Too many tries. Wait a few minutes, then try again.';
+  }
+  if (status >= 500) {
+    return 'Something went wrong on our end. Try again in a moment.';
+  }
+  return "That code didn't work. Check your email and try again.";
+}
+
 /** Copy for a refused email sign-in code preference change. */
 export function emailLoginCodeMessage(
   error: ApiError | null | undefined,

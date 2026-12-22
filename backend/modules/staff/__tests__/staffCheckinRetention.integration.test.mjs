@@ -129,6 +129,37 @@ describe('Staff check-in retention (STAFF-CR-18)', () => {
     );
   });
 
+  it('deletes player sign-in codes on the same 1-day rule (Equoria-7gsqq)', async () => {
+    const player = await makeUser('user');
+    const now = new Date();
+    const edge = -checkinCodeRetentionMs;
+    const playerCode = data =>
+      prisma.playerLoginCode
+        .create({
+          data: {
+            userId: player.id,
+            challengeHash: `retention-${uid()}${uid()}`,
+            codeHash: 'not-a-hash',
+            createdAt: at(now, edge - 60 * MINUTE),
+            ...data,
+          },
+        })
+        .then(row => row.id);
+    await playerCode({ expiresAt: at(now, edge + 5 * MINUTE), usedAt: at(now, edge - 1) });
+    await playerCode({ expiresAt: at(now, edge - 1) });
+    const kept = [
+      await playerCode({ expiresAt: at(now, edge + 5 * MINUTE), usedAt: at(now, edge + 1) }),
+      await playerCode({ expiresAt: at(now, edge) }),
+      await playerCode({ createdAt: at(now, -MINUTE), expiresAt: at(now, 9 * MINUTE) }),
+    ];
+
+    const result = await purgeStaleStaffCheckinRecords(now);
+
+    expect(result.playerCodesDeleted).toBeGreaterThanOrEqual(2);
+    const left = await prisma.playerLoginCode.findMany({ where: { userId: player.id }, orderBy: { id: 'asc' } });
+    expect(left.map(row => row.id)).toEqual(kept);
+  });
+
   it('runs nightly at 03:50 through the cron registry and purges stale rows', async () => {
     const job = cronJobRegistry.find(j => j.jobName === 'staffCheckinRetention');
     expect(job).toMatchObject({ schedule: '50 3 * * *', applyLock: true });

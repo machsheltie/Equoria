@@ -183,14 +183,14 @@ export async function recordDocCoverageSnapshot() {
  * STAFF-CR-18: nightly staff check-in retention purge.
  *
  * Delegates to the staff module's purgeStaleStaffCheckinRecords(): deletes
- * check-in codes used or expired more than 1 day ago and trusted devices
- * expired or revoked more than 30 days ago. STAFF-CR-10 adds the staff email
+ * check-in codes and player sign-in codes used or expired more than 1 day ago,
+ * and trusted devices expired or revoked more than 30 days ago. STAFF-CR-10 adds the staff email
  * outbox (purgeSettledEmails): sent or cancelled emails 30 days after they
  * settled, failed ones after 90. Idempotent; the summary flows into the
  * heartbeat layer so /api/v1/staff/server-health/job-health shows what was purged.
  *
- * @returns {Promise<{ codesDeleted: number, devicesDeleted: number,
- *   codeCutoff: string, deviceCutoff: string, emailsDeleted: number,
+ * @returns {Promise<{ codesDeleted: number, playerCodesDeleted: number,
+ *   devicesDeleted: number, codeCutoff: string, deviceCutoff: string, emailsDeleted: number,
  *   sentCutoff: string, failedCutoff: string }>}
  */
 export async function purgeStaleStaffCheckins() {
@@ -205,7 +205,8 @@ export async function purgeStaleStaffCheckins() {
   const duration = Date.now() - startTime;
   logger.info(
     `[CronJobService.purgeStaleStaffCheckins] Completed in ${duration}ms — ` +
-      `deleted ${result.codesDeleted} code(s), ${result.devicesDeleted} device(s), ` +
+      `deleted ${result.codesDeleted} code(s), ${result.playerCodesDeleted} player code(s), ` +
+      `${result.devicesDeleted} device(s), ` +
       `${result.emailsDeleted} email(s)`,
   );
   return result;

@@ -9,6 +9,7 @@
  * Rule (docs/features/staff-foundation.md, "Staff check-in (2FA)"):
  * - a check-in code is deleted 1 day after it was used or expired (a code
  *   retired by a newer code or a security change is expired at that moment);
+ *   player sign-in codes (Equoria-7gsqq) follow the same rule;
  * - a trusted device is deleted 30 days after it expired or was revoked.
  *
  * Fixed windows, not env-tunable: they are part of the security contract.
@@ -26,16 +27,16 @@ export const loginSightingRetentionMs = 90 * 24 * 60 * 60 * 1000;
 
 /**
  * @param {Date} [now]
- * @returns {Promise<{ codesDeleted: number, devicesDeleted: number,
- *   codeCutoff: string, deviceCutoff: string }>}
+ * @returns {Promise<{ codesDeleted: number, playerCodesDeleted: number,
+ *   devicesDeleted: number, codeCutoff: string, deviceCutoff: string }>}
  */
 export async function purgeStaleStaffCheckinRecords(now = new Date()) {
   const codeCutoff = new Date(now.getTime() - checkinCodeRetentionMs);
   const deviceCutoff = new Date(now.getTime() - trustedDeviceRetentionMs);
 
-  const codes = await prisma.staffCheckinCode.deleteMany({
-    where: { OR: [{ usedAt: { lt: codeCutoff } }, { expiresAt: { lt: codeCutoff } }] },
-  });
+  const deadCode = { OR: [{ usedAt: { lt: codeCutoff } }, { expiresAt: { lt: codeCutoff } }] };
+  const codes = await prisma.staffCheckinCode.deleteMany({ where: deadCode });
+  const playerCodes = await prisma.playerLoginCode.deleteMany({ where: deadCode });
   const devices = await prisma.staffTrustedDevice.deleteMany({
     where: { OR: [{ revokedAt: { lt: deviceCutoff } }, { expiresAt: { lt: deviceCutoff } }] },
   });
@@ -47,6 +48,7 @@ export async function purgeStaleStaffCheckinRecords(now = new Date()) {
 
   return {
     codesDeleted: codes.count,
+    playerCodesDeleted: playerCodes.count,
     devicesDeleted: devices.count,
     sightingsDeleted: sightings.count,
     sightingCutoff: sightingCutoff.toISOString(),

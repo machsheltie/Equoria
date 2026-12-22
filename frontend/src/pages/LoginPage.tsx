@@ -8,7 +8,9 @@
  * - Fields migrated to FormField + Input/PasswordInput (Finding 2, Equoria-o5hub.16 review).
  *
  * Authenticator-app (TOTP) sign-in and its second-factor step were removed by the
- * owner's 2026-10-29 ruling (q305); a correct password opens the session.
+ * owner's 2026-10-29 ruling (q305). A correct password opens the session, except
+ * for a player who switched on emailed sign-in codes (Q-DESK-836): she enters the
+ * code first, and can always go back to sign in for a fresh one.
  */
 
 import React, { useState } from 'react';
@@ -22,7 +24,7 @@ import { safeRedirectTarget } from '../lib/safeRedirect';
 import { AuthLayout, AuthError } from '@/components/auth/AuthLayout';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
-import { credentialsMessage } from '@/lib/http/authErrorMessages';
+import { credentialsMessage, signInCodeMessage } from '@/lib/http/authErrorMessages';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -107,11 +109,16 @@ const LoginPage: React.FC = () => {
       { challengeToken, code: verificationCode },
       {
         onSuccess: enterTheGame,
-        onError: () => {
-          setVerificationError("That code didn't work. Check your email and try again.");
-        },
+        onError: (refusal) => setVerificationError(signInCodeMessage(refusal)),
       }
     );
+  };
+
+  /** Drop this code and return to the filled-in form; signing in sends a new code. */
+  const handleBackToSignIn = () => {
+    setChallengeToken(null);
+    setVerificationCode('');
+    setVerificationError(null);
   };
 
   return (
@@ -155,7 +162,7 @@ const LoginPage: React.FC = () => {
             )}
           </FormField>
           <p id="email-login-code-help" className="text-xs text-role-muted">
-            The code is six numbers and works for a short time.
+            The code is six numbers and works for ten minutes. Need a new one? Go back to sign in.
           </p>
 
           <Button
@@ -167,6 +174,16 @@ const LoginPage: React.FC = () => {
             Verify Code
           </Button>
           {verificationError && <InlineError message={verificationError} />}
+          <Button
+            type="button"
+            variant="secondary"
+            size="default"
+            className="w-full"
+            disabled={verifyLoginCode.isPending}
+            onClick={handleBackToSignIn}
+          >
+            Back to Sign In
+          </Button>
         </form>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3">

@@ -126,6 +126,15 @@ const sensitiveLogFields = [
   'dob',
 ];
 
+// Matched by exact name, not substring: an emailed one-time code travels as
+// `code` (Equoria-7gsqq), while names such as `coatCode` are not secrets.
+const sensitiveLogExactFields = new Set(['code']);
+
+const isSensitiveLogField = key => {
+  const name = key.toLowerCase();
+  return sensitiveLogExactFields.has(name) || sensitiveLogFields.some(s => name.includes(s));
+};
+
 // Equoria-oierg: only objects and arrays are walked. A tag check, not a
 // prototype identity check, so cross-realm objects (e.g. Prisma Json reads)
 // still walk; Date, Buffer and Map are left as-is (matched by key only).
@@ -157,9 +166,7 @@ export function sanitizeLogData(data, depth = 0, ancestors = new Set()) {
     : Object.fromEntries(
         Object.entries(data).map(([key, child]) => [
           key,
-          sensitiveLogFields.some(s => key.toLowerCase().includes(s))
-            ? '[REDACTED]'
-            : sanitizeLogData(child, depth + 1, ancestors),
+          isSensitiveLogField(key) ? '[REDACTED]' : sanitizeLogData(child, depth + 1, ancestors),
         ]),
       );
   // Ancestors only: a shared, non-cyclic reference is sanitized at every position.

@@ -28,6 +28,7 @@ import {
   maskEmailsInError,
   normalizeEmailAddress,
 } from '../../../utils/emailIdentityPolicy.mjs';
+import { retirePlayerLoginCodesTx } from './playerLoginCodeRetirement.mjs';
 import { retireStaffCheckinCodesTx } from '../../staff/index.mjs';
 
 // Email verification configuration
@@ -328,6 +329,7 @@ export async function verifyEmailToken(token, metadata = {}) {
         // STAFF-CR-01: a new verification time voids earlier staff check-in
         // codes; retire them here too, after the User write.
         await retireStaffCheckinCodesTx(prisma, tokenRecord.userId);
+        await retirePlayerLoginCodesTx(prisma, tokenRecord.userId);
 
         return updatedUser;
       }),

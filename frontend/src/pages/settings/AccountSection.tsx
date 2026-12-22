@@ -37,6 +37,8 @@ export interface AccountSectionProps {
   /** Authored copy for a refused account save, shown at Save Changes (q161). */
   saveAccountError?: string;
 
+  /** False for staff: the setting is for players only, and the server refuses it. */
+  offersEmailLoginCode?: boolean;
   emailLoginCodeEnabled?: boolean;
   onEmailLoginCodeChange?: (_enabled: boolean) => void;
   isUpdatingEmailLoginCode?: boolean;
@@ -65,6 +67,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
   isSavingAccount,
   saveAccountDisabled = false,
   saveAccountError,
+  offersEmailLoginCode = false,
   emailLoginCodeEnabled = false,
   onEmailLoginCodeChange = () => {},
   isUpdatingEmailLoginCode = false,
@@ -111,40 +114,42 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
       {saveAccountError && <InlineError message={saveAccountError} />}
     </div>
 
-    <div
-      className="border-t border-[var(--glass-border)] pt-6"
-      data-testid="settings-email-login-code"
-    >
-      <h3 className="type-label mb-1">Email sign-in codes</h3>
-      <p className="text-sm text-role-secondary mb-4">
-        Add a short code from your email when a new sign-in needs extra confirmation.
-      </p>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-role-primary">Require email sign-in codes</p>
-          <p className="text-xs text-role-muted" aria-live="polite">
-            Email sign-in codes are currently {emailLoginCodeEnabled ? 'on' : 'off'}.
-          </p>
+    {offersEmailLoginCode && (
+      <div
+        className="border-t border-[var(--glass-border)] pt-6"
+        data-testid="settings-email-login-code"
+      >
+        <h3 className="type-label mb-1">Email sign-in codes</h3>
+        <p className="text-sm text-role-secondary mb-4">
+          Every time you sign in, we&apos;ll email you a short code to enter after your password.
+        </p>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-role-primary">Require email sign-in codes</p>
+            <p className="text-xs text-role-muted" aria-live="polite">
+              Email sign-in codes are currently {emailLoginCodeEnabled ? 'on' : 'off'}.
+            </p>
+          </div>
+          <Switch
+            checked={emailLoginCodeEnabled}
+            onCheckedChange={onEmailLoginCodeChange}
+            disabled={isUpdatingEmailLoginCode}
+            aria-label="Email sign-in codes"
+          />
         </div>
-        <Switch
-          checked={emailLoginCodeEnabled}
-          onCheckedChange={onEmailLoginCodeChange}
-          disabled={isUpdatingEmailLoginCode}
-          aria-label="Email sign-in codes"
-        />
+        {isUpdatingEmailLoginCode && (
+          <p role="status" className="mt-3 text-sm text-role-secondary">
+            Saving email sign-in codes…
+          </p>
+        )}
+        {!isUpdatingEmailLoginCode && emailLoginCodeSuccess && (
+          <p role="status" className="mt-3 text-sm text-role-secondary">
+            {emailLoginCodeSuccess}
+          </p>
+        )}
+        {emailLoginCodeError && <InlineError message={emailLoginCodeError} />}
       </div>
-      {isUpdatingEmailLoginCode && (
-        <p role="status" className="mt-3 text-sm text-role-secondary">
-          Saving email sign-in codes…
-        </p>
-      )}
-      {!isUpdatingEmailLoginCode && emailLoginCodeSuccess && (
-        <p role="status" className="mt-3 text-sm text-role-secondary">
-          {emailLoginCodeSuccess}
-        </p>
-      )}
-      {emailLoginCodeError && <InlineError message={emailLoginCodeError} />}
-    </div>
+    )}
 
     {/* The recovery address (Equoria-6p398.11). It owns its own server read and
         its own staged mutation, so it is composed here rather than threaded

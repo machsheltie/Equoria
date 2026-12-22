@@ -49,6 +49,15 @@ export { recordPayrollFailure } from './services/payrollFailureLog.mjs';
 // is deliberately NOT exported here. Its writers are response-layer files that import
 // it by path; no module may write the owner's health numbers.
 export { registerPayrollReplays } from './services/payrollReplayPort.mjs';
+// Equoria-7gsqq (owner ruling Q-DESK-836): player sign-in codes follow the staff
+// codes' limits and the same rule for when a code is dead.
+export {
+  checkinCodeTtlMs,
+  checkinMaxAttempts,
+  checkinRequestLimit,
+  checkinRequestWindowMs,
+  isLiveCode,
+} from './services/staffCheckinService.mjs';
 export {
   retireStaffCheckinCodesTx,
   revokeStaffTrustedDevicesTx,

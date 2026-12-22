@@ -6,9 +6,10 @@ import { resetAuthRateLimit } from '../../../middleware/authRateLimiter.mjs';
 import { issueCsrfToken } from '../../../middleware/csrf.mjs';
 import { cookieOptions } from '../../../utils/cookieConfig.mjs';
 import { startSession } from '../../../utils/sessionFamilies.mjs';
+import { recordLoginSighting, refuseSignIn } from '../../staff/index.mjs';
 import {
   PlayerLoginCodeError,
-  requestPlayerLoginCode,
+  findPlayerLoginChallenge,
   setPlayerLoginCodeEnabled,
   verifyPlayerLoginCode as verifyCode,
 } from '../services/playerLoginCodeService.mjs';
@@ -30,14 +31,17 @@ function publicLoginUser(user) {
   };
 }
 
-export async function requestPlayerLoginCodeController(userId) {
-  return requestPlayerLoginCode(userId);
-}
-
 export async function verifyPlayerLoginCode(req, res, next) {
   try {
     const { challengeToken, code } = req.body ?? {};
-    const user = await verifyCode(challengeToken, code);
+    const challenge = await findPlayerLoginChallenge(challengeToken);
+    // The password step checked these minutes ago, perhaps in another browser:
+    // a ban or freeze since then refuses the sign-in here exactly as it does there.
+    if (await refuseSignIn(req, res, { userId: challenge.userId })) {
+      return undefined;
+    }
+    const user = await verifyCode(challenge, code);
+    await recordLoginSighting(req, res, user.id);
     const tokenPair = await startSession(user.id, user.role, {
       presentedRefreshToken: req.cookies?.refreshToken,
     });
@@ -51,8 +55,10 @@ export async function verifyPlayerLoginCode(req, res, next) {
       data: { user: publicLoginUser(user), csrfToken },
     });
   } catch (error) {
-    if (error instanceof PlayerLoginCodeError || error?.reason === 'codeInvalid') {
-      return res.status(400).json({ success: false, message: error.message });
+    if (error instanceof PlayerLoginCodeError) {
+      return res
+        .status(error.statusCode)
+        .json({ success: false, code: error.reason, message: error.message });
     }
     logger.error('[playerLoginCodeController.verify] Error verifying sign-in code:', error);
     return next(error);

@@ -59,6 +59,7 @@ import { clearCookieOptions } from '../../../utils/cookieConfig.mjs';
 import { csrfCookieName, clearCsrfCookieOptions } from '../../../middleware/csrf.mjs';
 import { evictPasswordChangedAtCache } from '../../../middleware/auth.mjs';
 import { revokePendingEmailChanges } from '../services/emailChangeService.mjs';
+import { retirePlayerLoginCodesTx } from '../services/playerLoginCodeRetirement.mjs';
 import { retireStaffCheckinCodesTx, revokeStaffTrustedDevicesTx } from '../../staff/index.mjs';
 import {
   maskEmailAddress,
@@ -248,6 +249,8 @@ export const changePassword = async (req, res, next) => {
         // STAFF-CR-01: a staff check-in code issued under the old password
         // dies with it. After the User write — check-in locks User first.
         await retireStaffCheckinCodesTx(tx, req.user.id);
+        // Equoria-7gsqq: a player's emailed sign-in code dies the same way.
+        await retirePlayerLoginCodesTx(tx, req.user.id);
         // q261: and its checked-in staff browsers, durably.
         await revokeStaffTrustedDevicesTx(tx, req.user.id);
         await tx.refreshToken.deleteMany({
@@ -532,6 +535,7 @@ export const resetPassword = async (req, res, next) => {
         // STAFF-CR-01: as changePassword — outstanding staff check-in codes
         // die with the old password, after the User write.
         await retireStaffCheckinCodesTx(tx, resetToken.userId);
+        await retirePlayerLoginCodesTx(tx, resetToken.userId);
         await revokeStaffTrustedDevicesTx(tx, resetToken.userId);
         await tx.refreshToken.deleteMany({
           where: { userId: resetToken.userId },

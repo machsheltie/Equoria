@@ -52,14 +52,14 @@ const redactedKeys = new Set([
   // Never log the raw DOB on failed/succeeded auth requests.
   'dateofbirth',
   'dob',
+  // Equoria-7gsqq: the emailed one-time codes of the player sign-in, the staff
+  // check-in and the time-back, and the player's sign-in challenge. 'code' also
+  // covers link addresses that carry one (?code=..., Equoria-80ot6).
+  'code',
+  'challengetoken',
 ]);
 
 const redactedMarker = '[REDACTED]';
-
-// Equoria-80ot6: query keys masked in a logged address. The body redaction list
-// above is reused as-is; 'code' joins it here because sign-in link and
-// confirmation addresses carry one-time codes (?code=...).
-const redactedUrlKeys = new Set([...redactedKeys, 'code']);
 
 /**
  * Mask the value of every credential-class query parameter in a request
@@ -100,7 +100,7 @@ export function maskSensitiveQueryInUrl(url) {
       } catch {
         // keep the raw key when it is not valid percent-encoding
       }
-      return redactedUrlKeys.has(normaliseKey(key))
+      return redactedKeys.has(normaliseKey(key))
         ? `${pair.slice(0, equals)}=${redactedMarker}`
         : pair;
     })

@@ -159,6 +159,106 @@ describe('LoginPage email sign-in code flow', () => {
     });
   });
 
+  it.each([
+    ['an expired or used-up code', 400, { code: 'loginCodeExpired' }, /that code has run out/i],
+    ['a wrong guess', 400, { code: 'loginCodeInvalid' }, /that code didn.t work/i],
+    ['too many attempts', 429, {}, /too many tries/i],
+    ['a server fault', 500, {}, /something went wrong on our end/i],
+    ['a banned connection', 403, { code: 'accessBlocked' }, /connection can no longer be used/i],
+    ['a banned account', 403, { code: 'accountBanned' }, /account has been banned/i],
+    [
+      'a frozen account',
+      403,
+      { code: 'accountFrozen', until: '2027-01-02T17:00:00.000Z' },
+      /frozen until january 2, 2027/i,
+    ],
+  ])('says what happened after %s, in our own words', async (_case, status, body, wording) => {
+    const user = userEvent.setup();
+    challengeLoginHandler();
+    server.use(
+      http.post(verifyUrl, () =>
+        HttpResponse.json({ success: false, message: 'raw server text', ...body }, { status })
+      )
+    );
+    renderLogin();
+
+    await enterCredentials(user);
+    await user.type(await screen.findByLabelText(/six-digit email sign-in code/i), '123456');
+    await user.click(screen.getByRole('button', { name: /verify code/i }));
+
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent(wording);
+    expect(document.body).not.toHaveTextContent(/raw server text/i);
+  });
+
+  it('says the connection failed when the code never reached the server', async () => {
+    const user = userEvent.setup();
+    challengeLoginHandler();
+    server.use(http.post(verifyUrl, () => HttpResponse.error()));
+    renderLogin();
+
+    await enterCredentials(user);
+    await user.type(await screen.findByLabelText(/six-digit email sign-in code/i), '123456');
+    await user.click(screen.getByRole('button', { name: /verify code/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/can.t reach the stable/i);
+  });
+
+  it('goes back to sign-in after an expired code and finishes with a fresh one', async () => {
+    const user = userEvent.setup();
+    let signIns = 0;
+    const verified: unknown[] = [];
+    server.use(
+      http.post(loginUrl, () => {
+        signIns += 1;
+        return HttpResponse.json(
+          { success: true, data: { codeRequired: true, challengeToken: `challenge-${signIns}` } },
+          { status: 202 }
+        );
+      }),
+      http.post(verifyUrl, async ({ request }) => {
+        const body = (await request.json()) as { challengeToken: string };
+        verified.push(body);
+        return body.challengeToken === 'challenge-1'
+          ? HttpResponse.json({ success: false, code: 'loginCodeExpired' }, { status: 400 })
+          : HttpResponse.json({
+              success: true,
+              data: {
+                user: {
+                  id: 'player-1',
+                  username: 'MoonRider',
+                  email: 'rider@example.com',
+                  emailVerified: true,
+                },
+              },
+            });
+      })
+    );
+    renderLogin();
+
+    await enterCredentials(user);
+    await user.type(await screen.findByLabelText(/six-digit email sign-in code/i), '111111');
+    await user.click(screen.getByRole('button', { name: /verify code/i }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: /back to sign in/i }));
+
+    // The sign-in form is back, filled in, with no trace of the old refusal.
+    expect(screen.getByLabelText(/email address/i)).toHaveValue('rider@example.com');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^enter$/i }));
+
+    const freshCode = await screen.findByLabelText(/six-digit email sign-in code/i);
+    expect(freshCode).toHaveValue('');
+    await user.type(freshCode, '222222');
+    await user.click(screen.getByRole('button', { name: /verify code/i }));
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
+    expect(verified).toEqual([
+      { challengeToken: 'challenge-1', code: '111111' },
+      { challengeToken: 'challenge-2', code: '222222' },
+    ]);
+  });
+
   it('does not introduce authenticator or recovery wording in the email code step', async () => {
     const user = userEvent.setup();
     challengeLoginHandler();

@@ -103,6 +103,31 @@ describe('SettingsPage email sign-in codes', () => {
     }
   );
 
+  it('says a code is asked for at every sign-in', async () => {
+    renderSettings();
+
+    expect(await screen.findByTestId('settings-email-login-code')).toHaveTextContent(
+      /every time you sign in/i
+    );
+  });
+
+  it.each(['moderator', 'admin', 'owner'])(
+    'does not offer the setting to a %s, whose sign-in it cannot change',
+    async (role) => {
+      const staff = { ...player, role };
+      queryClient.setQueryData(['profile'], { user: staff });
+      server.use(
+        http.get(`${base}/api/v1/auth/profile`, () =>
+          HttpResponse.json({ success: true, data: { user: staff } })
+        )
+      );
+      renderSettings();
+
+      expect(await screen.findByTestId('settings-show-password-form')).toBeInTheDocument();
+      expect(screen.queryByTestId('settings-email-login-code')).not.toBeInTheDocument();
+    }
+  );
+
   it('sends the selected boolean with the CSRF header', async () => {
     const user = userEvent.setup();
     let requestBody: unknown;

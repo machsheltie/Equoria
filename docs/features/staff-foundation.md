@@ -101,7 +101,8 @@ Owner ruling 2026-10-09: email codes, not text messages; remember the device.
 - Retention (STAFF-CR-18): a code is deleted 1 day after it was used or
   expired (a retired code counts as expired when retired); a trusted device is
   deleted 30 days after it expired or was revoked. A nightly job at 03:50
-  Eastern does this. The permanent record of each check-in is its staff action
+  Eastern does this, and deletes players' emailed sign-in codes on the same
+  1-day rule. The permanent record of each check-in is its staff action
   log entry.
 - Applying or reversing a time-back always requires a fresh, purpose-bound,
   one-time emailed code (STAFF-CR-06, built 2026-11-18;

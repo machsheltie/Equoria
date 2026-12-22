@@ -168,9 +168,25 @@ export function issuedUnderCurrentState(account, code) {
 }
 
 /**
- * The account's newest code of one purpose, when it can still be used: unused,
- * unexpired, issued under the current security state and, with
- * `requireAttemptLeft`, below the guess cap. Only the newest code ever counts.
+ * Whether an emailed code can still be used: unused, unretired, unexpired,
+ * issued under the account's current security state and, with
+ * `requireAttemptLeft`, below the guess cap. The one rule for staff codes and
+ * for the player sign-in codes of the auth module (Equoria-7gsqq).
+ */
+export function isLiveCode(account, code, now, { requireAttemptLeft }) {
+  // A retired code is dead whatever the clock says (q261, Equoria-8pzlg).
+  if (!code || code.usedAt !== null || code.retiredAt !== null || code.expiresAt <= now) {
+    return false;
+  }
+  if (requireAttemptLeft && code.attempts >= checkinMaxAttempts) {
+    return false;
+  }
+  return issuedUnderCurrentState(account, code);
+}
+
+/**
+ * The account's newest code of one purpose, when it is live (isLiveCode). Only
+ * the newest code ever counts.
  */
 export async function newestLiveCodeTx(
   tx,
@@ -182,14 +198,7 @@ export async function newestLiveCodeTx(
     where: { userId: account.id, purpose },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
-  // A retired code is dead whatever the clock says (q261, Equoria-8pzlg).
-  if (!newest || newest.usedAt !== null || newest.retiredAt !== null || newest.expiresAt <= now) {
-    return null;
-  }
-  if (requireAttemptLeft && newest.attempts >= checkinMaxAttempts) {
-    return null;
-  }
-  return issuedUnderCurrentState(account, newest) ? newest : null;
+  return isLiveCode(account, newest, now, { requireAttemptLeft }) ? newest : null;
 }
 
 /**
