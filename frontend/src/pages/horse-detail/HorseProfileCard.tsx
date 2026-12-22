@@ -268,11 +268,16 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
             backLink={{ to: '/stable', label: 'Back to Horse List' }}
             className="py-0"
             image={
-              <div className="w-32 h-32 md:w-48 md:h-48 rounded-[var(--radius-lg)] border border-[var(--glass-hover)] overflow-hidden bg-[var(--glass-bg)]">
+              <div className="w-32 md:w-64 rounded-[var(--radius-lg)] border border-[var(--glass-hover)] overflow-hidden bg-[var(--glass-bg)]">
                 <img
                   src={getHorseImage(horse.imageUrl, horse.breed)}
                   alt={horseIsUnnamed ? 'A horse who has not been named yet' : horse.name}
-                  className="w-full h-full object-cover"
+                  /* No height on the frame: the picture sets it, so the whole horse
+                     shows whatever the picture's shape. width and height only hold
+                     a 4:3 space, the shape of the paintings, while it loads. */
+                  width={1024}
+                  height={768}
+                  className="block w-full h-auto"
                   style={getHorseImageStyle(horse.imageUrl, horse.breed)}
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
