@@ -5,14 +5,14 @@ import { AppError, ValidationError } from '../../../errors/index.mjs';
 import { resetAuthRateLimit } from '../../../middleware/authRateLimiter.mjs';
 import { issueCsrfToken } from '../../../middleware/csrf.mjs';
 import { cookieOptions } from '../../../utils/cookieConfig.mjs';
-import { startSession } from '../../../utils/sessionFamilies.mjs';
-import { recordLoginSighting, refuseSignIn } from '../../staff/index.mjs';
+import { SignInRefusedError, recordLoginSighting, refuseSignIn } from '../../staff/index.mjs';
 import {
   PlayerLoginCodeError,
+  checkPlayerLoginCode,
   findPlayerLoginChallenge,
   setPlayerLoginCodeEnabled,
-  verifyPlayerLoginCode as verifyCode,
 } from '../services/playerLoginCodeService.mjs';
+import { finishCodeSignIn } from '../services/signInSession.mjs';
 
 function publicLoginUser(user) {
   const settings = typeof user.settings === 'object' && user.settings !== null ? user.settings : {};
@@ -40,11 +40,9 @@ export async function verifyPlayerLoginCode(req, res, next) {
     if (await refuseSignIn(req, res, { userId: challenge.userId })) {
       return undefined;
     }
-    const user = await verifyCode(challenge, code);
+    const proof = await checkPlayerLoginCode(challenge, code);
+    const { account: user, ...tokenPair } = await finishCodeSignIn(req, res, proof);
     await recordLoginSighting(req, res, user.id);
-    const tokenPair = await startSession(user.id, user.role, {
-      presentedRefreshToken: req.cookies?.refreshToken,
-    });
     res.cookie('accessToken', tokenPair.accessToken, cookieOptions.accessToken);
     res.cookie('refreshToken', tokenPair.refreshToken, cookieOptions.refreshToken);
     const csrfToken = issueCsrfToken(req, res, { userId: user.id });
@@ -55,6 +53,9 @@ export async function verifyPlayerLoginCode(req, res, next) {
       data: { user: publicLoginUser(user), csrfToken },
     });
   } catch (error) {
+    if (error instanceof SignInRefusedError) {
+      return res.status(error.refusal.status).json(error.refusal.body);
+    }
     if (error instanceof PlayerLoginCodeError) {
       return res
         .status(error.statusCode)

@@ -15,7 +15,9 @@ export { can, isStaffRole, rolesWithCapability, satisfiesRole } from './capabili
 // the app layer fills (staff cannot import competition: that edge would be a cycle).
 export { recordStaffActionTx, recordStaffFailure } from './services/staffActionLogService.mjs';
 export {
+  SignInRefusedError,
   accountStanding,
+  assertMaySignInTx,
   cachedAccountStanding,
   postingCooldownRefusal,
   postingCooldownUntil,

@@ -32,17 +32,17 @@ import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { resetAuthRateLimit } from '../../../middleware/authRateLimiter.mjs';
 import {
+  SignInRefusedError,
   accountLimitRefusal,
   accountStanding,
   createAccountWithinDeviceLimit,
   recordLoginSighting,
   refuseSignIn,
   standingRefusal,
-  isStaffRole,
 } from '../../staff/index.mjs';
 import { createTokenPair, rotateRefreshToken } from '../../../utils/tokenRotationService.mjs';
-import { startSession, endSession } from '../../../utils/sessionFamilies.mjs';
-import { requestPlayerLoginCode } from '../services/playerLoginCodeService.mjs';
+import { endSession } from '../../../utils/sessionFamilies.mjs';
+import { finishPasswordSignIn } from '../services/signInSession.mjs';
 // Equoria-vhv3i: starter-horse creation extracted into
 // services/onboardingService.mjs (AC item 2). register() now calls
 // createStarterHorseForNewUser() instead of inlining the breed lookup +
@@ -307,21 +307,9 @@ export const login = async (req, res, next) => {
       throw new ValidationError('Email and password are required');
     }
 
-    const user = await prisma.user.findUnique({
+    const proven = await prisma.user.findUnique({
       where: { email },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        password: true,
-        money: true,
-        level: true,
-        xp: true,
-        role: true,
-        emailVerified: true,
-        emailLoginCodeEnabled: true,
-        settings: true,
-      },
+      select: { id: true, email: true, password: true },
     });
 
     // Equoria-gm4fg: timing-oracle fix. Always run bcrypt.compare regardless
@@ -329,28 +317,28 @@ export const login = async (req, res, next) => {
     // matches "known email + wrong password". The unknown-email branch runs
     // the compare against fakeBcryptHash (a hash of a random secret that
     // no submitted password can match) before returning the same 401. Do NOT
-    // short-circuit on !user — that re-introduces the enumeration oracle.
+    // short-circuit on !proven — that re-introduces the enumeration oracle.
     const fakeBcryptHash = await getFakeBcryptHash();
-    const hashToCompare = user ? user.password : fakeBcryptHash;
+    const hashToCompare = proven ? proven.password : fakeBcryptHash;
     const isPasswordValid = await bcrypt.compare(password, hashToCompare);
 
-    if (!user || !isPasswordValid) {
+    if (!proven || !isPasswordValid) {
       throw new AppError('Invalid credentials', 401);
     }
 
     // Equoria-w47x7: a banned IP or device, a frozen or banned account. After the
     // password check so a refusal never confirms that an account exists.
-    if (await refuseSignIn(req, res, { userId: user.id })) {
+    if (await refuseSignIn(req, res, { userId: proven.id })) {
       return undefined;
     }
 
-    await recordLoginSighting(req, res, user.id);
+    await recordLoginSighting(req, res, proven.id);
 
-    // Equoria-7gsqq: ordinary players who opted in must prove possession of
-    // their verified email before a session is opened. Staff continue through
-    // their existing Steward's Office flow and never use this field.
-    if (user.emailLoginCodeEnabled === true && !isStaffRole(user.role)) {
-      const { challengeToken } = await requestPlayerLoginCode(user.id);
+    // Equoria-7gsqq: whether the password, the account's standing and the emailed
+    // code setting still allow a session is decided under the lock that creates
+    // it, never from the reads above.
+    const { session, challengeToken } = await finishPasswordSignIn(req, res, proven);
+    if (!session) {
       return res.status(202).json({
         success: true,
         message: 'A sign-in code was sent to your email address.',
@@ -363,9 +351,7 @@ export const login = async (req, res, next) => {
     // this browser's previous session; other devices stay signed in, up to five
     // sessions, the oldest dropping off. Equoria-ovp9: the role rides in the
     // access token so requireRole() can skip a DB lookup.
-    const tokenPair = await startSession(user.id, user.role, {
-      presentedRefreshToken: req.cookies?.refreshToken,
-    });
+    const { account: user, ...tokenPair } = session;
 
     // Set httpOnly cookies for security (prevents XSS attacks)
     // Using centralized cookie configuration for consistency
@@ -410,6 +396,9 @@ export const login = async (req, res, next) => {
       },
     });
   } catch (error) {
+    if (error instanceof SignInRefusedError) {
+      return res.status(error.refusal.status).json(error.refusal.body);
+    }
     logger.error('[authController.login] Error logging in user:', maskEmailsInError(error));
     if (AppError.isAppError(error) || error instanceof ValidationError) {
       return next(error);

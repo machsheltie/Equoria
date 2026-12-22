@@ -205,27 +205,57 @@ export function deviceHashFor(req, res) {
 export const hashDeviceToken = sha256;
 
 /**
- * Refuse a sign-in or sign-up when this IP or device is banned, or, given a
- * userId, when the account is frozen or banned. Writes the 403 itself.
- * @returns {Promise<boolean>} true when a refusal was sent
+ * Why this sign-in or sign-up is refused, or null: this IP or device is banned,
+ * or, given a userId, the account is frozen or banned.
  */
-export async function refuseSignIn(req, res, { userId } = {}) {
+async function signInRefusal(client, req, res, userId) {
   const ip = requestIp(req);
   const deviceHash = deviceHashFor(req, res);
-  const blocked = await prisma.conductBlock.findFirst({
+  const blocked = await client.conductBlock.findFirst({
     where: {
       OR: [...(ip ? [{ kind: 'ip', value: ip }] : []), { kind: 'device', value: deviceHash }],
     },
     select: { id: true },
   });
-  const refusal = blocked
+  return blocked
     ? blockedRefusal
-    : standingRefusal(userId ? await accountStanding(prisma, userId) : null);
+    : standingRefusal(userId ? await accountStanding(client, userId) : null);
+}
+
+/**
+ * Refuse a sign-in or sign-up when this IP or device is banned, or, given a
+ * userId, when the account is frozen or banned. Writes the 403 itself.
+ * @returns {Promise<boolean>} true when a refusal was sent
+ */
+export async function refuseSignIn(req, res, { userId } = {}) {
+  const refusal = await signInRefusal(prisma, req, res, userId);
   if (!refusal) {
     return false;
   }
   res.status(refusal.status).json(refusal.body);
   return true;
+}
+
+/** A sign-in refused inside its session transaction; `refusal` is what to answer. */
+export class SignInRefusedError extends Error {
+  /** @param {{ status: number, body: object }} refusal */
+  constructor(refusal) {
+    super('Sign-in refused');
+    this.name = 'SignInRefusedError';
+    this.refusal = refusal;
+  }
+}
+
+/**
+ * refuseSignIn's rule again, read under the account's row lock just before the
+ * session is created (Equoria-7gsqq): a ban or freeze that landed after the
+ * first check still refuses. Throws, so the caller's transaction rolls back.
+ */
+export async function assertMaySignInTx(tx, req, res, userId) {
+  const refusal = await signInRefusal(tx, req, res, userId);
+  if (refusal) {
+    throw new SignInRefusedError(refusal);
+  }
 }
 
 /**

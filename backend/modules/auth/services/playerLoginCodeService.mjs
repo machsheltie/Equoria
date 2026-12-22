@@ -4,7 +4,8 @@
  * Password authentication reaches this service only for ordinary players who
  * opted in. Codes and challenge tokens are stored only as hashes. Issuance and
  * both verification phases serialize on the User row so newest-only, rate,
- * guess, and single-use rules hold under concurrent requests.
+ * guess, and single-use rules hold under concurrent requests. A code is consumed
+ * in the transaction that creates its session (signInSession.mjs), never before.
  *
  * The limits and the rule for when a code is dead are the staff check-in codes'
  * own (staff barrel): a password or verified-email change voids earlier codes.
@@ -51,7 +52,8 @@ function hashPlayerLoginChallenge(rawToken) {
   return crypto.createHash('sha256').update(rawToken, 'utf8').digest('hex');
 }
 
-async function lockPlayerAccountTx(tx, userId) {
+/** Lock the account row and read what a sign-in rests on and answers with. */
+export async function lockSignInAccountTx(tx, userId) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
   return tx.user.findUnique({
     where: { id: userId },
@@ -59,6 +61,7 @@ async function lockPlayerAccountTx(tx, userId) {
       id: true,
       username: true,
       email: true,
+      password: true,
       money: true,
       level: true,
       xp: true,
@@ -71,6 +74,19 @@ async function lockPlayerAccountTx(tx, userId) {
     },
   });
 }
+
+/**
+ * Whether the email and password hash a login proved are still the account's.
+ * The compare with the typed password ran before the lock, so a reset or an
+ * email change may have replaced them since.
+ * @param {object|null} account the locked account
+ * @param {{ email: string, password: string }} proven the row the login checked
+ */
+export const isStillProven = (account, proven) =>
+  Boolean(account) && account.email === proven.email && account.password === proven.password;
+
+/** Login's one answer to credentials that do not hold. */
+export const invalidCredentials = () => new AppError('Invalid credentials', 401);
 
 function isEligiblePlayer(account) {
   return Boolean(account) && !isStaffRole(account.role);
@@ -91,15 +107,22 @@ async function newestLiveCodeTx(tx, account, { requireAttemptLeft }) {
   return isLiveCode(account, newest, new Date(), { requireAttemptLeft }) ? newest : null;
 }
 
-/** Issue and email one fresh player challenge. */
-export async function requestPlayerLoginCode(userId) {
+/**
+ * Issue and email one fresh player challenge.
+ * @param {{ id: string, email: string, password: string }} proven the row the
+ *   login checked its password against
+ */
+export async function requestPlayerLoginCode(proven) {
   const rawCode = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   const rawChallengeToken = crypto.randomBytes(32).toString('base64url');
   const codeHash = await bcrypt.hash(rawCode, codeHashRounds);
   const challengeHash = hashPlayerLoginChallenge(rawChallengeToken);
 
   const email = await prisma.$transaction(async tx => {
-    const account = await lockPlayerAccountTx(tx, userId);
+    const account = await lockSignInAccountTx(tx, proven.id);
+    if (!isStillProven(account, proven)) {
+      throw invalidCredentials();
+    }
     if (!isEligiblePlayer(account) || account.emailLoginCodeEnabled !== true) {
       throw deadPlayerLoginCode();
     }
@@ -162,12 +185,16 @@ export async function findPlayerLoginChallenge(challengeToken) {
   return challenge;
 }
 
-/** Verify a code against its challenge and consume it exactly once. */
-export async function verifyPlayerLoginCode({ userId, challengeHash }, code) {
+/**
+ * Check a code against its challenge, spending one guess. Does not consume it:
+ * consumePlayerLoginCodeTx does, in the transaction that opens the session.
+ * @returns {Promise<{ userId: string, codeId: number }>}
+ */
+export async function checkPlayerLoginCode({ userId, challengeHash }, code) {
   const normalizedCode = typeof code === 'string' ? code.trim() : '';
 
   const candidate = await prisma.$transaction(async tx => {
-    const account = await lockPlayerAccountTx(tx, userId);
+    const account = await lockSignInAccountTx(tx, userId);
     if (!mayFinishSignIn(account)) {
       return null;
     }
@@ -195,31 +222,40 @@ export async function verifyPlayerLoginCode({ userId, challengeHash }, code) {
       : invalidPlayerLoginCode();
   }
 
-  return prisma.$transaction(async tx => {
-    const account = await lockPlayerAccountTx(tx, userId);
-    if (!mayFinishSignIn(account)) {
-      throw deadPlayerLoginCode();
-    }
-    // Guess cap not re-checked here: this guess already holds its reservation.
-    const newest = await newestLiveCodeTx(tx, account, { requireAttemptLeft: false });
-    if (newest?.id !== candidate.id) {
-      throw deadPlayerLoginCode();
-    }
-    const consumed = await tx.playerLoginCode.updateMany({
-      where: { id: candidate.id, usedAt: null },
-      data: { usedAt: new Date() },
-    });
-    if (consumed.count !== 1) {
-      throw deadPlayerLoginCode();
-    }
-    return account;
+  return { userId, codeId: candidate.id };
+}
+
+/**
+ * Consume a checked code exactly once, re-reading under the account lock what it
+ * rests on: a password, email or setting change since the check voids it.
+ * @param {object} tx
+ * @param {{ userId: string, codeId: number }} proof from checkPlayerLoginCode
+ * @returns {Promise<object>} the fresh, locked account
+ */
+export async function consumePlayerLoginCodeTx(tx, { userId, codeId }) {
+  const account = await lockSignInAccountTx(tx, userId);
+  if (!mayFinishSignIn(account)) {
+    throw deadPlayerLoginCode();
+  }
+  // Guess cap not re-checked here: this guess already holds its reservation.
+  const newest = await newestLiveCodeTx(tx, account, { requireAttemptLeft: false });
+  if (newest?.id !== codeId) {
+    throw deadPlayerLoginCode();
+  }
+  const consumed = await tx.playerLoginCode.updateMany({
+    where: { id: codeId, usedAt: null },
+    data: { usedAt: new Date() },
   });
+  if (consumed.count !== 1) {
+    throw deadPlayerLoginCode();
+  }
+  return account;
 }
 
 /** Toggle the setting under the account lock; disabling retires pending codes. */
 export async function setPlayerLoginCodeEnabled(userId, enabled) {
   return prisma.$transaction(async tx => {
-    const account = await lockPlayerAccountTx(tx, userId);
+    const account = await lockSignInAccountTx(tx, userId);
     if (!account) {
       throw new AppError('User not found', 404);
     }

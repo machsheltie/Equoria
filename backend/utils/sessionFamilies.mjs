@@ -115,26 +115,41 @@ async function familiesOverTheLimit(tx, userId, keepFamilyId) {
 }
 
 /**
- * Start a new session for a player who has just proved who they are (password).
+ * Start a new session for a player who has just proved who they are.
  *
  * In one transaction, after locking the player's User row so two logins at
  * once cannot both keep a sixth session:
- *   1. the session of the refresh token this browser presented, if any, ends —
+ *   1. `admitTx` decides whether this sign-in may still open a session;
+ *   2. the session of the refresh token this browser presented, if any, ends —
  *      the new login replaces it in this cookie jar;
- *   2. a new family starts with a fresh token pair;
- *   3. families beyond the newest five end (the oldest drop off).
+ *   3. a new family starts with a fresh token pair;
+ *   4. families beyond the newest five end (the oldest drop off).
+ *
+ * `admitTx` is required (Equoria-7gsqq). Whatever the caller checked before
+ * this lock may be out of date by now: a password reset, an email change or a
+ * ban takes the same row lock and deletes the sessions it finds, so a session
+ * opened on an earlier check would outlive it. `admitTx` re-reads what the
+ * sign-in rests on through `tx` and throws to refuse, which rolls everything
+ * back. It runs while the row is locked: no email, no password hashing, and no
+ * query outside `tx`.
+ *
  * Ended families are invalidated (kept for the cleanup job's audit window),
  * never deleted, so a later refresh with one of their tokens is a plain 401.
  *
+ * @template {{ role?: string }} Account
  * @param {string} userId
- * @param {string} [role] embedded in the access token (Equoria-ovp9)
+ * @param {(tx: import('@prisma/client').Prisma.TransactionClient) => Promise<Account>} admitTx
+ *   returns the account as it stands under the lock; its role goes into the
+ *   access token (Equoria-ovp9)
  * @param {{ presentedRefreshToken?: string }} [options]
- * @returns {Promise<{ accessToken: string, refreshToken: string, familyId: string }>}
+ * @returns {Promise<{ accessToken: string, refreshToken: string, familyId: string, account: Account }>}
  */
-export async function startSession(userId, role, { presentedRefreshToken } = {}) {
-  const { pair, ended } = await withRetryableTxMapping(
+export async function startSession(userId, admitTx, { presentedRefreshToken } = {}) {
+  const { pair, ended, account } = await withRetryableTxMapping(
     prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+      const account = await admitTx(tx);
+      const { role } = account;
 
       const ended = [];
       const replaced = await familyOfRefreshToken(tx, presentedRefreshToken);
@@ -166,7 +181,7 @@ export async function startSession(userId, role, { presentedRefreshToken } = {})
         });
         ended.push(...overLimit);
       }
-      return { pair: { ...pair, familyId }, ended };
+      return { pair: { ...pair, familyId }, ended, account };
     }),
     { message: 'The server is busy signing you in, please retry in a moment.' },
   );
@@ -175,7 +190,7 @@ export async function startSession(userId, role, { presentedRefreshToken } = {})
   if (ended.length > 0) {
     logger.info('[sessions] Login ended earlier sessions', { userId, endedCount: ended.length });
   }
-  return pair;
+  return { ...pair, account };
 }
 
 /**
