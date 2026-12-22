@@ -7,14 +7,14 @@
  * server refuses the sign-in (hooks/useRenewalHold.ts).
  */
 
-import { useIsFetching } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { ErrorState } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
 
 export function RenewalUnavailable() {
-  const { renewalError, refetchProfile } = useAuth();
-  const isTrying = useIsFetching({ queryKey: ['profile'] }) > 0;
+  // `isRenewing` comes with the profile itself. A `useIsFetching` here froze the
+  // browser when the page opened (Chromium, whole app): it rendered without end.
+  const { renewalError, isRenewing, refetchProfile } = useAuth();
   const { title, message } = userMessageFor(renewalError);
   return (
     <main className="auth-session">
@@ -23,7 +23,7 @@ export function RenewalUnavailable() {
         title={title}
         message={message}
         retry={{
-          label: isTrying ? 'Trying Again...' : 'Try Again',
+          label: isRenewing ? 'Trying Again...' : 'Try Again',
           onClick: () => void refetchProfile(),
         }}
       />

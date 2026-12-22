@@ -106,6 +106,8 @@ interface AuthContextValue {
    * renewed (hooks/useRenewalHold.ts, Equoria-zvgzh): the latest cause.
    */
   renewalError?: ApiError | null;
+  /** True while a held player's profile is being asked for again. */
+  isRenewing?: boolean;
   /** Logout function */
   logout: () => void;
   /** Whether logout is in progress */
@@ -188,6 +190,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const {
     data: profileData,
     isLoading: isProfileLoading,
+    isFetching: isProfileFetching,
     error: profileError,
     refetch: refetchProfile,
   } = useProfile();
@@ -202,6 +205,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const user = profileData?.user ?? null;
   const isAuthenticated = !!user;
   const renewalError = useRenewalHold(isAuthenticated, profileError);
+  const isRenewing = renewalError !== null && isProfileFetching;
   const isEmailVerified = verificationData?.verified ?? false;
 
   // Role helpers (Story 1-6)
@@ -260,6 +264,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isEmailVerified,
       error: profileError as ApiError | null,
       renewalError,
+      isRenewing,
       logout,
       isLoggingOut,
       refetchProfile: () => refetchProfile(),
@@ -277,6 +282,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isEmailVerified,
     profileError,
     renewalError,
+    isRenewing,
     logout,
     isLoggingOut,
     refetchProfile,
