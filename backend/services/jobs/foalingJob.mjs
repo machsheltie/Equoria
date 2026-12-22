@@ -20,7 +20,11 @@ import { runFoalingJob } from '../../modules/horses/index.mjs';
  * Run the foaling job — finds mares whose 7-day gestation has elapsed,
  * delivers their foals, and clears pregnancy state.
  */
-export async function runFoalingJobScheduled() {
+export async function runFoalingJobScheduled(service) {
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (service?.runFoalingJobScheduled) {
+    return service.runFoalingJobScheduled();
+  }
   try {
     logger.info('[cronJobService] Starting foaling job...');
     const results = await runFoalingJob();

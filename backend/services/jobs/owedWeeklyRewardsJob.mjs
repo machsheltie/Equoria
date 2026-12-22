@@ -19,8 +19,11 @@ import { grantOwedWeeklyRewards } from '../../modules/economy/index.mjs';
  * counted in `errors` by grantOwedWeeklyRewards and does not fail the run.
  */
 export function runOwedWeeklyRewards(input) {
-  // The cron runner calls run(cronService); that first argument is not an options bag. Only
-  // a real player-id array and a real Date are honoured (tests own their fixtures that way).
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (input?.runOwedWeeklyRewards) {
+    return input.runOwedWeeklyRewards();
+  }
+  // Only a real player-id array and a real Date are honoured (tests own their fixtures that way).
   const { now, userIds } = input ?? {};
   return grantOwedWeeklyRewards({
     now: now instanceof Date ? now : undefined,

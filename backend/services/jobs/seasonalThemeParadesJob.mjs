@@ -15,7 +15,11 @@ import { openThemeParades } from '../../modules/competition/index.mjs';
 
 /** A failure propagates, so the cron monitor records the run as an error. */
 export async function runSeasonalThemeParades(input) {
-  // The cron runner calls run(cronService); only a real Date is honoured as the clock.
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (input?.runSeasonalThemeParades) {
+    return input.runSeasonalThemeParades();
+  }
+  // Only a real Date is honoured as the clock.
   const now = input?.now instanceof Date ? input.now : undefined;
   const result = await openThemeParades({ now });
   if (result.opened.length > 0) {

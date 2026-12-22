@@ -19,7 +19,11 @@ import { cleanupExpiredTokens } from '../../utils/tokenRotationService.mjs';
  * Run token cleanup - Remove expired refresh tokens (CWE-613)
  * Uses tokenRotationService for comprehensive cleanup including expired and old invalidated tokens
  */
-export async function runTokenCleanup() {
+export async function runTokenCleanup(service) {
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (service?.runTokenCleanup) {
+    return service.runTokenCleanup();
+  }
   try {
     logger.info('[cronJobService] Starting expired token cleanup...');
 

@@ -23,7 +23,11 @@ import { processRiderTrainerRetirement } from '../../modules/trainers/index.mjs'
  * Retires riders at their hidden age (after the one-week notice) and trainers
  * past the mandatory-retirement threshold, deactivating their assignments.
  */
-export async function runRiderTrainerRetirement() {
+export async function runRiderTrainerRetirement(service) {
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (service?.runRiderTrainerRetirement) {
+    return service.runRiderTrainerRetirement();
+  }
   try {
     logger.info('[cronJobService] Starting rider/trainer auto-retirement pass...');
     const results = await processRiderTrainerRetirement();

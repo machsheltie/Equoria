@@ -21,8 +21,11 @@ import { payClubTreasuryWeeks } from '../../modules/community/index.mjs';
  * error, not a success.
  */
 export async function runClubTreasuryWeeklyPay(input) {
-  // The cron runner calls run(cronService); that first argument is not an options bag. Only
-  // a real club-id array and a real Date are honoured (tests own their fixtures that way).
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (input?.runClubTreasuryWeeklyPay) {
+    return input.runClubTreasuryWeeklyPay();
+  }
+  // Only a real club-id array and a real Date are honoured (tests own their fixtures that way).
   const { now, clubIds } = input ?? {};
   const result = await payClubTreasuryWeeks({
     now: now instanceof Date ? now : undefined,

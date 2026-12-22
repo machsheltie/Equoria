@@ -15,7 +15,11 @@
 import { fillRiderPool } from '../../modules/riders/index.mjs';
 
 /** A failure propagates, so the cron monitor records the run as an error. */
-export async function runRiderPoolFill() {
+export async function runRiderPoolFill(service) {
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (service?.runRiderPoolFill) {
+    return service.runRiderPoolFill();
+  }
   return { added: await fillRiderPool() };
 }
 

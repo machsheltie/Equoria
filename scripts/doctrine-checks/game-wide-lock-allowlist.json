@@ -1092,7 +1092,10 @@
     },
     {
       "name": "runWeeklyConformationShows",
-      "files": ["backend/services/jobs/weeklyConformationShowsJob.mjs"],
+      "files": [
+        "backend/services/jobs/weeklyConformationShowsJob.mjs",
+        "backend/services/cronJobs.mjs"
+      ],
       "reason": "Equoria-f9wan: the weekly job's run; it only calls openWeeklyConformationShows, listed below."
     },
     {
@@ -1102,7 +1105,10 @@
     },
     {
       "name": "runSeasonalThemeParades",
-      "files": ["backend/services/jobs/seasonalThemeParadesJob.mjs"],
+      "files": [
+        "backend/services/jobs/seasonalThemeParadesJob.mjs",
+        "backend/services/cronJobs.mjs"
+      ],
       "reason": "Equoria-ni6lx: the monthly event Parades job's run; it only calls openThemeParades, listed below."
     },
     {

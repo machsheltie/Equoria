@@ -17,6 +17,15 @@ import * as groomCareerProgressionImpl from './jobs/impl/groomCareerProgression.
 // + run thunk) live in backend/services/jobs/. start() iterates this registry
 // instead of carrying ten inline cron.schedule(...) blocks.
 import { cronJobRegistry } from './jobs/index.mjs';
+import { runSalaryProcessing } from './jobs/weeklySalariesJob.mjs';
+import { runTokenCleanup } from './jobs/tokenCleanupJob.mjs';
+import { runFoalingJobScheduled } from './jobs/foalingJob.mjs';
+import { runRiderTrainerRetirement } from './jobs/riderTrainerRetirementJob.mjs';
+import { runOwedWeeklyRewards } from './jobs/owedWeeklyRewardsJob.mjs';
+import { runClubTreasuryWeeklyPay } from './jobs/clubTreasuryWeeklyPayJob.mjs';
+import { runWeeklyConformationShows } from './jobs/weeklyConformationShowsJob.mjs';
+import { runSeasonalThemeParades } from './jobs/seasonalThemeParadesJob.mjs';
+import { runRiderPoolFill } from './jobs/riderPoolFillJob.mjs';
 import { runEmailOutbox } from '../modules/staff/index.mjs';
 import { postDailyNewsEntries } from '../modules/news/index.mjs';
 import { runNightlyTraitReveal } from '../modules/traits/index.mjs';
@@ -324,6 +333,46 @@ class CronJobService {
    */
   async recordDocCoverageSnapshot() {
     return retentionMaintenanceImpl.recordDocCoverageSnapshot();
+  }
+
+  // Equoria-04u2j: the jobs whose work lives in their own descriptor file. The runner passes
+  // this service to a job's run, which calls the method of the same name here, so a stand-in
+  // service reaches every scheduled job. Called without the service, the function does the work.
+
+  async runSalaryProcessing() {
+    return runSalaryProcessing();
+  }
+
+  async runTokenCleanup() {
+    return runTokenCleanup();
+  }
+
+  async runFoalingJobScheduled() {
+    return runFoalingJobScheduled();
+  }
+
+  async runRiderTrainerRetirement() {
+    return runRiderTrainerRetirement();
+  }
+
+  async runOwedWeeklyRewards() {
+    return runOwedWeeklyRewards();
+  }
+
+  async runClubTreasuryWeeklyPay() {
+    return runClubTreasuryWeeklyPay();
+  }
+
+  async runWeeklyConformationShows() {
+    return runWeeklyConformationShows();
+  }
+
+  async runSeasonalThemeParades() {
+    return runSeasonalThemeParades();
+  }
+
+  async runRiderPoolFill() {
+    return runRiderPoolFill();
   }
 
   /**

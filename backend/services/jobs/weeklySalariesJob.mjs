@@ -24,7 +24,11 @@ import { settleEndedGroomPayWeek } from '../../modules/grooms/index.mjs';
 import { repairRiderHireDates, settleEndedRiderPayWeek } from '../../modules/riders/index.mjs';
 
 /** Settle the pay week that has just ended, for grooms and then riders. */
-export async function runSalaryProcessing() {
+export async function runSalaryProcessing(service) {
+  // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
+  if (service?.runSalaryProcessing) {
+    return service.runSalaryProcessing();
+  }
   // Each pass in its own try, so one that fails never skips the others.
   try {
     const results = await settleEndedGroomPayWeek();
