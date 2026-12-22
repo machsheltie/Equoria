@@ -40,9 +40,13 @@ import {
 // Equoria-c7mx0: scoring extracted verbatim to the shared scoring service;
 // readStagedOrdering implements the 2026-07-06 staged-ordering replay contract.
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
-// Equoria-ehlbj: the scoring helpers moved to ./showOrdering.mjs so the owner's
-// quarantine tools score through the same code.
-import { scoreOrdering, scoringHorseSelect } from './showOrdering.mjs';
+// Equoria-ehlbj: shared with the owner's quarantine tools, which score through the same code.
+import {
+  claimReplay,
+  scoreOrdering,
+  scoringHorseSelect,
+  stageScoredOrdering,
+} from './showOrdering.mjs';
 // Equoria-h80q4 (Q-DESK-482): a Parade with broken core data is held, repaired or withdrawn.
 import {
   findHeldParades,
@@ -300,12 +304,12 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
     where: { showId: show.id },
     include: { horse: { select: scoringHorseSelect } },
   });
-  const stagedOrdering = await scoreOrdering(show, entries, scoreRng, now);
-  const restaged = await prisma.show.updateMany({
-    where: { id: show.id, status: 'executing' },
-    data: { stagedOrdering },
+  const scored = await scoreOrdering(show, entries, scoreRng, now);
+  const stagedOrdering = await stageScoredOrdering(show.id, scored, {
+    from: 'executing',
+    claimedOrdering,
   });
-  if (restaged.count !== 1) {
+  if (!stagedOrdering) {
     throw new Error(`Show ${show.id} left 'executing' while its final entries were scored`);
   }
   logger.warn(
@@ -413,31 +417,27 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   // scored at the original claim, never a re-roll. NULL/invalid staging
   // (fresh show, or a stranding predating the staging migration) scores
   // fresh; readStagedOrdering carries the JSONB shape guards.
-  let claimedOrdering = readStagedOrdering(show, show.entries);
-  if (!claimedOrdering) {
+  const replayed = readStagedOrdering(show, show.entries);
+  let scored = null;
+  if (!replayed) {
     // Equoria-h80q4 (Q-DESK-482): a Parade with broken core data is never scored on an invented
     // value; it is held as it stands tonight, repaired from a saved record or withdrawn.
     if (await holdParadeIfBroken(show, { now, scoreRng })) {
       return { executed: false, failures: [] };
     }
-    claimedOrdering = await scoreOrdering(show, show.entries, scoreRng, now);
+    scored = await scoreOrdering(show, show.entries, scoreRng, now);
   }
 
-  // Equoria-dyj3y: ATOMICALLY claim the show. A conditional updateMany
-  // scoped to the still-open status performs read-and-claim in a single
-  // atomic DB statement: the first caller flips 'open' → 'executing'
-  // (count === 1) and proceeds; a concurrent loser sees count === 0 and
-  // skips (its wasted scoring pass is discarded with its claim) — this is
-  // what prevents duplicate results / double pay. Equoria-c7mx0: the SAME
-  // statement persists claimedAt + the scored ordering, so a persisted
-  // 'executing' always carries the ordering its recovery must replay (or, if
-  // an entry slipped in before the claim, one readStagedOrdering rejects as a
-  // roster mismatch until finalEntriesAndOrdering restages it — Equoria-fzmiy).
-  const claimed = await prisma.show.updateMany({
-    where: { id: show.id, status: 'open' },
-    data: { status: 'executing', claimedAt: now, stagedOrdering: claimedOrdering },
-  });
-  if (claimed.count !== 1) {
+  // Equoria-dyj3y: ATOMICALLY claim the show. The update is scoped to the still-open
+  // status: a concurrent loser matches nothing and skips (no duplicate results, no double pay).
+  // Equoria-c7mx0: the SAME commit persists claimedAt + the ordering its recovery replays (one
+  // readStagedOrdering rejects, if an entry slipped in, until it is restaged, Equoria-fzmiy).
+  // Equoria-vc855: a fresh one is saved with its horses' owners now; a replay keeps its own.
+  const claim = { status: 'executing', claimedAt: now };
+  const claimedOrdering = replayed
+    ? await claimReplay(show.id, replayed, claim)
+    : await stageScoredOrdering(show.id, scored, { from: 'open', claim });
+  if (!claimedOrdering) {
     logger.info(
       `Skipping show ${show.id} (${show.name}) — already claimed by a concurrent executor`,
     );

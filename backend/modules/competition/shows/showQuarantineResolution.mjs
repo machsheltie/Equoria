@@ -48,7 +48,7 @@ import {
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
 import { isGameRunParade } from '../rules/competitionRewards.mjs';
 import { announceSettledEntry, settleEntryInTx } from './showExecutionService.mjs';
-import { scoreOrdering, scoringHorseSelect } from './showOrdering.mjs';
+import { scoreOrdering, scoringHorseSelect, stageScoredOrdering } from './showOrdering.mjs';
 import {
   clearStagedOrdering,
   planPlacementPayouts,
@@ -398,7 +398,8 @@ async function recordToolFailure(showId, actor, action, error) {
 
 /**
  * Stage a fresh scoring for an unexecuted show with no usable ordering, so the
- * test run and Run Show settle the same placings. Guarded on 'quarantined'.
+ * test run and Run Show settle the same placings. Guarded on 'quarantined'. This is
+ * the run of such a show, so its horses' owners are read here (Equoria-vc855).
  */
 async function stageOrderingIfMissing(showId, { scoreRng, now }) {
   const show = await loadQuarantinedShow(prisma, showId);
@@ -407,11 +408,7 @@ async function stageOrderingIfMissing(showId, { scoreRng, now }) {
     return false;
   }
   const ordering = await scoreOrdering(show, show.entries, scoreRng, now);
-  const staged = await prisma.show.updateMany({
-    where: { id: showId, status: 'quarantined' },
-    data: { stagedOrdering: ordering },
-  });
-  if (staged.count !== 1) {
+  if (!(await stageScoredOrdering(showId, ordering, { from: 'quarantined' }))) {
     throw refusal('This show is no longer quarantined', 409, 'showNotQuarantined');
   }
   return true;

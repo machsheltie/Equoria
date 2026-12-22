@@ -23,6 +23,7 @@ import {
   calculatePlacedPrize,
   paidPlaceCount,
 } from '../rules/competitionRewards.mjs';
+import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { lockUserRowsTx, moveGameParadeFeesToPotInTx } from './showEscrowTx.mjs';
 import {
@@ -357,9 +358,10 @@ export async function recordFailedSettlementAttempt(showId, { status = 'complete
  * The field a ridden show settles (Equoria-jyf8c): its staged ordering, read
  * from the row in this transaction because every settlement path (nightly,
  * recovery, the owner's quarantine tools) settles exactly that ordering and
- * clears it only after the last placing. Each horse runs for the player who
- * entered it. A missing ordering throws (fail closed): the placing rolls back
- * and its show is retried, never settled with a made-up field.
+ * clears it only after the last placing. Each horse counts for the owner it had
+ * at the run, as staged then (Equoria-vc855), never its owner today. A missing
+ * ordering throws (fail closed): the placing rolls back and its show is retried,
+ * never settled with a made-up field.
  */
 export async function settledFieldTx(tx, showId) {
   const row = await tx.show.findUnique({ where: { id: showId }, select: { stagedOrdering: true } });
@@ -368,7 +370,7 @@ export async function settledFieldTx(tx, showId) {
   }
   return row.stagedOrdering.map(s => ({
     horseId: s.horseId,
-    ownerId: s.userId ?? null,
+    ownerId: runOwnerOrEntrant(s, s.userId),
     placement: s.placement ?? null,
   }));
 }

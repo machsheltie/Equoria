@@ -37,6 +37,7 @@ import { recordWeeklyTaskProgressTx, weeklyTaskCountsTx } from '../../events/ind
 import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
 import { recordClassPrestigeTx } from '../../horses/index.mjs';
 import { computePlacementAwards } from '../rules/competitionRewards.mjs';
+import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { rankScoredEntries } from './competitionScoring.mjs';
 import {
   breedingBoostCap,
@@ -208,6 +209,7 @@ function scoreInputsOf(f, scored, tieRolls) {
   const {
     horseName: _name,
     entrantUserId: _user,
+    runOwnerUserId: _runOwner,
     feePaid: _fee,
     liveGroomId: _live,
     ...inputs
@@ -289,12 +291,13 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
   });
 
   // Equoria-jyf8c: the Prestige Event Ledger rows of the placed horses (a withdrawn
-  // horse is not in the field), in this transaction; the rewards above hold the horses.
+  // horse is not in the field), in this transaction; the rewards above hold the horses. Each
+  // horse counts for its owner at the run, frozen then (Equoria-vc855).
   await recordClassPrestigeTx(tx, {
     show,
     field: placed.map(p => ({
       horseId: p.f.horseId,
-      ownerId: p.entrantUserId ?? null,
+      ownerId: runOwnerOrEntrant(p.f, p.entrantUserId),
       placement: p.placement,
     })),
     settledAt: now,

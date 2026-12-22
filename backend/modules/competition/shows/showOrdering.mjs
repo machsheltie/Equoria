@@ -115,6 +115,78 @@ export async function scoreOrdering(show, entries, scoreRng, now) {
   );
 }
 
+/** Room to wait for an entry still committing on the show row, and for a pooled connection. */
+const stagingTxOptions = { timeout: 30000, maxWait: 10000 };
+
+/**
+ * Save a freshly scored ordering on its show, with the owner of each horse at the run
+ * (Equoria-vc855; rules/runOwner.mjs), in one transaction.
+ *
+ * The guarded show update comes first: it proves the show is still in `from`, holds its row
+ * and closes its entries. The owners are then read in ONE statement, so they are the owners
+ * at one instant: a sale committed by then counts for the buyer, a sale still open counts
+ * for the seller. That read takes no row lock, so it never waits for a sale and no sale waits
+ * for it: the only lock held here is the show row, which a sale never takes.
+ *
+ * `claimedOrdering` is the ordering this one replaces when a claimed show's entries turned out
+ * different. If it already holds the run's owner of every horse, those are kept (a held
+ * Parade that lost an entry ran days ago); otherwise the whole field is read again, never a
+ * mix of two moments.
+ *
+ * @param {number} showId
+ * @param {Array<object>} ordering - scoreOrdering's result
+ * @param {{ from: string, claim?: object, claimedOrdering?: Array<object> }} options `from` is
+ *   the status the show must have; `claim` the columns a claim writes with the ordering
+ * @returns {Promise<Array<object>|null>} the ordering as saved, or null when the show has left
+ *   `from` (nothing is written)
+ */
+export async function stageScoredOrdering(
+  showId,
+  ordering,
+  { from, claim = {}, claimedOrdering = [] },
+) {
+  return prisma.$transaction(async tx => {
+    const held = await tx.show.updateMany({
+      where: { id: showId, status: from },
+      data: { status: from, ...claim },
+    });
+    if (held.count !== 1) {
+      return null;
+    }
+    const saved = new Map(
+      claimedOrdering
+        .filter(staged => staged.runOwnerUserId !== undefined)
+        .map(staged => [staged.horseId, staged.runOwnerUserId]),
+    );
+    const horseIds = ordering.map(staged => staged.horseId);
+    const ownerByHorseId = horseIds.every(id => saved.has(id))
+      ? saved
+      : new Map(
+          (
+            await tx.horse.findMany({
+              where: { id: { in: horseIds } },
+              select: { id: true, userId: true },
+            })
+          ).map(horse => [horse.id, horse.userId]),
+        );
+    const stagedOrdering = ordering.map(staged => ({
+      ...staged,
+      runOwnerUserId: ownerByHorseId.get(staged.horseId) ?? null,
+    }));
+    await tx.show.update({ where: { id: showId }, data: { stagedOrdering } });
+    return stagedOrdering;
+  }, stagingTxOptions);
+}
+
+/** Claim an open show with the ordering an earlier claim staged, as it stands; null when lost. */
+export async function claimReplay(showId, stagedOrdering, claim) {
+  const claimed = await prisma.show.updateMany({
+    where: { id: showId, status: 'open' },
+    data: { ...claim, stagedOrdering },
+  });
+  return claimed.count === 1 ? stagedOrdering : null;
+}
+
 /**
  * A Parade's ordering (Equoria-bb4i2): its own scorer, never scoreShowEntries, so no
  * rider growth item, riding tack, training value or horse trait reaches it (Q-DESK-450,

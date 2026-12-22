@@ -252,6 +252,8 @@ export async function runHeldParade(showId, { now, scoreRng }) {
     const repairedByHorseId = new Map(
       kept.filter(f => f.repaired).map(f => [f.horseId, f.repaired]),
     );
+    // Equoria-vc855: the owner on the run night, as the hold recorded the horse then.
+    const runOwnerByHorseId = new Map(kept.map(f => [f.horseId, f.horse.userId ?? null]));
     const ordering = paradeOrderingFromInputs({
       show,
       entries: kept.map(f => ({ horseId: f.horseId, userId: f.entrantUserId, horse: f.horse })),
@@ -263,14 +265,15 @@ export async function runHeldParade(showId, { now, scoreRng }) {
       scoreRng,
       // The health the horse had on the run night (C-15), never the state read later.
       now: new Date(hold.heldAt),
-    }).map(staged =>
-      repairedByHorseId.has(staged.horseId)
+    }).map(staged => ({
+      ...staged,
+      runOwnerUserId: runOwnerByHorseId.get(staged.horseId),
+      ...(repairedByHorseId.has(staged.horseId)
         ? {
-            ...staged,
             scoreInputs: { ...staged.scoreInputs, repaired: repairedByHorseId.get(staged.horseId) },
           }
-        : staged,
-    );
+        : {}),
+    }));
 
     if (stillBroken.length > 0) {
       await tx.competitionResult.createMany({

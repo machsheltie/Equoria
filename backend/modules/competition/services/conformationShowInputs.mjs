@@ -45,6 +45,8 @@ import { rollLuckPercent } from './competitionScoring.mjs';
 export const conformationScoringHorseSelect = Object.freeze({
   id: true,
   name: true,
+  // The owner at the run (Equoria-vc855); no part of the score.
+  userId: true,
   conformationScores: true,
   gaitScores: true,
   bondScore: true,
@@ -263,6 +265,8 @@ export async function freezeConformationEntries(tx, show, resolved, { now, rng }
       horseId: horse.id,
       horseName: horse.name ?? null,
       entrantUserId: entry.userId,
+      // Read under the claim, before any wait on a horse row; a held class keeps it.
+      runOwnerUserId: horse.userId ?? null,
       feePaid: entry.feePaid ?? 0,
       groomId: groom.id ?? null,
       liveGroomId: entry.groom?.id ?? null,

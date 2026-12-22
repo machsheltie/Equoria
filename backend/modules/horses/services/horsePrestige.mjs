@@ -8,7 +8,7 @@
  *           + min(3, consecutive valid overall wins - 1)   (wins only)
  *
  * - A field is Prestige-valid with at least 5 competing horses owned by at least
- *   5 different owners at settlement; a withdrawn horse (no placing, Q-DESK-482)
+ *   5 different owners at the run (Equoria-vc855); a withdrawn horse (no placing, Q-DESK-482)
  *   is not in the field. An invalid field awards 0 and neither advances nor resets
  *   the streak. A valid non-win resets it.
  * - The level is the level of the class the horse entered, never its level today.
@@ -164,10 +164,10 @@ export function scoreHorsePrestigeEvent(input, rules = horsePrestigeRules) {
 
 /**
  * Write one horse's ledger row for a settled result, inside the settlement
- * transaction. `field` is every horse that ran in the class at settlement with
- * the owner it ran for (the entrant) and its placing; a withdrawn horse (null
- * placing) is not in the field and gets no row. Returns the Prestige awarded, or
- * null when nothing was written (withdrawn, or the row already exists).
+ * transaction. `field` is every horse that ran in the class with its placing and its
+ * owner at the run (null: nobody owned it then; never its owner today); a withdrawn
+ * horse (null placing) is not in the field and gets no row. Returns the Prestige
+ * awarded, or null when nothing was written (withdrawn, or the row already exists).
  *
  * @param {object} tx - Prisma transaction client.
  * @param {{ show: { id: number, discipline: string, showType: string, levelMin: number },
@@ -181,7 +181,7 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
   if (!mine) {
     return null;
   }
-  // An erased entrant is not a known owner, so it cannot make the field valid.
+  // A horse nobody owned at the run is not a known owner, so it cannot make the field valid.
   const distinctOwnerCount = new Set(competing.map(f => f.ownerId).filter(Boolean)).size;
 
   // Serialize this horse's streak: its settlements take the horse row first.
