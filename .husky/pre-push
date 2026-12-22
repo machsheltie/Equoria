@@ -22,12 +22,12 @@
 #                           prettier on the changed files, then, for master,
 #                           GitHub's proven test result for this exact commit;
 #                           without one the push is refused. One other branch
-#                           goes through and is printed as not tested; tags
-#                           are refused. Only when
-#                           EQUORIA_CHANGED_TESTS=local asks for it, the
+#                           goes through and is printed as not tested. Only
+#                           when EQUORIA_CHANGED_TESTS=local asks for it, the
 #                           related backend Jest files (serial) and frontend
 #                           Vitest files (2 workers) run here instead, each
-#                           capped
+#                           capped. Either way tags, several refs at once and
+#                           deleting master are refused
 #   5. candidate state      again, so a result is never attached to a tree
 #                           that was edited while the checks ran
 #
@@ -44,11 +44,19 @@ fi
 
 # git feeds a pre-push hook "<local ref> <local sha> <remote ref> <remote sha>"
 # lines on stdin. stdin can be read only once, so it is captured here and
-# replayed to every consumer. A terminal means a manual run: no refs.
-if [ -t 0 ]; then
-  PUSH_REFS=""
-else
-  PUSH_REFS="$(cat)"
+# replayed to every consumer. Git also passes the remote's name and URL as
+# arguments. Without them, or on a terminal, this is a manual run and there may be
+# no refs (Equoria-k3h3j); by hand: git hook run pre-push.
+GIT_PUSH=""
+PUSH_REFS=""
+if [ ! -t 0 ]; then
+  if ! PUSH_REFS="$(cat)"; then
+    echo "[pre-push] FATAL: cannot read what git is about to push." >&2
+    exit 1
+  fi
+  if [ $# -gt 0 ]; then
+    GIT_PUSH="--git-push"
+  fi
 fi
 
 # Equoria-9ai5g: refuses a push that carries another session's commits.
@@ -71,7 +79,7 @@ fi
 # from every child process (tests that spawn git in temporary directories
 # would otherwise act on this repository) and refuses while another test run
 # is using the machine.
-if ! printf '%s\n' "$PUSH_REFS" | node "$REPO_ROOT/scripts/preflight/changed-checks.mjs"; then
+if ! printf '%s\n' "$PUSH_REFS" | node "$REPO_ROOT/scripts/preflight/changed-checks.mjs" $GIT_PUSH; then
   echo "[pre-push] FATAL: changed-file checks failed." >&2
   exit 1
 fi

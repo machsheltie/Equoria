@@ -82,6 +82,27 @@ describe('acceptRemoteResult: which pushes need no result', () => {
       expect(result.lines.join()).toMatch(/REFUSED/);
     }
   });
+
+  // What git writes for `git push origin :<branch>`.
+  const deletion = remoteRef => `(delete) ${'0'.repeat(40)} ${remoteRef} ${base}\n`;
+
+  it('lets branches be deleted, but never master, alone or among others', async () => {
+    for (const refsText of [
+      deletion('refs/heads/bead/x'),
+      deletion('refs/heads/bead/x') + deletion('refs/heads/bead/y'),
+    ]) {
+      expect(await ask(refsText)).toMatchObject({ accepted: true, asked: [] });
+    }
+    for (const refsText of [
+      deletion(masterRef),
+      deletion('refs/heads/Master'),
+      deletion('refs/heads/bead/x') + deletion(masterRef),
+    ]) {
+      const result = await ask(refsText);
+      expect(result).toMatchObject({ accepted: false, asked: [] });
+      expect(result.lines.join()).toMatch(/REFUSED: .*master.* may not be deleted/i);
+    }
+  });
 });
 
 describe('git push through the pre-push hook', () => {
@@ -132,12 +153,22 @@ describe('git push through the pre-push hook', () => {
     expect(remoteRefs()).toEqual({ [masterRef]: master });
   };
 
+  // A hook that hands on git's arguments to the real one, but not git's input.
+  const pushWithInput = (redirect, args, env) => {
+    write('node_modules/lostInput/pre-push', `#!/bin/sh\nexec sh .husky/pre-push "$@" ${redirect}\n`);
+    fs.chmodSync(path.join(cwd, 'node_modules/lostInput/pre-push'), 0o755);
+    const out = run(['-c', 'core.hooksPath=node_modules/lostInput', 'push', 'origin', ...args], { env });
+    return { status: out.status, log: out.stderr + out.stdout };
+  };
+
   beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prePushHook-'));
     cwd = path.join(dir, 'work');
     remote = path.join(dir, 'remote.git');
     fs.mkdirSync(cwd);
     git('init', '-q', '--bare', remote);
+    // Only the hook may stand between a push and master, not the remote's own rule.
+    git('-C', remote, 'config', 'receive.denyDeleteCurrent', 'ignore');
     git('init', '-q');
     git('config', 'user.name', 't');
     git('config', 'user.email', 't@example.com');
@@ -170,6 +201,8 @@ describe('git push through the pre-push hook', () => {
 
   beforeEach(() => {
     git('reset', '-q', '--hard', master);
+    run(['update-ref', masterRef, master], { at: remote });
+    git('update-ref', 'refs/remotes/origin/master', master);
     for (const ref of Object.keys(remoteRefs())) {
       if (ref !== masterRef) {
         run(['update-ref', '-d', ref], { at: remote });
@@ -226,21 +259,34 @@ describe('git push through the pre-push hook', () => {
     expectRefused(push(args), /BLOCKED \(githubUnreachable\)/);
   });
 
-  it.each([
+  const refusedPushes = [
     ['a branch and master', ['HEAD:refs/heads/bead/x', 'HEAD:master'], /one branch at a time/],
     ['master and a branch', ['HEAD:master', 'HEAD:refs/heads/bead/x'], /one branch at a time/],
     ['a branch and a tag', ['HEAD:refs/heads/bead/x', 'HEAD:refs/tags/v1'], /one branch at a time/],
     ['a tag', ['HEAD:refs/tags/v1'], /REFUSED: refs\/tags\/v1 is not a branch/],
     ['master in another case', ['HEAD:refs/heads/Master'], /REFUSED: refs\/heads\/Master/],
-  ])('refuses %s', (_name, args, reason) => {
+  ];
+
+  it.each(refusedPushes)('refuses %s', (_name, args, reason) => {
     commit({ 'docs/note.md': 'x\n' });
     expectRefused(push(args), reason);
   });
 
-  it('refuses master when a branch is deleted in the same push', () => {
+  it.each(refusedPushes)('refuses %s with local tests too', (_name, args, reason) => {
+    commit({ 'docs/note.md': 'x\n' });
+    expectRefused(push(args, { EQUORIA_CHANGED_TESTS: 'local' }), reason);
+  });
+
+  it.each([['bead/x'], ['master']])('sends %s out alone after local tests', name => {
+    const head = commit({ 'docs/note.md': 'x\n' });
+    expect(push([`HEAD:refs/heads/${name}`], { EQUORIA_CHANGED_TESTS: 'local' }).status).toBe(0);
+    expect(remoteRefs()).toEqual({ [masterRef]: master, [`refs/heads/${name}`]: head });
+  });
+
+  it.each([[undefined], ['local']])('refuses master when a branch is deleted in the same push (%s)', mode => {
     run(['update-ref', 'refs/heads/gone', master], { at: remote });
     commit({ 'docs/note.md': 'x\n' });
-    const { status, log } = push([':refs/heads/gone', 'HEAD:master']);
+    const { status, log } = push([':refs/heads/gone', 'HEAD:master'], mode && { EQUORIA_CHANGED_TESTS: mode });
     expect(log).toMatch(/one branch at a time/);
     expect(status).not.toBe(0);
     expect(remoteRefs()[masterRef]).toBe(master);
@@ -276,18 +322,59 @@ describe('git push through the pre-push hook', () => {
     expect(remoteRefs()).toEqual({ [masterRef]: master, 'refs/heads/bead/x': rewritten });
   });
 
-  it('says there is nothing to push when the remote already has the commit', () => {
-    commit({ 'docs/note.md': 'x\n' });
-    expect(push(['bead/x']).status).toBe(0);
-    const again = push(['bead/x']);
-    expect(again.log).toMatch(/REFUSED: nothing to push/);
-    expect(again.log).not.toMatch(/exactly one|one branch at a time/);
-    expect(again.status).not.toBe(0);
-  });
+  it.each([[undefined], ['local']])(
+    'says there is nothing to push when the remote already has the commit (%s)',
+    mode => {
+      commit({ 'docs/note.md': 'x\n' });
+      expect(push(['bead/x']).status).toBe(0);
+      const again = push(['bead/x'], mode && { EQUORIA_CHANGED_TESTS: mode });
+      expect(again.log).toMatch(/REFUSED: nothing to push/);
+      expect(again.log).not.toMatch(/exactly one|one branch at a time/);
+      expect(again.status).not.toBe(0);
+    },
+  );
 
   it('lets a branch be deleted', () => {
     run(['update-ref', 'refs/heads/bead/x', master], { at: remote });
     expect(push(['--delete', 'bead/x']).status).toBe(0);
     expect(remoteRefs()).toEqual({ [masterRef]: master });
+  });
+
+  it('lets several branches be deleted at once, with local tests too', () => {
+    run(['update-ref', 'refs/heads/bead/x', master], { at: remote });
+    run(['update-ref', 'refs/heads/bead/y', master], { at: remote });
+    expect(push(['--delete', 'bead/x', 'bead/y'], { EQUORIA_CHANGED_TESTS: 'local' }).status).toBe(0);
+    expect(remoteRefs()).toEqual({ [masterRef]: master });
+  });
+
+  it.each([
+    [':master', undefined],
+    ['--delete master', undefined],
+    [':refs/heads/gone :master', undefined],
+    ['--delete master', 'local'],
+  ])('refuses to delete master: %s (%s)', (args, mode) => {
+    run(['update-ref', 'refs/heads/gone', master], { at: remote });
+    const { status, log } = push(args.split(' '), mode && { EQUORIA_CHANGED_TESTS: mode });
+    expect(remoteRefs()).toEqual({ [masterRef]: master, 'refs/heads/gone': master });
+    expect(log).toMatch(/REFUSED: refs\/heads\/master may not be deleted/);
+    expect(status).not.toBe(0);
+  });
+
+  it.each([
+    ['cannot be read', '0>node_modules/lostInput/writeOnly', /cannot read what git is about to push/],
+    ['arrives empty', '</dev/null', /REFUSED: nothing to push/],
+  ])("refuses a push when git's input %s, with local tests too", (_name, redirect, reason) => {
+    commit({ 'docs/note.md': 'x\n' });
+    for (const mode of ['local', 'remote']) {
+      expectRefused(pushWithInput(redirect, ['HEAD:master'], { EQUORIA_CHANGED_TESTS: mode }), reason);
+    }
+  });
+
+  it('can still be run by hand, without a push, on the laptop', () => {
+    commit({ 'docs/note.md': 'x\n' });
+    const { status, stderr } = run(['hook', 'run', 'pre-push'], { env: { EQUORIA_CHANGED_TESTS: 'local' } });
+    expect(stderr).toMatch(/manual run/);
+    expect(stderr).toMatch(/on this laptop, asked for by name/);
+    expect(status).toBe(0);
   });
 });

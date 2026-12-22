@@ -14,14 +14,16 @@
  *     (remote-verify.mjs). Without that proof the push is refused; it never
  *     falls back to the laptop. Owner ruling 2026-12-21, which replaced "laptop
  *     runs only the changed tests" (q233). One other branch goes through with a
- *     printed "NOT TESTED" line, because only master is deployed; a tag, or
- *     several refs at once, is refused (Equoria-k3h3j).
+ *     printed "NOT TESTED" line, because only master is deployed.
  *   EQUORIA_CHANGED_TESTS=local, asked for by name: the related backend Jest
  *     files, serially (the `test:backend:targeted` profile plus --forceExit),
  *     and the related frontend Vitest files (the package `test:run` profile,
  *     two workers) run here. A commit that changes the check itself needs this,
  *     because it cannot approve itself.
  *   Any other value refuses the push.
+ *
+ * In both modes a tag, several refs at once and deleting master are refused, and
+ * so is a push that names no ref (pushedRefsProblem() in remote-verify.mjs).
  *
  * "Related" means, in priority order:
  *   tier 1  test files the push adds or changes;
@@ -42,9 +44,9 @@
  *
  * FAIL-CLOSED: a git error, an unreadable package profile, a missing CLI, an
  * unreachable test database, or a busy machine is a failure, never a pass. A
- * push that only deletes refs passes. A push that changes nothing testable
- * passes on the laptop path; by default a push to master still needs GitHub's
- * result.
+ * push that only deletes refs other than master passes. A push that changes
+ * nothing testable passes on the laptop path; by default a push to master still
+ * needs GitHub's result.
  *
  * NOT covered here, stated rather than hidden (GitHub's full gate covers them):
  *   - tests that reach a changed module only through imports (a changed
@@ -54,8 +56,10 @@
  *     root `tests/` and `packages/` Jest suites.
  *
  * Usage (from .husky/pre-push, which feeds the hook's stdin through unchanged):
- *   printf '%s\n' "$PUSH_REFS" | node scripts/preflight/changed-checks.mjs
- * Manual run (no stdin): compares HEAD and the working tree with origin/master.
+ *   printf '%s\n' "$PUSH_REFS" | node scripts/preflight/changed-checks.mjs --git-push
+ * --git-push says that git is pushing, so an empty stdin is not a manual run.
+ * Manual run (no --git-push, no stdin): compares HEAD and the working tree with
+ * origin/master.
  *   EQUORIA_CHANGED_TESTS=local node scripts/preflight/changed-checks.mjs
  *   node scripts/preflight/changed-checks.mjs --dry-run
  *
@@ -518,6 +522,16 @@ async function main() {
     return 1;
   }
 
+  // Which refs may go out does not depend on where the tests run.
+  const { acceptRemoteResult, pushedRefsProblem } = await import('./remote-verify.mjs');
+  if (process.argv.includes('--git-push') || refsText.trim() !== '') {
+    const problem = pushedRefsProblem(refsText);
+    if (problem) {
+      log(`REFUSED: ${problem}`);
+      return 1;
+    }
+  }
+
   const changes = collectChangedFiles({ cwd: repoRoot, refsText });
   for (const note of changes.notes) {
     log(`note: ${note}`);
@@ -667,7 +681,6 @@ async function main() {
   // exact commit stands in for the local test run below, and for nothing else. No
   // result is a refusal; the local run is never a fallback.
   if (mode === 'remote') {
-    const { acceptRemoteResult } = await import('./remote-verify.mjs');
     const accepted = await acceptRemoteResult({ refsText, log });
     log(ok && accepted ? 'ok' : 'FAILED (see above)');
     return ok && accepted ? 0 : 1;
