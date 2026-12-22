@@ -5,7 +5,8 @@
  * The stall needs a horse with no background, so every painted portrait has a
  * transparent copy in a `cutout` folder beside it. The stored imageUrl never
  * changes: the copy is found from the portrait's file name. Each copy is trimmed
- * to the horse, so the hooves sit at the bottom edge of every one.
+ * to six clear pixels round the horse, so in every one the lowest hoof stands six
+ * pixels above the bottom edge.
  *
  * Roster cards and shops keep using getHorseImage.
  */
