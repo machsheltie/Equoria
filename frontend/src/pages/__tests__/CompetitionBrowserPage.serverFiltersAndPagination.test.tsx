@@ -255,6 +255,13 @@ describe('CompetitionBrowserPage — server filters & multi-page pagination (Equ
           entries: [],
         })
       ),
+      // Equoria-eb13w: the window reads which horses may enter before Enter works.
+      http.get(`${base}/api/v1/competition/show/:showId/entry-options`, ({ params }) =>
+        HttpResponse.json({
+          success: true,
+          data: { show: { id: Number(params.showId) }, horses: [] },
+        })
+      ),
       http.post(`${base}/api/v1/competition/enter`, async ({ request }) => {
         const body = (await request.json()) as { showId: number; horseId: number };
         const target = shows.find((s) => s.id === body.showId);
@@ -286,6 +293,7 @@ describe('CompetitionBrowserPage — server filters & multi-page pagination (Equ
     // Enter Arena Show #21 -> remaining unentered shows drop from 21 to 20 (1 page total).
     await user.click(screen.getByText('Arena Show #21'));
     const enterBtn = await screen.findByRole('button', { name: /enter competition/i });
+    await waitFor(() => expect(enterBtn).toBeEnabled());
     await user.click(enterBtn);
 
     // Page clamps back to page 1 and displays the 20 remaining unentered shows.
