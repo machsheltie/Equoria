@@ -62,6 +62,7 @@ function within(ms, running) {
 }
 
 async function clearFixtures() {
+  await prisma.newsItem.deleteMany({ where: { title: { contains: prefix } } });
   await prisma.show.deleteMany({ where: { name: { startsWith: prefix } } });
   const mine = { name: { contains: prefix } }; // one fixture name has a leading space
   const sets = { set: { theme: mine } };
