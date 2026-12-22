@@ -17,6 +17,8 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { gameMonthKey, gameTimeZone } from '../../../utils/gameTime.mjs';
 import { createEventParade } from './eventParadeService.mjs';
 
+const maxOpenAttempts = 5;
+
 const monthFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: gameTimeZone,
   year: 'numeric',
@@ -27,25 +29,26 @@ const monthFormatter = new Intl.DateTimeFormat('en-US', {
  * A name for each Parade: the theme, the discipline and the month. Show names are unique
  * and players name their own shows, so a taken name (or a second Parade of the same
  * discipline) takes the first free "name (2)", "name (3)".
+ *
+ * Each name is looked up whole. A prefix search is a LIKE, which reads a backslash in the
+ * theme name as an escape and misses the taken show (Equoria-iov18).
  */
 async function nameParades(tx, theme, now) {
   const month = monthFormatter.format(now);
-  const baseNames = theme.paradeDisciplines.map(
-    discipline => `${theme.name} ${discipline} Parade, ${month}`,
-  );
-  const sameName = await tx.show.findMany({
-    where: { OR: [...new Set(baseNames)].map(name => ({ name: { startsWith: name } })) },
-    select: { name: true },
-  });
-  const taken = new Set(sameName.map(show => show.name));
-  return baseNames.map(baseName => {
-    let name = baseName;
-    for (let suffix = 2; taken.has(name); suffix += 1) {
-      name = `${baseName} (${suffix})`;
-    }
-    taken.add(name);
-    return name;
-  });
+  const nextSuffixes = new Map();
+  const names = [];
+  for (const discipline of theme.paradeDisciplines) {
+    const baseName = `${theme.name} ${discipline} Parade, ${month}`;
+    let suffix = nextSuffixes.get(baseName) ?? 1;
+    let name;
+    do {
+      name = suffix === 1 ? baseName : `${baseName} (${suffix})`;
+      suffix += 1;
+    } while (await tx.show.findUnique({ where: { name }, select: { id: true } }));
+    nextSuffixes.set(baseName, suffix);
+    names.push(name);
+  }
+  return names;
 }
 
 async function openSetTx(tx, monthKey, clock) {
@@ -88,13 +91,13 @@ async function openSetTx(tx, monthKey, clock) {
 export async function openThemeParades({ now: givenNow } = {}) {
   const clock = () => givenNow ?? new Date();
   const monthKey = gameMonthKey(clock());
-  for (;;) {
+  for (let attempt = 1; ; attempt += 1) {
     try {
       return await prisma.$transaction(tx => openSetTx(tx, monthKey, clock));
     } catch (error) {
-      // A new show took one of the names since the read. Nothing was opened; every pass
-      // finds one more taken name, so this ends.
-      if (error.code !== 'P2002') {
+      // A new show may have taken one of the names since the read. Nothing was opened, so
+      // read the names again, but only a few times: the next hourly run tries afresh.
+      if (error.code !== 'P2002' || attempt === maxOpenAttempts) {
         throw error;
       }
     }

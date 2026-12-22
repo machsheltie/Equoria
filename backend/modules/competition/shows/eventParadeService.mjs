@@ -29,7 +29,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
 import { gameMonthKey } from '../../../utils/gameTime.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
-import { maxHorseLevel } from '../rules/competitionLevels.mjs';
 
 /** An event Parade creation that was refused; nothing was changed. */
 export class EventParadeRefusal extends Error {
@@ -43,13 +42,12 @@ export class EventParadeRefusal extends Error {
 /**
  * Create one Parade of the current month's seasonal event.
  *
- * @param {{ name: string, discipline: string, level?: number, entryFee: number,
- *   description?: string }} input
+ * @param {{ name: string, discipline: string, entryFee: number }} input
  * @param {{ now?: Date, tx?: object }} [options] `tx`: create it in the caller's transaction
  * @returns {Promise<object>} the created show
  */
 export async function createEventParade(input, { now = new Date(), tx: callerTx } = {}) {
-  const { name, discipline, level, entryFee, description } = input;
+  const { name, discipline, entryFee } = input;
   if (!name || typeof name !== 'string' || name.trim().length < 2) {
     throw new EventParadeRefusal('invalidEventParade', 'Parade name must be at least 2 characters');
   }
@@ -60,19 +58,6 @@ export async function createEventParade(input, { now = new Date(), tx: callerTx 
   if (!Number.isInteger(entryFee) || entryFee < 0 || entryFee > 100_000) {
     throw new EventParadeRefusal('invalidEventParade', 'Entry fee must be 0–100,000 EQ');
   }
-  let levelMin = 1;
-  let levelMax = 999;
-  if (level !== undefined && level !== null) {
-    if (!Number.isInteger(level) || level < 1 || level > maxHorseLevel) {
-      throw new EventParadeRefusal(
-        'invalidEventParade',
-        `Level must be an integer between 1 and ${maxHorseLevel}`,
-      );
-    }
-    levelMin = level;
-    levelMax = level;
-  }
-
   const closeDate = new Date(now.getTime() + msPerWeek);
   const create = async tx => {
     const theme = await tx.seasonalTheme.findUnique({
@@ -91,9 +76,9 @@ export async function createEventParade(input, { now = new Date(), tx: callerTx 
         discipline,
         showType: 'parade',
         entryFee,
-        description: description ?? null,
-        levelMin,
-        levelMax,
+        // Open to every level.
+        levelMin: 1,
+        levelMax: 999,
         prize: 0,
         runDate: closeDate,
         status: 'open',

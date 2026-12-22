@@ -323,6 +323,58 @@ describe('StaffSeasonal', () => {
     expect(screen.getByText('That theme is already published.')).toBeInTheDocument();
   });
 
+  // Equoria-iov18: publishing uses what is saved, and in a month that has started it opens
+  // the Parades at once, under the saved name.
+  it('will not publish over an unsaved change, and will once it is saved', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    themes['2027-01'] = {
+      monthKey: '2027-01',
+      name: 'Frost Fair',
+      story: null,
+      status: 'draft',
+      publishedAt: null,
+      items: [pieces[1]],
+    };
+    renderOffice();
+    await user.click(await screen.findByRole('button', { name: /January 2027/ }));
+    const publish = () => screen.getByRole('button', { name: 'Publish theme' });
+    const name = await screen.findByLabelText('Theme name');
+    const story = screen.getByLabelText('Theme story (optional)');
+    const reason = 'Save your changes before you publish the theme.';
+
+    // Spaces the save would drop are not a change.
+    await user.type(name, ' ');
+    expect(publish()).toBeEnabled();
+
+    await user.type(name, 'Days');
+    expect(publish()).toBeDisabled();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, 'Frost Fair');
+    expect(publish()).toBeEnabled();
+
+    await user.type(story, 'Snow.');
+    expect(publish()).toBeDisabled();
+    await user.clear(story);
+    expect(publish()).toBeEnabled();
+
+    await user.click(screen.getByLabelText('Starlit Saddle'));
+    expect(publish()).toBeDisabled();
+    await user.click(screen.getByLabelText('Starlit Saddle'));
+    expect(publish()).toBeEnabled();
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+
+    await user.clear(name);
+    await user.type(name, 'Snow Days');
+    await user.click(publish());
+    expect(posts).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Save theme' }));
+    await waitFor(() => expect(publish()).toBeEnabled());
+    expect(screen.getByLabelText('Theme name')).toHaveValue('Snow Days');
+    await user.click(publish());
+    await waitFor(() => expect(posts).toHaveLength(1));
+  });
+
   it('cannot make a theme for a month that has already started', async () => {
     renderOffice();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

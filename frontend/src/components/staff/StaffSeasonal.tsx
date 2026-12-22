@@ -41,6 +41,11 @@ import '@/styles/staffSeasonal.css';
 
 const taskCount = 5;
 
+/** The story as a save sends it: blank means none. */
+const storyToSave = (story: string | null | undefined) => (story?.trim() ? story : null);
+const sameIds = (one: string[], other: string[]) =>
+  [...one].sort().join() === [...other].sort().join();
+
 function useCheckinWatch(errors: unknown[], onCheckinRequired: () => void) {
   const lapsed = errors.some(isCheckinRequired);
   useEffect(() => {
@@ -121,6 +126,11 @@ function ThemeForm({
   const paradesChanged =
     parades.disciplines.join() !== (theme?.parades?.disciplines ?? []).join() ||
     parades.entryFee !== (theme?.parades?.entryFee ?? null);
+  const savedItemIds = theme?.items.map((item) => item.itemId) ?? [];
+  const detailsChanged =
+    name.trim() !== (theme?.name ?? '').trim() ||
+    storyToSave(story) !== storyToSave(theme?.story) ||
+    !(piecesFrozen || sameIds(itemIds, savedItemIds));
 
   if (month.over) {
     return (
@@ -187,8 +197,8 @@ function ThemeForm({
           onClick={() =>
             save.mutate({
               name: name.trim(),
-              story: story.trim() === '' ? null : story,
-              itemIds: piecesFrozen ? (theme?.items.map((item) => item.itemId) ?? []) : itemIds,
+              story: storyToSave(story),
+              itemIds: piecesFrozen ? savedItemIds : itemIds,
               ...(paradesChanged ? { parades } : {}),
             })
           }
@@ -199,15 +209,19 @@ function ThemeForm({
           <Button
             variant="secondary"
             pending={publish.isPending}
-            disabled={paradesChanged}
+            disabled={detailsChanged || paradesChanged}
             onClick={() => publish.mutate()}
           >
             Publish theme
           </Button>
         )}
       </div>
-      {theme?.status === 'draft' && paradesChanged && (
-        <p className="staff-seasonal__note">Save the theme’s Parades before you publish it.</p>
+      {theme?.status === 'draft' && (detailsChanged || paradesChanged) && (
+        <p className="staff-seasonal__note">
+          {detailsChanged
+            ? 'Save your changes before you publish the theme.'
+            : 'Save the theme’s Parades before you publish it.'}
+        </p>
       )}
       {theme?.status === 'published' && (
         <p role="status" className="staff-seasonal__note">

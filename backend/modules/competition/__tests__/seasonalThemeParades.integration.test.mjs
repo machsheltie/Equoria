@@ -31,6 +31,7 @@ import {
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { runSeasonalThemeParades } from '../../../services/jobs/seasonalThemeParadesJob.mjs';
 import { allTackItems } from '../../economy/index.mjs';
+import { weeklyTaskWeekKeysForMonth } from '../../events/index.mjs';
 
 const origin = 'http://localhost:3000';
 const prefix = 'TestFixture-ni6lx';
@@ -51,9 +52,21 @@ const paradesNamed = () => prisma.show.findMany({ where: { name: { startsWith: p
 const themeRow = key => prisma.seasonalTheme.findUnique({ where: { monthKey: key } });
 const run = now => runSeasonalThemeParades({ now });
 
+/** Fail a run that does not end. Clearing the fixtures afterwards lets such a run finish. */
+function within(ms, running) {
+  let timer;
+  const late = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`still running after ${ms} ms`)), ms);
+  });
+  return Promise.race([running, late]).finally(() => clearTimeout(timer));
+}
+
 async function clearFixtures() {
   await prisma.show.deleteMany({ where: { name: { startsWith: prefix } } });
-  const mine = { name: { startsWith: prefix } };
+  const mine = { name: { contains: prefix } }; // one fixture name has a leading space
+  const sets = { set: { theme: mine } };
+  await prisma.weeklyTask.deleteMany({ where: sets });
+  await prisma.weeklyTaskSet.deleteMany({ where: { theme: mine } });
   await prisma.seasonalThemeItem.deleteMany({ where: { theme: mine } });
   await prisma.seasonalTheme.deleteMany({ where: mine });
 }
@@ -198,6 +211,55 @@ describe('the game opens the set on the 1st of the month (Q-DESK-968 B)', () => 
     expect((await paradesNamed()).map(show => show.name)).toEqual([taken, `${taken} (2)`]);
   });
 
+  // Equoria-iov18: the name read used LIKE, where a backslash is an escape, so the taken
+  // name was never seen and the insert was retried for ever. % and _ are LIKE characters too.
+  it.each([
+    ['a backslash', 'Moon\\Light'],
+    ['% and _', '100%_ Fair'],
+  ])(
+    'a taken name is found when the theme name holds %s',
+    async (_label, words) => {
+      await makeTheme({ name: `${prefix} ${words}`, paradeDisciplines: ['Racing', 'Racing'] });
+      const taken = `${prefix} ${words} Racing Parade, January 2036`;
+      await prisma.show.create({
+        data: {
+          name: taken,
+          discipline: 'Racing',
+          levelMin: 1,
+          levelMax: 999,
+          entryFee: 0,
+          prize: 0,
+          runDate: firstRun,
+        },
+      });
+      await within(10_000, run(firstRun));
+      expect((await paradesNamed()).map(show => show.name)).toEqual([taken, `${taken} (2)`, `${taken} (3)`]);
+      expect((await themeRow(monthKey)).paradesOpenedAt).toEqual(firstRun);
+    },
+    30_000,
+  );
+
+  // saveTheme trims the name, so only a row written another way has a leading space. The
+  // show is stored trimmed, so the read never sees it: it stands for any clash the read
+  // cannot see, which must fail rather than retry for ever.
+  it('gives up, opening nothing, when a clash cannot be read', async () => {
+    await makeTheme({ name: ` ${prefix} Frost Fair`, paradeDisciplines: ['Racing'] });
+    await prisma.show.create({
+      data: {
+        name: `${prefix} Frost Fair Racing Parade, January 2036`,
+        discipline: 'Racing',
+        levelMin: 1,
+        levelMax: 999,
+        entryFee: 0,
+        prize: 0,
+        runDate: firstRun,
+      },
+    });
+    await expect(within(10_000, run(firstRun))).rejects.toMatchObject({ code: 'P2002' });
+    expect(await paradesNamed()).toHaveLength(1);
+    expect((await themeRow(monthKey)).paradesOpenedAt).toBeNull();
+  }, 30_000);
+
   it('opens all of the set or none of it, and a later run opens it whole', async () => {
     await makeTheme({ paradeDisciplines: ['Dressage', 'noSuchDiscipline'] });
     await expect(run(firstRun)).rejects.toMatchObject({ code: 'invalidEventParade' });
@@ -325,6 +387,19 @@ describe('the Head Admin sets the Parades with the theme (Q-DESK-524, Q-DESK-968
     expect((await save(currentMonth, { disciplines: ['Dressage', 'Racing'], entryFee: 75 })).status).toBe(200);
     await runSeasonalThemeParades();
     expect(await paradesNamed()).toHaveLength(2);
+  });
+
+  it('publishing with the weeks after the 1st opens the set at once', async () => {
+    await makeTheme({ monthKey: currentMonth, status: 'draft', paradeDisciplines: ['Racing', 'Dressage'] });
+    const weeks = weeklyTaskWeekKeysForMonth(currentMonth).map(weekKey => ({ weekKey, rewardItemId: saddle.id }));
+
+    const published = await send('post', `${themesBase}/${currentMonth}/publish-with-weeks`, { weeks });
+    expect(published.status).toBe(200);
+    expect(published.body.data.parades.openedAt).not.toBeNull();
+    expect((await paradesNamed()).map(show => [show.discipline, show.entryFee])).toEqual([
+      ['Racing', 40],
+      ['Dressage', 40],
+    ]);
   });
 
   it('a set added to this month after its theme was published opens when it is saved', async () => {
