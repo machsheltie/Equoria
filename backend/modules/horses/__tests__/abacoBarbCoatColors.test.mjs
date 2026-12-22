@@ -58,7 +58,7 @@
  *   Bay 68.0516  Wild Bay 0.5279  Chestnut 5.0292  Seal Brown 7.0597  Black 3.1516
  *   Bay Roan 13.2381  Seal Brown Roan 1.3627  Red Roan 0.9708  Blue Roan 0.6084
  * Chestnut, Red Roan and all roans together keep their old shares; black and the added seal brown come out of bay.
- * The space is 60 genotypes (E 3 x A 10 x Rn 2); Black and three more roans get forced streams (seeds 20261607-20261610).
+ * The space is 48 founder genotypes (E 3 x A 8 weighted x Rn 2); Black and three more roans get forced streams (seeds 20261607-20261610).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -79,7 +79,7 @@ const wholeSeed = 20261601;
 const wholeRolls = 450000;
 const lockstepRolls = 20000;
 const spaceDraws = 400;
-const spaceGenotypes = 60;
+const spaceGenotypes = 48;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 const sigmas = 4.2;

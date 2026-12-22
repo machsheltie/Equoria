@@ -24,6 +24,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, '../../../../packages/database/prisma/migrations');
 // The migration files wrap themselves in BEGIN/COMMIT; the test's own transaction replaces that.
 const withoutTransactionControl = sql => sql.replace(/^\s*(BEGIN|COMMIT);\s*$/gm, '');
+// A prepared statement takes one command, and a migration may hold several (Equoria-j6cg4 has two): run them in order.
+const statementsOf = sql =>
+  withoutTransactionControl(sql)
+    .split(/;[ \t]*\r?$/m)
+    .filter(statement => statement.replace(/^\s*--.*$/gm, '').trim() !== '');
 const readMigration = dir => readFileSync(join(migrationsDir, dir, 'migration.sql'), 'utf8');
 
 const setRowSql = 'UPDATE "breeds" SET "breedGeneticProfile" = $1::jsonb, "defaultTrait" = $2 WHERE "name" = $3';
@@ -89,7 +94,9 @@ describe('listed breed corrections turn the insert-migration row into the seed r
             }
           }
           for (const dir of Object.keys(correctingMigrations).sort()) {
-            await tx.$executeRawUnsafe(withoutTransactionControl(readMigration(dir)));
+            for (const statement of statementsOf(readMigration(dir))) {
+              await tx.$executeRawUnsafe(statement);
+            }
           }
           for (const name of listed.keys()) {
             const row = await tx.breed.findUnique({
