@@ -31,6 +31,7 @@ export async function getHorseProfileForLeaderboard(horseId) {
       select: {
         id: true,
         name: true,
+        age: true,
         dateOfBirth: true,
         sex: true,
         speed: true,

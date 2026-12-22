@@ -2,7 +2,7 @@ import express from 'express';
 import { query } from 'express-validator';
 import { getUserRankSummary } from '../controllers/leaderboardController.mjs';
 import { boardHandler } from '../controllers/boardsController.mjs';
-import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { getHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import auth from '../../../middleware/auth.mjs';
 import logger from '../../../utils/logger.mjs';
 import { getHorseProfileForLeaderboard } from '../services/leaderboardCompetitionQueries.mjs';
@@ -163,7 +163,7 @@ router.get(
           name: horse.name,
           breed: horse.breed?.name || null,
           age: ageYears,
-          sex: horse.sex,
+          sex: liveHorseSex(horse),
           stats: {
             speed: horse.speed,
             stamina: horse.stamina,

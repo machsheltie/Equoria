@@ -188,7 +188,9 @@ export function horseSearchWhere(p, viewerId) {
     if (p.atStud) {
       const stud = {
         studStatus: { in: p.studStatuses },
-        sex: 'Stallion',
+        // On his 3rd birthday a stallion may still be stored as a Colt (Equoria-wa1ze); the
+        // ages below keep younger colts out.
+        sex: { in: horseSexFilterValues('Stallion') },
         // Stallions are at stud from 3 to 20 (breeding ages): a younger or retired stallion
         // is never offered, even if listed before the guard existed.
         AND: [

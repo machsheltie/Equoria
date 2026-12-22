@@ -68,6 +68,7 @@ const made = { horses: [], groomId: null, showId: null, runLogId: null, riders: 
 let foal;
 let elder;
 let ancient;
+let grownInOutage;
 let applied;
 // q383 fixtures: in each pair the first is restored by undo, the second is
 // changed by play after apply and left alone.
@@ -143,6 +144,8 @@ beforeAll(async () => {
     trainingCooldown: plus(S, -day),
     hungerSince: plus(S, -day),
   });
+  // Turned 3 during the outage, and the nightly pass made him a stallion (Equoria-wa1ze).
+  grownInOutage = await horse({ sex: 'Stallion', age: 3, dateOfBirth: gameCalendarDate(new Date(now), -22) });
   // Already 21 before the outage: never moves.
   ancient = await horse({ sex: 'Mare', age: 24, dateOfBirth: gameCalendarDate(new Date(now), -170) });
   await prisma.foalDevelopment.create({
@@ -328,6 +331,9 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     // A horse that turned 21 inside the window is 20 again; one 21 before it is untouched.
     expect(el.dateOfBirth).toEqual(new Date(elder.dateOfBirth.getTime() + 2 * day));
     expect(el.age).toBe(20);
+    expect(el.sex).toBe('Mare');
+    // One that turned 3 inside it is 2 again, and a colt again.
+    expect(await reload(grownInOutage.id)).toMatchObject({ age: 2, sex: 'Colt' });
     expect(an.dateOfBirth).toEqual(ancient.dateOfBirth);
     expect(an.age).toBe(24);
     // Derived and job counters. A logged groom pass alone gives back no career
@@ -437,6 +443,7 @@ describe('Outage time-back (Owner, fresh code each time)', () => {
     expect(f.trainingCooldown).toEqual(foal.trainingCooldown);
     expect(el.dateOfBirth).toEqual(elder.dateOfBirth);
     expect(el.age).toBe(21);
+    expect(await reload(grownInOutage.id)).toMatchObject({ age: 3, sex: 'Stallion' });
     expect((await prisma.groom.findUnique({ where: { id: made.groomId } })).careerWeeks).toBe(3);
     expect((await prisma.show.findUnique({ where: { id: made.showId } })).runDate.getTime()).toBe(now + 7 * day);
 

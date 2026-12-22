@@ -66,6 +66,7 @@ import {
   getHorseAgeDays,
   liveAgeBelowClauses,
   liveHorseAgeYears,
+  liveHorseSex,
 } from '../../../utils/horseAge.mjs';
 import { gameDayBounds } from '../../../utils/gameTime.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
@@ -351,7 +352,7 @@ export async function getNextActions(req, res) {
     // foaling (`lastBredDate`), and an in-foal mare cannot be bred. A breed
     // action is only offered once eligible, so its cooldownEndsAt is always null.
     for (const h of horses) {
-      const sex = h.sex?.toLowerCase();
+      const sex = liveHorseSex(h, now)?.toLowerCase();
       if (
         (sex === 'mare' || sex === 'stallion') &&
         isActiveAge(h, now) &&

@@ -16,6 +16,7 @@
  * 📋 BUSINESS RULES:
  * - Age calculated as days since dateOfBirth (1 year = 7 days)
  * - Birthday triggers age increment and milestone checks
+ * - A filly becomes a mare and a colt a stallion at age 3 (21 days)
  * - Horses retire at age 21 (147 days)
  * - Age affects training/competition eligibility
  * - Process runs daily via cron job integration
@@ -27,7 +28,7 @@
 import prisma from '../../packages/database/prismaClient.mjs';
 import logger from './logger.mjs';
 import { getHorseAgeDays } from './horseAge.mjs';
-import { writeBirthdayTx } from '../modules/horses/index.mjs';
+import { writeBirthdayTx, writeGrownHorseSexes } from '../modules/horses/index.mjs';
 
 /**
  * GAME-DESIGN UNIT CONTRACT (Equoria-son6 / Equoria-j9ip):
@@ -405,6 +406,23 @@ export async function processHorseBirthdays(options = {}) {
     }
   }
   const results = resultSlots.filter(Boolean);
+
+  // Equoria-wa1ze: fillies and colts of 3 and older are stored as mares and stallions.
+  if (!dryRun) {
+    try {
+      const grown = await writeGrownHorseSexes({
+        horseIds: whereConditions.id ? horses.map(horse => horse.id) : null,
+      });
+      logger.info(
+        `[horseAgingSystem.processHorseBirthdays] ${grown} grown fillies and colts became mares and stallions`,
+      );
+    } catch (error) {
+      errors++;
+      logger.error(
+        `[horseAgingSystem.processHorseBirthdays] Error storing grown horses' sex: ${error.message}`,
+      );
+    }
+  }
 
   const duration = Date.now() - startTime;
   logger.info(`[horseAgingSystem.processHorseBirthdays] Completed in ${duration}ms`);

@@ -17,7 +17,7 @@
 import { createHash } from 'node:crypto';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { msPerHour } from '../../constants/time.mjs';
-import { getHorseAgeYears } from '../../utils/horseAge.mjs';
+import { getHorseAgeYears, liveHorseSex } from '../../utils/horseAge.mjs';
 import {
   gameDateKey,
   gameDateParts,
@@ -98,7 +98,7 @@ function openingOf(horse, now, { rank = null, points = null } = {}) {
   return {
     id: horse.id,
     name: horse.name,
-    sex: horse.sex,
+    sex: liveHorseSex(horse, now),
     age: getHorseAgeYears(horse.dateOfBirth, now),
     breed: horse.breed?.name ?? null,
     imageUrl: horse.imageUrl ?? null,

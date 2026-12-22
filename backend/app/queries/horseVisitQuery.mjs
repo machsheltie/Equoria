@@ -34,7 +34,7 @@
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { studStatuses } from '../../constants/schema.mjs';
 import { withHealth } from '../../utils/horseHealth.mjs';
-import { getHorseAgeYears } from '../../utils/horseAge.mjs';
+import { getHorseAgeYears, liveHorseSex } from '../../utils/horseAge.mjs';
 import { asFlagObject } from '../../utils/jsonbArrayGuard.mjs';
 import { withoutUnrevealedTraits } from '../../modules/breeding/index.mjs';
 import { getHorseShowResults } from '../../modules/competition/index.mjs';
@@ -266,7 +266,7 @@ export async function getHorseVisit(horseId, viewerId, { includeHiddenTraits = f
     name: row.name,
     breed: row.breed?.name ?? null,
     breedRegistrationStatus: camarilloRegistrationStatus(row),
-    sex: row.sex,
+    sex: liveHorseSex(row),
     age: row.dateOfBirth ? getHorseAgeYears(row.dateOfBirth) : null,
     colorName: typeof phenotype.colorName === 'string' ? phenotype.colorName : null,
     ...coatOf(phenotype),

@@ -12,7 +12,7 @@ import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InvalidCursorError } from '../../../utils/paginationHelper.mjs';
 import { findSaleHistoryPage } from '../services/saleListingPages.mjs';
-import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { birthDateForAge, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { recordTransactionTx, debitMoneyOrThrow, systemAccountBurn } from '../../economy/index.mjs';
 
@@ -162,7 +162,7 @@ export async function myListings(req, res) {
       name: h.name,
       breed: h.breed?.name ?? 'Unknown',
       age: h.age,
-      sex: h.sex,
+      sex: liveHorseSex(h),
       salePrice: h.salePrice,
       imageUrl: h.imageUrl,
     }));

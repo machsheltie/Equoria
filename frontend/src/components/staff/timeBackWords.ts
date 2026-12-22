@@ -39,6 +39,7 @@ const fieldWords: Record<string, string> = {
   'Rider.careerWeeks': 'riders’ years',
   'Trainer.careerWeeks': 'trainers’ years',
   'Horse.age': 'horse ages',
+  'Horse.sex': 'horses that are fillies or colts again',
   'FoalDevelopment.currentDay': 'foal development days',
   'User.owedWeeklyClaims': 'weekly bank claims owed to players',
   'WeeklyRewardOwed.rows': 'weekly task rewards owed to players',

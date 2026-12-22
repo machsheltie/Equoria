@@ -29,6 +29,7 @@ export {
   pendingRequestMessage,
   damBreedingCooldownEndsAt,
   mareBreedingRefusal,
+  isMaleHorse,
   minBreedingAgeYears,
   maxBreedingAgeYears,
 } from './services/breedingPairRules.mjs';
@@ -42,6 +43,8 @@ export { storedMarkingsOf } from './services/storedMarkings.mjs';
 // Equoria-6p398.14: the nightly aging pass writes a birthday and, at 21, releases the horse's staff.
 // Equoria-6p398.14 follow-up: the groom, rider and trainer assign paths refuse a retired horse.
 export { writeBirthdayTx, assertHorseTakesNewStaffTx } from './services/horseRetirementStaff.mjs';
+// Equoria-wa1ze: the same pass stores Mare or Stallion for a filly or colt that has turned 3.
+export { writeGrownHorseSexes } from './services/grownHorseSexes.mjs';
 export { genericDefaults, generateGenotype } from './services/genotypeGenerationService.mjs';
 export { isDefaultSignature } from './services/defaultGenotypeSignature.mjs';
 export { withoutHiddenGenotype } from './services/publicGenotypeView.mjs';

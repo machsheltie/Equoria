@@ -29,7 +29,7 @@ import { can } from '../../staff/index.mjs';
 import { cancelShowByOwner, ShowCancelRefusal } from '../../competition/index.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { birthDateForAge, sexAtAge } from '../../../utils/horseAge.mjs';
 import { listFoalsInDevelopment } from '../services/foalDevelopmentService.mjs';
 
 // GET /cron/status, GET /cron/health and GET /sse/metrics moved to the Owner's
@@ -233,10 +233,15 @@ export async function setHorseAge(req, res) {
           const horse = await tx.horse.update({
             where: { id: horseId },
             data: { dateOfBirth },
-            select: { id: true, name: true, dateOfBirth: true, age: true },
+            select: { id: true, name: true, sex: true, dateOfBirth: true, age: true },
           });
           const plan = planHorseAge(horse);
           await writeHorseAgeTx(tx, horseId, plan);
+          // Equoria-wa1ze: a horse set below 3 is a filly or colt again, from 3 a mare or stallion.
+          const sex = sexAtAge(horse.sex, plan.calculatedAge);
+          if (sex !== horse.sex) {
+            await tx.horse.update({ where: { id: horseId }, data: { sex }, select: { id: true } });
+          }
           return { horse, plan };
         }),
       );

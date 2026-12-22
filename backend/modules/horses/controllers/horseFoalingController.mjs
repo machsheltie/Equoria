@@ -26,6 +26,7 @@ import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { pinHorseOwnerTx } from '../services/horseOwnershipService.mjs';
+import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 
 /** Failures thrown out of the claim transaction; mapped to a response after rollback. */
 function claimFailure(code, details = {}) {
@@ -110,9 +111,10 @@ export async function createFoal(req, res) {
     // so no FOR\s+UPDATE sentinel trips on this comment).
     //
     // The sire is pinned the same way (WHERE id = ? AND userId = caller AND
-    // sex = 'Stallion'): the route checked ownership BEFORE this transaction,
-    // so a stallion sold in between used to sire a free pregnancy. Both rows
-    // are written in ascending id order (the repository lock ruling).
+    // male; on his 3rd birthday he may still be stored as a Colt, Equoria-wa1ze):
+    // the route checked ownership BEFORE this transaction, so a stallion sold in
+    // between used to sire a free pregnancy. Both rows are written in ascending
+    // id order (the repository lock ruling).
     //
     // With the dam row held, a fresh read of her PENDING private-stud request
     // enforces owner ruling S-Q4 (2026-10-16): she may not be bred elsewhere
@@ -132,7 +134,7 @@ export async function createFoal(req, res) {
             const pinned = await pinHorseOwnerTx(tx, {
               horseId: sire.id,
               ownerId,
-              guard: { sex: 'Stallion' },
+              guard: { sex: { in: horseSexFilterValues('Stallion') } },
             });
             if (pinned !== 1) {
               throw claimFailure('sireNotOwned');

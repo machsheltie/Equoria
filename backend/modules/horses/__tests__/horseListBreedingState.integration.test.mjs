@@ -182,7 +182,7 @@ async function makeHerd() {
     profileless: await stallion('s-profileless', { breedId: profileless.id }),
     recentlyBred: await stallion('s-recentlyBred', { lastBredDate: now }),
   };
-  // Horses foaled in game keep the sex Colt or Filly for life.
+  // Horses foaled in game are stored Colt or Filly until the nightly pass after they turn 3.
   const youngSexes = {
     colt: await makeHorse(player, 'colt', { sex: 'Colt', age: 2 }),
     filly: await makeHorse(player, 'filly', { sex: 'Filly', age: 2 }),
@@ -231,14 +231,14 @@ describe('GET /api/v1/horses breedingState', () => {
       profileless: null,
       recentlyBred: 'breedable',
     });
-    // Age still applies to them; past that, a Colt or Filly is not a Stallion or Mare to the
-    // breeding rules, so none of the states applies.
+    // Owner ruling 2026-10-23: both sexes breed from 3 to 20. From 3 a colt is a stallion and a
+    // filly a mare (Equoria-wa1ze); until then a grown Colt or Filly had no state (null).
     expect(statesOf(byId, youngSexes)).toEqual({
       colt: 'tooYoung',
       filly: 'tooYoung',
       oldFilly: 'retired',
-      grownColt: null,
-      grownFilly: null,
+      grownColt: 'breedable',
+      grownFilly: 'breedable',
     });
   });
 
@@ -254,8 +254,9 @@ describe('GET /api/v1/horses breedingState', () => {
       .map(horse => horse.id)
       .sort((a, b) => a - b);
     expect(breedableInList).toEqual(home.body.data.breedableMareIds);
-    expect(breedableInList).toEqual([mares.atThree, mares.atTwenty, mares.rested].map(horse => horse.id));
-    expect(breedableInList).not.toContain(youngSexes.grownFilly.id);
+    expect(breedableInList).toEqual(
+      [mares.atThree, mares.atTwenty, mares.rested, youngSexes.grownFilly].map(horse => horse.id),
+    );
   });
 
   it('sends the same state on the horse detail read', async () => {

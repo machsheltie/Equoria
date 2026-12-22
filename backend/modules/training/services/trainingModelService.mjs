@@ -1,6 +1,6 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { getHorseAgeYears, liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { getHorseAgeYears, liveHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { getAllDisciplines } from '../../../utils/statMap.mjs';
 import { asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
@@ -290,7 +290,7 @@ async function getTrainableHorses(userId) {
           // No horse-wide level (owner ruling 2026-10-28, q227, Equoria-vtgeh): Horse
           // Points are not a level; a level exists only per discipline.
           breed: horse.breed?.name ?? null,
-          sex: horse.sex ?? null,
+          sex: liveHorseSex(horse) ?? null,
           phenotype: horse.phenotype ?? null,
           trainableDisciplines: availableDisciplines,
           // disciplineScores is a Json column: asFlagObject (Equoria-8sic9) so a

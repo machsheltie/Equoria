@@ -46,6 +46,7 @@
  *   foal window closes exactly at the age-3 training gate (21 real days).
  */
 
+import { minActiveAgeYears } from '../constants/horseAgePolicy.mjs';
 import { calendarDateDayIndex, gameCalendarDate, gameDayIndex } from './gameTime.mjs';
 
 const daysPerGameYear = 7;
@@ -149,7 +150,8 @@ export function gameYearsFromDays(ageInDays) {
  *
  * A present `age` (the stored column) is replaced by the live age
  * (liveHorseAgeYears), so from 00:00 Eastern on a birthday the response already
- * says the new age while the nightly job has not run yet (Equoria-6pbka).
+ * says the new age while the nightly job has not run yet (Equoria-6pbka). A
+ * present `sex` is replaced the same way (liveHorseSex, Equoria-wa1ze).
  *
  * @template T
  * @param {T & { dateOfBirth?: Date|string|null }} horse
@@ -164,6 +166,9 @@ export function withAgeYears(horse, now = new Date()) {
   if ('age' in horse) {
     // Equoria-6pbka: the stored column lags a birthday until the nightly job.
     decorated.age = liveHorseAgeYears(horse, now);
+  }
+  if ('sex' in horse) {
+    decorated.sex = liveHorseSex(horse, now);
   }
   return decorated;
 }
@@ -190,6 +195,42 @@ export function liveHorseAgeYears(horse, now = new Date()) {
     return fromBirthDate;
   }
   return fromBirthDate === horse.age + 1 ? fromBirthDate : horse.age;
+}
+
+const grownSexOf = Object.freeze({ Filly: 'Mare', Colt: 'Stallion' });
+const youngSexOf = Object.freeze({ Mare: 'Filly', Stallion: 'Colt' });
+
+/**
+ * The word for a horse's sex at an age: Filly or Colt under 3 game-years, Mare or
+ * Stallion from 3 (Equoria-wa1ze). For a tool that SETS a horse's age, which can
+ * make it younger as well as older.
+ *
+ * @param {string} sex - a stored sex, either word of its group
+ * @param {number} ageYears
+ * @returns {string}
+ */
+export function sexAtAge(sex, ageYears) {
+  return (ageYears >= minActiveAgeYears ? grownSexOf : youngSexOf)[sex] ?? sex;
+}
+
+/**
+ * The sex to SHOW for a horse right now (Equoria-wa1ze). Foals are born Filly or
+ * Colt; from 3 game-years, the first breeding age, a filly is a mare and a colt a
+ * stallion. The nightly aging pass stores that (writeGrownHorseSexes, 00:05
+ * Eastern); from midnight until it runs the stored word is a day behind, exactly
+ * as `Horse.age` is, so this follows liveHorseAgeYears.
+ *
+ * Every response that names a horse's sex goes through here; select `age` and
+ * `dateOfBirth` beside `sex`. A rule or a `where` goes by the sex group instead
+ * (horseSexFilterValues) plus the age it needs, never by the exact stored word.
+ *
+ * @param {{ sex?: string|null, age?: number|null, dateOfBirth?: Date|string|null }} horse
+ * @param {Date} [now=new Date()]
+ * @returns {string|null|undefined} the stored sex, or the grown one from age 3
+ */
+export function liveHorseSex(horse, now = new Date()) {
+  const grown = grownSexOf[horse?.sex];
+  return grown && liveHorseAgeYears(horse, now) >= minActiveAgeYears ? grown : horse?.sex;
 }
 
 /**

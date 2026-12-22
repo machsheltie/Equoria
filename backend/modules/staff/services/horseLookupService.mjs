@@ -19,7 +19,7 @@ import { gestationDays } from '../../../constants/time.mjs';
 import { isFoalAge } from '../../../constants/schema.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
-import { gameYearsFromDays, getHorseAgeDays } from '../../../utils/horseAge.mjs';
+import { gameYearsFromDays, getHorseAgeDays, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { horseTraitView } from './horseTraitViewPort.mjs';
 
 export const maxLookupResults = 20;
@@ -50,6 +50,7 @@ const horseSelect = Object.freeze({
   id: true,
   name: true,
   sex: true,
+  age: true,
   dateOfBirth: true,
   inFoalSinceDate: true,
   pregnancySireId: true,
@@ -74,7 +75,7 @@ function describe(horse, sireNames, includeHidden, now) {
   return {
     id: horse.id,
     name: horse.name,
-    sex: horse.sex,
+    sex: liveHorseSex(horse, now),
     ownerUsername: horse.user?.username ?? null,
     dateOfBirth: calendarDate(horse.dateOfBirth),
     age,

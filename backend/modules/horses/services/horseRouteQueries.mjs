@@ -18,6 +18,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
+import { liveHorseSex } from '../../../utils/horseAge.mjs';
 import { buildPedigreeTree, fetchPedigreeGraph } from './pedigreeWalker.mjs';
 
 /**
@@ -181,7 +182,7 @@ function studbookEntryOf(row) {
   return {
     id: row.id,
     name: row.name,
-    sex: row.sex ?? null,
+    sex: liveHorseSex(row) ?? null,
     breed: row.breed?.name ?? null,
     colorName: textOrNull(phenotype.colorName),
     shade: textOrNull(phenotype.shade),
@@ -205,6 +206,7 @@ function studbookEntryOf(row) {
 export async function getHorsePedigree(horseId) {
   const graph = await fetchPedigreeGraph([horseId], studbookAncestorGenerations + 1, {
     sex: true,
+    age: true,
     dateOfBirth: true,
     phenotype: true,
     imageUrl: true,

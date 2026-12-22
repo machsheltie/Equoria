@@ -28,6 +28,7 @@
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameTimeZone } from '../../../utils/gameTime.mjs';
 import { careerTickTables } from '../../../utils/staffCareerTicks.mjs';
+import { minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { pastEventFields, pendingDeadlineFields } from './timeBackClassification.mjs';
 import { trainerCareRules } from './timeBackTrainerRules.mjs';
 
@@ -216,6 +217,7 @@ export async function careerTicksCoverWindow(client, window) {
 /** Values recomputed from a moved birth date, recorded like every other change. */
 export const derivedRules = Object.freeze([
   { key: 'Horse.age', table: 'horses', column: 'age', type: 'int' },
+  { key: 'Horse.sex', table: 'horses', column: 'sex', type: 'text' },
 ]);
 
 /** Active columns and retired audit keys handled by undo. */
@@ -424,7 +426,9 @@ export async function countCounterRule(client, rule, w) {
 }
 
 /**
- * Recompute Horse.age for each birth date moved by this time-back.
+ * Recompute Horse.age for each birth date moved by this time-back, and call a
+ * horse that is under 3 again a filly or colt again (Equoria-wa1ze: the nightly
+ * pass stored Mare or Stallion when it turned 3 inside the window).
  */
 export async function applyDerivedRulesTx(tx, timeBackId, w) {
   const today = Prisma.sql`${w.todayDate}::date`;
@@ -441,7 +445,19 @@ export async function applyDerivedRulesTx(tx, timeBackId, w) {
       WHERE t."id" IN (${moved}) AND t."age" IS DISTINCT FROM ${ageExpr}
       FOR NO KEY UPDATE OF t`,
   );
-  return [age];
+  const sex = await updateAndRecordTx(
+    tx,
+    timeBackId,
+    derivedRules[1],
+    Prisma.sql`
+      SELECT t."id" AS rid, t."sex" AS old,
+        CASE t."sex" WHEN 'Mare' THEN 'Filly' ELSE 'Colt' END AS nv
+      FROM "horses" t
+      WHERE t."id" IN (${moved}) AND t."sex" IN ('Mare', 'Stallion')
+        AND ${ageExpr} < ${minActiveAgeYears}::int
+      FOR NO KEY UPDATE OF t`,
+  );
+  return [age, sex];
 }
 
 /** Horses that are 21 or older now but go back under 21 when their birth date moves. */

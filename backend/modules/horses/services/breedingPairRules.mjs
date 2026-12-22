@@ -32,9 +32,10 @@ import logger from '../../../utils/logger.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
-import { getHorseAgeDays, getHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { getHorseAgeDays, getHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { calendarDateDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { listedStudStatuses } from '../../../constants/schema.mjs';
+import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 
 /** Minimum breeding age in game-years (PRD-08 s2.5). 3 game-years = 21 real days. */
 export const minBreedingAgeYears = minActiveAgeYears;
@@ -64,6 +65,21 @@ function refuse(status, message, kind) {
   return { ok: false, status, message, kind };
 }
 
+/*
+ * Which side of a pair a horse can be is its sex GROUP: a filly is a young mare, a
+ * colt a young stallion (owner ruling 2026-08-19). Whether it is old enough is the
+ * age window's question, read from the birth date, so a horse is never refused on
+ * its 3rd birthday because the nightly pass has not stored Mare or Stallion yet
+ * (Equoria-wa1ze).
+ */
+const femaleSexes = new Set(horseSexFilterValues('Mare'));
+const maleSexes = new Set(horseSexFilterValues('Stallion'));
+
+/** A stallion or a colt; the age window says whether he may breed. */
+export function isMaleHorse(horse) {
+  return maleSexes.has(horse?.sex);
+}
+
 /** 'tooYoung', 'retired' or null: the breeding age window, the same for both sexes. */
 function breedingAgeState(horse, now) {
   const ageYears = getHorseAgeYears(horse.dateOfBirth, now);
@@ -84,10 +100,10 @@ function mareHealthRefusal(dam, now) {
   return hasBadHealth(dam, now) ? refuse(400, badHealthMessage(dam.name, 'breed'), 'mare') : null;
 }
 
-function mareSexRefusal(dam) {
-  return dam.sex === 'Mare'
+function mareSexRefusal(dam, now) {
+  return femaleSexes.has(dam.sex)
     ? null
-    : refuse(400, `Dam must be a Mare (${dam.name} is ${dam.sex})`, 'mare');
+    : refuse(400, `Dam must be a Mare (${dam.name} is ${liveHorseSex(dam, now)})`, 'mare');
 }
 
 function mareAgeRefusal(dam, now) {
@@ -206,7 +222,7 @@ function foalBreedRefusal(breedId, breedName) {
 export function mareBreedingRefusal(dam, now = new Date()) {
   return (
     mareHealthRefusal(dam, now) ??
-    mareSexRefusal(dam) ??
+    mareSexRefusal(dam, now) ??
     mareAgeRefusal(dam, now) ??
     mareInFoalRefusal(dam) ??
     mareRestingRefusal(dam, now) ??
@@ -219,10 +235,10 @@ function sireHealthRefusal(sire, now) {
   return hasBadHealth(sire, now) ? refuse(400, badHealthMessage(sire.name, 'breed'), 'sire') : null;
 }
 
-function sireSexRefusal(sire) {
-  return sire.sex === 'Stallion'
+function sireSexRefusal(sire, now) {
+  return isMaleHorse(sire)
     ? null
-    : refuse(400, `Sire must be a Stallion (${sire.name} is ${sire.sex})`, 'sire');
+    : refuse(400, `Sire must be a Stallion (${sire.name} is ${liveHorseSex(sire, now)})`, 'sire');
 }
 
 function sireAgeRefusal(sire, now) {
@@ -253,7 +269,7 @@ function sireAgeRefusal(sire, now) {
 function stallionBreedingRefusal(sire, now) {
   return (
     sireHealthRefusal(sire, now) ??
-    sireSexRefusal(sire) ??
+    sireSexRefusal(sire, now) ??
     sireAgeRefusal(sire, now) ??
     (hasBreedOnRecord(sire)
       ? foalBreedRefusal(sire.breedId, sire.breed?.name)
@@ -290,7 +306,7 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
   }
 
   // Guard 2: sex validation
-  const sexRefusal = sireSexRefusal(sire) ?? mareSexRefusal(dam);
+  const sexRefusal = sireSexRefusal(sire, now) ?? mareSexRefusal(dam, now);
   if (sexRefusal) {
     return sexRefusal;
   }
@@ -385,7 +401,8 @@ export function damBreedingCooldownEndsAt(horse, now = new Date()) {
   // Case-insensitive, as next-actions reads sex (Equoria-kha18 review).
   // While in foal the mare is pregnant rather than on post-foaling rest
   // (Equoria-kvire / BF-06; also protects legacy pre-fix pregnancies).
-  if (String(horse?.sex).toLowerCase() !== 'mare' || horse.inFoalSinceDate || !horse.lastBredDate) {
+  const isFemale = ['mare', 'filly'].includes(String(horse?.sex).toLowerCase());
+  if (!isFemale || horse.inFoalSinceDate || !horse.lastBredDate) {
     return null;
   }
   const ends = startOfGameDayIndex(
@@ -417,7 +434,7 @@ function rosterBreedingState(horse, pending, { viewerOwns, now }) {
   if (hasBadHealth(horse, now)) {
     return 'badHealth';
   }
-  if (horse.sex === 'Stallion') {
+  if (isMaleHorse(horse)) {
     if (listedStudStatuses.includes(horse.studStatus)) {
       return 'atStud';
     }

@@ -1,0 +1,287 @@
+/**
+ * A foal born in the game grows up to breed (Equoria-wa1ze).
+ *
+ * Foals are born Filly or Colt. Nothing ever changed that, while every breeding and stud rule
+ * asks for a Mare or a Stallion, so no horse born in the game could breed. Owner rulings: both
+ * sexes breed from 3 to 20 (2026-10-23), and game days are Eastern (2026-10-09).
+ *
+ * Real foals from the real foaling service, the real routes and the real nightly pass, on the
+ * real database. A foal is born N Eastern days ago (the service's own `now`), never re-dated:
+ * 21 days old is the day it turns 3, 20 days old is the day before. Each foal holds the age
+ * last night's pass stored, and tonight's has not run unless a test runs it, so they are also
+ * the state between midnight and the job.
+ */
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import request from 'supertest';
+
+import app from '../app.mjs';
+import prisma from '../../packages/database/prismaClient.mjs';
+import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
+import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import {
+  ORIGIN,
+  bookStud,
+  breedOwnPair,
+  makeHorse,
+  makePlayer,
+  sharedBreed,
+} from '../modules/breeding/__tests__/helpers/studBookingFixtures.mjs';
+import { gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
+import { processHorseBirthdays } from '../utils/horseAgingSystem.mjs';
+import { createFoalFromPregnancy } from '../modules/horses/services/foalingService.mjs';
+import { lookupHorses } from '../modules/staff/services/horseLookupService.mjs';
+
+const prefix = 'TestFixture-wa1ze';
+const cleanup = createCleanupTracker();
+const userIds = [];
+const horseIds = [];
+let breed;
+let player;
+let visitor;
+let sire;
+
+/** Noon Eastern (or 13:00 / 11:00 across a clock change) `days` game days ago. */
+const daysAgo = days => new Date(startOfGameDayIndex(gameDayIndex(new Date()) - days).getTime() + 12 * 60 * 60 * 1000);
+
+async function newPlayer(role) {
+  const made = await makePlayer(prefix, role, 100_000);
+  userIds.push(made.user.id);
+  return made;
+}
+
+async function newHorse(owner, sex, overrides = {}) {
+  const horse = await makeHorse(prefix, { ownerId: owner.user.id, sex, breedId: breed.id, ...overrides });
+  horseIds.push(horse.id);
+  return horse;
+}
+
+/** A foal born to a real pregnancy `days` Eastern days ago. */
+async function foalBorn(days, sex) {
+  const dam = await newHorse(player, 'Mare', {
+    inFoalSinceDate: daysAgo(days + 7),
+    pregnancySireId: sire.id,
+    pregnancyFeedingsByTier: {},
+  });
+  const { foal } = await createFoalFromPregnancy({
+    damId: dam.id,
+    sireId: sire.id,
+    options: { userId: player.user.id, sex, now: daysAgo(days), name: `${prefix}-${sex}${days}` },
+  });
+  horseIds.push(foal.id);
+  await prisma.horse.update({ where: { id: foal.id }, data: { age: Math.floor((days - 1) / 7) } });
+  return foal.id;
+}
+
+/** The whole stored row, as Postgres holds it. */
+async function storedRow(id) {
+  const [{ row }] = await prisma.$queryRaw`SELECT to_jsonb(h) AS "row" FROM "horses" h WHERE "id" = ${id}`;
+  return row;
+}
+
+async function listAtStud(token, horseId) {
+  const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+  return request(app)
+    .post(`/api/v1/horses/${horseId}/stud-listing`)
+    .set('Authorization', `Bearer ${token}`)
+    .set('Origin', ORIGIN)
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .send({ studFee: 100, mode: 'public' });
+}
+
+async function get(token, path) {
+  const res = await request(app).get(`/api/v1${path}`).set('Authorization', `Bearer ${token}`).set('Origin', ORIGIN);
+  expect([path, res.status]).toEqual([path, 200]);
+  return res.body;
+}
+
+/** Every `sex` a response gives for this horse, wherever in the body it is. */
+function sexesSaid(body, id) {
+  if (!body || typeof body !== 'object') {
+    return [];
+  }
+  const own = (body.id === id || body.horseId === id) && 'sex' in body ? [body.sex] : [];
+  return [...own, ...Object.values(body).flatMap(value => sexesSaid(value, id))];
+}
+
+beforeAll(async () => {
+  // Registered in order: breeding records and foals go before the horses and players they name.
+  cleanup.add(() => prisma.breedingRecord.deleteMany({ where: { damId: { in: horseIds } } }), 'breeding records');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds }, damId: { not: null } } }), 'foals');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+
+  breed = await sharedBreed();
+  player = await newPlayer('owner');
+  visitor = await newPlayer('visitor');
+  sire = await newHorse(player, 'Stallion');
+}, 60_000);
+
+afterAll(() => cleanup.run(), 60_000);
+
+describe('the day before it turns 3', () => {
+  it('a filly cannot be bred, and she is still called a Filly', async () => {
+    const filly = await foalBorn(20, 'Filly');
+    const res = await breedOwnPair(player.token, sire.id, filly);
+    expect(res.status).toBe(400);
+    expect((await storedRow(filly)).inFoalSinceDate).toBeNull();
+    expect(sexesSaid(await get(player.token, `/horses/${filly}`), filly)).toEqual(['Filly']);
+  }, 60_000);
+
+  it('a colt cannot sire a foal or be listed at stud, and he is still called a Colt', async () => {
+    const colt = await foalBorn(20, 'Colt');
+    const mare = await newHorse(player, 'Mare');
+    expect((await breedOwnPair(player.token, colt, mare.id)).status).toBe(400);
+    expect((await listAtStud(player.token, colt)).status).toBe(400);
+    expect((await storedRow(colt)).studStatus).toBe('Not at Stud');
+    expect(sexesSaid(await get(player.token, `/horses/${colt}`), colt)).toEqual(['Colt']);
+  }, 60_000);
+});
+
+describe('the day it turns 3, before the nightly pass has run', () => {
+  it('a filly is bred, and a visiting stallion can be booked for her', async () => {
+    const own = await foalBorn(21, 'Filly');
+    expect(await breedOwnPair(player.token, sire.id, own)).toMatchObject({ status: 200 });
+    expect((await storedRow(own)).inFoalSinceDate).not.toBeNull();
+
+    const booked = await foalBorn(21, 'Filly');
+    const stud = await newHorse(visitor, 'Stallion', { studStatus: 'At Public Stud', studFee: 100 });
+    const res = await bookStud(player.token, stud.id, { damId: booked, expectedStudFee: 100 });
+    expect([res.status, res.body.message]).toEqual([200, res.body.message]);
+    expect((await storedRow(booked)).pregnancySireId).toBe(stud.id);
+  }, 60_000);
+
+  it('a colt sires a foal, stands at stud and is found there', async () => {
+    const colt = await foalBorn(21, 'Colt');
+    const mare = await newHorse(player, 'Mare');
+    expect(await breedOwnPair(player.token, colt, mare.id)).toMatchObject({ status: 200 });
+
+    const listed = await listAtStud(player.token, colt);
+    expect([listed.status, listed.body.message]).toEqual([200, listed.body.message]);
+    expect(listed.body.data).toMatchObject({ sex: 'Stallion', studFee: 100 });
+
+    const found = await get(visitor.token, `/marketplace/search?atStud=true&horseId=${colt}`);
+    expect(sexesSaid(found, colt)).toEqual(['Stallion']);
+    expect((await storedRow(colt)).sex).toBe('Colt'); // all of it before the nightly pass
+  }, 60_000);
+
+  it('a filly still cannot sire, and a colt still cannot carry', async () => {
+    const filly = await foalBorn(21, 'Filly');
+    const colt = await foalBorn(21, 'Colt');
+    const res = await breedOwnPair(player.token, filly, colt);
+    expect([res.status, res.body.message]).toEqual([
+      400,
+      expect.stringMatching(/^Sire must be a Stallion .* is Mare\)$/),
+    ]);
+    expect((await listAtStud(player.token, filly)).status).toBe(400);
+  }, 60_000);
+
+  it.each([
+    ['Filly', 'Mare'],
+    ['Colt', 'Stallion'],
+  ])(
+    'a %s reads %s on every page that says a horse’s sex',
+    async (born, grown) => {
+      const id = await foalBorn(21, born);
+      await prisma.horse.update({ where: { id }, data: { forSale: true, salePrice: 100 } });
+      const pages = {
+        stable: await get(player.token, '/horses?limit=100'),
+        horsePage: await get(player.token, `/horses/${id}`),
+        visitedHorsePage: await get(visitor.token, `/horses/${id}/visit`),
+        pedigree: await get(visitor.token, `/horses/${id}/pedigree`),
+        marketplace: await get(visitor.token, `/marketplace/search?horseId=${id}&sex=${grown}`),
+        leaderboardCard: await get(visitor.token, `/leaderboards/horse/${id}`),
+        publicProfile: await get(visitor.token, `/users/public/${player.user.username}`),
+        ownListings: await get(player.token, '/marketplace/my-listings'),
+        trainingList: await get(player.token, `/training/trainable/${player.user.id}`),
+        staffLookup: await lookupHorses({ id }, { includeHidden: false }),
+      };
+      for (const [page, body] of Object.entries(pages)) {
+        const said = sexesSaid(body, id);
+        expect([page, said.length > 0, [...new Set(said)]]).toEqual([page, true, [grown]]);
+      }
+    },
+    60_000,
+  );
+
+  it('Stable Home counts her among the mares ready to breed', async () => {
+    const other = await newPlayer('home');
+    const id = await foalBorn(21, 'Filly');
+    await prisma.horse.update({ where: { id }, data: { userId: other.user.id } });
+    const home = await get(other.token, '/stable-home');
+    expect(home.data.breedableMareIds).toEqual([id]);
+    expect(sexesSaid(home, id)).toEqual(['Mare']);
+  }, 60_000);
+});
+
+describe('the nightly aging pass', () => {
+  it('stores the grown sex once, and leaves younger foals and the genes alone', async () => {
+    const filly = await foalBorn(21, 'Filly');
+    const colt = await foalBorn(21, 'Colt');
+    const young = await foalBorn(20, 'Colt');
+    const ids = [filly, colt, young];
+    const before = await Promise.all(ids.map(storedRow));
+    expect(before.map(row => row.sex)).toEqual(['Filly', 'Colt', 'Colt']);
+    // A visitor's grown colt outside the pass's horses stays as stored.
+    const outside = await newHorse(visitor, 'Colt');
+
+    await processHorseBirthdays({ horseIds: ids, dryRun: true });
+    expect((await storedRow(filly)).sex).toBe('Filly');
+
+    expect(await processHorseBirthdays({ horseIds: ids })).toMatchObject({ errors: 0 });
+    const after = await Promise.all(ids.map(storedRow));
+    expect(after.map(row => row.sex)).toEqual(['Mare', 'Stallion', 'Colt']);
+    expect((await storedRow(outside.id)).sex).toBe('Colt');
+    // Its birthday is the only other thing the pass writes.
+    const rest = ({ sex: _sex, age: _age, updatedAt: _updatedAt, ...row }) => row;
+    expect(after.map(rest)).toEqual(before.map(rest));
+    expect(after.map(row => row.age)).toEqual([3, 3, 2]);
+
+    await processHorseBirthdays({ horseIds: ids });
+    expect(await Promise.all(ids.map(storedRow))).toEqual(after);
+  }, 60_000);
+
+  it('catches up a horse whose age was already stored when it was still a filly', async () => {
+    const grown = await newHorse(player, 'Filly'); // 5 years old, age stored
+    await processHorseBirthdays({ horseIds: [grown.id] });
+    expect((await storedRow(grown.id)).sex).toBe('Mare');
+  }, 60_000);
+});
+
+describe('the one-time correction of horses already grown', () => {
+  it('changes only the sex of those 3 or older, and a second run changes nothing', async () => {
+    const sql = readFileSync(
+      new URL(
+        '../../packages/database/prisma/migrations/20261222760000_grown_horse_sexes/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const grownFilly = await foalBorn(21, 'Filly');
+    const oldColt = await newHorse(player, 'Colt');
+    const youngFilly = await foalBorn(20, 'Filly');
+    const ids = [grownFilly, oldColt.id, youngFilly, sire.id];
+
+    // The real SQL against a private copy of these four rows: a temp "horses" table hides the
+    // real one inside this transaction, so no other suite's horses are touched.
+    await prisma.$transaction(async tx => {
+      await tx.$executeRaw`CREATE TEMP TABLE "horses" ON COMMIT DROP AS
+        SELECT * FROM "public"."horses" WHERE "id" = ANY(${ids}::int[])`;
+      const rows = async () =>
+        (await tx.$queryRaw`SELECT to_jsonb(h) AS "row" FROM "horses" h`)
+          .map(({ row }) => row)
+          .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+      const before = await rows();
+      expect(before.map(row => row.sex)).toEqual(['Filly', 'Colt', 'Filly', 'Stallion']);
+
+      expect(await tx.$executeRawUnsafe(sql)).toBe(2);
+      const after = await rows();
+      const expected = ['Mare', 'Stallion', 'Filly', 'Stallion'];
+      expect(after).toEqual(before.map((row, i) => ({ ...row, sex: expected[i] })));
+
+      expect(await tx.$executeRawUnsafe(sql)).toBe(0);
+      expect(await rows()).toEqual(after);
+    });
+  }, 60_000);
+});

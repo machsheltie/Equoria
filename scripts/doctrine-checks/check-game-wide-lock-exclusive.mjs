@@ -248,6 +248,8 @@ export const scopableEntryPoints = {
   // processWeeklyCareerProgression(userId): any argument but null/undefined.
   processWeeklyCareerProgression: /^\s*(?!null\b|undefined\b)\S/,
   processHorseBirthdays: /\b(horseIds|specificHorseId)\b/,
+  // Equoria-wa1ze: stores Mare or Stallion for every filly and colt that has turned 3.
+  writeGrownHorseSexes: /\bhorseIds\b/,
   processHorseAging: /\bhorseIds\b/,
   manualHorseAging: /\bhorseIds\b/,
   runNightlyTraitReveal: /\bhorseIds\b/,

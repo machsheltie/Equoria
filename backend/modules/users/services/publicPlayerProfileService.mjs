@@ -10,7 +10,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { liveHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { toPublicCrest } from '../rules/crestPublicView.mjs';
 
 function readOptionalText(settings, key) {
@@ -77,7 +77,7 @@ export async function getPublicPlayerProfileByUsername(username) {
       name: horse.name,
       breed: horse.breed?.name ?? 'Unknown',
       age: liveHorseAgeYears(horse),
-      sex: horse.sex,
+      sex: liveHorseSex(horse),
       color: typeof horse.phenotype?.colorName === 'string' ? horse.phenotype.colorName : null,
       imageUrl: horse.imageUrl ?? null,
     })),

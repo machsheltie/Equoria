@@ -148,7 +148,8 @@ time back too, the same as every other game clock.**
 **Rule 3 — job counters:** `Groom.careerWeeks` (groomCareerProgression, Mon
 09:45 UTC), `Rider.careerWeeks` and `Trainer.careerWeeks`
 (weeklyRiderTrainerCareerWeeks, Mon 00:15 UTC).
-`Horse.age` is recomputed from the shifted birth date in the same transaction.
+`Horse.age` is recomputed from the shifted birth date in the same transaction,
+and a horse under 3 again is stored as a Filly or Colt again (Equoria-wa1ze).
 Foal ages follow the shifted birth date on the Eastern calendar. Undo reports
 changes recorded by older runs for retired foal fields as skipped.
 

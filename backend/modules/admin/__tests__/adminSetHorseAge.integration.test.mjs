@@ -148,4 +148,14 @@ describe('Equoria-0ro0p: the Owner set-age tool', () => {
     expect(row.age).toBe(6);
     expect(row.dateOfBirth.getTime()).toBe(birthDateForAge(6).getTime());
   });
+
+  // Equoria-wa1ze: under 3 a mare is a filly; from 3 a filly is a mare.
+  it.each([
+    [2, 'Filly'],
+    [3, 'Mare'],
+  ])('a horse set to age %i is stored as a %s', async (gameAge, sex) => {
+    expect((await postSetAge(horse.id, { gameAge })).status).toBe(200);
+    const row = await prisma.horse.findUnique({ where: { id: horse.id }, select: { age: true, sex: true } });
+    expect(row).toEqual({ age: gameAge, sex });
+  });
 });

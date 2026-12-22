@@ -14,11 +14,16 @@ import {
   findKeysetPage,
 } from '../../../utils/paginationHelper.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
-import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { birthDateForAge, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { getDisplayedHealth } from '../../../utils/horseHealth.mjs';
 import { playerTraitLabels } from '../../traits/index.mjs';
 import { withoutUnrevealedTraits } from '../../breeding/index.mjs';
-import { coatColorNames, minBreedingAgeYears, maxBreedingAgeYears } from '../../horses/index.mjs';
+import {
+  coatColorNames,
+  isMaleHorse,
+  minBreedingAgeYears,
+  maxBreedingAgeYears,
+} from '../../horses/index.mjs';
 import { parseOr400 } from '../services/listingQueryParams.mjs';
 import { horseSearchWhere, parseHorseSearch } from '../services/horseSearchQuery.mjs';
 
@@ -31,7 +36,7 @@ const modeByStatus = Object.freeze({
 function standsAtStud(row) {
   const born = new Date(row.dateOfBirth);
   return (
-    row.sex === 'Stallion' &&
+    isMaleHorse(row) &&
     modeByStatus[row.studStatus] !== undefined &&
     born <= birthDateForAge(minBreedingAgeYears) &&
     born > birthDateForAge(maxBreedingAgeYears + 1)
@@ -45,7 +50,7 @@ function toSearchRow(view, viewerId) {
     name: view.name,
     breed: view.breed?.name ?? 'Unknown',
     age: view.age,
-    sex: view.sex,
+    sex: liveHorseSex(view),
     color: view.phenotype?.colorName ?? null,
     owner: { username: view.user?.username ?? 'Unknown' },
     isOwnHorse: view.userId === viewerId,

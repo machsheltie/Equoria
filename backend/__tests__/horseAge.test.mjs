@@ -12,6 +12,8 @@ import {
   getHorseAgeYears,
   withAgeYears,
   gameYearsFromDays,
+  liveHorseSex,
+  sexAtAge,
 } from '../utils/horseAge.mjs';
 
 const msPerDay = 1000 * 60 * 60 * 24;
@@ -250,5 +252,54 @@ describe('birthDateForAge', () => {
       expect(getHorseAgeYears(birthDateForAge(3, at), at)).toBe(3);
       expect(getHorseAgeDays(birthDateForAge(3, at), at)).toBe(21);
     }
+  });
+});
+
+// Equoria-wa1ze: a filly becomes a mare and a colt a stallion at 3 (owner ruling 2026-10-23:
+// both sexes breed from 3), at midnight Eastern, the instant the breeding age is reached.
+describe('liveHorseSex', () => {
+  const dateOfBirth = new Date('2026-12-01T00:00:00Z');
+  const lastMinuteAt2 = new Date('2026-12-22T04:59:00Z'); // Dec 21, 23:59 EST
+  const firstMinuteAt3 = new Date('2026-12-22T05:00:00Z'); // Dec 22, 00:00 EST
+
+  test.each([
+    ['Filly', 'Mare'],
+    ['Colt', 'Stallion'],
+  ])('a %s becomes a %s at midnight Eastern on its 3rd birthday', (young, grown) => {
+    expect(liveHorseSex({ sex: young, dateOfBirth }, lastMinuteAt2)).toBe(young);
+    expect(liveHorseSex({ sex: young, dateOfBirth }, firstMinuteAt3)).toBe(grown);
+  });
+
+  test('leaves every other value as stored, whatever the age', () => {
+    for (const sex of ['Mare', 'Stallion', '', null, undefined]) {
+      expect(liveHorseSex({ sex, dateOfBirth }, firstMinuteAt3)).toBe(sex);
+      expect(liveHorseSex({ sex, dateOfBirth }, dateOfBirth)).toBe(sex);
+    }
+  });
+
+  test('counts a birthday the nightly pass has not stored yet, as the live age does', () => {
+    expect(liveHorseSex({ sex: 'Colt', age: 2, dateOfBirth }, firstMinuteAt3)).toBe('Stallion');
+    expect(liveHorseSex({ sex: 'Colt', age: 2, dateOfBirth }, lastMinuteAt2)).toBe('Colt');
+    expect(liveHorseSex({ sex: 'Colt', age: 3, dateOfBirth }, firstMinuteAt3)).toBe('Stallion');
+  });
+
+  test('withAgeYears gives the sex beside the age, and adds none to a horse read without it', () => {
+    const horse = { id: 1, sex: 'Filly', age: 2, dateOfBirth };
+    expect(withAgeYears(horse, firstMinuteAt3)).toEqual({ ...horse, sex: 'Mare', age: 3, ageYears: 3 });
+    expect(withAgeYears(horse, lastMinuteAt2)).toEqual({ ...horse, ageYears: 2 });
+    expect(withAgeYears({ id: 1, dateOfBirth }, firstMinuteAt3)).not.toHaveProperty('sex');
+  });
+});
+
+describe('sexAtAge', () => {
+  test.each([
+    ['Mare', 2, 'Filly'],
+    ['Stallion', 0, 'Colt'],
+    ['Filly', 2, 'Filly'],
+    ['Filly', 3, 'Mare'],
+    ['Colt', 21, 'Stallion'],
+    ['Mare', 3, 'Mare'],
+  ])('a %s set to %i is a %s', (sex, ageYears, expected) => {
+    expect(sexAtAge(sex, ageYears)).toBe(expected);
   });
 });

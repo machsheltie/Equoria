@@ -24,8 +24,13 @@ import { AppError } from '../../../errors/index.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { declinePendingRequestsForSire } from '../services/studRequestCleanup.mjs';
-import { minBreedingAgeYears, maxBreedingAgeYears } from '../services/breedingPairRules.mjs';
-import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
+import {
+  isMaleHorse,
+  minBreedingAgeYears,
+  maxBreedingAgeYears,
+} from '../services/breedingPairRules.mjs';
+import { getHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
+import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 
 /** Owner ruling 2026-10-15: the stallion owner chooses Public Stud or Private Stud. */
 const studStatusByMode = Object.freeze({
@@ -34,6 +39,12 @@ const studStatusByMode = Object.freeze({
 });
 
 const studListingSelect = { id: true, name: true, sex: true, studStatus: true, studFee: true };
+
+/** The written listing, with the sex the horse has today (Equoria-wa1ze). */
+const listingOf = (updated, { age, dateOfBirth }) => ({
+  ...updated,
+  sex: liveHorseSex({ sex: updated.sex, age, dateOfBirth }),
+});
 const busyMessage = 'The stud barn is busy right now, please retry in a moment.';
 
 /** The error `requireOwnership('horse')` throws for a horse the caller cannot see (CWE-639). */
@@ -82,7 +93,7 @@ export async function listHorseAtStud(req, res) {
       return res.status(500).json({ success: false, message: 'Internal server error' });
     }
 
-    if (req.horse.sex !== 'Stallion') {
+    if (!isMaleHorse(req.horse)) {
       return res.status(400).json({
         success: false,
         message: 'Only stallions can be listed at stud',
@@ -142,9 +153,14 @@ export async function listHorseAtStud(req, res) {
             (Object.values(studStatusByMode).includes(current?.studStatus)
               ? current.studStatus
               : studStatusByMode.public);
-          // Guarded claim: the caller must STILL own this stallion at write time.
+          // Guarded claim: the caller must STILL own this stallion at write time. On his
+          // 3rd birthday he may still be stored as a Colt (Equoria-wa1ze).
           const claim = await tx.horse.updateMany({
-            where: { id: horseId, userId: ownerId, sex: 'Stallion' },
+            where: {
+              id: horseId,
+              userId: ownerId,
+              sex: { in: horseSexFilterValues('Stallion') },
+            },
             data: { studStatus, studFee },
           });
           if (claim.count !== 1) {
@@ -180,7 +196,7 @@ export async function listHorseAtStud(req, res) {
     return res.status(200).json({
       success: true,
       message: `Horse ${updated.name} listed at stud`,
-      data: updated,
+      data: listingOf(updated, req.horse),
     });
   } catch (error) {
     const mapped = sendMappedError(res, error);
@@ -246,7 +262,7 @@ export async function unlistHorseAtStud(req, res) {
     return res.status(200).json({
       success: true,
       message: `Horse ${updated.name} unlisted from stud`,
-      data: updated,
+      data: listingOf(updated, req.horse),
     });
   } catch (error) {
     const mapped = sendMappedError(res, error);
