@@ -21,6 +21,7 @@ import { useLogin, useVerifyLoginCode } from '../hooks/useAuth';
 import type { LoginResult } from '../lib/api/auth';
 import { Button } from '@/components/ui/button';
 import { safeRedirectTarget } from '../lib/safeRedirect';
+import { rosterOwner } from '../lib/rosterPlace';
 import { AuthLayout, AuthError } from '@/components/auth/AuthLayout';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
@@ -37,6 +38,8 @@ const LoginPage: React.FC = () => {
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [verificationCode, setVerificationCode] = useState('');
   const [verificationError, setVerificationError] = useState<string | null>(null);
+  // Read before anyone signs in here: whose pages a return path points back to.
+  const [lastPlayerId] = useState(rosterOwner);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -69,7 +72,10 @@ const LoginPage: React.FC = () => {
     }
     const rawFrom = (location.state as { from?: string })?.from;
     // CWE-601: validate redirect target before navigating (Equoria-rxkna).
-    navigate(safeRedirectTarget(rawFrom, '/'), { replace: true });
+    const target = safeRedirectTarget(rawFrom, '/');
+    // Another player's roster address carries their search and filters.
+    const someoneElse = lastPlayerId !== null && lastPlayerId !== result.user.id;
+    navigate(someoneElse && target.startsWith('/stable?') ? '/stable' : target, { replace: true });
   };
 
   /**

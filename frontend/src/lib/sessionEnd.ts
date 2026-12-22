@@ -9,6 +9,7 @@
  */
 
 import type { QueryClient } from '@tanstack/react-query';
+import { forgetRosterPlace } from '@/lib/rosterPlace';
 
 /**
  * Cross-tab logout signal (Equoria-bvddn.30). SettingsPage writes then removes
@@ -52,5 +53,6 @@ export function hasCachedSession(queryClient: QueryClient): boolean {
 /** Clear every cached server value and notify the router-side listener. */
 export function endSession(queryClient: QueryClient, reason: SessionEndReason): void {
   queryClient.clear();
+  forgetRosterPlace();
   listeners.forEach((listener) => listener(reason));
 }

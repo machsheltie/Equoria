@@ -8,6 +8,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
+import { claimRosterPlace, forgetRosterPlace } from '@/lib/rosterPlace';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -100,7 +101,11 @@ export interface RegisterData {
 export function useProfile() {
   return useQuery<{ user: User }, ApiError>({
     queryKey: ['profile'],
-    queryFn: authApi.getProfile,
+    queryFn: async () => {
+      const profile = await authApi.getProfile();
+      if (profile?.user) claimRosterPlace(profile.user.id);
+      return profile;
+    },
     retry: false, // Don't retry on 401
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
@@ -113,6 +118,7 @@ async function seedAuthenticatedSession(
 ): Promise<void> {
   // Synchronously replace cached profile/verification truth before a page
   // navigates so guards never act on a prior account in the same tab.
+  claimRosterPlace(result.user.id);
   queryClient.setQueryData<{ user: User } | undefined>(['profile'], (prev) =>
     prev?.user?.id === result.user.id
       ? { ...prev, user: { ...prev.user, ...result.user } }
@@ -205,6 +211,7 @@ export function useLogout() {
       // Clear all cached data on logout (even if the API call fails,
       // e.g. due to an already-expired token returning 401)
       queryClient.clear();
+      forgetRosterPlace();
       // Force redirect to login — ProtectedRoute may not re-evaluate
       // quickly enough after cache clear, so navigate explicitly
       window.location.href = '/login';

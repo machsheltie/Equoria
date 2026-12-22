@@ -8,14 +8,25 @@
 
 import React from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import {
+  Link,
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  type InitialEntry,
+} from 'react-router';
 import { server } from '@/test/msw/server';
 import HorseProfileCard from '../horse-detail/HorseProfileCard';
+import LoginPage from '../LoginPage';
 import StableView from '../StableView';
+import { useLogout, useProfile } from '@/hooks/useAuth';
+import { endSession } from '@/lib/sessionEnd';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const now = new Date().toISOString();
@@ -48,13 +59,24 @@ const profileHorse = {
 
 let ownBarns: { id: number; name: string; isActive: boolean; horses: unknown[] }[];
 let address = '';
+let signedInId = 'playerA';
+let queries: QueryClient;
 let goTo: ReturnType<typeof useNavigate>;
 
 function AddressBar() {
   const location = useLocation();
   address = location.pathname + location.search;
   goTo = useNavigate();
-  return <Link to="/stable">Menu Stable</Link>;
+  const logout = useLogout();
+  useProfile(); // the app knows who is signed in on every page
+  return (
+    <>
+      <Link to="/stable">Menu Stable</Link>
+      <button type="button" onClick={() => logout.mutate()}>
+        Log out
+      </button>
+    </>
+  );
 }
 
 function HorsePage() {
@@ -72,8 +94,9 @@ function HorsePage() {
   );
 }
 
-function open(...entries: string[]) {
+function open(...entries: InitialEntry[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queries = qc;
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={entries}>
@@ -82,6 +105,7 @@ function open(...entries: string[]) {
           <Route path="/" element={<p>Stable Home</p>} />
           <Route path="/stable" element={<StableView />} />
           <Route path="/horses/:id" element={<HorsePage />} />
+          <Route path="/login" element={<LoginPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>
@@ -95,6 +119,19 @@ const cards = () =>
     .map((card) => card.getAttribute('aria-label') ?? card.textContent);
 const refine = () => screen.getByTestId('roster-filters');
 const tab = (name: string) => screen.getByRole('tab', { name });
+const forward = () => act(async () => void goTo(1));
+const searchBox = () => screen.findByRole('searchbox');
+const savedPlace = () => sessionStorage.getItem('equoria:rosterPlace');
+const player = (id: string) => ({
+  id,
+  username: id,
+  email: `${id}@example.com`,
+  emailVerified: true,
+});
+const signedInPlayerIs = (id: string) =>
+  waitFor(() =>
+    expect(queries.getQueryData<{ user: { id: string } }>(['profile'])?.user.id).toBe(id)
+  );
 
 /** Mares, Arabian, youngest first, names with a 1 in them, page 2. */
 async function chooseAView(user: ReturnType<typeof userEvent.setup>) {
@@ -121,10 +158,23 @@ describe('the Horse Roster remembers its view (Equoria-1sx3d.5)', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    signedInId = 'playerA';
     ownBarns = [
       { id: 20, name: 'Show String', isActive: false, horses: [{ id: 2, name: 'Horse 2' }] },
     ];
     server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ success: true, data: { user: player(signedInId) } })
+      ),
+      http.post(`${base}/api/v1/auth/logout`, () =>
+        HttpResponse.json({ success: true, data: { message: 'Logged out' } })
+      ),
+      http.post(`${base}/api/v1/auth/login`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { status: 'authenticated', user: player(signedInId) },
+        })
+      ),
       http.get(`${base}/api/v1/horses`, () =>
         HttpResponse.json({ success: true, data: horses, pageInfo: { hasMore: false } })
       ),
@@ -331,5 +381,133 @@ describe('the Horse Roster remembers its view (Equoria-1sx3d.5)', () => {
     await user.click(screen.getByRole('link', { name: 'Menu Stable' }));
     expect(address).toBe('/stable');
     isOn('List view');
+  });
+
+  it('Forward after a Refine view does not write it over the plain roster', async () => {
+    const user = userEvent.setup();
+    open('/stable?barn=mares');
+    await screen.findByText('Horse 1');
+    await user.click(screen.getByText('Refine roster'));
+    await user.click(screen.getByRole('link', { name: 'Menu Stable' }));
+    await back();
+    await forward();
+    expect(address).toBe('/stable');
+    expect(tab('View All')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('Back after the menu link gives the page number back as well', async () => {
+    const user = userEvent.setup();
+    open('/stable');
+    const shown = await chooseAView(user);
+    await user.click(screen.getByRole('link', { name: 'Menu Stable' }));
+    expect(await screen.findByText(/40 horses · Page 1 of 4/)).toBeInTheDocument();
+    await back();
+    await expectTheView(shown);
+  });
+
+  it('keeps the last letters when Back leaves before the pause, for Forward', async () => {
+    const user = userEvent.setup();
+    open('/', '/stable');
+    await screen.findByText('Horse 1');
+    await user.type(await searchBox(), 'horse 40');
+    await back();
+    expect(screen.getByText('Stable Home')).toBeInTheDocument();
+    await forward();
+    expect(await searchBox()).toHaveValue('horse 40');
+    await waitFor(() => expect(address).toBe('/stable?search=horse+40'));
+  });
+
+  it('keeps the last letters through a refresh before the pause', async () => {
+    const user = userEvent.setup();
+    const page = open('/stable');
+    await screen.findByText('Horse 1');
+    await user.type(await searchBox(), 'horse 40');
+    expect(address).toBe('/stable');
+    fireEvent(window, new Event('pagehide'));
+    page.unmount();
+    open('/stable');
+    expect(await searchBox()).toHaveValue('horse 40');
+  });
+
+  it('Back still keeps a filter changed after Forward reopened Refine', async () => {
+    const user = userEvent.setup();
+    open('/', '/stable');
+    await screen.findByText('Horse 1');
+    await user.click(screen.getByText('Refine roster'));
+    await back();
+    await forward();
+    expect(refine()).toHaveAttribute('open');
+    await user.selectOptions(screen.getByLabelText('Breed'), 'Shire');
+    await back();
+    expect(address).toBe('/stable?breed=Shire');
+    expect(refine()).not.toHaveAttribute('open');
+  });
+
+  it('an ended session forgets the place, even as the roster closes', async () => {
+    const page = open('/stable?search=horse');
+    await screen.findByText('Horse 1');
+    expect(savedPlace()).toContain('search=horse');
+    act(() => endSession(queries, 'expired'));
+    fireEvent(window, new Event('pagehide'));
+    page.unmount();
+    expect(savedPlace()).toBeNull();
+  });
+
+  it('logging out forgets the place, even as the roster closes', async () => {
+    const user = userEvent.setup();
+    const page = open('/stable?search=horse');
+    await screen.findByText('Horse 1');
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    await waitFor(() => expect(savedPlace()).toBeNull());
+    fireEvent(window, new Event('pagehide'));
+    page.unmount();
+    expect(savedPlace()).toBeNull();
+  });
+
+  it('gives the next player on this tab a plain roster from Back', async () => {
+    const user = userEvent.setup();
+    open('/stable');
+    await screen.findByText('Horse 1');
+    await signedInPlayerIs('playerA');
+    await user.type(await searchBox(), '40');
+    await waitFor(() => expect(address).toBe('/stable?search=40'));
+    await user.click(screen.getByRole('button', { name: 'View Horse 40' }));
+    await screen.findByText('Back to Horse List');
+
+    signedInId = 'playerB';
+    await act(() => queries.refetchQueries({ queryKey: ['profile'] }));
+    await signedInPlayerIs('playerB');
+    expect(savedPlace()).toBeNull();
+    await back();
+    expect(await searchBox()).toHaveValue('');
+    expect(address).toBe('/stable');
+  });
+
+  it.each([
+    ['playerA', '/stable?search=horse'],
+    ['playerB', '/stable'],
+  ])('after a session ends, signing in as %s opens %s', async (next, expected) => {
+    const user = userEvent.setup();
+    const page = open('/stable');
+    await screen.findByText('Horse 1');
+    await signedInPlayerIs('playerA');
+    page.unmount();
+
+    signedInId = next;
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ message: 'Signed out' }, { status: 401 })
+      )
+    );
+    open({ pathname: '/login', state: { from: '/stable?search=horse' } });
+    await user.type(screen.getByLabelText(/email/i), 'rider@example.com');
+    await user.type(screen.getByLabelText(/^password/i), 'Password1!pass');
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ success: true, data: { user: player(next) } })
+      )
+    );
+    await user.click(screen.getByRole('button', { name: /sign in|log ?in|enter/i }));
+    await waitFor(() => expect(address).toBe(expected));
   });
 });
