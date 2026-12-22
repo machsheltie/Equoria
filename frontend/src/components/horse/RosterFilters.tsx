@@ -10,27 +10,18 @@
 
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
-import { horseNeedsCare } from '@/lib/utils/care-status-utils';
+import {
+  noRiderValue,
+  noRosterFilters,
+  rosterFiltersActive,
+  type RosterFilterValues,
+} from '@/lib/rosterOrder';
 import type { HorseCardData } from '@/lib/api-client';
 import type { RiderAssignment } from '@/lib/api/types';
 
-export interface RosterFilterValues {
-  breed: string;
-  age: string;
-  health: string;
-  temperament: string;
-  rider: string;
-}
-
-export const noRosterFilters: RosterFilterValues = {
-  breed: '',
-  age: '',
-  health: '',
-  temperament: '',
-  rider: '',
-};
-
-const noRiderValue = 'none';
+// The rules moved to lib/rosterOrder.ts (Equoria-1sx3d.5).
+export { horseMatchesRosterFilters, noRosterFilters, rosterFiltersActive } from '@/lib/rosterOrder';
+export type { RosterFilterValues } from '@/lib/rosterOrder';
 
 const ageOptions = [
   { value: '', label: 'Any age' },
@@ -51,55 +42,24 @@ function uniqueSorted(values: (string | null | undefined)[]): string[] {
   );
 }
 
-function activeRiderIds(assignments: RiderAssignment[] | undefined, horseId: number): number[] {
-  return (assignments ?? [])
-    .filter((a) => a.isActive && a.horseId === horseId)
-    .map((a) => a.riderId);
-}
-
-function ageMatches(ageYears: number, band: string): boolean {
-  if (band === 'under3') return ageYears < 3;
-  if (band === '3to20') return ageYears >= 3 && ageYears < 21;
-  if (band === '21plus') return ageYears >= 21;
-  return true;
-}
-
-/** Does this horse pass every chosen filter? An empty filter passes everything. */
-export function horseMatchesRosterFilters(
-  horse: HorseCardData,
-  filters: RosterFilterValues,
-  assignments: RiderAssignment[] | undefined
-): boolean {
-  if (filters.breed && horse.breed?.name !== filters.breed) return false;
-  if (!ageMatches(horse.ageYears, filters.age)) return false;
-  if (filters.health === 'needsCare' && !horseNeedsCare(horse)) return false;
-  if (filters.health === 'cared' && horseNeedsCare(horse)) return false;
-  if (filters.health.startsWith('status:') && horse.healthStatus !== filters.health.slice(7)) {
-    return false;
-  }
-  if (filters.temperament && horse.temperament !== filters.temperament) return false;
-  if (filters.rider) {
-    const riders = activeRiderIds(assignments, horse.id);
-    if (
-      filters.rider === noRiderValue ? riders.length > 0 : !riders.includes(Number(filters.rider))
-    )
-      return false;
-  }
-  return true;
-}
-
-export function rosterFiltersActive(filters: RosterFilterValues): boolean {
-  return Object.values(filters).some(Boolean);
-}
-
 interface RosterFiltersProps {
   horses: HorseCardData[];
   assignments: RiderAssignment[] | undefined;
   filters: RosterFilterValues;
   onChange: (filters: RosterFilterValues) => void;
+  /** Whether the choices are open: the page keeps it, so Back can close them. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function RosterFilters({ horses, assignments, filters, onChange }: RosterFiltersProps) {
+export function RosterFilters({
+  horses,
+  assignments,
+  filters,
+  onChange,
+  open,
+  onOpenChange,
+}: RosterFiltersProps) {
   const breeds = uniqueSorted(horses.map((h) => h.breed?.name));
   const temperaments = uniqueSorted(horses.map((h) => h.temperament));
   const statuses = uniqueSorted(horses.map((h) => h.healthStatus));
@@ -112,12 +72,16 @@ export function RosterFilters({ horses, assignments, filters, onChange }: Roster
   const field = 'grid min-w-40 flex-1 gap-1 text-sm text-role-secondary';
 
   return (
-    <details
-      className="px-4 pb-3"
-      open={rosterFiltersActive(filters) || undefined}
-      data-testid="roster-filters"
-    >
-      <summary className="cursor-pointer text-sm text-[var(--gold-light)]">Refine roster</summary>
+    <details className="px-4 pb-3" open={open} data-testid="roster-filters">
+      <summary
+        className="cursor-pointer text-sm text-[var(--gold-light)]"
+        onClick={(event) => {
+          event.preventDefault(); // the page link opens and closes it
+          onOpenChange(!open);
+        }}
+      >
+        Refine roster
+      </summary>
       <div className="mt-3 flex flex-wrap gap-3">
         <label className={field}>
           Breed

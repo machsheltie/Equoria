@@ -4,8 +4,9 @@
  * It stays pinned with the rail.
  */
 import React from 'react';
+import type { RosterMode } from '@/lib/rosterOrder';
 
-export type RosterMode = 'portrait' | 'ledger';
+export type { RosterMode };
 
 const rosterModes: { value: RosterMode; label: string }[] = [
   { value: 'portrait', label: 'Portrait' },

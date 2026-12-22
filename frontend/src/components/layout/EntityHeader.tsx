@@ -34,6 +34,8 @@ import { cn } from '@/lib/utils';
 export interface EntityHeaderBackLink {
   /** Route to link to (passed to react-router-dom Link's `to` prop). */
   to: string;
+  /** Router state for that page, passed to the Link. */
+  state?: unknown;
   /** Label text shown next to the back arrow. */
   label: string;
 }
@@ -107,6 +109,7 @@ export const EntityHeader: React.FC<EntityHeaderProps> = ({
       {backLink && (
         <Link
           to={backLink.to}
+          state={backLink.state}
           className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors mb-4"
           data-testid="entity-header-back-link"
         >

@@ -63,6 +63,7 @@ import { useDelistHorse } from '@/hooks/api/useMarketplace';
 import ShowResultsTab from './horse-detail/ShowResultsTab';
 import PrestigeSection from './horse-detail/PrestigeSection';
 import { isUnnamed } from '@/lib/horseNamePolicy';
+import { rosterReturnPath, rosterReturnState } from '@/lib/rosterPlace';
 // Shared types for page + lazy tabs
 import type { Horse } from './horse-detail/HorseDetailPageTypes';
 import { normalizeHorseDetail } from './horse-detail/normalizeHorseDetail';
@@ -207,7 +208,10 @@ const HorseDetailPage: React.FC = () => {
               ? undefined
               : { label: 'Retry', onClick: () => (notOwn ? visit.refetch() : refetch()) }
           }
-          backLink={{ label: 'Back to Horse List', onClick: () => navigate('/stable') }}
+          backLink={{
+            label: 'Back to Horse List',
+            onClick: () => navigate(rosterReturnPath(), { state: rosterReturnState }),
+          }}
           className="w-full"
         />
       </div>

@@ -1,0 +1,314 @@
+/**
+ * Which horses the Horse Roster shows, and in what order (Equoria-1sx3d.5):
+ * barns, search, the five filters, Portrait's order, the Ledger's columns, and
+ * the page link that holds those choices. Nothing in the game is decided here.
+ *
+ * An unknown value in the link reads as the default; defaults are left out of it.
+ */
+import { retirementAgeYears } from './horseAgePolicy';
+import { horseNeedsCare } from './utils/care-status-utils';
+import { isFemaleHorseSex, isMaleHorseSex } from './utils';
+import type { HorseCardData } from './api/horseList.js';
+import type { RiderAssignment } from './api/types.js';
+
+/* ─── Barns ──────────────────────────────────────────────────────────── */
+
+export const rosterBarns = ['all', 'colts', 'fillies', 'stallions', 'mares', 'retired'] as const;
+export type RosterBarn = (typeof rosterBarns)[number];
+
+/**
+ * Determine horse category from age + sex.
+ *
+ * Equoria-gxcxs: the canonical sex vocabulary is Stallion/Mare/Colt/Filly
+ * (backend/constants/schema.mjs HORSE_SEX). A colt becomes a stallion and a
+ * filly a mare at 3 (Equoria-wa1ze). Match the sex GROUP, not the exact word,
+ * and let age pick the tab, so no horse drops into 'unknown' (invisible on
+ * every tab) — a filly is a young mare and a colt a young stallion.
+ */
+export function getHorseCategory(horse: HorseCardData): string {
+  const age = horse.ageYears;
+  const sex = horse.sex;
+  if (age >= retirementAgeYears) return 'retired';
+  if (isMaleHorseSex(sex)) return age < 3 ? 'colts' : 'stallions';
+  if (isFemaleHorseSex(sex)) return age < 3 ? 'fillies' : 'mares';
+  return 'unknown';
+}
+
+/* ─── Search ─────────────────────────────────────────────────────────── */
+
+export function foldHorseSearchText(value: string): string {
+  // Uppercasing expands sharp s and unifies both forms of Greek sigma.
+  // Keep dotless i distinct and unify the two capital-only variants.
+  return value
+    .normalize()
+    .replace(/[^ı]+/gu, (part) => part.toUpperCase())
+    .replace(/ẞ/g, 'SS')
+    .replace(/ϴ/g, 'Θ')
+    .normalize();
+}
+
+/* ─── Order ──────────────────────────────────────────────────────────── */
+
+const horseNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** Portrait's orders. */
+export const horseSortOptions = [
+  { value: 'roster', label: 'Roster order' },
+  { value: 'name-asc', label: 'Name A–Z' },
+  { value: 'name-desc', label: 'Name Z–A' },
+  { value: 'youngest', label: 'Youngest first' },
+  { value: 'oldest', label: 'Oldest first' },
+];
+
+export function sortHorses(horses: HorseCardData[], order: string) {
+  switch (order) {
+    case 'name-asc':
+      return horses.sort((a, b) => horseNameCollator.compare(a.name, b.name));
+    case 'name-desc':
+      return horses.sort((a, b) => horseNameCollator.compare(b.name, a.name));
+    case 'youngest':
+      return horses.sort((a, b) => a.ageYears - b.ageYears);
+    case 'oldest':
+      return horses.sort((a, b) => b.ageYears - a.ageYears);
+    default:
+      return horses;
+  }
+}
+
+/** The Ledger's sortable columns; numbers start high to low, the rest A–Z. */
+const ledgerNumberColumns = [
+  'precision',
+  'strength',
+  'speed',
+  'agility',
+  'intelligence',
+  'stamina',
+  'balance',
+  'flexibility',
+  'obedience',
+  'focus',
+  'earnings',
+] as const;
+export const ledgerColumns = [
+  'horse',
+  'breed',
+  'sex',
+  'age',
+  'care',
+  'training',
+  'breeding',
+  ...ledgerNumberColumns,
+] as const;
+export type LedgerColumn = (typeof ledgerColumns)[number];
+export type LedgerDirection = 'ascending' | 'descending';
+export interface LedgerOrder {
+  column: LedgerColumn;
+  direction: LedgerDirection;
+}
+
+export function ledgerStartDirection(column: LedgerColumn): LedgerDirection {
+  return ledgerNumberColumns.some((name) => name === column) ? 'descending' : 'ascending';
+}
+
+/* ─── Filters ────────────────────────────────────────────────────────── */
+
+export interface RosterFilterValues {
+  breed: string;
+  age: string;
+  health: string;
+  temperament: string;
+  rider: string;
+}
+
+export const rosterFilterKeys = ['breed', 'age', 'health', 'temperament', 'rider'] as const;
+export type RosterFilterKey = (typeof rosterFilterKeys)[number];
+
+export const noRosterFilters: RosterFilterValues = {
+  breed: '',
+  age: '',
+  health: '',
+  temperament: '',
+  rider: '',
+};
+
+export const noRiderValue = 'none';
+const healthStatusPrefix = 'status:';
+
+function activeRiderIds(assignments: RiderAssignment[] | undefined, horseId: number): number[] {
+  return (assignments ?? [])
+    .filter((a) => a.isActive && a.horseId === horseId)
+    .map((a) => a.riderId);
+}
+
+function ageMatches(ageYears: number, band: string): boolean {
+  if (band === 'under3') return ageYears < 3;
+  if (band === '3to20') return ageYears >= 3 && ageYears < 21;
+  if (band === '21plus') return ageYears >= 21;
+  return true;
+}
+
+/** Does this horse pass every chosen filter? An empty filter passes everything. */
+export function horseMatchesRosterFilters(
+  horse: HorseCardData,
+  filters: RosterFilterValues,
+  assignments: RiderAssignment[] | undefined
+): boolean {
+  if (filters.breed && horse.breed?.name !== filters.breed) return false;
+  if (!ageMatches(horse.ageYears, filters.age)) return false;
+  if (filters.health === 'needsCare' && !horseNeedsCare(horse)) return false;
+  if (filters.health === 'cared' && horseNeedsCare(horse)) return false;
+  if (
+    filters.health.startsWith(healthStatusPrefix) &&
+    horse.healthStatus !== filters.health.slice(healthStatusPrefix.length)
+  ) {
+    return false;
+  }
+  if (filters.temperament && horse.temperament !== filters.temperament) return false;
+  if (filters.rider) {
+    const riders = activeRiderIds(assignments, horse.id);
+    if (
+      filters.rider === noRiderValue ? riders.length > 0 : !riders.includes(Number(filters.rider))
+    )
+      return false;
+  }
+  return true;
+}
+
+export function rosterFiltersActive(filters: RosterFilterValues): boolean {
+  return Object.values(filters).some(Boolean);
+}
+
+/**
+ * How many of these horses a choice would leave, with the other filters as they
+ * are. `horses` is what the barn and the search already hold.
+ */
+export function countWithRosterChoice(
+  horses: HorseCardData[],
+  filters: RosterFilterValues,
+  key: RosterFilterKey,
+  value: string,
+  assignments: RiderAssignment[] | undefined
+): number {
+  const chosen = { ...filters, [key]: value };
+  return horses.filter((horse) => horseMatchesRosterFilters(horse, chosen, assignments)).length;
+}
+
+/** The filter whose removal brings back the most horses; null when none does. */
+export function rosterFilterToRemove(
+  horses: HorseCardData[],
+  filters: RosterFilterValues,
+  assignments: RiderAssignment[] | undefined
+): RosterFilterKey | null {
+  let best: RosterFilterKey | null = null;
+  let most = horses.filter((h) => horseMatchesRosterFilters(h, filters, assignments)).length;
+  for (const key of rosterFilterKeys) {
+    if (!filters[key]) continue;
+    const count = countWithRosterChoice(horses, filters, key, '', assignments);
+    if (count > most) {
+      best = key;
+      most = count;
+    }
+  }
+  return best;
+}
+
+/* ─── The page link ──────────────────────────────────────────────────── */
+
+export type RosterMode = 'portrait' | 'ledger';
+
+/** Longer searches stay on the page only: a link that long cannot be reloaded. */
+export const rosterSearchLinkMax = 200;
+
+/** One change to the link: each name with its new value, null to leave it out. */
+export type RosterLinkChange = Partial<
+  Record<
+    | 'show'
+    | 'barn'
+    | 'mode'
+    | 'order'
+    | 'column'
+    | 'direction'
+    | 'search'
+    | 'refine'
+    | RosterFilterKey,
+    string | null
+  >
+>;
+
+export function changeRosterLink(params: URLSearchParams, change: RosterLinkChange) {
+  const next = new URLSearchParams(params);
+  for (const [name, value] of Object.entries(change)) {
+    if (value) next.set(name, value);
+    else next.delete(name);
+  }
+  return next;
+}
+
+export function filtersLinkChange(filters: RosterFilterValues): RosterLinkChange {
+  return Object.fromEntries(rosterFilterKeys.map((key) => [key, filters[key] || null]));
+}
+
+/** The link's own-barn id, whether or not the player still has that barn. */
+function ownBarnId(params: URLSearchParams): number | null {
+  const raw = params.get('barn') ?? '';
+  return /^[1-9]\d{0,9}$/.test(raw) ? Number(raw) : null;
+}
+
+export function readRosterLink(params: URLSearchParams) {
+  const mode = params.get('mode');
+  const order = params.get('order');
+  const direction = params.get('direction');
+  const search = params.get('search') ?? '';
+  const column = ledgerColumns.find((name) => name === params.get('column')) ?? 'horse';
+  return {
+    barn: rosterBarns.find((name) => name === params.get('barn')) ?? 'all',
+    ownBarnId: ownBarnId(params),
+    mode: mode === 'portrait' || mode === 'ledger' ? (mode as RosterMode) : null,
+    portraitOrder: horseSortOptions.find(({ value }) => value === order)?.value ?? 'roster',
+    ledgerOrder: {
+      column,
+      direction:
+        direction === 'ascending' || direction === 'descending'
+          ? direction
+          : ledgerStartDirection(column),
+    } as LedgerOrder,
+    search: search.length > rosterSearchLinkMax ? '' : search,
+    refineOpen: params.get('refine') === 'open',
+  };
+}
+
+/**
+ * The link's filters. A breed, temperament, condition or rider the stable does
+ * not have is ignored, once the horses and riders it is checked against are in.
+ */
+export function readRosterFilters(
+  params: URLSearchParams,
+  horses: HorseCardData[] | undefined,
+  assignments: RiderAssignment[] | undefined
+): RosterFilterValues {
+  const known = (key: RosterFilterKey, isKnown: (value: string) => boolean) => {
+    const value = params.get(key) ?? '';
+    return value && isKnown(value) ? value : '';
+  };
+  const someHorse = (test: (horse: HorseCardData) => boolean) => !horses || horses.some(test);
+  return {
+    breed: known('breed', (value) => someHorse((h) => h.breed?.name === value)),
+    age: known('age', (value) => ['under3', '3to20', '21plus'].includes(value)),
+    health: known(
+      'health',
+      (value) =>
+        value === 'needsCare' ||
+        value === 'cared' ||
+        (value.startsWith(healthStatusPrefix) &&
+          someHorse((h) => h.healthStatus === value.slice(healthStatusPrefix.length)))
+    ),
+    temperament: known('temperament', (value) => someHorse((h) => h.temperament === value)),
+    rider: known(
+      'rider',
+      (value) =>
+        value === noRiderValue ||
+        !assignments ||
+        assignments.some((a) => a.isActive && !!a.riderName && String(a.riderId) === value)
+    ),
+  };
+}

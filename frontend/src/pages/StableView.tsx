@@ -10,7 +10,7 @@
  * the shared EmptyState; EQ renders via the canonical Currency component.
  */
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Award, Grid3X3, List, Star, Users } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { CanonicalTabs } from '@/components/ui/game';
@@ -31,76 +31,21 @@ import { useHorses } from '../hooks/api/useHorses';
 import { useProfile } from '../hooks/useAuth';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { getXPProgressPercent } from '@/lib/xp-utils';
-import { isFemaleHorseSex, isMaleHorseSex } from '@/lib/utils';
-import { retirementAgeYears } from '@/lib/horseAgePolicy';
-import type { HorseCardData } from '@/lib/api-client';
-import { useCustomBarns } from '@/hooks/api/useCustomBarns';
-import { useRiderAssignments } from '@/hooks/api/useRiders';
+import { RosterFilters } from '@/components/horse/RosterFilters';
+import { rosterViewNames, rosterViewSpent } from '@/hooks/useRosterArrival';
+import { useRosterView } from '@/hooks/useRosterView';
 import {
-  RosterFilters,
+  foldHorseSearchText,
+  getHorseCategory,
   horseMatchesRosterFilters,
+  horseSortOptions,
   noRosterFilters,
   rosterFiltersActive,
-} from '@/components/horse/RosterFilters';
-import { rosterViewNames, rosterViewSpent, useRosterArrival } from '@/hooks/useRosterArrival';
+  sortHorses,
+} from '@/lib/rosterOrder';
 import { RosterArrivalNote } from './stable-roster/RosterArrivalNote';
 import { RosterList } from './stable-roster/RosterList';
 import { RosterPagination } from './stable-roster/RosterPagination';
-
-/* ─── Helpers ────────────────────────────────────────────────────────── */
-
-/**
- * Determine horse category from age + sex.
- *
- * Equoria-gxcxs: the canonical sex vocabulary is Stallion/Mare/Colt/Filly
- * (backend/constants/schema.mjs HORSE_SEX). A colt becomes a stallion and a
- * filly a mare at 3 (Equoria-wa1ze). Match the sex GROUP, not the exact word,
- * and let age pick the tab, so no horse drops into 'unknown' (invisible on
- * every tab) — a filly is a young mare and a colt a young stallion.
- */
-function getHorseCategory(horse: HorseCardData): string {
-  const age = horse.ageYears;
-  const sex = horse.sex;
-  if (age >= retirementAgeYears) return 'retired';
-  if (isMaleHorseSex(sex)) return age < 3 ? 'colts' : 'stallions';
-  if (isFemaleHorseSex(sex)) return age < 3 ? 'fillies' : 'mares';
-  return 'unknown';
-}
-
-const horseNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-const horseSortOptions = [
-  { value: 'roster', label: 'Roster order' },
-  { value: 'name-asc', label: 'Name A–Z' },
-  { value: 'name-desc', label: 'Name Z–A' },
-  { value: 'youngest', label: 'Youngest first' },
-  { value: 'oldest', label: 'Oldest first' },
-];
-
-function foldHorseSearchText(value: string): string {
-  // Uppercasing expands sharp s and unifies both forms of Greek sigma.
-  // Keep dotless i distinct and unify the two capital-only variants.
-  return value
-    .normalize()
-    .replace(/[^ı]+/gu, (part) => part.toUpperCase())
-    .replace(/ẞ/g, 'SS')
-    .replace(/ϴ/g, 'Θ')
-    .normalize();
-}
-
-function sortHorses(horses: HorseCardData[], order: string) {
-  switch (order) {
-    case 'name-asc':
-      return horses.sort((a, b) => horseNameCollator.compare(a.name, b.name));
-    case 'name-desc':
-      return horses.sort((a, b) => horseNameCollator.compare(b.name, a.name));
-    case 'youngest':
-      return horses.sort((a, b) => a.ageYears - b.ageYears);
-    case 'oldest':
-      return horses.sort((a, b) => b.ageYears - a.ageYears);
-    default:
-      return horses;
-  }
-}
 
 /* ─── Skeleton card for loading state ─────────────────────────────────── */
 function SkeletonHorseCard() {
@@ -113,63 +58,24 @@ const horsesPerPage = 12;
 const StableView = () => {
   const navigate = useNavigate();
   const { data: horsesData, isLoading, isError, error, refetch } = useHorses();
-  const { data: customBarnRoster } = useCustomBarns();
   const { data: profileData } = useProfile();
-  const { data: riderAssignments } = useRiderAssignments();
-  const [rosterFilters, setRosterFilters] = useState(noRosterFilters);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
-    const stored = localStorage.getItem('stableViewMode');
-    return stored === 'grid' || stored === 'list' ? stored : 'grid';
-  });
-  const [currentPage, setCurrentPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [sortOrder, setSortOrder] = useState('roster');
+  // Every choice on this page, kept in its link (Equoria-1sx3d.5).
+  const view = useRosterView(horsesData);
+  const { arrival, customBarnRoster, riderAssignments, search, openHorse } = view;
+  const { selectedBarnId: selectedCustomBarnId, ownBarn: openBarn, barn: activeCategory } = view;
   const searchInput = useRef<HTMLInputElement>(null);
-  // Opened from a Stable Rounds line: only the horses that line counts.
-  const arrival = useRosterArrival(horsesData);
   const categoryTabs = useRef<HTMLDivElement>(null);
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    setCurrentPage(1);
-  };
   const handleClearSearch = () => {
-    handleSearchChange('');
+    view.setSearch('');
     searchInput.current?.focus();
-  };
-  const handleFiltersChange = (next: typeof noRosterFilters) => {
-    setRosterFilters(next);
-    setCurrentPage(1);
-  };
-  const handleSortChange = (value: string) => {
-    setSortOrder(value);
-    setCurrentPage(1);
-  };
-  // The page number belongs to one category: switching category starts at its
-  // first page (Equoria-t1vz2), so Next never steps from another tab's page.
-  const [activeCategory, setActiveCategory] = useState('all');
-  const selectedCustomBarnId = activeCategory.startsWith('custom:')
-    ? Number(activeCategory.slice('custom:'.length))
-    : null;
-  const openBarn = customBarnRoster?.barns.find((barn) => barn.id === selectedCustomBarnId);
-  const handleCategoryChange = (category: string) => {
-    setActiveCategory(category);
-    setCurrentPage(1);
   };
 
   const handleShowAll = () => {
-    arrival.showAll();
-    handleCategoryChange('all');
-    setSearch('');
-    setRosterFilters(noRosterFilters);
+    view.showAll();
     // The pressed button leaves with the note: hand focus to View All, the first
     // tab. The tab marked open is still the old one until the page redraws.
     const viewAll = categoryTabs.current?.querySelector<HTMLElement>('[role="tab"]');
     (viewAll ?? searchInput.current)?.focus();
-  };
-
-  const handleViewChange = (mode: 'grid' | 'list') => {
-    setViewMode(mode);
-    localStorage.setItem('stableViewMode', mode);
   };
 
   // Each figure is UNKNOWN (null / NaN → "—") until its own query has loaded:
@@ -198,13 +104,13 @@ const StableView = () => {
             ? openBarn?.horses.some((barnHorse) => barnHorse.id === horse.id) === true
             : getHorseCategory(horse) === activeCategory)) &&
         (!foldedSearch || foldHorseSearchText(horse.name).includes(foldedSearch)) &&
-        horseMatchesRosterFilters(horse, rosterFilters, riderAssignments)
+        horseMatchesRosterFilters(horse, view.filters, riderAssignments)
     ),
-    sortOrder
+    view.portraitOrder
   );
 
   const renderHorseList = () => {
-    if (isLoading || (!isError && arrival.isLoading)) {
+    if (isLoading || (!isError && view.isLoading)) {
       return (
         <LoadingRegion label="Loading horses">
           <CardGrid className="p-4">
@@ -239,7 +145,7 @@ const StableView = () => {
     if (!filtered.length) {
       const stableIsEmpty = (horsesData?.length ?? 0) === 0;
       const isAll = activeCategory === 'all';
-      const filtersOn = rosterFiltersActive(rosterFilters);
+      const filtersOn = rosterFiltersActive(view.filters);
 
       // Genuinely-empty stable → first-use encouragement (only on the All tab,
       // one gold primary + one secondary action, D-08).
@@ -307,7 +213,7 @@ const StableView = () => {
             searched
               ? { label: 'Clear search', onClick: handleClearSearch }
               : narrowed
-                ? { label: 'Clear filters', onClick: () => handleFiltersChange(noRosterFilters) }
+                ? { label: 'Clear filters', onClick: () => view.setFilters(noRosterFilters) }
                 : undefined
           }
         />
@@ -316,7 +222,7 @@ const StableView = () => {
 
     // Pagination — clamp page to valid range when tab filter changes result count
     const totalPages = Math.ceil(filtered.length / horsesPerPage);
-    const safePage = currentPage > totalPages ? 1 : currentPage;
+    const safePage = view.page > totalPages ? 1 : view.page;
     const paginated = filtered.slice((safePage - 1) * horsesPerPage, safePage * horsesPerPage);
 
     return (
@@ -331,48 +237,44 @@ const StableView = () => {
             {/* IconButton (D-07/D-09): canonical icon-only control with required aria-label */}
             <IconButton
               type="button"
-              onClick={() => handleViewChange('grid')}
+              onClick={() => view.setMode('portrait')}
               className={
-                viewMode === 'grid'
+                view.mode === 'portrait'
                   ? 'bg-[var(--glass-glow)] text-[var(--gold-primary)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }
               aria-label="Grid view"
-              aria-pressed={viewMode === 'grid'}
+              aria-pressed={view.mode === 'portrait'}
               icon={<Grid3X3 className="w-4 h-4" />}
             />
             <IconButton
               type="button"
-              onClick={() => handleViewChange('list')}
+              onClick={() => view.setMode('ledger')}
               className={
-                viewMode === 'list'
+                view.mode === 'ledger'
                   ? 'bg-[var(--glass-glow)] text-[var(--gold-primary)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }
               aria-label="List view"
-              aria-pressed={viewMode === 'list'}
+              aria-pressed={view.mode === 'ledger'}
               icon={<List className="w-4 h-4" />}
             />
           </div>
         </div>
 
         {/* Grid or List view */}
-        {viewMode === 'grid' ? (
+        {view.mode === 'portrait' ? (
           <CardGrid>
             {paginated.map((horse) => (
-              <HorseCard
-                key={horse.id}
-                horse={horse}
-                onClick={() => navigate(`/horses/${horse.id}`)}
-              />
+              <HorseCard key={horse.id} horse={horse} onClick={() => openHorse(horse.id)} />
             ))}
           </CardGrid>
         ) : (
-          <RosterList horses={paginated} onOpen={(id) => navigate(`/horses/${id}`)} />
+          <RosterList horses={paginated} onOpen={openHorse} />
         )}
 
         {totalPages > 1 && (
-          <RosterPagination page={safePage} totalPages={totalPages} onPage={setCurrentPage} />
+          <RosterPagination page={safePage} totalPages={totalPages} onPage={view.setPage} />
         )}
       </div>
     );
@@ -461,13 +363,14 @@ const StableView = () => {
           <CustomBarnRail
             roster={customBarnRoster}
             selectedBarnId={selectedCustomBarnId}
-            onSelectBarn={(barnId) => handleCategoryChange(`custom:${barnId}`)}
-            onBarnDeleted={() => handleCategoryChange('all')}
+            onSelectBarn={(barnId) => view.setBarn(`custom:${barnId}`)}
+            onBarnDeleted={() => view.setBarn('all')}
           />
         )}
         <p className="sr-only" role="status">
           {showRosterControls &&
             arrival.horses &&
+            !view.isLoading &&
             `${filtered.length} horse${filtered.length !== 1 ? 's' : ''} found`}
         </p>
         {showRosterControls && (
@@ -478,15 +381,15 @@ const StableView = () => {
                 ref={searchInput}
                 type="search"
                 value={search}
-                onChange={(event) => handleSearchChange(event.target.value)}
+                onChange={(event) => view.setSearch(event.target.value)}
               />
             </label>
             <label className="grid min-w-44 gap-1 text-sm text-role-secondary">
               Sort horses
               <Select
-                value={sortOrder}
+                value={view.portraitOrder}
                 options={horseSortOptions}
-                onChange={(event) => handleSortChange(event.target.value)}
+                onChange={(event) => view.setPortraitOrder(event.target.value)}
               />
             </label>
           </div>
@@ -495,12 +398,14 @@ const StableView = () => {
           <RosterFilters
             horses={horsesData ?? []}
             assignments={riderAssignments}
-            filters={rosterFilters}
-            onChange={handleFiltersChange}
+            filters={view.filters}
+            onChange={view.setFilters}
+            open={view.refineOpen}
+            onOpenChange={view.setRefineOpen}
           />
         )}
         <div ref={categoryTabs}>
-          <CanonicalTabs tabs={tabs} value={activeCategory} onValueChange={handleCategoryChange} />
+          <CanonicalTabs tabs={tabs} value={activeCategory} onValueChange={view.setBarn} />
         </div>
         {selectedCustomBarnId !== null && renderHorseList()}
       </div>

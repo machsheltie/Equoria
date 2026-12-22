@@ -27,6 +27,7 @@ import PregnancyFeedingPanel from '../../components/horse/PregnancyFeedingPanel'
 import { getHorseImage, getHorseImageStyle } from '@/lib/breed-images';
 import { InlineError } from '@/components/ui/state/InlineError';
 import { horseNameMaxLength, isUnnamed } from '@/lib/horseNamePolicy';
+import { rosterReturnPath, rosterReturnState } from '@/lib/rosterPlace';
 import { getStatColor, getStatIcon } from './statHelpers';
 import OwnShowRecord, { ShowRecordLine } from './ShowRecordLine';
 import ActiveDisciplineTypes from '@/components/competition/ActiveDisciplineTypes';
@@ -197,7 +198,11 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
             titleSlot={
               visit ? undefined : isEditing ? renameForm : horseIsUnnamed ? unnamedTitle : undefined
             }
-            backLink={{ to: '/stable', label: 'Back to Horse List' }}
+            backLink={{
+              to: rosterReturnPath(),
+              state: rosterReturnState,
+              label: 'Back to Horse List',
+            }}
             className="py-0"
             image={
               <div className="w-32 md:w-64 rounded-[var(--radius-lg)] border border-[var(--glass-hover)] overflow-hidden bg-[var(--glass-bg)]">
