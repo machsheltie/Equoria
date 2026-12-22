@@ -238,6 +238,26 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       expect(called).toEqual([expectedMethod[job.jobName]]);
     }
   });
+
+  it('every job hands its work to the cron service it is given (Equoria-04u2j)', async () => {
+    // A job that ignores its service does real work in every test that passes a stand-in.
+    // Awaited, so a job that fails this never leaves work running after the test.
+    for (const job of cronJobRegistry) {
+      const called = [];
+      const standIn = new Proxy(
+        {},
+        {
+          get: (_target, name) => () => {
+            called.push(name);
+            return Promise.resolve();
+          },
+        },
+      );
+      await job.run(standIn);
+      expect({ job: job.jobName, called }).toEqual({ job: job.jobName, called: [expect.any(String)] });
+      expect(typeof cronJobService[called[0]]).toBe('function');
+    }
+  });
 });
 
 describe('CronJobService.start() registry wiring (Equoria-fx4e7)', () => {
