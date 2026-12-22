@@ -351,7 +351,7 @@ export async function hireRiderFromMarketplace(req, res) {
             metadata: { riderId: rider.id, marketplaceId },
           });
           // Owner ruling 2026-10-27 (q111, Equoria-gafyt): the hire charge IS this pay
-          // week's pay, so the Monday pass must not charge the same week again. Same
+          // week's pay, so it must not be charged or marked unpaid again. Same
           // transaction as the debit: a rollback leaves no paid row and no charge.
           const hirePayWeek = getRiderPayWeekStart(hiredAt);
           await tx.riderSalaryPayment.create({

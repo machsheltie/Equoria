@@ -75,6 +75,8 @@ async function hiredSince(client, userId, groomIds, since) {
  * `amountDue` is what one press takes: this week's fee plus any owed weeks when the
  * wallet covers both, else this week's fee alone (this week first, then the debt —
  * Equoria-bgdfb). When the week is already paid it is the weekly fee, for the label.
+ * `owedDue` is the part of `amountDue` owed from earlier weeks: 0 unless the press takes
+ * the debt.
  *
  * @param {string} userId
  * @param {Date} [now]
@@ -122,14 +124,14 @@ export async function getGroomPayStatus(userId, now = new Date()) {
     const weeklyFee = calculateWeeklyFee(groom);
     const owed = owedBy.get(groom.id) ?? 0;
     const paidThisWeek = paid.has(groom.id) || hired.has(groom.id);
-    let amountDue = weeklyFee;
-    if (!paidThisWeek && owed > 0 && money >= weeklyFee + owed) {
-      amountDue = weeklyFee + owed;
-    }
+    const takesDebt = !paidThisWeek && owed > 0 && money >= weeklyFee + owed;
+    const owedDue = takesDebt ? owed : 0;
+    const amountDue = weeklyFee + owedDue;
     return {
       groomId: groom.id,
       weeklyFee,
       owed,
+      owedDue,
       amountDue,
       paidThisWeek,
       canAfford: money >= amountDue,

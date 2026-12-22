@@ -429,7 +429,7 @@ export interface Rider {
   prestige: number; // 0–100
   isActive: boolean;
   retired: boolean;
-  /** Pay week (ISO, the Eastern Monday) the rider went unpaid; null when paid up. */
+  /** Pay week (ISO, the Eastern Sunday that starts it) the rider went unpaid; null when paid up. */
   feeUnpaidSince?: string | null;
   assignedHorseId?: number | null;
   bio: string;

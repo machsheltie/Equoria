@@ -139,6 +139,7 @@ describe('Pay Groom: one click pays this week', () => {
         groomId: groom.id,
         weeklyFee: 100,
         owed: 0,
+        owedDue: 0,
         amountDue: 100,
         paidThisWeek: false,
         canAfford: true,
@@ -236,6 +237,7 @@ describe('Pay Groom: an owed week is paid with this week (Equoria-bgdfb)', () =>
 
     expect((await statusRoute(token)).body.data.grooms[0]).toMatchObject({
       owed: 100,
+      owedDue: 100,
       amountDue: 200,
       feeUnpaid: true,
     });
@@ -247,6 +249,48 @@ describe('Pay Groom: an owed week is paid with this week (Equoria-bgdfb)', () =>
     const after = await prisma.groom.findUnique({ where: { id: groom.id } });
     expect(after.feeUnpaidSince).toBeNull();
     expect(checkGroomMayWork(after).allowed).toBe(true);
+  });
+});
+
+// Equoria-83utn: `owedDue` is the part of the button's total that is owed from earlier weeks.
+// A groom's press takes the debt only along with this week's fee, and only if both fit.
+describe('Pay Groom: owedDue says how much of the button total is debt (Equoria-83utn)', () => {
+  const missedRow = (userId, groomId) =>
+    prisma.groomSalaryPayment.create({
+      data: {
+        groomId,
+        userId,
+        amount: 100,
+        paymentDate: lastWeek(),
+        weekKey: gameDateKey(lastWeek()),
+        paymentType: 'weeklySalary',
+        status: 'missedInsufficientFunds',
+      },
+    });
+
+  it('short for both: the button takes this week alone, so no debt is in the total', async () => {
+    const { user, token } = await makeUser(150);
+    const groom = await makeGroom(user.id);
+    await missedRow(user.id, groom.id);
+
+    expect((await statusRoute(token)).body.data.grooms[0]).toMatchObject({
+      owed: 100,
+      owedDue: 0,
+      amountDue: 100,
+    });
+  });
+
+  it('this week already paid: the button takes nothing, so no debt is in the total', async () => {
+    const { user, token } = await makeUser(1000);
+    const groom = await makeGroom(user.id, new Date());
+    await missedRow(user.id, groom.id);
+
+    expect((await statusRoute(token)).body.data.grooms[0]).toMatchObject({
+      owed: 100,
+      owedDue: 0,
+      amountDue: 100,
+      paidThisWeek: true,
+    });
   });
 });
 

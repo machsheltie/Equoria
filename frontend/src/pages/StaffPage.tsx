@@ -149,9 +149,9 @@ function PayAction({
       ) : !line.canAfford ? (
         <p className="mt-1 text-[var(--text-secondary)]">Not enough EQ</p>
       ) : null}
-      {!line.paidThisWeek && line.amountDue > line.weeklyFee && (
+      {line.owedDue > 0 && (
         <p className="text-xs text-[var(--text-secondary)]">
-          Includes {coins(line.amountDue - line.weeklyFee)} EQ owed from earlier weeks
+          Includes {coins(line.owedDue)} EQ owed from earlier weeks
         </p>
       )}
       {error ? (

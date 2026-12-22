@@ -19,6 +19,8 @@ export interface StaffPayLine {
   weeklyFee: number;
   /** Earlier weeks still owed, paid with this week. */
   owed: number;
+  /** The part of `amountDue` owed from earlier weeks (0 if the press takes none of it). */
+  owedDue: number;
   /** What one press of the Pay button takes (the weekly fee once paid, for the label). */
   amountDue: number;
   paidThisWeek: boolean;

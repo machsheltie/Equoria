@@ -22,7 +22,7 @@ import config from '../../../config/config.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
-import { riderRefusal } from '../../../utils/competitionEntryRules.mjs';
+import { entryRefusalMessage, riderRefusal } from '../../../utils/competitionEntryRules.mjs';
 import { settleEndedRiderPayWeek } from '../index.mjs';
 import { getRiderPayWeekEnd, getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 
@@ -115,6 +115,7 @@ describe('Pay Rider: one click pays this week', () => {
         riderId: rider.id,
         weeklyFee: 200,
         owed: 0,
+        owedDue: 0,
         amountDue: 200,
         paidThisWeek: false,
         canAfford: true,
@@ -221,6 +222,63 @@ describe('Pay Rider: owed weeks are paid with this week (q131/q142)', () => {
     const after = await prisma.rider.findUnique({ where: { id: rider.id } });
     expect(after.feeUnpaidSince).toBeNull();
     expect(riderRefusal({ rider: after }, user.id)).toBeNull();
+  });
+});
+
+// Equoria-83utn: the page prints the owed part of the button's total from `owedDue`; it
+// cannot work it out, because with this week already paid the total is the debt alone.
+describe('Pay Rider: the owed part and the button total agree (Equoria-83utn)', () => {
+  const weeksAgo = n => startOfGameDayIndex(gameDayIndex(thisWeek()) - 7 * n);
+  const cases = [0, 1, 2, 3].flatMap(owedWeeks => [
+    { owedWeeks, weekPaid: false },
+    { owedWeeks, weekPaid: true },
+  ]);
+
+  it.each(cases)('$owedWeeks owed weeks, this week paid: $weekPaid', async ({ owedWeeks, weekPaid }) => {
+    const { user, token } = await makeUser(5000);
+    const rider = await makeRider(user.id);
+    const row = (week, status) =>
+      prisma.riderSalaryPayment.create({
+        data: {
+          riderId: rider.id,
+          userId: user.id,
+          amount: 200,
+          weekKey: riderPayWeekKey(week),
+          paymentDate: week,
+          status,
+        },
+      });
+    for (let n = 1; n <= owedWeeks; n += 1) {
+      await row(weeksAgo(n), 'missed');
+    }
+    if (weekPaid) {
+      await row(thisWeek(), 'paid');
+    }
+    const owed = 200 * owedWeeks;
+    const taken = owed + (weekPaid ? 0 : 200);
+
+    const line = (await statusRoute(token)).body.data.riders[0];
+    expect(line).toMatchObject({
+      owed,
+      owedDue: owed,
+      // With nothing to take, the label is the weekly fee.
+      amountDue: taken || 200,
+      paidThisWeek: taken === 0,
+    });
+
+    const press = await payRoute(token, rider.id);
+    expect(press.status).toBe(taken === 0 ? 409 : 200);
+    expect(await moneyOf(user.id)).toBe(5000 - taken);
+  });
+});
+
+describe('the show refusal for an unpaid rider (q268)', () => {
+  it('names the Sunday week end and the Pay Rider button, never Monday', () => {
+    const message = entryRefusalMessage('riderFeeUnpaid');
+
+    expect(message).not.toMatch(/monday|pay day|morning/i);
+    expect(message).toMatch(/Press Pay Rider on the Staff page/);
+    expect(message).toMatch(/pay week ends Sunday at midnight Eastern/);
   });
 });
 

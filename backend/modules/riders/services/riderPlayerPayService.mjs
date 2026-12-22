@@ -80,7 +80,7 @@ async function paidRiderIds(riderIds, weekStart) {
  * This week's pay state for every rider on the player's roster. `amountDue` is what
  * one press takes: this week's pay, unless already paid, plus every owed week (q142).
  * `paidThisWeek` means nothing at all is due; `amountDue` is then the weekly pay, for the
- * label.
+ * label. `owedDue` is the part of `amountDue` owed from earlier weeks.
  *
  * @param {string} userId
  * @param {Date} [now]
@@ -121,6 +121,7 @@ export async function getRiderPayStatus(userId, now = new Date()) {
       riderId: rider.id,
       weeklyFee,
       owed,
+      owedDue: owed,
       amountDue,
       paidThisWeek,
       canAfford: money >= amountDue,

@@ -139,6 +139,7 @@ describe('a rider let go and hired by another player in the same pay week (Equor
         riderId: rider.id,
         weeklyFee: 200,
         owed: 0,
+        owedDue: 0,
         amountDue: 200,
         paidThisWeek: true,
         canAfford: true,

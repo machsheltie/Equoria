@@ -50,6 +50,7 @@ const groom = (id: number, name: string) => ({
 interface Line {
   weeklyFee: number;
   owed?: number;
+  owedDue?: number;
   amountDue?: number;
   paidThisWeek?: boolean;
   canAfford?: boolean;
@@ -59,6 +60,7 @@ interface Line {
 const payLine = ({
   weeklyFee,
   owed = 0,
+  owedDue,
   amountDue,
   paidThisWeek = false,
   canAfford = true,
@@ -66,6 +68,7 @@ const payLine = ({
 }: Line) => ({
   weeklyFee,
   owed,
+  owedDue: owedDue ?? (paidThisWeek ? 0 : owed),
   amountDue: amountDue ?? weeklyFee + (paidThisWeek ? 0 : owed),
   paidThisWeek,
   canAfford,
@@ -320,6 +323,31 @@ describe('StaffPage', () => {
     expect(
       within(screen.getByTestId('staff-rider-5')).getByText(/Paid this week/)
     ).toBeInTheDocument();
+  });
+
+  // Equoria-83utn: with this week paid and two weeks still owed, the total is the debt
+  // alone, so the page must not take the weekly fee off it again.
+  it('this week paid and two weeks owed: the owed line and the button agree', async () => {
+    serveStaff({
+      riders: [rider],
+      riderLines: [riderPay(5, { weeklyFee: 200, owed: 400, owedDue: 400, amountDue: 400 })],
+    });
+    renderPage();
+
+    const row = await screen.findByTestId('staff-rider-5');
+    expect(within(row).getByTestId('pay-rider-5')).toHaveTextContent('Pay Rider · 400 EQ');
+    expect(within(row).getByText('Includes 400 EQ owed from earlier weeks')).toBeInTheDocument();
+  });
+
+  it('shows no owed line when the server says none of the total is debt', async () => {
+    serveStaff({
+      grooms: [groom(1, 'Alice Thornton')],
+      groomLines: [groomPay(1, { weeklyFee: 300, owed: 300, owedDue: 0, amountDue: 300 })],
+    });
+    renderPage();
+
+    const row = await screen.findByTestId('staff-groom-1');
+    expect(within(row).queryByText(/owed from earlier weeks/)).not.toBeInTheDocument();
   });
 
   it('says so when there is no staff at all', async () => {
