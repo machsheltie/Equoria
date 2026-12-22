@@ -85,15 +85,28 @@ describe('Flemish colors in the real database (Equoria-go6fy)', () => {
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.35, 'Rn/rn': 0.5, 'Rn/Rn': 0.15 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.336,
-      'A/A': 0.1792,
+      'A/a': 0.3326,
+      'A/A': 0.1774,
       'A/At': 0.0896,
       'At/At': 0.0112,
       'At/a': 0.084,
+      'A+/A': 0.0018,
+      'A+/a': 0.0034,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.45);
   });
 

@@ -22,6 +22,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile, so every run
  * checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -37,12 +41,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Fell pony.txt'
 const familyRolls = 100000;
 const shadeRolls = 300000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -119,16 +122,16 @@ describe('Fell pony coat colors (Equoria-ytucy)', () => {
     near(shade, ['Honey Bay'], 0.9 * bayKept, 0.15);
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown share', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown share', () => {
     for (const name of sealBrownNames) {
       // A 0.05 change of one seal shade weight moves its share by 0.05 * 2.256 = 0.113 points, so 0.1 is tight.
-      near(shade, [name], sealTarget / 7, 0.1);
+      near(shade, [name], sealTarget / 6, 0.1);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shade.counts.has('Wild Bay')).toBe(false);
-    expect(family.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shade.counts.has('Wild Bay')).toBe(true);
+    expect(family.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

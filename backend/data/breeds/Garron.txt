@@ -37,6 +37,10 @@
 -- Not gaited: the research names no extra gait, so the breed keeps the four standard gait scores.
 -- Default discipline Pleasure Driving. appearanceTendencyMeans are ruleComputedMeans on this profile, status
 -- derived.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Garron', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -45,14 +49,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e",
       "e/e"
     ],
-    "A_Agouti": [
-      "a/a",
-      "A/a",
-      "A/A",
-      "A/At",
-      "At/At",
-      "At/a"
-    ],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n"
     ],
@@ -113,14 +110,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e": 0.7093,
       "e/e": 0.0907
     },
-    "A_Agouti": {
-      "a/a": 0.0598,
-      "A/a": 0.5014,
-      "A/A": 0.2006,
-      "A/At": 0.1003,
-      "At/At": 0.0125,
-      "At/a": 0.1254
-    },
+    "A_Agouti": {"a/a": 0.0598, "A/a": 0.4964, "A/A": 0.1986, "A/At": 0.1003, "At/At": 0.0125, "At/a": 0.1254, "A+/A": 0.002, "A+/a": 0.005},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -199,10 +189,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {
-      "value": 538,
-      "status": "derived"
-    },
+    "bayBlackDistribution": {"value": 536, "status": "derived"},
     "sooty": {
       "value": 433,
       "status": "derived"
@@ -217,34 +204,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     }
   },
   "shadeBias": {
-    "Bay": {
-      "standard": 0.49,
-      "light": 0.09,
-      "blood": 0.12,
-      "copper": 0.09,
-      "dark": 0.16,
-      "honey": 0.05
-    },
-    "Seal Brown": {
-      "standard": 0.143,
-      "dark": 0.143,
-      "light": 0.143,
-      "sealskin": 0.143,
-      "black": 0.143,
-      "mahogany": 0.143,
-      "chocolate": 0.143
-    },
-    "Chestnut": {
-      "standard": 0.29,
-      "medium": 0.32,
-      "light": 0.11,
-      "golden": 0.07,
-      "dark": 0.21
-    },
-    "Black": {
-      "standard": 0.77,
-      "faded": 0.23
-    }
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Black": {"standard": 0.77, "faded": 0.23}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

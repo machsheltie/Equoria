@@ -81,15 +81,17 @@ describe('Henson horse in the real database (Equoria-tq7xh)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.15,
-      'A/a': 0.36,
-      'A/A': 0.256,
+      'A/a': 0.3564,
+      'A/A': 0.2534,
       'A/At': 0.128,
       'At/At': 0.016,
       'At/a': 0.09,
+      'A+/A': 0.0026,
+      'A+/a': 0.0036,
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.05 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 538, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 536, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

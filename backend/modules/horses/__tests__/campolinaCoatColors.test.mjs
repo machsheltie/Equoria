@@ -30,6 +30,10 @@
  * weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,7 +49,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Campolina.txt'
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
 // breed's A copies are At: A/A 0.3526, A/At 0.1763, At/At 0.022, A/a 0.1889, At/a 0.0472, a/a 0.213.
 // Seal brown is At/At and At/a: 0.0692 of all horses, 0.0692 / 0.787 = 8.79 percent of the bay family,
@@ -54,7 +58,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -81,18 +84,18 @@ const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1 };
 // Hard-coded targets from bead Equoria-gsb9w ("Equoria profile targets": named shade targets are
 // percentages of all generated horses).
 const beadShade = {
-  'Standard Bay': 5.88,
-  'Golden Bay': 1.08,
-  'Blood Bay': 1.44,
-  'Copper Bay': 1.08,
-  'Mahogany Bay': 1.92,
-  'Honey Bay': 0.6,
+  'Standard Bay': 5.8356,
+  'Golden Bay': 1.0719,
+  'Blood Bay': 1.4291,
+  'Copper Bay': 1.0719,
+  'Mahogany Bay': 1.9055,
+  'Honey Bay': 0.5955,
   'Standard Chestnut': 7.83,
   'Red Chestnut': 8.64,
   'Light Chestnut': 2.97,
   'Golden Chestnut': 1.89,
-  'Dark Chestnut': 4.05,
-  'Liver Chestnut': 1.62,
+  'Dark Chestnut': 2.835,
+  'Liver Chestnut': 2.835,
   'Nonfading Black': 2.31,
   'Fading Black': 0.69,
 };
@@ -274,9 +277,9 @@ describe('Campolina coat colors (Equoria-gsb9w)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -313,7 +316,18 @@ describe('Campolina coat colors (Equoria-gsb9w)', () => {
       }
     }
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2', 'D/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
@@ -321,11 +335,19 @@ describe('Campolina coat colors (Equoria-gsb9w)', () => {
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Bay Dun',
+      'Bay Dun Roan',
+      'Bay Roan',
       'Black',
+      'Blue Roan',
       'Chestnut',
       'Grulla',
+      'Grulla Roan',
       'Red Dun',
+      'Red Dun Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Dun',
     ]);
   });
 });

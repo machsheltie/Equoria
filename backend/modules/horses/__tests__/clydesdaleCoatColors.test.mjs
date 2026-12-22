@@ -22,6 +22,10 @@
  * the white loci, each seeded and sized so its tolerance is at least about 4 standard deviations of
  * the sampling error; five other seeds were checked offline and every one passed (worst deviation
  * recorded in the bead report).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -41,13 +45,19 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Clydesdale coat colors (Equoria-63q08)', () => {
@@ -125,22 +135,28 @@ describe('Clydesdale coat colors (Equoria-63q08)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Golden Bay'], 13.01, 0.15);
-    near(['Standard Bay'], 17.35, 0.15);
-    near(['Mahogany Bay'], 13.01, 0.15);
+    near(['Standard Bay'], 21.0709, 0.15);
+    near(['Golden Bay'], 3.8702, 0.15);
+    near(['Blood Bay'], 5.1602, 0.15);
+    near(['Copper Bay'], 3.8702, 0.15);
+    near(['Mahogany Bay'], 6.8803, 0.15);
+    near(['Honey Bay'], 2.1501, 0.15);
+    near(['Wild Bay'], 0.3681, 0.03);
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown share, and Seal Brown Roan on its own', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown share, and Seal Brown Roan on its own', () => {
     for (const name of sealNames) {
-      near([name], 0.975, 0.15);
+      near([name], 1.1375, 0.15);
     }
     expect(Math.abs(category('Seal Brown Roan') - 0.594)).toBeLessThan(0.15);
   });
 
   it('rolls each chestnut and black shade at its share of the whole breed (Dark and Liver together)', () => {
-    near(['Light Chestnut'], 6.69, 0.15);
-    near(['Red Chestnut'], 8.92, 0.15);
-    near(['Dark Chestnut', 'Liver Chestnut'], 6.69, 0.15);
+    near(['Standard Chestnut'], 6.467, 0.15);
+    near(['Red Chestnut'], 7.136, 0.15);
+    near(['Light Chestnut'], 2.453, 0.15);
+    near(['Golden Chestnut'], 1.561, 0.15);
+    near(['Dark Chestnut', 'Liver Chestnut'], 4.683, 0.15);
     near(['Nonfading Black'], 8.37, 0.15);
     near(['Fading Black'], 8.37, 0.15);
   });

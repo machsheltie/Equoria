@@ -26,6 +26,10 @@
  * computed from the seed file's tables.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -41,12 +45,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Strelets Arab.
 const familyRolls = 200000;
 const shadeRolls = 400000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -64,18 +67,18 @@ const chestnutNames = [
 // horses"; family totals Gray 76, Bay 15, Chestnut 9) and the seal brown ruling (At/At 0.04 of the
 // bay-based horses, so 0.96 of the bay target keeps a plain Bay name).
 const beadShade = {
-  'Standard Bay': 7.35,
-  'Golden Bay': 1.35,
-  'Blood Bay': 1.8,
-  'Copper Bay': 1.35,
-  'Mahogany Bay': 2.4,
-  'Honey Bay': 0.75,
+  'Standard Bay': 7.301,
+  'Golden Bay': 1.341,
+  'Blood Bay': 1.788,
+  'Copper Bay': 1.341,
+  'Mahogany Bay': 2.384,
+  'Honey Bay': 0.745,
   'Standard Chestnut': 2.61,
   'Red Chestnut': 2.88,
   'Light Chestnut': 0.99,
   'Golden Chestnut': 0.63,
-  'Dark Chestnut': 1.35,
-  'Liver Chestnut': 0.54,
+  'Dark Chestnut': 0.945,
+  'Liver Chestnut': 0.945,
 };
 const bayTarget = 15;
 const chestnutTarget = 9;
@@ -184,15 +187,15 @@ describe('Strelets Arab coat colors (Equoria-l2w2d)', () => {
     }
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the 0.6 seal brown share', () => {
+  it('rolls each of the six seal brown shades at one sixth of the 0.6 seal brown share', () => {
     for (const name of sealBrownNames) {
-      near(shade, [name], sealBrownShare / 7, sealShadeTolerance);
+      near(shade, [name], sealBrownShare / 6, sealShadeTolerance);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shade.counts.has('Wild Bay')).toBe(false);
-    expect(family.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shade.counts.has('Wild Bay')).toBe(true);
+    expect(family.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -206,7 +209,7 @@ describe('Strelets Arab coat colors (Equoria-l2w2d)', () => {
     const percents = { Bay: familyPercent.Bay, Chestnut: familyPercent.Chestnut, 'Seal Brown': sealBrownShare };
     const checks = [
       ...shadeChecks.map(c => ({ ...c, label: c.names.join('+') })),
-      ...['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(key => ({
+      ...['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(key => ({
         family: 'Seal Brown',
         key,
         tolerance: sealShadeTolerance,
@@ -233,7 +236,7 @@ describe('Strelets Arab coat colors (Equoria-l2w2d)', () => {
       }
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.disallowedCombinations).toEqual({});

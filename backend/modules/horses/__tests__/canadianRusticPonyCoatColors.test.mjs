@@ -33,6 +33,10 @@
  * (hard-coded below from the documented fit). Each expected share is a hard-coded constant from
  * the bead's targets or the fit above, never computed from the seed file. Every shade tolerance
  * is at most 0.15 points of the breed and below the shift a 0.05 change in its own weight causes.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,17 +54,16 @@ const familyRolls = 200000;
 const forcedRolls = 100000;
 const smallForcedRolls = 20000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 // Owner ruling 2026-12-11: 9.06% of the bay-like horses roll as seal brown.
 const bayKept = 0.9094;
 const chestnutNames = [
@@ -117,7 +120,7 @@ const shadeChecks = [
   ...sealBrownNames.map((name, index) => ({
     stream: 'seal',
     names: [name],
-    percent: sealTotal / 7,
+    percent: sealTotal / 6,
     family: 'Seal Brown',
     key: sealKeys[index],
     tolerance: 0.05,
@@ -318,7 +321,7 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   it('rolls bay, buckskin, black, chestnut and palomino at the documented fit', () => {
     near(share([...bayNames, ...sealBrownNames]), fitted.bay, 0.2);
     near(share(sealBrownNames), sealTotal, 0.1);
-    near(share([...buckskinNames, 'Seal Buckskin']), fitted.buckskin, 0.2);
+    near(share([...buckskinNames, 'Seal Buckskin', 'Sealskin']), fitted.buckskin, 0.2);
     near(share([...blackNames, 'Smoky Black']), fitted.black, 0.1);
     near(share(chestnutNames), fitted.chestnut, 0.1);
     near(share(palominoNames), fitted.palomino, 0.08);
@@ -341,17 +344,16 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   );
 
   it('names the seal brown modifiers on their own and counts them in their modifier family', () => {
-    for (const name of ['Seal Dun', 'Seal Brown Dunskin', 'Seal Buckskin', 'Seal Brown Roan']) {
+    for (const name of ['Seal Dun', 'Seal Brown Dunskin', 'Seal Buckskin', 'Sealskin', 'Seal Brown Roan']) {
       expect([name, families.has(name)]).toEqual([name, true]);
     }
     expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
     });
   });
 
@@ -374,9 +376,9 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
     only('buckskin', buckskinNames);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.has('Wild Bay')).toBe(false);
-    expect(forcedStreams.bay.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.has('Wild Bay')).toBe(true);
+    expect(forcedStreams.bay.has('Wild Bay')).toBe(false); // this stream forces the plain bay pairs
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -411,9 +413,12 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
 
   it('rolls only the named coats, never white, pinto, leopard, splash or brindle, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       'Smoky Black',
       ...chestnutNames,
@@ -445,7 +450,18 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'a/a']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual([
+      'A+/A',
+      'A+/A+',
+      'A+/At',
+      'A+/a',
+      'A/A',
+      'A/At',
+      'A/a',
+      'At/At',
+      'At/a',
+      'a/a',
+    ]);
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(0);
     expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(0);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);

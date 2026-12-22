@@ -38,6 +38,10 @@
  * bead's targets or the fit above, never computed from the seed file. Every tolerance is at most
  * 0.15 points of the breed, and every shade tolerance is below the shift a 0.05 change in its own
  * weight causes.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -56,17 +60,16 @@ const familyRolls = 1000000;
 const forcedRolls = 100000;
 const tolerance = 0.15;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 // 14.67% of the bay-like horses are seal brown (At/At 0.0103 + At/a 0.1026 over the non-a/a 0.7695).
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const chestnutNames = [
@@ -112,7 +115,7 @@ const shadeChecks = [
   ...sealBrownNames.map((name, index) => ({
     stream: 'seal',
     names: [name],
-    percent: sealTotal / 7,
+    percent: sealTotal / 6,
     family: 'Seal Brown',
     key: sealKeys[index],
   })),
@@ -307,8 +310,8 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
   it('rolls bay, buckskin, black, chestnut and palomino at the documented fit', () => {
     near(share([...bayNames, ...sealBrownNames]), fitted.bay);
     near(share(sealBrownNames), sealTotal);
-    near(share([...buckskinNames, 'Seal Buckskin']), fitted.buckskin);
-    near(share(['Seal Buckskin']), 1.2545);
+    near(share([...buckskinNames, 'Seal Buckskin', 'Sealskin']), fitted.buckskin);
+    near(share(['Seal Buckskin', 'Sealskin']), 1.2545);
     near(share([...blackNames, 'Smoky Black']), fitted.black);
     near(share(['Smoky Black']), 2.561);
     near(share(chestnutNames), fitted.chestnut);
@@ -334,13 +337,12 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
   it('names the seal brown with cream on its own and counts it with buckskin', () => {
     expect(families.has('Seal Buckskin')).toBe(true);
     expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
     });
   });
 
@@ -364,9 +366,9 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
     only('palomino', palominoNames);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.has('Wild Bay')).toBe(false);
-    expect(forcedStreams.bay.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.has('Wild Bay')).toBe(true);
+    expect(forcedStreams.bay.has('Wild Bay')).toBe(false); // this stream forces the plain bay pairs
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -388,9 +390,12 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
 
   it('rolls only the named coats, never gray, dun, roan, white, pinto or splash, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       'Smoky Black',
       ...chestnutNames,
@@ -411,7 +416,18 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/LP', 'LP/lp', 'lp/lp']);
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'a/a']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual([
+      'A+/A',
+      'A+/A+',
+      'A+/At',
+      'A+/a',
+      'A/A',
+      'A/At',
+      'A/a',
+      'At/At',
+      'At/a',
+      'a/a',
+    ]);
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1);
     expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1);
     expect(profile.disallowedCombinations).toEqual({});

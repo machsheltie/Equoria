@@ -38,6 +38,10 @@
  *   Genotype shares on the whole stream, fixed 0.3 points: e/e 16.67, E/e 40, E/E 43.33, a/a 40, Grey carriers 10.
  * Seeds: whole-breed 20264101, forced seal brown 20264102 (arbitrary, fixed before any run). Five other seeds were tried by
  * scratch script on the whole-breed and forced streams; the worst deviation found is stated in the Equoria-yygpm fix1 report.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -69,7 +73,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -79,31 +82,32 @@ const wholeSeed = 20264101;
 const sealSeed = 20264102;
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 18.433062 },
-  { names: ['Golden Bay'], percent: 3.385664 },
-  { names: ['Blood Bay'], percent: 4.514219 },
-  { names: ['Copper Bay'], percent: 3.385664 },
-  { names: ['Mahogany Bay'], percent: 6.018959 },
-  { names: ['Honey Bay'], percent: 1.880925 },
+  { names: ['Standard Bay'], percent: 18.2646 },
+  { names: ['Golden Bay'], percent: 3.3547 },
+  { names: ['Blood Bay'], percent: 4.473 },
+  { names: ['Copper Bay'], percent: 3.3547 },
+  { names: ['Mahogany Bay'], percent: 5.964 },
+  { names: ['Honey Bay'], percent: 1.8637 },
+  { names: ['Wild Bay'], percent: 0.3438 },
   { names: ['Nonfading Black'], percent: 23.099076 },
   { names: ['Fading Black'], percent: 6.899724 },
-  { names: ['Standard Chestnut'], percent: 4.35087 },
-  { names: ['Red Chestnut'], percent: 4.80096 },
-  { names: ['Light Chestnut'], percent: 1.65033 },
-  { names: ['Golden Chestnut'], percent: 1.05021 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 3.15063 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.054243 })),
-  { names: ['Dapple Grey'], percent: 2.886757 },
-  { names: ['Steel Grey'], percent: 0.533186 },
-  { names: ['Rose Grey'], percent: 0.921602 },
-  { names: ['White Grey'], percent: 5.330624 },
-  { names: ['Fleabitten Grey'], percent: 0.1728 },
-  { names: ['Light Dapple Grey'], percent: 0.155031 },
+  { names: ['Standard Chestnut'], percent: 4.3509 },
+  { names: ['Red Chestnut'], percent: 4.801 },
+  { names: ['Light Chestnut'], percent: 1.6503 },
+  { names: ['Golden Chestnut'], percent: 1.0502 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 3.1506 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.23 })),
+  { names: ['Dapple Grey'], percent: 2.2222 },
+  { names: ['Steel Grey'], percent: 1.1111 },
+  { names: ['Rose Grey'], percent: 3.3333 },
+  { names: ['White Grey'], percent: 1.1111 },
+  { names: ['Fleabitten Grey'], percent: 1.1111 },
+  { names: ['Light Dapple Grey'], percent: 1.1111 },
 ];
 const familyShareTargets = [
   {
     label: 'Bay',
-    names: ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'],
+    names: ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'],
     percent: 37.618495,
   },
   { label: 'Seal Brown', names: sealNames, percent: 7.379705 },
@@ -248,23 +252,26 @@ describe('Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygp
   it('takes one 5-point step from Chestnut to Bay (Q-DESK-682 B): e/e 0.1667, a/a 0.4, the 0.8/0.2 seal brown split kept', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.1667, 'E/e': 0.4, 'E/E': 0.4333 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'A/A': 0.0865,
+      'A/A': 0.0856,
       'A/At': 0.0432,
       'At/At': 0.0054,
-      'A/a': 0.3719,
+      'A/a': 0.3682,
       'At/a': 0.093,
       'a/a': 0.4,
+      'A+/A': 0.0009,
+      'A+/a': 0.0037,
     });
     expect(Object.values(profile.alleleWeights.E_Extension).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(Object.values(profile.alleleWeights.A_Agouti).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     // Seal brown split of Q-DESK-672: A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q.
     const weights = profile.alleleWeights.A_Agouti;
-    const p = weights['A/A'] + weights['A/At'] + weights['At/At'];
-    const q = weights['A/a'] + weights['At/a'];
-    expect(weights['A/A']).toBeCloseTo(0.64 * p, 3);
+    // Wild bay (A+, owner 2026-12-22) came out of A/A and A/a one for one, so it is put back before the split.
+    const p = weights['A/A'] + weights['A+/A'] + weights['A/At'] + weights['At/At'];
+    const q = weights['A/a'] + weights['A+/a'] + weights['At/a'];
+    expect(weights['A/A'] + weights['A+/A']).toBeCloseTo(0.64 * p, 3);
     expect(weights['A/At']).toBeCloseTo(0.32 * p, 3);
     expect(weights['At/At']).toBeCloseTo(0.04 * p, 3);
-    expect(weights['A/a']).toBeCloseTo(0.8 * q, 3);
+    expect(weights['A/a'] + weights['A+/a']).toBeCloseTo(0.8 * q, 3);
     expect(weights['At/a']).toBeCloseTo(0.2 * q, 3);
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });
   });
@@ -281,17 +288,16 @@ describe('Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygp
     expect(profile.shadeBias.Black).toEqual({ standard: 0.77, faded: 0.23 });
     expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.08, pangare: 0.15, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 549, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 547, status: 'derived' });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!['E_Extension', 'A_Agouti', 'G_Gray'].includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
@@ -300,14 +306,14 @@ describe('Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygp
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
   });
 
-  it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream (family about 7% of founders)', () => {
+  it('rolls each Seal Brown shade at one sixth of the family on a forced-loci stream (family about 7% of founders)', () => {
     expect(sealCounts.size).toBe(sealNames.length);
     for (const name of sealNames) {
       const share = ((sealCounts.get(name) ?? 0) / sealRolls) * 100;
-      const within = 100 / 7;
+      const within = 100 / 6;
       expect([name, Math.abs(share - within) < shareTolerance(within, sealRolls, shadeCap)]).toEqual([name, true]);
     }
-    expect(deviationsInTolerance(100 / 7, sealRolls, shadeCap)).toBeGreaterThanOrEqual(4);
+    expect(deviationsInTolerance(100 / 6, sealRolls, shadeCap)).toBeGreaterThanOrEqual(4);
   });
 
   const genotypeShare = label =>
@@ -340,8 +346,8 @@ describe('Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygp
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shadeCounts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shadeCounts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -371,7 +377,7 @@ describe('Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygp
       ]),
       ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ['Bay with Seal Brown', deviationsInTolerance(44.998, wholeRolls, familyCap)],
-      ['Seal Brown within the family', deviationsInTolerance(100 / 7, sealRolls, shadeCap)],
+      ['Seal Brown within the family', deviationsInTolerance(100 / 6, sealRolls, shadeCap)],
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
     // No shade check is looser than the cap, and no check is below 4.

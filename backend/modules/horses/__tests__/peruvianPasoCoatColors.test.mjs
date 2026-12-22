@@ -55,8 +55,8 @@
  * Fail-before: the old seed (e/e 0.30, E/e 0.42, E/E 0.28) fails the Chestnut, family and plain-shade checks (the
  * base-family share check and the plain Chestnut, Bay and Black shade check among them).
  * The eight small families roll the engine's own selectShade 1.8M times on their coat name (Palomino and Buckskin on their
- * shade names pale/golden/copper and cream/golden/burnished), and 5,000 real phenotype rolls of the same genotype prove the
- * engine reaches those coats and stores only those shades (the smallest share, 9.09 per cent, has 450 expected rolls).
+ * own shade names), and 5,000 real phenotype rolls of the same genotype prove the
+ * engine reaches those coats and stores only those shades (the smallest share, 5 per cent, has 250 expected rolls).
  * Meta-test: "sizes every check at 4 sampling deviations or more" computes the sd multiple of every check from the same
  * named constants the assertions read (shareChecks, plainChecks, modifierChecks, shadeFamilies, stratumShare, shadeCap,
  * roll counts), so a target, tolerance or roll count cannot change without the meta-test seeing it, and fails under 4.
@@ -70,6 +70,10 @@
  * so a very rare stray name is less likely to show there; the never-rolls streams above cover the Seal Brown names.
  * Runtime: measured in jest through the lock, jest wall time 87.6 s and 82.0 s (two runs, whole file, 52 tests, timeouts unchanged at 120 s and 150 s per hook). Before the speed round it measured 125.0 s and 139.4 s (two reviewer runs).
  * Seal Brown shade weights are 0.143 each (sum 1.001); the engine normalises, so the test uses exactly 1/7.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -109,14 +113,20 @@ const deviationsInTolerance = (percent, count, tol) => tol / sampleDeviation(per
 // Founder share (per cent of all starters) of each plain-coat stratum, hand worked from the seed weights.
 const stratumShare = { chestnut: 27.0048, bay: 32.4996, black: 12.5385, seal: 5.1153 };
 const stratumRolls = { chestnut: chestnutRolls, bay: bayRolls, black: blackRolls, seal: sealRolls };
-const sealShadeShare = 100 / 7;
+const sealShadeShare = 100 / 6;
 const plainChecks = [
-  ['chestnut', ['Light Chestnut'], 30],
-  ['chestnut', ['Red Chestnut'], 40],
-  ['chestnut', ['Dark Chestnut', 'Liver Chestnut'], 30],
-  ['bay', ['Golden Bay'], 30],
-  ['bay', ['Standard Bay'], 40],
-  ['bay', ['Mahogany Bay'], 30],
+  ['chestnut', ['Standard Chestnut'], 29],
+  ['chestnut', ['Red Chestnut'], 32],
+  ['chestnut', ['Light Chestnut'], 11],
+  ['chestnut', ['Golden Chestnut'], 7],
+  ['chestnut', ['Dark Chestnut', 'Liver Chestnut'], 21],
+  ['bay', ['Golden Bay'], 8.9236],
+  ['bay', ['Standard Bay'], 48.5841],
+  ['bay', ['Mahogany Bay'], 15.8642],
+  ['bay', ['Blood Bay'], 11.8981],
+  ['bay', ['Copper Bay'], 8.9236],
+  ['bay', ['Honey Bay'], 4.9576],
+  ['bay', ['Wild Bay'], 0.8488],
   ['black', ['Fading Black'], 50],
   ['black', ['Nonfading Black'], 50],
 ];
@@ -124,7 +134,9 @@ const plainChecks = [
 const modifierChecks = [
   ['Seal Brown Roan', 'roan', 3.6667, 0.04, roanRolls, 0.15],
   ['Seal Dun', 'dun', 3.2148, 0.04, dunRolls, 0.15],
-  ['Seal Buckskin', 'cream', 7.6308, 0.09, creamRolls, 0.15],
+  // Seal Buckskin is three quarters of the coat, Sealskin the fourth shade.
+  ['Seal Buckskin', 'cream', 5.7231, 0.09, creamRolls, 0.15],
+  ['Sealskin', 'cream', 1.9077, 0.09, creamRolls, 0.15],
   ['Seal Brown Dunskin', 'cream', 0.3312, 0.09, creamRolls, 0.05],
 ];
 // Share checks on the genotype counts of the 500,000-roll stream of the first block, and the pooled Grey check on the
@@ -214,13 +226,15 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
   it('leaves Agouti, the derived mean, Cream, Dun, Grey, Roan and markings unchanged', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
-      'A/a': 0.36,
-      'A/A': 0.192,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
       'A/At': 0.096,
       'At/At': 0.012,
       'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.91, 'n/Cr': 0.09 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.92, 'G/g': 0.08 });
@@ -236,7 +250,7 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the four
 // the breed's Cream, Dun and Roan genes roll, and all the rest, which it has no gene for. The lockstep test keeps this
 // complete, so a name added to the namer fails here until it is listed.
-const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -278,7 +292,6 @@ const sealShades = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -303,16 +316,23 @@ const shadeFamilies = [
   {
     key: 'palomino',
     coat: 'Palomino',
-    names: ['Light Palomino', 'Golden Palomino', 'Dark Palomino'],
+    names: [
+      'Light Palomino',
+      'Golden Palomino',
+      'Dark Palomino',
+      'Classic Palomino',
+      'Chocolate Palomino',
+      'Isabella Palomino',
+    ],
     genotype: { E_Extension: 'e/e', Cr_Cream: 'n/Cr' },
-    expected: { pale: 30, golden: 40, copper: 30 },
+    expected: { standard: 35, golden: 25, light: 15, dark: 12, chocolate: 8, isabella: 5 },
   },
   {
     key: 'buckskin',
     coat: 'Buckskin',
-    names: ['Buttermilk Buckskin', 'Golden Buckskin', 'Classic Buckskin'],
+    names: ['Buttermilk Buckskin', 'Golden Buckskin', 'Classic Buckskin', 'Copper Buckskin'],
     genotype: { Cr_Cream: 'n/Cr' },
-    expected: { cream: 30, golden: 40, burnished: 30 },
+    expected: { standard: 45, golden: 28, cream: 17, copper: 10 },
   },
   {
     key: 'smokyBlack',
@@ -413,6 +433,12 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Peruvian Paso.txt'));
     const { E_Extension: extension, A_Agouti: agouti, D_Dun: dun } = profile.alleleWeights;
+    // The generator gives the last listed pair whatever the weights leave short of 1, so a forced stream whose pairs
+    // have different names needs weights that add up to 1.
+    const whole = weights => {
+      const total = Object.values(weights).reduce((sum, weight) => sum + weight, 0);
+      return Object.fromEntries(Object.entries(weights).map(([pair, weight]) => [pair, weight / total]));
+    };
     const notChestnut = pick(extension, ['E/e', 'E/E']);
     // Masks forced off: not Grey, not Cream, not Roan, not Dun (the other Dun genotypes keep their own weights).
     const unmasked = {
@@ -425,7 +451,11 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     // Plain coats of the four base families, each on its own seed, through the real generator and namer.
     plain.chestnut = rollNames(forcedProfile({ ...unmasked, E_Extension: { 'e/e': 1 } }), 20261931, chestnutRolls);
     plain.bay = rollNames(
-      forcedProfile({ ...unmasked, E_Extension: notChestnut, A_Agouti: pick(agouti, ['A/a', 'A/A', 'A/At']) }),
+      forcedProfile({
+        ...unmasked,
+        E_Extension: notChestnut,
+        A_Agouti: whole(pick(agouti, ['A/a', 'A/A', 'A/At', 'A+/a', 'A+/A'])),
+      }),
       20261932,
       bayRolls,
     );
@@ -506,8 +536,15 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
       inStratum(plain[family], group, expected, family);
     }
     const allowed = {
-      chestnut: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
-      bay: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'],
+      chestnut: [
+        'Light Chestnut',
+        'Red Chestnut',
+        'Dark Chestnut',
+        'Liver Chestnut',
+        'Standard Chestnut',
+        'Golden Chestnut',
+      ],
+      bay: ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
       black: ['Fading Black', 'Nonfading Black'],
       seal: sealShades,
     };
@@ -516,14 +553,14 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     }
   });
 
-  it('each of the seven plain Seal Brown shades is one seventh of the plain family, 0.7308 per cent of founders', () => {
+  it('each of the six plain Seal Brown shades is one sixth of the plain family, 0.8526 per cent of founders', () => {
     for (const shade of sealShades) {
       expect(plain.seal.has(shade)).toBe(true);
       inStratum(plain.seal, [shade], sealShadeShare, 'seal');
     }
   });
 
-  it('names each seal-brown modifier: Seal Brown Roan 3.6667, Seal Dun 3.2148, Seal Buckskin 7.6308, Dunskin 0.3312 of founders', () => {
+  it('names each seal-brown modifier: Seal Brown Roan 3.6667, Seal Dun 3.2148, Seal Buckskin 5.7231, Sealskin 1.9077, Dunskin 0.3312 of founders', () => {
     // Per cent of Seal Brown founders, measured inside the stratum whose forced allele has the stated weight.
     const share = (names, name, weight) => {
       const total = [...names.values()].reduce((sum, count) => sum + count, 0);
@@ -545,7 +582,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
         deviationsInTolerance(expected, stratumRolls[family], stratumTolerance(family)),
       ]),
       [
-        'Seal Brown plain shade (one seventh)',
+        'Seal Brown plain shade (one sixth)',
         deviationsInTolerance(sealShadeShare, sealRolls, stratumTolerance('seal')),
       ],
       ...modifierChecks.map(([name, , expected, weight, count, tol]) => [
@@ -581,7 +618,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
 
   it('rolls the seal brown modifiers it does have by their own names on the whole real profile', () => {
     expect(rollingSealModifierNames).toEqual(modifierChecks.map(([name]) => name));
-    for (const name of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin']) {
+    for (const name of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin']) {
       expect([name, fullSealNames.has(name)]).toEqual([name, true]);
     }
   });
@@ -589,7 +626,8 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    const named = new Set();
+    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
+    const named = new Set(['Sealskin']);
     let notSealBase = 0;
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
@@ -649,7 +687,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
 
   it('documented cost: the seed shade weights stay as approved, only the engine rounding shows in Red Roan', () => {
     expect(profile.shadeBias['Red Roan']).toEqual({ light: 0.45, standard: 0.35, dark: 0.2 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias['Blue Roan']).toEqual({ light: 0.4, standard: 0.4, dark: 0.2 });
     expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
   });

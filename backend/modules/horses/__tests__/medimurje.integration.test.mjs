@@ -40,6 +40,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.336, 'A/a': 0.3712, 'A/A': 0.128, 'A/At': 0.064, 'At/At': 0.008, 'At/a': 0.0928 },
+  },
+};
+
 describe('Medimurje in the real database (Equoria-n6i59)', () => {
   let row;
 
@@ -72,11 +82,13 @@ describe('Medimurje in the real database (Equoria-n6i59)', () => {
     const { alleleWeights } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.336,
-      'A/a': 0.3712,
-      'A/A': 0.128,
+      'A/a': 0.3675,
+      'A/A': 0.1267,
       'A/At': 0.064,
       'At/At': 0.008,
       'At/a': 0.0928,
+      'A+/A': 0.0013,
+      'A+/a': 0.0037,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
@@ -91,7 +103,7 @@ describe('Medimurje in the real database (Equoria-n6i59)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -108,8 +120,8 @@ describe('Medimurje in the real database (Equoria-n6i59)', () => {
         (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(replayed.alleleWeights.A_Agouti);
     });
   });
 

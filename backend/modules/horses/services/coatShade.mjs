@@ -58,34 +58,49 @@ function shadeSlots(shadeObj) {
  * @returns {string} shade string
  */
 export function selectShade(colorName, shadeBias, genotypeHash, shadeRng) {
+  return pickShade(colorName, shadeBias, genotypeHash, shadeRng).shade;
+}
+
+/**
+ * selectShade plus where the roll landed inside the picked shade's own slots
+ * (0 up to, not including, 1). One shade can hold two owner names (Dark and Liver
+ * Chestnut); the position picks between them without another random draw. It is
+ * null when nothing was rolled, and the genotype hash then picks the name.
+ *
+ * @returns {{ shade: string, within: number|null }}
+ */
+export function pickShade(colorName, shadeBias, genotypeHash, shadeRng) {
+  const plain = { shade: 'standard', within: null };
   if (!shadeBias || typeof shadeBias !== 'object') {
-    return 'standard';
+    return plain;
   }
 
   const shadeObj = shadeBias[colorName];
   if (!shadeObj || typeof shadeObj !== 'object') {
-    return 'standard';
+    return plain;
   }
 
   const slotList = shadeSlots(shadeObj);
   const totalSlots = slotList.reduce((sum, { slots }) => sum + slots, 0);
   if (totalSlots === 0) {
-    return 'standard';
+    return plain;
   }
 
   // Equoria-de7ts: a rolled shade follows the weights. The genotype hash cannot:
   // a breed's few common genotypes each fix one shade, so some shades of a color
   // came up almost never (one Bay shade 23 times in ~20,000 Saddlebred bays).
+  const rolled = typeof shadeRng === 'function' ? shadeRng() * totalSlots : null;
   const index =
-    typeof shadeRng === 'function'
-      ? Math.min(totalSlots - 1, Math.floor(shadeRng() * totalSlots))
-      : genotypeHash % totalSlots;
+    rolled === null ? genotypeHash % totalSlots : Math.min(totalSlots - 1, Math.floor(rolled));
   let passed = 0;
   for (const { shade, slots } of slotList) {
-    passed += slots;
-    if (index < passed) {
-      return shade;
+    if (index < passed + slots) {
+      return {
+        shade,
+        within: rolled === null ? null : Math.min((rolled - passed) / slots, 0.999999),
+      };
     }
+    passed += slots;
   }
-  return slotList[slotList.length - 1].shade;
+  return { ...plain, shade: slotList[slotList.length - 1].shade };
 }

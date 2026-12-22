@@ -23,6 +23,10 @@
  * Tolerances: family 0.3 points on a 100,000-roll stream, shade 0.15 points on its own 400,000-roll stream. A 0.05 change
  * of any shade weight moves that shade by more than 0.3 points, so these detect it.
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -36,14 +40,14 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Hequ horse.txt');
 const defaultRolls = 100000;
-const shadeRolls = 400000;
+// Raised from 400,000 (Equoria-j6cg4): the Standard Bay check was only 2.8 sampling deviations.
+const shadeRolls = 900000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -146,17 +150,21 @@ describe('Hequ horse coat colors (Equoria-0bo81)', () => {
   });
 
   it('rolls the bay shades at their weights', () => {
-    near(shadeStream, ['Standard Bay'], 10.1783, 0.15);
-    near(shadeStream, ['Golden Bay'], 7.6337, 0.15);
-    near(shadeStream, ['Mahogany Bay'], 7.6337, 0.15);
-    near(shadeStream, ['Blood Bay', 'Copper Bay', 'Honey Bay'], 0, 0.001);
+    near(shadeStream, ['Standard Bay'], 12.3588, 0.15);
+    near(shadeStream, ['Golden Bay'], 2.27, 0.15);
+    near(shadeStream, ['Blood Bay'], 3.0266, 0.15);
+    near(shadeStream, ['Copper Bay'], 2.27, 0.15);
+    near(shadeStream, ['Mahogany Bay'], 4.0355, 0.15);
+    near(shadeStream, ['Honey Bay'], 1.2611, 0.15);
+    near(shadeStream, ['Wild Bay'], 0.2236, 0.04);
   });
 
   it('rolls the chestnut shades at their weights', () => {
-    near(shadeStream, ['Red Chestnut'], 8.5199, 0.15);
-    near(shadeStream, ['Light Chestnut'], 6.3899, 0.15);
-    near(shadeStream, ['Dark Chestnut', 'Liver Chestnut'], 6.3899, 0.15);
-    near(shadeStream, ['Standard Chestnut', 'Golden Chestnut'], 0, 0.001);
+    near(shadeStream, ['Standard Chestnut'], 6.1769, 0.15);
+    near(shadeStream, ['Red Chestnut'], 6.8159, 0.15);
+    near(shadeStream, ['Light Chestnut'], 2.343, 0.15);
+    near(shadeStream, ['Golden Chestnut'], 1.491, 0.15);
+    near(shadeStream, ['Dark Chestnut', 'Liver Chestnut'], 4.473, 0.15);
   });
 
   it('rolls the black shades at their weights', () => {
@@ -164,9 +172,9 @@ describe('Hequ horse coat colors (Equoria-0bo81)', () => {
     near(shadeStream, ['Fading Black'], 9.9399, 0.15);
   });
 
-  it('rolls each of the seven seal brown shades at 0.6248', () => {
+  it('rolls each of the six seal brown shades at 0.6248', () => {
     for (const name of sealBrownNames) {
-      near(shadeStream, [name], 0.6248, 0.15);
+      near(shadeStream, [name], 4.3735 / 6, 0.15);
     }
   });
 
@@ -184,6 +192,7 @@ describe('Hequ horse coat colors (Equoria-0bo81)', () => {
       'Grulla',
       'Red Dun',
       'Seal Brown',
+      'Seal Dun',
     ]);
   });
 });

@@ -19,6 +19,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file
  * profile and a seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,7 +44,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -90,6 +93,7 @@ describe('Guizhou Pony coat colors (Equoria-n67nc)', () => {
       'Copper Bay',
       'Mahogany Bay',
       'Honey Bay',
+      'Wild Bay',
       'Standard Chestnut',
       'Red Chestnut',
       'Light Chestnut',
@@ -109,7 +113,19 @@ describe('Guizhou Pony coat colors (Equoria-n67nc)', () => {
   });
 
   it('rolls the coat families at the research shares: bay 49, chestnut 25, black 9, gray 12.5, dun 4.5', () => {
-    near(['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', ...sealBrownNames], 49);
+    near(
+      [
+        'Standard Bay',
+        'Golden Bay',
+        'Blood Bay',
+        'Copper Bay',
+        'Mahogany Bay',
+        'Honey Bay',
+        'Wild Bay',
+        ...sealBrownNames,
+      ],
+      49,
+    );
     near(sealBrownNames, 49 * (1 - bayKept));
     near(
       ['Standard Chestnut', 'Red Chestnut', 'Light Chestnut', 'Golden Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
@@ -155,9 +171,20 @@ describe('Guizhou Pony coat colors (Equoria-n67nc)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'a/a']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual([
+      'A+/A',
+      'A+/A+',
+      'A+/At',
+      'A+/a',
+      'A/A',
+      'A/At',
+      'A/a',
+      'At/At',
+      'At/a',
+      'a/a',
+    ]);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun', 'Seal Brown'].sort(),
+      ['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun', 'Seal Brown', 'Seal Dun'].sort(),
     );
     expect(counts.has('Standard Seal Brown')).toBe(true);
   });

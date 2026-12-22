@@ -52,6 +52,10 @@
  *
  * Documented cost: the real breed's color frequencies are unpublished; one step is the most the audit's evidence
  * supports (Q-DESK-682 B), so Grey may still be rarer than the source's wording suggests; later steps await Stacey.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -83,7 +87,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -92,7 +95,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -103,7 +105,7 @@ const forcedStream = {
   seed: 20261252,
   count: 1000000,
   loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
-  shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+  shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
 };
 const wholeSeed = 20261251;
 const absentSealModifierNames = [
@@ -122,29 +124,46 @@ const absentSealModifierNames = [
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 10.9475 },
-  { names: ['Golden Bay'], percent: 8.2106 },
-  { names: ['Mahogany Bay'], percent: 8.2106 },
-  { names: ['Red Chestnut'], percent: 8.32 },
-  { names: ['Light Chestnut'], percent: 6.24 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 6.24 },
+  { names: ['Standard Bay'], percent: 13.2953 },
+  { names: ['Golden Bay'], percent: 2.442 },
+  { names: ['Mahogany Bay'], percent: 4.3413 },
+  { names: ['Blood Bay'], percent: 3.256 },
+  { names: ['Copper Bay'], percent: 2.442 },
+  { names: ['Honey Bay'], percent: 1.3567 },
+  { names: ['Wild Bay'], percent: 0.2355 },
+  { names: ['Red Chestnut'], percent: 6.656 },
+  { names: ['Light Chestnut'], percent: 2.288 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.368 },
+  { names: ['Standard Chestnut'], percent: 6.032 },
+  { names: ['Golden Chestnut'], percent: 1.456 },
   { names: ['Nonfading Black'], percent: 6.188 },
   { names: ['Fading Black'], percent: 6.188 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.6365 })),
-  { names: ['Dapple Grey'], percent: 9.2509 },
-  { names: ['Steel Grey'], percent: 3.8161 },
-  { names: ['Rose Grey'], percent: 8.388 },
-  { names: ['White Grey'], percent: 6.9235 },
-  { names: ['Fleabitten Grey'], percent: 2.6106 },
-  { names: ['Light Dapple Grey'], percent: 4.0108 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.7426 })),
+  { names: ['Dapple Grey'], percent: 7.7778 },
+  { names: ['Steel Grey'], percent: 3.8889 },
+  { names: ['Rose Grey'], percent: 11.6666 },
+  { names: ['White Grey'], percent: 3.8889 },
+  { names: ['Fleabitten Grey'], percent: 3.8889 },
+  { names: ['Light Dapple Grey'], percent: 3.8889 },
 ];
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 20.8,
   },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 27.3686 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 27.3686,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 4.4554 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 12.376 },
   { label: 'Grey (all names)', names: greyNames, percent: 35 },
@@ -249,16 +268,15 @@ describe('Hirzai coat colors (Equoria-1xgtn)', () => {
 
   it('keeps the four shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
     });
@@ -307,7 +325,9 @@ describe('Hirzai coat colors (Equoria-1xgtn)', () => {
   });
 
   it('makes Grey the largest single family, ahead of the Bay family', () => {
-    expect(shareOf(greyNames)).toBeGreaterThan(shareOf(['Standard Bay', 'Golden Bay', 'Mahogany Bay']));
+    expect(shareOf(greyNames)).toBeGreaterThan(
+      shareOf(['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay']),
+    );
     expect(shareOf(greyNames)).toBeGreaterThan(shareOf(familyShareTargets[0].names));
   });
 
@@ -316,7 +336,7 @@ describe('Hirzai coat colors (Equoria-1xgtn)', () => {
     expect(forced.mismatches).toBe(0);
   });
 
-  it(`rolls the seven Seal Brown names within 0.15 points of the family on a forced-loci stream (${forcedStream.count} rolls)`, () => {
+  it(`rolls the six Seal Brown names within 0.15 points of the family on a forced-loci stream (${forcedStream.count} rolls)`, () => {
     expect([...forced.tallies.keys()].sort()).toEqual([...sealNames].sort());
     for (const [key, percent] of Object.entries(forcedStream.shares)) {
       const share = ((forced.tallies.get(key) ?? 0) / forcedStream.count) * 100;
@@ -355,11 +375,13 @@ describe('Hirzai coat colors (Equoria-1xgtn)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.32, 'E/e': 0.42, 'E/E': 0.26 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.28,
-      'A/a': 0.36,
-      'A/A': 0.1728,
+      'A/a': 0.3564,
+      'A/A': 0.1711,
       'A/At': 0.0864,
       'At/At': 0.0108,
       'At/a': 0.09,
+      'A+/A': 0.0017,
+      'A+/a': 0.0036,
     });
     expect(profile.markingBias.face).toEqual({ none: 0.2, star: 0.18, strip: 0.16, blaze: 0.28, snip: 0.18 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.55);

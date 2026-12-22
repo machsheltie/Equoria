@@ -44,18 +44,31 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 
 // Agouti as it was before the step (old contract).
 const oldAgouti = { 'a/a': 0.7, 'A/a': 0.16, 'A/A': 0.064, 'A/At': 0.032, 'At/At': 0.004, 'At/a': 0.04 };
+// Today's weights: the step, then one part in a hundred of plain bay to wild bay (Equoria-j6cg4).
 const newAgouti = {
   'a/a': 0.75,
-  'A/a': 0.133334,
-  'A/A': 0.053333,
+  'A/a': 0.132034,
+  'A/A': 0.052833,
   'A/At': 0.026667,
   'At/At': 0.003333,
   'At/a': 0.033333,
+  'A+/A': 0.0005,
+  'A+/a': 0.0013,
 };
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.A_Agouti = JSON.parse(JSON.stringify(oldAgouti));
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.75, 'A/a': 0.133334, 'A/A': 0.053333, 'A/At': 0.026667, 'At/At': 0.003333, 'At/a': 0.033333 },
+  },
 };
 
 describe('Kladruber colors in the real database (Equoria-ifax2)', () => {
@@ -88,7 +101,18 @@ describe('Kladruber colors in the real database (Equoria-ifax2)', () => {
   it('stores the stepped Agouti weights, Bay still allowed, and leaves the rest of the profile alone', () => {
     const { alleleWeights, allowedAlleles, markingBias, shadeBias } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti).toEqual(newAgouti);
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.5, 'G/g': 0.35, 'G/G': 0.15 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.02, 'E/e': 0.3, 'E/E': 0.68 });
     expect(shadeBias.Black).toEqual({ standard: 0.6, faded: 0.4 });
@@ -104,7 +128,7 @@ describe('Kladruber colors in the real database (Equoria-ifax2)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'Kladruber Cross', breedGeneticProfile: { alleleWeights: { A_Agouti: oldAgouti } } },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);

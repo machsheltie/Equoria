@@ -30,6 +30,10 @@
  *
  * The genotype and the phenotype rolls each have their own seeded stream, 400,000 rolls, so the
  * small shares settle inside their tolerances.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,12 +48,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Gypsy horse.txt');
 const rolls = 400000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -319,9 +322,12 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
 
   it('rolls only the named plain coats, with no white, leopard, roan, frame, splash or brindle', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...chestnutNames,
       ...plainBlackNames,
       'Smoky Black',
@@ -339,8 +345,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     near([...plainBlackNames, 'Smoky Black'], fitted.black, 0.2);
     near(chestnutNames, fitted.chestnut, 0.2);
     near(palominoNames, fitted.palomino, 0.15);
-    near([...buckskinNames, 'Seal Buckskin'], fitted.buckskin, 0.15);
-    near(['Seal Buckskin'], fitted.buckskin * (1 - bayKept), 0.1);
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], fitted.buckskin, 0.15);
+    near(['Seal Buckskin', 'Sealskin'], fitted.buckskin * (1 - bayKept), 0.1);
     near(['Smoky Black'], 4.39, 0.15);
   });
 
@@ -366,14 +372,14 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     }
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown share', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown share', () => {
     for (const name of sealBrownNames) {
-      near([name], (fitted.bay * (1 - bayKept)) / 7, 0.06);
+      near([name], (fitted.bay * (1 - bayKept)) / 6, 0.06);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -410,8 +416,15 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Perlino',
       'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

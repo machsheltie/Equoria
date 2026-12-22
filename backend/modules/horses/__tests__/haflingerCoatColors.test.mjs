@@ -24,6 +24,10 @@
  * Chestnut shade shares are 5/11, 4/11, 2/11 (engine slot rounding of 0.45, 0.40, 0.15, unchanged by this bead). Halving or
  * doubling the Sabino 1 weight moves its share by 0.25 points, five times the tolerance, so it fails; on the old seed (no SB1/n)
  * the founder check, the sabino flag check, and the stored-weight check fail.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -57,11 +61,21 @@ const deviationsInTolerance = (percent, count, cap) =>
 // The one family with a rolled shade table that founders can reach (hard-coded percent of the family).
 // The engine scales weights 0.45, 0.40, 0.15 to 10 slots and rounds: 5, 4 and 2 of 11 slots.
 const chestnutShades = [
-  ['light', 45.4545],
-  ['medium', 36.3636],
-  ['dark', 18.1818],
+  // Standard joins at 29 and Golden at 7 in a hundred; the researched 45 / 40 / 15 keep their proportions in the rest.
+  ['standard', 29],
+  ['golden', 7],
+  ['light', 28.8],
+  ['medium', 25.6],
+  ['dark', 9.6],
 ];
-const chestnutNames = ['Dark Chestnut', 'Light Chestnut', 'Liver Chestnut', 'Red Chestnut'];
+const chestnutNames = [
+  'Dark Chestnut',
+  'Light Chestnut',
+  'Liver Chestnut',
+  'Red Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 
 // Forced-locus founders: every genotype that could bring a seal brown or sabino coat to a Haflinger.
 const forcedBase = {
@@ -160,7 +174,13 @@ describe('Haflinger coat colors (Equoria-5cv5r)', () => {
     });
     expect(profile.markingBias.maxLegsMarked).toBe(1);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.98, pangare: 0.1, rabicano: 0.03 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.45, medium: 0.4, dark: 0.15 });
+    expect(profile.shadeBias.Chestnut).toEqual({
+      light: 0.288,
+      medium: 0.256,
+      dark: 0.096,
+      standard: 0.29,
+      golden: 0.07,
+    });
   });
 
   it('rolls one-copy Sabino 1 at about 1 in 200 founders (0.5%)', () => {
@@ -175,8 +195,8 @@ describe('Haflinger coat colors (Equoria-5cv5r)', () => {
     near((sabinoFlags / phenotypeRolls) * 100, 0.5, phenotypeRolls, rareCap);
   });
 
-  it('keeps every founder a Chestnut with the four Chestnut shade names and no Seal Brown coat', () => {
-    expect([...founderNames].sort()).toEqual(chestnutNames);
+  it('keeps every founder a Chestnut with the six Chestnut shade names and no Seal Brown coat', () => {
+    expect([...founderNames].sort()).toEqual([...chestnutNames].sort());
     expect(sealNamed).toBe(0);
   });
 

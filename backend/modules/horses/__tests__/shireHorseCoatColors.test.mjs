@@ -76,6 +76,10 @@
  *
  * Documented cost: no published figure sets the Sabino 1 share of the Shire, and Shire white (blaze, stockings) is
  * a separate trait that this step leaves exactly as it was; 15% is still a game estimate and later steps await Stacey.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -108,7 +112,7 @@ const deviationsInTolerance = (percent, count, cap) =>
 // the family. Every share is a hard-coded percent of the family. The shade roll is the engine's own selectShade on the
 // family's seed weights, the call calculateBreedPhenotype makes for that family; a lockstep check below proves, for
 // lockstepRolls horses drawn by the real generator and named by the real namer, that the namer's shade and name
-// equal the direct roll's on the same random numbers. Chestnut (4.04% of founders, under 5%) has three shades whose
+// equal the direct roll's on the same random numbers. Chestnut (4.04% of founders, under 5%) has five shades whose
 // names are listed in names; Red Roan and Blue Roan keep their family name; Seal Brown is named by shade.
 const forcedStreams = [
   {
@@ -117,8 +121,14 @@ const forcedStreams = [
     count: 1800000,
     loci: { E_Extension: 'e/e', A_Agouti: 'A/A', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     by: 'shade',
-    shares: { light: 30, medium: 40, dark: 30 },
-    names: { light: ['Light Chestnut'], medium: ['Red Chestnut'], dark: ['Dark Chestnut', 'Liver Chestnut'] },
+    shares: { standard: 29, medium: 32, light: 11, golden: 7, dark: 21 },
+    names: {
+      standard: ['Standard Chestnut'],
+      medium: ['Red Chestnut'],
+      light: ['Light Chestnut'],
+      golden: ['Golden Chestnut'],
+      dark: ['Dark Chestnut', 'Liver Chestnut'],
+    },
   },
   {
     family: 'Red Roan',
@@ -143,13 +153,12 @@ const forcedStreams = [
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     by: 'name',
     shares: {
-      'Standard Seal Brown': 14.2857,
-      'Dark Seal Brown': 14.2857,
-      'Light Seal Brown': 14.2857,
-      Sealskin: 14.2857,
-      'Black Seal Brown': 14.2857,
-      'Mahogany Seal Brown': 14.2857,
-      'Chocolate Seal Brown': 14.2857,
+      'Standard Seal Brown': 16.6667,
+      'Dark Seal Brown': 16.6667,
+      'Light Seal Brown': 16.6667,
+      'Black Seal Brown': 16.6667,
+      'Mahogany Seal Brown': 16.6667,
+      'Chocolate Seal Brown': 16.6667,
     },
   },
 ];
@@ -167,7 +176,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -176,7 +184,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -197,33 +204,50 @@ const absentSealModifierNames = [
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Equoria-sa91s: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 14.2537 },
-  { names: ['Golden Bay'], percent: 10.6903 },
-  { names: ['Mahogany Bay'], percent: 10.6903 },
-  { names: ['Red Chestnut'], percent: 1.6168 },
-  { names: ['Light Chestnut'], percent: 1.2126 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 1.2126 },
+  { names: ['Standard Bay'], percent: 17.3043 },
+  { names: ['Golden Bay'], percent: 3.1783 },
+  { names: ['Mahogany Bay'], percent: 5.6504 },
+  { names: ['Blood Bay'], percent: 4.2378 },
+  { names: ['Copper Bay'], percent: 3.1783 },
+  { names: ['Honey Bay'], percent: 1.7657 },
+  { names: ['Wild Bay'], percent: 0.3195 },
+  { names: ['Red Chestnut'], percent: 1.2934 },
+  { names: ['Light Chestnut'], percent: 0.4446 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 0.8488 },
+  { names: ['Standard Chestnut'], percent: 1.1722 },
+  { names: ['Golden Chestnut'], percent: 0.2829 },
   { names: ['Nonfading Black'], percent: 17.2796 },
   { names: ['Fading Black'], percent: 17.2796 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.9435 })),
+  ...sealNames.map(name => ({ names: [name], percent: 1.1007 })),
   { names: ['Bay Roan'], percent: 2.2745 },
   { names: ['Red Roan'], percent: 0.258 },
   { names: ['Blue Roan'], percent: 2.2059 },
   { names: ['Seal Brown Roan'], percent: 0.4216 },
-  { names: ['Dapple Grey'], percent: 2.2271 },
-  { names: ['Steel Grey'], percent: 1.0399 },
-  { names: ['Rose Grey'], percent: 2.9943 },
-  { names: ['White Grey'], percent: 5.9315 },
-  { names: ['Fleabitten Grey'], percent: 0.6639 },
-  { names: ['Light Dapple Grey'], percent: 1.1434 },
+  { names: ['Dapple Grey'], percent: 3.1111 },
+  { names: ['Steel Grey'], percent: 1.5556 },
+  { names: ['Rose Grey'], percent: 4.6667 },
+  { names: ['White Grey'], percent: 1.5556 },
+  { names: ['Fleabitten Grey'], percent: 1.5556 },
+  { names: ['Light Dapple Grey'], percent: 1.5556 },
 ];
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 4.042,
   },
-  { label: 'Bay (plain, no roan)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 35.6343 },
+  {
+    label: 'Bay (plain, no roan)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 35.6343,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 6.6046 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 34.5591 },
   { label: 'Grey (all names)', names: greyNames, percent: 14 },
@@ -323,15 +347,17 @@ describe('Shire horse coat colors (Equoria-sa91s)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.35, 'E/E': 0.6 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.45,
-      'A/a': 0.32,
-      'A/A': 0.096,
+      'A/a': 0.3168,
+      'A/A': 0.095,
       'A/At': 0.048,
       'At/At': 0.006,
       'At/a': 0.08,
+      'A+/A': 0.001,
+      'A+/a': 0.0032,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.86, 'G/g': 0.14 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.94, 'Rn/rn': 0.06 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 550, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 548, status: 'derived' });
     for (const locus of ['E_Extension', 'A_Agouti', 'G_Gray', 'Rn_Roan', 'SB1_Sabino1']) {
       const sum = Object.values(profile.alleleWeights[locus]).reduce((x, y) => x + y, 0);
       expect(sum).toBeCloseTo(1, 10);
@@ -340,20 +366,21 @@ describe('Shire horse coat colors (Equoria-sa91s)', () => {
 
   it('keeps the six shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
       'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
       'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
+      'Bay Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Brown Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
     });
   });
 
@@ -410,12 +437,19 @@ describe('Shire horse coat colors (Equoria-sa91s)', () => {
         by === 'name'
           ? Object.keys(shares).sort()
           : family === 'Chestnut'
-            ? ['Dark Chestnut', 'Light Chestnut', 'Liver Chestnut', 'Red Chestnut']
+            ? [
+                'Dark Chestnut',
+                'Light Chestnut',
+                'Liver Chestnut',
+                'Red Chestnut',
+                'Standard Chestnut',
+                'Golden Chestnut',
+              ]
             : [family];
       if (family === 'Chestnut') {
         // Dark Chestnut and Liver Chestnut share the dark shade; each horse gets one by genotype
         expect(colorNames.every(name => expectedNames.includes(name))).toBe(true);
-        expect(colorNames).toEqual(expect.arrayContaining(['Light Chestnut', 'Red Chestnut']));
+        expect(colorNames).toEqual(expect.arrayContaining(expectedNames));
       } else {
         expect([family, colorNames]).toEqual([family, expectedNames]);
       }

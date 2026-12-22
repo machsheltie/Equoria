@@ -54,6 +54,23 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: {
+      'a/a': 0.209677,
+      'A/a': 0.421506,
+      'A/A': 0.168602,
+      'A/At': 0.084301,
+      'At/At': 0.010538,
+      'At/a': 0.105376,
+    },
+  },
+};
+
 describe('Tushetian horse in the real database (Equoria-q0ic2)', () => {
   let row;
 
@@ -87,11 +104,13 @@ describe('Tushetian horse in the real database (Equoria-q0ic2)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.225, 'E/e': 0.475, 'E/E': 0.3 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.209677,
-      'A/a': 0.421506,
-      'A/A': 0.168602,
+      'A/a': 0.417306,
+      'A/A': 0.166902,
       'A/At': 0.084301,
       'At/At': 0.010538,
       'At/a': 0.105376,
+      'A+/A': 0.0017,
+      'A+/a': 0.0042,
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.8, 'G/g': 0.2 });
@@ -109,7 +128,7 @@ describe('Tushetian horse in the real database (Equoria-q0ic2)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

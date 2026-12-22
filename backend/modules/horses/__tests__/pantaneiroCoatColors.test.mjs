@@ -31,6 +31,10 @@
  * that shade's own weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -46,7 +50,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Pantaneiro.txt
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
 // breed's A copies are At and this breed has no a allele, so A/A 0.64, A/At 0.32, At/At 0.04: only
 // At/At horses are seal brown, so the bay and buckskin coats keep 0.96 (bayKept) of each target.
@@ -54,7 +58,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -91,18 +94,18 @@ const keptOfGroup = { Bay: bayKept, Chestnut: 1, Palomino: 1, Buckskin: bayKept 
 // percentages of all generated horses). The buckskin figures are the documented default split (shares of
 // the buckskin family out of 100, no bead target).
 const beadShade = {
-  'Standard Bay': 13.7151,
-  'Golden Bay': 2.5191,
-  'Blood Bay': 3.3588,
-  'Copper Bay': 2.5191,
-  'Mahogany Bay': 4.4784,
-  'Honey Bay': 1.3995,
+  'Standard Bay': 13.6237,
+  'Golden Bay': 2.5023,
+  'Blood Bay': 3.3364,
+  'Copper Bay': 2.5023,
+  'Mahogany Bay': 4.4485,
+  'Honey Bay': 1.3902,
   'Standard Chestnut': 1.8473,
   'Red Chestnut': 2.0384,
   'Light Chestnut': 0.7007,
   'Golden Chestnut': 0.4459,
-  'Dark Chestnut': 0.9555,
-  'Liver Chestnut': 0.3822,
+  'Dark Chestnut': 0.6688,
+  'Liver Chestnut': 0.6688,
   'Classic Palomino': 0.4165,
   'Golden Palomino': 0.2975,
   'Light Palomino': 0.1785,
@@ -251,6 +254,8 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
 
   it('rolls only the named coats, with the genotype categories matching the engine and no other pattern', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -259,6 +264,7 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
       ...lobunaNames,
       ...chestnutDunNames,
       'Seal Buckskin',
+      'Sealskin',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
@@ -309,7 +315,7 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealShare('Bay', sealBrownNames) - 28.07 * 0.04)).toBeLessThan(0.1);
-    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin']) - 19.67 * 0.04)).toBeLessThan(0.1);
+    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin', 'Sealskin']) - 19.67 * 0.04)).toBeLessThan(0.1);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -317,9 +323,9 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -360,7 +366,7 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2', 'D/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
@@ -369,12 +375,32 @@ describe('Pantaneiro coat colors (Equoria-f2n3s)', () => {
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Bay Dun',
+      'Bay Dun Roan',
+      'Bay Roan',
       'Buckskin',
+      'Buckskin Roan',
       'Chestnut',
+      'Cremello',
+      'Cremello Dun',
+      'Dunalino',
+      'Dunskin',
       'Grulla',
       'Palomino',
+      'Palomino Roan',
+      'Perlino',
+      'Perlino Dun',
+      'Perlino Roan',
       'Red Dun',
+      'Red Dun Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Dunskin',
+      'Seal Brown Roan',
+      'Seal Buckskin',
+      'Seal Dun',
+      'Seal Perlino',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

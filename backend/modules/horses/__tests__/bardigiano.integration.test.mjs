@@ -35,11 +35,20 @@ describe('Bardigiano in the real database (Equoria-9f1hr)', () => {
     expect(row.defaultTrait).toBe(seed.defaultTrait);
   });
 
-  it('has no Chestnut genotype, no light Bay, and no blaze, snip, sock or stocking', () => {
+  it('has no Chestnut genotype, every Bay shade, and no blaze, snip, sock or stocking', () => {
     const profile = row.breedGeneticProfile;
     expect(profile.allowedAlleles.E_Extension).not.toContain('e/e');
     expect(profile.alleleWeights.E_Extension['e/e']).toBeUndefined();
-    expect(profile.shadeBias.Bay.light).toBeUndefined();
+    // Owner ruling 2026-12-17 (Equoria-j6cg4; authorises changing this test). Old contract, from a color audit: no
+    // light Bay. New contract: a breed that is bay has every bay shade.
+    expect(Object.keys(profile.shadeBias.Bay).sort()).toEqual([
+      'blood',
+      'copper',
+      'dark',
+      'honey',
+      'light',
+      'standard',
+    ]);
     expect(Object.keys(profile.markingBias.face).sort()).toEqual(['none', 'star', 'strip']);
     expect(Object.keys(profile.markingBias.legSpecificProbabilities).sort()).toEqual(['coronet', 'pastern']);
     expect(profile.markingBias.maxLegsMarked).toBe(1);

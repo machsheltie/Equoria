@@ -79,7 +79,7 @@ describe('Anglo-Arabian in the real database (Equoria-bjt1q)', () => {
     expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.995, 'TO/to': 0.005 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.67, 'G/g': 0.26, 'G/G': 0.07 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.28);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

@@ -119,7 +119,6 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
       ['Standard Seal Brown'],
       ['Dark Seal Brown'],
       ['Light Seal Brown'],
-      ['Sealskin'],
       ['Black Seal Brown'],
       ['Mahogany Seal Brown'],
       ['Chocolate Seal Brown'],

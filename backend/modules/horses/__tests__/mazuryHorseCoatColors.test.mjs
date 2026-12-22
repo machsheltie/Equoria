@@ -26,6 +26,10 @@
  * Expected shares are hard-coded constants (never computed from the seed). The family categories and the
  * shade shares use their own seeded streams, so no shade tolerance exceeds 0.15 and each is smaller than
  * the shift a 0.05 change of its own weight would cause.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -41,12 +45,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mazury horse.t
 const familyRolls = 500000; // sd of the 45% share is 0.07 points, so the 0.25 tolerance is 3.5 sd; five other seeds at 640k rolls stayed under 0.09 worst shade deviation
 const shadeRolls = 900000; // five other seeds at 1.1M rolls: worst shade deviation 0.059 against the 0.15 tolerance
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -71,12 +74,12 @@ const grayPercent = 10;
 const sealBrownPercent = bayPlusSeal * (1 - bayKept);
 const shadeChecks = [
   // bay shades: share of all horses (standard proportions over 45) times the share bay keeps after seal brown
-  { names: ['Standard Bay'], percent: 22.05 * bayKept, family: 'Bay', key: 'standard', tolerance: 0.15 },
-  { names: ['Golden Bay'], percent: 4.05 * bayKept, family: 'Bay', key: 'light', tolerance: 0.15 },
-  { names: ['Blood Bay'], percent: 5.4 * bayKept, family: 'Bay', key: 'blood', tolerance: 0.15 },
-  { names: ['Copper Bay'], percent: 4.05 * bayKept, family: 'Bay', key: 'copper', tolerance: 0.15 },
-  { names: ['Mahogany Bay'], percent: 7.2 * bayKept, family: 'Bay', key: 'dark', tolerance: 0.15 },
-  { names: ['Honey Bay'], percent: 2.25 * bayKept, family: 'Bay', key: 'honey', tolerance: 0.15 },
+  { names: ['Standard Bay'], percent: 21.8571 * bayKept, family: 'Bay', key: 'standard', tolerance: 0.15 },
+  { names: ['Golden Bay'], percent: 4.0146 * bayKept, family: 'Bay', key: 'light', tolerance: 0.15 },
+  { names: ['Blood Bay'], percent: 5.3527 * bayKept, family: 'Bay', key: 'blood', tolerance: 0.15 },
+  { names: ['Copper Bay'], percent: 4.0146 * bayKept, family: 'Bay', key: 'copper', tolerance: 0.15 },
+  { names: ['Mahogany Bay'], percent: 7.137 * bayKept, family: 'Bay', key: 'dark', tolerance: 0.15 },
+  { names: ['Honey Bay'], percent: 2.2303 * bayKept, family: 'Bay', key: 'honey', tolerance: 0.15 },
   { names: ['Standard Chestnut'], percent: 8.7, family: 'Chestnut', key: 'standard', tolerance: 0.15 },
   { names: ['Red Chestnut'], percent: 9.6, family: 'Chestnut', key: 'medium', tolerance: 0.15 },
   { names: ['Light Chestnut'], percent: 3.3, family: 'Chestnut', key: 'light', tolerance: 0.15 },
@@ -94,15 +97,13 @@ const familyPercent = {
   'Seal Brown': sealBrownPercent,
 };
 // seal brown coats: seven equal shades (documented default 1/7 each)
-const sealShadeChecks = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(
-  (key, index) => ({
-    names: [sealBrownNames[index]],
-    percent: sealBrownPercent / 7,
-    tolerance: 0.15,
-    family: 'Seal Brown',
-    key,
-  }),
-);
+const sealShadeChecks = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map((key, index) => ({
+  names: [sealBrownNames[index]],
+  percent: sealBrownPercent / 6,
+  tolerance: 0.15,
+  family: 'Seal Brown',
+  key,
+}));
 
 const flagNames = [
   'isAppaloosa',
@@ -189,11 +190,11 @@ describe('Mazury horse coat colors (Equoria-549xy)', () => {
     nearTarget(family, blackNames, blackPercent, 0.25);
   });
 
-  it('rolls seal brown at the At share of the bay families, and Wild Bay never', () => {
+  it('rolls seal brown at the At share of the bay families, and Wild Bay with the bays', () => {
     nearTarget(family, sealBrownNames, sealBrownPercent, 0.15);
     nearTarget(family, bayNames, bayPlusSeal * bayKept, 0.2);
-    expect(family.counts.has('Wild Bay')).toBe(false);
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+    expect(family.counts.has('Wild Bay')).toBe(true);
+    expect(shades.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -211,7 +212,7 @@ describe('Mazury horse coat colors (Equoria-549xy)', () => {
     }
   });
 
-  it('rolls the seven seal brown shades equally', () => {
+  it('rolls the six seal brown shades equally', () => {
     for (const { names, percent, tolerance } of sealShadeChecks) {
       nearTarget(shades, names, percent, tolerance);
     }

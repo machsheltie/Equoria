@@ -30,6 +30,10 @@
  * weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,7 +49,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'North American
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
 // breed's A copies are At: A/A 0.3752, A/At 0.1876, At/At 0.0235, A/a 0.192, At/a 0.048, a/a 0.1737.
 // Seal brown is At/At and At/a: 0.0715 of all horses, 0.0715 / 0.8263 = 8.65 percent of the bay
@@ -54,7 +58,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -89,22 +92,22 @@ const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1, Palomino: 1, Buckskin
 // Hard-coded targets from bead Equoria-c24zs ("Equoria profile targets": named shade targets are
 // percentages of all generated horses).
 const beadShade = {
-  'Standard Bay': 18.62,
-  'Golden Bay': 3.42,
-  'Blood Bay': 4.56,
-  'Copper Bay': 3.42,
-  'Mahogany Bay': 6.08,
-  'Honey Bay': 1.9,
+  'Standard Bay': 18.4801,
+  'Golden Bay': 3.3943,
+  'Blood Bay': 4.5257,
+  'Copper Bay': 3.3943,
+  'Mahogany Bay': 6.0343,
+  'Honey Bay': 1.8857,
   'Standard Chestnut': 6.67,
   'Red Chestnut': 7.36,
   'Light Chestnut': 2.53,
   'Golden Chestnut': 1.61,
-  'Dark Chestnut': 3.45,
-  'Liver Chestnut': 1.38,
+  'Dark Chestnut': 2.415,
+  'Liver Chestnut': 2.415,
   'Nonfading Black': 6.93,
   'Fading Black': 2.07,
   'Classic Palomino': 1.4,
-  'Golden Palomino': 1.0,
+  'Golden Palomino': 1,
   'Light Palomino': 0.6,
   'Dark Palomino': 0.48,
   'Chocolate Palomino': 0.32,
@@ -246,6 +249,8 @@ describe('North American Sportpony coat colors (Equoria-c24zs)', () => {
       ...buckskinNames,
       'Smoky Black',
       'Seal Buckskin',
+      'Sealskin',
+      'Wild Buckskin',
     ]);
     expect(
       [...counts.keys()].filter(
@@ -297,7 +302,7 @@ describe('North American Sportpony coat colors (Equoria-c24zs)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealShare('Bay', sealBrownNames) - 38.01 * 0.0865)).toBeLessThan(0.1);
-    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin']) - 4.81 * 0.0865)).toBeLessThan(0.1);
+    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin', 'Sealskin']) - 4.81 * 0.0865)).toBeLessThan(0.1);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -305,9 +310,9 @@ describe('North American Sportpony coat colors (Equoria-c24zs)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -355,7 +360,18 @@ describe('North American Sportpony coat colors (Equoria-c24zs)', () => {
       }
     }
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
@@ -365,8 +381,15 @@ describe('North American Sportpony coat colors (Equoria-c24zs)', () => {
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Perlino',
       'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

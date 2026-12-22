@@ -15,13 +15,17 @@
  *
  * Targets are percentages of the whole breed, hard-coded. The seed has no Grey, Cream, Dun, Roan, Pinto or Silver
  * allele pair, so only Bay, Seal Brown, Chestnut and Black coats roll (Seal Brown counts inside the Bay family of
- * the draw). Plain shares: Black 7.0005, Bay 79.638, Seal Brown 10.8615, Chestnut 2.5. Chestnut has one shade in this
- * seed. Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin cannot roll, and each is checked by name.
+ * the draw). Plain shares: Black 7.0005, Bay 79.638, Seal Brown 10.8615, Chestnut 2.5. Chestnut had one
+ * shade before Equoria-j6cg4. Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin cannot roll, and each is checked by name.
  *
  * Streams, each on its own fixed arbitrary seed, sized so each tolerance is at least about 4 standard deviations of
  * sampling error (checked on five other seeds in a scratch run): family 0.3 points on 320,000 rolls; shade streams
  * force the base color and roll only the shade, as breed points (share within the stream times the family percent),
  * tolerance 0.15 or less.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: only some shades
+ * of bay and chestnut rolled, and never Wild Bay. New contract: every shade of each color rolls, and Wild Bay is rare and
+ * counted inside bay. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -36,11 +40,11 @@ const familySeed = 20261891;
 const shadeStreams = [
   {
     id: 'Bay',
-    rolls: 1100000,
+    rolls: 1200000,
     seed: 20261892,
     e: { 'E/E': 1 },
     a: { 'A/A': 1 },
-    familyPercent: 79.638,
+    familyPercent: 78.9848,
     tolerance: 0.15,
   },
   {
@@ -54,12 +58,12 @@ const shadeStreams = [
   },
   {
     id: 'Chestnut',
-    rolls: 3000,
+    rolls: 12000,
     seed: 20261894,
     e: { 'e/e': 1 },
     a: { 'a/a': 1 },
     familyPercent: 2.5,
-    tolerance: 0.15,
+    tolerance: 0.05,
   },
   {
     id: 'Seal Brown',
@@ -73,7 +77,7 @@ const shadeStreams = [
 ];
 const familyTolerance = 0.3;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Light Seal Brown',
@@ -81,9 +85,15 @@ const sealNames = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
-const chestnutNames = ['Standard Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 
@@ -97,23 +107,31 @@ const familyTargets = [
 
 // Shade targets, percent of the whole breed, with the stream and shadeBias key that set them.
 const shadeTargets = [
-  { names: ['Golden Bay'], family: 'Bay', key: 'light', percent: 23.8914 },
-  { names: ['Standard Bay'], family: 'Bay', key: 'standard', percent: 31.8552 },
-  { names: ['Mahogany Bay'], family: 'Bay', key: 'dark', percent: 23.8914 },
+  { names: ['Standard Bay'], family: 'Bay', key: 'standard', percent: 38.7025 },
+  { names: ['Golden Bay'], family: 'Bay', key: 'light', percent: 7.1086 },
+  { names: ['Blood Bay'], family: 'Bay', key: 'blood', percent: 9.4782 },
+  { names: ['Copper Bay'], family: 'Bay', key: 'copper', percent: 7.1086 },
+  { names: ['Mahogany Bay'], family: 'Bay', key: 'dark', percent: 12.6376 },
+  { names: ['Honey Bay'], family: 'Bay', key: 'honey', percent: 3.9492 },
+  { names: ['Standard Chestnut'], family: 'Chestnut', key: 'standard', percent: 0.725 },
+  { names: ['Red Chestnut'], family: 'Chestnut', key: 'medium', percent: 0.8 },
+  { names: ['Light Chestnut'], family: 'Chestnut', key: 'light', percent: 0.275 },
+  { names: ['Golden Chestnut'], family: 'Chestnut', key: 'golden', percent: 0.175 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], family: 'Chestnut', key: 'dark', percent: 0.525 },
   { names: ['Nonfading Black'], family: 'Black', key: 'standard', percent: 3.50025 },
   { names: ['Fading Black'], family: 'Black', key: 'faded', percent: 3.50025 },
   ...[
     ['Standard Seal Brown', 'standard'],
     ['Light Seal Brown', 'light'],
     ['Dark Seal Brown', 'dark'],
-    ['Sealskin', 'sealskin'],
     ['Black Seal Brown', 'black'],
     ['Mahogany Seal Brown', 'mahogany'],
     ['Chocolate Seal Brown', 'chocolate'],
-  ].map(([coat, key]) => ({ names: [coat], family: 'Seal Brown', key, percent: 10.8615 / 7 })),
+  ].map(([coat, key]) => ({ names: [coat], family: 'Seal Brown', key, percent: 10.8615 / 6 })),
 ];
-const familyPercents = { Bay: 79.638, Black: 7.0005, 'Seal Brown': 10.8615 };
-const shadeTolerances = { Bay: 0.15, Black: 0.15, 'Seal Brown': 0.15 };
+// The bay stream forces A/A, so it rolls the plain shades only: 79.638 less the 0.6533 that is Wild Bay.
+const familyPercents = { Bay: 78.9848, Black: 7.0005, Chestnut: 2.5, 'Seal Brown': 10.8615 };
+const shadeTolerances = { Bay: 0.15, Black: 0.15, Chestnut: 0.05, 'Seal Brown': 0.15 };
 
 // Gap to the field description after one step, constants only (no roll).
 const documentedCosts = {
@@ -170,13 +188,15 @@ describe('Borana coat colors (Equoria-jpaka)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.025, 'E/e': 0.425, 'E/E': 0.55 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.0718,
-      'A/a': 0.3713,
-      'A/A': 0.297,
+      'A/a': 0.3676,
+      'A/A': 0.294,
       'A/At': 0.1485,
       'At/At': 0.0186,
       'At/a': 0.0928,
+      'A+/A': 0.003,
+      'A+/a': 0.0037,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 534, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 532, status: 'derived' });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
@@ -207,6 +227,7 @@ describe('Borana coat colors (Equoria-jpaka)', () => {
     for (const { names, percent } of familyTargets) {
       near(familyStream, names, percent, familyTolerance);
     }
+    near(familyStream, ['Wild Bay'], 0.6533, 0.06);
   });
 
   it('rolls every forced base color only as coats of its own family', () => {
@@ -220,7 +241,8 @@ describe('Borana coat colors (Equoria-jpaka)', () => {
     for (const { names, percent, family } of shadeTargets) {
       near(shadeStreamsById[family], names, percent, shadeTolerances[family], familyPercents[family]);
     }
-    expect([...shadeStreamsById.Chestnut.counts.keys()]).toEqual(['Standard Chestnut']);
+    // The forced bay stream carries no A+ allele, so it never rolls Wild Bay.
+    expect(shadeStreamsById.Bay.counts.has('Wild Bay')).toBe(false);
   });
 
   it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {

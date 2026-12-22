@@ -82,6 +82,10 @@
  * Documented cost (constants only, Q-DESK-682 B): the French book admits only Grey and Black, so Bay and Seal Brown were still 15.36% and
  * 2.64% of founders after round 1; the Bay-family step toward Black is round 2 (above: Bay 13.44%). Dot has no published colour percentages for the French
  * book, so no target rate is claimed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -114,7 +118,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -123,7 +126,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -135,6 +137,8 @@ const neverRollNames = [
   'Light Chestnut',
   'Dark Chestnut',
   'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
   'Red Roan',
   'Blue Roan',
   'Bay Roan',
@@ -160,21 +164,29 @@ const neverRollNames = [
 ];
 // Equoria-ans1c: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 5.376 },
-  { names: ['Golden Bay'], percent: 4.032 },
-  { names: ['Mahogany Bay'], percent: 4.032 },
+  { names: ['Standard Bay'], percent: 6.5268 },
+  { names: ['Golden Bay'], percent: 1.1988 },
+  { names: ['Mahogany Bay'], percent: 2.1312 },
+  { names: ['Blood Bay'], percent: 1.5984 },
+  { names: ['Copper Bay'], percent: 1.1988 },
+  { names: ['Honey Bay'], percent: 0.666 },
+  { names: ['Wild Bay'], percent: 0.12 },
   { names: ['Nonfading Black'], percent: 12 },
   { names: ['Fading Black'], percent: 12 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.365714 })),
-  { names: ['Dapple Grey'], percent: 9.8364 },
-  { names: ['Steel Grey'], percent: 1.6344 },
-  { names: ['Rose Grey'], percent: 16.4752 },
-  { names: ['White Grey'], percent: 29.0756 },
-  { names: ['Fleabitten Grey'], percent: 1.9662 },
-  { names: ['Light Dapple Grey'], percent: 1.0122 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.4267 })),
+  { names: ['Dapple Grey'], percent: 13.3333 },
+  { names: ['Steel Grey'], percent: 6.6667 },
+  { names: ['Rose Grey'], percent: 20 },
+  { names: ['White Grey'], percent: 6.6667 },
+  { names: ['Fleabitten Grey'], percent: 6.6667 },
+  { names: ['Light Dapple Grey'], percent: 6.6667 },
 ];
 const familyShareTargets = [
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 13.44 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 13.44,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 2.56 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 24 },
   { label: 'Grey (all names)', names: greyNames, percent: 60 },
@@ -217,7 +229,7 @@ const forcedStream = {
   seed: 20262302,
   count: forcedRolls,
   loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
-  shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+  shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
 };
 
 describe('Percheron coat colors (Equoria-ans1c)', () => {
@@ -297,11 +309,13 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
     // Round 2 (Q-DESK-682 B, one step): was a/a 0.55, A/A 0.096, A/At 0.048, At/At 0.006 in round 1 (A/a 0.24 and At/a 0.06 stay).
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.6,
-      'A/a': 0.24,
-      'A/A': 0.064,
+      'A/a': 0.2376,
+      'A/A': 0.0634,
       'A/At': 0.032,
       'At/At': 0.004,
       'At/a': 0.06,
+      'A+/A': 0.0006,
+      'A+/a': 0.0024,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.4, 'G/g': 0.5, 'G/G': 0.1 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
@@ -321,51 +335,68 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
 
   it('round 2: moves the Bay family one 5-point step toward Black, keeps Bay allowed and Seal Brown nearly where it was', () => {
     const weights = profile.alleleWeights.A_Agouti;
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(weights['a/a'] - 0.55).toBeCloseTo(0.05, 10);
     // The A_ group (A/A, A/At, At/At) gives the 5 points, still split 0.64 / 0.32 / 0.04 (Q-DESK-672); A/a and At/a (0.8 / 0.2 of 0.30) stay.
-    const aGroup = weights['A/A'] + weights['A/At'] + weights['At/At'];
+    // A Wild Bay pair (A+) counts with the plain pair it came from.
+    const plainAA = weights['A/A'] + weights['A+/A'];
+    const plainAa = weights['A/a'] + weights['A+/a'];
+    const aGroup = plainAA + weights['A/At'] + weights['At/At'];
     expect(0.15 - aGroup).toBeCloseTo(0.05, 10);
-    expect(weights['A/A'] / aGroup).toBeCloseTo(0.64, 10);
+    expect(plainAA / aGroup).toBeCloseTo(0.64, 10);
     expect(weights['A/At'] / aGroup).toBeCloseTo(0.32, 10);
     expect(weights['At/At'] / aGroup).toBeCloseTo(0.04, 10);
-    expect(weights['A/a']).toBe(0.24);
+    expect(plainAa).toBeCloseTo(0.24, 10);
     expect(weights['At/a']).toBe(0.06);
-    expect(weights['A/a'] + weights['A/A'] + weights['A/At']).toBeCloseTo(0.336, 10);
+    expect(plainAa + plainAA + weights['A/At']).toBeCloseTo(0.336, 10);
     // Rolled founders carry the new Agouti shares (a/a 60%, A_ group 10%), not the round-1 55% and 15%.
     const rolled = genotype => (agoutiCounts[genotype] ?? 0) / shadeRolls;
     expect(Math.abs(rolled('a/a') - 0.6)).toBeLessThan(tolerance);
-    expect(Math.abs(rolled('A/A') + rolled('A/At') + rolled('At/At') - 0.1)).toBeLessThan(tolerance);
-    expect(Math.abs(rolled('A/a') - 0.24)).toBeLessThan(tolerance);
+    expect(Math.abs(rolled('A/A') + rolled('A+/A') + rolled('A/At') + rolled('At/At') - 0.1)).toBeLessThan(tolerance);
+    expect(Math.abs(rolled('A/a') + rolled('A+/a') - 0.24)).toBeLessThan(tolerance);
   });
 
-  it('round 2: moves no visible colour or name more than one 5-point step from round 1, receiver included, and Black gains what Bay loses', () => {
-    for (const [name, before] of Object.entries(round1Shares)) {
-      const target = shadeTargets.find(entry => entry.names[0] === name).percent;
-      expect([name, Math.abs(target - before) < 5]).toEqual([name, true]);
-      expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
+  it('round 2: moves no visible colour more than one 5-point step from round 1, receiver included, and Black gains what Bay loses', () => {
+    // The rule limits how far a color moves. The owner's shade and Grey rulings re-split the names inside a color, so each
+    // color is compared whole.
+    for (const { label, names, percent } of familyShareTargets) {
+      const before = names.reduce((sum, name) => sum + (round1Shares[name] ?? 0), 0);
+      expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
+      expect([label, Math.abs(shareOf(names) * 100 - before) < 5]).toEqual([label, true]);
     }
     expect(shareOf(['Nonfading Black', 'Fading Black']) * 100).toBeGreaterThan(
-      shareOf(['Standard Bay', 'Golden Bay', 'Mahogany Bay']) * 100,
+      shareOf(['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay']) * 100,
     );
   });
 
   it('keeps the six shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
       'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
       'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
+      'Bay Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Brown Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
     });
   });
 
@@ -377,16 +408,11 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
     ]);
 
   it('moves no visible colour 5 points or more from the old contract (measured on the rolls against the old exact shares)', () => {
-    for (const [name, before] of Object.entries(oldShares)) {
-      if (name === 'Chestnut' || name === 'Roan') {
-        continue;
-      }
-      expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
-    }
     for (const { label, names, percent } of familyShareTargets) {
       const before = names.reduce((sum, name) => sum + (oldShares[name] ?? 0), 0);
       // Black, Bay and Seal Brown rose by under 2 points each; the grey names re-split but the family stays 60.
       expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
+      expect([label, Math.abs(shareOf(names) * 100 - before) < 5]).toEqual([label, true]);
     }
     expect(Math.abs(0 - oldShares.Chestnut)).toBeLessThan(5);
     expect(Math.abs(0 - oldShares.Roan)).toBeLessThan(5);

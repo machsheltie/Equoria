@@ -26,6 +26,10 @@
  * seal brown modifier the namer can name is checked by its own name, and none rolls (no Dun, Cream, Pearl, Champagne, Silver or
  * Roan gene). White: the real face and leg generators on 500,000 horses (2,000,000 legs).
  * Seeds: whole-breed 20264601, markings 20264602, forced seal brown 20264603 (arbitrary, fixed before any run).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -58,7 +62,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -70,14 +73,22 @@ const sealSeed = 20264603;
 const shadeTargets = [
   { names: ['Nonfading Black'], percent: 42.5 },
   { names: ['Fading Black'], percent: 42.5 },
-  { names: ['Golden Bay'], percent: 3.696 },
-  { names: ['Standard Bay'], percent: 4.928 },
-  { names: ['Mahogany Bay'], percent: 3.696 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.382857 })),
+  { names: ['Golden Bay'], percent: 1.0989 },
+  { names: ['Standard Bay'], percent: 5.9829 },
+  { names: ['Mahogany Bay'], percent: 1.9536 },
+  { names: ['Blood Bay'], percent: 1.4652 },
+  { names: ['Copper Bay'], percent: 1.0989 },
+  { names: ['Honey Bay'], percent: 0.6105 },
+  { names: ['Wild Bay'], percent: 0.11 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.4467 })),
 ];
 const familyShareTargets = [
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 85 },
-  { label: 'Bay', names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'], percent: 12.32 },
+  {
+    label: 'Bay',
+    names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 12.32,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 2.68 },
 ];
 const genotypeShareTargets = [
@@ -223,30 +234,39 @@ describe('Vlaamperd coat colors (Equoria-eypd9)', () => {
   it('keeps the agouti weights, Grey, shade tables and derived mean as the seed states them', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.85,
-      'A/a': 0.104,
-      'A/A': 0.0128,
+      'A/a': 0.103,
+      'A/A': 0.0127,
       'A/At': 0.0064,
       'At/At': 0.0008,
       'At/a': 0.026,
+      'A+/A': 0.0001,
+      'A+/a': 0.001,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 558, status: 'derived' });
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 556, status: 'derived' });
   });
 
-  it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream (family under 5% of founders)', () => {
+  it('rolls each Seal Brown shade at one sixth of the family on a forced-loci stream (family under 5% of founders)', () => {
     expect(sealCounts.size).toBe(sealNames.length);
     for (const name of sealNames) {
       const share = ((sealCounts.get(name) ?? 0) / sealRolls) * 100;
-      const within = 100 / 7;
+      const within = 100 / 6;
       expect([name, Math.abs(share - within) < shareTolerance(within, sealRolls, shadeCap)]).toEqual([name, true]);
     }
-    expect(deviationsInTolerance(100 / 7, sealRolls, shadeCap)).toBeGreaterThanOrEqual(4);
+    expect(deviationsInTolerance(100 / 6, sealRolls, shadeCap)).toBeGreaterThanOrEqual(4);
   });
 
   it('rolls the Extension genotypes at their seeded shares (E/e 20%, E/E 80%)', () => {

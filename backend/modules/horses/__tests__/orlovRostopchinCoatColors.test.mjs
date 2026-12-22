@@ -49,6 +49,10 @@
  *   against shade tolerances of 0.05 (seal brown) and 0.1 (bay, black).
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,17 +68,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Orlov-Rostopchin.txt');
 const rolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const familyNames = {
   Black: [...blackNames, 'Blue Roan', 'Grulla', 'Grulla Roan'],
@@ -102,12 +105,12 @@ const leakPercent = {
 // bay family 20; the seal brown shades are one seventh of the fitted seal brown family (COST 1).
 const beadBlackShade = { 'Nonfading Black': 56.21, 'Fading Black': 16.79 };
 const beadBayShade = {
-  'Standard Bay': 2.94,
-  'Golden Bay': 0.54,
-  'Blood Bay': 0.72,
-  'Copper Bay': 0.54,
-  'Mahogany Bay': 0.96,
-  'Honey Bay': 0.3,
+  'Standard Bay': 2.9106,
+  'Golden Bay': 0.5346,
+  'Blood Bay': 0.7128,
+  'Copper Bay': 0.5346,
+  'Mahogany Bay': 0.9504,
+  'Honey Bay': 0.297,
 };
 const beadBayTotal = 6;
 // Each shade check: the name counted, the family it is counted in, the shadeBias map and key whose
@@ -146,7 +149,7 @@ const shadeChecks = [
     family: 'Seal Brown',
     map: 'Seal Brown',
     key: sealKeys[index],
-    percent: familyPercent['Seal Brown'] / 7,
+    percent: familyPercent['Seal Brown'] / 6,
     scale: familyPercent['Seal Brown'],
     names: sealNames,
     tolerance: 0.05,
@@ -247,7 +250,7 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     }
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown family', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown family', () => {
     for (const check of shadeChecks.filter(c => c.map === 'Seal Brown')) {
       expect([check.name, Math.abs(measured(check) - check.percent) < check.tolerance]).toEqual([check.name, true]);
     }
@@ -288,7 +291,7 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
   });
 
   it('never rolls Wild Bay, and never a chestnut, gray, cream or pinto founder', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect([...counts.keys()].filter(name => /Chestnut|Grey|Palomino|Buckskin|Cream|Silver/.test(name))).toEqual([]);
   });
@@ -316,7 +319,7 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E', 'E/e']);
     expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 0.95, 'E/e': 0.05 });
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
@@ -324,9 +327,18 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Bay Dun',
+      'Bay Dun Roan',
+      'Bay Roan',
       'Black',
+      'Blue Roan',
+      'Chestnut',
       'Grulla',
+      'Grulla Roan',
+      'Red Dun',
+      'Red Dun Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
       'Seal Dun',
     ]);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);

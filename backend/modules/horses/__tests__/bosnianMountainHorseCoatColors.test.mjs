@@ -52,6 +52,10 @@
  *
  * Documented cost: the real breed's color frequencies are unpublished; one step is the most the evidence supports
  * (Q-DESK-682 B), so true Dun is 5% and visible Chestnut 15%; later steps await Stacey.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -68,7 +72,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bosnian Mountain Horse.txt');
 const tolerance = 0.003;
-const wholeRolls = 1200000;
+const wholeRolls = 1245000;
 const forcedRolls = 2000000;
 const markingRolls = 500000;
 const shadeCap = 0.15;
@@ -87,7 +91,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -117,15 +120,21 @@ const forcedStreams = [
 ];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 17.99373 },
-  { names: ['Golden Bay'], percent: 13.4952975 },
-  { names: ['Mahogany Bay'], percent: 13.4952975 },
-  { names: ['Red Chestnut'], percent: 5.7 },
-  { names: ['Light Chestnut'], percent: 4.275 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.275 },
+  { names: ['Standard Bay'], percent: 21.8513 },
+  { names: ['Golden Bay'], percent: 4.0135 },
+  { names: ['Mahogany Bay'], percent: 7.1351 },
+  { names: ['Blood Bay'], percent: 5.3513 },
+  { names: ['Copper Bay'], percent: 4.0135 },
+  { names: ['Honey Bay'], percent: 2.2297 },
+  { names: ['Wild Bay'], percent: 0.3898 },
+  { names: ['Red Chestnut'], percent: 4.56 },
+  { names: ['Light Chestnut'], percent: 1.5675 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 2.9925 },
+  { names: ['Standard Chestnut'], percent: 4.1325 },
+  { names: ['Golden Chestnut'], percent: 0.9975 },
   { names: ['Nonfading Black'], percent: 14.13125 },
   { names: ['Fading Black'], percent: 14.13125 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.0717 })),
+  ...sealNames.map(name => ({ names: [name], percent: 1.2503 })),
   { names: ['Bay Dun'], percent: 2.367675 },
   { names: ['Grulla'], percent: 1.4875 },
   { names: ['Red Dun'], percent: 0.75 },
@@ -140,16 +149,35 @@ const bayDunShades = [
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 14.25,
   },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 44.984325 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 44.984325,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 7.501675 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 28.2625 },
   { label: 'True Dun (all names)', names: ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun'], percent: 5 },
   {
     label: 'Visible Chestnut (plain and Red Dun)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut', 'Red Dun'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+      'Red Dun',
+    ],
     percent: 15,
   },
 ];
@@ -331,14 +359,21 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
   });
 
   it('keeps the shade weight maps exactly as the seed states them', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun', 'Seal Brown'].sort(),
+      ['Bay', 'Bay Dun', 'Black', 'Chestnut', 'Grulla', 'Red Dun', 'Seal Brown', 'Seal Dun'].sort(),
     );
   });
 
@@ -520,16 +555,18 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
-      'A/a': 0.3342,
-      'A/A': 0.1486,
+      'A/a': 0.3309,
+      'A/A': 0.1471,
       'A/At': 0.0743,
       'At/At': 0.0093,
       'At/a': 0.0836,
+      'A+/A': 0.0015,
+      'A+/a': 0.0033,
     });
     // One Q-DESK-682 B step (old a/a 0.30): exactly 5 points to a/a, the weights still summing to 1.
     expect(profile.alleleWeights.A_Agouti['a/a'] - 0.3).toBeCloseTo(0.05, 12);
     expect(Object.values(profile.alleleWeights.A_Agouti).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.1, pangare: 0.12, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 });

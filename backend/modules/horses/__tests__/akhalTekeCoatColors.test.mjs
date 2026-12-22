@@ -26,6 +26,10 @@
  * Breeding keeps any non-lethal genotype whose alleles belong to the breed, so these are the
  * starting rolls only. Drives the real generator and color engine with the breed's real seed file
  * profile and a seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -39,9 +43,10 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Akhal-Teke.txt');
-const rolls = 100000;
+// Raised from 100,000 (Equoria-j6cg4) for the shades that joined.
+const rolls = 400000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. The
 // breed's A_Agouti weights now put 20 per cent of the A copies on At, so the researched bay share
@@ -51,12 +56,13 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const bayKept = 1 - (0.0132 + 0.09) / 0.78;
+// Wild Bay (Equoria-j6cg4) takes one in a hundred of the A/A and A/a weight: 0.0057 of the 0.6768 that shows bay.
+const plainKept = 1 - 0.0057 / 0.6768;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -66,9 +72,16 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black', 'Smoky Black'];
-const palominoNames = ['Light Palomino', 'Golden Palomino', 'Dark Palomino'];
-const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin'];
-const sealBuckskinNames = ['Seal Buckskin'];
+const palominoNames = [
+  'Light Palomino',
+  'Golden Palomino',
+  'Dark Palomino',
+  'Classic Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+];
+const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+const sealBuckskinNames = ['Seal Buckskin', 'Sealskin'];
 const doubleCreamNames = ['Perlino', 'Seal Perlino', 'Cremello', 'Smoky Cream'];
 
 describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
@@ -134,32 +147,44 @@ describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
     nearTarget(['Smoky Black'], 2.29, 0.2);
   });
 
-  it('rolls Golden Chestnut, the golden-red coat, at about 3.2 of all horses', () => {
+  it('rolls Golden Chestnut, the golden-red coat, at its 14.2 in a hundred of the chestnuts', () => {
     expect(counts.has('Golden Chestnut')).toBe(true);
-    nearTarget(['Golden Chestnut'], 3.18, 0.15);
+    nearTarget(['Golden Chestnut'], 15.84 * 0.142, 0.15);
   });
 
   it('rolls every chestnut shade at its share of the whole breed', () => {
-    nearTarget(['Red Chestnut'], 5.09, 0.2);
-    nearTarget(['Light Chestnut'], 3.82, 0.15);
-    nearTarget(['Dark Chestnut', 'Liver Chestnut'], 3.83, 0.15);
+    // Standard joins at 29 in a hundred; the researched four keep their proportions in the other 71.
+    nearTarget(['Standard Chestnut'], 15.84 * 0.29, 0.2);
+    nearTarget(['Red Chestnut'], 15.84 * 0.2272, 0.2);
+    nearTarget(['Light Chestnut'], 15.84 * 0.1704, 0.15);
+    nearTarget(['Dark Chestnut', 'Liver Chestnut'], 15.84 * 0.1704, 0.15);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 19.66 * bayKept, 0.4);
-    nearTarget(['Golden Bay'], 14.58 * bayKept, 0.4);
-    nearTarget(['Mahogany Bay'], 14.83 * bayKept, 0.4);
+    nearTarget(['Standard Bay'], 49.07 * bayKept * plainKept * 0.49, 0.4);
+    nearTarget(['Golden Bay'], 49.07 * bayKept * plainKept * 0.09, 0.2);
+    nearTarget(['Blood Bay'], 49.07 * bayKept * plainKept * 0.12, 0.2);
+    nearTarget(['Copper Bay'], 49.07 * bayKept * plainKept * 0.09, 0.2);
+    nearTarget(['Mahogany Bay'], 49.07 * bayKept * plainKept * 0.16, 0.2);
+    nearTarget(['Honey Bay'], 49.07 * bayKept * plainKept * 0.05, 0.2);
+    nearTarget(['Wild Bay'], 49.07 * bayKept * (1 - plainKept), 0.05);
   });
 
   it('rolls the black shades and each cream coat at its share', () => {
     nearTarget(['Nonfading Black'], 6.96, 0.25);
     nearTarget(['Fading Black'], 7.04, 0.25);
-    nearTarget(['Classic Buckskin'], 2.55 * bayKept, 0.15);
-    nearTarget(['Golden Buckskin'], 4.1 * bayKept, 0.2);
-    nearTarget(['Buttermilk Buckskin'], 1.62 * bayKept, 0.12);
-    nearTarget(['Golden Palomino'], 1.29, 0.12);
-    nearTarget(['Dark Palomino'], 0.8, 0.1);
-    nearTarget(['Light Palomino'], 0.53, 0.1);
+    // Copper joins the researched buckskins at 10 in a hundred; Classic, Chocolate and Isabella join the researched
+    // palominos at 35, 8 and 5. The researched shades keep their proportions in the rest.
+    nearTarget(['Classic Buckskin'], 8.27 * bayKept * plainKept * 0.27, 0.15);
+    nearTarget(['Golden Buckskin'], 8.27 * bayKept * plainKept * 0.45, 0.2);
+    nearTarget(['Buttermilk Buckskin'], 8.27 * bayKept * plainKept * 0.18, 0.12);
+    nearTarget(['Copper Buckskin'], 8.27 * bayKept * plainKept * 0.1, 0.12);
+    nearTarget(['Classic Palomino'], 2.62 * 0.35, 0.12);
+    nearTarget(['Golden Palomino'], 2.62 * 0.26, 0.12);
+    nearTarget(['Dark Palomino'], 2.62 * 0.156, 0.1);
+    nearTarget(['Light Palomino'], 2.62 * 0.104, 0.1);
+    nearTarget(['Chocolate Palomino'], 2.62 * 0.08, 0.08);
+    nearTarget(['Isabella Palomino'], 2.62 * 0.05, 0.08);
     nearTarget(['Perlino', 'Seal Perlino'], 1.14, 0.1);
     nearTarget(['Seal Perlino'], 1.14 * (1 - bayKept), 0.1);
     nearTarget(['Cremello'], 0.38, 0.08);
@@ -168,6 +193,8 @@ describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
 
   it('rolls only the named coats: no true dun, roan, white, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...sealBuckskinNames,
@@ -183,7 +210,13 @@ describe('Akhal-Teke coat colors (Equoria-e1x06)', () => {
   });
 
   it('keeps the seed honest: shade table, no true dun, no body white, no splash', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.24, golden: 0.2, medium: 0.32, dark: 0.24 });
+    expect(profile.shadeBias.Chestnut).toEqual({
+      light: 0.1704,
+      golden: 0.142,
+      medium: 0.2272,
+      dark: 0.1704,
+      standard: 0.29,
+    });
     expect(Object.values(profile.shadeBias.Chestnut).reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 10);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);

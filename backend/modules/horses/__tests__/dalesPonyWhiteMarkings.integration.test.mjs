@@ -90,7 +90,7 @@ describe('Dales Pony white markings in the real database (Equoria-51hk6)', () =>
     expect(alleleWeights.E_Extension).toEqual({ 'E/E': 1 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.7912);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.04, 'G/G': 0.01 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 556, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 554, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
     expect(markingBias.legsGeneralProbability).toBe(0.25);
     expect(markingBias.legSpecificProbabilities).toEqual(newLegTypes);

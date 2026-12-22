@@ -54,6 +54,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.346667, 'A/a': 0.336, 'A/A': 0.149333, 'A/At': 0.074667, 'At/At': 0.009333, 'At/a': 0.084 },
+  },
+};
+
 describe('Tolfetano in the real database (Equoria-3rpss)', () => {
   let row;
 
@@ -87,11 +97,13 @@ describe('Tolfetano in the real database (Equoria-3rpss)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.25, 'E/e': 0.45, 'E/E': 0.3 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.346667,
-      'A/a': 0.336,
-      'A/A': 0.149333,
+      'A/a': 0.3326,
+      'A/A': 0.147833,
       'A/At': 0.074667,
       'At/At': 0.009333,
       'At/a': 0.084,
+      'A+/A': 0.0015,
+      'A+/a': 0.0034,
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.15 });
@@ -107,7 +119,7 @@ describe('Tolfetano in the real database (Equoria-3rpss)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

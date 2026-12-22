@@ -72,15 +72,17 @@ describe('Jutland horse in the real database (Equoria-uho65)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.7, 'E/e': 0.23, 'E/E': 0.07 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.336,
-      'A/A': 0.1792,
+      'A/a': 0.3326,
+      'A/A': 0.1774,
       'A/At': 0.0896,
       'At/At': 0.0112,
       'At/a': 0.084,
+      'A+/A': 0.0018,
+      'A+/a': 0.0034,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.95, 'Rn/rn': 0.05 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

@@ -8,6 +8,10 @@
 -- is rn/rn only. The A genotypes follow the Q-DESK-672 20 per cent split of A into At (the bay-breeds guard). Wild Bay is the
 -- A+ allele, so Bay lists its other six shades. Targets are game estimates, never shown to players.
 -- Breeding keeps any non-lethal genotype whose alleles belong to the breed.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Abyssinian', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -77,14 +81,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "shadeBias": {
     "Chestnut": {"standard": 0.2, "medium": 0.2, "dark": 0.2, "light": 0.2, "golden": 0.2},
     "Bay": {"standard": 0.167, "dark": 0.167, "light": 0.167, "blood": 0.167, "copper": 0.167, "honey": 0.167},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"classic": 0.167, "golden": 0.167, "light": 0.167, "dark": 0.167, "chocolate": 0.167, "isabella": 0.167},
     "Buckskin": {"standard": 0.25, "golden": 0.25, "cream": 0.25, "copper": 0.25},
     "Smoky Black": {"standard": 1},
     "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Smoky Cream": {"standard": 0.5, "dark": 0.5}
+    "Smoky Cream": {"standard": 0.5, "dark": 0.5},
+    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

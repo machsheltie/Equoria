@@ -47,6 +47,10 @@
  *   Tobiano TO/to              0.5        whole (1.5M)           0.0242         4.20      1.82
  * Largest deviation over all seven seeds and every check: 3.69 sampling deviations. Seeds: whole-breed 20261222, forced
  * 20261223 (Palomino), 20261224 (Buckskin), 20261225 (Smoky Black); fixed before any run, none chosen to pass.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -77,7 +81,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -85,40 +88,87 @@ const sealNames = [
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Percent of the whole breed, hard-coded (see the header).
 const nameTargets = {
-  'Light Chestnut': 7.16184,
-  'Red Chestnut': 9.54912,
-  'Dark Chestnut': 5.46697,
-  'Liver Chestnut': 1.69487,
-  'Golden Bay': 13.52483,
-  'Standard Bay': 18.0331,
-  'Mahogany Bay': 13.52483,
-  ...Object.fromEntries(sealNames.map(name => [name, 1.01377])),
-  'Nonfading Black': 4.60404,
+  'Standard Bay': 21.90105,
+  'Red Chestnut': 7.6393,
+  'Mahogany Bay': 7.15136,
+  'Standard Chestnut': 6.92311,
+  'Blood Bay': 5.36352,
   'Fading Black': 4.60404,
-  'Light Palomino': 0.14616,
-  'Golden Palomino': 0.19488,
-  'Dark Palomino': 0.14616,
-  'Buttermilk Buckskin': 0.27602,
-  'Golden Buckskin': 0.36802,
-  'Classic Buckskin': 0.27602,
+  'Nonfading Black': 4.60404,
+  'Rose Grey': 4.33333,
+  'Copper Bay': 4.02264,
+  'Golden Bay': 4.02264,
+  'Dapple Grey': 2.88889,
+  'Light Chestnut': 2.62601,
+  'Dark Chestnut': 2.50664,
+  'Liver Chestnut': 2.50664,
+  'Honey Bay': 2.2348,
+  'Golden Chestnut': 1.6711,
+  'Fleabitten Grey': 1.44444,
+  'Light Dapple Grey': 1.44444,
+  'Steel Grey': 1.44444,
+  'White Grey': 1.44444,
+  'Black Seal Brown': 1.18273,
+  'Chocolate Seal Brown': 1.18273,
+  'Dark Seal Brown': 1.18273,
+  'Light Seal Brown': 1.18273,
+  'Mahogany Seal Brown': 1.18273,
+  'Standard Seal Brown': 1.18273,
+  'Classic Buckskin': 0.41047,
+  'Wild Bay': 0.38674,
+  'Golden Buckskin': 0.25541,
   'Smoky Black': 0.18792,
-  'Seal Buckskin': 0.14482,
-  'Dapple Grey': 2.33903,
-  'Steel Grey': 1.23994,
-  'Rose Grey': 3.23588,
-  'White Grey': 4.28463,
-  'Fleabitten Grey': 0.78934,
-  'Light Dapple Grey': 1.11118,
+  'Classic Palomino': 0.17052,
+  'Buttermilk Buckskin': 0.15507,
+  'Golden Palomino': 0.1218,
+  'Seal Buckskin': 0.10862,
+  'Copper Buckskin': 0.09122,
+  'Light Palomino': 0.07308,
+  'Dark Palomino': 0.05846,
+  'Chocolate Palomino': 0.03898,
+  Sealskin: 0.03621,
+  'Isabella Palomino': 0.02436,
+  'Wild Buckskin': 0.00789,
 };
 const familyTargets = [
-  { label: 'Chestnut', names: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 23.8728 },
-  { label: 'Bay', names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'], percent: 45.08276 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Light Chestnut',
+      'Red Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 23.8728,
+  },
+  {
+    label: 'Bay',
+    names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 45.08276,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 7.09636 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 9.20808 },
-  { label: 'Palomino', names: ['Light Palomino', 'Golden Palomino', 'Dark Palomino'], percent: 0.4872 },
-  { label: 'Buckskin', names: ['Buttermilk Buckskin', 'Golden Buckskin', 'Classic Buckskin'], percent: 0.92006 },
+  {
+    label: 'Palomino',
+    names: [
+      'Light Palomino',
+      'Golden Palomino',
+      'Dark Palomino',
+      'Classic Palomino',
+      'Chocolate Palomino',
+      'Isabella Palomino',
+    ],
+    percent: 0.4872,
+  },
+  {
+    label: 'Buckskin',
+    names: ['Buttermilk Buckskin', 'Golden Buckskin', 'Classic Buckskin', 'Copper Buckskin', 'Wild Buckskin'],
+    percent: 0.92006,
+  },
   { label: 'Smoky Black', names: ['Smoky Black'], percent: 0.18792 },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.14482 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.14482 },
   { label: 'Grey', names: greyNames, percent: 13 },
 ];
 // Every family under 5% of founders that has a shade map: its own forced-loci stream, shares in percent of the family.
@@ -127,15 +177,34 @@ const forcedStreams = [
     family: 'Palomino',
     seed: 20261223,
     loci: { E_Extension: 'e/e', Cr_Cream: 'n/Cr', G_Gray: 'g/g' },
-    names: { pale: 'Light Palomino', golden: 'Golden Palomino', copper: 'Dark Palomino' },
-    shares: { 'Light Palomino': 30, 'Golden Palomino': 40, 'Dark Palomino': 30 },
+    names: {
+      standard: 'Classic Palomino',
+      golden: 'Golden Palomino',
+      light: 'Light Palomino',
+      dark: 'Dark Palomino',
+      chocolate: 'Chocolate Palomino',
+      isabella: 'Isabella Palomino',
+    },
+    shares: {
+      'Classic Palomino': 35,
+      'Golden Palomino': 25,
+      'Light Palomino': 15,
+      'Dark Palomino': 12,
+      'Chocolate Palomino': 8,
+      'Isabella Palomino': 5,
+    },
   },
   {
     family: 'Buckskin',
     seed: 20261224,
     loci: { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', G_Gray: 'g/g' },
-    names: { cream: 'Buttermilk Buckskin', golden: 'Golden Buckskin', burnished: 'Classic Buckskin' },
-    shares: { 'Buttermilk Buckskin': 30, 'Golden Buckskin': 40, 'Classic Buckskin': 30 },
+    names: {
+      standard: 'Classic Buckskin',
+      golden: 'Golden Buckskin',
+      cream: 'Buttermilk Buckskin',
+      copper: 'Copper Buckskin',
+    },
+    shares: { 'Classic Buckskin': 45, 'Golden Buckskin': 28, 'Buttermilk Buckskin': 17, 'Copper Buckskin': 10 },
   },
   {
     family: 'Smoky Black',
@@ -242,14 +311,27 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
   });
 
   it('steps Agouti a/a 0.20 -> 0.15, scales the other five by 1.0625 and keeps the two ruled splits', () => {
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.15,
-      'A/a': 0.408,
-      'A/A': 0.2176,
+      'A/a': 0.4039,
+      'A/A': 0.2154,
       'A/At': 0.1088,
       'At/At': 0.0136,
       'At/a': 0.102,
+      'A+/A': 0.0022,
+      'A+/a': 0.0041,
     });
   });
 
@@ -264,13 +346,27 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.87, 'G/g': 0.13 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias.Palomino).toEqual({ pale: 0.3, golden: 0.4, copper: 0.3 });
-    expect(profile.shadeBias.Buckskin).toEqual({ cream: 0.3, golden: 0.4, burnished: 0.3 });
+    expect(profile.shadeBias.Palomino).toEqual({
+      standard: 0.35,
+      golden: 0.25,
+      light: 0.15,
+      dark: 0.12,
+      chocolate: 0.08,
+      isabella: 0.05,
+    });
+    expect(profile.shadeBias.Buckskin).toEqual({ standard: 0.45, golden: 0.28, cream: 0.17, copper: 0.1 });
     expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
-    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(7).fill(0.143));
+    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(6).fill(0.167));
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.08, pangare: 0.05, rabicano: 0.04 });
   });
@@ -288,7 +384,16 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
   });
 
   it('rolls the new Agouti genotype shares and single Cream on the generator', () => {
-    const agouti = { 'a/a': 15, 'A/a': 40.8, 'A/A': 21.76, 'A/At': 10.88, 'At/At': 1.36, 'At/a': 10.2 };
+    const agouti = {
+      'a/a': 15,
+      'A/a': 40.39,
+      'A/A': 21.54,
+      'A/At': 10.88,
+      'At/At': 1.36,
+      'At/a': 10.2,
+      'A+/A': 0.22,
+      'A+/a': 0.41,
+    };
     for (const [pair, percent] of Object.entries(agouti)) {
       near(pair, genotypeShare(pair), percent, wholeRolls, familyCap);
     }
@@ -335,12 +440,15 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
     const multiples = [
       ...Object.entries(nameTargets).map(([name, percent]) => [name, multiple(percent, wholeRolls, shadeCap)]),
       ...familyTargets.map(({ label, percent }) => [label, multiple(percent, wholeRolls, familyCap)]),
-      ...[1.36, 10.2, 10.88, 15, 21.76, 40.8].map(percent => [
+      ...[0.22, 0.41, 1.36, 10.2, 10.88, 15, 21.54, 40.39].map(percent => [
         `Agouti ${percent}`,
         multiple(percent, wholeRolls, familyCap),
       ]),
       ...[0.5, 2].map(percent => [`genotype ${percent}`, multiple(percent, wholeRolls, shadeCap)]),
-      ...[30, 40].map(percent => [`forced ${percent}`, multiple(percent, forcedRolls, shadeCap)]),
+      ...[5, 8, 10, 12, 15, 17, 25, 28, 35, 45].map(percent => [
+        `forced ${percent}`,
+        multiple(percent, forcedRolls, shadeCap),
+      ]),
     ];
     expect(multiples.filter(([, value]) => value < 4)).toEqual([]);
   });

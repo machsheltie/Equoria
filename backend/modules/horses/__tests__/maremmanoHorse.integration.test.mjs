@@ -87,7 +87,7 @@ describe('Maremmano in the real database (Equoria-gychy)', () => {
     expect(markingBias.legSpecificProbabilities.stocking).toBe(0.13);
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.44, 'E/E': 0.28 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.35);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

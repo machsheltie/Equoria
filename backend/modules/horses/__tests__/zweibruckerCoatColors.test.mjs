@@ -19,6 +19,9 @@
  *   forced-Cream stream 40,000 1.0 (sd <= 0.25, >= 4.0); a 0.05 change in E or A weight shifts these by 3.5 points or more.
  * Cream is invisible on gray and gray hides it, so the Cream coats are counted in the forced stream.
  * Phenotype rolls use a seeded stream of their own, never the genotype stream. Drives the real generator and color engine.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -31,7 +34,8 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Zweibrücker.txt');
-const rolls = 1000000;
+// Equoria-j6cg4: 1,200,000 rolls, not 1,000,000. The tolerances are unchanged and hold four sampling deviations.
+const rolls = 1200000;
 const creamRolls = 40000;
 
 const chestnutNames = [
@@ -42,18 +46,16 @@ const chestnutNames = [
   'Dark Chestnut',
   'Liver Chestnut',
 ];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const creamCoatNames = ['Classic Palomino', 'Classic Buckskin', 'Smoky Black', 'Seal Buckskin'];
 
 // Hard-coded targets in percent of all founders (see the header).
 const targets = {
@@ -64,22 +66,39 @@ const targets = {
   black: 11.84,
 };
 const shadeTargets = {
-  'Light Chestnut': 7.61,
-  'Red Chestnut': 10.15,
-  'Dark+Liver Chestnut': 7.61,
-  'Standard Bay': 16.29,
-  'Golden Bay': 12.22,
-  'Mahogany Bay': 12.22,
-  'Nonfading Black': 5.92,
-  'Fading Black': 5.92,
+  'Standard Chestnut': 7.358,
+  'Red Chestnut': 8.1192,
+  'Light Chestnut': 2.791,
+  'Golden Chestnut': 1.7761,
+  'Dark Chestnut': 2.6641,
+  'Liver Chestnut': 2.6641,
+  'Standard Bay': 19.7872,
+  'Golden Bay': 3.6344,
+  'Mahogany Bay': 6.4611,
+  'Blood Bay': 4.8458,
+  'Copper Bay': 3.6344,
+  'Honey Bay': 2.0191,
+  'Nonfading Black': 5.9202,
+  'Fading Black': 5.9202,
+  'Wild Bay': 0.3493,
 };
-const sealBrownShadeTarget = 6.63 / 7;
+const sealBrownShadeTarget = 6.63 / 6;
 // Within the Cream carriers (forced stream), percent.
 const creamTargets = {
-  'Classic Palomino': 25.5,
-  'Classic Buckskin': 40.94,
+  'Classic Buckskin': 18.263,
   'Smoky Black': 11.9,
-  'Seal Buckskin': 6.66,
+  'Golden Buckskin': 11.364,
+  'Classic Palomino': 8.925,
+  'Buttermilk Buckskin': 6.899,
+  'Golden Palomino': 6.375,
+  'Seal Buckskin': 4.998,
+  'Copper Buckskin': 4.058,
+  'Light Palomino': 3.825,
+  'Dark Palomino': 3.06,
+  'Chocolate Palomino': 2.04,
+  Sealskin: 1.666,
+  'Isabella Palomino': 1.275,
+  'Wild Buckskin': 0.351,
   gray: 15,
 };
 
@@ -129,7 +148,7 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
       const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
       creamStream.set(key, (creamStream.get(key) ?? 0) + 1);
     }
-  }, 120000);
+  }, 240000);
 
   const percent = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
   const grayPercent = () =>
@@ -177,33 +196,28 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
   });
 
   it('rolls every shade at its weight: chestnut, bay and black shades within 0.15 points of the whole breed', () => {
-    within(percent(['Light Chestnut']), shadeTargets['Light Chestnut'], 0.15);
-    within(percent(['Red Chestnut']), shadeTargets['Red Chestnut'], 0.15);
-    within(percent(['Dark Chestnut', 'Liver Chestnut']), shadeTargets['Dark+Liver Chestnut'], 0.15);
-    within(percent(['Standard Bay']), shadeTargets['Standard Bay'], 0.15);
-    within(percent(['Golden Bay']), shadeTargets['Golden Bay'], 0.15);
-    within(percent(['Mahogany Bay']), shadeTargets['Mahogany Bay'], 0.15);
-    within(percent(['Nonfading Black']), shadeTargets['Nonfading Black'], 0.15);
-    within(percent(['Fading Black']), shadeTargets['Fading Black'], 0.15);
+    for (const [name, target] of Object.entries(shadeTargets)) {
+      within(percent([name]), target, name === 'Wild Bay' ? 0.05 : 0.15);
+    }
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of seal brown', () => {
+  it('rolls each of the six seal brown shades at one sixth of seal brown', () => {
     for (const name of sealBrownNames) {
       within(percent([name]), sealBrownShadeTarget, 0.15);
     }
   });
 
   it('rolls the Cream carriers as Palomino, Buckskin, Smoky Black, Seal Buckskin or gray, at the base-color shares (forced stream)', () => {
-    expect([...creamStream.keys()].sort()).toEqual([
-      'Classic Buckskin',
-      'Classic Palomino',
-      'Seal Buckskin',
-      'Smoky Black',
-      'gray',
-    ]);
+    expect([...creamStream.keys()].sort()).toEqual(Object.keys(creamTargets).sort());
     for (const [name, target] of Object.entries(creamTargets)) {
-      within(((creamStream.get(name) ?? 0) / creamRolls) * 100, target, 1.0);
+      // 1 point at most, and never more than 4.2 sampling deviations, so a rare shade is really checked.
+      const deviation = Math.sqrt((target * (100 - target)) / creamRolls);
+      within(((creamStream.get(name) ?? 0) / creamRolls) * 100, target, Math.min(1, 4.2 * deviation));
     }
-    expect(creamCoatNames.every(name => creamStream.has(name))).toBe(true);
+    const creamShare = names => (names.reduce((sum, name) => sum + (creamStream.get(name) ?? 0), 0) / creamRolls) * 100;
+    const all = Object.keys(creamTargets);
+    within(creamShare(all.filter(name => name.endsWith('Palomino'))), 25.5, 1);
+    within(creamShare(all.filter(name => name.endsWith('Buckskin') && name !== 'Seal Buckskin')), 40.94, 1);
+    within(creamShare(['Seal Buckskin', 'Sealskin']), 6.66, 1);
   });
 });

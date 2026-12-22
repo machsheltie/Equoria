@@ -37,12 +37,26 @@ const priorProfile = () => {
     'At/At': 0.008,
     'At/a': 0.08,
   };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 548, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 546, status: 'derived' };
   // Before Equoria-zzaox: no Frame Overo (Q-DESK-763 admits it).
   previous.allowedAlleles.O_FrameOvero = ['n/n'];
   previous.alleleWeights.O_FrameOvero = { 'n/n': 1 };
   previous.disallowedCombinations = {};
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.45, 'A/a': 0.2934, 'A/A': 0.1173, 'A/At': 0.0587, 'At/At': 0.0073, 'At/a': 0.0733 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 549, status: 'derived' },
+  },
 };
 
 describe('Nokota horse in the real database (Equoria-0j9ot)', () => {
@@ -73,7 +87,7 @@ describe('Nokota horse in the real database (Equoria-0j9ot)', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.45);
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.1, 'E/e': 0.4, 'E/E': 0.5 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 549, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 547, status: 'derived' });
   });
 
   it('stores Frame Overo as one copy only, with the lethal double copy disallowed (Q-DESK-763)', () => {
@@ -94,7 +108,7 @@ describe('Nokota horse in the real database (Equoria-0j9ot)', () => {
         }
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -112,11 +126,11 @@ describe('Nokota horse in the real database (Equoria-0j9ot)', () => {
         await tx.$executeRawUnsafe(sql);
       }
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
-      expect(result.breedGeneticProfile.alleleWeights.O_FrameOvero).toEqual(profile.alleleWeights.O_FrameOvero);
-      expect(result.breedGeneticProfile.allowedAlleles.O_FrameOvero).toEqual(profile.allowedAlleles.O_FrameOvero);
-      expect(result.breedGeneticProfile.disallowedCombinations).toEqual(profile.disallowedCombinations);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(replayed.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.alleleWeights.O_FrameOvero).toEqual(replayed.alleleWeights.O_FrameOvero);
+      expect(result.breedGeneticProfile.allowedAlleles.O_FrameOvero).toEqual(replayed.allowedAlleles.O_FrameOvero);
+      expect(result.breedGeneticProfile.disallowedCombinations).toEqual(replayed.disallowedCombinations);
     });
   });
 

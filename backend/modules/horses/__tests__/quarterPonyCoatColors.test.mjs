@@ -31,6 +31,10 @@
  * Drives the real generator and color engine with the breed's real seed file profile and seeded
  * RNG streams (genotypes and phenotype rolls each have their own), so every run checks the same
  * reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,7 +49,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Quarter Pony.txt');
 const rolls = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies became At, so 10.08% of the bay family now rolls as seal brown (the brown
@@ -54,7 +58,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -93,18 +96,18 @@ const fit = {
 // Expected shares are built from these numbers, never read from the shadeBias table under test, so a
 // wrong weight copied into the seed and migration fails here.
 const beadShade = {
-  'Standard Bay': 13.72,
-  'Golden Bay': 2.52,
-  'Blood Bay': 3.36,
-  'Copper Bay': 2.52,
-  'Mahogany Bay': 4.48,
-  'Honey Bay': 1.4,
+  'Standard Bay': 13.6131,
+  'Golden Bay': 2.5004,
+  'Blood Bay': 3.3338,
+  'Copper Bay': 2.5004,
+  'Mahogany Bay': 4.4451,
+  'Honey Bay': 1.3891,
   'Standard Chestnut': 7.54,
   'Red Chestnut': 8.32,
   'Light Chestnut': 2.86,
   'Golden Chestnut': 1.82,
-  'Dark Chestnut': 3.9,
-  'Liver Chestnut': 1.56,
+  'Dark Chestnut': 2.73,
+  'Liver Chestnut': 2.73,
   'Nonfading Black': 7.7,
   'Fading Black': 2.3,
   'Classic Buckskin': 4.5,
@@ -228,8 +231,8 @@ describe('Quarter Pony coat colors (Equoria-3x5fh)', () => {
     nearTarget(chestnutNames, 25.8, 0.2);
     nearTarget([...blackNames, 'Smoky Black'], 10, 0.2);
     nearTarget(palominoNames, 8.65, 0.2);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 9.35, 0.2);
-    nearTarget(['Seal Buckskin'], 9.35 * (1 - bayKept), 0.15);
+    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 9.35, 0.2);
+    nearTarget(['Seal Buckskin', 'Sealskin'], 9.35 * (1 - bayKept), 0.15);
     nearTarget(['Smoky Black'], 2.4, 0.2);
   });
 
@@ -237,7 +240,7 @@ describe('Quarter Pony coat colors (Equoria-3x5fh)', () => {
     nearTarget([...bayNames, ...sealBrownNames], 28, 0.6);
     nearTarget(chestnutNames, 26, 0.6);
     nearTarget(palominoNames, 8, 0.8);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 10, 0.8);
+    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 10, 0.8);
   });
 
   it('rolls every bay, chestnut, black, palomino and buckskin shade at its weight of the family fit', () => {
@@ -246,8 +249,8 @@ describe('Quarter Pony coat colors (Equoria-3x5fh)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -289,9 +292,12 @@ describe('Quarter Pony coat colors (Equoria-3x5fh)', () => {
 
   it('rolls only the named plain coats, never white, brindle or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

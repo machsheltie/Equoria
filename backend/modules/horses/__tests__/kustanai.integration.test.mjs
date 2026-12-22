@@ -46,8 +46,22 @@ const priorProfile = () => {
     'At/At': 0.01,
     'At/a': 0.09,
   };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 545, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 543, status: 'derived' };
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.2444, 'A/a': 0.3886, 'A/A': 0.1727, 'A/At': 0.0864, 'At/At': 0.0108, 'At/a': 0.0971 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 543, status: 'derived' },
+  },
 };
 
 describe('Kustanai in the real database (Equoria-jdfgw)', () => {
@@ -83,15 +97,17 @@ describe('Kustanai in the real database (Equoria-jdfgw)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.37, 'E/e': 0.39, 'E/E': 0.24 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2444,
-      'A/a': 0.3886,
-      'A/A': 0.1727,
+      'A/a': 0.3847,
+      'A/A': 0.171,
       'A/At': 0.0864,
       'At/At': 0.0108,
       'At/a': 0.0971,
+      'A+/A': 0.0017,
+      'A+/a': 0.0039,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.92, 'Rn/rn': 0.08 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -103,7 +119,7 @@ describe('Kustanai in the real database (Equoria-jdfgw)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -120,11 +136,11 @@ describe('Kustanai in the real database (Equoria-jdfgw)', () => {
         (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
-      expect(result.breedGeneticProfile.alleleWeights?.E_Extension).toEqual(profile.alleleWeights.E_Extension);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(replayed.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.alleleWeights?.E_Extension).toEqual(replayed.alleleWeights.E_Extension);
       expect(result.breedGeneticProfile.appearanceTendencyMeans?.bayBlackDistribution).toEqual(
-        profile.appearanceTendencyMeans.bayBlackDistribution,
+        replayed.appearanceTendencyMeans.bayBlackDistribution,
       );
     });
   });

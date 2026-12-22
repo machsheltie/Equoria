@@ -30,6 +30,10 @@
  *
  * Shade tolerances are at most 0.15 points, so the sample is 300,000 rolls. Expected shares below are hard-coded from the bead and the documented fit, never computed from the
  * seed. Genotypes and phenotype shades roll on their own seeded streams.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,18 +49,19 @@ const fileName = 'Pónei da Terceira.txt';
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', fileName);
 const rolls = 300000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 // the At share of the researched bay (Equoria-uzsr7: A/A 0.2424 + A/a 0.24 + A/At 0.1212 stay bay)
 const bayKept = 0.8892;
+// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
+const plainBayKept = 0.99;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -81,12 +86,12 @@ const buckskinRatio = 0.61;
 // every shade check: names, expected share of ALL horses (percent), tolerance, and the family's share
 // (the tolerance must stay under the shift a 0.05 change of that shade's own weight causes)
 const shadeChecks = [
-  [['Standard Bay'], 16.66 * bayKept, 0.15, 34],
-  [['Golden Bay'], 3.06 * bayKept, 0.15, 34],
-  [['Blood Bay'], 4.08 * bayKept, 0.15, 34],
-  [['Copper Bay'], 3.06 * bayKept, 0.15, 34],
-  [['Mahogany Bay'], 5.44 * bayKept, 0.15, 34],
-  [['Honey Bay'], 1.7 * bayKept, 0.15, 34],
+  [['Standard Bay'], 16.66 * bayKept * plainBayKept, 0.15, 34],
+  [['Golden Bay'], 3.06 * bayKept * plainBayKept, 0.15, 34],
+  [['Blood Bay'], 4.08 * bayKept * plainBayKept, 0.15, 34],
+  [['Copper Bay'], 3.06 * bayKept * plainBayKept, 0.15, 34],
+  [['Mahogany Bay'], 5.44 * bayKept * plainBayKept, 0.15, 34],
+  [['Honey Bay'], 1.7 * bayKept * plainBayKept, 0.15, 34],
   [['Standard Chestnut'], 7.54, 0.15, 26],
   [['Red Chestnut'], 8.32, 0.15, 26],
   [['Light Chestnut'], 2.86, 0.15, 26],
@@ -180,9 +185,9 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
 
   it('rolls buckskin and the unlisted palomino at the documented cream cost', () => {
     // bead: Buckskin 3, no Palomino; one cream rate (n/Cr 0.051) serves both
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 1.8, 0.15);
-    expect(share([...buckskinNames, 'Seal Buckskin']) * 100).toBeLessThan(3);
-    nearTarget(['Seal Buckskin'], 1.84 * (1 - bayKept), 0.1);
+    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 1.8, 0.15);
+    expect(share([...buckskinNames, 'Seal Buckskin', 'Sealskin']) * 100).toBeLessThan(3);
+    nearTarget(['Seal Buckskin', 'Sealskin'], 1.84 * (1 - bayKept), 0.1);
     nearTarget(palominoNames, 1.45, 0.15);
     nearTarget(['Smoky Black'], 0.85, 0.1);
   });
@@ -199,16 +204,19 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
     expect(share(['Fading Black']) * 100).toBeLessThan(3.91);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
   it('rolls only the named plain coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

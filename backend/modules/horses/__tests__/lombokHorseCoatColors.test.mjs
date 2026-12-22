@@ -11,6 +11,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG (its own stream for the phenotype rolls), so every run checks the same sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -25,12 +29,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lombok horse.txt');
 const rolls = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -90,7 +93,7 @@ describe('Lombok horse coat colors (Equoria-5t0y3)', () => {
     expect(share(['Nonfading Black', 'Fading Black'])).toBe(0);
   });
 
-  it('rolls seal brown at the ruled 4% of the bay family, in all seven shades', () => {
+  it('rolls seal brown at the ruled 4% of the bay family, in all six shades', () => {
     near(sealBrownNames, 75 * (1 - bayKept), 0.25);
     for (const name of sealBrownNames) {
       expect([name, counts.has(name)]).toEqual([name, true]);
@@ -106,8 +109,8 @@ describe('Lombok horse coat colors (Equoria-5t0y3)', () => {
     near(['Honey Bay'], 3.75 * bayKept, 0.15);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -133,7 +136,7 @@ describe('Lombok horse coat colors (Equoria-5t0y3)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
   });
 });

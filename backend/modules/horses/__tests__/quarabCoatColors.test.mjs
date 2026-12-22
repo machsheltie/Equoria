@@ -61,6 +61,10 @@
  * Ivory Dun Champagne); the ones only breeding can name never roll on a founder.
  * Halving or doubling any 0.005 weight moves its genotype share by 0.25 or 0.5 points against a 0.03 tolerance, and each named
  * coat's share by at least half of itself against 4.2 sampling deviations (tested below).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream; every shade of every
+ * color rolls, Wild Bay is rare and counted inside bay, and all 118 shade entries are checked, not 44. Color totals stay.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -121,7 +125,8 @@ const streams = {
     },
   },
   seal: {
-    rolls: 900000,
+    // Equoria-j6cg4: 1013000 rolls, not 900000: at one sixth each the old size gave 3.8 sampling deviations.
+    rolls: 1013000,
     seeds: [20261905, 20261906],
     forced: {
       G_Gray: gray,
@@ -344,8 +349,8 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
     expect([...silver.names.keys()].filter(name => !silverNames.some(([listed]) => listed === name))).toEqual([]);
   });
 
-  it('rolls each of the seven Seal Brown shades at one seventh of the family (forced Seal Brown loci)', () => {
-    expect(sealShades).toHaveLength(7);
+  it('rolls each of the six Seal Brown shades at one sixth of the family (forced Seal Brown loci)', () => {
+    expect(sealShades).toHaveLength(6);
     for (const [name, percent] of sealShades) {
       near(name, shareOf(seal, [name]), percent, seal.rolls, shadeCap);
     }
@@ -353,7 +358,7 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
   });
 
   it('has a shade check for every shade entry of the seed', () => {
-    expect(shadeTable).toHaveLength(44);
+    expect(shadeTable).toHaveLength(118);
     expect(shadeTable.map(([color]) => color).sort()).toEqual(Object.keys(profile.shadeBias).sort());
   });
 
@@ -364,7 +369,7 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
       const counts = new Map();
       for (let i = 0; i < shadeSteps; i++) {
         const phenotype = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / shadeSteps);
-        // Dark Chestnut has two owner names; the genotype, not the shade roll, picks between them.
+        // Dark Chestnut has two owner names, each half of the one dark shade.
         const name = phenotype.colorName === 'Liver Chestnut' ? 'Dark Chestnut' : phenotype.colorName;
         const key = phenotype.shade === 'standard' ? name : `${name} / ${phenotype.shade}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);

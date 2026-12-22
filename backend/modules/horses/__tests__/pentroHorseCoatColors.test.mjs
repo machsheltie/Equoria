@@ -55,6 +55,10 @@
  * Seal Brown is 7.84% of founders, above the 5% line, so its seven shades are checked on the whole-breed stream. Grey (2%) has no shadeBias entry:
  * its six names are checked on a forced G/g stream within the family AND on the whole-breed stream, and the Grey family share on the whole stream.
  * Seeds are fixed before any run and never picked until a test passed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -87,13 +91,19 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const greyNames = ['Dapple Grey', 'White Grey', 'Rose Grey', 'Light Dapple Grey', 'Steel Grey', 'Fleabitten Grey'];
 const patternFlags = [
@@ -153,22 +163,28 @@ const neverRollNames = [
 ];
 // Equoria-vy3w6: percent of the whole breed, hard-coded (worked by hand, Grey names by script; see the header).
 const shadeTargets = [
-  { names: ['Red Chestnut'], percent: 7.84 },
-  { names: ['Light Chestnut'], percent: 5.88 },
-  { names: ['Dark Chestnut'], percent: 4.538625 },
-  { names: ['Liver Chestnut'], percent: 1.341375 },
-  { names: ['Standard Bay'], percent: 18.816 },
-  { names: ['Golden Bay'], percent: 14.112 },
-  { names: ['Mahogany Bay'], percent: 14.112 },
+  { names: ['Red Chestnut'], percent: 6.272 },
+  { names: ['Light Chestnut'], percent: 2.156 },
+  { names: ['Dark Chestnut'], percent: 2.058 },
+  { names: ['Liver Chestnut'], percent: 2.058 },
+  { names: ['Standard Chestnut'], percent: 5.684 },
+  { names: ['Golden Chestnut'], percent: 1.372 },
+  { names: ['Standard Bay'], percent: 22.8498 },
+  { names: ['Golden Bay'], percent: 4.1969 },
+  { names: ['Mahogany Bay'], percent: 7.4612 },
+  { names: ['Blood Bay'], percent: 5.5959 },
+  { names: ['Copper Bay'], percent: 4.1969 },
+  { names: ['Honey Bay'], percent: 2.3316 },
+  { names: ['Wild Bay'], percent: 0.4077 },
   { names: ['Nonfading Black'], percent: 11.76 },
   { names: ['Fading Black'], percent: 11.76 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.12 })),
-  { names: ['White Grey'], percent: 0.76476 },
-  { names: ['Rose Grey'], percent: 0.47742 },
-  { names: ['Dapple Grey'], percent: 0.40068 },
-  { names: ['Steel Grey'], percent: 0.1464 },
-  { names: ['Light Dapple Grey'], percent: 0.13244 },
-  { names: ['Fleabitten Grey'], percent: 0.0783 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.3067 })),
+  { names: ['White Grey'], percent: 0.2222 },
+  { names: ['Rose Grey'], percent: 0.6667 },
+  { names: ['Dapple Grey'], percent: 0.4444 },
+  { names: ['Steel Grey'], percent: 0.2222 },
+  { names: ['Light Dapple Grey'], percent: 0.2222 },
+  { names: ['Fleabitten Grey'], percent: 0.2222 },
 ];
 const familyShareTargets = [
   { label: 'Chestnut (visible, after Grey)', names: chestnutNames, percent: 19.6 },
@@ -180,12 +196,12 @@ const familyShareTargets = [
 // Percent of the Grey family on the forced G/g stream (the whole-breed Grey names above divided by 2). Every name is held to the 0.15 point
 // shade limit: the stream is 1.9M rolls so even White Grey (38.238%, sd 0.0352 points) has 0.15 points at 4.26 sampling deviations.
 const greyWithin = [
-  { names: ['White Grey'], percent: 38.238 },
-  { names: ['Rose Grey'], percent: 23.871 },
-  { names: ['Dapple Grey'], percent: 20.034 },
-  { names: ['Steel Grey'], percent: 7.32 },
-  { names: ['Light Dapple Grey'], percent: 6.622 },
-  { names: ['Fleabitten Grey'], percent: 3.915 },
+  { names: ['White Grey'], percent: 11.1111 },
+  { names: ['Rose Grey'], percent: 33.3333 },
+  { names: ['Dapple Grey'], percent: 22.2222 },
+  { names: ['Steel Grey'], percent: 11.1111 },
+  { names: ['Light Dapple Grey'], percent: 11.1111 },
+  { names: ['Fleabitten Grey'], percent: 11.1111 },
 ];
 // Genotype shares of the founder draw, percent: Extension, Grey and Roan.
 const genotypeTargets = [
@@ -275,11 +291,13 @@ describe('Pentro horse coat colors (Equoria-vy3w6)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.42, 'E/E': 0.38 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.36,
-      'A/A': 0.16,
+      'A/a': 0.3564,
+      'A/A': 0.1584,
       'A/At': 0.08,
       'At/At': 0.01,
       'At/a': 0.09,
+      'A+/A': 0.0016,
+      'A+/a': 0.0036,
     });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     for (const [locus, only] of [
@@ -310,7 +328,7 @@ describe('Pentro horse coat colors (Equoria-vy3w6)', () => {
     });
     expect(profile.markingBias.maxLegsMarked).toBe(4);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.08, pangare: 0.1, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
     for (const locus of ['E_Extension', 'A_Agouti', 'D_Dun', 'G_Gray', 'Rn_Roan']) {
       const sum = Object.values(profile.alleleWeights[locus]).reduce((x, y) => x + y, 0);
       expect(sum).toBeCloseTo(1, 10);
@@ -319,16 +337,15 @@ describe('Pentro horse coat colors (Equoria-vy3w6)', () => {
 
   it('keeps the shade weight maps exactly as the seed states them (no Roan sets)', () => {
     expect(profile.shadeBias).toEqual({
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
     });

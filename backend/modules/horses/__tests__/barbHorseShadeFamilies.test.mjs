@@ -11,6 +11,9 @@
  * on five other seeds (checked by a scratch script, not committed). Shares are hard-coded percent of the family.
  * Red Roan: the engine rounds the stored 0.25, 0.15, 0.1, 0.2, 0.2, 0.1 to 3, 2, 1, 2, 2, 1 of 11 slots (coatShade.mjs,
  * the same rule for every breed), so the rolled shares are 27.27, 18.18, 9.09, 18.18, 18.18, 9.09 per cent.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -39,18 +42,17 @@ const familyStreams = [
     key: 'seal',
     forced: { E_Extension: blackBase, A_Agouti: ['At/At', 'At/a'], Cr_Cream: 'n/n' },
     seed: 20261222,
-    rolls: 900000,
+    rolls: 1013000,
     shares: even(
       [
         'Standard Seal Brown',
         'Dark Seal Brown',
         'Light Seal Brown',
-        'Sealskin',
         'Black Seal Brown',
         'Mahogany Seal Brown',
         'Chocolate Seal Brown',
       ],
-      14.2857,
+      16.6667,
     ),
   },
   {

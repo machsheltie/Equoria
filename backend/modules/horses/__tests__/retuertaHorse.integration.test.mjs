@@ -64,11 +64,13 @@ describe('Retuerta horse progressive Grey (Equoria-wrgnm)', () => {
       expect(p.alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.35, 'E/E': 0.6 });
       expect(p.alleleWeights.A_Agouti).toEqual({
         'a/a': 0.4,
-        'A/a': 0.36,
-        'A/A': 0.096,
+        'A/a': 0.3564,
+        'A/A': 0.095,
         'A/At': 0.048,
         'At/At': 0.006,
         'At/a': 0.09,
+        'A+/A': 0.001,
+        'A+/a': 0.0036,
       });
     }
     expect(row.breedGeneticProfile).toEqual(profile);

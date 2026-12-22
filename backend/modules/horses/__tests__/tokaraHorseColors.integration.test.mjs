@@ -51,6 +51,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.3912, 'A/a': 0.3986, 'A/A': 0.0708, 'A/At': 0.0354, 'At/At': 0.0044, 'At/a': 0.0996 },
+  },
+};
+
 describe('Tokara horse colors in the real database (Equoria-f2gm0)', () => {
   let row;
 
@@ -83,16 +93,29 @@ describe('Tokara horse colors in the real database (Equoria-f2gm0)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.15, 'E/e': 0.45, 'E/E': 0.4 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3912,
-      'A/a': 0.3986,
-      'A/A': 0.0708,
+      'A/a': 0.3946,
+      'A/A': 0.0701,
       'A/At': 0.0354,
       'At/At': 0.0044,
       'At/a': 0.0996,
+      'A+/A': 0.0007,
+      'A+/a': 0.004,
     });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.97, 'Rn/rn': 0.03 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.15);
   });
 
@@ -105,7 +128,7 @@ describe('Tokara horse colors in the real database (Equoria-f2gm0)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'Tokara pony', breedGeneticProfile: { alleleWeights: { A_Agouti: { 'a/a': 0.45 } } } },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);

@@ -66,7 +66,7 @@ describe('Peruvian Paso in the real database (Equoria-ybnd1)', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.35, 'E/e': 0.39, 'E/E': 0.26 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.25);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

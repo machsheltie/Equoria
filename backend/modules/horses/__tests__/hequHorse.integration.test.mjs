@@ -22,6 +22,13 @@ const previousProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration gave the dun colors all their shades, so this one leaves one each.
+const replayed = {
+  ...profile,
+  shadeBias: { ...profile.shadeBias, 'Bay Dun': { standard: 1 }, 'Red Dun': { standard: 1 }, Grulla: { standard: 1 } },
+};
+
 describe('Hequ horse founder profile (Equoria-0bo81)', () => {
   it('parses the breed name and loads the seed profile from the database', async () => {
     expect(name).toBe('Hequ horse');
@@ -40,7 +47,7 @@ describe('Hequ horse founder profile (Equoria-0bo81)', () => {
         await tx.$executeRawUnsafe(sql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name, breedGeneticProfile: profile },
+          { name, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -62,9 +69,9 @@ describe('Hequ horse founder profile (Equoria-0bo81)', () => {
         allowedAlleles: { D_Dun: profile.allowedAlleles.D_Dun },
         alleleWeights: { D_Dun: profile.alleleWeights.D_Dun },
         shadeBias: {
-          'Bay Dun': profile.shadeBias['Bay Dun'],
-          'Red Dun': profile.shadeBias['Red Dun'],
-          Grulla: profile.shadeBias.Grulla,
+          'Bay Dun': replayed.shadeBias['Bay Dun'],
+          'Red Dun': replayed.shadeBias['Red Dun'],
+          Grulla: replayed.shadeBias.Grulla,
         },
       });
     });

@@ -8,10 +8,14 @@
  * now roll takes the shade set other breeds use for it, or its closest match. Older ruling q296 keeps every
  * color's shades equally likely in this breed.
  *
- * Wild colors (A+, Q-DESK-941 A) have no shade key in any breed seed, so they roll only 'standard'; they do
- * not take the plain color's set (an earlier edit of this file wrongly let them, which hid that).
+ * Wild colors (A+, Q-DESK-941 A) roll their own light, standard and dark shades (Wild Bay is itself a shade of
+ * Bay, so it has only its name); they do not take the plain color's set. Before Equoria-j6cg4 they had no shade key and rolled only 'standard'.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a seeded RNG.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -28,7 +32,10 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Saddl
 const breed = 'American Saddlebred';
 const { profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Saddlebred.txt');
 
-const buckskinShades = ['cream', 'golden', 'burnished'];
+const buckskinShades = ['cream', 'golden', 'burnished', 'sealskin'];
+// One Seal Buckskin shade carries its own owner name; the namer folds the shade word into that name.
+const rolledShade = ({ colorName, shade }) => (colorName === 'Sealskin' ? 'sealskin' : shade);
+const nameOfShade = (colorName, shade) => (shade === 'sealskin' ? 'Sealskin' : colorName);
 const perlinoShades = ['cream', 'peachy'];
 const classicChampagneShades = ['faded', 'standard', 'rich'];
 const amberCreamShades = ['light', 'rich', 'dark'];
@@ -139,8 +146,9 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
     const counts = new Map();
     for (let i = 0; i < total; i++) {
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
-      expect(phenotype.colorName).toBe(colorName);
-      counts.set(phenotype.shade, (counts.get(phenotype.shade) ?? 0) + 1);
+      const shade = rolledShade(phenotype);
+      expect(phenotype.colorName).toBe(nameOfShade(colorName, shade));
+      counts.set(shade, (counts.get(shade) ?? 0) + 1);
     }
     expect([...counts.keys()].sort()).toEqual([...shades].sort());
     const fair = total / shades.length;
@@ -160,8 +168,7 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
         // Family colors (Bay, Chestnut ...) are named by their shade; a shade key exists for each.
         const stripped = bare.replace(/^(Standard|Nonfading|Classic) /, '');
         if (/^Wild /.test(bare)) {
-          // A Wild color (A+) has no shade set of its own in any breed seed; the engine looks the exact
-          // name up, finds none and rolls only 'standard' (as in the Abyssinian). Checked below.
+          // A Wild color (A+) has a shade set of its own: light, standard and dark. Checked below.
           wild.set(bare, genotype);
           return;
         }
@@ -180,14 +187,21 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
     walk(0, base);
     expect([...missing].sort()).toEqual([]);
 
-    // Wild colors never borrow the plain color's shade set: every roll is 'standard'.
+    // Wild colors never borrow the plain color's shade set: each rolls its own three shades and no other. Wild
+    // Bay is itself a shade of Bay, so it has only its name.
     expect(wild.size).toBeGreaterThan(0);
     const rng = seededRng(7);
     for (const [colorName, genotype] of wild) {
-      for (let i = 0; i < 30; i++) {
+      const shades = new Set();
+      for (let i = 0; i < 100; i++) {
         const phenotype = calculateBreedPhenotype(genotype, profile, rng);
-        expect([colorName, phenotype.colorName, phenotype.shade]).toEqual([colorName, colorName, 'standard']);
+        expect(phenotype.colorName).toBe(colorName);
+        shades.add(phenotype.shade);
       }
+      expect([colorName, [...shades].sort()]).toEqual([
+        colorName,
+        colorName === 'Wild Bay' ? ['standard'] : [...lightStandardDark].sort(),
+      ]);
     }
   });
 
@@ -203,6 +217,7 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
     }
     for (const colorName of [
       'Seal Buckskin',
+      'Sealskin',
       'Seal Perlino',
       'Sable Champagne',
       'Sable Cream Champagne',

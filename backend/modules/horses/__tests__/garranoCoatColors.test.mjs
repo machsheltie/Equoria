@@ -18,6 +18,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,12 +36,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Garrano.txt');
 const rolls = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -116,8 +119,8 @@ describe('Garrano coat colors (Equoria-9hu3k)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -146,8 +149,8 @@ describe('Garrano coat colors (Equoria-9hu3k)', () => {
   it('keeps the seed file honest: no a allele, no e allele, no overlay, a gene-complete bay-only list', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'At/At']);
-    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A+/A', 'A+/A+', 'A+/At', 'A/A', 'A/At', 'At/At']);
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6336, 'A/At': 0.32, 'At/At': 0.04, 'A+/A': 0.0064 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);

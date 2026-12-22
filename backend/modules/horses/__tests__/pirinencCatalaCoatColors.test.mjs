@@ -18,6 +18,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG (its own stream for the phenotype rolls), so every run checks the same sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,7 +36,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Pirinenc Català.txt');
 const rolls = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies became At, so 10.4% of the researched bay share now rolls as
@@ -41,7 +45,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -119,8 +122,8 @@ describe('Pirinenc Català coat colors (Equoria-2f3rr)', () => {
     near(['Honey Bay'], 1.5 * bayKept, 0.1);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -156,6 +159,15 @@ describe('Pirinenc Català coat colors (Equoria-2f3rr)', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
   });
 });

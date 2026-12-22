@@ -35,6 +35,10 @@
  * by scratch script on the same streams; the worst deviation found is stated in the Equoria-rcosd report.
  *
  * Drives the real generator and color engine with the real seed profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,26 +68,37 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
+const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic): Chestnut 55 x 0.3, 0.4, 0.3; Black 13.5 / 2;
 // Bay 26.64 x 0.3, 0.4, 0.3. Dark Chestnut and Liver Chestnut are one shade (the genotype picks the name), so only their sum
 // is a target.
 const shadeTargets = [
-  { names: ['Light Chestnut'], percent: 16.5, family: 55, own: 0.3, total: 1 },
-  { names: ['Red Chestnut'], percent: 22, family: 55, own: 0.4, total: 1 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 16.5, family: 55, own: 0.3, total: 1 },
+  { names: ['Light Chestnut'], percent: 6.05, family: 55, own: 0.3, total: 1 },
+  { names: ['Red Chestnut'], percent: 17.6, family: 55, own: 0.4, total: 1 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 11.55, family: 55, own: 0.3, total: 1 },
+  { names: ['Standard Chestnut'], percent: 15.95, family: 55, own: 0.3, total: 1 },
+  { names: ['Golden Chestnut'], percent: 3.85, family: 55, own: 0.3, total: 1 },
   { names: ['Nonfading Black'], percent: 6.75, family: 13.5, own: 0.5, total: 1 },
   { names: ['Fading Black'], percent: 6.75, family: 13.5, own: 0.5, total: 1 },
-  { names: ['Golden Bay'], percent: 7.992, family: 26.64, own: 0.3, total: 1 },
-  { names: ['Standard Bay'], percent: 10.656, family: 26.64, own: 0.4, total: 1 },
-  { names: ['Mahogany Bay'], percent: 7.992, family: 26.64, own: 0.3, total: 1 },
+  { names: ['Golden Bay'], percent: 2.3762, family: 26.64, own: 0.3, total: 1 },
+  { names: ['Standard Bay'], percent: 12.9372, family: 26.64, own: 0.4, total: 1 },
+  { names: ['Mahogany Bay'], percent: 4.2244, family: 26.64, own: 0.3, total: 1 },
+  { names: ['Blood Bay'], percent: 3.1683, family: 26.64, own: 0.3, total: 1 },
+  { names: ['Copper Bay'], percent: 2.3762, family: 26.64, own: 0.3, total: 1 },
+  { names: ['Honey Bay'], percent: 1.3201, family: 26.64, own: 0.3, total: 1 },
 ];
 const familyTargets = [
   { label: 'Chestnut', names: chestnutNames, percent: 55 },
@@ -201,11 +216,13 @@ describe('Yonaguni horse coat colors (Equoria-rcosd)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.55, 'E/e': 0.37, 'E/E': 0.08 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.4,
-      'A/A': 0.128,
+      'A/a': 0.396,
+      'A/A': 0.1267,
       'A/At': 0.064,
       'At/At': 0.008,
       'At/a': 0.1,
+      'A+/A': 0.0013,
+      'A+/a': 0.004,
     });
   });
 
@@ -233,9 +250,9 @@ describe('Yonaguni horse coat colors (Equoria-rcosd)', () => {
     }
   });
 
-  it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream (family 4.86% of founders)', () => {
+  it('rolls each Seal Brown shade at one sixth of the family on a forced-loci stream (family 4.86% of founders)', () => {
     expect(sealCounts.size).toBe(sealNames.length);
-    const within = 100 / 7;
+    const within = 100 / 6;
     for (const name of sealNames) {
       const share = ((sealCounts.get(name) ?? 0) / sealRolls) * 100;
       expect([name, Math.abs(share - within) < shareTolerance(within, sealRolls, shadeCap)]).toEqual([name, true]);
@@ -256,17 +273,23 @@ describe('Yonaguni horse coat colors (Equoria-rcosd)', () => {
   });
 
   it('keeps the shade tables as the seed states them (hard-coded)', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
@@ -277,7 +300,7 @@ describe('Yonaguni horse coat colors (Equoria-rcosd)', () => {
       const shift = Math.min(Math.abs(at(0.05) - at(0)), Math.abs(at(-0.05) - at(0)));
       expect([names, shareTolerance(percent, wholeRolls, shadeCap) < shift]).toEqual([names, true]);
     }
-    const within = 100 / 7;
+    const within = 100 / 6;
     // Seal Brown within the family: own 0.143 of a total 1.001; +/-0.05 on one shade.
     const sealAt = delta => (100 * (0.143 + delta)) / (1.001 + delta);
     const sealShift = Math.min(Math.abs(sealAt(0.05) - sealAt(0)), Math.abs(sealAt(-0.05) - sealAt(0)));

@@ -15,20 +15,25 @@ import { generateMarkings, inheritMarkings } from '../services/markingGeneration
 const file = new URL('../../../data/breeds/Castillonnais.txt', import.meta.url);
 const { profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Castillonnais.txt');
 
-// 10.8 / 90 of the eligible Agouti weight rolls Seal Brown. The three
-// unchanged Bay weights 0.15 / 0.35 / 0.50 occupy 2 / 4 / 5 shade slots.
+// 10.8 / 90 of the eligible Agouti weight rolls Seal Brown. Old contract: three
+// Bay shades and seven seal browns. New contract (Equoria-j6cg4): every Bay shade, Wild Bay and six seal browns.
 const shadeTolerance = 0.15;
 const coatTargets = {
-  'Golden Bay': 16,
-  'Standard Bay': 32,
-  'Mahogany Bay': 40,
-  'Standard Seal Brown': 12 / 7,
-  'Light Seal Brown': 12 / 7,
-  'Dark Seal Brown': 12 / 7,
-  'Black Seal Brown': 12 / 7,
-  'Mahogany Seal Brown': 12 / 7,
-  'Chocolate Seal Brown': 12 / 7,
-  Sealskin: 12 / 7,
+  // Blood, Copper and Honey join at 12, 9 and 5 in a hundred; the three researched shades (0.15 / 0.35 / 0.50) keep
+  // their proportions in the other 74, and Wild Bay is one part in a hundred of the A/A and A/a horses.
+  'Standard Bay': 22.6055,
+  'Mahogany Bay': 32.2936,
+  'Golden Bay': 9.6881,
+  'Blood Bay': 10.4736,
+  'Copper Bay': 7.8552,
+  'Honey Bay': 4.364,
+  'Wild Bay': 0.72,
+  'Standard Seal Brown': 12 / 6,
+  'Light Seal Brown': 12 / 6,
+  'Dark Seal Brown': 12 / 6,
+  'Black Seal Brown': 12 / 6,
+  'Mahogany Seal Brown': 12 / 6,
+  'Chocolate Seal Brown': 12 / 6,
 };
 
 const markedLegs = markings => Object.values(markings.legMarkings).filter(mark => mark !== 'none');
@@ -37,17 +42,26 @@ describe('Castillonnais coat and ordinary white (Equoria-al5q2)', () => {
   it('removes only the two ineligible founder pairs and keeps their carriers', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'E/e': 0.3814, 'E/E': 0.6186 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'A/a': 0.4,
-      'A/A': 0.32,
+      'A/a': 0.396,
+      'A/A': 0.3168,
       'A/At': 0.16,
       'At/At': 0.02,
       'At/a': 0.1,
+      'A+/A': 0.0032,
+      'A+/a': 0.004,
     });
     expect(profile.allowedAlleles.E_Extension).toContain('e/e');
     expect(profile.allowedAlleles.A_Agouti).toContain('a/a');
     expect(profile.disallowedCombinations).toEqual({});
-    // Rounding to whole slots can hide a 0.05 change in an individual Bay weight.
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.15, standard: 0.35, dark: 0.5 });
+    // The researched 0.15 / 0.35 / 0.50 keep their proportions in the 0.74 the three added shades leave.
+    expect(profile.shadeBias.Bay).toEqual({
+      light: 0.111,
+      standard: 0.259,
+      dark: 0.37,
+      blood: 0.12,
+      copper: 0.09,
+      honey: 0.05,
+    });
   });
 
   it('keeps shade tolerances below the shift from a 0.05 change in any one weight', () => {
@@ -64,7 +78,8 @@ describe('Castillonnais coat and ordinary white (Equoria-al5q2)', () => {
   });
 
   it('rolls only the weighted Bay and Seal Brown shades, a star and up to one coronet', () => {
-    const rolls = 100000;
+    // Raised from 100,000 (Equoria-j6cg4): 0.15 is now 4 sampling deviations of the largest share.
+    const rolls = 1400000;
     const genotypeRng = seededRng(20261211);
     const shadeRng = seededRng(20261212);
     const markingRng = seededRng(20261213);
@@ -97,17 +112,20 @@ describe('Castillonnais coat and ordinary white (Equoria-al5q2)', () => {
     expect(outsideTrim).toBe(0);
     expect(Math.abs(stars / rolls - 0.22)).toBeLessThan(0.0025);
     expect(Math.abs(coronets / rolls - (1 - 0.905 ** 4))).toBeLessThan(0.0025);
-  });
+  }, 300000);
 
   it.each([
-    ['E/e', 'e/e', 'Standard Chestnut'],
-    ['E/E', 'E/E', 'Nonfading Black'],
-  ])('allows a pair of %s, A/a carriers to produce %s, a/a (%s)', (extension, inherited, coat) => {
-    const carrier = { E_Extension: extension, A_Agouti: 'A/a' };
-    const foal = inheritColorGenotype(carrier, { ...carrier }, profile, () => 0.75);
-    expect(foal).toMatchObject({ E_Extension: inherited, A_Agouti: 'a/a' });
-    expect(calculateBreedPhenotype(foal, profile).colorName).toBe(coat);
-  });
+    ['E/e', 'e/e', /^(Standard|Red|Light|Golden|Dark|Liver) Chestnut$/],
+    ['E/E', 'E/E', /^(Nonfading|Fading) Black$/],
+  ])(
+    'allows a pair of %s, A/a carriers to produce %s, a/a (%s), in any shade of that color',
+    (extension, inherited, coat) => {
+      const carrier = { E_Extension: extension, A_Agouti: 'A/a' };
+      const foal = inheritColorGenotype(carrier, { ...carrier }, profile, () => 0.75);
+      expect(foal).toMatchObject({ E_Extension: inherited, A_Agouti: 'a/a' });
+      expect(calculateBreedPhenotype(foal, profile).colorName).toMatch(coat);
+    },
+  );
 
   it('caps both fresh foal markings and marks inherited on different legs', () => {
     const fresh = inheritMarkings(null, null, profile, 'Standard Bay', () => 0);

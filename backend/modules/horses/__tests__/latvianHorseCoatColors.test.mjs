@@ -20,12 +20,16 @@
  *   every other coat name                  0.0194-13.5818%     whole breed (1,050,000)        0.15     >= 4.0
  *   Chestnut/Bay/Seal Brown/Black/Grey     21.89/43.21/7.23/27.16/0.5% whole breed            0.30     >= 4.0
  *   G/g genotype and Grey phenotype        0.5%                whole breed                    0.05     4.2
- *   seven Seal Brown shades                14.2857% each       forced family (900,000)        0.15     >= 4.0
+ *   seven Seal Brown shades                14.2857% each       forced family (1,000,000)        0.15     >= 4.0
  *   viable G/G foals from G/g x G/g        25%                 inheritance (60,000)           0.80     >= 4.0
  * Bay shades roll 3:4:4 (Golden:Standard:Mahogany) because the 0.25/0.4/0.35 weights are all multiples of 0.05 and the
  * shade picker rounds them to 10 slots (coatShade.mjs, Equoria-n67nc); the seed weights themselves are unchanged.
  * Real-namer lockstep: 20,000 forced Seal Brown horses, zero shade/name mismatches. All 33 possible Seal Brown modifier
  * names have individual zero checks and an exhaustive namer-set lock. Runtime target: about 90 seconds.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -42,7 +46,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Latvian horse.txt');
 const wholeRolls = 1050000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const lockstepRolls = 20000;
 const inheritanceRolls = 60000;
 const sigmas = 4.2;
@@ -62,7 +66,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -71,32 +74,52 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 15.7139 },
-  { names: ['Mahogany Bay'], percent: 15.7139 },
+  { names: ['Standard Bay'], percent: 12.6801 },
+  { names: ['Mahogany Bay'], percent: 11.0951 },
   { names: ['Fading Black'], percent: 13.5818 },
   { names: ['Nonfading Black'], percent: 13.5818 },
-  { names: ['Golden Bay'], percent: 11.7854 },
-  { names: ['Red Chestnut'], percent: 8.756 },
-  { names: ['Light Chestnut'], percent: 6.567 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 6.567 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.0333 })),
-  { names: ['White Grey'], percent: 0.1763 },
-  { names: ['Dapple Grey'], percent: 0.1191 },
-  { names: ['Rose Grey'], percent: 0.1176 },
-  { names: ['Steel Grey'], percent: 0.0339 },
-  { names: ['Light Dapple Grey'], percent: 0.0337 },
-  { names: ['Fleabitten Grey'], percent: 0.0194 },
+  { names: ['Golden Bay'], percent: 7.9251 },
+  { names: ['Blood Bay'], percent: 5.1406 },
+  { names: ['Copper Bay'], percent: 3.8554 },
+  { names: ['Honey Bay'], percent: 2.1419 },
+  { names: ['Wild Bay'], percent: 0.375 },
+  { names: ['Red Chestnut'], percent: 7.0048 },
+  { names: ['Light Chestnut'], percent: 2.4079 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.5969 },
+  { names: ['Standard Chestnut'], percent: 6.3481 },
+  { names: ['Golden Chestnut'], percent: 1.5323 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.2055 })),
+  { names: ['White Grey'], percent: 0.0556 },
+  { names: ['Dapple Grey'], percent: 0.1111 },
+  { names: ['Rose Grey'], percent: 0.1667 },
+  { names: ['Steel Grey'], percent: 0.0556 },
+  { names: ['Light Dapple Grey'], percent: 0.0556 },
+  { names: ['Fleabitten Grey'], percent: 0.0556 },
 ];
 const familyTargets = [
-  { label: 'Chestnut', names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 21.89 },
-  { label: 'Bay', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 43.2132 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 21.89,
+  },
+  {
+    label: 'Bay',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 43.2132,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 7.2333 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 27.1635 },
   { label: 'Grey', names: greyNames, percent: 0.5 },
@@ -243,11 +266,11 @@ describe('Latvian horse coat colors (Equoria-4f9dv)', () => {
     }
   });
 
-  it('locks all seven Seal Brown shade names to the real namer and keeps each within 0.15 points of the family', () => {
+  it('locks all six Seal Brown shade names to the real namer and keeps each within 0.15 points of the family', () => {
     expect([...sealColorNames].sort()).toEqual([...sealNames].sort());
     expect(sealMismatches).toBe(0);
     for (const name of sealNames) {
-      near(shareOf(sealCounts, sealRolls, [name]), 14.2857, sealRolls, shadeCap);
+      near(shareOf(sealCounts, sealRolls, [name]), 16.6667, sealRolls, shadeCap);
     }
   });
 
@@ -294,7 +317,7 @@ describe('Latvian horse coat colors (Equoria-4f9dv)', () => {
       ...familyTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ['Grey genotype', deviationsInTolerance(0.5, wholeRolls, greyCap)],
       ['Grey phenotype', deviationsInTolerance(0.5, wholeRolls, greyCap)],
-      ...sealNames.map(name => [name, deviationsInTolerance(14.2857, sealRolls, shadeCap)]),
+      ...sealNames.map(name => [name, deviationsInTolerance(16.6667, sealRolls, shadeCap)]),
       ['G/G foals', deviationsInTolerance(25, inheritanceRolls, inheritanceCap)],
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
@@ -305,11 +328,13 @@ describe('Latvian horse coat colors (Equoria-4f9dv)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.22, 'E/e': 0.45, 'E/E': 0.33 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
-      'A/a': 0.336,
-      'A/A': 0.1472,
+      'A/a': 0.3326,
+      'A/A': 0.1457,
       'A/At': 0.0736,
       'At/At': 0.0092,
       'At/a': 0.084,
+      'A+/A': 0.0015,
+      'A+/a': 0.0034,
     });
     expect(profile.markingBias.face).toEqual({ none: 0.35, star: 0.26, strip: 0.16, blaze: 0.12, snip: 0.11 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.4);

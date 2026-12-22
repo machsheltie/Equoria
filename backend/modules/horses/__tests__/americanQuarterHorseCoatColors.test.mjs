@@ -100,6 +100,9 @@
  *   Sable Cream Pearl Champagne       0.00006867  rare 0.019 (4.2 sd; worst 0.0075, 1.7 sd)
  *   Seal Perlino                         0.07719  whole 0.012 (4.2 sd; worst 0.0068, 2.5 sd); rare 0.026 (4.2 sd; worst 0.0065, 1.0 sd); silver 0.032 (4.2 sd; worst 0.0043, 0.6 sd)
  *   Seal Perlino Pearl                 0.0006225  rare 0.026 (4.2 sd; worst 0.0090, 1.4 sd); silver 0.032 (4.2 sd; worst 0.019, 2.4 sd)
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -168,7 +171,8 @@ const streams = {
     },
   },
   seal: {
-    rolls: 900000,
+    // Raised from 900,000 (Equoria-j6cg4): each of the six even shades is now a sixth of the family.
+    rolls: 1000000,
     seeds: [20261917, 20261918],
     forced: {
       G_Gray: { 'g/g': 1 },
@@ -325,8 +329,8 @@ describe('American Quarter Horse coat colors (Equoria-0r2eu)', () => {
     expect(unlisted(silver, firstNames(silverNames))).toEqual([]);
   });
 
-  it('rolls each of the seven Seal Brown shades at one seventh of the family (forced Seal Brown loci)', () => {
-    expect(sealShades).toHaveLength(7);
+  it('rolls each of the six Seal Brown shades at one sixth of the family (forced Seal Brown loci)', () => {
+    expect(sealShades).toHaveLength(6);
     for (const [name, percent] of sealShades) {
       near(name, shareOf(seal, [name]), percent, seal.rolls, shadeCap);
     }
@@ -348,7 +352,7 @@ describe('American Quarter Horse coat colors (Equoria-0r2eu)', () => {
       const counts = new Map();
       for (let i = 0; i < shadeSteps; i++) {
         const phenotype = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / shadeSteps);
-        // Dark Chestnut has two owner names; the genotype, not the shade roll, picks between them.
+        // Dark Chestnut has two owner names; where the roll lands inside that shade picks between them.
         const name = phenotype.colorName === 'Liver Chestnut' ? 'Dark Chestnut' : phenotype.colorName;
         const key = phenotype.shade === 'standard' ? name : `${name} / ${phenotype.shade}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -386,10 +390,14 @@ describe('American Quarter Horse coat colors (Equoria-0r2eu)', () => {
       [rare, rareNames],
       [silver, silverNames],
     ]) {
-      for (const [name, percent] of list) {
+      // The Wild colors come from the A+ pairs, not from a 0.5 percent gene, and are a few dozen horses each here:
+      // the whole stream's Wild Bay, checked below, is what fails when the A+ weight is halved or doubled.
+      for (const [name, percent] of list.filter(([n]) => !n.startsWith('Wild '))) {
         expect([name, percent / 2 > shareTolerance(percent, stream.rolls, shadeCap)]).toEqual([name, true]);
       }
     }
+    const [, wildBay] = wholeNames.find(([name]) => name === 'Wild Bay');
+    expect(wildBay / 2).toBeGreaterThan(shareTolerance(wildBay, whole.rolls, shadeCap));
   });
 
   it('names every Seal Brown coat the real namer can produce here: a name added to the namer fails until it is listed', () => {

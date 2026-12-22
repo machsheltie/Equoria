@@ -24,6 +24,10 @@
  * so it is not evidence of any color in the breed; nothing is admitted at the Q-DESK-752 rare default.
  * Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two G/g parents can
  * foal G/G. The checks below cover starting horses and that one breeding case.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -53,10 +57,16 @@ const sealBrownNames = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
-const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Light Chestnut',
+  'Red Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const forbiddenFlags = [
   'isAppaloosa',
@@ -97,16 +107,25 @@ describe('Noma horse founder coats (Equoria-nixgi)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.23, 'E/e': 0.42, 'E/E': 0.35 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.268,
-      'A/a': 0.3536,
-      'A/A': 0.1856,
+      'A/a': 0.3501,
+      'A/A': 0.1837,
       'A/At': 0.0928,
       'At/At': 0.0116,
       'At/a': 0.0884,
+      'A+/A': 0.0019,
+      'A+/a': 0.0035,
     });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
     expect(profile.disallowedCombinations).toEqual({});
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
   });
 
@@ -160,12 +179,19 @@ describe('Noma horse founder coats (Equoria-nixgi)', () => {
 
   it('rolls each bay, chestnut and black shade at its share of the whole breed', () => {
     const { counts } = roll(profile, 20261217, shadeRolls);
-    within(counts, ['Golden Bay'], 13.066, shadeTolerance);
-    within(counts, ['Standard Bay'], 17.422, shadeTolerance);
-    within(counts, ['Mahogany Bay'], 13.066, shadeTolerance);
-    within(counts, ['Light Chestnut'], 6.1755, shadeTolerance);
-    within(counts, ['Red Chestnut'], 8.234, shadeTolerance);
-    within(counts, ['Dark Chestnut', 'Liver Chestnut'], 6.1755, shadeTolerance);
+    within(counts, ['Standard Bay'], 21.1592, shadeTolerance);
+    within(counts, ['Golden Bay'], 3.8864, shadeTolerance);
+    within(counts, ['Blood Bay'], 5.1819, shadeTolerance);
+    within(counts, ['Copper Bay'], 3.8864, shadeTolerance);
+    within(counts, ['Mahogany Bay'], 6.9091, shadeTolerance);
+    within(counts, ['Honey Bay'], 2.1591, shadeTolerance);
+    within(counts, ['Standard Chestnut'], 5.9696, shadeTolerance);
+    within(counts, ['Red Chestnut'], 6.5872, shadeTolerance);
+    within(counts, ['Light Chestnut'], 2.2643, shadeTolerance);
+    within(counts, ['Golden Chestnut'], 1.4409, shadeTolerance);
+    within(counts, ['Dark Chestnut', 'Liver Chestnut'], 4.3228, shadeTolerance);
+    // Wild Bay is rare: its own tight tolerance, five sampling deviations at this many rolls.
+    within(counts, ['Wild Bay'], 0.3721, 0.04);
     within(counts, ['Nonfading Black'], 9.2346, shadeTolerance);
     within(counts, ['Fading Black'], 9.2346, shadeTolerance);
   }, 72000);
@@ -180,7 +206,7 @@ describe('Noma horse founder coats (Equoria-nixgi)', () => {
     within(counts, bayNames, 63.2, familyTolerance);
     within(counts, sealBrownNames, 10, 0.2);
     for (const shade of sealBrownNames) {
-      within(counts, [shade], 10 / 7, shadeTolerance);
+      within(counts, [shade], 10 / 6, shadeTolerance);
     }
     // No modifier on the seal brown base can roll: no roan, dun, buckskin or dunskin coat exists.
     for (const absent of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin']) {

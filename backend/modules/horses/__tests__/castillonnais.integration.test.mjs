@@ -12,6 +12,16 @@ const migration = new URL(
   import.meta.url,
 );
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'A/a': 0.4, 'A/A': 0.32, 'A/At': 0.16, 'At/At': 0.02, 'At/a': 0.1 },
+  },
+};
+
 describe('Castillonnais founder profile (Equoria-al5q2)', () => {
   it('loads the corrected seed from the database, including on a zero roll', async () => {
     const row = await prisma.breed.findUniqueOrThrow({ where: { name: 'Castillonnais' } });
@@ -51,7 +61,7 @@ describe('Castillonnais founder profile (Equoria-al5q2)', () => {
         await tx.$executeRawUnsafe(sql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name, breedGeneticProfile: profile },
+          { name, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -72,7 +82,7 @@ describe('Castillonnais founder profile (Equoria-al5q2)', () => {
         allowedAlleles: profile.allowedAlleles,
         alleleWeights: {
           E_Extension: profile.alleleWeights.E_Extension,
-          A_Agouti: profile.alleleWeights.A_Agouti,
+          A_Agouti: replayed.alleleWeights.A_Agouti,
         },
         markingBias: profile.markingBias,
       });

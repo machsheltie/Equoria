@@ -64,6 +64,10 @@
  *
  * Documented cost (constants only, Q-DESK-682 B): the source gives no percentage, so no gap to a target exists; Roan carriers (65%) are still
  * the majority although the mother book describes a Chestnut majority, because Q-DESK-682 B allows one 5-point step per correction.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -96,7 +100,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -105,19 +108,18 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const greyShares = {
-  'Dapple Grey': 0.7898,
-  'Steel Grey': 0.9355,
-  'Rose Grey': 1.4339,
-  'White Grey': 0.7093,
-  'Fleabitten Grey': 0.4427,
-  'Light Dapple Grey': 0.6889,
+  'Dapple Grey': 1.1111,
+  'Steel Grey': 0.5556,
+  'Rose Grey': 1.6667,
+  'White Grey': 0.5556,
+  'Fleabitten Grey': 0.5556,
+  'Light Dapple Grey': 0.5556,
 };
 
 // Equoria-go6fy: forced-loci streams for Seal Brown (2.0573% of the breed) and the two Roan colour families (Red Roan 21.6125%, Blue Roan 12.0412%), each shade checked within its family.
@@ -130,7 +132,7 @@ const forcedStreams = [
     seed: 20261702,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'nd2/nd2', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     by: 'name',
-    shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+    shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
   {
     family: 'Red Roan',
@@ -178,16 +180,22 @@ const neverRollNames = [
 ];
 // Equoria-go6fy: percent of the whole breed, hard-coded (enumerated by script, see the header).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 5.2285 },
-  { names: ['Golden Bay'], percent: 3.9214 },
-  { names: ['Mahogany Bay'], percent: 3.9214 },
-  { names: ['Red Chestnut'], percent: 4.655 },
-  { names: ['Light Chestnut'], percent: 3.4913 },
-  { names: ['Dark Chestnut'], percent: 2.7173 },
-  { names: ['Liver Chestnut'], percent: 0.7739 },
+  { names: ['Standard Bay'], percent: 6.3504 },
+  { names: ['Golden Bay'], percent: 1.1664 },
+  { names: ['Mahogany Bay'], percent: 2.0736 },
+  { names: ['Blood Bay'], percent: 1.5552 },
+  { names: ['Copper Bay'], percent: 1.1664 },
+  { names: ['Honey Bay'], percent: 0.648 },
+  { names: ['Wild Bay'], percent: 0.1113 },
+  { names: ['Red Chestnut'], percent: 3.724 },
+  { names: ['Light Chestnut'], percent: 1.2801 },
+  { names: ['Dark Chestnut'], percent: 1.2219 },
+  { names: ['Liver Chestnut'], percent: 1.2219 },
+  { names: ['Standard Chestnut'], percent: 3.3749 },
+  { names: ['Golden Chestnut'], percent: 0.8146 },
   { names: ['Nonfading Black'], percent: 3.2419 },
   { names: ['Fading Black'], percent: 3.2419 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.2939 })),
+  ...sealNames.map(name => ({ names: [name], percent: 0.3429 })),
   { names: ['Red Roan'], percent: 21.6125 },
   { names: ['Bay Roan'], percent: 24.2752 },
   { names: ['Blue Roan'], percent: 12.0412 },
@@ -197,10 +205,21 @@ const shadeTargets = [
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 11.6375,
   },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 13.0713 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 13.0713,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 2.0573 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 6.4838 },
   { label: 'Roan (all names)', names: ['Red Roan', 'Bay Roan', 'Blue Roan', 'Seal Brown Roan'], percent: 61.75 },
@@ -290,14 +309,27 @@ describe('Flemish coat colors (Equoria-go6fy)', () => {
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.35, 'Rn/rn': 0.5, 'Rn/Rn': 0.15 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.336,
-      'A/A': 0.1792,
+      'A/a': 0.3326,
+      'A/A': 0.1774,
       'A/At': 0.0896,
       'At/At': 0.0112,
       'At/a': 0.084,
+      'A+/A': 0.0018,
+      'A+/a': 0.0034,
     });
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn', 'Rn/Rn']);
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
@@ -319,20 +351,21 @@ describe('Flemish coat colors (Equoria-go6fy)', () => {
 
   it('keeps the six shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
       'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
       'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
+      'Bay Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Brown Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
     });
   });
 

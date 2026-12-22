@@ -90,7 +90,7 @@ describe('Fell pony white markings in the real database (Equoria-bptf3)', () => 
     expect(alleleWeights.E_Extension).toEqual({ 'E/E': 1 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.8125);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.96, 'G/g': 0.04 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 556, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 555, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
     expect(markingBias.legsGeneralProbability).toBe(0.2);
     expect(markingBias.legSpecificProbabilities).toEqual(newLegTypes);

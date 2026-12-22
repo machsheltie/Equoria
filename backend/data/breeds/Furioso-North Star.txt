@@ -2,11 +2,15 @@
 -- few marks, so the broad face marks (strip, blaze) and the high leg marks (sock, stocking) were each lowered one small
 -- step: 5 points moved to no face white and to the low coronet and pastern marks. The per-leg chance (0.40) and the
 -- four-leg cap are unchanged, and no coat color weight changed.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Furioso-North Star', 'Combined Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -28,7 +32,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.25, "E/e": 0.45, "E/E": 0.30},
-    "A_Agouti": {"a/a": 0.30, "A/a": 0.36, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09},
+    "A_Agouti": {"a/a": 0.3, "A/a": 0.3564, "A/A": 0.1584, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09, "A+/A": 0.0016, "A+/a": 0.0036},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -63,15 +67,15 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 545, "status": "derived"},
+    "bayBlackDistribution": {"value": 543, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {"light": 0.25, "medium": 0.4, "dark": 0.35},
-    "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"light": 0.16, "medium": 0.256, "dark": 0.224, "standard": 0.29, "golden": 0.07},
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.5, "faded": 0.5}
   },
   "advancedMarkingsBias": {

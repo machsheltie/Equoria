@@ -42,6 +42,10 @@
  * coats), many times its tolerance (0.05 and 0.04). Halving At/At moves the Seal Brown family by 0.23, outside its 0.15.
  * Grey moves every family, so on the old 38 per cent seed the Chestnut family is 21.6, not 23.333, and the family and
  * shade checks fail.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -55,24 +59,39 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Anglo-Arabian.txt');
 const wholeRolls = 720000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const creamSplitRolls = 1750000;
 const smallRolls = 20000;
 const nameRolls = 2000;
 
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
+const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Fading Black', 'Nonfading Black'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const creamNames = ['Classic Palomino', 'Smoky Black', 'Classic Buckskin', 'Seal Buckskin'];
+const palominoNames = [
+  'Classic Palomino',
+  'Golden Palomino',
+  'Light Palomino',
+  'Dark Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+];
+const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+const creamNames = [...palominoNames, ...buckskinNames, 'Smoky Black', 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'];
 // Seal Brown modifiers this profile cannot roll: Roan is rn/rn only, Dun is nd1/nd2 only, there is no double Cream.
 const sealModifiersThatCannotRoll = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin'];
 
@@ -273,16 +292,22 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     within(wholeShare(sealNames), 4.368, 0.15);
   });
 
-  it('Chestnut shades at 0.15 points of the whole breed: Light 7.000, Red 9.333, Dark with Liver 7.000', () => {
-    within(wholeShare(['Light Chestnut']), 7.0, 0.15);
-    within(wholeShare(['Red Chestnut']), 9.333, 0.15);
-    within(wholeShare(['Dark Chestnut', 'Liver Chestnut']), 7.0, 0.15);
+  it('Chestnut shades at 0.15 points of the whole breed: every shade of the 23.333', () => {
+    within(wholeShare(['Standard Chestnut']), 6.7666, 0.15);
+    within(wholeShare(['Red Chestnut']), 7.4666, 0.15);
+    within(wholeShare(['Light Chestnut']), 2.5666, 0.15);
+    within(wholeShare(['Golden Chestnut']), 1.6333, 0.15);
+    within(wholeShare(['Dark Chestnut', 'Liver Chestnut']), 4.8999, 0.15);
   });
 
-  it('Bay shades at 0.15 points of the whole breed: Golden 8.049, Standard 10.732, Mahogany 8.049', () => {
-    within(wholeShare(['Golden Bay']), 8.049, 0.15);
-    within(wholeShare(['Standard Bay']), 10.732, 0.15);
-    within(wholeShare(['Mahogany Bay']), 8.049, 0.15);
+  it('Bay shades at 0.15 points of the whole breed: every shade of the 26.83, Wild Bay included', () => {
+    within(wholeShare(['Standard Bay']), 13.0342, 0.15);
+    within(wholeShare(['Golden Bay']), 2.394, 0.15);
+    within(wholeShare(['Blood Bay']), 3.192, 0.15);
+    within(wholeShare(['Copper Bay']), 2.394, 0.15);
+    within(wholeShare(['Mahogany Bay']), 4.2561, 0.15);
+    within(wholeShare(['Honey Bay']), 1.33, 0.15);
+    within(wholeShare(['Wild Bay']), 0.2296, 0.03);
   });
 
   it('Black shades at 0.15 points of the whole breed: Fading 6.067, Nonfading 6.067', () => {
@@ -290,10 +315,10 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     within(wholeShare(['Nonfading Black']), 6.067, 0.15);
   });
 
-  it('rolls every Seal Brown shade by its own name at one seventh of the family, within 0.15 points of the family', () => {
+  it('rolls every Seal Brown shade by its own name at one sixth of the family, within 0.15 points of the family', () => {
     expect([...sealNamesRolled.keys()].sort()).toEqual([...sealNames].sort());
     for (const shade of sealNames) {
-      within(sealShare(shade), 14.2857, 0.15);
+      within(sealShare(shade), 16.6667, 0.15);
     }
   });
 
@@ -302,15 +327,15 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
       expect(sealNamesRolled.has(name)).toBe(false);
       expect(wholeNames.has(name)).toBe(false);
     }
-    expect([...creamClassNames.get('seal').keys()]).toEqual(['Seal Buckskin']);
+    expect([...creamClassNames.get('seal').keys()].sort()).toEqual(['Seal Buckskin', 'Sealskin']);
   });
 
-  it('every Grey genotype shows a Grey coat on every base, and single Cream maps each base to one named coat', () => {
+  it('every Grey genotype shows a Grey coat on every base, and single Cream gives each base its own named coats', () => {
     expect(greyNameChecks.length).toBeGreaterThan(0);
     expect(greyNameChecks.every(name => name.endsWith('Grey'))).toBe(true);
-    expect([...creamClassNames.get('chestnut').keys()]).toEqual(['Classic Palomino']);
+    expect([...creamClassNames.get('chestnut').keys()].sort()).toEqual([...palominoNames].sort());
     expect([...creamClassNames.get('black').keys()]).toEqual(['Smoky Black']);
-    expect([...creamClassNames.get('bay').keys()]).toEqual(['Classic Buckskin']);
+    expect([...creamClassNames.get('bay').keys()].sort()).toEqual([...buckskinNames].sort());
   });
 
   it('single Cream by base family at 0.15 points: Palomino 35, Smoky Black 18.2, Buckskin 40.248, Seal Buckskin 6.552', () => {

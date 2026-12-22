@@ -106,7 +106,8 @@ describe('Tiger Horse boolean coat modifiers (Equoria-256aj)', () => {
       sooty: means.sooty.value,
       pangare: means.pangare.value,
       flaxen: means.flaxen.value,
-    }).toEqual({ bayBlackDistribution: 545, sooty: 396, pangare: 345, flaxen: 372 });
-    expect(computed).toEqual({ bayBlackDistribution: 545, sooty: 396, pangare: 345, flaxen: 372 });
+    }).toEqual({ bayBlackDistribution: 543, sooty: 396, pangare: 345, flaxen: 372 });
+    // 545 before wild bay came out of plain bay (Equoria-j6cg4, owner ruling 2026-12-22; authorises this change to an existing test).
+    expect(computed).toEqual({ bayBlackDistribution: 543, sooty: 396, pangare: 345, flaxen: 372 });
   });
 });

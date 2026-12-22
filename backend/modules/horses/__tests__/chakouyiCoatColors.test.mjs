@@ -64,7 +64,6 @@ const reader = counts => {
 
 const sealShades = [
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Standard Seal Brown',
   'Mahogany Seal Brown',
@@ -107,7 +106,7 @@ describe('Chakouyi coat colors (Equoria-axr9z)', () => {
   it('rolls each Seal Brown shade by its own name', () => {
     const { near } = reader(shades.counts);
     for (const shade of sealShades) {
-      near(only([shade]), 1.0017, 0.1);
+      near(only([shade]), 7.012 / 6, 0.1);
     }
   });
 

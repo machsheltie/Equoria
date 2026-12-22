@@ -22,10 +22,10 @@
  * against 6.3 is inside the 2-point band and is left alone. White markings are not changed (no per-breed answer, no Q-DESK-783 A finding).
  *
  * Statistics: three seeded streams through the real generator and namer, each on its own pair of seeds (genotype, shade):
- *   whole    1,000,000 rolls, the seed as it is;
+ *   whole    1,150,000 rolls, the seed as it is;
  *   dun        600,000 rolls, Gray fixed off, True Dun forced to D/nd1 at 0.1 and nd2/nd2 at 0.9 (forced loci), so the Dun family (2.76
  *              percent of founders) rolls at 10 percent and its four coats are checked at 0.7 to 4.5 percent each;
- *   seal       900,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the seven Seal Brown
+ *   seal       1,013,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the seven Seal Brown
  *              shades roll at one seventh of the family each.
  * Every expected share is hard-coded in percent of its stream, measured by exact enumeration of the genotype weights through the
  * real namer and the real shade slots (never read from the seed under test). Every check's tolerance is the smaller of its cap (0.15
@@ -49,6 +49,10 @@
  * modifier the namer can produce here has its own named check (Seal Dun); this breed allows no Cream, Pearl, Roan or Silver, so Seal
  * Buckskin, Seal Brown Roan, Seal Brown Dunskin and Seal Brown Pearl Cream cannot roll, and a meta-test names every Seal Brown coat the
  * namer can produce with this seed's allowed pairs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -75,14 +79,15 @@ const deviationsInTolerance = (percent, count, cap) =>
 // Each stream: rolls, seeds (genotype, phenotype shade), and the loci it forces (weights normalised by the generator).
 const gray = { 'g/g': 1 };
 const streams = {
-  whole: { rolls: 1000000, seeds: [20261951, 20261952], forced: {} },
+  // Raised from 1,000,000 (Equoria-j6cg4): Standard Bay is now a fifth of the breed.
+  whole: { rolls: 1150000, seeds: [20261951, 20261952], forced: {} },
   dun: {
     rolls: 600000,
     seeds: [20261953, 20261954],
     forced: { G_Gray: gray, D_Dun: { 'nd2/nd2': 0.9, 'D/nd1': 0.1 } },
   },
   seal: {
-    rolls: 900000,
+    rolls: 1013000,
     seeds: [20261955, 20261956],
     forced: {
       G_Gray: gray,
@@ -97,23 +102,28 @@ const streams = {
 // namer and shade slots; never read from the seed under test).
 const grayShare = 8;
 const wholeNames = [
-  ['Standard Bay', 16.19171],
-  ['Golden Bay', 12.14378],
-  ['Mahogany Bay', 12.14378],
-  ['Red Chestnut', 10.7088],
-  ['Light Chestnut', 8.0316],
+  ['Standard Bay', 19.66649],
+  ['Golden Bay', 3.61221],
+  ['Blood Bay', 4.81628],
+  ['Copper Bay', 3.61221],
+  ['Mahogany Bay', 6.42171],
+  ['Honey Bay', 2.00678],
+  ['Wild Bay', 0.34357],
+  ['Standard Chestnut', 7.76388],
+  ['Red Chestnut', 8.56704],
+  ['Light Chestnut', 2.94492],
+  ['Golden Chestnut', 1.87404],
   ['Nonfading Black', 7.8085],
   ['Fading Black', 7.8085],
-  ['Dark Chestnut', 6.17605],
-  ['Liver Chestnut', 1.85555],
+  ['Dark Chestnut', 2.81106],
+  ['Liver Chestnut', 2.81106],
   ['Bay Dun', 1.25194],
-  ['Standard Seal Brown', 0.91025],
-  ['Dark Seal Brown', 0.91025],
-  ['Light Seal Brown', 0.91025],
-  ['Sealskin', 0.91025],
-  ['Black Seal Brown', 0.91025],
-  ['Mahogany Seal Brown', 0.91025],
-  ['Chocolate Seal Brown', 0.91025],
+  ['Standard Seal Brown', 1.062],
+  ['Dark Seal Brown', 1.062],
+  ['Light Seal Brown', 1.062],
+  ['Black Seal Brown', 1.062],
+  ['Mahogany Seal Brown', 1.062],
+  ['Chocolate Seal Brown', 1.062],
   ['Red Dun', 0.828],
   ['Grulla', 0.483],
   ['Seal Dun', 0.19706],
@@ -128,29 +138,45 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const dunFamilyNames = ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun'];
 const wholeFamilies = [
-  { label: 'Chestnut', names: ['Dark Chestnut', 'Light Chestnut', 'Liver Chestnut', 'Red Chestnut'], percent: 26.772 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Dark Chestnut',
+      'Light Chestnut',
+      'Liver Chestnut',
+      'Red Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 26.772,
+  },
   { label: 'Black', names: ['Fading Black', 'Nonfading Black'], percent: 15.617 },
-  { label: 'Bay', names: ['Golden Bay', 'Mahogany Bay', 'Standard Bay'], percent: 40.47927 },
+  {
+    label: 'Bay',
+    names: ['Golden Bay', 'Mahogany Bay', 'Standard Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 40.47927,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 6.37175 },
   { label: 'Dun', names: dunFamilyNames, percent: 2.76 },
 ];
 const dunFamilies = [{ label: 'Dun', names: dunFamilyNames, percent: 10 }];
-const sealShares = sealNames.map(name => [name, 14.28571]);
+const sealShares = sealNames.map(name => [name, 16.6667]);
 
 const genotypeShares = [
   ['E_Extension', 'e/e', 30],
   ['E_Extension', 'E/e', 45],
   ['E_Extension', 'E/E', 25],
   ['A_Agouti', 'a/a', 25],
-  ['A_Agouti', 'A/a', 36],
-  ['A_Agouti', 'A/A', 19.2],
+  ['A_Agouti', 'A/a', 35.64],
+  ['A_Agouti', 'A/A', 19.01],
+  ['A_Agouti', 'A+/A', 0.19],
+  ['A_Agouti', 'A+/a', 0.36],
   ['A_Agouti', 'A/At', 9.6],
   ['A_Agouti', 'At/At', 1.2],
   ['A_Agouti', 'At/a', 9],
@@ -235,7 +261,18 @@ describe('Kalmyk horse coat colors (Equoria-ek40d)', () => {
 
   it('keeps the allowed pairs of the old contract and adds no lethal genetics', () => {
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
@@ -256,7 +293,16 @@ describe('Kalmyk horse coat colors (Equoria-ek40d)', () => {
   it('moves exactly two weight maps one 5-point step and leaves every other weight alone (Q-DESK-682 B)', () => {
     const w = profile.alleleWeights;
     expect(w.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.45, 'E/E': 0.25 });
-    expect(w.A_Agouti).toEqual({ 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 });
+    expect(w.A_Agouti).toEqual({
+      'a/a': 0.25,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
+      'A/At': 0.096,
+      'At/At': 0.012,
+      'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
+    });
     expect(Object.values(w.E_Extension).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(Object.values(w.A_Agouti).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(w.D_Dun).toEqual({ 'D/nd1': 0.03, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.72 });
@@ -314,8 +360,8 @@ describe('Kalmyk horse coat colors (Equoria-ek40d)', () => {
     expect([...whole.names.keys()].filter(name => name !== 'GREY' && !allRollingNames.includes(name))).toEqual([]);
   });
 
-  it('rolls each of the seven Seal Brown shades at one seventh of the family (forced Seal Brown loci)', () => {
-    expect(sealShares).toHaveLength(7);
+  it('rolls each of the six Seal Brown shades at one sixth of the family (forced Seal Brown loci)', () => {
+    expect(sealShares).toHaveLength(6);
     for (const [name, percent] of sealShares) {
       near(name, shareOf(seal, [name]), percent, seal.rolls, shadeCap);
     }

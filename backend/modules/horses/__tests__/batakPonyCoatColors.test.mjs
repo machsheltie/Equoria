@@ -32,6 +32,10 @@
  * that shade's own weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,17 +51,16 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Batak pony.txt
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -81,18 +84,18 @@ const sealFamilyPercent = familyPercent.Bay * (1 - bayKept);
 
 // Hard-coded shade targets from bead Equoria-lkcx0 (percentages of all generated horses, Unknown included).
 const beadShade = {
-  'Standard Bay': 22.95,
-  'Golden Bay': 2.04,
-  'Blood Bay': 4.08,
-  'Copper Bay': 3.06,
-  'Mahogany Bay': 17.34,
-  'Honey Bay': 1.53,
+  'Standard Bay': 22.7622,
+  'Golden Bay': 2.0233,
+  'Blood Bay': 4.0466,
+  'Copper Bay': 3.035,
+  'Mahogany Bay': 17.1981,
+  'Honey Bay': 1.5175,
   'Standard Chestnut': 5.51,
   'Red Chestnut': 6.08,
   'Light Chestnut': 2.09,
   'Golden Chestnut': 1.33,
-  'Dark Chestnut': 2.85,
-  'Liver Chestnut': 1.14,
+  'Dark Chestnut': 1.995,
+  'Liver Chestnut': 1.995,
   'Nonfading Black': 7.7,
   'Fading Black': 2.3,
 };
@@ -147,7 +150,7 @@ const shadeChecks = [
     family: 'Bay',
     map: 'Seal Brown',
     key: sealKeys[index],
-    percent: sealFamilyPercent / 7,
+    percent: sealFamilyPercent / 6,
     scale: sealFamilyPercent,
     tolerance: 0.05,
   })),
@@ -289,7 +292,7 @@ describe('Batak pony coat colors (Equoria-lkcx0)', () => {
     checkShades('Bay');
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown share', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown share', () => {
     for (const check of shadeChecks.filter(c => c.map === 'Seal Brown')) {
       expect([
         check.names,
@@ -298,9 +301,9 @@ describe('Batak pony coat colors (Equoria-lkcx0)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -339,7 +342,18 @@ describe('Batak pony coat colors (Equoria-lkcx0)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
@@ -350,6 +364,7 @@ describe('Batak pony coat colors (Equoria-lkcx0)', () => {
       'Grulla',
       'Red Dun',
       'Seal Brown',
+      'Seal Dun',
     ]);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });

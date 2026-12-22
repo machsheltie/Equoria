@@ -83,7 +83,7 @@ describe('Pentro horse in the real database (Equoria-vy3w6)', () => {
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.3);
     expect(markingBias.face.none).toBe(0.55);
     expect(markingBias.legSpecificProbabilities.stocking).toBe(0.12);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

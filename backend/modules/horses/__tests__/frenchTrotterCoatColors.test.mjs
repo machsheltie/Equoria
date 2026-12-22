@@ -20,9 +20,13 @@
  *   check                                  target              stream (rolls)                 cap      sd multiple
  *   every coat name                        0.1872-16.5734%      whole breed (1,050,000)        0.15     >= 4.0
  *   Chestnut/Bay/Seal Brown/Black/Grey     33.6/41.4336/7.2384/13.728/4%  whole breed           0.30     >= 4.0
- *   seven Seal Brown shades                14.2857% each       forced family (900,000)        0.15     >= 4.0
+ *   seven Seal Brown shades                14.2857% each       forced family (1,000,000)        0.15     >= 4.0
  * Real-namer lockstep: 20,000 forced Seal Brown horses, zero shade/name mismatches. All 33 possible Seal Brown modifier
  * names have individual zero checks and an exhaustive namer-set lock. Runtime target: about 90 seconds.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -37,8 +41,8 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'French Trotter.txt');
-const wholeRolls = 1050000;
-const sealRolls = 900000;
+const wholeRolls = 1172000;
+const sealRolls = 1000000;
 const lockstepRolls = 20000;
 const sigmas = 4.2;
 const shadeCap = 0.15;
@@ -56,7 +60,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -65,30 +68,37 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
+// Grey keeps its 4 points. New horses roll the gray name (Equoria-j6cg4): Rose three slots in nine, Dapple two, the
+// other four one each. Old contract: names came from a hash of the genes.
 const GREY = {
-  white: 1.2763,
-  dapple: 0.9884,
-  rose: 0.8967,
-  lightDapple: 0.3946,
-  steel: 0.2568,
-  fleabitten: 0.1872,
+  white: 4 / 9,
+  dapple: 8 / 9,
+  rose: 12 / 9,
+  lightDapple: 4 / 9,
+  steel: 4 / 9,
+  fleabitten: 4 / 9,
 };
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 16.5734 },
-  { names: ['Golden Bay'], percent: 12.4301 },
-  { names: ['Mahogany Bay'], percent: 12.4301 },
+  { names: ['Standard Bay'], percent: 20.1239 },
+  { names: ['Golden Bay'], percent: 3.6962 },
+  { names: ['Mahogany Bay'], percent: 6.5711 },
+  { names: ['Blood Bay'], percent: 4.9283 },
+  { names: ['Copper Bay'], percent: 3.6962 },
+  { names: ['Honey Bay'], percent: 2.0535 },
+  { names: ['Wild Bay'], percent: 0.3644 },
   { names: ['Fading Black'], percent: 6.864 },
   { names: ['Nonfading Black'], percent: 6.864 },
-  { names: ['Red Chestnut'], percent: 13.44 },
-  { names: ['Light Chestnut'], percent: 10.08 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 10.08 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.0341 })),
+  { names: ['Red Chestnut'], percent: 10.752 },
+  { names: ['Light Chestnut'], percent: 3.696 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 7.056 },
+  { names: ['Standard Chestnut'], percent: 9.744 },
+  { names: ['Golden Chestnut'], percent: 2.352 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.2065 })),
   { names: ['White Grey'], percent: GREY.white },
   { names: ['Dapple Grey'], percent: GREY.dapple },
   { names: ['Rose Grey'], percent: GREY.rose },
@@ -97,8 +107,23 @@ const shadeTargets = [
   { names: ['Fleabitten Grey'], percent: GREY.fleabitten },
 ];
 const familyTargets = [
-  { label: 'Chestnut', names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 33.6 },
-  { label: 'Bay', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 41.4336 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 33.6,
+  },
+  {
+    label: 'Bay',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 41.4336,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 7.2384 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 13.728 },
   { label: 'Grey', names: greyNames, percent: 4 },
@@ -217,11 +242,13 @@ describe('French Trotter coat colors (Equoria-8yb59)', () => {
   it('moves Black to Bay by one 5-point step in the Agouti weights and nothing else in them', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.22,
-      'A/a': 0.424,
-      'A/A': 0.16,
+      'A/a': 0.4198,
+      'A/A': 0.1584,
       'A/At': 0.08,
       'At/At': 0.01,
       'At/a': 0.106,
+      'A+/A': 0.0016,
+      'A+/a': 0.0042,
     });
   });
 
@@ -237,11 +264,11 @@ describe('French Trotter coat colors (Equoria-8yb59)', () => {
     }
   });
 
-  it('locks all seven Seal Brown shade names to the real namer and keeps each within 0.15 points of the family', () => {
+  it('locks all six Seal Brown shade names to the real namer and keeps each within 0.15 points of the family', () => {
     expect([...sealColorNames].sort()).toEqual([...sealNames].sort());
     expect(sealMismatches).toBe(0);
     for (const name of sealNames) {
-      near(shareOf(sealCounts, sealRolls, [name]), 14.2857, sealRolls, shadeCap);
+      near(shareOf(sealCounts, sealRolls, [name]), 16.6667, sealRolls, shadeCap);
     }
   });
 
@@ -288,7 +315,7 @@ describe('French Trotter coat colors (Equoria-8yb59)', () => {
       ...familyTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ['Grey genotype', deviationsInTolerance(4, wholeRolls, greyCap)],
       ['Grey phenotype', deviationsInTolerance(4, wholeRolls, greyCap)],
-      ...sealNames.map(name => [name, deviationsInTolerance(14.2857, sealRolls, shadeCap)]),
+      ...sealNames.map(name => [name, deviationsInTolerance(16.6667, sealRolls, shadeCap)]),
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });

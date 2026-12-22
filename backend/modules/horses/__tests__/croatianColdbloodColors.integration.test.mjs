@@ -83,11 +83,13 @@ describe('Croatian Coldblood colors in the real database (Equoria-gmou6)', () =>
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
-      'A/a': 0.36,
-      'A/A': 0.192,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
       'A/At': 0.096,
       'At/At': 0.012,
       'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
     });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);

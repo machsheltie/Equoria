@@ -33,12 +33,16 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   'Swedish Warmblood.txt',
 );
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). The silver sets this migration wrote, by name: a later
+// migration added more, which the replay leaves alone.
+const addedShades = ['Silver Bay', 'Silver Black', 'Silver Buckskin', 'Silver Seal', 'Silver Smoky Black'];
+
 // The row as it stood before this bead (the old contract).
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.allowedAlleles.Z_Silver = ['n/n'];
   previous.alleleWeights.Z_Silver = { 'n/n': 1 };
-  for (const key of Object.keys(previous.shadeBias).filter(name => name.startsWith('Silver '))) {
+  for (const key of addedShades) {
     delete previous.shadeBias[key];
   }
   return previous;

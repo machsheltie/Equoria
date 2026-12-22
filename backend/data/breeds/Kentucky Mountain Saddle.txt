@@ -1,8 +1,12 @@
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Kentucky Mountain Saddle', 'Gaited', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n", "Z/n"],
@@ -24,7 +28,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.30, "E/e": 0.42, "E/E": 0.28},
-    "A_Agouti": {"a/a": 0.35, "A/a": 0.32, "A/A": 0.16, "A/At": 0.08, "At/At": 0.01, "At/a": 0.08},
+    "A_Agouti": {"a/a": 0.35, "A/a": 0.3168, "A/A": 0.1584, "A/At": 0.08, "At/At": 0.01, "At/a": 0.08, "A+/A": 0.0016, "A+/a": 0.0032},
     "Cr_Cream": {"n/n": 0.92, "n/Cr": 0.08},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 0.85, "Z/n": 0.15},
@@ -59,18 +63,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 546, "status": "derived"},
+    "bayBlackDistribution": {"value": 544, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 448, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
-    "Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.5, "faded": 0.5},
-    "Palomino": {"pale": 0.3, "golden": 0.4, "copper": 0.3},
-    "Buckskin": {"cream": 0.3, "golden": 0.4, "burnished": 0.3},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.1},
     "Smoky Black": {"standard": 1},
     "Silver Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Silver Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
@@ -91,7 +95,29 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Silver Amber Cream Champagne": {"light": 0.333, "rich": 0.333, "dark": 0.333},
     "Silver Classic Cream Champagne": {"light": 0.333, "silver": 0.333, "charcoal": 0.333},
     "Silver Sable Cream Champagne": {"light": 0.333, "rich": 0.333, "dark": 0.333},
-    "Silver Ivory Champagne": {"ice": 0.5, "peachy": 0.5}
+    "Silver Ivory Champagne": {"ice": 0.5, "peachy": 0.5},
+    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Palomino Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Blue Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Cream": {"standard": 0.5, "dark": 0.5},
+    "Silver Smoky Cream": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Buckskin Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Seal": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

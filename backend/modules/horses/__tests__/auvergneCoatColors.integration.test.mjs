@@ -45,13 +45,18 @@ describe('Auvergne coat colors in the real database (Equoria-euu1q)', () => {
     }
     expect([...names].sort()).toEqual(
       [
+        // Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: three
+        // bays and seven seal browns. New contract: every bay shade, wild bay, and no Sealskin without cream.
+        'Wild Bay',
+        'Blood Bay',
+        'Copper Bay',
+        'Honey Bay',
         'Golden Bay',
         'Mahogany Bay',
         'Standard Bay',
         'Standard Seal Brown',
         'Dark Seal Brown',
         'Light Seal Brown',
-        'Sealskin',
         'Black Seal Brown',
         'Mahogany Seal Brown',
         'Chocolate Seal Brown',

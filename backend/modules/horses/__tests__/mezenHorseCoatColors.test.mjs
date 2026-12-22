@@ -35,6 +35,10 @@
  * own weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,14 +54,13 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mezen horse.tx
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
 // breed's A copies are At; At/a and At/At horses are seal brown, 12 percent of the bay-based horses.
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -96,18 +99,18 @@ const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1, Palomino: 1, Buckskin
 // Hard-coded targets from bead Equoria-er1mq ("Equoria profile targets": named shade targets are
 // percentages of all generated horses). Family totals are the bead coat odds.
 const beadShade = {
-  'Standard Bay': 14.21,
-  'Golden Bay': 2.61,
-  'Blood Bay': 3.48,
-  'Copper Bay': 2.61,
-  'Mahogany Bay': 4.64,
-  'Honey Bay': 1.45,
+  'Standard Bay': 14.0937,
+  'Golden Bay': 2.5886,
+  'Blood Bay': 3.4515,
+  'Copper Bay': 2.5886,
+  'Mahogany Bay': 4.602,
+  'Honey Bay': 1.4381,
   'Standard Chestnut': 5.22,
   'Red Chestnut': 5.76,
   'Light Chestnut': 1.98,
   'Golden Chestnut': 1.26,
-  'Dark Chestnut': 2.7,
-  'Liver Chestnut': 1.08,
+  'Dark Chestnut': 1.89,
+  'Liver Chestnut': 1.89,
   'Nonfading Black': 20.79,
   'Fading Black': 6.21,
   'Classic Buckskin': 0.45,
@@ -223,6 +226,8 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
 
   it('rolls only the named coats, the duns, the grays and the roans, with no other flags', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -231,6 +236,7 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
       ...buckskinNames,
       ...dunNames,
       'Seal Buckskin',
+      'Sealskin',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
@@ -259,10 +265,10 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
     near(sealBrownNames, 28.9 * (1 - bayKept), 0.2);
     near(chestnutNames, 18, 0.3);
     near(blackNames, 27, 0.25);
-    near([...buckskinNames, 'Seal Buckskin'], 0.77, 0.15);
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 0.77, 0.15);
     near(palominoNames, 0.48, 0.1);
     // the documented cream cost keeps buckskin within a quarter point of the bead target
-    near([...buckskinNames, 'Seal Buckskin'], 1, 0.3);
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 1, 0.3);
   });
 
   it('rolls Smoky Black from cream on black: about 0.70 of the whole breed', () => {
@@ -274,8 +280,8 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -324,7 +330,42 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.disallowedCombinations).toEqual({});
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Buckskin', 'Chestnut', 'Grulla', 'Palomino', 'Red Dun', 'Seal Brown'].sort(),
+      [
+        'Bay',
+        'Bay Dun',
+        'Bay Dun Roan',
+        'Bay Roan',
+        'Black',
+        'Blue Roan',
+        'Buckskin',
+        'Buckskin Roan',
+        'Chestnut',
+        'Cremello',
+        'Cremello Dun',
+        'Dunalino',
+        'Dunskin',
+        'Grulla',
+        'Grulla Roan',
+        'Palomino',
+        'Palomino Roan',
+        'Perlino',
+        'Perlino Dun',
+        'Perlino Roan',
+        'Red Dun',
+        'Red Dun Roan',
+        'Red Roan',
+        'Seal Brown',
+        'Seal Brown Dunskin',
+        'Seal Brown Roan',
+        'Seal Buckskin',
+        'Seal Dun',
+        'Seal Perlino',
+        'Smoky Cream',
+        'Smoky Cream Dun',
+        'Smoky Grulla',
+        'Wild Buckskin',
+        'Wild Perlino',
+      ].sort(),
     );
   });
 });

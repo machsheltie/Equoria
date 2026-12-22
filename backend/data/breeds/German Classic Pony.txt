@@ -34,11 +34,15 @@
 -- engine names the dark chestnut shade Dark or Liver by genotype, so the bead's 8.4 + 3.36 is one
 -- 0.21 weight. Not gaited. Default discipline Hunter. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('German Classic Pony', 'Hunter', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n", "Z/n"],
@@ -60,7 +64,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.8, "E/e": 0.17, "E/E": 0.03},
-    "A_Agouti": {"a/a": 0.4444, "A/a": 0.16, "A/A": 0.2276, "A/At": 0.1138, "At/At": 0.0142, "At/a": 0.04},
+    "A_Agouti": {"a/a": 0.4444, "A/a": 0.1584, "A/A": 0.2253, "A/At": 0.1138, "At/At": 0.0142, "At/a": 0.04, "A+/A": 0.0023, "A+/a": 0.0016},
     "Cr_Cream": {"n/n": 0.7778, "n/Cr": 0.2222},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 0.995, "Z/n": 0.005},
@@ -95,29 +99,43 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 546, "status": "derived"},
+    "bayBlackDistribution": {"value": 544, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
     "Black": {"standard": 0.77, "faded": 0.23},
     "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
-    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.10},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.1},
     "Fewspot Leopard": {"porcelain": 0.6, "frosted": 0.4},
     "Snowcap": {"cream": 0.4, "porcelain": 0.4, "ivory": 0.2},
     "Leopard": {"light spotted": 0.5, "freckled": 0.35, "bold spotted": 0.15},
     "Blanket": {"light blanket": 0.2, "mottled blanket": 0.25, "spotted blanket": 0.55},
     "Varnish Roan": {"roan wash": 0.4, "peppered": 0.4, "faded": 0.2},
-    "Light Snowflake Leopard": {"light snowflake": 1.0},
-    "Moderate Snowflake Leopard": {"moderate snowflake": 1.0},
-    "Heavy Snowflake Leopard": {"heavy snowflake": 1.0},
-    "Light Frost Roan Varnish": {"light frost": 1.0},
-    "Moderate Frost Roan Varnish": {"moderate frost": 1.0},
-    "Heavy Frost Roan Varnish": {"heavy frost": 1.0}
+    "Light Snowflake Leopard": {"light snowflake": 1},
+    "Moderate Snowflake Leopard": {"moderate snowflake": 1},
+    "Heavy Snowflake Leopard": {"heavy snowflake": 1},
+    "Light Frost Roan Varnish": {"light frost": 1},
+    "Moderate Frost Roan Varnish": {"moderate frost": 1},
+    "Heavy Frost Roan Varnish": {"heavy frost": 1},
+    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Cream": {"standard": 0.5, "dark": 0.5},
+    "Silver Smoky Cream": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Seal": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

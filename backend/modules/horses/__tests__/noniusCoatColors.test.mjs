@@ -52,6 +52,10 @@
  *
  * Documented cost (constants only, Q-DESK-760 and Q-DESK-682 B): Chestnut founders go 2% -> 0 and the freed 2 points are shared by Black,
  * Bay and Seal Brown in proportion. Further moves await a counted pure-breed source.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -86,7 +90,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -95,7 +98,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -107,7 +109,7 @@ const forcedStreams = [
     seed: 20262472,
     count: 1000000,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a' },
-    shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+    shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
 ];
 // Every name the namer gives a seal brown base with a modifier the Nonius profile has no gene for (Seal Brown Roan included: rn/rn only).
@@ -126,19 +128,35 @@ const absentSealModifierNames = [
 ];
 // Equoria-widr9: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 13.12 },
-  { names: ['Golden Bay'], percent: 9.84 },
-  { names: ['Mahogany Bay'], percent: 9.84 },
+  { names: ['Standard Bay'], percent: 15.9191 },
+  { names: ['Golden Bay'], percent: 2.9239 },
+  { names: ['Mahogany Bay'], percent: 5.1981 },
+  { names: ['Blood Bay'], percent: 3.8986 },
+  { names: ['Copper Bay'], percent: 2.9239 },
+  { names: ['Honey Bay'], percent: 1.6244 },
+  { names: ['Wild Bay'], percent: 0.312 },
   { names: ['Nonfading Black'], percent: 30 },
   { names: ['Fading Black'], percent: 30 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.0286 })),
+  ...sealNames.map(name => ({ names: [name], percent: 1.2 })),
 ];
 const familyShareTargets = [
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 32.8 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 32.8,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 7.2 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 60 },
 ];
-const chestnutNames = ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut', 'Chestnut'];
+const chestnutNames = [
+  'Red Chestnut',
+  'Light Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+  'Chestnut',
+];
 
 describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () => {
   let profile;
@@ -212,11 +230,13 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.6,
-      'A/a': 0.28,
-      'A/A': 0.032,
+      'A/a': 0.2772,
+      'A/A': 0.0317,
       'A/At': 0.016,
       'At/At': 0.002,
       'At/a': 0.07,
+      'A+/A': 0.0003,
+      'A+/a': 0.0028,
     });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     for (const locus of ['E_Extension', 'A_Agouti', 'D_Dun']) {
@@ -233,7 +253,7 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     // Derived by backend/scripts/generate-appearance-tendency-means.mjs ruleComputedMeans on these weights: 554, 408, 336, 325.
     expect(profile.appearanceTendencyMeans).toEqual({
       modelVersion: 1,
-      bayBlackDistribution: { value: 554, status: 'derived' },
+      bayBlackDistribution: { value: 552, status: 'derived' },
       sooty: { value: 408, status: 'derived' },
       pangare: { value: 336, status: 'derived' },
       flaxen: { value: 325, status: 'derived' },
@@ -243,17 +263,16 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
   it('keeps the four shade weight maps and the white markings exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
       Black: { standard: 0.5, faded: 0.5 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
     });
     expect(profile.markingBias.face).toEqual({ none: 0.55, star: 0.22, strip: 0.12, blaze: 0.04, snip: 0.07 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.2);

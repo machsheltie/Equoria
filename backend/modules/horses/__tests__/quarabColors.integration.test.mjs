@@ -144,6 +144,77 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const lightStandardDark = { light: 0.3, standard: 0.4, dark: 0.3 };
+const replayedShades = {
+  ...Object.fromEntries(
+    [
+      'Bay',
+      'Bay Dun',
+      'Cremello',
+      'Perlino',
+      'Gold Champagne',
+      'Classic Champagne',
+      'Gold Cream Champagne',
+      'Amber Cream Champagne',
+      'Classic Cream Champagne',
+      'Gold Champagne Dun',
+      'Amber Champagne Dun',
+      'Classic Champagne Dun',
+      'Bay Pearl',
+      'Chestnut Pearl',
+      'Black Pearl',
+      'Buckskin Pearl',
+      'Palomino Pearl',
+      'Smoky Black Pearl',
+      'Silver Bay',
+      'Silver Black',
+      'Silver Buckskin',
+      'Silver Grulla',
+    ].map(family => [family, lightStandardDark]),
+  ),
+  Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
+  'Seal Brown': {
+    standard: 0.143,
+    dark: 0.143,
+    light: 0.143,
+    sealskin: 0.143,
+    black: 0.143,
+    mahogany: 0.143,
+    chocolate: 0.143,
+  },
+  Black: { standard: 0.5, faded: 0.5 },
+  Palomino: { pale: 0.3, golden: 0.4, copper: 0.3 },
+  Buckskin: { cream: 0.3, golden: 0.4, burnished: 0.3 },
+  Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+  'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
+  'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
+  'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
+  'Smoky Black': { standard: 1 },
+  'Smoky Cream': { standard: 0.5, dark: 0.5 },
+  'Amber Champagne': { light: 0.3, standard: 0.7 },
+  'Silver Seal': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
+  'Silver Smoky Black': { steel: 0.5, 'rich black': 0.5 },
+  'Silver Amber Champagne': { light: 0.333, medium: 0.333, deep: 0.333 },
+  'Silver Classic Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Silver Sable Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Silver Amber Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Silver Classic Cream Champagne': { light: 0.333, silver: 0.333, charcoal: 0.333 },
+  'Silver Sable Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Silver Ivory Champagne': { ice: 0.5, peachy: 0.5 },
+  'Dominant White': { white: 1 },
+};
+const replayed = {
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a'] },
+  shadeBias: replayedShades,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 },
+  },
+};
+
 describe('Quarab colors in the real database (Equoria-zztft)', () => {
   let row;
 
@@ -215,7 +286,7 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
         }
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

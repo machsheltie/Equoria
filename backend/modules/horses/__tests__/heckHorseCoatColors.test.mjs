@@ -29,7 +29,10 @@
  *                                                                                              0.0365  4.11
  *   Red Dun    10.000%  redDun (shades)   1,800,000  light 40, standard 30,            0.15  0.0365  4.11
  *                                                    dark 30                                  0.0342  4.39
- *   Seal Dun    6.075%  sealDun (shade)      20,000  standard 100 (only shade)         0.15  0       n/a
+ *   Seal Dun    6.075%  sealDun (shades)  1,800,000  light 30, standard 40, dark 30    0.15  0.0342  4.39
+ *                                                                                              0.0365  4.11
+ * Old contract: Seal Dun had only its standard shade. New contract (Equoria-j6cg4, owner ruling 2026-12-22): every
+ * shade of each color rolls, so Seal Dun takes the 30 / 40 / 30 of the other combined coats.
  * Whole-breed family shares (main stream, 500,000 whole-generator rolls, tolerance 0.3): Grulla 4.24, Bay Dun 4.48,
  * Red Dun 7.07, Seal Dun 8.88 sd. Whole file runs in about 40 s.
  */
@@ -65,7 +68,7 @@ const counts = {
   grulla: 1800000,
   bayDun: 1800000,
   redDun: 1800000,
-  sealDun: 20000,
+  sealDun: 1800000,
 };
 const familyNames = ['Grulla', 'Bay Dun', 'Red Dun', 'Seal Dun'];
 const extensionBay = { 'E/e': 0.4, 'E/E': 0.5 };
@@ -161,7 +164,9 @@ const shareChecks = [
   ['redDun', 'Red Dun light', 'redDun', k => k === 'Red Dun|light', 40, phenotypeCap],
   ['redDun', 'Red Dun standard', 'redDun', k => k === 'Red Dun|standard', 30, phenotypeCap],
   ['redDun', 'Red Dun dark', 'redDun', k => k === 'Red Dun|dark', 30, phenotypeCap],
-  ['sealDun', 'Seal Dun standard', 'sealDun', k => k === 'Seal Dun|standard', 100, phenotypeCap],
+  ['sealDun', 'Seal Dun light', 'sealDun', k => k === 'Seal Dun|light', 30, phenotypeCap],
+  ['sealDun', 'Seal Dun standard', 'sealDun', k => k === 'Seal Dun|standard', 40, phenotypeCap],
+  ['sealDun', 'Seal Dun dark', 'sealDun', k => k === 'Seal Dun|dark', 30, phenotypeCap],
 ];
 const measureShares = rolled =>
   shareChecks.map(([group, label, stream, test, expected, cap]) => {
@@ -200,15 +205,17 @@ describe('Heck horse seed (Equoria-1k5hh)', () => {
   it('takes one 5-point step toward Grulla in the Agouti weights, and the derived mean follows the rule', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.5556,
-      'A/a': 0.2489,
-      'A/A': 0.0853,
+      'A/a': 0.2464,
+      'A/A': 0.0844,
       'A/At': 0.0427,
       'At/At': 0.0053,
       'At/a': 0.0622,
+      'A+/A': 0.0009,
+      'A+/a': 0.0025,
     });
     const sum = Object.values(profile.alleleWeights.A_Agouti).reduce((a, b) => a + b, 0);
     expect(sum).toBeCloseTo(1, 10);
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 552, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 550, status: 'derived' });
   });
 
   it('leaves Extension, Dun, Grey, the other genes, shade shares, markings and modifiers unchanged', () => {
@@ -268,9 +275,9 @@ describe('Heck horse phenotypes: dun families, shades and seal brown modifiers (
     expect([...rolled.redDun.names.keys()].sort()).toEqual(['Red Dun|dark', 'Red Dun|light', 'Red Dun|standard']);
   });
 
-  it('names the seal brown base Seal Dun, the one seal brown modifier this profile rolls, and it has one shade', () => {
+  it('names the seal brown base Seal Dun, the one seal brown modifier this profile rolls, in all three shades', () => {
     expect(failuresIn(measured, 'sealDun')).toEqual([]);
-    expect([...rolled.sealDun.names.keys()]).toEqual(['Seal Dun|standard']);
+    expect([...rolled.sealDun.names.keys()].sort()).toEqual(['Seal Dun|dark', 'Seal Dun|light', 'Seal Dun|standard']);
     expect(rolled.main.names.get('Seal Dun|standard')).toBeGreaterThan(0);
   });
 

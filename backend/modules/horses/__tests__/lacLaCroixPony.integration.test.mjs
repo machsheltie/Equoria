@@ -102,7 +102,7 @@ describe('Lac La Croix Pony in the real database (Equoria-g1wmd)', () => {
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.08, pangare: 0.15, rabicano: 0 });
     expect(profile.appearanceTendencyMeans).toEqual({
       modelVersion: 1,
-      bayBlackDistribution: { value: 544, status: 'derived' },
+      bayBlackDistribution: { value: 543, status: 'derived' },
       sooty: { value: 433, status: 'derived' },
       pangare: { value: 396, status: 'derived' },
       flaxen: { value: 359, status: 'derived' },

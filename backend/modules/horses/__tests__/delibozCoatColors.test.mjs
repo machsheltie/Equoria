@@ -37,6 +37,10 @@
  * sampling deviations (whole stream) and 2.30 (forced streams), inside the 4.2 deviation tolerances.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -57,18 +61,24 @@ const shadeCap = 0.15;
 const familyCap = 0.3;
 const sigmas = 4.2;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const chestnutNames = ['Standard Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const knownNames = new Set([...bayNames, ...sealBrownNames, ...blackNames, ...chestnutNames]);
 const patternFlags = [
   'isAppaloosa',
@@ -127,13 +137,12 @@ const forcedStreams = [
     loci: { G_Gray: 'g/g', E_Extension: 'E/E', A_Agouti: 'At/At' },
     familyPercent: exact.sealBrown,
     shades: {
-      standard: { names: ['Standard Seal Brown'], percent: 0.479 },
-      dark: { names: ['Dark Seal Brown'], percent: 0.479 },
-      light: { names: ['Light Seal Brown'], percent: 0.479 },
-      sealskin: { names: ['Sealskin'], percent: 0.479 },
-      black: { names: ['Black Seal Brown'], percent: 0.479 },
-      mahogany: { names: ['Mahogany Seal Brown'], percent: 0.479 },
-      chocolate: { names: ['Chocolate Seal Brown'], percent: 0.479 },
+      standard: { names: ['Standard Seal Brown'], percent: 0.5588 },
+      dark: { names: ['Dark Seal Brown'], percent: 0.5588 },
+      light: { names: ['Light Seal Brown'], percent: 0.5588 },
+      black: { names: ['Black Seal Brown'], percent: 0.5588 },
+      mahogany: { names: ['Mahogany Seal Brown'], percent: 0.5588 },
+      chocolate: { names: ['Chocolate Seal Brown'], percent: 0.5588 },
     },
   },
 ];
@@ -257,9 +266,9 @@ describe('Deliboz coat colors (Equoria-rfoye, Equoria-l0o4v, Q-DESK-942 A)', () 
     expect(0.42 * 0.012 * 100).toBeCloseTo(exact.chestnut, 6);
   });
 
-  it('names every forced chestnut horse Standard Chestnut (no chestnut shade weights, no shade evidence)', () => {
-    expect([...chestnutNamed]).toEqual(['Standard Chestnut']);
-    expect(profile.shadeBias.Chestnut).toBeUndefined();
+  it('names every forced chestnut horse with one of the six chestnut shades (Equoria-j6cg4; before, Standard only)', () => {
+    expect([...chestnutNamed].sort()).toEqual([...chestnutNames].sort());
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
   });
 
   it('rolls each shade of each family at its share of the whole breed, on its own forced stream', () => {
@@ -301,7 +310,7 @@ describe('Deliboz coat colors (Equoria-rfoye, Equoria-l0o4v, Q-DESK-942 A)', () 
   });
 
   it('never rolls Wild Bay, and names only the Deliboz coats with no pattern, roan, dun or white', () => {
-    expect(whole.counts.has('Wild Bay')).toBe(false);
+    expect(whole.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect([...whole.counts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
     expect([...whole.flags]).toEqual([]);

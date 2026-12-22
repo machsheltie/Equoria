@@ -32,6 +32,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG of its own, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,14 +48,14 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'New Forest pony.txt');
-const rolls = 100000;
+// Equoria-j6cg4: 700000 rolls, not 100000, so that every tolerance below is at least 4 sampling deviations wide.
+const rolls = 700000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -61,6 +65,8 @@ const bayKept = 1 - (0.0231 + 0.06) / (1 - 0.1235);
 // cream (n/Cr 0.034) turns 3.4% of every base into buckskin, palomino or Smoky Black; with the base
 // mix that leaves the bay family at about 46.8 of the bead's 47
 const bayFit = 46.8 / 47;
+// Equoria-j6cg4: Wild Bay takes the A+ weights (0.0037 + 0.0024) out of the pairs that show bay.
+const notWild = 1 - (0.0037 + 0.0024) / (0.3689 + 0.24 + 0.1845);
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -121,7 +127,7 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
         bump(counts, name);
       }
     }
-  });
+  }, 300000);
 
   const category = key => ((categories.get(key) ?? 0) / rolls) * 100;
   const share = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
@@ -142,25 +148,25 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
   });
 
   it('rolls buckskin and palomino at the documented cream cost', () => {
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 2, 0.5);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 1.65, 0.15);
-    nearTarget(['Seal Buckskin'], 1.65 * (1 - bayKept), 0.1);
+    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 2, 0.5);
+    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 1.65, 0.15);
+    nearTarget(['Seal Buckskin', 'Sealskin'], 1.65 * (1 - bayKept), 0.1);
     // the bead lists no palomino; cream lands on chestnut, so about 0.85 appears
     nearTarget(palominoNames, 0.85, 0.15);
     nearTarget(['Smoky Black'], 0.27, 0.1);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    nearTarget(['Standard Bay'], 23.03 * bayKept * bayFit, 0.3);
-    nearTarget(['Golden Bay'], 4.23 * bayKept * bayFit, 0.15);
-    nearTarget(['Blood Bay'], 5.64 * bayKept * bayFit, 0.15);
-    nearTarget(['Copper Bay'], 4.23 * bayKept * bayFit, 0.15);
-    nearTarget(['Mahogany Bay'], 7.52 * bayKept * bayFit, 0.2);
-    nearTarget(['Honey Bay'], 2.35 * bayKept * bayFit, 0.1);
+    nearTarget(['Standard Bay'], 23.03 * bayKept * bayFit * notWild, 0.3);
+    nearTarget(['Golden Bay'], 4.23 * bayKept * bayFit * notWild, 0.15);
+    nearTarget(['Blood Bay'], 5.64 * bayKept * bayFit * notWild, 0.15);
+    nearTarget(['Copper Bay'], 4.23 * bayKept * bayFit * notWild, 0.15);
+    nearTarget(['Mahogany Bay'], 7.52 * bayKept * bayFit * notWild, 0.2);
+    nearTarget(['Honey Bay'], 2.35 * bayKept * bayFit * notWild, 0.1);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -207,9 +213,12 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
 
   it('rolls only the named plain coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

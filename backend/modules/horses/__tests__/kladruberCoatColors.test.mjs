@@ -51,6 +51,10 @@
  * Documented cost (constants only, Q-DESK-682 B): the registered adults are all grey or black, so Bay (10.45%), Seal Brown (1.80%) and
  * Chestnut (1.0%) are still drawn; the founders are one 5-point step closer, not at the registered count (no all-born foal count exists, so
  * no target rate is claimed).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -83,7 +87,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -92,7 +95,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -100,11 +102,16 @@ const sealNameOfShade = {
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Every name the namer gives that this profile cannot roll: no Roan (rn/rn only), Dun (nd1/nd2 only), Cream, Silver, Champagne,
 // Mushroom, Pearl, pattern or white gene, and no shade map for Bay or Chestnut beyond the single standard name.
-const neverRollNames = [
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
+const chestnutNames = [
+  'Standard Chestnut',
   'Red Chestnut',
   'Light Chestnut',
+  'Golden Chestnut',
   'Dark Chestnut',
   'Liver Chestnut',
+];
+const neverRollNames = [
   'Red Roan',
   'Blue Roan',
   'Bay Roan',
@@ -130,38 +137,50 @@ const neverRollNames = [
 ];
 // Equoria-ifax2: percent of the whole breed, hard-coded (see the header for the arithmetic): not grey 0.50 x E dominant 0.98 x Agouti.
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 10.4534 },
-  { names: ['Standard Chestnut'], percent: 1 },
+  // Equoria-j6cg4: Bay 10.4534 less Wild Bay 0.0882 is 10.3652, split 49/9/12/9/16/5; Chestnut 1 is split 29/32/11/7/21.
+  { names: ['Standard Bay'], percent: 5.0789 },
+  { names: ['Golden Bay'], percent: 0.9329 },
+  { names: ['Blood Bay'], percent: 1.2438 },
+  { names: ['Copper Bay'], percent: 0.9329 },
+  { names: ['Mahogany Bay'], percent: 1.6584 },
+  { names: ['Honey Bay'], percent: 0.5183 },
+  { names: ['Wild Bay'], percent: 0.0882 },
+  { names: ['Standard Chestnut'], percent: 0.29 },
+  { names: ['Red Chestnut'], percent: 0.32 },
+  { names: ['Light Chestnut'], percent: 0.11 },
+  { names: ['Golden Chestnut'], percent: 0.07 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 0.21 },
   { names: ['Nonfading Black'], percent: 22.05 },
   { names: ['Fading Black'], percent: 14.7 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.2567 })),
-  { names: ['Dapple Grey'], percent: 11.1645 },
-  { names: ['Steel Grey'], percent: 0.9702 },
-  { names: ['Rose Grey'], percent: 16.7413 },
-  { names: ['White Grey'], percent: 19.0527 },
-  { names: ['Fleabitten Grey'], percent: 1.5097 },
-  { names: ['Light Dapple Grey'], percent: 0.5616 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.2995 })),
+  { names: ['Dapple Grey'], percent: 11.1111 },
+  { names: ['Steel Grey'], percent: 5.5556 },
+  { names: ['Rose Grey'], percent: 16.6667 },
+  { names: ['White Grey'], percent: 5.5556 },
+  { names: ['Fleabitten Grey'], percent: 5.5556 },
+  { names: ['Light Dapple Grey'], percent: 5.5556 },
 ];
 const familyShareTargets = [
-  { label: 'Bay (plain)', names: ['Standard Bay'], percent: 10.4534 },
-  { label: 'Chestnut (plain)', names: ['Standard Chestnut'], percent: 1 },
+  { label: 'Bay (plain)', names: bayNames, percent: 10.4534 },
+  { label: 'Chestnut (plain)', names: chestnutNames, percent: 1 },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 1.7967 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 36.75 },
   { label: 'Grey (all names)', names: greyNames, percent: 50 },
 ];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
 const oldShares = {
+  // Every old bay was named Standard Bay and every old chestnut Standard Chestnut: the whole color is compared.
   'Standard Bay': 12.544,
   'Standard Chestnut': 1,
   'Nonfading Black': 20.58,
   'Fading Black': 13.72,
   ...Object.fromEntries(sealNames.map(name => [name, 0.308])),
-  'Dapple Grey': 10.7274,
-  'Steel Grey': 1.1642,
-  'Rose Grey': 16.4335,
-  'White Grey': 19.2032,
-  'Fleabitten Grey': 1.8116,
-  'Light Dapple Grey': 0.6599,
+  'Dapple Grey': 11.1111,
+  'Steel Grey': 5.5555,
+  'Rose Grey': 16.6666,
+  'White Grey': 5.5555,
+  'Fleabitten Grey': 5.5555,
+  'Light Dapple Grey': 5.5555,
 };
 // Forced-loci stream for Seal Brown (under 5% of founders): every share is a hard-coded percent of the family.
 const forcedStream = {
@@ -169,7 +188,7 @@ const forcedStream = {
   seed: 20262362,
   count: forcedRolls,
   loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g' },
-  shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+  shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
 };
 
 describe('Kladruber coat colors (Equoria-ifax2)', () => {
@@ -233,22 +252,38 @@ describe('Kladruber coat colors (Equoria-ifax2)', () => {
     const weights = profile.alleleWeights.A_Agouti;
     expect(weights).toEqual({
       'a/a': 0.75,
-      'A/a': 0.133334,
-      'A/A': 0.053333,
+      'A/a': 0.132034,
+      'A/A': 0.052833,
       'A/At': 0.026667,
       'At/At': 0.003333,
       'At/a': 0.033333,
+      'A+/A': 0.0005,
+      'A+/a': 0.0013,
     });
     expect(Object.values(weights).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     // Q-DESK-672: A/a : At/a = 0.8 : 0.2 and A/A : A/At : At/At = 0.64 : 0.32 : 0.04 (six-decimal rounding only).
-    const aa = weights['A/a'] + weights['At/a'];
-    const dominant = weights['A/A'] + weights['A/At'] + weights['At/At'];
-    expect(Math.abs(weights['A/a'] - 0.8 * aa)).toBeLessThan(0.000002);
+    // Equoria-j6cg4: Wild Bay's A+ pairs are counted with the plain pairs they came from.
+    const plainAa = weights['A/a'] + weights['A+/a'];
+    const plainAA = weights['A/A'] + weights['A+/A'];
+    const aa = plainAa + weights['At/a'];
+    const dominant = plainAA + weights['A/At'] + weights['At/At'];
+    expect(Math.abs(plainAa - 0.8 * aa)).toBeLessThan(0.000002);
     expect(Math.abs(weights['At/a'] - 0.2 * aa)).toBeLessThan(0.000002);
-    expect(Math.abs(weights['A/A'] - 0.64 * dominant)).toBeLessThan(0.000002);
+    expect(Math.abs(plainAA - 0.64 * dominant)).toBeLessThan(0.000002);
     expect(Math.abs(weights['A/At'] - 0.32 * dominant)).toBeLessThan(0.000002);
     expect(Math.abs(weights['At/At'] - 0.04 * dominant)).toBeLessThan(0.000002);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
   });
 
   it('fails if the old Agouti weights return', () => {
@@ -268,15 +303,16 @@ describe('Kladruber coat colors (Equoria-ifax2)', () => {
 
   it('keeps the shade weight maps (fading Black) exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
       Black: { standard: 0.6, faded: 0.4 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
     });
   });
@@ -290,14 +326,15 @@ describe('Kladruber coat colors (Equoria-ifax2)', () => {
 
   it('moves no visible colour 5 points or more from the old contract, and moves Bay down and Black up by the one step', () => {
     for (const [name, before] of Object.entries(oldShares)) {
-      expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
+      const wholeColor = { 'Standard Bay': bayNames, 'Standard Chestnut': chestnutNames };
+      expect([name, Math.abs(shareOf(wholeColor[name] ?? [name]) * 100 - before) < 5]).toEqual([name, true]);
     }
     for (const { label, names, percent } of familyShareTargets) {
       const before = names.reduce((sum, name) => sum + (oldShares[name] ?? 0), 0);
       expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
     }
     // The Bay family (Bay + Seal Brown) 14.70 -> 12.25 and Black 34.30 -> 36.75: about 2.45 points of the whole breed each.
-    const bayFamilyNow = shareOf(['Standard Bay', ...sealNames]) * 100;
+    const bayFamilyNow = shareOf([...bayNames, ...sealNames]) * 100;
     const blackNow = shareOf(['Nonfading Black', 'Fading Black']) * 100;
     expect(Math.abs(bayFamilyNow - 12.25)).toBeLessThan(0.3);
     expect(Math.abs(blackNow - 36.75)).toBeLessThan(0.3);

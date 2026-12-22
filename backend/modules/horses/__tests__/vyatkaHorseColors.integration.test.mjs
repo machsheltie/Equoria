@@ -105,7 +105,18 @@ describe('Vyatka horse colors in the real database (Equoria-dqf5d)', () => {
     expect(allowedAlleles.D_Dun).toEqual(['D/D', 'D/nd1', 'D/nd2', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.12, 'E/e': 0.45, 'E/E': 0.43 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.2);
   });
 

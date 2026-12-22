@@ -68,7 +68,7 @@ describe('Arenberg-Nordkirchen in the real database (Equoria-pkflz)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.27, 'E/e': 0.45, 'E/E': 0.28 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.087, 'G/G': 0.013 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.32);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

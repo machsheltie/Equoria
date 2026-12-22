@@ -16,6 +16,10 @@
  *
  * Drives the real generator, colour engine and marking generators with the breed's real seed file
  * profile and seeded RNGs: phenotype rolls on their own stream, markings on theirs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -36,7 +40,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -81,20 +84,38 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
 
   it('never rolls a Chestnut, a light Bay, or any non-bay-family coat', () => {
     expect(genotypeHasChestnut).toBe(false);
-    const known = new Set(['Standard Bay', 'Mahogany Bay', ...sealBrownNames, ...blackNames]);
+    const known = new Set([
+      'Standard Bay',
+      'Mahogany Bay',
+      'Golden Bay',
+      'Blood Bay',
+      'Copper Bay',
+      'Honey Bay',
+      'Wild Bay',
+      ...sealBrownNames,
+      ...blackNames,
+    ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect(counts.has('Light Bay')).toBe(false);
   });
 
   it('rolls the families at the targets: bay 84, seal brown 11, black 5', () => {
-    near(['Standard Bay', 'Mahogany Bay'], 84, 0.15);
+    near(['Standard Bay', 'Mahogany Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'], 84, 0.15);
     near(sealBrownNames, 11, 0.15);
     near(blackNames, 5, 0.15);
   });
 
-  it('rolls Standard Bay 33.6 and Mahogany Bay (the dark shade) 50.4 of the whole breed', () => {
-    near(['Standard Bay'], 33.6, 0.15);
-    near(['Mahogany Bay'], 50.4, 0.15);
+  it('rolls each bay shade at its share: the researched 40 / 60 of Standard and Mahogany keeps its proportion', () => {
+    // Old contract: Standard Bay 33.6 and Mahogany Bay 50.4 only. New contract (Equoria-j6cg4): Golden 9, Blood 12,
+    // Copper 9 and Honey 5 in a hundred join, Standard and Mahogany share the other 65 as 26 and 39, and Wild Bay
+    // takes one part in a hundred of the 84.
+    const plainBay = 84 * 0.99;
+    near(['Standard Bay'], 0.26 * plainBay, 0.15);
+    near(['Mahogany Bay'], 0.39 * plainBay, 0.15);
+    near(['Golden Bay'], 0.09 * plainBay, 0.15);
+    near(['Blood Bay'], 0.12 * plainBay, 0.15);
+    near(['Copper Bay'], 0.09 * plainBay, 0.15);
+    near(['Honey Bay'], 0.05 * plainBay, 0.15);
   });
 
   it('keeps the bay shade tolerance smaller than the shift a 0.05 change in its weight causes', () => {

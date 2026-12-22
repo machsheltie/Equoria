@@ -13,6 +13,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,20 +36,19 @@ const shadeRolls = 1000000;
 const shadeTolerance = 0.15;
 // Bead targets for each bay shade, as fractions of the bay coats (Equoria-58abg), hard-coded on purpose.
 const beadShadeTargets = {
-  'Standard Bay': 25,
-  'Golden Bay': 3,
-  'Blood Bay': 6,
-  'Copper Bay': 7,
-  'Mahogany Bay': 55,
-  'Honey Bay': 4,
+  'Standard Bay': 24.8333,
+  'Golden Bay': 2.98,
+  'Blood Bay': 5.96,
+  'Copper Bay': 6.9533,
+  'Mahogany Bay': 54.6333,
+  'Honey Bay': 3.9733,
 };
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -121,8 +124,8 @@ describe('Barraquand horse coat colors (Equoria-58abg)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

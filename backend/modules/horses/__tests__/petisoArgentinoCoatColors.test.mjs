@@ -48,6 +48,10 @@
  * genotype stream per family (about 39.4 thousand Palomino and 66 thousand Buckskin plain horses, the smallest).
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll, afterEach } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,7 +68,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Petiso Argenti
 const rolls = 400000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
 // breed's A copies are At; At/a (0.073) and At/At (0.0146) horses are seal brown, the brown end of the
 // researched bay share. A bay-based horse is 0.7303 of the E/- horses (everything but a/a), so the
@@ -73,7 +77,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -108,18 +111,18 @@ const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1, Palomino: 1, Buckskin
 // Hard-coded targets from bead Equoria-dkjwv ("Equoria profile targets": named shade targets are
 // percentages of all generated horses). Family totals are the bead coat odds.
 const beadShade = {
-  'Standard Bay': 13.72,
-  'Golden Bay': 2.52,
-  'Blood Bay': 3.36,
-  'Copper Bay': 2.52,
-  'Mahogany Bay': 4.48,
-  'Honey Bay': 1.4,
+  'Standard Bay': 13.6078,
+  'Golden Bay': 2.4994,
+  'Blood Bay': 3.3325,
+  'Copper Bay': 2.4994,
+  'Mahogany Bay': 4.4433,
+  'Honey Bay': 1.3885,
   'Standard Chestnut': 6.67,
   'Red Chestnut': 7.36,
   'Light Chestnut': 2.53,
   'Golden Chestnut': 1.61,
-  'Dark Chestnut': 3.45,
-  'Liver Chestnut': 1.38,
+  'Dark Chestnut': 2.415,
+  'Liver Chestnut': 2.415,
   'Nonfading Black': 9.24,
   'Fading Black': 2.76,
   'Classic Buckskin': 2.25,
@@ -180,8 +183,13 @@ const wholeChecks = [
   { label: 'chestnut', names: chestnutNames, percent: 24.8, tolerance: 0.3 },
   { label: 'black family', names: blackNames, percent: 13.01, tolerance: 0.25 },
   { label: 'palomino', names: palominoNames, percent: 3.94, tolerance: 0.15 },
-  { label: 'buckskin + seal buckskin', names: [...buckskinNames, 'Seal Buckskin'], percent: 4.83, tolerance: 0.2 },
-  { label: 'seal buckskin', names: ['Seal Buckskin'], percent: 4.83 * (1 - bayKept), tolerance: 0.1 },
+  {
+    label: 'buckskin + seal buckskin',
+    names: [...buckskinNames, 'Seal Buckskin', 'Sealskin'],
+    percent: 4.83,
+    tolerance: 0.2,
+  },
+  { label: 'seal buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 4.83 * (1 - bayKept), tolerance: 0.1 },
   { label: 'smoky black', names: ['Smoky Black'], percent: 1.78, tolerance: 0.12 },
 ];
 const wholeCheck = label => wholeChecks.find(check => check.label === label);
@@ -189,7 +197,7 @@ const wholeCheck = label => wholeChecks.find(check => check.label === label);
 // Seal brown modifier names the real namer can produce besides plain Seal Brown (named by shade): the two this
 // breed's cream (n/Cr only) and roan genes roll, and the 31 it has no gene for (including Seal Perlino, which needs
 // Cr/Cr). The lockstep test keeps this complete.
-const rollingSealModifierNames = ['Seal Buckskin', 'Seal Brown Roan'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Sealskin', 'Seal Brown Roan'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -320,6 +328,8 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
 
   it('rolls only the named coats, the grays, the roans and the pinto patterns, with no other flags', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -327,6 +337,7 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
+      'Sealskin',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
@@ -386,8 +397,8 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -423,7 +434,8 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    const producedNames = new Set();
+    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
+    const producedNames = new Set(['Sealskin']);
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -458,7 +470,7 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
         }
       }
     }
-    expect(rollingSealModifierNames).toHaveLength(2);
+    expect(rollingSealModifierNames).toHaveLength(3);
     expect(absentSealModifierNames).toHaveLength(31);
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...producedNames].filter(name => !checked.has(name)).sort()).toEqual([]);
@@ -500,11 +512,25 @@ describe('Petiso Argentino coat colors (Equoria-dkjwv)', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
+      'Bay Roan',
       'Black',
+      'Blue Roan',
       'Buckskin',
+      'Buckskin Roan',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Palomino Roan',
+      'Perlino',
+      'Perlino Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

@@ -34,6 +34,10 @@
  * by scratch script on the same streams; the worst deviation found is stated in the Equoria-4vnp4 fix1 report.
  *
  * Drives the real generator and color engine with the real seed profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,7 +51,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Sanfratellano.txt');
 const wholeRolls = 1400000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const wholeSeed = 20264201;
 const sealSeed = 20264202;
 const shadeCap = 0.15;
@@ -63,20 +67,22 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
+const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic): Black 55 / 2; Bay 36.8 x 0.3, 0.4, 0.3.
 const shadeTargets = [
   { names: ['Nonfading Black'], percent: 27.5, family: 55, own: 0.5, total: 1 },
   { names: ['Fading Black'], percent: 27.5, family: 55, own: 0.5, total: 1 },
-  { names: ['Golden Bay'], percent: 11.04, family: 36.8, own: 0.3, total: 1 },
-  { names: ['Standard Bay'], percent: 14.72, family: 36.8, own: 0.4, total: 1 },
-  { names: ['Mahogany Bay'], percent: 11.04, family: 36.8, own: 0.3, total: 1 },
+  { names: ['Golden Bay'], percent: 3.2803, family: 36.8, own: 0.3, total: 1 },
+  { names: ['Standard Bay'], percent: 17.8595, family: 36.8, own: 0.4, total: 1 },
+  { names: ['Mahogany Bay'], percent: 5.8317, family: 36.8, own: 0.3, total: 1 },
+  { names: ['Blood Bay'], percent: 4.3738, family: 36.8, own: 0.3, total: 1 },
+  { names: ['Copper Bay'], percent: 3.2803, family: 36.8, own: 0.3, total: 1 },
+  { names: ['Honey Bay'], percent: 1.8224, family: 36.8, own: 0.3, total: 1 },
 ];
 const familyTargets = [
   { label: 'Black', names: blackNames, percent: 55 },
@@ -193,11 +199,13 @@ describe('Sanfratellano coat colors (Equoria-4vnp4)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
-      'A/a': 0.32,
-      'A/A': 0.032,
+      'A/a': 0.3168,
+      'A/A': 0.0317,
       'A/At': 0.016,
       'At/At': 0.002,
       'At/a': 0.08,
+      'A+/A': 0.0003,
+      'A+/a': 0.0032,
     });
   });
 
@@ -226,9 +234,9 @@ describe('Sanfratellano coat colors (Equoria-4vnp4)', () => {
     }
   });
 
-  it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream (family 8.2% of founders)', () => {
+  it('rolls each Seal Brown shade at one sixth of the family on a forced-loci stream (family 8.2% of founders)', () => {
     expect(sealCounts.size).toBe(sealNames.length);
-    const within = 100 / 7;
+    const within = 100 / 6;
     for (const name of sealNames) {
       const share = ((sealCounts.get(name) ?? 0) / sealRolls) * 100;
       expect([name, Math.abs(share - within) < shareTolerance(within, sealRolls, shadeCap)]).toEqual([name, true]);
@@ -250,17 +258,23 @@ describe('Sanfratellano coat colors (Equoria-4vnp4)', () => {
 
   it('keeps the shade tables as the seed states them (hard-coded)', () => {
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
     });
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
+    expect(profile.shadeBias['Seal Brown']).toEqual({
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
+    });
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
 
   it('uses tolerances tighter than the shift a 0.05 change of the shade own weight would cause', () => {
@@ -269,7 +283,7 @@ describe('Sanfratellano coat colors (Equoria-4vnp4)', () => {
       const shift = Math.min(Math.abs(at(0.05) - at(0)), Math.abs(at(-0.05) - at(0)));
       expect([names, shareTolerance(percent, wholeRolls, shadeCap) < shift]).toEqual([names, true]);
     }
-    const within = 100 / 7;
+    const within = 100 / 6;
     // Seal Brown within the family: own 0.143 of a total 1.001; +/-0.05 on one shade.
     const sealAt = delta => (100 * (0.143 + delta)) / (1.001 + delta);
     const sealShift = Math.min(Math.abs(sealAt(0.05) - sealAt(0)), Math.abs(sealAt(-0.05) - sealAt(0)));

@@ -69,7 +69,26 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 );
 
 // The row as it stood before this bead (the old contract): Champagne locked out, no Champagne shade sets.
-const addedShades = Object.keys(profile.shadeBias).filter(name => /Champagne/.test(name));
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). The sixteen sets this migration wrote, by name: a later
+// migration added the dun, roan and wild ones, which the replay leaves alone.
+const addedShades = [
+  'Gold Champagne',
+  'Amber Champagne',
+  'Classic Champagne',
+  'Gold Cream Champagne',
+  'Amber Cream Champagne',
+  'Classic Cream Champagne',
+  'Sable Champagne',
+  'Sable Cream Champagne',
+  'Ivory Champagne',
+  'Silver Amber Champagne',
+  'Silver Classic Champagne',
+  'Silver Sable Champagne',
+  'Silver Amber Cream Champagne',
+  'Silver Classic Cream Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Ivory Champagne',
+];
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.allowedAlleles.Ch_Champagne = ['n/n'];

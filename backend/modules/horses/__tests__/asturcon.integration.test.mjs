@@ -55,7 +55,16 @@ const oldMarkingBias = {
   maxLegsMarked: 4,
 };
 const newExtension = { 'e/e': 0.05, 'E/e': 0.45, 'E/E': 0.5 };
-const newAgouti = { 'a/a': 0.76, 'A/a': 0.144, 'A/A': 0.0384, 'A/At': 0.0192, 'At/At': 0.0024, 'At/a': 0.036 };
+const newAgouti = {
+  'a/a': 0.76,
+  'A/a': 0.1426,
+  'A/A': 0.038,
+  'A/At': 0.0192,
+  'At/At': 0.0024,
+  'At/a': 0.036,
+  'A+/A': 0.0004,
+  'A+/a': 0.0014,
+};
 const newFace = { none: 0.64, star: 0.28, strip: 0.04, blaze: 0.015, snip: 0.025 };
 
 // The row as it stood before this bead (the old contract).
@@ -63,9 +72,23 @@ const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.E_Extension = { ...oldExtension };
   previous.alleleWeights.A_Agouti = { ...oldAgouti };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 557, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 555, status: 'derived' };
   previous.markingBias = JSON.parse(JSON.stringify(oldMarkingBias));
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.76, 'A/a': 0.144, 'A/A': 0.0384, 'A/At': 0.0192, 'At/At': 0.0024, 'At/a': 0.036 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 556, status: 'derived' },
+  },
 };
 
 describe('Asturcón in the real database (Equoria-ogbfd)', () => {
@@ -95,19 +118,20 @@ describe('Asturcón in the real database (Equoria-ogbfd)', () => {
       row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual(newExtension);
     expect(alleleWeights.A_Agouti).toEqual(newAgouti);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 556, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 554, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
     expect(markingBias.legsGeneralProbability).toBe(0.15);
     expect(markingBias.legSpecificProbabilities).toEqual(oldMarkingBias.legSpecificProbabilities);
     expect(markingBias.maxLegsMarked).toBe(4);
     expect(booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.05, pangare: 0.05, rabicano: 0.03 });
-    expect(shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    // Every bay shade in every bay breed (owner rulings 2026-12-17 and 2026-12-22, Equoria-j6cg4).
+    expect(shadeBias.Bay).toEqual({ standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 });
   });
 
   it('no weight moves more than 5 points, every weight set sums to 1, and the A copies keep the 80 / 20 split', () => {
     for (const [now, before] of [
       [profile.alleleWeights.E_Extension, oldExtension],
-      [profile.alleleWeights.A_Agouti, oldAgouti],
+      [replayed.alleleWeights.A_Agouti, oldAgouti],
     ]) {
       for (const key of Object.keys(before)) {
         expect(Math.abs(now[key] - before[key])).toBeLessThanOrEqual(0.05 + 1e-9);
@@ -115,7 +139,8 @@ describe('Asturcón in the real database (Equoria-ogbfd)', () => {
       expect(Object.values(now).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     }
     expect(oldExtension['e/e'] - profile.alleleWeights.E_Extension['e/e']).toBeCloseTo(0.05, 10);
-    const a = profile.alleleWeights.A_Agouti;
+    // The step itself, before wild bay came out of plain bay.
+    const a = replayed.alleleWeights.A_Agouti;
     const aCopies = 2 * a['A/A'] + a['A/At'] + a['A/a'];
     const atCopies = a['A/At'] + 2 * a['At/At'] + a['At/a'];
     expect(atCopies / (aCopies + atCopies)).toBeCloseTo(0.2, 10);
@@ -164,7 +189,7 @@ describe('Asturcón in the real database (Equoria-ogbfd)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -180,7 +205,7 @@ describe('Asturcón in the real database (Equoria-ogbfd)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
       // The migration sets only the keys it owns, so a row without them gains just those.
       expect(result.breedGeneticProfile.markingBias).toEqual({
         face: profile.markingBias.face,
@@ -188,10 +213,10 @@ describe('Asturcón in the real database (Equoria-ogbfd)', () => {
       });
       expect(result.breedGeneticProfile.alleleWeights).toEqual({
         E_Extension: profile.alleleWeights.E_Extension,
-        A_Agouti: profile.alleleWeights.A_Agouti,
+        A_Agouti: replayed.alleleWeights.A_Agouti,
       });
       expect(result.breedGeneticProfile.appearanceTendencyMeans).toEqual({
-        bayBlackDistribution: profile.appearanceTendencyMeans.bayBlackDistribution,
+        bayBlackDistribution: replayed.appearanceTendencyMeans.bayBlackDistribution,
       });
     });
   });

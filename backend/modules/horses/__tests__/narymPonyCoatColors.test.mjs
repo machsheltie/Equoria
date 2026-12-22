@@ -28,6 +28,10 @@
  * checks (families, bay shades, chestnut and black shades) rolls its own seeded stream, so every run
  * checks the same reproducible sample. Family tolerances are at most 0.3 points and shade
  * tolerances at most 0.15.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -41,12 +45,11 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Narym Pony.txt');
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -187,8 +190,8 @@ describe('Narym Pony coat colors (Equoria-5xth0)', () => {
     expectNear(bayShades, ['Honey Bay'], 0.58, shadeTolerance);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(bayShades.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(bayShades.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -230,14 +233,15 @@ describe('Narym Pony coat colors (Equoria-5xth0)', () => {
       'Grulla',
       'Red Dun',
       'Seal Brown',
+      'Seal Dun',
     ]);
     expect(otherShades.counts.has('Chocolate Seal Brown') || bayShades.counts.has('Chocolate Seal Brown')).toBe(true);
   });
 
-  describe('the seven Seal Brown shades within the family (forced seal brown loci, their own seeded stream, tolerance 0.15 points)', () => {
+  describe('the six Seal Brown shades within the family (forced seal brown loci, their own seeded stream, tolerance 0.15 points)', () => {
     // Owner ruling Q-DESK-672: seven shades at 0.143 each, normalised by the namer to one in seven,
     // 14.29 percent of the Seal Brown family each. Hard-coded here, never read from the seed.
-    const sealShadeTarget = 14.29;
+    const sealShadeTarget = 16.6667;
     const sealShadeSeed = 20261219;
     const sealShadeRolls = 400000;
     let sealStream;

@@ -89,7 +89,7 @@ describe('Nonius colours in the real database (Equoria-widr9)', () => {
     expect(appearanceTendencyMeans.pangare).toEqual({ value: 336, status: 'derived' });
     expect(appearanceTendencyMeans.flaxen).toEqual({ value: 325, status: 'derived' });
     expect(appearanceTendencyMeans.sooty).toEqual({ value: 408, status: 'derived' });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 554, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 552, status: 'derived' });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.6);
   });
 

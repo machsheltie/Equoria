@@ -16,6 +16,9 @@
  * foal Cr/Cr, A+/A+ or G/G.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -192,7 +195,7 @@ describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
     expect(keys('Chestnut')).toEqual(['dark', 'golden', 'light', 'medium', 'standard']);
     expect(keys('Bay')).toEqual(['blood', 'copper', 'dark', 'honey', 'light', 'standard']);
     expect(keys('Black')).toEqual(['faded', 'standard']);
-    expect(keys('Seal Brown')).toEqual(['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard']);
+    expect(keys('Seal Brown')).toEqual(['black', 'chocolate', 'dark', 'light', 'mahogany', 'standard']);
     expect(keys('Palomino')).toEqual(['chocolate', 'classic', 'dark', 'golden', 'isabella', 'light']);
     expect(keys('Buckskin')).toEqual(['copper', 'cream', 'golden', 'standard']);
     expect(Object.keys(profile.shadeBias).some(family => /Roan/.test(family))).toBe(false);

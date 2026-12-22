@@ -42,6 +42,10 @@
  *
  * No Seal Brown Roan, Seal Dun, Seal Buckskin or Seal Brown Dunskin can roll in this seed (Roan rn/rn only, Dun
  * nd1/nd2 only, no Cream); each has a named zero check.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -62,7 +66,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -171,13 +174,15 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
   it('leaves Agouti (Dark Bay), the derived mean, Dun, Cream, modifiers and markings unchanged', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.32,
-      'A/a': 0.336,
-      'A/A': 0.1664,
+      'A/a': 0.3326,
+      'A/A': 0.1647,
       'A/At': 0.0832,
       'At/At': 0.0104,
       'At/a': 0.084,
+      'A+/A': 0.0017,
+      'A+/a': 0.0034,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1 });
@@ -195,22 +200,43 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
   });
 
   it('visible base families of the non-Grey horses: Chestnut 24.3, Bay 38.4739, Black 21.024, Seal Brown 6.20208', () => {
-    within(shade(['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut']), 24.3, 0.3);
-    within(shade(['Golden Bay', 'Standard Bay', 'Mahogany Bay']), 38.4739, 0.3);
+    within(
+      shade([
+        'Light Chestnut',
+        'Red Chestnut',
+        'Dark Chestnut',
+        'Liver Chestnut',
+        'Standard Chestnut',
+        'Golden Chestnut',
+      ]),
+      24.3,
+      0.3,
+    );
+    within(
+      shade(['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay']),
+      38.4739,
+      0.3,
+    );
     within(shade(['Fading Black', 'Nonfading Black']), 21.024, 0.3);
     within(shade(sealNames), 6.20208, 0.15);
   });
 
-  it('Chestnut shades at 0.15 points of the whole breed: Light 7.29, Red 9.72, Dark with Liver 7.29', () => {
-    within(shade(['Light Chestnut']), 7.29, 0.15);
-    within(shade(['Red Chestnut']), 9.72, 0.15);
-    within(shade(['Dark Chestnut', 'Liver Chestnut']), 7.29, 0.15);
+  it('Chestnut shades at 0.15 points of the whole breed: every shade of the 24.3', () => {
+    within(shade(['Standard Chestnut']), 7.047, 0.15);
+    within(shade(['Red Chestnut']), 7.776, 0.15);
+    within(shade(['Light Chestnut']), 2.673, 0.15);
+    within(shade(['Golden Chestnut']), 1.701, 0.15);
+    within(shade(['Dark Chestnut', 'Liver Chestnut']), 5.103, 0.15);
   });
 
-  it('Bay shades at 0.15 points of the whole breed: Golden 11.5422, Standard 15.3896, Mahogany 11.5422', () => {
-    within(shade(['Golden Bay']), 11.5422, 0.15);
-    within(shade(['Standard Bay']), 15.3896, 0.15);
-    within(shade(['Mahogany Bay']), 11.5422, 0.15);
+  it('Bay shades at 0.15 points of the whole breed: every shade of the 38.474, Wild Bay included', () => {
+    within(shade(['Standard Bay']), 18.6881, 0.15);
+    within(shade(['Golden Bay']), 3.4325, 0.15);
+    within(shade(['Blood Bay']), 4.5767, 0.15);
+    within(shade(['Copper Bay']), 3.4325, 0.15);
+    within(shade(['Mahogany Bay']), 6.1022, 0.15);
+    within(shade(['Honey Bay']), 1.9069, 0.15);
+    within(shade(['Wild Bay']), 0.3351, 0.03);
   });
 
   it('Black shades at 0.15 points of the whole breed: Fading 10.512, Nonfading 10.512', () => {
@@ -218,10 +244,10 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
     within(shade(['Nonfading Black']), 10.512, 0.15);
   });
 
-  it('rolls every Seal Brown shade by its own name at one seventh of the family, 0.886 points of the whole breed', () => {
+  it('rolls every Seal Brown shade by its own name at one sixth of the family, 1.0337 points of the whole breed', () => {
     for (const name of sealNames) {
       expect(shadeNames.has(name)).toBe(true);
-      within(shade([name]), 0.886, 0.15);
+      within(shade([name]), 1.0337, 0.15);
     }
   });
 
@@ -234,9 +260,15 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
       'Red Chestnut',
       'Dark Chestnut',
       'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
       'Golden Bay',
       'Standard Bay',
       'Mahogany Bay',
+      'Blood Bay',
+      'Copper Bay',
+      'Honey Bay',
+      'Wild Bay',
       'Fading Black',
       'Nonfading Black',
       ...sealNames,

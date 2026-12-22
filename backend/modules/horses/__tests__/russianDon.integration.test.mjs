@@ -54,6 +54,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.225, 'A/a': 0.3875, 'A/A': 0.186, 'A/At': 0.093, 'At/At': 0.011625, 'At/a': 0.096875 },
+  },
+};
+
 describe('Russian Don in the real database (Equoria-v5m87)', () => {
   let row;
 
@@ -87,11 +97,13 @@ describe('Russian Don in the real database (Equoria-v5m87)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.6, 'E/e': 0.31, 'E/E': 0.09 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.225,
-      'A/a': 0.3875,
-      'A/A': 0.186,
+      'A/a': 0.3836,
+      'A/A': 0.1841,
       'A/At': 0.093,
       'At/At': 0.011625,
       'At/a': 0.096875,
+      'A+/A': 0.0019,
+      'A+/a': 0.0039,
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
@@ -107,7 +119,7 @@ describe('Russian Don in the real database (Equoria-v5m87)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

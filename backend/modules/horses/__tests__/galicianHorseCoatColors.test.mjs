@@ -20,6 +20,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -36,12 +40,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Galician horse
 const rolls = 1000000;
 const tolerance = 0.15;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -54,12 +57,12 @@ const blackNames = ['Nonfading Black', 'Fading Black'];
 // shadeBias key whose weight sets it, and the family's percent (for the weight-shift test).
 const bayShare = 79 * bayKept;
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 38.71 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
-  { names: ['Golden Bay'], percent: 7.11 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
-  { names: ['Blood Bay'], percent: 9.48 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
-  { names: ['Copper Bay'], percent: 7.11 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
-  { names: ['Mahogany Bay'], percent: 12.64 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
-  { names: ['Honey Bay'], percent: 3.95 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
+  { names: ['Standard Bay'], percent: 38.4005 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
+  { names: ['Golden Bay'], percent: 7.0532 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
+  { names: ['Blood Bay'], percent: 9.4042 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
+  { names: ['Copper Bay'], percent: 7.0532 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
+  { names: ['Mahogany Bay'], percent: 12.5389 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
+  { names: ['Honey Bay'], percent: 3.9184 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
   { names: ['Nonfading Black'], percent: 16.17, family: 'Black', key: 'standard', familyPercent: 21 },
   { names: ['Fading Black'], percent: 4.83, family: 'Black', key: 'faded', familyPercent: 21 },
 ];
@@ -114,8 +117,8 @@ describe('Galician horse coat colors (Equoria-pahw6)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

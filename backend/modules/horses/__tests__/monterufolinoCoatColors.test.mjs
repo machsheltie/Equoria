@@ -36,6 +36,10 @@
  *
  * Documented cost: the real breed's white frequency is unpublished; one step is the most the audit's evidence supports
  * (Q-DESK-783 A), so broad and high white may still be commoner than the breed's; later steps await Stacey.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -66,7 +70,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -74,19 +77,40 @@ const sealNames = [
 const wholeSeed = 20263231;
 // Percent of the whole breed, hard-coded (Seal Brown 7.04 / 7 = 1.005714 each).
 const shadeTargets = [
-  { names: ['Light Chestnut'], percent: 6 },
-  { names: ['Red Chestnut'], percent: 8 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 6 },
-  { names: ['Golden Bay'], percent: 8.192 },
-  { names: ['Standard Bay'], percent: 16.384 },
-  { names: ['Mahogany Bay'], percent: 16.384 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.005714 })),
+  { names: ['Light Chestnut'], percent: 2.2 },
+  { names: ['Red Chestnut'], percent: 6.4 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.2 },
+  { names: ['Standard Chestnut'], percent: 5.8 },
+  { names: ['Golden Chestnut'], percent: 1.4 },
+  { names: ['Golden Bay'], percent: 6.009 },
+  { names: ['Standard Bay'], percent: 12.0181 },
+  { names: ['Mahogany Bay'], percent: 12.0181 },
+  { names: ['Blood Bay'], percent: 4.8722 },
+  { names: ['Copper Bay'], percent: 3.6541 },
+  { names: ['Honey Bay'], percent: 2.0301 },
+  { names: ['Wild Bay'], percent: 0.3584 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.1733 })),
   { names: ['Nonfading Black'], percent: 16 },
   { names: ['Fading Black'], percent: 16 },
 ];
 const familyShareTargets = [
-  { label: 'Chestnut', names: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 20 },
-  { label: 'Bay', names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'], percent: 40.96 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Light Chestnut',
+      'Red Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 20,
+  },
+  {
+    label: 'Bay',
+    names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 40.96,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 7.04 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 32 },
 ];
@@ -171,27 +195,34 @@ describe('Monterufolino coat colors and white markings (Equoria-3ejh8)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.4,
-      'A/a': 0.32,
-      'A/A': 0.128,
+      'A/a': 0.3168,
+      'A/A': 0.1267,
       'A/At': 0.064,
       'At/At': 0.008,
       'At/a': 0.08,
+      'A+/A': 0.0013,
+      'A+/a': 0.0032,
     });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     for (const locus of ['Cr_Cream', 'G_Gray', 'Rn_Roan', 'Z_Silver', 'Ch_Champagne', 'W_DominantWhite']) {
       expect(Object.values(profile.alleleWeights[locus])).toEqual([1]);
     }
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.2, standard: 0.4, dark: 0.4 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      light: 0.148,
+      standard: 0.296,
+      dark: 0.296,
+      blood: 0.12,
+      copper: 0.09,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(profile.shadeBias['Seal Brown']).toEqual(
-      Object.fromEntries(
-        ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(key => [key, 0.143]),
-      ),
+      Object.fromEntries(['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(key => [key, 0.167])),
     );
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.08, pangare: 0.1, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 548, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
   });
 
   it('holds the white markings at the Q-DESK-783 A step: small white stays, nothing is prohibited', () => {

@@ -40,6 +40,10 @@
  * rare genotype cannot hide. Every seal brown name the real namer can produce (33 besides the plain family) has its own never-rolls
  * check, and a lockstep enumerates the real namer.
  * Seeds are fixed and arbitrary (20261501-20261508), chosen before any run. Runtime: about 61 s for this file through the lock.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,33 +68,42 @@ const shadeTolerance = 0.15;
 const smallFamilyTolerance = 0.1;
 const lockstepRolls = 20000;
 const spaceDraws = 400;
-const spaceGenotypes = 54;
+const spaceGenotypes = 72;
 const wholeSeed = 20261501;
 const genotypeSeed = 20261502;
 // Hard-coded stream sizes, each the 4 sampling deviation need of its tightest check at its tolerance (the sizing test
 // reads these same constants and fails below a literal 4 deviations, so cutting one fails it).
-const wholeRolls = 357000;
+const wholeRolls = 379000;
 const genotypeRolls = 445000;
-const forcedRolls = { Bay: 63000, 'Seal Brown': 2700, Black: 927000, Chestnut: 9700 };
+// Bay and Seal Brown raised from 63,000 and 2,700 (Equoria-j6cg4): Standard Bay is 49 in a hundred, a seal shade a sixth.
+const forcedRolls = { Bay: 66000, 'Seal Brown': 3060, Black: 927000, Chestnut: 9700 };
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
-const sealBrownKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const sealBrownKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const knownNames = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames]);
 
 // Family shares of the whole breed, hard-coded (header arithmetic).
 const blackPercent = 72.2;
 const bayPercent = 19.152;
+// Wild Bay (an A+ pair) is 0.171 of the bay; the forced bay stream carries no A+ allele and rolls the rest.
+const plainBayPercent = 18.981;
 const sealPercent = 3.648;
 const chestnutPercent = 5;
 const familyChecks = [
@@ -105,31 +118,38 @@ const genotypeChecks = [
   { locus: 'E_Extension', pair: 'E/e', percent: 45 },
   { locus: 'E_Extension', pair: 'E/E', percent: 50 },
   { locus: 'A_Agouti', pair: 'a/a', percent: 76 },
-  { locus: 'A_Agouti', pair: 'A/a', percent: 14.4 },
-  { locus: 'A_Agouti', pair: 'A/A', percent: 3.84 },
+  { locus: 'A_Agouti', pair: 'A/a', percent: 14.26 },
+  { locus: 'A_Agouti', pair: 'A/A', percent: 3.8 },
+  { locus: 'A_Agouti', pair: 'A+/a', percent: 0.14 },
+  { locus: 'A_Agouti', pair: 'A+/A', percent: 0.04 },
   { locus: 'A_Agouti', pair: 'A/At', percent: 1.92 },
   { locus: 'A_Agouti', pair: 'At/At', percent: 0.24 },
   { locus: 'A_Agouti', pair: 'At/a', percent: 3.6 },
 ];
 // Each shade check: the names counted, its percent of the whole breed, the family and shadeBias key, the family percent.
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 7.6608, family: 'Bay', key: 'standard', familyPercent: bayPercent },
-  { names: ['Golden Bay'], percent: 5.7456, family: 'Bay', key: 'light', familyPercent: bayPercent },
-  { names: ['Mahogany Bay'], percent: 5.7456, family: 'Bay', key: 'dark', familyPercent: bayPercent },
+  { names: ['Standard Bay'], percent: 9.2996, family: 'Bay', key: 'standard', familyPercent: plainBayPercent },
+  { names: ['Golden Bay'], percent: 1.7081, family: 'Bay', key: 'light', familyPercent: plainBayPercent },
+  { names: ['Mahogany Bay'], percent: 3.0366, family: 'Bay', key: 'dark', familyPercent: plainBayPercent },
+  { names: ['Blood Bay'], percent: 2.2774, family: 'Bay', key: 'blood', familyPercent: plainBayPercent },
+  { names: ['Copper Bay'], percent: 1.7081, family: 'Bay', key: 'copper', familyPercent: plainBayPercent },
+  { names: ['Honey Bay'], percent: 0.9489, family: 'Bay', key: 'honey', familyPercent: plainBayPercent },
   ...sealBrownNames.map((name, i) => ({
     names: [name],
-    percent: 0.5211,
+    percent: 0.608,
     family: 'Seal Brown',
     key: sealBrownKeys[i],
     familyPercent: sealPercent,
   })),
   { names: ['Nonfading Black'], percent: 36.1, family: 'Black', key: 'standard', familyPercent: blackPercent },
   { names: ['Fading Black'], percent: 36.1, family: 'Black', key: 'faded', familyPercent: blackPercent },
-  { names: ['Light Chestnut'], percent: 1.5, family: 'Chestnut', key: 'light', familyPercent: chestnutPercent },
-  { names: ['Red Chestnut'], percent: 2, family: 'Chestnut', key: 'medium', familyPercent: chestnutPercent },
+  { names: ['Standard Chestnut'], percent: 1.45, family: 'Chestnut', key: 'standard', familyPercent: chestnutPercent },
+  { names: ['Red Chestnut'], percent: 1.6, family: 'Chestnut', key: 'medium', familyPercent: chestnutPercent },
+  { names: ['Light Chestnut'], percent: 0.55, family: 'Chestnut', key: 'light', familyPercent: chestnutPercent },
+  { names: ['Golden Chestnut'], percent: 0.35, family: 'Chestnut', key: 'golden', familyPercent: chestnutPercent },
   {
     names: ['Dark Chestnut', 'Liver Chestnut'],
-    percent: 1.5,
+    percent: 1.05,
     family: 'Chestnut',
     key: 'dark',
     familyPercent: chestnutPercent,
@@ -354,7 +374,7 @@ describe('Asturcon coat colors (Equoria-ogbfd)', () => {
         .map(key => key.slice(locus.length + 1))
         .sort();
     expect(pairsOf('E_Extension')).toEqual(['E/E', 'E/e', 'e/e']);
-    expect(pairsOf('A_Agouti')).toEqual(['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'a/a']);
+    expect(pairsOf('A_Agouti')).toEqual(['A+/A', 'A+/a', 'A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'a/a']);
   });
 
   it('names every horse of each forced family as the direct shade roll does, and maps every shade to its names', () => {
@@ -496,14 +516,27 @@ describe('Asturcon coat colors (Equoria-ogbfd)', () => {
   it('keeps the seed file honest: Extension and Agouti pairs, the three Dun-locus pairs, every other locus one pair', () => {
     expect(profile.allowedAlleles.E_Extension.sort()).toEqual(['E/E', 'E/e', 'e/e']);
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.45, 'E/E': 0.5 });
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'a/a']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual([
+      'A+/A',
+      'A+/A+',
+      'A+/At',
+      'A+/a',
+      'A/A',
+      'A/At',
+      'A/a',
+      'At/At',
+      'At/a',
+      'a/a',
+    ]);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.76,
-      'A/a': 0.144,
-      'A/A': 0.0384,
+      'A/a': 0.1426,
+      'A/A': 0.038,
       'A/At': 0.0192,
       'At/At': 0.0024,
       'At/a': 0.036,
+      'A+/A': 0.0004,
+      'A+/a': 0.0014,
     });
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     for (const weights of Object.values(profile.alleleWeights)) {
@@ -516,10 +549,17 @@ describe('Asturcon coat colors (Equoria-ogbfd)', () => {
     }
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual([...sealBrownKeys].sort());
-    expect(Object.values(profile.shadeBias['Seal Brown']).every(weight => weight === 0.143)).toBe(true);
+    expect(Object.values(profile.shadeBias['Seal Brown']).every(weight => weight === 0.167)).toBe(true);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.05, pangare: 0.05, rabicano: 0.03 });
     expect(profile.disallowedCombinations).toEqual({});
   });

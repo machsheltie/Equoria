@@ -37,6 +37,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded
  * RNGs, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -52,12 +56,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'German Riding 
 const familyRolls = 100000;
 const shadeRolls = 400000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -169,6 +172,8 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
 
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -176,6 +181,7 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
+      'Sealskin',
     ]);
     for (const run of [family, shades]) {
       expect([...run.counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
@@ -194,16 +200,16 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
     near(blackNames, blackFamily, 0.25);
     near(chestnutNames, chestnutFamily, 0.3);
     near(palominoNames, palominoFamily, 0.2);
-    near([...buckskinNames, 'Seal Buckskin'], buckskinFamily, 0.25);
-    near(['Seal Buckskin'], buckskinFamily * (1 - bayKept), 0.25);
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], buckskinFamily, 0.25);
+    near(['Seal Buckskin', 'Sealskin'], buckskinFamily * (1 - bayKept), 0.25);
   });
 
   it('rolls Smoky Black from cream on black: 3 of the whole breed', () => {
     near(['Smoky Black'], smokyBlack, 0.2);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shades.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -258,8 +264,15 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Perlino',
       'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

@@ -48,6 +48,20 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.5556, 'A/a': 0.2489, 'A/A': 0.0853, 'A/At': 0.0427, 'At/At': 0.0053, 'At/a': 0.0622 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 552, status: 'derived' },
+  },
+};
+
 describe('Heck horse in the real database (Equoria-1k5hh)', () => {
   let row;
 
@@ -74,13 +88,15 @@ describe('Heck horse in the real database (Equoria-1k5hh)', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.5556,
-      'A/a': 0.2489,
-      'A/A': 0.0853,
+      'A/a': 0.2464,
+      'A/A': 0.0844,
       'A/At': 0.0427,
       'At/At': 0.0053,
       'At/a': 0.0622,
+      'A+/A': 0.0009,
+      'A+/a': 0.0025,
     });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 552, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 550, status: 'derived' });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.1, 'E/e': 0.4, 'E/E': 0.5 });
     expect(alleleWeights.D_Dun).toEqual({ 'D/D': 0.5, 'D/nd1': 0.25, 'D/nd2': 0.25 });
   });
@@ -94,7 +110,7 @@ describe('Heck horse in the real database (Equoria-1k5hh)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -111,10 +127,10 @@ describe('Heck horse in the real database (Equoria-1k5hh)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(replayed.alleleWeights.A_Agouti);
       expect(result.breedGeneticProfile.appearanceTendencyMeans.bayBlackDistribution).toEqual(
-        profile.appearanceTendencyMeans.bayBlackDistribution,
+        replayed.appearanceTendencyMeans.bayBlackDistribution,
       );
     });
   });

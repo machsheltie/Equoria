@@ -47,6 +47,10 @@
  * stream (whole 20264411-15, seal 20264421-25, cream 20264431-35) were measured by the same script; none was picked to pass.
  * Deliberate cost: none; no shade or family moved. The old Yushu research gaps (palomino about 0.3 where the research table says 3,
  * buckskin about 2.4 where it says 0) are the existing fit, unchanged and pinned here as measured shares.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -78,59 +82,61 @@ const multiple = (percent, count, cap) => tolerance(percent, count, cap) / sampl
 
 // Percent of the whole-breed stream for each coat name the namer rolls.
 const wholeTargets = [
-  { names: ['Standard Bay'], percent: 26.2763 },
-  { names: ['Mahogany Bay'], percent: 8.0785 },
-  { names: ['White Grey'], percent: 7.2845 },
-  { names: ['Nonfading Black'], percent: 6.1042 },
-  { names: ['Blood Bay'], percent: 5.0508 },
-  { names: ['Golden Bay'], percent: 4.5621 },
-  { names: ['Rose Grey'], percent: 4.2341 },
-  { names: ['Copper Bay'], percent: 4.0328 },
-  { names: ['Bay Dun'], percent: 3.4563 },
-  { names: ['Steel Grey'], percent: 3.1856 },
-  { names: ['Dapple Grey'], percent: 2.6338 },
-  { names: ['Honey Bay'], percent: 2.5211 },
-  { names: ['Red Chestnut'], percent: 2.2597 },
-  { names: ['Standard Chestnut'], percent: 2.1165 },
-  { names: ['Fading Black'], percent: 2.0405 },
-  { names: ['Dark Chestnut'], percent: 1.462 },
-  { names: ['Fleabitten Grey'], percent: 1.1744 },
-  { names: ['Light Seal Brown'], percent: 1.0064 },
-  { names: ['Sealskin'], percent: 1.0054 },
-  { names: ['Black Seal Brown'], percent: 1.0051 },
-  { names: ['Dark Seal Brown'], percent: 1.0041 },
-  { names: ['Standard Seal Brown'], percent: 1.004 },
-  { names: ['Mahogany Seal Brown'], percent: 1.0024 },
-  { names: ['Chocolate Seal Brown'], percent: 1.0007 },
-  { names: ['Classic Buckskin'], percent: 0.9467 },
-  { names: ['Light Chestnut'], percent: 0.7985 },
-  { names: ['Golden Buckskin'], percent: 0.5702 },
-  { names: ['Grulla'], percent: 0.5608 },
-  { names: ['Golden Chestnut'], percent: 0.5144 },
-  { names: ['Red Dun'], percent: 0.5012 },
-  { names: ['Seal Dun'], percent: 0.4837 },
-  { names: ['Buttermilk Buckskin'], percent: 0.3566 },
-  { names: ['Smoky Black'], percent: 0.3357 },
-  { names: ['Seal Buckskin'], percent: 0.2911 },
-  { names: ['Light Dapple Grey'], percent: 0.2496 },
-  { names: ['Copper Buckskin'], percent: 0.232 },
-  { names: ['Liver Chestnut'], percent: 0.1459 },
-  { names: ['Dunskin'], percent: 0.1448 },
-  { names: ['Classic Palomino'], percent: 0.1054 },
-  { names: ['Golden Palomino'], percent: 0.0721 },
-  { names: ['Light Palomino'], percent: 0.0463 },
-  { names: ['Dark Palomino'], percent: 0.0364 },
-  { names: ['Chocolate Palomino'], percent: 0.0241 },
+  { names: ['Standard Bay'], percent: 26.057 },
+  { names: ['Mahogany Bay'], percent: 8.0175 },
+  { names: ['Rose Grey'], percent: 6.25 },
+  { names: ['Nonfading Black'], percent: 6.1109 },
+  { names: ['Blood Bay'], percent: 5.011 },
+  { names: ['Golden Bay'], percent: 4.5099 },
+  { names: ['Dapple Grey'], percent: 4.1667 },
+  { names: ['Copper Bay'], percent: 4.0088 },
+  { names: ['Bay Dun'], percent: 3.4604 },
+  { names: ['Honey Bay'], percent: 2.5055 },
+  { names: ['Red Chestnut'], percent: 2.263 },
+  { names: ['Standard Chestnut'], percent: 2.117 },
+  { names: ['Steel Grey'], percent: 2.0833 },
+  { names: ['White Grey'], percent: 2.0833 },
+  { names: ['Fleabitten Grey'], percent: 2.0833 },
+  { names: ['Light Dapple Grey'], percent: 2.0833 },
+  { names: ['Fading Black'], percent: 2.0359 },
+  { names: ['Standard Seal Brown'], percent: 1.1717 },
+  { names: ['Dark Seal Brown'], percent: 1.1717 },
+  { names: ['Light Seal Brown'], percent: 1.1717 },
+  { names: ['Black Seal Brown'], percent: 1.1717 },
+  { names: ['Mahogany Seal Brown'], percent: 1.1717 },
+  { names: ['Chocolate Seal Brown'], percent: 1.1717 },
+  { names: ['Classic Buckskin'], percent: 0.9396 },
+  { names: ['Light Chestnut'], percent: 0.803 },
+  { names: ['Dark Chestnut'], percent: 0.803 },
+  { names: ['Liver Chestnut'], percent: 0.803 },
+  { names: ['Golden Buckskin'], percent: 0.5637 },
+  { names: ['Grulla'], percent: 0.558 },
+  { names: ['Golden Chestnut'], percent: 0.511 },
+  { names: ['Red Dun'], percent: 0.5 },
+  { names: ['Seal Dun'], percent: 0.4815 },
+  { names: ['Wild Bay'], percent: 0.4139 },
+  { names: ['Buttermilk Buckskin'], percent: 0.3549 },
+  { names: ['Smoky Black'], percent: 0.3395 },
+  { names: ['Copper Buckskin'], percent: 0.2297 },
+  { names: ['Seal Buckskin'], percent: 0.2197 },
+  { names: ['Dunskin'], percent: 0.1442 },
+  { names: ['Classic Palomino'], percent: 0.1065 },
+  { names: ['Sealskin'], percent: 0.0732 },
+  { names: ['Golden Palomino'], percent: 0.073 },
+  { names: ['Light Palomino'], percent: 0.0456 },
+  { names: ['Dark Palomino'], percent: 0.0365 },
+  { names: ['Chocolate Palomino'], percent: 0.0243 },
   { names: ['Smoky Grulla'], percent: 0.0232 },
-  { names: ['Dunalino'], percent: 0.021 },
-  { names: ['Seal Brown Dunskin'], percent: 0.021 },
-  { names: ['Isabella Palomino'], percent: 0.0181 },
+  { names: ['Dunalino'], percent: 0.0208 },
+  { names: ['Seal Brown Dunskin'], percent: 0.0201 },
+  { names: ['Isabella Palomino'], percent: 0.0183 },
+  { names: ['Wild Buckskin'], percent: 0.0172 },
 ];
 const wholeFamilies = [
   {
     label: 'Bay',
-    names: ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'],
-    percent: 50.5214,
+    names: ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 50.5234,
   },
   {
     label: 'Chestnut',
@@ -142,12 +148,12 @@ const wholeFamilies = [
       'Dark Chestnut',
       'Liver Chestnut',
     ],
-    percent: 7.2971,
+    percent: 7.3,
   },
   {
     label: 'Black',
     names: ['Nonfading Black', 'Fading Black'],
-    percent: 8.1447,
+    percent: 8.1468,
   },
   {
     label: 'Seal Brown',
@@ -155,22 +161,21 @@ const wholeFamilies = [
       'Standard Seal Brown',
       'Dark Seal Brown',
       'Light Seal Brown',
-      'Sealskin',
       'Black Seal Brown',
       'Mahogany Seal Brown',
       'Chocolate Seal Brown',
     ],
-    percent: 7.0281,
+    percent: 7.0299,
   },
   {
     label: 'Grey',
     names: ['Dapple Grey', 'Fleabitten Grey', 'Light Dapple Grey', 'Rose Grey', 'Steel Grey', 'White Grey'],
-    percent: 18.762,
+    percent: 18.75,
   },
   {
     label: 'Dun',
     names: ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun', 'Dunskin', 'Dunalino', 'Smoky Grulla', 'Seal Brown Dunskin'],
-    percent: 5.2121,
+    percent: 5.2081,
   },
   {
     label: 'Cream (not Dun): Buckskin, Palomino, Smoky Black',
@@ -180,6 +185,7 @@ const wholeFamilies = [
       'Buttermilk Buckskin',
       'Copper Buckskin',
       'Seal Buckskin',
+      'Sealskin',
       'Classic Palomino',
       'Golden Palomino',
       'Light Palomino',
@@ -187,22 +193,23 @@ const wholeFamilies = [
       'Chocolate Palomino',
       'Isabella Palomino',
       'Smoky Black',
+      'Wild Buckskin',
     ],
-    percent: 3.0347,
+    percent: 3.0417,
   },
 ];
 // Percent of the seal-forced stream (horses with a seal brown base, before modifiers).
 const sealTargets = [
-  { names: ['Chocolate Seal Brown'], percent: 12.867 },
-  { names: ['Sealskin'], percent: 12.8555 },
-  { names: ['Light Seal Brown'], percent: 12.8428 },
-  { names: ['Dark Seal Brown'], percent: 12.8306 },
-  { names: ['Black Seal Brown'], percent: 12.8275 },
-  { names: ['Mahogany Seal Brown'], percent: 12.8123 },
-  { names: ['Standard Seal Brown'], percent: 12.809 },
-  { names: ['Seal Dun'], percent: 6.149 },
-  { names: ['Seal Buckskin'], percent: 3.7473 },
-  { names: ['Seal Brown Dunskin'], percent: 0.259 },
+  { names: ['Standard Seal Brown'], percent: 14.9744 },
+  { names: ['Dark Seal Brown'], percent: 14.9744 },
+  { names: ['Light Seal Brown'], percent: 14.9744 },
+  { names: ['Black Seal Brown'], percent: 14.9744 },
+  { names: ['Mahogany Seal Brown'], percent: 14.9744 },
+  { names: ['Chocolate Seal Brown'], percent: 14.9744 },
+  { names: ['Seal Dun'], percent: 6.1536 },
+  { names: ['Seal Buckskin'], percent: 2.8077 },
+  { names: ['Sealskin'], percent: 0.9359 },
+  { names: ['Seal Brown Dunskin'], percent: 0.2564 },
 ];
 const sealFamilies = [
   {
@@ -211,48 +218,57 @@ const sealFamilies = [
       'Standard Seal Brown',
       'Dark Seal Brown',
       'Light Seal Brown',
-      'Sealskin',
       'Black Seal Brown',
       'Mahogany Seal Brown',
       'Chocolate Seal Brown',
     ],
-    percent: 89.8447,
+    percent: 89.8464,
   },
   {
     label: 'Dun',
     names: ['Seal Dun', 'Seal Brown Dunskin'],
-    percent: 6.408,
+    percent: 6.41,
   },
   {
     label: 'Cream',
-    names: ['Seal Buckskin'],
-    percent: 3.7473,
+    names: ['Seal Buckskin', 'Sealskin'],
+    percent: 3.7436,
   },
 ];
 // Percent of the cream-forced stream (every horse carries n/Cr; Grey is off).
 const creamTargets = [
-  { names: ['Classic Buckskin'], percent: 29.1416 },
-  { names: ['Golden Buckskin'], percent: 17.502 },
-  { names: ['Buttermilk Buckskin'], percent: 11.0089 },
-  { names: ['Smoky Black'], percent: 10.4328 },
-  { names: ['Seal Buckskin'], percent: 9.0082 },
-  { names: ['Copper Buckskin'], percent: 7.1214 },
-  { names: ['Dunskin'], percent: 4.4439 },
-  { names: ['Classic Palomino'], percent: 3.2782 },
-  { names: ['Golden Palomino'], percent: 2.2418 },
-  { names: ['Light Palomino'], percent: 1.408 },
-  { names: ['Dark Palomino'], percent: 1.1205 },
-  { names: ['Chocolate Palomino'], percent: 0.7475 },
-  { names: ['Smoky Grulla'], percent: 0.7202 },
-  { names: ['Dunalino'], percent: 0.6418 },
-  { names: ['Seal Brown Dunskin'], percent: 0.6206 },
-  { names: ['Isabella Palomino'], percent: 0.5625 },
+  { names: ['Classic Buckskin'], percent: 28.9093 },
+  { names: ['Golden Buckskin'], percent: 17.3456 },
+  { names: ['Buttermilk Buckskin'], percent: 10.9213 },
+  { names: ['Smoky Black'], percent: 10.4446 },
+  { names: ['Copper Buckskin'], percent: 7.0667 },
+  { names: ['Seal Buckskin'], percent: 6.7595 },
+  { names: ['Dunskin'], percent: 4.4364 },
+  { names: ['Classic Palomino'], percent: 3.2756 },
+  { names: ['Sealskin'], percent: 2.2532 },
+  { names: ['Golden Palomino'], percent: 2.2462 },
+  { names: ['Light Palomino'], percent: 1.4038 },
+  { names: ['Dark Palomino'], percent: 1.1231 },
+  { names: ['Chocolate Palomino'], percent: 0.7487 },
+  { names: ['Smoky Grulla'], percent: 0.7154 },
+  { names: ['Dunalino'], percent: 0.641 },
+  { names: ['Seal Brown Dunskin'], percent: 0.6173 },
+  { names: ['Isabella Palomino'], percent: 0.5615 },
+  { names: ['Wild Buckskin'], percent: 0.5307 },
 ];
 const creamFamilies = [
   {
     label: 'Buckskin',
-    names: ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin', 'Seal Buckskin'],
-    percent: 73.7821,
+    names: [
+      'Classic Buckskin',
+      'Golden Buckskin',
+      'Buttermilk Buckskin',
+      'Copper Buckskin',
+      'Seal Buckskin',
+      'Sealskin',
+      'Wild Buckskin',
+    ],
+    percent: 73.7864,
   },
   {
     label: 'Palomino',
@@ -264,17 +280,17 @@ const creamFamilies = [
       'Chocolate Palomino',
       'Isabella Palomino',
     ],
-    percent: 9.3585,
+    percent: 9.359,
   },
   {
     label: 'Smoky Black',
     names: ['Smoky Black'],
-    percent: 10.4328,
+    percent: 10.4446,
   },
   {
     label: 'Cream Dun',
     names: ['Dunskin', 'Dunalino', 'Smoky Grulla', 'Seal Brown Dunskin'],
-    percent: 6.4265,
+    percent: 6.41,
   },
 ];
 // Every coat name any stream or seed rolled; a name outside this list on a stream is a new coat nobody checked.
@@ -317,20 +333,32 @@ const knownNames = new Set([
   'Rose Grey',
   'Seal Brown Dunskin',
   'Seal Buckskin',
-  'Seal Dun',
   'Sealskin',
+  'Seal Dun',
   'Smoky Black',
   'Smoky Grulla',
   'Standard Bay',
+  'Wild Bay',
   'Standard Chestnut',
   'Standard Seal Brown',
   'Steel Grey',
   'White Grey',
+  'Wild Buckskin',
 ]);
 // Genotype shares of the whole-breed stream, hard-coded from the seed's documented weights (percent).
 const genotypeTargets = {
   E_Extension: { 'e/e': 10, 'E/e': 45, 'E/E': 45 },
-  A_Agouti: { 'a/a': 12.4, 'A/a': 36, 'A/A': 27.27, 'A/At': 13.63, 'At/At': 1.7, 'At/a': 9 },
+  // Equoria-j6cg4: 1% of A/A and of A/a carries Wild Bay (A+).
+  A_Agouti: {
+    'a/a': 12.4,
+    'A/a': 35.64,
+    'A/A': 27,
+    'A/At': 13.63,
+    'At/At': 1.7,
+    'At/a': 9,
+    'A+/A': 0.27,
+    'A+/a': 0.36,
+  },
   Cr_Cream: { 'n/n': 96, 'n/Cr': 4 },
   D_Dun: { 'D/nd2': 6.41, 'nd2/nd2': 93.59 },
   Z_Silver: { 'n/n': 100 },
@@ -346,7 +374,7 @@ const genotypeTargets = {
   PATN1_Pattern1: { 'patn1/patn1': 100 },
 };
 // Every seal-brown modifier name the profile can produce, each checked by its own name on the seal-forced stream.
-const sealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
 const flagNames = ['hasTobiano', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isAppaloosa', 'isWhite', 'isBrindle'];
 
 describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4mw)', () => {
@@ -505,11 +533,11 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
     expect(rolled.filter(key => !listed.includes(key))).toEqual([]);
   });
 
-  it('rolls only the named coats on each stream, with no Wild Bay, no Roan and no Champagne', () => {
+  it('rolls only the named coats on each stream, Wild Bay among them, with no Roan and no Champagne', () => {
     for (const counts of [wholeCounts, sealCounts, creamCounts]) {
       expect([...counts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
     }
-    expect(wholeCounts.has('Wild Bay')).toBe(false);
+    expect(wholeCounts.has('Wild Bay')).toBe(true);
     expect(
       [...wholeCounts.keys(), ...sealCounts.keys(), ...creamCounts.keys()].filter(name =>
         /Roan|Champagne|Perlino|Cremello/.test(name),

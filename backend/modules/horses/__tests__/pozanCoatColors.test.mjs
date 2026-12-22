@@ -15,6 +15,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG (its own stream for the phenotype rolls), so every run checks the same sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -27,19 +31,21 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Pozan.txt');
-const rolls = 100000;
+// Equoria-j6cg4: 1,400,000 rolls, not 100,000. The tolerances are unchanged and now all hold four sampling deviations.
+const rolls = 1400000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const bayKept = 0.8786;
+// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
+const plainBayKept = 0.99;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -76,11 +82,10 @@ describe('Pozan coat colors (Equoria-bmg4i)', () => {
       }
       counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
     }
-  });
+  }, 300000);
 
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
   const grayNames = () => [...counts.keys()].filter(name => name.endsWith('Grey'));
-  // The sample is fixed by the seed, so a tolerance is a statement about the fit, not about luck.
   const near = (names, percent, tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
@@ -98,7 +103,7 @@ describe('Pozan coat colors (Equoria-bmg4i)', () => {
     expect(grayNames().length).toBeGreaterThan(0);
   });
 
-  it('rolls seal brown at the share the ruled At split gives the bay family, in all seven shades', () => {
+  it('rolls seal brown at the share the ruled At split gives the bay family, in all six shades', () => {
     near(sealBrownNames, 55 * (1 - bayKept), 0.2);
     for (const name of sealBrownNames) {
       expect([name, counts.has(name)]).toEqual([name, true]);
@@ -106,16 +111,16 @@ describe('Pozan coat colors (Equoria-bmg4i)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 26.95 * bayKept, 0.2);
-    near(['Golden Bay'], 4.95 * bayKept, 0.12);
-    near(['Blood Bay'], 6.6 * bayKept, 0.12);
-    near(['Copper Bay'], 4.95 * bayKept, 0.12);
-    near(['Mahogany Bay'], 8.8 * bayKept, 0.15);
-    near(['Honey Bay'], 2.75 * bayKept, 0.1);
+    near(['Standard Bay'], 26.95 * bayKept * plainBayKept, 0.2);
+    near(['Golden Bay'], 4.95 * bayKept * plainBayKept, 0.12);
+    near(['Blood Bay'], 6.6 * bayKept * plainBayKept, 0.12);
+    near(['Copper Bay'], 4.95 * bayKept * plainBayKept, 0.12);
+    near(['Mahogany Bay'], 8.8 * bayKept * plainBayKept, 0.15);
+    near(['Honey Bay'], 2.75 * bayKept * plainBayKept, 0.1);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

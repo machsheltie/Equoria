@@ -47,8 +47,22 @@ const priorProfile = () => {
     'At/At': 0.0112,
     'At/a': 0.084,
   };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 544, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 542, status: 'derived' };
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 543, status: 'derived' },
+  },
 };
 
 describe('Bhutia Horse in the real database (Equoria-bpvad)', () => {
@@ -79,13 +93,15 @@ describe('Bhutia Horse in the real database (Equoria-bpvad)', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
-      'A/a': 0.36,
-      'A/A': 0.192,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
       'A/At': 0.096,
       'At/At': 0.012,
       'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
     });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -97,7 +113,7 @@ describe('Bhutia Horse in the real database (Equoria-bpvad)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -113,8 +129,8 @@ describe('Bhutia Horse in the real database (Equoria-bpvad)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(replayed.alleleWeights.A_Agouti);
     });
   });
 

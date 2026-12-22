@@ -24,6 +24,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -39,12 +43,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'German Trotter
 const rolls = 1000000;
 const tolerance = 0.15;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -65,12 +68,12 @@ const bayKept = (0.177 + 0.0885 + 0.4424) / 0.8295;
 // shadeBias key whose weight sets it, and the family's percent (for the weight-shift test).
 const bayShare = 73 * bayKept;
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 35.77 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
-  { names: ['Golden Bay'], percent: 6.57 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
-  { names: ['Blood Bay'], percent: 8.76 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
-  { names: ['Copper Bay'], percent: 6.57 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
-  { names: ['Mahogany Bay'], percent: 11.68 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
-  { names: ['Honey Bay'], percent: 3.65 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
+  { names: ['Standard Bay'], percent: 35.457 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
+  { names: ['Golden Bay'], percent: 6.5125 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
+  { names: ['Blood Bay'], percent: 8.6834 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
+  { names: ['Copper Bay'], percent: 6.5125 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
+  { names: ['Mahogany Bay'], percent: 11.5778 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
+  { names: ['Honey Bay'], percent: 3.6181 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
   { names: ['Nonfading Black'], percent: 11.55, family: 'Black', key: 'standard', familyPercent: 15 },
   { names: ['Fading Black'], percent: 3.45, family: 'Black', key: 'faded', familyPercent: 15 },
   { names: ['Standard Chestnut'], percent: 3.48, family: 'Chestnut', key: 'standard', familyPercent: 12 },
@@ -132,8 +135,8 @@ describe('German Trotter coat colors (Equoria-tklgj)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

@@ -18,7 +18,7 @@
  *   family (shadeBias entry)   founder share  stream                         rolls      tolerance  sd multiple  worst deviation, five other seeds
  *   Chestnut (3 shades)        20.90%         forced family selectShade      1,800,000  0.15       >= 4.0       0.0932 points (2.7 sd)
  *   Bay (3 shades)             40.40%         forced family selectShade      1,800,000  0.15       >= 4.0       0.0985 points (2.7 sd)
- *   Seal Brown (7 shades)      6.39%          forced family selectShade        900,000  0.15       >= 4.0       0.1206 points (3.3 sd)
+ *   Seal Brown (7 shades)      6.39%          forced family selectShade        1,000,000  0.15       >= 4.0       0.1206 points (3.3 sd)
  *   Black (2 shades)           15.56%         forced family selectShade      1,800,000  0.15       >= 4.0       0.0506 points (1.4 sd)
  *   Red Roan (3 shades)        2.86%          forced family selectShade      1,800,000  0.15       >= 4.0       0.0968 points (2.6 sd)
  *   Blue Roan (3 shades)       2.13%          forced family selectShade      1,800,000  0.15       >= 4.0       0.0461 points (1.5 sd)
@@ -28,6 +28,10 @@
  * checks below, as is every Silver coat the profile can produce. Halving or doubling the Silver weight moves its share by 0.25
  * points, five times the tolerance, so it fails; on the old seed (no Silver) the Silver founder check, the stored-weight check and
  * every Silver profile check fail.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin, and only some shades of each color. New contract: six even plain seal browns,
+ * because Sealskin needs cream, and every shade of each color rolls.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,7 +49,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Swedish Ardenn
 const genotypeRolls = 1000000;
 const phenotypeRolls = 500000;
 const familyRolls = 1800000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const inheritanceRolls = 60000;
 const forcedRolls = 300;
 const sigmas = 4.2;
@@ -62,17 +66,23 @@ const deviationsInTolerance = (percent, count, cap) =>
 
 // Every family with a shadeBias entry in the seed and the hard-coded shade shares (percent of the family).
 const families = {
+  // Equoria-j6cg4: every shade of each color; Dark and Liver Chestnut share the one dark shade.
   Chestnut: [
-    ['light', 30],
-    ['medium', 40],
-    ['dark', 30],
+    ['standard', 29],
+    ['medium', 32],
+    ['light', 11],
+    ['golden', 7],
+    ['dark', 21],
   ],
   Bay: [
-    ['light', 30],
-    ['standard', 40],
-    ['dark', 30],
+    ['standard', 49],
+    ['light', 9],
+    ['blood', 12],
+    ['copper', 9],
+    ['dark', 16],
+    ['honey', 5],
   ],
-  'Seal Brown': ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(s => [s, 14.3]),
+  'Seal Brown': ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(s => [s, 14.3]),
   Black: [
     ['standard', 50],
     ['faded', 50],
@@ -89,7 +99,7 @@ const families = {
     ['dark', 20],
   ],
 };
-const sealShareOfShade = 1 / 7;
+const sealShareOfShade = 1 / 6;
 
 // Forced-locus founders: every black-based Silver coat and every seal brown or roan coat the profile can produce.
 const forcedBase = {
@@ -174,11 +184,13 @@ describe('Swedish Ardennes coat colors (Equoria-b45iw)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.25, 'E/e': 0.42, 'E/E': 0.33 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
-      'A/a': 0.36,
-      'A/A': 0.192,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
       'A/At': 0.096,
       'At/At': 0.012,
       'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.88, 'Rn/rn': 0.12 });
@@ -262,7 +274,7 @@ describe('Swedish Ardennes coat colors (Equoria-b45iw)', () => {
     const multiples = [
       ['Silver founder', deviationsInTolerance(0.5, genotypeRolls, rareCap)],
       ['Grey family', deviationsInTolerance(5, phenotypeRolls, familyCap)],
-      ['Seal Brown shade', deviationsInTolerance(100 / 7, sealRolls, shadeCap)],
+      ['Seal Brown shade', deviationsInTolerance(100 / 6, sealRolls, shadeCap)],
       ...Object.entries(families)
         .filter(([family]) => family !== 'Seal Brown')
         .flatMap(([family, shades]) =>

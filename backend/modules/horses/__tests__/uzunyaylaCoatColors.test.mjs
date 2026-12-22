@@ -44,6 +44,10 @@
  * Seeds: whole-breed 20264401, forced Chestnut 20264402 (arbitrary, fixed before any run). Five other seed pairs (11/12, 222/223,
  * 3333/3334, 44444/44445, 555555/555556) were tried by scratch script on the same streams: the worst whole-breed shade deviation was
  * 0.70 of its tolerance (seeds 11 and 3333) and the worst Chestnut within-family 0.35 (seed 44444); the chosen pair measured 0.60 and 0.32.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -75,7 +79,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -85,36 +88,51 @@ const wholeSeed = 20264401;
 const chestnutSeed = 20264402;
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 16.472428 },
-  { names: ['Golden Bay'], percent: 12.354321 },
-  { names: ['Mahogany Bay'], percent: 12.354321 },
-  { names: ['Nonfading Black'], percent: 20.188925 },
-  { names: ['Fading Black'], percent: 20.188925 },
-  { names: ['Light Chestnut'], percent: 1.425 },
-  { names: ['Red Chestnut'], percent: 1.9 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 1.425 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.241581 })),
-  { names: ['Dapple Grey'], percent: 0.750486 },
-  { names: ['Steel Grey'], percent: 0.137963 },
-  { names: ['Rose Grey'], percent: 1.062664 },
-  { names: ['White Grey'], percent: 2.804173 },
-  { names: ['Fleabitten Grey'], percent: 0.059204 },
-  { names: ['Light Dapple Grey'], percent: 0.185511 },
+  { names: ['Standard Bay'], percent: 19.9886 },
+  { names: ['Golden Bay'], percent: 3.6714 },
+  { names: ['Mahogany Bay'], percent: 6.5269 },
+  { names: ['Blood Bay'], percent: 4.8952 },
+  { names: ['Copper Bay'], percent: 3.6714 },
+  { names: ['Honey Bay'], percent: 2.0396 },
+  { names: ['Wild Bay'], percent: 0.3881 },
+  { names: ['Nonfading Black'], percent: 20.1889 },
+  { names: ['Fading Black'], percent: 20.1889 },
+  { names: ['Standard Chestnut'], percent: 1.3775 },
+  { names: ['Red Chestnut'], percent: 1.52 },
+  { names: ['Light Chestnut'], percent: 0.5225 },
+  { names: ['Golden Chestnut'], percent: 0.3325 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 0.9975 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.4485 })),
+  { names: ['Dapple Grey'], percent: 1.1111 },
+  { names: ['Steel Grey'], percent: 0.5556 },
+  { names: ['Rose Grey'], percent: 1.6667 },
+  { names: ['White Grey'], percent: 0.5556 },
+  { names: ['Fleabitten Grey'], percent: 0.5556 },
+  { names: ['Light Dapple Grey'], percent: 0.5556 },
 ];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 const familyShareTargets = [
-  { label: 'Bay', names: bayNames, percent: 41.18107 },
-  { label: 'Seal Brown', names: sealNames, percent: 8.69107 },
-  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 40.37785 },
+  { label: 'Bay', names: bayNames, percent: 41.1811 },
+  { label: 'Seal Brown', names: sealNames, percent: 8.6911 },
+  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 40.3778 },
   { label: 'Chestnut', names: chestnutNames, percent: 4.75 },
   { label: 'Grey (all stages)', names: greyNames, percent: 5 },
 ];
-// Forced Chestnut stream: percent of the family (shade weights 0.3 / 0.4 / 0.3).
+// Forced Chestnut stream: percent of the family (its shade weights).
 const chestnutWithin = [
-  { names: ['Light Chestnut'], percent: 30 },
-  { names: ['Red Chestnut'], percent: 40 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 30 },
+  { names: ['Standard Chestnut'], percent: 29 },
+  { names: ['Red Chestnut'], percent: 32 },
+  { names: ['Light Chestnut'], percent: 11 },
+  { names: ['Golden Chestnut'], percent: 7 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 21 },
 ];
 // Hard-coded genotype shares of the whole breed (percent) read from the new seed weights.
 const genotypeShareTargets = [
@@ -242,11 +260,13 @@ describe('Uzunyayla coat colors (Equoria-z7dz1, Q-DESK-682 B)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.35, 'E/E': 0.6 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.4474,
-      'A/a': 0.3714,
-      'A/A': 0.0566,
+      'A/a': 0.3677,
+      'A/A': 0.056,
       'A/At': 0.0283,
       'At/At': 0.0035,
       'At/a': 0.0928,
+      'A+/A': 0.0006,
+      'A+/a': 0.0037,
     });
     expect(Object.values(profile.alleleWeights.A_Agouti).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
@@ -265,27 +285,35 @@ describe('Uzunyayla coat colors (Equoria-z7dz1, Q-DESK-682 B)', () => {
     // The old ratios among the A-positive pairs and the 0.8/0.2 seal brown split are kept (rounded to 4 places).
     const oldPositive = { 'A/a': 0.336, 'A/A': 0.0512, 'A/At': 0.0256, 'At/At': 0.0032, 'At/a': 0.084 };
     const scale = (1 - a['a/a']) / 0.5;
+    // A Wild Bay pair (A+) counts with the plain pair it came from.
+    const positive = { ...a, 'A/a': a['A/a'] + a['A+/a'], 'A/A': a['A/A'] + a['A+/A'] };
     for (const [key, weight] of Object.entries(oldPositive)) {
-      expect([key, Math.abs(a[key] - weight * scale) < 0.0001]).toEqual([key, true]);
+      expect([key, Math.abs(positive[key] - weight * scale) < 0.0001]).toEqual([key, true]);
     }
   });
 
   it('keeps every other locus, the shade weight maps, the modifiers and the derived means as the seed states them', () => {
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.04, pangare: 0.06, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 551, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 548, status: 'derived' });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!['E_Extension', 'A_Agouti', 'G_Gray', 'D_Dun'].includes(locus)) {
@@ -348,8 +376,8 @@ describe('Uzunyayla coat colors (Equoria-z7dz1, Q-DESK-682 B)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shadeCounts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shadeCounts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

@@ -32,6 +32,10 @@
  * on the whole-breed shade checks and 0.116 on the forced Seal Brown shades, none failed. On the old seed the test fails (4 of 11).
  *
  * Drives the real generator and color engine with the real seed profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,7 +49,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Sardinian Anglo-Arab.txt');
 const wholeRolls = 1300000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const nameRolls = 2000;
 const wholeSeed = 20265301;
 const sealSeed = 20265302;
@@ -58,29 +62,40 @@ const sampleDeviation = (percent, count) => {
 };
 const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
 
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
+const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Fading Black', 'Nonfading Black'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 // Percent of the whole breed, hard-coded (see the header): family share of all founders x shade weight; Seal Brown 7.021 / 7.
 const shadeTargets = [
-  { names: ['Light Chestnut'], percent: 7.65, family: 25.5, own: 0.3, total: 1 },
-  { names: ['Red Chestnut'], percent: 10.2, family: 25.5, own: 0.4, total: 1 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 7.65, family: 25.5, own: 0.3, total: 1 },
-  { names: ['Golden Bay'], percent: 13.4232, family: 44.744, own: 0.3, total: 1 },
-  { names: ['Standard Bay'], percent: 17.8976, family: 44.744, own: 0.4, total: 1 },
-  { names: ['Mahogany Bay'], percent: 13.4232, family: 44.744, own: 0.3, total: 1 },
+  { names: ['Light Chestnut'], percent: 2.805, family: 25.5, own: 0.11, total: 1 },
+  { names: ['Red Chestnut'], percent: 8.16, family: 25.5, own: 0.32, total: 1 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.355, family: 25.5, own: 0.21, total: 1 },
+  { names: ['Standard Chestnut'], percent: 7.395, family: 25.5, own: 0.29, total: 1 },
+  { names: ['Golden Chestnut'], percent: 1.785, family: 25.5, own: 0.07, total: 1 },
+  { names: ['Golden Bay'], percent: 3.9927, family: 44.744, own: 0.09, total: 1 },
+  { names: ['Standard Bay'], percent: 21.738, family: 44.744, own: 0.49, total: 1 },
+  { names: ['Mahogany Bay'], percent: 7.0981, family: 44.744, own: 0.16, total: 1 },
+  { names: ['Blood Bay'], percent: 5.3236, family: 44.744, own: 0.12, total: 1 },
+  { names: ['Copper Bay'], percent: 3.9927, family: 44.744, own: 0.09, total: 1 },
+  { names: ['Honey Bay'], percent: 2.2182, family: 44.744, own: 0.05, total: 1 },
   { names: ['Nonfading Black'], percent: 3.8675, family: 7.735, own: 0.5, total: 1 },
   { names: ['Fading Black'], percent: 3.8675, family: 7.735, own: 0.5, total: 1 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.003, family: 7.021, own: 0.143, total: 1.001 })),
+  ...sealNames.map(name => ({ names: [name], percent: 1.1702, family: 7.021, own: 0.167, total: 1.002 })),
 ];
 const familyTargets = [
   { label: 'Chestnut', names: chestnutNames, percent: 25.5, cap: familyCap },
@@ -236,11 +251,13 @@ describe('Sardinian Anglo-Arab coat colors (Equoria-u2fyk)', () => {
   it('stores the agouti weights exactly and leaves extension and Grey alone', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.13,
-      'A/a': 0.416,
-      'A/A': 0.224,
+      'A/a': 0.4118,
+      'A/A': 0.2218,
       'A/At': 0.112,
       'At/At': 0.014,
       'At/a': 0.104,
+      'A+/A': 0.0022,
+      'A+/a': 0.0042,
     });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.15 });
@@ -280,9 +297,9 @@ describe('Sardinian Anglo-Arab coat colors (Equoria-u2fyk)', () => {
     }
   });
 
-  it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream', () => {
+  it('rolls each Seal Brown shade at one sixth of the family on a forced-loci stream', () => {
     expect(sealCounts.size).toBe(sealNames.length);
-    const within = 100 / 7;
+    const within = 100 / 6;
     for (const name of sealNames) {
       const share = ((sealCounts.get(name) ?? 0) / sealRolls) * 100;
       expect([name, Math.abs(share - within) < shareTolerance(within, sealRolls, shadeCap)]).toEqual([name, true]);
@@ -307,16 +324,22 @@ describe('Sardinian Anglo-Arab coat colors (Equoria-u2fyk)', () => {
 
   it('keeps the shade tables as the seed states them (hard-coded)', () => {
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
@@ -334,13 +357,15 @@ describe('Sardinian Anglo-Arab coat colors (Equoria-u2fyk)', () => {
     const w = profile.alleleWeights.A_Agouti;
     const ePositive = e['E/e'] + e['E/E'];
     const black = ePositive * w['a/a'];
-    const bayGain = ePositive * (w['A/a'] + w['A/A'] + w['A/At'] - (0.36 + 0.224 + 0.112));
+    // A Wild Bay pair (A+) counts with the plain pair it came from.
+    const plainAa = w['A/a'] + w['A+/a'];
+    const bayGain = ePositive * (plainAa + w['A/A'] + w['A+/A'] + w['A/At'] - (0.36 + 0.224 + 0.112));
     const sealGain = ePositive * (w['At/a'] + w['At/At'] - (0.09 + 0.014));
     expect(0.14 - black).toBeGreaterThan(0);
     expect(0.14 - black).toBeLessThanOrEqual(0.05 + 1e-12);
     expect(bayGain).toBeLessThanOrEqual(0.05 + 1e-12);
     expect(sealGain).toBeLessThanOrEqual(0.05 + 1e-12);
     expect(bayGain + sealGain).toBeCloseTo(0.14 - black, 12);
-    expect(w['A/a'] / (w['A/a'] + w['At/a'])).toBeCloseTo(0.8, 12);
+    expect(plainAa / (plainAa + w['At/a'])).toBeCloseTo(0.8, 12);
   });
 });

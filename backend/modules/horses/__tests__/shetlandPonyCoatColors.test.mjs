@@ -36,6 +36,10 @@
  * larger stream; the seal-modifier names are counted in a third stream.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -52,12 +56,11 @@ const familyRolls = 100000;
 const shadeRolls = 300000;
 const sealRolls = 300000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -183,11 +186,11 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
 
   it('rolls palomino and buckskin at the documented cream fit, short of palomino 3 and over buckskin 2', () => {
     near(family, palominoNames, palominoFamily, 0.3);
-    near(family, [...buckskinNames, 'Seal Buckskin'], buckskinFamily, 0.3);
+    near(family, [...buckskinNames, 'Seal Buckskin', 'Sealskin'], buckskinFamily, 0.3);
     near(family, ['Smoky Black'], 5.836, 0.3);
     // the cost: one cream rate serves both, so the bead's 3 : 2 cannot be met
     expect(share(family, palominoNames)).toBeLessThan(3);
-    expect(share(family, [...buckskinNames, 'Seal Buckskin'])).toBeGreaterThan(2);
+    expect(share(family, [...buckskinNames, 'Seal Buckskin', 'Sealskin'])).toBeGreaterThan(2);
   });
 
   it('rolls each bay shade at its bead share of the whole breed (seal brown taken out)', () => {
@@ -199,15 +202,15 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     near(shade, ['Honey Bay'], 0.75 * (bayFamily / 15) * bayKept, 0.15);
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown share', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown share', () => {
     for (const name of sealBrownNames) {
-      near(shade, [name], sealFamily / 7, 0.08);
+      near(shade, [name], sealFamily / 6, 0.08);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shade.counts.has('Wild Bay')).toBe(false);
-    expect(family.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shade.counts.has('Wild Bay')).toBe(true);
+    expect(family.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -238,7 +241,7 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     near(shade, ['Golden Buckskin'], 0.28 * plainBuckskin, 0.1);
     near(shade, ['Buttermilk Buckskin'], 0.17 * plainBuckskin, 0.1);
     near(shade, ['Copper Buckskin'], 0.1 * plainBuckskin, 0.1);
-    near(shade, ['Seal Buckskin'], sealBuckskin, 0.1);
+    near(shade, ['Seal Buckskin', 'Sealskin'], sealBuckskin, 0.1);
   });
 
   it('keeps every shade tolerance below the shift a 0.05 change of its own weight would cause', () => {
@@ -273,9 +276,12 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
 
   it('rolls only the named plain coats, never white, brindle or leopard, and no genotype outside the list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

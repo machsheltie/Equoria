@@ -13,6 +13,9 @@
  * Expected shares are hard-coded constants from the bead, never computed from the seed. Each
  * sample has its own genotype and phenotype streams: a family sample (100,000 rolls) and a shade
  * sample (500,000 rolls), so no shade tolerance exceeds 0.15 points.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -26,14 +29,15 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Yorkshire Coach Horse.txt');
 const familyRolls = 100000;
-const shadeRolls = 500000;
+// Equoria-j6cg4: 1,600,000 shade rolls, not 500,000. The 0.15 tolerance is unchanged and now holds four sampling
+// deviations for the largest shade.
+const shadeRolls = 1600000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -41,18 +45,20 @@ const sealBrownNames = [
 
 // Hard-coded from the bead (Equoria-in9yu).
 const shares = { bay: 86, sealBrown: 14 };
-const sealShadePercent = 14 / 7;
+// Wild Bay (A+) is counted inside bay and has no shade weight, so the six weighted shades share the rest of bay.
+const wildBay = 0.74;
+const shadedBay = 85.26;
+const sealShadePercent = 14 / 6;
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 32.68, family: 'Bay', key: 'standard', familyPercent: 86 },
-  { names: ['Golden Bay'], percent: 4.3, family: 'Bay', key: 'light', familyPercent: 86 },
-  { names: ['Blood Bay'], percent: 8.6, family: 'Bay', key: 'blood', familyPercent: 86 },
-  { names: ['Copper Bay'], percent: 6.02, family: 'Bay', key: 'copper', familyPercent: 86 },
-  { names: ['Mahogany Bay'], percent: 30.96, family: 'Bay', key: 'dark', familyPercent: 86 },
-  { names: ['Honey Bay'], percent: 3.44, family: 'Bay', key: 'honey', familyPercent: 86 },
+  { names: ['Standard Bay'], percent: 32.3988, family: 'Bay', key: 'standard', familyPercent: shadedBay },
+  { names: ['Golden Bay'], percent: 4.263, family: 'Bay', key: 'light', familyPercent: shadedBay },
+  { names: ['Blood Bay'], percent: 8.526, family: 'Bay', key: 'blood', familyPercent: shadedBay },
+  { names: ['Copper Bay'], percent: 5.9682, family: 'Bay', key: 'copper', familyPercent: shadedBay },
+  { names: ['Mahogany Bay'], percent: 30.6936, family: 'Bay', key: 'dark', familyPercent: shadedBay },
+  { names: ['Honey Bay'], percent: 3.4104, family: 'Bay', key: 'honey', familyPercent: shadedBay },
   { names: ['Standard Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'standard' },
   { names: ['Dark Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'dark' },
   { names: ['Light Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'light' },
-  { names: ['Sealskin'], percent: sealShadePercent, family: 'Seal Brown', key: 'sealskin' },
   { names: ['Black Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'black' },
   { names: ['Mahogany Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'mahogany' },
   { names: ['Chocolate Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'chocolate' },
@@ -110,7 +116,7 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Yorkshire Coach Horse.txt'));
     family = roll(profile, familyRolls, 20261214, 20261215);
     shades = roll(profile, shadeRolls, 20261216, 20261217);
-  }, 80000);
+  }, 300000);
 
   const nearTarget = (sample, names, target, tolerance) =>
     expect([names, Math.abs(sharePercent(sample, names) - target) < tolerance]).toEqual([names, true]);
@@ -126,9 +132,8 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(family.counts.has('Wild Bay')).toBe(false);
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele at its small share, not from a shade weight', () => {
+    nearTarget(shades, ['Wild Bay'], wildBay, 0.05);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -162,7 +167,9 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
       }
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'A/a', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(
+      ['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'A+/A', 'A+/A+', 'A+/At', 'A+/a'].sort(),
+    );
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
@@ -170,6 +177,6 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.disallowedCombinations).toEqual({});
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
   });
 });

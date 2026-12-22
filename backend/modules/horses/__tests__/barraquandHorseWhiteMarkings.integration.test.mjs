@@ -87,9 +87,9 @@ describe('Barraquand horse white markings in the real database (Equoria-xi3v8)',
   it('stores the stepped markings; every coat weight, the leg types and the four-leg cap stay', () => {
     const { alleleWeights, appearanceTendencyMeans, markingBias } = row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual({ 'E/E': 1 });
-    expect(alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
+    expect(alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6336, 'A/At': 0.32, 'At/At': 0.04, 'A+/A': 0.0064 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 512, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 510, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
     expect(markingBias.legsGeneralProbability).toBe(0.02);
     expect(markingBias.legSpecificProbabilities).toEqual(newLegTypes);

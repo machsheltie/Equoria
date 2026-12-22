@@ -28,6 +28,10 @@
  * Drives the real generator and color engine with the breed's real seed file profile and seeded
  * RNGs. The families, the bay shades and the other shades each get their own seeded stream; the shade
  * streams have more rolls so a 0.15-point shade tolerance is a statement about the fit.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,12 +49,11 @@ const familyRolls = 100000;
 const bayShadeRolls = 500000;
 const otherShadeRolls = 300000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -131,9 +134,9 @@ describe('Spanish Norman coat colors (Equoria-dxuby)', () => {
     nearBay(['Honey Bay'], 0.672, 0.15);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.has('Wild Bay')).toBe(false);
-    expect(bayShades.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.has('Wild Bay')).toBe(true);
+    expect(bayShades.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -142,7 +145,7 @@ describe('Spanish Norman coat colors (Equoria-dxuby)', () => {
     nearOther(['Fading Black'], 1.84, 0.15);
   });
 
-  it('rolls every seal brown shade and no coat on the seal brown base other than the seven shades', () => {
+  it('rolls every seal brown shade and no coat on the seal brown base other than the six shades', () => {
     // Seal brown is rare (0.56 of all horses, 0.08 per shade), so a 0.15 tolerance would say nothing;
     // each of the seven shades must appear in the 300000-roll stream instead.
     for (const name of sealBrownNames) {
@@ -171,7 +174,7 @@ describe('Spanish Norman coat colors (Equoria-dxuby)', () => {
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'a/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'a/a', 'A+/A+', 'A+/A', 'A+/At', 'A+/a']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
   });
 });

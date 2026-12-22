@@ -88,7 +88,7 @@ describe('Garrano white markings in the real database (Equoria-hdqho)', () => {
   it('stores the stepped markings; every coat weight, the leg types and the four-leg cap stay', () => {
     const { alleleWeights, markingBias } = row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual({ 'E/E': 1 });
-    expect(alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
+    expect(alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6336, 'A/At': 0.32, 'At/At': 0.04, 'A+/A': 0.0064 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(markingBias.face).toEqual(newFace);
     expect(markingBias.legsGeneralProbability).toBe(0.2);

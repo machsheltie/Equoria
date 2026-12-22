@@ -32,6 +32,10 @@
  * 0.05 change in that shade's own weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -48,12 +52,11 @@ const rolls = 100000;
 const shadeRolls = 600000;
 const shadeSample = 6000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -64,6 +67,7 @@ const buckskinNames = [
   'Buttermilk Buckskin',
   'Copper Buckskin',
   'Seal Buckskin',
+  'Sealskin',
 ];
 const chestnutNames = [
   'Standard Chestnut',
@@ -106,20 +110,20 @@ const beadShade = {
   'Red Chestnut': 17.92,
   'Light Chestnut': 6.16,
   'Golden Chestnut': 3.92,
-  'Dark Chestnut': 8.4,
-  'Liver Chestnut': 3.36,
+  'Dark Chestnut': 5.88,
+  'Liver Chestnut': 5.88,
   'Classic Palomino': 5.6,
   'Golden Palomino': 4,
   'Light Palomino': 2.4,
   'Dark Palomino': 1.92,
   'Chocolate Palomino': 1.28,
   'Isabella Palomino': 0.8,
-  'Standard Bay': 4.9,
-  'Golden Bay': 0.9,
-  'Blood Bay': 1.2,
-  'Copper Bay': 0.9,
-  'Mahogany Bay': 1.6,
-  'Honey Bay': 0.5,
+  'Standard Bay': 4.8621,
+  'Golden Bay': 0.893,
+  'Blood Bay': 1.1907,
+  'Copper Bay': 0.893,
+  'Mahogany Bay': 1.5876,
+  'Honey Bay': 0.4961,
   'Nonfading Black': 6.16,
   'Fading Black': 1.84,
 };
@@ -244,6 +248,8 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
 
   it('rolls only the named coats, the grays, leopard coats and tobiano, with no other pattern flags', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...buckskinNames,
@@ -293,8 +299,8 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     near(sealBrownNames, 0.65, 0.1);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -310,7 +316,7 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     }
   });
 
-  it('rolls the seven seal brown shades at one seventh each', () => {
+  it('rolls the six seal brown shades at one sixth each', () => {
     expect(familySizes['Seal Brown']).toBeGreaterThan(1500);
     expect([...familyCounts['Seal Brown'].keys()].sort()).toEqual([...sealBrownNames].sort());
     for (const name of sealBrownNames) {

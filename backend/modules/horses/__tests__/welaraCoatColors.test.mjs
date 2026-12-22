@@ -61,6 +61,10 @@
  * Every seal brown name the real namer can produce (33 besides the plain family, enumerated over its coat loci in a test)
  * has its own check: Seal Buckskin and Seal Brown Roan roll at their shares, the other 31 never roll.
  * Seeds: genotype 20261401, phenotype 20261402 (arbitrary, fixed before any run; none was chosen to pass).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -86,12 +90,11 @@ const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDev
 const deviationsInTolerance = (percent, count, cap) =>
   shareTolerance(percent, count, cap) / sampleDeviation(percent, count);
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -143,18 +146,18 @@ const roanNames = Object.keys(roanShares);
 // percentages of all generated horses) and the bead's family totals (Bay 35, Chestnut 24, Black 10,
 // Palomino 4, Buckskin 4). Expected shares are built from these numbers, never from the table under test.
 const beadShade = {
-  'Standard Bay': 17.15,
-  'Golden Bay': 3.15,
-  'Blood Bay': 4.2,
-  'Copper Bay': 3.15,
-  'Mahogany Bay': 5.6,
-  'Honey Bay': 1.75,
+  'Standard Bay': 17.0206,
+  'Golden Bay': 3.1262,
+  'Blood Bay': 4.1683,
+  'Copper Bay': 3.1262,
+  'Mahogany Bay': 5.5578,
+  'Honey Bay': 1.7368,
   'Standard Chestnut': 6.96,
   'Red Chestnut': 7.68,
   'Light Chestnut': 2.64,
   'Golden Chestnut': 1.68,
-  'Dark Chestnut': 3.6,
-  'Liver Chestnut': 1.44,
+  'Dark Chestnut': 2.52,
+  'Liver Chestnut': 2.52,
   'Nonfading Black': 7.7,
   'Fading Black': 2.3,
   'Classic Palomino': 1.4,
@@ -200,10 +203,10 @@ const shadeChecks = [
 ].map(check => ({ ...check, percent: beadShare(check.names, check.family) * check.familyPercent }));
 
 // Seal brown's seven shades, one seventh of the seal share each, and the other named coats, all on the whole stream.
-const sealShadeChecks = sealBrownNames.map(name => ({ names: [name], percent: sealBrownShare / 7 }));
+const sealShadeChecks = sealBrownNames.map(name => ({ names: [name], percent: sealBrownShare / 6 }));
 const otherNameChecks = [
   { names: ['Smoky Black'], percent: smokyBlack },
-  { names: ['Seal Buckskin'], percent: sealBuckskinShare },
+  { names: ['Seal Buckskin', 'Sealskin'], percent: sealBuckskinShare },
   ...roanNames.map(name => ({ names: [name], percent: roanShares[name] })),
 ];
 const familyChecks = [
@@ -212,7 +215,11 @@ const familyChecks = [
   { label: 'Chestnut', names: chestnutNames, percent: chestnutFamily },
   { label: 'Black with Smoky Black', names: blackNames, percent: plainBlackFamily + smokyBlack },
   { label: 'Palomino', names: palominoNames, percent: palominoFamily },
-  { label: 'Buckskin with Seal Buckskin', names: [...buckskinNames, 'Seal Buckskin'], percent: buckskinFamily },
+  {
+    label: 'Buckskin with Seal Buckskin',
+    names: [...buckskinNames, 'Seal Buckskin', 'Sealskin'],
+    percent: buckskinFamily,
+  },
   { label: 'Roan', names: roanNames, percent: roanFamily },
 ];
 const genotypeChecks = [
@@ -234,7 +241,7 @@ const costOfFit = [
   ['roan', 2, roanFamily, -0.0013],
 ];
 
-const rollingSealModifierNames = ['Seal Buckskin', 'Seal Brown Roan'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Sealskin', 'Seal Brown Roan'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -277,6 +284,8 @@ const knownNames = new Set([
   ...buckskinNames,
   ...roanNames,
   'Seal Buckskin',
+  'Sealskin',
+  'Wild Buckskin',
 ]);
 
 describe('Welara coat colors (Equoria-9t0au)', () => {
@@ -369,11 +378,13 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.79, 'G/g': 0.21 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2,
-      'A/a': 0.192,
-      'A/A': 0.3584,
+      'A/a': 0.1901,
+      'A/A': 0.3548,
       'A/At': 0.1792,
       'At/At': 0.0224,
       'At/a': 0.048,
+      'A+/A': 0.0036,
+      'A+/a': 0.0019,
     });
   });
 
@@ -416,14 +427,14 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     }
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown share', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown share', () => {
     for (const { names, percent } of sealShadeChecks) {
       near(names, percent, shadeCap);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -456,7 +467,8 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    const named = new Set();
+    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
+    const named = new Set(['Sealskin']);
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -497,10 +509,10 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
   });
 
   it('rolls the two seal brown modifiers it has, Seal Buckskin and Seal Brown Roan, at their fitted shares', () => {
-    expect(rollingSealModifierNames).toEqual(['Seal Buckskin', 'Seal Brown Roan']);
+    expect(rollingSealModifierNames).toEqual(['Seal Buckskin', 'Sealskin', 'Seal Brown Roan']);
     expect(counts.get('Seal Buckskin')).toBeGreaterThan(0);
     expect(counts.get('Seal Brown Roan')).toBeGreaterThan(0);
-    near(['Seal Buckskin'], sealBuckskinShare, shadeCap);
+    near(['Seal Buckskin', 'Sealskin'], sealBuckskinShare, shadeCap);
     near(['Seal Brown Roan'], roanShares['Seal Brown Roan'], shadeCap);
   });
 
@@ -519,11 +531,25 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
+      'Bay Roan',
       'Black',
+      'Blue Roan',
       'Buckskin',
+      'Buckskin Roan',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Palomino Roan',
+      'Perlino',
+      'Perlino Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

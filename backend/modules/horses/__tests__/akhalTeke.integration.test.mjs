@@ -87,7 +87,15 @@ describe('Akhal-Teke in the real database (Equoria-e1x06)', () => {
   });
 
   it('stores the corrected Chestnut shade table, with Golden Chestnut', () => {
-    expect(row.breedGeneticProfile.shadeBias.Chestnut).toEqual({ light: 0.24, golden: 0.2, medium: 0.32, dark: 0.24 });
+    // Owner ruling 2026-12-17 (Equoria-j6cg4; authorises changing this test). Old contract: 24/20/32/24 without
+    // Standard. New contract: Standard joins at 29 and the researched four keep their proportions in the other 71.
+    expect(row.breedGeneticProfile.shadeBias.Chestnut).toEqual({
+      standard: 0.29,
+      light: 0.1704,
+      golden: 0.142,
+      medium: 0.2272,
+      dark: 0.1704,
+    });
   });
 
   it('defaults to Endurance, and a new horse of the breed is born with that discipline', () => {

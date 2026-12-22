@@ -10,6 +10,11 @@
  * published prevalence and are unchanged. No Seal Brown Roan, Seal Buckskin or Seal Brown Dunskin
  * exists in this breed (no roan or cream), so Seal Dun is the one modifier on the seal brown base.
  * Tolerance 0.15 points on every rolled share; each roll uses its own fixed seeded stream.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: three bay and three
+ * chestnut shades, no Wild Bay, and Sealskin a plain seal brown. New contract: every shade of each color rolls, Wild Bay is
+ * rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged. Rolls raised from 100,000 so
+ * that 0.15 is 4 sampling deviations of the largest share.
  */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -21,7 +26,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 const file = new URL('../../../data/breeds/Caspian horse.txt', import.meta.url);
 const parsed = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Caspian horse.txt');
 const { profile } = parsed;
-const rolls = 100000;
+const rolls = 1050000;
 const tolerance = 0.15;
 
 const targets = {
@@ -31,21 +36,27 @@ const targets = {
   'Red Dun': 0.7306,
   Grulla: 0.4261,
   'Seal Dun': 0.1739,
-  'Golden Bay': 10.7155,
-  'Standard Bay': 14.2873,
-  'Mahogany Bay': 10.7155,
-  'Light Chestnut': 7.087,
-  'Red Chestnut': 9.4494,
-  'Dark Chestnut': 7.087, // Dark and Liver Chestnut counted together
+  // Plain bay keeps its 35.7183 and chestnut its 23.6234.
+  'Standard Bay': 17.3534,
+  'Golden Bay': 3.1874,
+  'Blood Bay': 4.2498,
+  'Copper Bay': 3.1874,
+  'Mahogany Bay': 5.6664,
+  'Honey Bay': 1.7708,
+  'Wild Bay': 0.3032,
+  'Standard Chestnut': 6.8508,
+  'Red Chestnut': 7.5595,
+  'Light Chestnut': 2.5986,
+  'Golden Chestnut': 1.6536,
+  'Dark Chestnut': 4.9609, // Dark and Liver Chestnut counted together
   'Fading Black': 6.8902,
   'Nonfading Black': 6.8902,
-  'Standard Seal Brown': 0.8032,
-  'Light Seal Brown': 0.8032,
-  'Dark Seal Brown': 0.8032,
-  'Black Seal Brown': 0.8032,
-  'Mahogany Seal Brown': 0.8032,
-  'Chocolate Seal Brown': 0.8032,
-  Sealskin: 0.8032,
+  'Standard Seal Brown': 0.9371,
+  'Light Seal Brown': 0.9371,
+  'Dark Seal Brown': 0.9371,
+  'Black Seal Brown': 0.9371,
+  'Mahogany Seal Brown': 0.9371,
+  'Chocolate Seal Brown': 0.9371,
 };
 
 describe('Caspian horse founders (Equoria-5i1ok)', () => {
@@ -90,7 +101,7 @@ describe('Caspian horse founders (Equoria-5i1ok)', () => {
     for (const name of Object.keys(counts)) {
       expect(name).not.toMatch(/Roan|Buckskin|Dunskin|Palomino|Pinto|Tobiano/);
     }
-  });
+  }, 180000);
 
   it.each([
     ['Bay Dun', { E_Extension: 'E/E', A_Agouti: 'A/A' }],

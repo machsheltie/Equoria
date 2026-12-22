@@ -24,6 +24,10 @@
  * Expected shares are hard-coded constants (never computed from the seed). The family categories and the
  * shade shares use their own seeded streams, so no shade tolerance exceeds 0.15 and each is smaller than
  * the shift a 0.05 change of its own weight would cause.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -39,12 +43,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Garron.txt');
 const familyRolls = 300000;
 const shadeRolls = 500000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -70,12 +73,12 @@ const grayPercent = 3.5; // 10% of the unknown 35
 const sealBrownPercent = bayPlusSeal * (1 - bayKept);
 const shadeChecks = [
   // bay shades: share of all horses (bead proportions over 82.5) times the share bay keeps after seal brown
-  { names: ['Standard Bay'], percent: 40.425 * bayKept, family: 'Bay', key: 'standard', tolerance: 0.15 },
-  { names: ['Golden Bay'], percent: 7.425 * bayKept, family: 'Bay', key: 'light', tolerance: 0.15 },
-  { names: ['Blood Bay'], percent: 9.9 * bayKept, family: 'Bay', key: 'blood', tolerance: 0.15 },
-  { names: ['Copper Bay'], percent: 7.425 * bayKept, family: 'Bay', key: 'copper', tolerance: 0.15 },
-  { names: ['Mahogany Bay'], percent: 13.2 * bayKept, family: 'Bay', key: 'dark', tolerance: 0.15 },
-  { names: ['Honey Bay'], percent: 4.125 * bayKept, family: 'Bay', key: 'honey', tolerance: 0.15 },
+  { names: ['Standard Bay'], percent: 40.0713 * bayKept, family: 'Bay', key: 'standard', tolerance: 0.15 },
+  { names: ['Golden Bay'], percent: 7.36 * bayKept, family: 'Bay', key: 'light', tolerance: 0.15 },
+  { names: ['Blood Bay'], percent: 9.8134 * bayKept, family: 'Bay', key: 'blood', tolerance: 0.15 },
+  { names: ['Copper Bay'], percent: 7.36 * bayKept, family: 'Bay', key: 'copper', tolerance: 0.15 },
+  { names: ['Mahogany Bay'], percent: 13.0845 * bayKept, family: 'Bay', key: 'dark', tolerance: 0.15 },
+  { names: ['Honey Bay'], percent: 4.0889 * bayKept, family: 'Bay', key: 'honey', tolerance: 0.15 },
   { names: ['Standard Chestnut'], percent: 2.5375, family: 'Chestnut', key: 'standard', tolerance: 0.15 },
   { names: ['Red Chestnut'], percent: 2.8, family: 'Chestnut', key: 'medium', tolerance: 0.15 },
   { names: ['Light Chestnut'], percent: 0.9625, family: 'Chestnut', key: 'light', tolerance: 0.15 },
@@ -93,15 +96,13 @@ const familyPercent = {
   'Seal Brown': sealBrownPercent,
 };
 // seal brown coats: seven equal shades (documented default 1/7 each)
-const sealShadeChecks = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(
-  (key, index) => ({
-    names: [sealBrownNames[index]],
-    percent: sealBrownPercent / 7,
-    tolerance: 0.15,
-    family: 'Seal Brown',
-    key,
-  }),
-);
+const sealShadeChecks = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map((key, index) => ({
+  names: [sealBrownNames[index]],
+  percent: sealBrownPercent / 6,
+  tolerance: 0.15,
+  family: 'Seal Brown',
+  key,
+}));
 
 const flagNames = [
   'isAppaloosa',
@@ -184,11 +185,11 @@ describe('Garron coat colors (Equoria-9mkgj)', () => {
     nearTarget(family, blackNames, blackPercent, 0.25);
   });
 
-  it('rolls seal brown at the At share of the bay families, and Wild Bay never', () => {
+  it('rolls seal brown at the At share of the bay families, and Wild Bay with the bays', () => {
     nearTarget(family, sealBrownNames, sealBrownPercent, 0.15);
     nearTarget(family, bayNames, bayPlusSeal * bayKept, 0.2);
-    expect(family.counts.has('Wild Bay')).toBe(false);
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+    expect(family.counts.has('Wild Bay')).toBe(true);
+    expect(shades.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -206,7 +207,7 @@ describe('Garron coat colors (Equoria-9mkgj)', () => {
     }
   });
 
-  it('rolls the seven seal brown shades equally', () => {
+  it('rolls the six seal brown shades equally', () => {
     for (const { names, percent, tolerance } of sealShadeChecks) {
       nearTarget(shades, names, percent, tolerance);
     }

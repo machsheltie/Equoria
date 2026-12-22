@@ -11,6 +11,20 @@ const migration = new URL(
   import.meta.url,
 );
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.5991, 'A/a': 0.2138, 'A/A': 0.0855, 'A/At': 0.0428, 'At/At': 0.0053, 'At/a': 0.0535 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 553, status: 'derived' },
+  },
+};
+
 describe('Canadian horse founder colors, Black step (Equoria-jpvze)', () => {
   it('loads the seed profile from the database', async () => {
     expect(name).toBe('Canadian horse');
@@ -32,7 +46,7 @@ describe('Canadian horse founder colors, Black step (Equoria-jpvze)', () => {
       'At/At': 0.006,
       'At/a': 0.06,
     };
-    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 552, status: 'derived' };
+    previous.appearanceTendencyMeans.bayBlackDistribution = { value: 550, status: 'derived' };
     const sql = readFileSync(migration, 'utf8');
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
@@ -42,7 +56,7 @@ describe('Canadian horse founder colors, Black step (Equoria-jpvze)', () => {
         await tx.$executeRawUnsafe(sql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name, breedGeneticProfile: profile },
+          { name, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

@@ -342,6 +342,10 @@ describe('owner-approved shade labels stay reachable from the vector (acceptance
     [black, [500]],
     [{ ...chestnut, Cr_Cream: 'Cr/n' }, [500]],
     [{ Cr_Cream: 'Cr/n' }, [500]],
+    // Seal Buckskin became a shade family (owner ruling 2026-12-22, Equoria-j6cg4; authorises this change). Known gap:
+    // this not-live naming still calls a seal brown without cream Sealskin, and never one with cream. That must be
+    // fixed before it goes live (noted on Equoria-8xxnf.4).
+    [{ A_Agouti: 'At/a', Cr_Cream: 'Cr/n' }, [800, 950]],
   ];
 
   it('every label of the six families is named from some stored vector, and the name reads the vector', () => {

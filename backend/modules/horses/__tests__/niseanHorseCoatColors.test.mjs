@@ -21,6 +21,10 @@
  * Expected shares are hard-coded constants (never computed from the seed). The family categories and the
  * shade shares use their own seeded streams, so no shade tolerance exceeds 0.15 and each is smaller than
  * the shift a 0.05 change of its own weight would cause.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -36,12 +40,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nisean horse.t
 const familyRolls = 300000;
 const shadeRolls = 500000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -92,15 +95,13 @@ const familyPercent = {
 };
 // seal brown coats: seven equal shades (documented default 1/7 each), about 1.05 percent of all horses each;
 // a 0.05 weight change shifts one by about 0.3 points, so the cap tolerance of 0.15 is below that.
-const sealShadeChecks = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(
-  (key, index) => ({
-    names: [sealBrownNames[index]],
-    percent: sealBrownPercent / 7,
-    tolerance: 0.15,
-    family: 'Seal Brown',
-    key,
-  }),
-);
+const sealShadeChecks = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map((key, index) => ({
+  names: [sealBrownNames[index]],
+  percent: sealBrownPercent / 6,
+  tolerance: 0.15,
+  family: 'Seal Brown',
+  key,
+}));
 
 const flagNames = [
   'isAppaloosa',
@@ -187,11 +188,11 @@ describe('Nisean horse coat colors (Equoria-ya0cy)', () => {
     nearTarget(family, blackNames, blackTotal, 0.25);
   });
 
-  it('rolls seal brown at the At share of the bay families, and Wild Bay never', () => {
+  it('rolls seal brown at the At share of the bay families, and Wild Bay with the bays', () => {
     nearTarget(family, sealBrownNames, sealBrownPercent, 0.15);
     nearTarget(family, bayNames, bayPlusSeal * bayKept, 0.2);
-    expect(family.counts.has('Wild Bay')).toBe(false);
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+    expect(family.counts.has('Wild Bay')).toBe(true);
+    expect(shades.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -206,7 +207,7 @@ describe('Nisean horse coat colors (Equoria-ya0cy)', () => {
     }
   });
 
-  it('rolls the seven seal brown shades equally', () => {
+  it('rolls the six seal brown shades equally', () => {
     for (const { names, percent, tolerance } of sealShadeChecks) {
       nearTarget(shades, names, percent, tolerance);
     }

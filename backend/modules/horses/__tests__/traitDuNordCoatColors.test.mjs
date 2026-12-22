@@ -9,7 +9,7 @@
  * Old contract (seed on master): E_Extension e/e 0.25, E/e 0.45, E/E 0.30; A_Agouti a/a 0.20, A/a 0.40, A/A 0.192, A/At 0.096,
  * At/At 0.012, At/a 0.10; D_Dun D/nd1 0.02, nd2/nd2 0.73; G_Gray G/g 0.03; rabicano 0.06; bay-to-black mean 542. New contract:
  * e/e 0.20, E/e 0.48, E/E 0.32; a/a 0.25 and the other five x 0.9375 (Seal Brown split unchanged, Q-DESK-672); no D, no G;
- * rabicano 0; mean 543. Existing horses keep their genes.
+ * rabicano 0; mean 541 (543 before the Wild Bay pairs). Existing horses keep their genes.
  *
  * Base coats before roan, percent of founders: Bay family 60 (bay 51.6, seal brown 8.4) unchanged, Black 15 -> 20, Chestnut 25 ->
  * 20. Expected shares are hard-coded percents of the whole breed, never read from the seed under test: chestnut e/e 0.20; black
@@ -49,6 +49,10 @@
  *   rabicano                   0          markings (40k)  exactly 0
  * Largest deviation over all seven seeds and every check: 3.01 sampling deviations. Seeds: whole-breed 20261222, markings
  * 20261223, modifiers 20261224; fixed before any run, none chosen to pass.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -82,45 +86,80 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 // Percent of the whole breed, hard-coded (see the header). Roan coats are keyed by name and stored shade.
 const coatTargets = {
-  'Light Chestnut': 4.2,
-  'Red Chestnut': 5.6,
-  'Dark Chestnut': 3.22823,
-  'Liver Chestnut': 0.97177,
-  'Golden Bay': 10.836,
-  'Standard Bay': 14.448,
-  'Mahogany Bay': 10.836,
-  ...Object.fromEntries(sealNames.map(name => [name, 0.84])),
-  'Nonfading Black': 7,
+  'Standard Bay': 17.54514,
   'Fading Black': 7,
-  'Bay Roan/standard': 15.48,
+  'Nonfading Black': 7,
+  'Bay Roan/standard': 6.192,
+  'Mahogany Bay': 5.72902,
+  'Bay Roan/dark': 4.644,
+  'Bay Roan/light': 4.644,
+  'Red Chestnut': 4.48,
+  'Blood Bay': 4.29677,
+  'Standard Chestnut': 4.06,
+  'Copper Bay': 3.22258,
+  'Golden Bay': 3.22258,
   'Red Roan/light': 2.72727,
-  'Red Roan/standard': 2.18182,
-  'Red Roan/dark': 1.09091,
   'Blue Roan/light': 2.4,
   'Blue Roan/standard': 2.4,
+  'Red Roan/standard': 2.18182,
+  'Honey Bay': 1.79032,
+  'Light Chestnut': 1.54,
+  'Dark Chestnut': 1.47,
+  'Liver Chestnut': 1.47,
   'Blue Roan/dark': 1.2,
-  'Seal Brown Roan/standard': 2.52,
+  'Red Roan/dark': 1.09091,
+  'Seal Brown Roan/standard': 1.008,
+  'Golden Chestnut': 0.98,
+  'Black Seal Brown': 0.98,
+  'Chocolate Seal Brown': 0.98,
+  'Dark Seal Brown': 0.98,
+  'Light Seal Brown': 0.98,
+  'Mahogany Seal Brown': 0.98,
+  'Standard Seal Brown': 0.98,
+  'Seal Brown Roan/dark': 0.756,
+  'Seal Brown Roan/light': 0.756,
+  'Wild Bay': 0.3136,
 };
 const familyTargets = [
-  { label: 'Chestnut', keys: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 14 },
-  { label: 'Bay', keys: ['Golden Bay', 'Standard Bay', 'Mahogany Bay'], percent: 36.12 },
+  {
+    label: 'Chestnut',
+    keys: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut', 'Standard Chestnut', 'Golden Chestnut'],
+    percent: 14,
+  },
+  {
+    label: 'Bay',
+    keys: ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 36.12,
+  },
   { label: 'Seal Brown', keys: sealNames, percent: 5.88 },
   { label: 'Black', keys: ['Nonfading Black', 'Fading Black'], percent: 14 },
-  { label: 'Bay Roan', keys: ['Bay Roan/standard'], percent: 15.48 },
+  { label: 'Bay Roan', keys: ['Bay Roan/light', 'Bay Roan/standard', 'Bay Roan/dark'], percent: 15.48 },
   { label: 'Red Roan', keys: ['Red Roan/light', 'Red Roan/standard', 'Red Roan/dark'], percent: 6 },
   { label: 'Blue Roan', keys: ['Blue Roan/light', 'Blue Roan/standard', 'Blue Roan/dark'], percent: 6 },
-  { label: 'Seal Brown Roan', keys: ['Seal Brown Roan/standard'], percent: 2.52 },
+  {
+    label: 'Seal Brown Roan',
+    keys: ['Seal Brown Roan/light', 'Seal Brown Roan/standard', 'Seal Brown Roan/dark'],
+    percent: 2.52,
+  },
 ];
 const genotypeTargets = {
   E_Extension: { 'e/e': 20, 'E/e': 48, 'E/E': 32 },
-  A_Agouti: { 'a/a': 25, 'A/a': 37.5, 'A/A': 18, 'A/At': 9, 'At/At': 1.125, 'At/a': 9.375 },
+  A_Agouti: {
+    'a/a': 25,
+    'A/a': 37.12,
+    'A/A': 17.82,
+    'A+/A': 0.18,
+    'A+/a': 0.38,
+    'A/At': 9,
+    'At/At': 1.125,
+    'At/a': 9.375,
+  },
   D_Dun: { 'nd1/nd1': 10, 'nd1/nd2': 15, 'nd2/nd2': 75 },
   Rn_Roan: { 'rn/rn': 70, 'Rn/rn': 30 },
 };
@@ -212,11 +251,13 @@ describe('Trait du Nord coat colors (Equoria-oc271)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.48, 'E/E': 0.32 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
-      'A/a': 0.375,
-      'A/A': 0.18,
+      'A/a': 0.3712,
+      'A/A': 0.1782,
       'A/At': 0.09,
       'At/At': 0.01125,
       'At/a': 0.09375,
+      'A+/A': 0.0018,
+      'A+/a': 0.0038,
     });
     for (const locus of ['E_Extension', 'A_Agouti', 'D_Dun', 'G_Gray']) {
       const sum = Object.values(profile.alleleWeights[locus]).reduce((a, b) => a + b, 0);
@@ -231,23 +272,32 @@ describe('Trait du Nord coat colors (Equoria-oc271)', () => {
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
+      'Bay Roan',
       'Black',
       'Blue Roan',
       'Chestnut',
       'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
     ]);
     expect(greyHorses).toBe(0);
   });
 
   it('keeps Roan at 30 per cent, the rolling shade weights and the markings as before', () => {
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.7, 'Rn/rn': 0.3 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(profile.shadeBias['Red Roan']).toEqual({ light: 0.45, standard: 0.35, dark: 0.2 });
     expect(profile.shadeBias['Blue Roan']).toEqual({ light: 0.4, standard: 0.4, dark: 0.2 });
-    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(7).fill(0.143));
+    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(6).fill(0.167));
     expect(profile.markingBias.face).toEqual({ none: 0.55, star: 0.22, strip: 0.12, blaze: 0.04, snip: 0.07 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.2);
   });
@@ -290,7 +340,7 @@ describe('Trait du Nord coat colors (Equoria-oc271)', () => {
   });
 
   it('stores the appearance tendency means the generator rule gives for these weights', () => {
-    const expected = { bayBlackDistribution: 543, sooty: 396, pangare: 359, flaxen: 383 };
+    const expected = { bayBlackDistribution: 541, sooty: 396, pangare: 359, flaxen: 383 };
     const stored = Object.fromEntries(
       Object.keys(expected).map(trait => [trait, profile.appearanceTendencyMeans[trait].value]),
     );

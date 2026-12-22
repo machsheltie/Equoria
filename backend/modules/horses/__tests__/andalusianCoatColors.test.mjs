@@ -23,6 +23,9 @@
  * non-lethal genotype whose alleles belong to the breed, so two carriers can foal Cr/Cr or G/G.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -51,8 +54,15 @@ const old = {
   eee: 0.2,
 };
 const plainFactor = 0.98 * 0.995 * 0.999;
-const plainBay = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
-const plainChestnut = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const plainBay = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const plainChestnut = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 const plainBlack = ['Nonfading Black', 'Fading Black'];
 const plainSeal = [
   'Standard Seal Brown',
@@ -61,7 +71,6 @@ const plainSeal = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
 
 describe('Andalusian coat colors (Equoria-bdfp3)', () => {
@@ -98,7 +107,7 @@ describe('Andalusian coat colors (Equoria-bdfp3)', () => {
       }
       if (genotype.Cr_Cream === 'Cr/Cr') {
         doubleCreamVisible++;
-        if (/^(Cremello|Perlino|Seal Perlino|Smoky Cream)/.test(phenotype.colorName)) {
+        if (/^(Cremello|Perlino|Wild Perlino|Seal Perlino|Smoky Cream)/.test(phenotype.colorName)) {
           doubleCreamNamed++;
         }
       } else if (genotype.D_Dun === 'D/nd2') {
@@ -164,18 +173,20 @@ describe('Andalusian coat colors (Equoria-bdfp3)', () => {
     expect(Math.abs(nameShare(plainSeal) - 0.35 * 0.8 * 0.098 * plainFactor * 100)).toBeLessThan(0.21);
   });
 
-  it('keeps the Seal Brown split of Q-DESK-672 and the seven Seal Brown shades unchanged', () => {
+  it('keeps the Seal Brown split of Q-DESK-672 and the six Seal Brown shades unchanged', () => {
     // p = 0.2 (A/A before the split), q = 0.45 (A/a): A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q.
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
-      'A/a': 0.36,
-      'A/A': 0.128,
+      'A/a': 0.3564,
+      'A/A': 0.1267,
       'A/At': 0.064,
       'At/At': 0.008,
       'At/a': 0.09,
+      'A+/A': 0.0013,
+      'A+/a': 0.0036,
     });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
   });
 

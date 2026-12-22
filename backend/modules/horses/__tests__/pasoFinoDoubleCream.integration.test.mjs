@@ -79,7 +79,7 @@ describe('Paso Fino in the real database (Equoria-egmvc)', () => {
     expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.895, 'n/Cr': 0.1, 'Cr/Cr': 0.005 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.28);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

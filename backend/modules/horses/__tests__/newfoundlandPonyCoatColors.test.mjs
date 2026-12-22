@@ -75,6 +75,10 @@
  * The sizing test fails any check under 4 sampling deviations.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -117,20 +121,19 @@ const tolerance = {
   dunRoan: 0.05,
 };
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const sealNameOfShade = Object.fromEntries(sealKeys.map((key, index) => [key, sealBrownNames[index]]));
 // Every shade of the seven seal brown shades is one seventh of the family (14.2857 percent), hard-coded.
-const sealForcedPercent = 14.2857;
+const sealForcedPercent = 16.6667;
 // Loci that make every horse a seal brown plain horse: E non-e, A At/At or At/a, g/g, rn/rn, nd2/nd2.
 const sealForcedLoci = index => ({
   E_Extension: index % 2 === 0 ? 'E/e' : 'E/E',
@@ -176,18 +179,18 @@ const sealFamilyPercent = familyPercent.Bay * (1 - bayKept);
 
 // Hard-coded shade targets from bead Equoria-ntarr (percentages of all generated horses).
 const beadShade = {
-  'Standard Bay': 20.09,
-  'Golden Bay': 3.69,
-  'Blood Bay': 4.92,
-  'Copper Bay': 3.69,
-  'Mahogany Bay': 6.56,
-  'Honey Bay': 2.05,
+  'Standard Bay': 19.9256,
+  'Golden Bay': 3.6598,
+  'Blood Bay': 4.8797,
+  'Copper Bay': 3.6598,
+  'Mahogany Bay': 6.5063,
+  'Honey Bay': 2.0332,
   'Standard Chestnut': 4.06,
   'Red Chestnut': 4.48,
   'Light Chestnut': 1.54,
   'Golden Chestnut': 0.98,
-  'Dark Chestnut': 2.1,
-  'Liver Chestnut': 0.84,
+  'Dark Chestnut': 1.47,
+  'Liver Chestnut': 1.47,
   'Nonfading Black': 18.48,
   'Fading Black': 5.52,
 };
@@ -242,7 +245,7 @@ const shadeChecks = [
     family: 'Bay',
     map: 'Seal Brown',
     key: sealKeys[index],
-    percent: sealFamilyPercent / 7,
+    percent: sealFamilyPercent / 6,
     scale: sealFamilyPercent,
     tolerance: 0.05,
   })),
@@ -456,7 +459,7 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
     checkShades('Bay');
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown share', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown share', () => {
     for (const check of shadeChecks.filter(c => c.map === 'Seal Brown')) {
       expect([
         check.names,
@@ -465,7 +468,7 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
     }
   });
 
-  it('rolls each seal brown shade at one seventh of the family on its own forced-loci stream (Equoria-ntarr)', () => {
+  it('rolls each seal brown shade at one sixth of the family on its own forced-loci stream (Equoria-ntarr)', () => {
     expect([...sealForcedCounts.keys()].sort()).toEqual([...sealKeys].sort());
     for (const key of sealKeys) {
       const share = ((sealForcedCounts.get(key) ?? 0) / forcedRolls) * 100;
@@ -516,9 +519,9 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
     expect(offList).toBe(0);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -557,21 +560,45 @@ describe('Newfoundland pony coat colors (Equoria-ntarr)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Bay Dun',
+      'Bay Dun Roan',
+      'Bay Roan',
       'Black',
+      'Blue Roan',
       'Chestnut',
       'Grulla',
+      'Grulla Roan',
       'Red Dun',
+      'Red Dun Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Dun',
     ]);
-    // The three dun families have one shade, so their founder share is the whole of what the stream reads.
-    for (const family of ['Bay Dun', 'Red Dun', 'Grulla']) {
-      expect([family, profile.shadeBias[family]]).toEqual([family, { standard: 1 }]);
+    // The shades of a dun coat share one name, so its founder share is the whole of what the stream reads.
+    const dunShades = {
+      'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
+      Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+    };
+    for (const [family, shades] of Object.entries(dunShades)) {
+      expect([family, profile.shadeBias[family]]).toEqual([family, shades]);
     }
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });

@@ -29,6 +29,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -54,7 +58,7 @@ const shadeRolls = 1000000;
 const familyTimeoutMs = 40000;
 const shadeTimeoutMs = 130000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies became At, so 11.51% of the researched bay share now rolls as
@@ -64,7 +68,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -161,8 +164,8 @@ describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
       }
     });
 
-    it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-      expect(sample.counts.has('Wild Bay')).toBe(false);
+    it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+      expect(sample.counts.has('Wild Bay')).toBe(true);
       expect(profile.shadeBias.Bay.wild).toBeUndefined();
     });
   });
@@ -182,12 +185,13 @@ describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
     });
 
     it('rolls each bay shade at its share of the whole breed', () => {
-      within(['Standard Bay'], share(['Standard Bay']), 23.368, 0.15);
-      within(['Golden Bay'], share(['Golden Bay']), 4.297, 0.15);
-      within(['Blood Bay'], share(['Blood Bay']), 5.723, 0.15);
-      within(['Copper Bay'], share(['Copper Bay']), 4.297, 0.15);
-      within(['Mahogany Bay'], share(['Mahogany Bay']), 7.634, 0.15);
-      within(['Honey Bay'], share(['Honey Bay']), 2.386, 0.15);
+      within(['Standard Bay'], share(['Standard Bay']), 23.182, 0.15);
+      within(['Golden Bay'], share(['Golden Bay']), 4.258, 0.15);
+      within(['Blood Bay'], share(['Blood Bay']), 5.677, 0.15);
+      within(['Copper Bay'], share(['Copper Bay']), 4.258, 0.15);
+      within(['Mahogany Bay'], share(['Mahogany Bay']), 7.569, 0.15);
+      within(['Honey Bay'], share(['Honey Bay']), 2.365, 0.15);
+      within(['Wild Bay'], share(['Wild Bay']), 0.386, 0.03);
     });
 
     it('rolls the black shades at their share of the whole breed: nonfading 7.18, fading 2.15', () => {
@@ -236,6 +240,15 @@ describe('Argentine Polo Pony coat colors (Equoria-aylkq)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
   });
 });

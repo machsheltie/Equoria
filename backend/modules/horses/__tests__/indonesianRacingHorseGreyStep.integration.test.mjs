@@ -67,7 +67,7 @@ describe('Indonesian Racing Horse Grey step in the real database (Equoria-3mnth)
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.89, 'G/g': 0.0963, 'G/G': 0.0137 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3214, 'E/e': 0.3286, 'E/E': 0.35 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.1053);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 536, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 534, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

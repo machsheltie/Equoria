@@ -15,7 +15,7 @@ import { coatImages } from '../data/coatImages.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const breedPictures = fileURLToPath(new URL('../../../../frontend/public/images/breeds', import.meta.url));
-// The rarest color, Liver Chestnut, is about 7 in 10,000 horses: about 144 of these rolls.
+// The rarest color, Wild Bay, is about 5 in 1,000 horses (Liver Chestnut is half of the dark shade since Equoria-j6cg4).
 const rolls = 200000;
 
 /** Painting in her folder -> the color it shows. */

@@ -82,11 +82,13 @@ describe('Jaca Navarra colors in the real database (Equoria-8nfmy)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.47, 'E/E': 0.48 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.45,
-      'A/a': 0.32,
-      'A/A': 0.096,
+      'A/a': 0.3168,
+      'A/A': 0.095,
       'A/At': 0.048,
       'At/At': 0.006,
       'At/a': 0.08,
+      'A+/A': 0.001,
+      'A+/a': 0.0032,
     });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);

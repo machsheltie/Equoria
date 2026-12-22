@@ -2,6 +2,10 @@
 -- chestnut and none meeting the classic sabino description (12 of 13 scored had head and leg marks only). The sample method and registry source are not
 -- stated and no horse is named, so it is a few known carriers, not a breed rate: one-copy SB1/n rolls at about 1 in 200 founders (0.005, n/n 0.995), never
 -- two copies at the start. Chestnut, the light mane and tail (flaxen 0.98) and every white marking are unchanged; SB1 adds no painted coat of its own here.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Haflinger', 'Vaulting', $json${
   "allowedAlleles": {
@@ -69,8 +73,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "flaxen": {"value": 705, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {"light": 0.45, "medium": 0.40, "dark": 0.15},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
+    "Chestnut": {"light": 0.288, "medium": 0.256, "dark": 0.096, "standard": 0.29, "golden": 0.07},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

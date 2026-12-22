@@ -40,6 +40,10 @@
  * Documented cost (constants only, Q-DESK-682 B): the sources give no percentage, so no gap to a target exists; Grulla (mouse) is still
  * only 55% against a Dun palette that is entirely mouse or yellow, and yellow Dun against mouse Dun is left for later steps and for Dot's
  * research. White markings, the A weights and the Dun dosage are not moved (no figure, Q-DESK-783).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: Seal Dun rolled one shade and
+ * only plain A pairs made Bay Dun. New contract: Seal Dun rolls light, standard and dark, and the rare Wild Bay pairs (A+) are
+ * counted with the plain pair they came from. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -105,7 +109,9 @@ const shadeTargets = [
   { key: 'Bay Dun|light', percent: 11.04 },
   { key: 'Bay Dun|standard', percent: 14.72 },
   { key: 'Bay Dun|dark', percent: 11.04 },
-  { key: 'Seal Dun|standard', percent: 8.2 },
+  { key: 'Seal Dun|light', percent: 2.46 },
+  { key: 'Seal Dun|standard', percent: 3.28 },
+  { key: 'Seal Dun|dark', percent: 2.46 },
 ];
 const familyTargets = [
   { label: 'Grulla', prefix: 'Grulla|', percent: 55 },
@@ -160,11 +166,13 @@ describe('Sorraia coat colors (Equoria-ze3fx)', () => {
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
-      'A/a': 0.32,
-      'A/A': 0.032,
+      'A/a': 0.3168,
+      'A/A': 0.0317,
       'A/At': 0.016,
       'At/At': 0.002,
       'At/a': 0.08,
+      'A+/A': 0.0003,
+      'A+/a': 0.0032,
     });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.45, 'D/nd2': 0.25, 'D/D': 0.3 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd1', 'D/nd2', 'D/D']);
@@ -195,7 +203,8 @@ describe('Sorraia coat colors (Equoria-ze3fx)', () => {
     const shares = {
       'Red Dun': e['e/e'] * 100,
       Grulla: visibleExtension * a['a/a'] * 100,
-      'Bay Dun': visibleExtension * (a['A/a'] + a['A/A'] + a['A/At']) * 100,
+      // A Wild Bay pair (A+) counts with the plain pair it came from.
+      'Bay Dun': visibleExtension * (a['A/a'] + a['A+/a'] + a['A/A'] + a['A+/A'] + a['A/At']) * 100,
       'Seal Dun': visibleExtension * (a['At/At'] + a['At/a']) * 100,
     };
     const before = { 'Red Dun': 5, Grulla: 52.25, 'Bay Dun': 34.96, 'Seal Dun': 7.79 };

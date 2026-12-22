@@ -21,9 +21,13 @@
  *   every non-Grey coat name               0.675104-12.0089088%                whole breed (1,050,000)    0.15   >= 4.0
  *   Chestnut/Bay/Seal Brown/Black/Grey     23.36/30.022272/4.725728/14.892/27%  whole breed               0.30   >= 4.0
  *   one-copy Grey (G/g) and G/G genotypes  22% and 5%                          whole breed                0.30 / 0.15   >= 4.0
- *   seven Seal Brown shades                14.2857% each                       forced family (900,000)    0.15   >= 4.0
+ *   seven Seal Brown shades                14.2857% each                       forced family (1,000,000)    0.15   >= 4.0
  * Real-namer lockstep: 20,000 forced Seal Brown horses, zero shade/name mismatches. All 33 possible Seal Brown modifier
  * names have individual zero checks and an exhaustive namer-set lock. Runtime target: about 90 seconds.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -39,7 +43,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Fleuve.txt');
 const wholeRolls = 1050000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const lockstepRolls = 20000;
 const sigmas = 4.2;
 const shadeCap = 0.15;
@@ -57,7 +61,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -66,26 +69,46 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const shadeTargets = [
-  { names: ['Golden Bay'], percent: 9.0066816 },
-  { names: ['Standard Bay'], percent: 12.0089088 },
-  { names: ['Mahogany Bay'], percent: 9.0066816 },
+  { names: ['Golden Bay'], percent: 2.679 },
+  { names: ['Standard Bay'], percent: 14.5856 },
+  { names: ['Mahogany Bay'], percent: 4.7626 },
+  { names: ['Blood Bay'], percent: 3.572 },
+  { names: ['Copper Bay'], percent: 2.679 },
+  { names: ['Honey Bay'], percent: 1.4883 },
+  { names: ['Wild Bay'], percent: 0.2557 },
   { names: ['Fading Black'], percent: 7.446 },
   { names: ['Nonfading Black'], percent: 7.446 },
-  { names: ['Light Chestnut'], percent: 7.008 },
-  { names: ['Red Chestnut'], percent: 9.344 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 7.008 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.675104 })),
+  { names: ['Light Chestnut'], percent: 2.5696 },
+  { names: ['Red Chestnut'], percent: 7.4752 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.9056 },
+  { names: ['Standard Chestnut'], percent: 6.7744 },
+  { names: ['Golden Chestnut'], percent: 1.6352 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.7876 })),
 ];
 const familyTargets = [
-  { label: 'Chestnut', names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'], percent: 23.36 },
-  { label: 'Bay', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 30.022272 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 23.36,
+  },
+  {
+    label: 'Bay',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 30.022272,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 4.725728 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 14.892 },
   { label: 'Grey', names: greyNames, percent: 27 },
@@ -214,11 +237,13 @@ describe('Fleuve coat colors (Equoria-oa8ic)', () => {
   it('leaves every Agouti and Extension weight as it was', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.336,
-      'A/A': 0.1792,
+      'A/a': 0.3326,
+      'A/A': 0.1774,
       'A/At': 0.0896,
       'At/At': 0.0112,
       'At/a': 0.084,
+      'A+/A': 0.0018,
+      'A+/a': 0.0034,
     });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.32, 'E/e': 0.42, 'E/E': 0.26 });
   });
@@ -235,11 +260,11 @@ describe('Fleuve coat colors (Equoria-oa8ic)', () => {
     }
   });
 
-  it('locks all seven Seal Brown shade names to the real namer and keeps each within 0.15 points of the family', () => {
+  it('locks all six Seal Brown shade names to the real namer and keeps each within 0.15 points of the family', () => {
     expect([...sealColorNames].sort()).toEqual([...sealNames].sort());
     expect(sealMismatches).toBe(0);
     for (const name of sealNames) {
-      near(shareOf(sealCounts, sealRolls, [name]), 14.2857, sealRolls, shadeCap);
+      near(shareOf(sealCounts, sealRolls, [name]), 16.6667, sealRolls, shadeCap);
     }
   });
 
@@ -286,7 +311,7 @@ describe('Fleuve coat colors (Equoria-oa8ic)', () => {
       ...familyTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ['Grey one copy', deviationsInTolerance(22, wholeRolls, familyCap)],
       ['Grey two copies', deviationsInTolerance(5, wholeRolls, greyCap)],
-      ...sealNames.map(name => [name, deviationsInTolerance(14.2857, sealRolls, shadeCap)]),
+      ...sealNames.map(name => [name, deviationsInTolerance(16.6667, sealRolls, shadeCap)]),
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
@@ -297,7 +322,14 @@ describe('Fleuve coat colors (Equoria-oa8ic)', () => {
     expect(profile.markingBias.face).toEqual({ none: 0.4, star: 0.24, strip: 0.14, blaze: 0.1, snip: 0.12 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.4);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.08, pangare: 0.1, rabicano: 0.05 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown'].sort());
   });
 });

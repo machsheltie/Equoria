@@ -51,6 +51,10 @@
  *
  * Documented cost (constants only, Q-DESK-682 B): the sample gives no breed-wide chestnut rate (0 of 56 typed), so no gap to a target
  * exists; visible Chestnut is still 5% of founders although none of the 56 sampled registered horses was chestnut.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -83,7 +87,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -92,7 +95,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -109,7 +111,7 @@ const forcedStreams = [
     seed: 20268602,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'nd2/nd2', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     by: 'name',
-    shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+    shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
 ];
 // Every name the namer gives a Seal Brown base, a Dun, Cream, Silver, Pearl, Mushroom, Champagne, Roan or pattern coat that this
@@ -148,17 +150,40 @@ const neverRollNames = [
 ];
 // Equoria-8nfmy: percent of the whole breed, hard-coded (enumerated by script, see the header).
 const shadeTargets = [
-  { names: ['Standard Chestnut'], percent: 5 },
-  { names: ['Standard Bay'], percent: 16.0262 },
-  { names: ['Golden Bay'], percent: 8.0289 },
-  { names: ['Mahogany Bay'], percent: 20.0249 },
+  { names: ['Standard Chestnut'], percent: 1.45 },
+  { names: ['Red Chestnut'], percent: 1.6 },
+  { names: ['Light Chestnut'], percent: 0.55 },
+  { names: ['Golden Chestnut'], percent: 0.35 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 1.05 },
+  { names: ['Standard Bay'], percent: 11.3144 },
+  { names: ['Golden Bay'], percent: 4.849 },
+  { names: ['Mahogany Bay'], percent: 16.1634 },
+  { names: ['Blood Bay'], percent: 5.2422 },
+  { names: ['Copper Bay'], percent: 3.9316 },
+  { names: ['Honey Bay'], percent: 2.1842 },
+  { names: ['Wild Bay'], percent: 0.3952 },
   { names: ['Nonfading Black'], percent: 21.375 },
   { names: ['Fading Black'], percent: 21.375 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.1671 })),
+  ...sealNames.map(name => ({ names: [name], percent: 1.3616 })),
 ];
 const familyShareTargets = [
-  { label: 'Chestnut (visible)', names: ['Standard Chestnut'], percent: 5 },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 44.08 },
+  {
+    label: 'Chestnut (visible)',
+    names: [
+      'Standard Chestnut',
+      'Red Chestnut',
+      'Light Chestnut',
+      'Golden Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+    ],
+    percent: 5,
+  },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 44.08,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 8.1697 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 42.75 },
 ];
@@ -233,13 +258,26 @@ describe('Jaca Navarra coat colors (Equoria-8nfmy)', () => {
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.45,
-      'A/a': 0.32,
-      'A/A': 0.096,
+      'A/a': 0.3168,
+      'A/A': 0.095,
       'A/At': 0.048,
       'At/At': 0.006,
       'At/a': 0.08,
+      'A+/A': 0.001,
+      'A+/a': 0.0032,
     });
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
@@ -258,19 +296,19 @@ describe('Jaca Navarra coat colors (Equoria-8nfmy)', () => {
     expect(Math.abs((genotypeCounts['E/e'] / shadeRolls) * 100 - 42)).toBeGreaterThan(4);
   });
 
-  it('keeps the three shade weight maps exactly as the seed states them', () => {
+  it('keeps the four shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
-      Bay: { light: 0.15, standard: 0.35, dark: 0.5 },
+      Bay: { light: 0.111, standard: 0.259, dark: 0.37, blood: 0.12, copper: 0.09, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
     });
   });
 

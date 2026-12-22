@@ -25,19 +25,15 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedsDir = join(here, '..', '..', '..', 'data', 'breeds');
 
-const sealShades = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
-// The ruling's fixed seal brown shade weight: seven shades, 1/7 each as the Saddlebred.
-const sealShadeWeight = 0.143;
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises this change to an existing test): Sealskin needs cream, so
+// it is a Seal Buckskin shade. Old contract: seven plain seal brown shades at 0.143. New contract: six, evenly.
+const sealShades = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
+const sealShadeWeight = 0.167;
 // Exempt: owner-approved At odds of their own (Saddlebred, Morgan, Abaga). The Abaga
 // has no weighted A at all (a/a, At/a, At/At), so it is also outside bayBreeds.
 const ownResearch = new Set(['American Saddlebred', 'Morgan', 'Abaga']);
-// Owner rulings 2026-12-22 (Equoria-j6cg4.1; authorise these changes to an existing test): the Hackneys
-// carry wild bay (A+), and have no Sealskin because they carry no cream. Old contract: no A+, seven shades.
-// The Abaco Barb too (Equoria-vwqcr, owner 2026-12-22: every shade of black, chestnut, seal, bay and roan).
-const wildBayFromPlainBay = new Set(['Abaco Barb', 'Hackney Horse', 'Hackney Pony']);
-const withoutSealskin = new Set(['Abaco Barb', 'Hackney Horse', 'Hackney Pony']);
-const sixShadeWeight = 0.167;
-const shadesOf = name => (withoutSealskin.has(name) ? sealShades.filter(shade => shade !== 'sealskin') : sealShades);
+// Breeds whose own wild bay odds came first (Q-DESK-649, Q-DESK-941), scaled out of every pair.
+const ownWildBay = new Set(['Abyssinian', 'Adaev', 'American Saddlebred', 'Morgan']);
 // The seeds round each weight to 4 decimals (error e <= 0.00005 per term). The test recovers
 // each breed's original A/A and A/a weight from the rounded new ones, so for A/A the
 // deviation is 0.36*e1 - 0.64*e2 - 0.64*e3, at most 0.000082; the largest seed deviation
@@ -134,10 +130,23 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     expect(covered.length).toBeGreaterThan(340);
     for (const name of covered) {
       const weights = { ...agoutiWeights(profiles.get(name)) };
-      if (wildBayFromPlainBay.has(name)) {
-        // A+ came out of A/A and A/a one for one after the split, so it is put back first.
-        weights['A/A'] += weights['A+/A'];
-        weights['A/a'] += weights['A+/a'];
+      // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises this change to an existing test): every bay
+      // breed also carries wild bay, A+. Its share came out of A/A and A/a, one for one, after the seal
+      // brown split, so it is put back before the split is checked. Old contract: no A+ in these breeds.
+      if (!ownWildBay.has(name)) {
+        // A chestnut-only breed (no E) can never show bay, so it needs no wild bay.
+        const canRollBlackPigment = profiles
+          .get(name)
+          .allowedAlleles.E_Extension.some(pair => alleles(pair).includes('E'));
+        for (const [plain, wild] of [
+          ['A/A', 'A+/A'],
+          ['A/a', 'A+/a'],
+        ]) {
+          if (canRollBlackPigment && weights[plain] > 0 && !(weights[wild] > 0)) {
+            off.push(`${name}: ${wild} has no weight, so this ${plain} never gives wild bay`);
+          }
+          weights[plain] = (weights[plain] ?? 0) + (weights[wild] ?? 0);
+        }
       }
       const w = pair => weights[pair] ?? 0;
       const originalAA = w('A/A') + w('A/At') + w('At/At');
@@ -202,7 +211,7 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
   it('gives every bay breed a Seal Brown shade map listing every shade it has', () => {
     const missing = bayBreeds.filter(name => {
       const shades = profiles.get(name).shadeBias?.['Seal Brown'];
-      return !shades || !shadesOf(name).every(shade => shades[shade] > 0);
+      return !shades || !sealShades.every(shade => shades[shade] > 0);
     });
     expect(missing).toEqual([]);
   });
@@ -211,12 +220,12 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     const off = [];
     for (const name of bayBreeds.filter(n => !ownResearch.has(n))) {
       const shades = profiles.get(name).shadeBias['Seal Brown'];
-      if (Object.keys(shades).sort().join() !== [...shadesOf(name)].sort().join()) {
+      if (Object.keys(shades).sort().join() !== [...sealShades].sort().join()) {
         off.push(`${name}: shades ${Object.keys(shades).join(',')}`);
         continue;
       }
-      for (const shade of shadesOf(name)) {
-        if (shades[shade] !== (withoutSealskin.has(name) ? sixShadeWeight : sealShadeWeight)) {
+      for (const shade of sealShades) {
+        if (shades[shade] !== sealShadeWeight) {
           off.push(`${name} ${shade}: ${shades[shade]}`);
         }
       }

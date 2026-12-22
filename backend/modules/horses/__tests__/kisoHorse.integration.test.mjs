@@ -54,6 +54,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.0445, 'A/a': 0.3822, 'A/A': 0.3058, 'A/At': 0.1529, 'At/At': 0.0191, 'At/a': 0.0955 },
+  },
+};
+
 describe('Kiso horse in the real database (Equoria-upc1k)', () => {
   let row;
 
@@ -87,11 +97,13 @@ describe('Kiso horse in the real database (Equoria-upc1k)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.1, 'E/e': 0.4, 'E/E': 0.5 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.0445,
-      'A/a': 0.3822,
-      'A/A': 0.3058,
+      'A/a': 0.3784,
+      'A/A': 0.3027,
       'A/At': 0.1529,
       'At/At': 0.0191,
       'At/a': 0.0955,
+      'A+/A': 0.0031,
+      'A+/a': 0.0038,
     });
     expect(alleleWeights.D_Dun).toEqual({
       'D/nd1': 0.1,
@@ -114,7 +126,7 @@ describe('Kiso horse in the real database (Equoria-upc1k)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

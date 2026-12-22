@@ -41,6 +41,20 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.123, 'A/a': 0.4216, 'A/A': 0.224, 'A/At': 0.112, 'At/At': 0.014, 'At/a': 0.1054 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 539, status: 'derived' },
+  },
+};
+
 describe('Freiberger in the real database (Equoria-8iuxn)', () => {
   let row;
 
@@ -73,16 +87,18 @@ describe('Freiberger in the real database (Equoria-8iuxn)', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.123,
-      'A/a': 0.4216,
-      'A/A': 0.224,
+      'A/a': 0.4174,
+      'A/A': 0.2218,
       'A/At': 0.112,
       'At/At': 0.014,
       'At/a': 0.1054,
+      'A+/A': 0.0022,
+      'A+/a': 0.0042,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.35, 'E/e': 0.42, 'E/E': 0.23 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 537, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -94,7 +110,7 @@ describe('Freiberger in the real database (Equoria-8iuxn)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -111,10 +127,10 @@ describe('Freiberger in the real database (Equoria-8iuxn)', () => {
         (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(replayed.alleleWeights.A_Agouti);
       expect(result.breedGeneticProfile.appearanceTendencyMeans?.bayBlackDistribution).toEqual(
-        profile.appearanceTendencyMeans.bayBlackDistribution,
+        replayed.appearanceTendencyMeans.bayBlackDistribution,
       );
     });
   });

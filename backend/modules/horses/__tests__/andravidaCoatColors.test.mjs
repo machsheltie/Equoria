@@ -19,9 +19,9 @@
  *   Seal Brown Roan  0.3900            0.0780
  *   Red Roan         1.1000            0.2200
  *   Black (plain)    17.5500           18.4860  (Nonfading 0.5, Fading 0.5 of it)
- *   Bay (plain)      35.0987           36.9720  (Standard 0.4, Golden 0.3, Mahogany 0.3)
- *   Seal Brown       5.8513            6.1620   (seven shades, one seventh each)
- *   Chestnut         16.5000           17.3800  (light 0.3, Red 0.4, dark 0.3; dark is Dark and Liver Chestnut)
+ *   Bay (plain)      35.0987           36.9720  (Wild Bay 0.3204; the rest 49/9/12/9/16/5)
+ *   Seal Brown       5.8513            6.1620   (six shades, one sixth each)
+ *   Chestnut         16.5000           17.3800  (29/32/11/7/21; dark is Dark and Liver Chestnut)
  *
  * Streams (every size is a hard-coded constant sized to the 4 sampling deviation need of its rarest check, and the last
  * tests read those same constants and fail below a literal 4):
@@ -36,7 +36,7 @@
  * Coverage table (tolerance in points of the whole breed; every multiple is checked by the last tests, 4 or more):
  *   Grey 20 (0.3)  Roan all 1.0000 (0.07)  Blue Roan (0.04)  Bay Roan (0.05)  Red Roan (0.04)  Seal Brown Roan (0.02)
  *   Black (0.3)  Bay (0.3)  Seal Brown (0.3)  Chestnut (0.3)  Rn carriers 1.25 (0.07)  Grey carriers 20 (0.3)
- *   Every shade (0.15, forced streams): Bay 3, Black 2, Chestnut 3 (dark = Dark + Liver), Seal Brown 7.
+ *   Every shade (0.15, forced streams): Bay 6, Black 2, Chestnut 5 (dark = Dark + Liver), Seal Brown 6.
  * Seeds (arbitrary, fixed before any run, none chosen to pass): whole 20261211, forced 20261215-20261218.
  * Seal brown modifiers (checked by name): Seal Brown Roan rolls at its share; Seal Dun, Seal Buckskin, Seal Brown Dunskin
  * and the rest never roll (no gene for them), enumerated against the real namer.
@@ -45,6 +45,10 @@
  * roan is the owner's provisional ruling Q-DESK-691, open to a later ruling.
  * Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two roan parents can foal an Rn/Rn
  * roan; this test covers starting horses only.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin, three shades of bay and chestnut, no Wild Bay. New contract: six even plain seal
+ * browns, because Sealskin needs cream; every shade of bay and chestnut; Wild Bay rare and counted inside bay.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -62,23 +66,29 @@ const lockstepRolls = 20000;
 // Hard-coded stream sizes, each the 4 sampling deviation need of its rarest check at its tolerance.
 const wholeRolls = 450000;
 const spaceDraws = 400;
-const spaceGenotypes = 324;
+const spaceGenotypes = 432;
 const shadeCap = 0.15;
 
 const greyNames = ['Dapple Grey', 'Rose Grey', 'White Grey', 'Light Dapple Grey', 'Steel Grey', 'Fleabitten Grey'];
 const roanNames = ['Blue Roan', 'Bay Roan', 'Red Roan', 'Seal Brown Roan'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const patternFlags = ['isAppaloosa', 'isWhite', 'hasTobiano', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle'];
 
 // Percent of the whole breed, hard-coded (see the header for the arithmetic), each with its own tolerance in points.
@@ -90,9 +100,11 @@ const familyTargets = [
   { label: 'Red Roan', names: ['Red Roan'], percent: 0.22, tolerance: 0.04 },
   { label: 'Seal Brown Roan', names: ['Seal Brown Roan'], percent: 0.078, tolerance: 0.02 },
   { label: 'Black (plain)', names: blackNames, percent: 18.486, tolerance: 0.3 },
-  { label: 'Bay (plain)', names: bayNames, percent: 36.972, tolerance: 0.3 },
+  { label: 'Bay (plain)', names: bayNames, percent: 36.6516, tolerance: 0.3 },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 6.162, tolerance: 0.3 },
   { label: 'Chestnut', names: chestnutNames, percent: 17.38, tolerance: 0.3 },
+  // Part of the 36.972 bay: 0.52 of the 60 in a hundred bay Agouti weight is an A+ pair.
+  { label: 'Wild Bay', names: ['Wild Bay'], percent: 0.3204, tolerance: 0.05 },
 ];
 const genotypeTargets = [
   { label: 'Roan carriers (Rn/rn)', percent: 1.25, tolerance: 0.07 },
@@ -107,11 +119,14 @@ const shadeStreams = [
     rolls: 250000,
     seed: 20261215,
     loci: { E_Extension: 'E/e', A_Agouti: 'A/a', Rn_Roan: 'rn/rn', G_Gray: 'g/g' },
-    familyPercent: 36.972,
+    familyPercent: 36.6516,
     shades: {
-      standard: { names: ['Standard Bay'], percent: 14.7888 },
-      light: { names: ['Golden Bay'], percent: 11.0916 },
-      dark: { names: ['Mahogany Bay'], percent: 11.0916 },
+      standard: { names: ['Standard Bay'], percent: 17.9593 },
+      light: { names: ['Golden Bay'], percent: 3.2986 },
+      blood: { names: ['Blood Bay'], percent: 4.3982 },
+      copper: { names: ['Copper Bay'], percent: 3.2986 },
+      dark: { names: ['Mahogany Bay'], percent: 5.8643 },
+      honey: { names: ['Honey Bay'], percent: 1.8326 },
     },
   },
   {
@@ -132,9 +147,11 @@ const shadeStreams = [
     loci: { E_Extension: 'e/e', A_Agouti: 'a/a', Rn_Roan: 'rn/rn', G_Gray: 'g/g' },
     familyPercent: 17.38,
     shades: {
-      light: { names: ['Light Chestnut'], percent: 5.214 },
-      medium: { names: ['Red Chestnut'], percent: 6.952 },
-      dark: { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.214 },
+      standard: { names: ['Standard Chestnut'], percent: 5.0402 },
+      medium: { names: ['Red Chestnut'], percent: 5.5616 },
+      light: { names: ['Light Chestnut'], percent: 1.9118 },
+      golden: { names: ['Golden Chestnut'], percent: 1.2166 },
+      dark: { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 3.6498 },
     },
   },
   {
@@ -144,13 +161,12 @@ const shadeStreams = [
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', Rn_Roan: 'rn/rn', G_Gray: 'g/g' },
     familyPercent: 6.162,
     shades: {
-      standard: { names: ['Standard Seal Brown'], percent: 0.8803 },
-      dark: { names: ['Dark Seal Brown'], percent: 0.8803 },
-      light: { names: ['Light Seal Brown'], percent: 0.8803 },
-      sealskin: { names: ['Sealskin'], percent: 0.8803 },
-      black: { names: ['Black Seal Brown'], percent: 0.8803 },
-      mahogany: { names: ['Mahogany Seal Brown'], percent: 0.8803 },
-      chocolate: { names: ['Chocolate Seal Brown'], percent: 0.8803 },
+      standard: { names: ['Standard Seal Brown'], percent: 1.027 },
+      dark: { names: ['Dark Seal Brown'], percent: 1.027 },
+      light: { names: ['Light Seal Brown'], percent: 1.027 },
+      black: { names: ['Black Seal Brown'], percent: 1.027 },
+      mahogany: { names: ['Mahogany Seal Brown'], percent: 1.027 },
+      chocolate: { names: ['Chocolate Seal Brown'], percent: 1.027 },
     },
   },
 ];
@@ -306,26 +322,44 @@ describe('Andravida coat colors (Equoria-sf6xb, Q-DESK-691)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.22, 'E/e': 0.45, 'E/E': 0.33 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.36,
-      'A/A': 0.16,
+      'A/a': 0.3564,
+      'A/A': 0.1584,
       'A/At': 0.08,
       'At/At': 0.01,
       'At/a': 0.09,
+      'A+/A': 0.0016,
+      'A+/a': 0.0036,
     });
     expect(profile.disallowedCombinations).toEqual({});
   });
 
   it('pins the shade weights and offers a shade map for exactly the families the breed gives one', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
+      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'standard'].sort(),
     );
     for (const weight of Object.values(profile.shadeBias['Seal Brown'])) {
-      expect(weight).toBe(0.143);
+      expect(weight).toBe(0.167);
     }
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
   });
 
   it('rolls Red Roan and Bay Roan and their black-based cousin, and no pattern flag', () => {
@@ -334,7 +368,15 @@ describe('Andravida coat colors (Equoria-sf6xb, Q-DESK-691)', () => {
   });
 
   it('rolls only grays, roans and plain bay, chestnut, black and seal brown coats (no dun, cream, silver)', () => {
-    const known = new Set([...greyNames, ...roanNames, ...blackNames, ...bayNames, ...sealNames, ...chestnutNames]);
+    const known = new Set([
+      ...greyNames,
+      ...roanNames,
+      ...blackNames,
+      ...bayNames,
+      'Wild Bay',
+      ...sealNames,
+      ...chestnutNames,
+    ]);
     expect([...whole.counts.keys()].filter(coat => !known.has(coat))).toEqual([]);
     // The whole allowed genotype space, named once through the real namer.
     expect([...named.names].filter(coat => !known.has(coat))).toEqual([]);
@@ -467,7 +509,7 @@ describe('Andravida coat colors (Equoria-sf6xb, Q-DESK-691)', () => {
 
   it('sizes every check at 4 sampling deviations or more, from the same constants and the tallied sizes', () => {
     expect(whole.rolls).toBe(450000);
-    expect(shadeStreams.map(stream => shades.get(stream.family).tallies.size)).toEqual([3, 2, 3, 7]);
+    expect(shadeStreams.map(stream => shades.get(stream.family).tallies.size)).toEqual([6, 2, 5, 6]);
     const multiples = [
       ...familyTargets.map(({ label, percent, tolerance }) => [
         label,

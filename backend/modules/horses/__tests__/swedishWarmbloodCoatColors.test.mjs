@@ -64,6 +64,10 @@
  * the old seed (Z_Silver n/n only) the Silver checks fail: no founder is ever a carrier and no Silver color exists.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -92,7 +96,8 @@ const seeds = {
   silverSeal: 20261222914,
   silverSmoky: 20261222915,
 };
-const familyRolls = 1000000;
+// Equoria-j6cg4: 1,200,000 family rolls, not 1,000,000, so the largest shade holds four sampling deviations at the 0.15 cap.
+const familyRolls = 1200000;
 const sealRolls = 400000;
 const buckskinRolls = 300000;
 const palominoRolls = 300000;
@@ -103,24 +108,43 @@ const sigmas = 4.2;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin'];
-const palominoNames = ['Light Palomino', 'Golden Palomino', 'Dark Palomino'];
+const buckskinNames = [
+  'Classic Buckskin',
+  'Golden Buckskin',
+  'Buttermilk Buckskin',
+  'Copper Buckskin',
+  'Wild Buckskin',
+];
+const palominoNames = [
+  'Light Palomino',
+  'Golden Palomino',
+  'Dark Palomino',
+  'Classic Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const silverNames = ['Silver Bay', 'Silver Black', 'Silver Buckskin', 'Silver Seal', 'Silver Smoky Black'];
 // The only seal brown modifier the profile can produce: cream on the seal brown base. (No dun: nd1/nd2 are not dun.)
-const sealModifierNames = ['Seal Buckskin'];
+const sealModifierNames = ['Seal Buckskin', 'Sealskin'];
 // Every name any founder of this breed can be given on any seed (checked exhaustively over every allowed genotype).
 const everyName = [
   ...bayNames,
@@ -150,16 +174,23 @@ const familyPercent = {
 };
 // Shade shares inside a family (the seed's shade weights; names carry the shade for the older colors).
 const shadeShare = {
-  'Standard Bay': 0.4,
-  'Golden Bay': 0.3,
-  'Mahogany Bay': 0.3,
-  'Red Chestnut': 0.4,
-  'Light Chestnut': 0.3,
-  'Dark Chestnut + Liver Chestnut': 0.3,
+  // Wild Bay (the A+ pairs) is 0.0058 of the 0.6912 A pairs; the six weighted shades share the rest of bay.
+  'Standard Bay': 0.48589,
+  'Golden Bay': 0.08924,
+  'Mahogany Bay': 0.15866,
+  'Blood Bay': 0.11899,
+  'Copper Bay': 0.08924,
+  'Honey Bay': 0.04958,
+  'Wild Bay': 0.00839,
+  'Red Chestnut': 0.32,
+  'Light Chestnut': 0.11,
+  'Standard Chestnut': 0.29,
+  'Golden Chestnut': 0.07,
+  'Dark Chestnut + Liver Chestnut': 0.21,
   'Nonfading Black': 0.5,
   'Fading Black': 0.5,
 };
-const sealShadeShare = 1 / 7;
+const sealShadeShare = 1 / 6;
 // Silver carriers are 0.005 of all founders (0.5 percent), 0.00440 of them non-grey.
 const carrierPercent = 0.5;
 // Inside the forced Z/n, no-Grey stream: the color of each carrier, by exact enumeration.
@@ -169,16 +200,33 @@ const silverPopulation = {
   'Silver Seal': 0.075986,
   'Silver Buckskin': 0.01493,
   'Silver Smoky Black': 0.00432,
-  'Seal Buckskin': 0.00235,
+  'Seal Buckskin': 0.0017625,
+  Sealskin: 0.0005875,
   hiddenChestnut: 0.2716,
   hiddenPalomino: 0.0084,
 };
-// Inside the forced seal brown base: cream (n/Cr 0.03) makes Seal Buckskin, the other 0.97 share the seven shades.
+// Inside the forced seal brown base: cream (n/Cr 0.03) makes Seal Buckskin, the other 0.97 share the six shades. Sealskin
+// is the fourth of Seal Buckskin's four equal shades.
 const sealBuckskinInSeal = 0.03;
+const sealBuckskinSplit = { 'Seal Buckskin': 0.75, Sealskin: 0.25 };
 // Inside the forced buckskin population: seal brown share of the non-black agouti weights (At/At 0.0128, At/a 0.096 of 0.796).
 const sealInBuckskin = 0.1088 / 0.796;
-const buckskinShadeShare = { 'Classic Buckskin': 0.3, 'Golden Buckskin': 0.4, 'Buttermilk Buckskin': 0.3 };
-const palominoShadeShare = { 'Light Palomino': 0.3, 'Golden Palomino': 0.4, 'Dark Palomino': 0.3 };
+// The Wild Bay pairs (A+/A 0.002, A+/a 0.0038) make Wild Buckskin, which has no shade name.
+const wildInBuckskin = 0.0058 / 0.796;
+const buckskinShadeShare = {
+  'Classic Buckskin': 0.45,
+  'Golden Buckskin': 0.28,
+  'Buttermilk Buckskin': 0.17,
+  'Copper Buckskin': 0.1,
+};
+const palominoShadeShare = {
+  'Classic Palomino': 0.35,
+  'Golden Palomino': 0.25,
+  'Light Palomino': 0.15,
+  'Dark Palomino': 0.12,
+  'Chocolate Palomino': 0.08,
+  'Isabella Palomino': 0.05,
+};
 // Stored shade of each silver color (the shadeBias sets of the seed).
 const silverShadeShare = {
   'Silver Bay': { light: 0.3, standard: 0.4, dark: 0.3 },
@@ -267,11 +315,11 @@ function runStreams(source, seed) {
   }
   const family = (label, list, percent, cap = familyCap) =>
     checks.push(check(`family ${label}`, sum(names, list), familyRolls, percent / 100, 1, cap));
-  family('Bay (Standard, Golden, Mahogany Bay)', bayNames, familyPercent.Bay);
-  family('Chestnut (Light, Red, Dark, Liver)', chestnutNames, familyPercent.Chestnut);
+  family('Bay (every shade)', bayNames, familyPercent.Bay);
+  family('Chestnut (every shade)', chestnutNames, familyPercent.Chestnut);
   family('Black', blackNames, familyPercent.Black);
   family('Grey (six names)', greyNames, familyPercent.Grey);
-  family('Seal Brown (seven names)', sealBrownNames, familyPercent.SealBrown);
+  family('Seal Brown (six names)', sealBrownNames, familyPercent.SealBrown);
   family('Buckskin', buckskinNames, familyPercent.Buckskin);
   family('Palomino', palominoNames, familyPercent.Palomino);
   family('Smoky Black', ['Smoky Black'], familyPercent.SmokyBlack);
@@ -288,6 +336,12 @@ function runStreams(source, seed) {
   shade('Standard Bay', ['Standard Bay'], familyPercent.Bay);
   shade('Golden Bay', ['Golden Bay'], familyPercent.Bay);
   shade('Mahogany Bay', ['Mahogany Bay'], familyPercent.Bay);
+  for (const name of ['Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay']) {
+    shade(name, [name], familyPercent.Bay);
+  }
+  for (const name of ['Standard Chestnut', 'Golden Chestnut']) {
+    shade(name, [name], familyPercent.Chestnut);
+  }
   shade('Red Chestnut', ['Red Chestnut'], familyPercent.Chestnut);
   shade('Light Chestnut', ['Light Chestnut'], familyPercent.Chestnut);
   shade('Dark Chestnut + Liver Chestnut', ['Dark Chestnut', 'Liver Chestnut'], familyPercent.Chestnut);
@@ -321,16 +375,18 @@ function runStreams(source, seed) {
     tally(seal, phenotype.colorName);
   }
   const sealScale = familyPercent.SealBrown / 100 + familyPercent.SealBuckskin / 100;
-  checks.push(
-    check(
-      'seal stream Seal Buckskin (named modifier)',
-      seal.get('Seal Buckskin') ?? 0,
-      sealRolls,
-      sealBuckskinInSeal,
-      sealScale,
-      shadeCap,
-    ),
-  );
+  for (const [name, split] of Object.entries(sealBuckskinSplit)) {
+    checks.push(
+      check(
+        `seal stream ${name} (named modifier)`,
+        seal.get(name) ?? 0,
+        sealRolls,
+        sealBuckskinInSeal * split,
+        sealScale,
+        shadeCap,
+      ),
+    );
+  }
   for (const name of sealBrownNames) {
     checks.push(
       check(
@@ -351,8 +407,16 @@ function runStreams(source, seed) {
     G_Gray: ['g/g'],
     Z_Silver: ['n/n'],
   });
-  buckskinProfile.allowedAlleles.A_Agouti = ['A/a', 'A/A', 'A/At', 'At/At', 'At/a'];
-  const nonBlack = { 'A/a': 0.384, 'A/A': 0.2048, 'A/At': 0.1024, 'At/At': 0.0128, 'At/a': 0.096 };
+  const nonBlack = {
+    'A/a': 0.3802,
+    'A/A': 0.2028,
+    'A/At': 0.1024,
+    'At/At': 0.0128,
+    'At/a': 0.096,
+    'A+/A': 0.002,
+    'A+/a': 0.0038,
+  };
+  buckskinProfile.allowedAlleles.A_Agouti = Object.keys(nonBlack);
   const nonBlackTotal = Object.values(nonBlack).reduce((total, weight) => total + weight, 0);
   buckskinProfile.alleleWeights.A_Agouti = Object.fromEntries(
     Object.entries(nonBlack).map(([pair, weight]) => [pair, weight / nonBlackTotal]),
@@ -369,12 +433,24 @@ function runStreams(source, seed) {
     tally(buckskin, phenotype.colorName);
   }
   const buckskinScale = (familyPercent.Buckskin + familyPercent.SealBuckskin) / 100;
+  for (const [name, split] of Object.entries(sealBuckskinSplit)) {
+    checks.push(
+      check(
+        `buckskin stream ${name} (named modifier)`,
+        buckskin.get(name) ?? 0,
+        buckskinRolls,
+        sealInBuckskin * split,
+        buckskinScale,
+        shadeCap,
+      ),
+    );
+  }
   checks.push(
     check(
-      'buckskin stream Seal Buckskin (named modifier)',
-      buckskin.get('Seal Buckskin') ?? 0,
+      'buckskin stream Wild Buckskin',
+      buckskin.get('Wild Buckskin') ?? 0,
       buckskinRolls,
-      sealInBuckskin,
+      wildInBuckskin,
       buckskinScale,
       shadeCap,
     ),
@@ -385,7 +461,7 @@ function runStreams(source, seed) {
         `buckskin stream ${name}`,
         buckskin.get(name) ?? 0,
         buckskinRolls,
-        (1 - sealInBuckskin) * share,
+        (1 - sealInBuckskin - wildInBuckskin) * share,
         buckskinScale,
         shadeCap,
       ),
@@ -608,7 +684,7 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect(silverAllowed).toEqual(['n/n', 'Z/n']);
     expect(otherAllowed).toEqual({
       E_Extension: ['e/e', 'E/e', 'E/E'],
-      A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a'],
+      A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At'],
       Cr_Cream: ['n/n', 'n/Cr'],
       D_Dun: ['nd1/nd1', 'nd1/nd2', 'nd2/nd2'],
       Ch_Champagne: ['n/n'],
@@ -631,11 +707,13 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect(otherWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.45, 'E/E': 0.27 });
     expect(otherWeights.A_Agouti).toEqual({
       'a/a': 0.2,
-      'A/a': 0.384,
-      'A/A': 0.2048,
+      'A/a': 0.3802,
+      'A/A': 0.2028,
       'A/At': 0.1024,
       'At/At': 0.0128,
       'At/a': 0.096,
+      'A+/A': 0.002,
+      'A+/a': 0.0038,
     });
     expect(otherWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
     expect(otherWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
@@ -646,8 +724,15 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
   });
 
   it('holds the shade sets: the seven older colors as they were, the five Silver colors as listed', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
     expect(profile.shadeBias['Silver Bay']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
@@ -655,6 +740,6 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect(profile.shadeBias['Silver Buckskin']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(profile.shadeBias['Silver Seal']).toEqual({ light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 });
     expect(profile.shadeBias['Silver Smoky Black']).toEqual({ steel: 0.5, 'rich black': 0.5 });
-    expect(Object.keys(profile.shadeBias)).toHaveLength(12);
+    expect(Object.keys(profile.shadeBias)).toHaveLength(21);
   });
 });

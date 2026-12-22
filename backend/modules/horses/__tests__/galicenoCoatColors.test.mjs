@@ -25,6 +25,10 @@
  *   Worst deviation of any variant share over five other seeds (11, 222, 3333, 44444, 555555), 1,700,000 draws each, measured by scratch
  *   script: 0.032, 0.025, 0.029, 0.050, 0.045 points, worst 0.050, against the 0.15 tolerance.
  * Phenotype rolls use a seeded stream of their own, never the genotype stream. Drives the real generator and color engine.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,42 +44,79 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Galiceno.txt')
 const rolls = 1000000;
 const forcedRolls = 1700000;
 
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const creamCoatNames = ['Classic Palomino', 'Classic Buckskin', 'Smoky Black', 'Seal Buckskin'];
+const creamCoatNames = [
+  'Classic Palomino',
+  'Golden Palomino',
+  'Light Palomino',
+  'Dark Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+  'Classic Buckskin',
+  'Golden Buckskin',
+  'Buttermilk Buckskin',
+  'Copper Buckskin',
+  'Wild Buckskin',
+  'Smoky Black',
+  'Seal Buckskin',
+  'Sealskin',
+];
 const roanCoatNames = ['Red Roan', 'Bay Roan', 'Blue Roan', 'Seal Brown Roan'];
 const dunCoatNames = ['Red Dun', 'Bay Dun', 'Grulla', 'Seal Dun'];
 
 // Hard-coded targets in percent of all founders (see the header).
 const targets = { gray: 8, chestnut: 28.27, bay: 33.64, black: 21.03, sealBrown: 5.41 };
 const shadeTargets = {
-  'Light Chestnut': 8.48,
-  'Red Chestnut': 11.31,
-  'Dark+Liver Chestnut': 8.48,
-  'Standard Bay': 13.46,
-  'Golden Bay': 10.09,
-  'Mahogany Bay': 10.09,
+  'Standard Chestnut': 8.1983,
+  'Red Chestnut': 9.0464,
+  'Light Chestnut': 3.1097,
+  'Golden Chestnut': 1.9789,
+  'Dark+Liver Chestnut': 5.9367,
+  'Standard Bay': 16.3423,
+  'Golden Bay': 3.0016,
+  'Blood Bay': 4.0022,
+  'Copper Bay': 3.0016,
+  'Mahogany Bay': 5.3363,
+  'Honey Bay': 1.6676,
+  'Wild Bay': 0.2883,
   'Nonfading Black': 10.51,
   'Fading Black': 10.51,
 };
-const sealBrownShadeTarget = 5.41 / 7;
+const sealBrownShadeTarget = 5.41 / 6;
 const dunTargets = { 'Red Dun': 0.87, 'Bay Dun': 1.04, Grulla: 0.65, 'Seal Dun': 0.17 };
 // Within a forced one-modifier stream (Dun off), percent.
 const forcedCreamTargets = {
-  'Classic Palomino': 29.44,
-  'Classic Buckskin': 35.03,
+  'Classic Palomino': 10.304,
+  'Golden Palomino': 7.36,
+  'Light Palomino': 4.416,
+  'Dark Palomino': 3.5328,
+  'Chocolate Palomino': 2.3552,
+  'Isabella Palomino': 1.472,
+  'Classic Buckskin': 15.6284,
+  'Golden Buckskin': 9.7243,
+  'Buttermilk Buckskin': 5.9041,
+  'Copper Buckskin': 3.473,
+  'Wild Buckskin': 0.3003,
   'Smoky Black': 21.9,
-  'Seal Buckskin': 5.63,
+  'Seal Buckskin': 5.63 * 0.75,
+  Sealskin: 5.63 * 0.25,
   gray: 8,
 };
 const forcedRoanTargets = {
@@ -244,15 +285,21 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
   it('rolls every chestnut, bay and black shade at its weight, within 0.15 points of the whole breed', () => {
     within(percent(['Light Chestnut']), shadeTargets['Light Chestnut'], 0.15);
     within(percent(['Red Chestnut']), shadeTargets['Red Chestnut'], 0.15);
+    within(percent(['Standard Chestnut']), shadeTargets['Standard Chestnut'], 0.15);
+    within(percent(['Golden Chestnut']), shadeTargets['Golden Chestnut'], 0.15);
     within(percent(['Dark Chestnut', 'Liver Chestnut']), shadeTargets['Dark+Liver Chestnut'], 0.15);
     within(percent(['Standard Bay']), shadeTargets['Standard Bay'], 0.15);
     within(percent(['Golden Bay']), shadeTargets['Golden Bay'], 0.15);
     within(percent(['Mahogany Bay']), shadeTargets['Mahogany Bay'], 0.15);
+    within(percent(['Blood Bay']), shadeTargets['Blood Bay'], 0.15);
+    within(percent(['Copper Bay']), shadeTargets['Copper Bay'], 0.15);
+    within(percent(['Honey Bay']), shadeTargets['Honey Bay'], 0.15);
+    within(percent(['Wild Bay']), shadeTargets['Wild Bay'], 0.03);
     within(percent(['Nonfading Black']), shadeTargets['Nonfading Black'], 0.15);
     within(percent(['Fading Black']), shadeTargets['Fading Black'], 0.15);
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of seal brown', () => {
+  it('rolls each of the six seal brown shades at one sixth of seal brown', () => {
     for (const name of sealBrownNames) {
       within(percent([name]), sealBrownShadeTarget, 0.15);
     }

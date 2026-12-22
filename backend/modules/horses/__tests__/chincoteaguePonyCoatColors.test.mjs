@@ -43,12 +43,11 @@ const familyCap = 0.3;
 const shadeCap = 0.15;
 const sigmas = 4.2;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -71,7 +70,7 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
-const doubleCreamNames = ['Cremello', 'Perlino', 'Smoky Cream', 'Seal Perlino'];
+const doubleCreamNames = ['Cremello', 'Perlino', 'Wild Perlino', 'Smoky Cream', 'Seal Perlino'];
 const absentSealModifiers = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin'];
 
 const familyTargets = [
@@ -80,20 +79,22 @@ const familyTargets = [
   { label: 'Chestnut', names: chestnutNames, percent: 18.305 },
   { label: 'plain Black', names: blackNames, percent: 8.832 },
   { label: 'Palomino', names: palominoNames, percent: 4.17 },
-  { label: 'Buckskin', names: buckskinNames, percent: 3.893 },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.482 },
+  { label: 'Buckskin', names: [...buckskinNames, 'Wild Buckskin'], percent: 3.893 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.482 },
   { label: 'Smoky Black', names: ['Smoky Black'], percent: 2.012 },
   { label: 'double cream', names: doubleCreamNames, percent: 1.102 },
 ];
 
 const shadeTargets = [
   ...[
-    ['Standard Bay', 8.375],
-    ['Golden Bay', 1.538],
-    ['Blood Bay', 2.051],
-    ['Copper Bay', 1.538],
-    ['Mahogany Bay', 2.735],
-    ['Honey Bay', 0.855],
+    ['Standard Bay', 8.3073],
+    ['Golden Bay', 1.5258],
+    ['Blood Bay', 2.0344],
+    ['Copper Bay', 1.5258],
+    ['Mahogany Bay', 2.7126],
+    ['Honey Bay', 0.8477],
+    ['Wild Bay', 0.1374],
+    ['Wild Buckskin', 0.0313],
     ['Standard Chestnut', 5.309],
     ['Red Chestnut', 5.858],
     ['Light Chestnut', 2.014],
@@ -106,17 +107,17 @@ const shadeTargets = [
     ['Dark Palomino', 0.5],
     ['Chocolate Palomino', 0.334],
     ['Isabella Palomino', 0.209],
-    ['Classic Buckskin', 1.752],
-    ['Golden Buckskin', 1.09],
-    ['Buttermilk Buckskin', 0.662],
-    ['Copper Buckskin', 0.389],
+    ['Classic Buckskin', 1.7378],
+    ['Golden Buckskin', 1.0813],
+    ['Buttermilk Buckskin', 0.6565],
+    ['Copper Buckskin', 0.3862],
     ['Cremello', 0.435],
-    ['Perlino', 0.406],
+    ['Perlino', 0.4027],
     ['Smoky Cream', 0.21],
     ['Seal Perlino', 0.05],
   ].map(([name, percent]) => ({ names: [name], percent })),
   { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 3.844 },
-  ...sealNames.map(name => ({ names: [name], percent: 2.114 / 7 })),
+  ...sealNames.map(name => ({ names: [name], percent: 2.114 / 6 })),
 ];
 
 function roll(profile, seed, rolls) {
@@ -188,7 +189,8 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
         ...bayNames,
         ...sealNames,
         'Seal Buckskin',
-        'Seal Perlino',
+        'Sealskin',
+        'Wild Buckskin',
         ...chestnutNames,
         ...blackNames,
         'Smoky Black',
@@ -232,8 +234,8 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(familyStream.counts.has('Wild Bay') || shadeStream.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(familyStream.counts.has('Wild Bay') && shadeStream.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -261,8 +263,15 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Perlino',
       'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

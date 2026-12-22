@@ -46,6 +46,10 @@
  * Documented cost (constants only, Q-DESK-682 B): the French book admits only Grey and Black, so Bay (0.84%) and Seal Brown (0.16%)
  * stay allowed and roll as rare founders after this one step; Grey is not added (Q-DESK-760). No published colour percentages exist, so
  * no target rate is claimed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -79,7 +83,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -88,13 +91,19 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
-const bayNameOfShade = { standard: 'Standard Bay', light: 'Golden Bay', dark: 'Mahogany Bay' };
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const bayNameOfShade = {
+  standard: 'Standard Bay',
+  light: 'Golden Bay',
+  dark: 'Mahogany Bay',
+  blood: 'Blood Bay',
+  copper: 'Copper Bay',
+  honey: 'Honey Bay',
+};
 // Every name the namer gives that this profile cannot roll: Chestnut is out (Equoria-v23qv), Grey and the rest have no gene.
 const neverRollNames = [
   'Red Chestnut',
@@ -134,10 +143,14 @@ const neverRollNames = [
 const shadeTargets = [
   { names: ['Nonfading Black'], percent: 49.5 },
   { names: ['Fading Black'], percent: 49.5 },
-  { names: ['Standard Bay'], percent: 0.336 },
-  { names: ['Golden Bay'], percent: 0.252 },
-  { names: ['Mahogany Bay'], percent: 0.252 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.022857 })),
+  { names: ['Standard Bay'], percent: 0.4018 },
+  { names: ['Golden Bay'], percent: 0.0738 },
+  { names: ['Mahogany Bay'], percent: 0.1312 },
+  { names: ['Blood Bay'], percent: 0.0984 },
+  { names: ['Copper Bay'], percent: 0.0738 },
+  { names: ['Honey Bay'], percent: 0.041 },
+  { names: ['Wild Bay'], percent: 0.02 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.0267 })),
 ];
 const familyShareTargets = [
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 99 },
@@ -148,9 +161,12 @@ const familyShareTargets = [
 const oldShares = {
   'Nonfading Black': 47.04,
   'Fading Black': 47.04,
-  'Standard Bay': 1.31712,
-  'Golden Bay': 0.98784,
-  'Mahogany Bay': 0.98784,
+  'Standard Bay': 1.5989,
+  'Golden Bay': 0.2937,
+  'Mahogany Bay': 0.5221,
+  'Blood Bay': 0.3916,
+  'Copper Bay': 0.2937,
+  'Honey Bay': 0.1632,
   ...Object.fromEntries(sealNames.map(name => [name, 0.0896])),
 };
 // Forced-loci streams for the two families under 5% of founders: every share is a hard-coded percent of the family.
@@ -160,14 +176,21 @@ const forcedStreams = [
     seed: 20262312,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     names: sealNameOfShade,
-    shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+    shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
   {
     family: 'Bay',
     seed: 20262313,
     loci: { E_Extension: 'E/E', A_Agouti: 'A/a', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     names: bayNameOfShade,
-    shares: { 'Standard Bay': 40, 'Golden Bay': 30, 'Mahogany Bay': 30 },
+    shares: {
+      'Standard Bay': 49,
+      'Golden Bay': 9,
+      'Blood Bay': 12,
+      'Copper Bay': 9,
+      'Mahogany Bay': 16,
+      'Honey Bay': 5,
+    },
   },
 ];
 
@@ -244,23 +267,39 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
   });
 
   it('steps Agouti toward Black: a/a 0.99, the five other weights scaled by 0.25 and still summing to 1', () => {
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.99,
-      'A/a': 0.006,
-      'A/A': 0.0016,
+      'A/a': 0.0059,
+      'A/A': 0.0015,
       'A/At': 0.0008,
       'At/At': 0.0001,
       'At/a': 0.0015,
+      'A+/A': 0.0001,
+      'A+/a': 0.0001,
     });
     for (const locus of ['E_Extension', 'A_Agouti']) {
       const sum = Object.values(profile.alleleWeights[locus]).reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 10);
     }
-    // The old weights times 0.25 are the new carrier weights (proportions kept).
+    // The old weights times 0.25 are the new carrier weights (proportions kept). A Wild Bay pair (A+) counts with the
+    // plain pair it came from.
+    const a = profile.alleleWeights.A_Agouti;
+    const carriers = { ...a, 'A/a': a['A/a'] + a['A+/a'], 'A/A': a['A/A'] + a['A+/A'] };
     const old = { 'A/a': 0.024, 'A/A': 0.0064, 'A/At': 0.0032, 'At/At': 0.0004, 'At/a': 0.006 };
     for (const [genotype, weight] of Object.entries(old)) {
-      expect([genotype, profile.alleleWeights.A_Agouti[genotype]]).toEqual([genotype, weight * 0.25]);
+      expect(carriers[genotype]).toBeCloseTo(weight * 0.25, 10);
     }
   });
 
@@ -282,16 +321,17 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
   it('keeps the shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
       Black: { standard: 0.5, faded: 0.5 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
+      // No founder is chestnut, but two hidden carriers can foal one.
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
     });
   });
 
@@ -307,7 +347,7 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
       expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
     }
     for (const { label, names, percent } of familyShareTargets) {
-      const before = names.reduce((sum, name) => sum + oldShares[name], 0);
+      const before = names.reduce((sum, name) => sum + (oldShares[name] ?? 0), 0);
       expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
     }
     expect(Math.abs(0 - 2)).toBeLessThan(5); // Chestnut 2% -> 0
@@ -382,9 +422,9 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
   });
 
   // Codex round r62: the stepped Agouti weights give a bay/black tendency mean of 559.85 (rounds to 560); the seed kept the old 559.
-  it('keeps the derived bay/black tendency mean at 560, the value the stepped Agouti weights give (old contract 559)', () => {
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 560, status: 'derived' });
-    expect(ruleComputedMeans(profile).bayBlackDistribution).toBe(560);
+  it('keeps the derived bay/black tendency mean at 555, the value the stepped Agouti weights give with Wild Bay (560 without it)', () => {
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 555, status: 'derived' });
+    expect(ruleComputedMeans(profile).bayBlackDistribution).toBe(555);
     expect(profile.appearanceTendencyMeans.bayBlackDistribution.value).toBe(
       ruleComputedMeans(profile).bayBlackDistribution,
     );

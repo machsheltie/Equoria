@@ -63,6 +63,9 @@ const newShades = {
 };
 const newNames = Object.values(newShades);
 const allSevenNames = [...Object.values(oldShades), ...newNames];
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises these changes to an existing test): Sealskin needs cream, so
+// it is a Seal Buckskin shade. Old contract: seven plain seal browns. New contract: six.
+const plainSealNames = allSevenNames.filter(name => name !== 'Sealskin');
 
 const sealGenotype = { E_Extension: 'E/e', A_Agouti: 'At/a' };
 
@@ -108,29 +111,29 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
   // Owner ruling 2026-12-10 (chat, Equoria-ra3gs): "Saddlebreds should roll
   // every shade of seal brown." The breed had six shades without Standard; it
   // now rolls all seven, each equally likely (q270/q296).
-  describe('American Saddlebred (all seven shades, each equally likely, q270/q296, Equoria-ra3gs)', () => {
+  describe('American Saddlebred (all six plain shades, each equally likely, q270/q296, Equoria-ra3gs)', () => {
     let result;
     beforeAll(() => {
       result = rollSealBrowns('American Saddlebred', 20261208, 70000);
     });
 
-    it('lists all seven shades, each 1/7', () => {
+    it('lists all six plain shades, each 1/6', () => {
       expect(result.profile.shadeBias['Seal Brown']).toEqual({
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       });
     });
 
-    it('rolls each of the seven about equally often, Standard Seal Brown included', () => {
-      const sealBrowns = allSevenNames.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
-      for (const name of allSevenNames) {
+    it('rolls each of the six about equally often, Standard Seal Brown included', () => {
+      const sealBrowns = plainSealNames.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
+      for (const name of plainSealNames) {
         const share = (result.counts.get(name) ?? 0) / sealBrowns;
-        expect([name, share > 0.129 && share < 0.157]).toEqual([name, true]);
+        // The same 0.014 either side, around 1/6 instead of 1/7.
+        expect([name, share > 0.153 && share < 0.181]).toEqual([name, true]);
       }
     });
   });
@@ -141,26 +144,25 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
       result = rollSealBrowns('Morgan', 20261209, 60000);
     });
 
-    it('lists all seven shades, each new one a 0.1 share', () => {
+    it('lists all six plain shades, each new one half an old one', () => {
       expect(result.profile.shadeBias['Seal Brown']).toEqual({
-        standard: 0.2,
-        dark: 0.2,
-        light: 0.2,
-        sealskin: 0.1,
-        black: 0.1,
-        mahogany: 0.1,
-        chocolate: 0.1,
+        standard: 0.2222,
+        dark: 0.2222,
+        light: 0.2222,
+        black: 0.1111,
+        mahogany: 0.1111,
+        chocolate: 0.1111,
       });
     });
 
-    it('rolls all seven, each new shade about 1 in 10 Morgan seal browns', () => {
-      const sealBrowns = allSevenNames.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
-      for (const name of allSevenNames) {
+    it('rolls all six, each new shade about 1 in 9 Morgan seal browns', () => {
+      const sealBrowns = plainSealNames.reduce((sum, name) => sum + (result.counts.get(name) ?? 0), 0);
+      for (const name of plainSealNames) {
         expect([name, (result.counts.get(name) ?? 0) > 0]).toEqual([name, true]);
       }
       for (const name of newNames) {
         const share = result.counts.get(name) / sealBrowns;
-        expect([name, share > 0.09 && share < 0.11]).toEqual([name, true]);
+        expect([name, share > 0.1011 && share < 0.1211]).toEqual([name, true]);
       }
     });
   });

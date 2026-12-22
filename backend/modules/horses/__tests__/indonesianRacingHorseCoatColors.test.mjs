@@ -48,6 +48,10 @@
  * Documented cost: this breed's national colors are not published as shares and the Derby count is one event; one step is
  * the most the evidence supports (Q-DESK-682 B), so Gray is still above the recorded 4.3% and later steps await Stacey.
  * The same cohort suggests more face white than the seed; Q-DESK-783 A covers only a lowering, so that is left for Stacey.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -63,7 +67,8 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Indonesian Racing Horse.txt');
 const tolerance = 0.003;
-const wholeRolls = 1000000;
+// Raised from 1,000,000 (Equoria-j6cg4): Standard Bay is now nearly a quarter of the breed.
+const wholeRolls = 1300000;
 const forcedRolls = 2000000;
 const shadeCap = 0.15;
 const familyCap = 0.3;
@@ -81,12 +86,11 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -119,20 +123,22 @@ const shadeTargets = [
   { names: ['Light Chestnut'], percent: 3.1465 },
   { names: ['Golden Chestnut'], percent: 2.0023 },
   { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 6.007 },
-  { names: ['Golden Bay'], percent: 4.2773 },
-  { names: ['Blood Bay'], percent: 5.703 },
-  { names: ['Copper Bay'], percent: 4.2773 },
-  { names: ['Mahogany Bay'], percent: 7.604 },
-  { names: ['Honey Bay'], percent: 2.3763 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.9301 })),
+  { names: ['Golden Bay'], percent: 4.2425 },
+  { names: ['Blood Bay'], percent: 5.6566 },
+  { names: ['Copper Bay'], percent: 4.2425 },
+  { names: ['Mahogany Bay'], percent: 7.5422 },
+  { names: ['Honey Bay'], percent: 2.3569 },
+  { names: ['Standard Bay'], percent: 23.0979 },
+  { names: ['Wild Bay'], percent: 0.3865 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.0851 })),
   { names: ['Nonfading Black'], percent: 4.8969 },
   { names: ['Fading Black'], percent: 1.4627 },
-  { names: ['White Grey'], percent: 3.6171 },
-  { names: ['Rose Grey'], percent: 2.6374 },
-  { names: ['Dapple Grey'], percent: 2.4639 },
-  { names: ['Steel Grey'], percent: 1.3802 },
-  { names: ['Fleabitten Grey'], percent: 0.6229 },
-  { names: ['Light Dapple Grey'], percent: 0.2786 },
+  { names: ['White Grey'], percent: 1.2222 },
+  { names: ['Rose Grey'], percent: 3.6667 },
+  { names: ['Dapple Grey'], percent: 2.4445 },
+  { names: ['Steel Grey'], percent: 1.2222 },
+  { names: ['Fleabitten Grey'], percent: 1.2222 },
+  { names: ['Light Dapple Grey'], percent: 1.2222 },
 ];
 const familyShareTargets = [
   { label: 'Chestnut', names: chestnutNames, percent: 28.6046 },
@@ -280,11 +286,13 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
     expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 0.35, 'E/e': 0.3286, 'e/e': 0.3214 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.1053,
-      'A/a': 0.36,
-      'A/A': 0.2846,
+      'A/a': 0.3564,
+      'A/A': 0.2818,
       'A/At': 0.1423,
       'At/At': 0.0178,
       'At/a': 0.09,
+      'A+/A': 0.0028,
+      'A+/a': 0.0036,
     });
     expect(profile.shadeBias.Bay).toEqual({
       standard: 0.49,
@@ -298,7 +306,7 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
     expect(profile.shadeBias.Black).toEqual({ standard: 0.77, faded: 0.23 });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.08, pangare: 0.15, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 536, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 534, status: 'derived' });
     expect(profile.markingBias.face).toEqual({ none: 0.5, star: 0.22, strip: 0.13, blaze: 0.08, snip: 0.07 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.3);
   });
@@ -361,7 +369,8 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
   });
 
   it('names every Bay horse of the real generator and namer as the direct shade roll does, and rolls its six shades within 0.15 points on a forced stream', () => {
-    expect(forced.colorNames).toEqual([...bayNames].sort());
+    // The forced loci carry no A+ allele, so this stream rolls the six plain shades and never Wild Bay.
+    expect(forced.colorNames).toEqual(bayNames.filter(name => name !== 'Wild Bay').sort());
     expect(forced.mismatches).toBe(0);
     expect([...forced.tallies.keys()].sort()).toEqual(Object.keys(bayStream.shares).sort());
     for (const [key, percent] of Object.entries(bayStream.shares)) {

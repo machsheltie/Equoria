@@ -49,6 +49,9 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -69,22 +72,21 @@ const lockstepRolls = 20000;
 const wholeSeed = 20261214;
 // Hard-coded stream sizes, each the 4 sampling deviation need of its rarest check at its tolerance (the sizing
 // test reads these same constants and fails below a literal 4 deviations, so cutting one fails it).
-const wholeRolls = 1774934;
-const forcedRolls = { Bay: 382841, 'Seal Brown': 2717, Black: 55539, Chestnut: 34816 };
+const wholeRolls = 2064000;
+const forcedRolls = { Bay: 382841, 'Seal Brown': 3110, Black: 55539, Chestnut: 34816 };
 const spaceDraws = 400;
-const spaceGenotypes = 36;
+const spaceGenotypes = 48;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealBrownKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealBrownKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -103,19 +105,22 @@ const chestnutTarget = 15;
 // Seal brown inside bay: 0.0765 / 0.7123 of the bay horses; the rest keep the bead's bay shades.
 const sealBrownTarget = 5.585;
 const bayKept = 46.415;
+// Wild Bay (Equoria-j6cg4) takes one in a hundred of A/A and A/a: 0.005 of the 0.6332 that shows bay.
+const wildBayTarget = 0.3665;
+const plainBay = bayKept - wildBayTarget;
 
 // Each shade check: the names counted, the percent of the whole breed, the family and shadeBias
 // key whose weight sets it, and the family percent.
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 22.74, family: 'Bay', key: 'standard', familyPercent: bayKept },
-  { names: ['Golden Bay'], percent: 4.18, family: 'Bay', key: 'light', familyPercent: bayKept },
-  { names: ['Blood Bay'], percent: 5.57, family: 'Bay', key: 'blood', familyPercent: bayKept },
-  { names: ['Copper Bay'], percent: 4.18, family: 'Bay', key: 'copper', familyPercent: bayKept },
-  { names: ['Mahogany Bay'], percent: 7.43, family: 'Bay', key: 'dark', familyPercent: bayKept },
-  { names: ['Honey Bay'], percent: 2.32, family: 'Bay', key: 'honey', familyPercent: bayKept },
+  { names: ['Standard Bay'], percent: 22.5638, family: 'Bay', key: 'standard', familyPercent: plainBay },
+  { names: ['Golden Bay'], percent: 4.1444, family: 'Bay', key: 'light', familyPercent: plainBay },
+  { names: ['Blood Bay'], percent: 5.5258, family: 'Bay', key: 'blood', familyPercent: plainBay },
+  { names: ['Copper Bay'], percent: 4.1444, family: 'Bay', key: 'copper', familyPercent: plainBay },
+  { names: ['Mahogany Bay'], percent: 7.3678, family: 'Bay', key: 'dark', familyPercent: plainBay },
+  { names: ['Honey Bay'], percent: 2.3024, family: 'Bay', key: 'honey', familyPercent: plainBay },
   ...sealBrownNames.map((name, i) => ({
     names: [name],
-    percent: sealBrownTarget / 7,
+    percent: sealBrownTarget / 6,
     family: 'Seal Brown',
     key: sealBrownKeys[i],
     familyPercent: sealBrownTarget,
@@ -316,6 +321,7 @@ describe('Cavallo Romano della Maremma Laziale coat colors (Equoria-wusnv)', () 
   it('rolls bay (seal brown inside it) at 52, black at 21 and chestnut at 15', () => {
     near(families, [...bayNames, ...sealBrownNames], bayTarget);
     near(families, sealBrownNames, sealBrownTarget);
+    near(families, ['Wild Bay'], wildBayTarget, 0.05);
     near(families, blackNames, blackTarget);
     near(families, chestnutNames, chestnutTarget);
   });
@@ -340,14 +346,15 @@ describe('Cavallo Romano della Maremma Laziale coat colors (Equoria-wusnv)', () 
     }
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown coats', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown coats', () => {
     for (const check of shadeFamily('Seal Brown')) {
       nearShade(check);
     }
   });
 
-  it('never rolls Wild Bay (the bead gives it 0)', () => {
-    expect(families.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele only (owner rulings 2026-12-17 and 2026-12-22; the bead gave it 0)', () => {
+    expect(families.counts.has('Wild Bay')).toBe(true);
+    // The forced streams carry no A+ allele.
     for (const result of forced.values()) {
       expect([...result.namesByShade.values()].some(names => names.has('Wild Bay'))).toBe(false);
     }

@@ -36,6 +36,10 @@
  * Stream sizes are hard-coded constants; the last test reads those same constants and the tallied sizes and fails
  * below a literal 4 sampling deviations (cutting any stream fails it).
  *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: only some shades
+ * of bay and chestnut rolled, and never Wild Bay. New contract: every shade of each color rolls, and Wild Bay is rare and
+ * counted inside bay. Color family totals are unchanged.
+ *
  * Coverage table (tolerance in points of the whole breed; sd multiple at the tallied size; Equoria-bllre):
  *   family / check        whole-breed share   stream                      tolerance  sd multiple
  *   Chestnut              52.25               whole breed (443,545)       0.30       4.00
@@ -43,10 +47,10 @@
  *   Black                 9.5                 whole breed                 0.30       6.82
  *   Seal Brown            4.519               whole breed                 0.30       9.6
  *   Grey                  5                   whole breed                 0.30       9.2
- *   Chestnut shades (3)   14.27-19.01         forced Chestnut             0.15       4.00
- *   Bay shades (3)        8.6193-11.4924      forced Bay                  0.15       4.00
+ *   Chestnut shades (5)   3.6575-15.153       forced Chestnut             0.15       4.00
+ *   Bay shades (6)        1.4243-13.9582      forced Bay                  0.15       4.00
  *   Black shades (2)      4.75                forced Black                0.15       4.00
- *   Seal Brown shades (7) 0.6456              forced Seal Brown           0.15       4.00
+ *   Seal Brown shades (6) 0.7532              forced Seal Brown           0.15       4.00
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -66,9 +70,9 @@ const wholeSeed = 20261217;
 // test reads these same constants and fails below a literal 4 deviations, so cutting one fails it).
 const wholeRolls = 443545;
 const spaceDraws = 400;
-const spaceGenotypes = 162;
+const spaceGenotypes = 216;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Light Seal Brown',
@@ -76,9 +80,15 @@ const sealNames = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const grey = 'GREY';
@@ -92,15 +102,22 @@ const familyTargets = [
 ];
 
 const shadeTargets = [
-  { names: ['Light Chestnut'], percent: 14.27 },
-  { names: ['Red Chestnut'], percent: 18.97 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 19.01 },
-  { names: ['Standard Bay'], percent: 11.4924 },
-  { names: ['Golden Bay'], percent: 8.6193 },
-  { names: ['Mahogany Bay'], percent: 8.6193 },
+  // Standard joins at 29 and Golden at 7 in a hundred; the researched 25 / 40 / 35 keep their proportions in the rest.
+  { names: ['Standard Chestnut'], percent: 15.1525 },
+  { names: ['Golden Chestnut'], percent: 3.6575 },
+  { names: ['Light Chestnut'], percent: 8.36 },
+  { names: ['Red Chestnut'], percent: 13.376 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 11.704 },
+  // Plain bay is 28.731 less the 0.245 that is Wild Bay.
+  { names: ['Standard Bay'], percent: 13.9581 },
+  { names: ['Golden Bay'], percent: 2.5637 },
+  { names: ['Blood Bay'], percent: 3.4183 },
+  { names: ['Copper Bay'], percent: 2.5637 },
+  { names: ['Mahogany Bay'], percent: 4.5578 },
+  { names: ['Honey Bay'], percent: 1.4243 },
   { names: ['Nonfading Black'], percent: 4.75 },
   { names: ['Fading Black'], percent: 4.75 },
-  ...sealNames.map(name => ({ names: [name], percent: 4.519 / 7 })),
+  ...sealNames.map(name => ({ names: [name], percent: 4.519 / 6 })),
 ];
 
 // One forced-loci stream per color family: the loci that make every horse of the family, the family's share of
@@ -112,15 +129,28 @@ const forcedStreams = [
     seed: 20261218,
     loci: { E_Extension: 'e/e', A_Agouti: 'A/A', G_Gray: 'g/g' },
     familyPercent: 52.25,
-    shades: { light: ['Light Chestnut'], medium: ['Red Chestnut'], dark: ['Dark Chestnut', 'Liver Chestnut'] },
+    shades: {
+      standard: ['Standard Chestnut'],
+      golden: ['Golden Chestnut'],
+      light: ['Light Chestnut'],
+      medium: ['Red Chestnut'],
+      dark: ['Dark Chestnut', 'Liver Chestnut'],
+    },
   },
   {
     family: 'Bay',
-    rolls: 140881,
+    rolls: 146000,
     seed: 20261219,
     loci: { E_Extension: 'E/e', A_Agouti: 'A/A', G_Gray: 'g/g' },
-    familyPercent: 28.731,
-    shades: { light: ['Golden Bay'], standard: ['Standard Bay'], dark: ['Mahogany Bay'] },
+    familyPercent: 28.486,
+    shades: {
+      standard: ['Standard Bay'],
+      light: ['Golden Bay'],
+      blood: ['Blood Bay'],
+      copper: ['Copper Bay'],
+      dark: ['Mahogany Bay'],
+      honey: ['Honey Bay'],
+    },
   },
   {
     family: 'Black',
@@ -132,7 +162,7 @@ const forcedStreams = [
   },
   {
     family: 'Seal Brown',
-    rolls: 1779,
+    rolls: 2020,
     seed: 20261221,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', G_Gray: 'g/g' },
     familyPercent: 4.519,
@@ -143,7 +173,6 @@ const forcedStreams = [
       black: ['Black Seal Brown'],
       mahogany: ['Mahogany Seal Brown'],
       chocolate: ['Chocolate Seal Brown'],
-      sealskin: ['Sealskin'],
     },
   },
 ];
@@ -273,11 +302,13 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.55, 'E/e': 0.315, 'E/E': 0.135 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2223,
-      'A/a': 0.3733,
-      'A/A': 0.1991,
+      'A/a': 0.3696,
+      'A/A': 0.1971,
       'A/At': 0.0996,
       'At/At': 0.0124,
       'At/a': 0.0933,
+      'A+/A': 0.002,
+      'A+/a': 0.0037,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.0425, 'G/G': 0.0075 });
   });
@@ -314,6 +345,7 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
     for (const { names, percent } of familyTargets) {
       near(whole, names, percent, familyTolerance);
     }
+    near(whole, ['Wild Bay'], 0.245, 0.05);
   });
 
   it('names every horse of each forced family as the direct shade roll does, and maps every shade to its names', () => {

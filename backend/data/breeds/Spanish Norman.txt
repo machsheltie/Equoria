@@ -24,11 +24,15 @@
 -- Markings and modifier prevalences are the standard defaults. Not gaited; default discipline Combined Driving.
 -- Conformation, gait and temperament values are the bead's. appearanceTendencyMeans are ruleComputedMeans
 -- on this profile, status derived.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Spanish Norman', 'Combined Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
-    "A_Agouti": ["A/A", "A/At", "At/At", "a/a"],
+    "A_Agouti": ["A/A", "A/At", "At/At", "a/a", "A+/A+", "A+/A", "A+/At", "A+/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -50,7 +54,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/E": 1.0},
-    "A_Agouti": {"A/A": 0.4073, "A/At": 0.2036, "At/At": 0.0255, "a/a": 0.3636},
+    "A_Agouti": {"A/A": 0.4032, "A/At": 0.2036, "At/At": 0.0255, "a/a": 0.3636, "A+/A": 0.0041},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
@@ -85,14 +89,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 538, "status": "derived"},
+    "bayBlackDistribution": {"value": 536, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.77, "faded": 0.23}
   },
   "advancedMarkingsBias": {

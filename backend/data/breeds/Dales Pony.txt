@@ -10,11 +10,15 @@
 -- snip on the face and hind-fetlock leg white, so strip, blaze, sock and stocking were each lowered one
 -- small step (5 points moved to none and to the low coronet and pastern marks). Registry Section B
 -- mismarks are not modeled as a separate route; the per-leg chance and four-leg cap are unchanged.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dales Pony', 'Combined Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -36,7 +40,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/E": 1.0},
-    "A_Agouti": {"a/a": 0.7912, "A/a": 0.08, "A/A": 0.0696, "A/At": 0.0348, "At/At": 0.0044, "At/a": 0.02},
+    "A_Agouti": {"a/a": 0.7912, "A/a": 0.0792, "A/A": 0.0689, "A/At": 0.0348, "At/At": 0.0044, "At/a": 0.02, "A+/A": 0.0007, "A+/a": 0.0008},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
@@ -71,15 +75,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 556, "status": "derived"},
+    "bayBlackDistribution": {"value": 554, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
-        "Black": {"standard": 0.77, "faded": 0.23}
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
+    "Black": {"standard": 0.77, "faded": 0.23},
+    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
+    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

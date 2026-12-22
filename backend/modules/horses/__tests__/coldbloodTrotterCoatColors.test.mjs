@@ -37,7 +37,8 @@ const familyRolls = 450000;
 const familySeed = 20261211;
 // Forced-loci shade streams: base color fixed, only the shade rolls. Share within family x family percent.
 const shadeStreams = [
-  { id: 'Bay', rolls: 260000, seed: 20261212, e: { 'E/E': 1 }, a: { 'A/A': 1 }, familyPercent: 38.997 },
+  // The bay stream forces A/A, so it rolls the plain shades: 38.997 less the 0.336 that is Wild Bay.
+  { id: 'Bay', rolls: 275000, seed: 20261212, e: { 'E/E': 1 }, a: { 'A/A': 1 }, familyPercent: 38.661 },
   { id: 'Black', rolls: 240000, seed: 20261213, e: { 'E/E': 1 }, a: { 'a/a': 1 }, familyPercent: 24.5 },
   { id: 'Chestnut', rolls: 160000, seed: 20261214, e: { 'e/e': 1 }, a: { 'a/a': 1 }, familyPercent: 30 },
   { id: 'Seal Brown', rolls: 5000, seed: 20261215, e: { 'E/E': 1 }, a: { 'At/a': 1 }, familyPercent: 6.503 },
@@ -45,7 +46,7 @@ const shadeStreams = [
 const familyTolerance = 0.3;
 const shadeTolerance = 0.15;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Light Seal Brown',
@@ -53,9 +54,15 @@ const sealNames = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 
@@ -69,25 +76,29 @@ const familyTargets = [
 
 // Shade targets, percent of the whole breed, with the family percent and shadeBias key that set them.
 const shadeTargets = [
-  { names: ['Golden Bay'], percent: 11.6991, family: 'Bay', key: 'light', familyPercent: 38.997 },
-  { names: ['Standard Bay'], percent: 15.5988, family: 'Bay', key: 'standard', familyPercent: 38.997 },
-  { names: ['Mahogany Bay'], percent: 11.6991, family: 'Bay', key: 'dark', familyPercent: 38.997 },
-  { names: ['Light Chestnut'], percent: 9, family: 'Chestnut', key: 'light', familyPercent: 30 },
-  { names: ['Red Chestnut'], percent: 12, family: 'Chestnut', key: 'medium', familyPercent: 30 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 9, family: 'Chestnut', key: 'dark', familyPercent: 30 },
+  { names: ['Standard Bay'], percent: 18.9439, family: 'Bay', key: 'standard', familyPercent: 38.661 },
+  { names: ['Golden Bay'], percent: 3.4795, family: 'Bay', key: 'light', familyPercent: 38.661 },
+  { names: ['Blood Bay'], percent: 4.6393, family: 'Bay', key: 'blood', familyPercent: 38.661 },
+  { names: ['Copper Bay'], percent: 3.4795, family: 'Bay', key: 'copper', familyPercent: 38.661 },
+  { names: ['Mahogany Bay'], percent: 6.1858, family: 'Bay', key: 'dark', familyPercent: 38.661 },
+  { names: ['Honey Bay'], percent: 1.9331, family: 'Bay', key: 'honey', familyPercent: 38.661 },
+  { names: ['Standard Chestnut'], percent: 8.7, family: 'Chestnut', key: 'standard', familyPercent: 30 },
+  { names: ['Red Chestnut'], percent: 9.6, family: 'Chestnut', key: 'medium', familyPercent: 30 },
+  { names: ['Light Chestnut'], percent: 3.3, family: 'Chestnut', key: 'light', familyPercent: 30 },
+  { names: ['Golden Chestnut'], percent: 2.1, family: 'Chestnut', key: 'golden', familyPercent: 30 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 6.3, family: 'Chestnut', key: 'dark', familyPercent: 30 },
   { names: ['Nonfading Black'], percent: 12.25, family: 'Black', key: 'standard', familyPercent: 24.5 },
   { names: ['Fading Black'], percent: 12.25, family: 'Black', key: 'faded', familyPercent: 24.5 },
   ...[
     ['Standard Seal Brown', 'standard'],
     ['Light Seal Brown', 'light'],
     ['Dark Seal Brown', 'dark'],
-    ['Sealskin', 'sealskin'],
     ['Black Seal Brown', 'black'],
     ['Mahogany Seal Brown', 'mahogany'],
     ['Chocolate Seal Brown', 'chocolate'],
   ].map(([name, key]) => ({
     names: [name],
-    percent: 6.503 / 7,
+    percent: 6.503 / 6,
     family: 'Seal Brown',
     key,
     familyPercent: 6.4964,
@@ -145,8 +156,10 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe, Equoria-wumgt)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.4523, 'E/E': 0.2477 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
-      'A/a': 0.3342,
-      'A/A': 0.1486,
+      'A/a': 0.3309,
+      'A/A': 0.1471,
+      'A+/A': 0.0015,
+      'A+/a': 0.0033,
       'A/At': 0.0743,
       'At/At': 0.0093,
       'At/a': 0.0836,
@@ -171,6 +184,9 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe, Equoria-wumgt)', () => {
     for (const { names, percent } of familyTargets) {
       near(familyStream, names, percent, familyTolerance);
     }
+    // The forced bay stream carries no A+ allele, so Wild Bay is checked here and never rolls there.
+    near(familyStream, ['Wild Bay'], 0.336, 0.06);
+    expect(shadeStreamsById.Bay.counts.has('Wild Bay')).toBe(false);
     const [bay, black, chestnut] = [familyTargets[0], familyTargets[1], familyTargets[2]].map(({ names }) =>
       share(familyStream, names),
     );

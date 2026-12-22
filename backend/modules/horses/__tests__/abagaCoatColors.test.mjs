@@ -13,6 +13,9 @@
  *
  * Drives the real generator and color engine with the breed's real seed file
  * profile and a seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,7 +35,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -72,7 +74,7 @@ describe('Abaga coat colors (Equoria-5okvg)', () => {
 
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
 
-  it('rolls only Nonfading Black, Fading Black and the seven Seal Brown shades', () => {
+  it('rolls only Nonfading Black, Fading Black and the six Seal Brown shades', () => {
     expect([...counts.keys()].sort()).toEqual(['Fading Black', 'Nonfading Black', ...sealBrownNames].sort());
   });
 
@@ -92,7 +94,7 @@ describe('Abaga coat colors (Equoria-5okvg)', () => {
     expect(Math.abs(share(['Fading Black']) - 0.021)).toBeLessThan(0.003);
   });
 
-  it('rolls Seal Brown about 2.6% of the time, in all seven shades about equally', () => {
+  it('rolls Seal Brown about 2.6% of the time, in all six shades about equally', () => {
     expect(Math.abs(share(sealBrownNames) - 0.026)).toBeLessThan(0.003);
     const sealTotal = sealBrownNames.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0);
     const fair = sealTotal / sealBrownNames.length;
@@ -111,7 +113,7 @@ describe('Abaga coat colors (Equoria-5okvg)', () => {
     }
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Black', 'Seal Brown']);
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
+      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'standard'].sort(),
     );
     expect(new Set(Object.values(profile.shadeBias['Seal Brown'])).size).toBe(1);
   });

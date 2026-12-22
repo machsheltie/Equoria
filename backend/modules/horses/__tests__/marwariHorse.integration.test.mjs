@@ -74,16 +74,18 @@ describe('Marwari horse in the real database (Equoria-rewjo)', () => {
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.7, 'G/g': 0.25, 'G/G': 0.05 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.1,
-      'A/a': 0.36,
-      'A/A': 0.288,
+      'A/a': 0.3564,
+      'A/A': 0.2851,
       'A/At': 0.144,
       'At/At': 0.018,
       'At/a': 0.09,
+      'A+/A': 0.0029,
+      'A+/a': 0.0036,
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
     expect(alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 536, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 533, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

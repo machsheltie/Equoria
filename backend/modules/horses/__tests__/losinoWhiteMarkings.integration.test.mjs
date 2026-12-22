@@ -93,7 +93,7 @@ describe('Losino horse white markings in the real database (Equoria-hkyfk)', () 
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.03, 'E/e': 0.3, 'E/E': 0.67 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.92);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 559, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 557, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
     expect(markingBias.legsGeneralProbability).toBe(0.08);
     expect(markingBias.legSpecificProbabilities).toEqual(newLegTypes);

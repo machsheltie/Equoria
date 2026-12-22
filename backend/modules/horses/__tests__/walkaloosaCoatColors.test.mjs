@@ -12,12 +12,17 @@
  *
  * Coverage table (tolerance 0.15 points everywhere; sd multiple = 0.15 / sd of the largest share in the family):
  *   family                      seed share            stream                          rolls    sd multiple (min)
- *   every allele pair (23)      1 to 90 of founders   whole breed genotypes           2000000  4.3
+ *   every allele pair (25)      0.2 to 90 of founders   whole breed genotypes           2000000  4.3
  *   leopard names x shades (20) 1.1 to 10.3 founders  whole breed phenotypes          2000000  6.9
- *   non-leopard names (53)      5 of founders in all  forced lp/lp, within non-leopard 1600000 5.6
- *   seal brown names (11)       0.07 of founders      forced E/E At/At lp/lp          800000   4.3
+ *   non-leopard names (92)      5 of founders in all  forced lp/lp, within non-leopard 1600000 5.6
+ *   seal brown names (19)       0.07 of founders      forced E/E At/At lp/lp          800000   4.0
  *   sooty / pangare / flaxen    15 / 6 / 10           generateBooleanModifiers        1000000  4.2
  *   rabicano                    1                     generateBooleanModifiers        1000000  15.0
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some shades and Wild
+ * Bay never rolled, Sealskin was a plain seal brown, and 53 non-leopard and 11 seal brown names and shades rolled. New
+ * contract: every shade of each color rolls, Wild Bay is rare and Sealskin needs cream: 92 and 19. Color totals are unchanged.
+ * The deviations below were measured on the old contract.
  * Worst deviation over 6 seeds (the committed one and 5 others, scratch run): at most 0.083 (genotype pairs; leopard names 0.046, non-leopard 0.061, seal brown 0.082, modifiers 0.056) points.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -39,7 +44,17 @@ const seeds = { whole: 20261224, nonLeopard: 20261225, sealBrown: 20261226, modi
 
 const variedWeights = {
   E_Extension: { 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 },
-  A_Agouti: { 'a/a': 0.3, 'A/a': 0.36, 'A/A': 0.16, 'A/At': 0.08, 'At/At': 0.01, 'At/a': 0.09 },
+  // Equoria-j6cg4: 1% of A/A and of A/a carries Wild Bay (A+).
+  A_Agouti: {
+    'a/a': 0.3,
+    'A/a': 0.3564,
+    'A/A': 0.1584,
+    'A/At': 0.08,
+    'At/At': 0.01,
+    'At/a': 0.09,
+    'A+/A': 0.0016,
+    'A+/a': 0.0036,
+  },
   Cr_Cream: { 'n/n': 0.9, 'n/Cr': 0.1 },
   D_Dun: { 'D/nd1': 0.05, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.7 },
   Rn_Roan: { 'rn/rn': 0.9, 'Rn/rn': 0.1 },
@@ -86,73 +101,120 @@ const leopardShares = {
 };
 /** Share of the non-leopard horses, per cent, of each name and shade. */
 const nonLeopardShares = {
-  'Bay Dun Roan|standard': 0.189,
+  'Bay Dun Roan|dark': 0.0567,
+  'Bay Dun Roan|light': 0.0567,
+  'Bay Dun Roan|standard': 0.0756,
   'Bay Dun|dark': 0.5103,
   'Bay Dun|light': 0.5103,
   'Bay Dun|standard': 0.6804,
-  'Bay Roan|standard': 3.612,
-  'Black Seal Brown|standard': 0.7695,
+  'Bay Roan|dark': 1.0836,
+  'Bay Roan|light': 1.0836,
+  'Bay Roan|standard': 1.4448,
+  'Black Seal Brown|standard': 0.8978,
+  'Blood Bay|standard': 3.8447,
   'Blue Roan|dark': 0.4011,
   'Blue Roan|light': 0.8022,
   'Blue Roan|standard': 0.8022,
-  'Buckskin Roan|standard': 0.399,
-  'Buttermilk Buckskin|standard': 1.0773,
-  'Chocolate Seal Brown|standard': 0.7695,
-  'Classic Buckskin|standard': 1.0773,
-  'Dark Chestnut|standard': 4.3315,
-  'Dark Palomino|standard': 0.7695,
-  'Dark Seal Brown|standard': 0.7695,
-  'Dunalino|standard': 0.135,
-  'Dunskin|standard': 0.189,
+  'Buckskin Roan|dark': 0.1197,
+  'Buckskin Roan|light': 0.1197,
+  'Buckskin Roan|standard': 0.1596,
+  'Buttermilk Buckskin|standard': 0.6052,
+  'Chocolate Palomino|standard': 0.2052,
+  'Chocolate Seal Brown|standard': 0.8978,
+  'Classic Buckskin|standard': 1.6019,
+  'Classic Palomino|standard': 0.8977,
+  'Copper Bay|standard': 2.8835,
+  'Copper Buckskin|standard': 0.356,
+  'Dark Chestnut|standard': 2.4239,
+  'Dark Palomino|standard': 0.3078,
+  'Dark Seal Brown|standard': 0.8978,
+  'Dunalino|dark': 0.0405,
+  'Dunalino|light': 0.0405,
+  'Dunalino|standard': 0.054,
+  'Dunskin|dark': 0.0567,
+  'Dunskin|light': 0.0567,
+  'Dunskin|standard': 0.0756,
   'Fading Black|standard': 8.0797,
-  'Golden Bay|standard': 9.6957,
-  'Golden Buckskin|standard': 1.4364,
-  'Golden Palomino|standard': 1.026,
-  'Grulla Roan|standard': 0.0945,
+  'Golden Bay|standard': 2.8835,
+  'Golden Buckskin|standard': 0.9968,
+  'Golden Chestnut|standard': 1.616,
+  'Golden Palomino|standard': 0.6412,
+  'Grulla Roan|dark': 0.0284,
+  'Grulla Roan|light': 0.0284,
+  'Grulla Roan|standard': 0.0378,
   'Grulla|dark': 0.1701,
   'Grulla|light': 0.1701,
   'Grulla|mouse': 0.1701,
   'Grulla|slate': 0.1701,
   'Grulla|standard': 0.1701,
-  'Light Chestnut|standard': 6.9255,
-  'Light Palomino|standard': 0.7695,
-  'Light Seal Brown|standard': 0.7695,
-  'Liver Chestnut|standard': 2.594,
-  'Mahogany Bay|standard': 9.6957,
-  'Mahogany Seal Brown|standard': 0.7695,
+  'Honey Bay|standard': 1.6019,
+  'Isabella Palomino|standard': 0.1283,
+  'Light Chestnut|standard': 2.5393,
+  'Light Palomino|standard': 0.3847,
+  'Light Seal Brown|standard': 0.8978,
+  'Liver Chestnut|standard': 2.4239,
+  'Mahogany Bay|standard': 5.1262,
+  'Mahogany Seal Brown|standard': 0.8978,
   'Nonfading Black|standard': 8.0797,
-  'Palomino Roan|standard': 0.285,
-  'Red Chestnut|standard': 9.234,
-  'Red Dun Roan|standard': 0.135,
+  'Palomino Roan|dark': 0.0855,
+  'Palomino Roan|light': 0.0855,
+  'Palomino Roan|standard': 0.114,
+  'Red Chestnut|standard': 7.3872,
+  'Red Dun Roan|dark': 0.0405,
+  'Red Dun Roan|light': 0.0405,
+  'Red Dun Roan|standard': 0.054,
   'Red Dun|dark': 0.3645,
   'Red Dun|light': 0.486,
   'Red Dun|standard': 0.3645,
   'Red Roan|dark': 0.4691,
   'Red Roan|light': 1.1727,
   'Red Roan|standard': 0.9382,
-  'Seal Brown Dunskin|standard': 0.0315,
-  'Seal Brown Roan|standard': 0.7,
-  'Seal Buckskin|standard': 0.5985,
-  'Seal Dun|standard': 0.2835,
-  'Sealskin|standard': 0.7695,
+  'Seal Brown Dunskin|dark': 0.0095,
+  'Seal Brown Dunskin|light': 0.0095,
+  'Seal Brown Dunskin|standard': 0.0126,
+  'Seal Brown Roan|dark': 0.21,
+  'Seal Brown Roan|light': 0.21,
+  'Seal Brown Roan|standard': 0.28,
+  'Seal Buckskin|dark': 0.1496,
+  'Seal Buckskin|light': 0.1496,
+  'Seal Buckskin|standard': 0.1496,
+  'Seal Dun|dark': 0.0851,
+  'Seal Dun|light': 0.0851,
+  'Seal Dun|standard': 0.1134,
+  'Sealskin|standard': 0.1496,
   'Smoky Black|standard': 1.7955,
-  'Smoky Grulla|standard': 0.0945,
-  'Standard Bay|standard': 12.9276,
-  'Standard Seal Brown|standard': 0.7695,
+  'Smoky Grulla|dark': 0.0284,
+  'Smoky Grulla|light': 0.0284,
+  'Smoky Grulla|standard': 0.0378,
+  'Standard Bay|standard': 15.6991,
+  'Standard Chestnut|standard': 6.6947,
+  'Standard Seal Brown|standard': 0.8978,
+  'Wild Bay|standard': 0.2801,
+  'Wild Buckskin|dark': 0.0093,
+  'Wild Buckskin|light': 0.0093,
+  'Wild Buckskin|standard': 0.0124,
 };
 /** Share of the non-leopard seal browns, per cent, of each name and shade. */
 const sealBrownShares = {
-  'Black Seal Brown|standard': 10.9929,
-  'Chocolate Seal Brown|standard': 10.9929,
-  'Dark Seal Brown|standard': 10.9929,
-  'Light Seal Brown|standard': 10.9929,
-  'Mahogany Seal Brown|standard': 10.9929,
-  'Seal Brown Dunskin|standard': 0.45,
-  'Seal Brown Roan|standard': 10,
-  'Seal Buckskin|standard': 8.55,
-  'Seal Dun|standard': 4.05,
-  'Sealskin|standard': 10.9929,
-  'Standard Seal Brown|standard': 10.9929,
+  'Black Seal Brown|standard': 12.825,
+  'Chocolate Seal Brown|standard': 12.825,
+  'Dark Seal Brown|standard': 12.825,
+  'Light Seal Brown|standard': 12.825,
+  'Mahogany Seal Brown|standard': 12.825,
+  'Seal Brown Dunskin|dark': 0.135,
+  'Seal Brown Dunskin|light': 0.135,
+  'Seal Brown Dunskin|standard': 0.18,
+  'Seal Brown Roan|dark': 3,
+  'Seal Brown Roan|light': 3,
+  'Seal Brown Roan|standard': 4,
+  'Seal Buckskin|dark': 2.1375,
+  'Seal Buckskin|light': 2.1375,
+  'Seal Buckskin|standard': 2.1375,
+  'Seal Dun|dark': 1.215,
+  'Seal Dun|light': 1.215,
+  'Seal Dun|standard': 1.62,
+  'Sealskin|standard': 2.1375,
+  'Standard Seal Brown|standard': 12.825,
 };
 const modifierShares = { sooty: 15, pangare: 6, flaxen: 10, rabicano: 1 };
 
@@ -249,8 +311,11 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     };
     expect(profile.alleleWeights).toEqual(weights);
     expect(Object.keys(profile.allowedAlleles).sort()).toEqual(Object.keys(weights).sort());
+    // Two Wild Bay copies, or one beside At, are allowed for foals; no founder starts with them.
+    const foalOnly = { A_Agouti: ['A+/A+', 'A+/At'] };
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      expect([locus, [...pairs].sort()]).toEqual([locus, Object.keys(weights[locus]).sort()]);
+      const listed = [...Object.keys(weights[locus]), ...(foalOnly[locus] ?? [])];
+      expect([locus, [...pairs].sort()]).toEqual([locus, listed.sort()]);
     }
   });
 
@@ -303,16 +368,16 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     ];
     expect(Object.keys(variedWeights)).toHaveLength(7);
     expect(Object.keys(leopardShares)).toHaveLength(20);
-    expect(Object.keys(nonLeopardShares)).toHaveLength(53);
-    expect(Object.keys(sealBrownShares)).toHaveLength(11);
+    expect(Object.keys(nonLeopardShares)).toHaveLength(92);
+    expect(Object.keys(sealBrownShares)).toHaveLength(19);
     expect(Object.keys(modifierShares)).toHaveLength(4);
-    expect(checks).toHaveLength(23 + 20 + 53 + 11 + 4);
+    expect(checks).toHaveLength(25 + 20 + 92 + 19 + 4);
     expect(checks.filter(([p, n]) => tolerance < 4 * sdPoints(p, n))).toEqual([]);
   });
 
   it('leaves the derived appearance tendency means as the rule computes them (no changed input feeds them)', () => {
     const means = profile.appearanceTendencyMeans;
-    const expected = { bayBlackDistribution: 545, sooty: 396, pangare: 345, flaxen: 372 };
+    const expected = { bayBlackDistribution: 543, sooty: 396, pangare: 345, flaxen: 372 };
     expect({
       bayBlackDistribution: means.bayBlackDistribution.value,
       sooty: means.sooty.value,

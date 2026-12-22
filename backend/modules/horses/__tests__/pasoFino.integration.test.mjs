@@ -73,7 +73,7 @@ const priorProfile = () => {
   previous.alleleWeights.Rn_Roan = { 'rn/rn': 0.97, 'Rn/rn': 0.03 };
   previous.allowedAlleles.D_Dun = ['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2'];
   previous.alleleWeights.D_Dun = { 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 543, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 541, status: 'derived' };
   const means = {
     conformation: { head: 80, neck: 84, shoulders: 82, back: 80, hindquarters: 80, legs: 82, hooves: 84, topline: 76 },
     gaits: { walk: 80, trot: 58, canter: 74, gallop: 62, gaiting: 86 },
@@ -101,6 +101,20 @@ const priorProfile = () => {
 };
 
 const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.28, 'A/a': 0.3456, 'A/A': 0.18432, 'A/At': 0.09216, 'At/At': 0.01152, 'At/a': 0.0864 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 544, status: 'derived' },
+  },
+};
 
 describe('Paso Fino in the real database (Equoria-hnino)', () => {
   let row;
@@ -136,7 +150,7 @@ describe('Paso Fino in the real database (Equoria-hnino)', () => {
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.98, 'Rn/rn': 0.02 });
     expect(alleleWeights.E_Extension['e/e']).toBe(0.32);
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.28);
-    expect(appearanceTendencyMeans.bayBlackDistribution.value).toBe(544);
+    expect(appearanceTendencyMeans.bayBlackDistribution.value).toBe(542);
   });
 
   it('stores all 12 temperament percentages, totalling 100, and the research means', () => {
@@ -171,7 +185,7 @@ describe('Paso Fino in the real database (Equoria-hnino)', () => {
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         // This migration predates Q-DESK-756 C (Equoria-lzmqh), which removed the D allele later: expect the seed
         // with the dun locus as this migration left it.
-        const atThisMigration = JSON.parse(JSON.stringify(profile));
+        const atThisMigration = JSON.parse(JSON.stringify(replayed));
         atThisMigration.allowedAlleles.D_Dun = priorProfile().allowedAlleles.D_Dun;
         atThisMigration.alleleWeights.D_Dun = priorProfile().alleleWeights.D_Dun;
         expect(rows).toEqual([
@@ -191,9 +205,9 @@ describe('Paso Fino in the real database (Equoria-hnino)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights.G_Gray).toEqual(profile.alleleWeights.G_Gray);
-      expect(result.breedGeneticProfile.temperamentWeights).toEqual(profile.temperamentWeights);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights.G_Gray).toEqual(replayed.alleleWeights.G_Gray);
+      expect(result.breedGeneticProfile.temperamentWeights).toEqual(replayed.temperamentWeights);
     });
   });
 

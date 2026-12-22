@@ -44,6 +44,10 @@
  * 44444, 555555) were tried by scratch script on the whole-breed and forced streams (same rolls): the worst shade deviation was
  * 0.54 of its tolerance (seed 3333, about 2.3 sampling deviations), the worst family 0.29 (seed 44444) and the worst Seal Brown
  * within-family shade 0.35 (seed 555555); the chosen seed 20264201 measured 0.44, 0.20 and 0.37.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -58,7 +62,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Silesian horse.txt');
 const genotypeTolerance = 0.003;
-const wholeRolls = 1300000;
+const wholeRolls = 1381000;
 const sealRolls = 1000000;
 const shadeCap = 0.15;
 const familyCap = 0.3;
@@ -75,7 +79,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -85,29 +88,46 @@ const wholeSeed = 20264201;
 const sealSeed = 20264202;
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 20.887152 },
-  { names: ['Golden Bay'], percent: 15.665364 },
-  { names: ['Mahogany Bay'], percent: 15.665364 },
+  { names: ['Standard Bay'], percent: 25.3666 },
+  { names: ['Golden Bay'], percent: 4.6592 },
+  { names: ['Mahogany Bay'], percent: 8.283 },
+  { names: ['Blood Bay'], percent: 6.2122 },
+  { names: ['Copper Bay'], percent: 4.6592 },
+  { names: ['Honey Bay'], percent: 2.5884 },
+  { names: ['Wild Bay'], percent: 0.4493 },
   { names: ['Nonfading Black'], percent: 7.03868 },
   { names: ['Fading Black'], percent: 7.03868 },
-  { names: ['Light Chestnut'], percent: 3.96 },
-  { names: ['Red Chestnut'], percent: 5.28 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 3.96 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.214966 })),
-  { names: ['Dapple Grey'], percent: 1.605335 },
-  { names: ['Steel Grey'], percent: 1.113282 },
-  { names: ['Rose Grey'], percent: 2.96175 },
-  { names: ['White Grey'], percent: 5.009746 },
-  { names: ['Fleabitten Grey'], percent: 0.533963 },
-  { names: ['Light Dapple Grey'], percent: 0.775924 },
+  { names: ['Light Chestnut'], percent: 1.452 },
+  { names: ['Red Chestnut'], percent: 4.224 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 2.772 },
+  { names: ['Standard Chestnut'], percent: 3.828 },
+  { names: ['Golden Chestnut'], percent: 0.924 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.4175 })),
+  { names: ['Dapple Grey'], percent: 2.6667 },
+  { names: ['Steel Grey'], percent: 1.3333 },
+  { names: ['Rose Grey'], percent: 4 },
+  { names: ['White Grey'], percent: 1.3333 },
+  { names: ['Fleabitten Grey'], percent: 1.3333 },
+  { names: ['Light Dapple Grey'], percent: 1.3333 },
 ];
 const familyShareTargets = [
-  { label: 'Bay', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 52.21788 },
+  {
+    label: 'Bay',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 52.21788,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 8.50476 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 14.07736 },
   {
     label: 'Chestnut',
-    names: ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Light Chestnut',
+      'Red Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 13.2,
   },
   { label: 'Grey (all stages)', names: greyNames, percent: 12 },
@@ -221,7 +241,7 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
   it('reads its own seed file: the parsed breed name is exactly Silesian horse, only listed genotypes roll, streams ran in full', () => {
     expect(breedName).toBe('Silesian horse');
     expect(offList).toBe(0);
-    expect(wholeTotal).toBe(1300000);
+    expect(wholeTotal).toBe(1381000);
     expect(sealTotal).toBe(1000000);
   });
 
@@ -239,44 +259,53 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.15, 'E/e': 0.42, 'E/E': 0.43 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.1882,
-      'A/a': 0.4059,
-      'A/A': 0.1948,
+      'A/a': 0.4018,
+      'A/A': 0.1929,
       'A/At': 0.0974,
       'At/At': 0.0122,
       'At/a': 0.1015,
+      'A+/A': 0.0019,
+      'A+/a': 0.0041,
     });
     expect(Object.values(profile.alleleWeights.E_Extension).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(Object.values(profile.alleleWeights.A_Agouti).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     // Seal brown split of Q-DESK-672: A/A 0.64p, A/At 0.32p, At/At 0.04p; A/a 0.8q, At/a 0.2q.
     const weights = profile.alleleWeights.A_Agouti;
-    const p = weights['A/A'] + weights['A/At'] + weights['At/At'];
-    const q = weights['A/a'] + weights['At/a'];
-    expect(weights['A/A']).toBeCloseTo(0.64 * p, 3);
+    // Wild bay (A+, owner 2026-12-22) came out of A/A and A/a one for one, so it is put back before the split.
+    const p = weights['A/A'] + weights['A+/A'] + weights['A/At'] + weights['At/At'];
+    const q = weights['A/a'] + weights['A+/a'] + weights['At/a'];
+    expect(weights['A/A'] + weights['A+/A']).toBeCloseTo(0.64 * p, 3);
     expect(weights['A/At']).toBeCloseTo(0.32 * p, 3);
     expect(weights['At/At']).toBeCloseTo(0.04 * p, 3);
-    expect(weights['A/a']).toBeCloseTo(0.8 * q, 3);
+    expect(weights['A/a'] + weights['A+/a']).toBeCloseTo(0.8 * q, 3);
     expect(weights['At/a']).toBeCloseTo(0.2 * q, 3);
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.88, 'G/g': 0.12 });
   });
 
   it('keeps every other locus, the shade weight maps, the modifiers and the derived means as the seed states them', () => {
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias['Seal Brown']).toEqual({
-      standard: 0.143,
-      dark: 0.143,
-      light: 0.143,
-      sealskin: 0.143,
-      black: 0.143,
-      mahogany: 0.143,
-      chocolate: 0.143,
+      standard: 0.167,
+      dark: 0.167,
+      light: 0.167,
+      black: 0.167,
+      mahogany: 0.167,
+      chocolate: 0.167,
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.08, pangare: 0.05, rabicano: 0.04 });
     expect(profile.markingBias.face).toEqual({ none: 0.35, star: 0.24, strip: 0.16, blaze: 0.13, snip: 0.12 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!['E_Extension', 'A_Agouti', 'G_Gray', 'D_Dun'].includes(locus)) {
@@ -298,14 +327,14 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
     expect(Math.round((17.6 - 13.2) * 100) / 100).toBe(4.4);
   });
 
-  it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream (family 8.5% of founders)', () => {
+  it('rolls each Seal Brown shade at one sixth of the family on a forced-loci stream (family 8.5% of founders)', () => {
     expect(sealCounts.size).toBe(sealNames.length);
     for (const name of sealNames) {
       const share = ((sealCounts.get(name) ?? 0) / sealRolls) * 100;
-      const within = 100 / 7;
+      const within = 100 / 6;
       expect([name, Math.abs(share - within) < shareTolerance(within, sealRolls, shadeCap)]).toEqual([name, true]);
     }
-    expect(deviationsInTolerance(100 / 7, sealRolls, shadeCap)).toBeGreaterThanOrEqual(4);
+    expect(deviationsInTolerance(100 / 6, sealRolls, shadeCap)).toBeGreaterThanOrEqual(4);
   });
 
   const genotypeShare = label =>
@@ -338,8 +367,8 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shadeCounts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shadeCounts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -369,7 +398,7 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
       ]),
       ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ['Bay with Seal Brown', deviationsInTolerance(60.72264, wholeRolls, familyCap)],
-      ['Seal Brown within the family', deviationsInTolerance(100 / 7, sealRolls, shadeCap)],
+      ['Seal Brown within the family', deviationsInTolerance(100 / 6, sealRolls, shadeCap)],
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
     // No shade check is looser than the cap, and no check is below 4.

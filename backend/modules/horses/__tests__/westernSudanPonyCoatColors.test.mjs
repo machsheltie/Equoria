@@ -22,13 +22,16 @@
  * simply Grey.
  *
  * Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two gray parents
- * can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade weight, so it
- * never rolls. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype,
+ * can foal a G/G gray; this test covers starting horses only. Wild Bay has no shade weight; it
+ * comes from the A+ allele and is rare. Dark Chestnut never rolls on its own: the engine names it Liver Chestnut by genotype,
  * so the two are tested together.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded
  * RNGs. The families, the bay shades and the chestnut shades each get their own seeded stream; the
  * shade streams have more rolls so a 0.15-point shade tolerance is a statement about the fit.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,7 +50,7 @@ const bayShadeRolls = 500000;
 const chestnutShadeRolls = 500000;
 const sealRolls = 300000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -60,7 +63,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -134,18 +136,18 @@ describe('Western Sudan Pony coat colors (Equoria-v0x9q)', () => {
     nearFamily(chestnutNames, 22, 0.3);
   });
 
-  it('rolls each bay shade at its share of the whole breed (0.96 x the bead target)', () => {
-    nearBay(['Standard Bay'], 11.088, 0.15);
-    nearBay(['Golden Bay'], 10.08, 0.15);
-    nearBay(['Blood Bay'], 2.688, 0.15);
-    nearBay(['Copper Bay'], 2.688, 0.15);
-    nearBay(['Mahogany Bay'], 2.688, 0.15);
-    nearBay(['Honey Bay'], 4.368, 0.15);
+  it('rolls each bay shade at its share of the whole breed (0.96 x the bead target, less the small Wild Bay share)', () => {
+    nearBay(['Standard Bay'], 11.0135, 0.15);
+    nearBay(['Golden Bay'], 10.0122, 0.15);
+    nearBay(['Blood Bay'], 2.6699, 0.15);
+    nearBay(['Copper Bay'], 2.6699, 0.15);
+    nearBay(['Mahogany Bay'], 2.6699, 0.15);
+    nearBay(['Honey Bay'], 4.3386, 0.15);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.has('Wild Bay')).toBe(false);
-    expect(bayShades.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele at its small share, not from a shade weight', () => {
+    expect(families.has('Wild Bay')).toBe(true);
+    nearBay(['Wild Bay'], 0.224, 0.05);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -157,7 +159,7 @@ describe('Western Sudan Pony coat colors (Equoria-v0x9q)', () => {
     nearChestnut(['Dark Chestnut', 'Liver Chestnut'], 4.62, 0.15);
   });
 
-  it('rolls every seal brown shade and no coat on the seal brown base other than the seven shades', () => {
+  it('rolls every seal brown shade and no coat on the seal brown base other than the six shades', () => {
     // Seal brown is rare (1.4 of all horses, 0.2 per shade), so a 0.15 tolerance would say little on
     // each shade; every one of the seven must appear, and the family total is held to 0.3.
     for (const name of sealBrownNames) {
@@ -186,7 +188,7 @@ describe('Western Sudan Pony coat colors (Equoria-v0x9q)', () => {
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E', 'e/e']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
   });
 });

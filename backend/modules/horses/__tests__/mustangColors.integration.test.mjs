@@ -94,7 +94,18 @@ describe('Mustang W20 in the real database (Equoria-u3dwe)', () => {
     expect(alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.99, 'n/prl': 0.01 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.4, 'E/E': 0.3 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.92, 'G/g': 0.08 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.35);
     expect(markingBias.face.none).toBe(0.35);
   });

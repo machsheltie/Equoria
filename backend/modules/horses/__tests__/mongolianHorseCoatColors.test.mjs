@@ -33,6 +33,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,7 +51,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mongolian Horse.txt');
 const rolls = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies became At, so 14.5% of the researched bay share now rolls as
@@ -56,7 +60,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -120,9 +123,12 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
 
   it('rolls only the named coats, the grays and the pinto pattern', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       'Seal Brown Roan',
       ...chestnutNames,
       ...blackNames,
@@ -164,10 +170,10 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
   });
 
   it('rolls palomino and buckskin at 8.8 together (palomino measures 3.6, buckskin 5.5)', () => {
-    near([...palominoNames, ...buckskinNames, 'Seal Buckskin'], 8.8, 0.5);
+    near([...palominoNames, ...buckskinNames, 'Seal Buckskin', 'Sealskin'], 8.8, 0.5);
     near(palominoNames, 3.6, 0.4);
-    near([...buckskinNames, 'Seal Buckskin'], 5.5, 0.4);
-    near(['Seal Buckskin'], 5.5 * (1 - bayKept), 0.4);
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 5.5, 0.4);
+    near(['Seal Buckskin', 'Sealskin'], 5.5 * (1 - bayKept), 0.4);
   });
 
   it('rolls the bay shades at the research shares of the bay family', () => {
@@ -215,7 +221,42 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/to', 'to/to']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Buckskin', 'Chestnut', 'Grulla', 'Palomino', 'Red Dun', 'Seal Brown'].sort(),
+      [
+        'Bay',
+        'Bay Dun',
+        'Bay Dun Roan',
+        'Bay Roan',
+        'Black',
+        'Blue Roan',
+        'Buckskin',
+        'Buckskin Roan',
+        'Chestnut',
+        'Cremello',
+        'Cremello Dun',
+        'Dunalino',
+        'Dunskin',
+        'Grulla',
+        'Grulla Roan',
+        'Palomino',
+        'Palomino Roan',
+        'Perlino',
+        'Perlino Dun',
+        'Perlino Roan',
+        'Red Dun',
+        'Red Dun Roan',
+        'Red Roan',
+        'Seal Brown',
+        'Seal Brown Dunskin',
+        'Seal Brown Roan',
+        'Seal Buckskin',
+        'Seal Dun',
+        'Seal Perlino',
+        'Smoky Cream',
+        'Smoky Cream Dun',
+        'Smoky Grulla',
+        'Wild Buckskin',
+        'Wild Perlino',
+      ].sort(),
     );
     expect(counts.has('Standard Seal Brown')).toBe(true);
   });

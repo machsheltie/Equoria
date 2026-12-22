@@ -58,8 +58,22 @@ const priorProfile = () => {
     'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
     'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
   });
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 542, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 540, status: 'derived' };
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.25, 'A/a': 0.375, 'A/A': 0.18, 'A/At': 0.09, 'At/At': 0.01125, 'At/a': 0.09375 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 543, status: 'derived' },
+  },
 };
 
 describe('Trait du Nord in the real database (Equoria-oc271)', () => {
@@ -95,7 +109,7 @@ describe('Trait du Nord in the real database (Equoria-oc271)', () => {
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C" DESC`;
         expect(rows).toEqual([
           { name: 'otherBreed', breedGeneticProfile: {} },
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
         ]);
       }
     });
@@ -110,14 +124,14 @@ describe('Trait du Nord in the real database (Equoria-oc271)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ shadeBias: profile.shadeBias, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.shadeBias).toEqual(profile.shadeBias);
+      expect(result.breedGeneticProfile.shadeBias).toEqual(replayed.shadeBias);
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual({ rabicano: 0 });
       expect(result.breedGeneticProfile.appearanceTendencyMeans).toBeUndefined();
       for (const locus of ['E_Extension', 'A_Agouti', 'D_Dun', 'G_Gray']) {
-        expect(result.breedGeneticProfile.alleleWeights[locus]).toEqual(profile.alleleWeights[locus]);
+        expect(result.breedGeneticProfile.alleleWeights[locus]).toEqual(replayed.alleleWeights[locus]);
       }
       for (const locus of ['D_Dun', 'G_Gray']) {
-        expect(result.breedGeneticProfile.allowedAlleles[locus]).toEqual(profile.allowedAlleles[locus]);
+        expect(result.breedGeneticProfile.allowedAlleles[locus]).toEqual(replayed.allowedAlleles[locus]);
       }
     });
   });

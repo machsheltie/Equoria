@@ -25,6 +25,10 @@
  * the real color engine. Phenotype rolls use a stream of their own, never the genotype stream.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -37,15 +41,15 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Basuto Pony.txt');
-const rolls = 100000;
+// Raised from 100,000 (Equoria-j6cg4): the Light Chestnut tolerance was only 2.2 sampling deviations.
+const rolls = 500000;
 const blackRolls = 400000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -75,14 +79,14 @@ const beadShade = {
   'Red Chestnut': 14.72,
   'Light Chestnut': 5.06,
   'Golden Chestnut': 3.22,
-  'Dark Chestnut': 6.9,
-  'Liver Chestnut': 2.76,
-  'Standard Bay': 21.07,
-  'Golden Bay': 3.87,
-  'Blood Bay': 5.16,
-  'Copper Bay': 3.87,
-  'Mahogany Bay': 6.88,
-  'Honey Bay': 2.15,
+  'Dark Chestnut': 4.83,
+  'Liver Chestnut': 4.83,
+  'Standard Bay': 20.9097,
+  'Golden Bay': 3.8406,
+  'Blood Bay': 5.1207,
+  'Copper Bay': 3.8406,
+  'Mahogany Bay': 6.8277,
+  'Honey Bay': 2.1336,
   'Nonfading Black': 2.31,
   'Fading Black': 0.69,
 };
@@ -179,8 +183,8 @@ describe('Basuto Pony coat colors (Equoria-4z5jn)', () => {
     near(sealBrownNames, 43 * sealShare, 0.2);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

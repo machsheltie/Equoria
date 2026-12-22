@@ -32,6 +32,11 @@
  *   buckskin | buttermilk (of Buck.)  |      30 | 1800000 | 0.15 |  4.4 | 0.0343
  *   buckskin | golden (of Buckskin)  |      40 | 1800000 | 0.15 |  4.1 | 0.0233
  *   buckskin | classic (of Buckskin) |      30 | 1800000 | 0.15 |  4.4 | 0.0567
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ * The Cream stream now rolls every palomino and buckskin shade, Wild Buckskin and Sealskin. The table above holds the
+ * figures measured before these rulings.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
@@ -51,7 +56,7 @@ import {
 } from './toriHorseStreams.mjs';
 
 const creamRolls = 1350000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const familyShadeRolls = 1800000;
 const poolSize = 5000;
 const sameDrawRolls = 5000;
@@ -63,48 +68,78 @@ const forcedLoci = {
   buckskin: { E_Extension: { 'E/E': 1 }, A_Agouti: { 'A/A': 1 }, Cr_Cream: { 'n/Cr': 1 } },
 };
 
-const palomino = { light: ['Light Palomino'], golden: ['Golden Palomino'], dark: ['Dark Palomino'] };
-const buckskin = { buttermilk: ['Buttermilk Buckskin'], golden: ['Golden Buckskin'], classic: ['Classic Buckskin'] };
+const palomino = {
+  classic: ['Classic Palomino'],
+  golden: ['Golden Palomino'],
+  light: ['Light Palomino'],
+  dark: ['Dark Palomino'],
+  chocolate: ['Chocolate Palomino'],
+  isabella: ['Isabella Palomino'],
+};
+const buckskin = {
+  buttermilk: ['Buttermilk Buckskin'],
+  golden: ['Golden Buckskin'],
+  classic: ['Classic Buckskin'],
+  copper: ['Copper Buckskin'],
+};
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const creamChecks = [
-  ['palomino light', 18, 0.15],
-  ['palomino golden', 24, 0.15],
-  ['palomino dark', 18, 0.15],
-  ['buckskin buttermilk', 7.68, 0.15],
-  ['buckskin golden', 10.24, 0.15],
-  ['buckskin classic', 7.68, 0.15],
-  ['Seal Buckskin', 4.4, 0.15],
+  ['palomino classic', 21, 0.15],
+  ['palomino golden', 15, 0.15],
+  ['palomino light', 9, 0.15],
+  ['palomino dark', 7.2, 0.15],
+  ['palomino chocolate', 4.8, 0.15],
+  ['palomino isabella', 3, 0.15],
+  ['buckskin classic', 11.4192, 0.15],
+  ['buckskin golden', 7.1053, 0.15],
+  ['buckskin buttermilk', 4.3139, 0.15],
+  ['buckskin copper', 2.5376, 0.15],
+  ['Wild Buckskin', 0.224, 0.03],
+  ['Seal Buckskin', 3.3, 0.15],
+  ['Sealskin', 1.1, 0.15],
   ['Smoky Black', 10, 0.15],
 ];
-const sealChecks = sealBrownNames.map(name => [name, 100 / 7, 0.15]);
+const sealChecks = sealBrownNames.map(name => [name, 100 / 6, 0.15]);
 // Shares inside one color family, on that family's own stream.
 const palominoShadeChecks = [
-  ['Light Palomino', 30, 0.15],
-  ['Golden Palomino', 40, 0.15],
-  ['Dark Palomino', 30, 0.15],
+  ['Classic Palomino', 35, 0.15],
+  ['Golden Palomino', 25, 0.15],
+  ['Light Palomino', 15, 0.15],
+  ['Dark Palomino', 12, 0.15],
+  ['Chocolate Palomino', 8, 0.15],
+  ['Isabella Palomino', 5, 0.15],
 ];
 const buckskinShadeChecks = [
-  ['Buttermilk Buckskin', 30, 0.15],
-  ['Golden Buckskin', 40, 0.15],
-  ['Classic Buckskin', 30, 0.15],
+  ['Classic Buckskin', 45, 0.15],
+  ['Golden Buckskin', 28, 0.15],
+  ['Buttermilk Buckskin', 17, 0.15],
+  ['Copper Buckskin', 10, 0.15],
 ];
 const namesOf = family => Object.values(family).flat();
-const creamNames = [...namesOf(palomino), ...namesOf(buckskin), 'Seal Buckskin', 'Smoky Black'];
+const creamNames = [
+  ...namesOf(palomino),
+  ...namesOf(buckskin),
+  'Wild Buckskin',
+  'Seal Buckskin',
+  'Sealskin',
+  'Smoky Black',
+];
 const creamNamesByLabel = {
   ...Object.fromEntries(
     Object.entries({ palomino, buckskin }).flatMap(([family, shades]) =>
       Object.entries(shades).map(([shade, names]) => [`${family} ${shade}`, names]),
     ),
   ),
+  'Wild Buckskin': ['Wild Buckskin'],
   'Seal Buckskin': ['Seal Buckskin'],
+  Sealskin: ['Sealskin'],
   'Smoky Black': ['Smoky Black'],
 };
 
@@ -173,7 +208,7 @@ describe('Tori horse coat colors on forced streams (Equoria-3i8kk)', () => {
     expect(misses(creamChecks, label => percent('cream', creamNamesByLabel[label], creamRolls))).toEqual([]);
   });
 
-  it('rolls each of the seven seal brown shades at one seventh inside the forced seal brown stream', () => {
+  it('rolls each of the six seal brown shades at one sixth inside the forced seal brown stream', () => {
     expect(misses(sealChecks, name => percent('seal', [name], sealRolls))).toEqual([]);
   });
 
@@ -194,7 +229,7 @@ describe('Tori horse coat colors on forced streams (Equoria-3i8kk)', () => {
       ...palominoShadeChecks.map(check => [...check, familyShadeRolls]),
       ...buckskinShadeChecks.map(check => [...check, familyShadeRolls]),
     ];
-    expect(rows).toHaveLength(21);
+    expect(rows).toHaveLength(30);
     expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sdOfShare(share, rolls) < 4)).toEqual([]);
     expect(rows.filter(([, share, tolerance]) => tolerance >= share / 2)).toEqual([]);
   });

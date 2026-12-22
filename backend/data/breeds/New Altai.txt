@@ -8,6 +8,10 @@
 -- the seed (e/e 37.5, Bay base 47.5), a documented cost of one step. Grey 15, true Dun 3, classic Roan 4, markings, modifiers, shade maps unchanged.
 -- Seal Brown Roan, Seal Dun, Bay Roan, Bay Dun Roan, Red Dun Roan and Grulla Roan roll under their own names; no Cream, so no Seal Buckskin or Seal Brown Dunskin.
 -- Existing horses keep their coats.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('New Altai', 'Endurance', $json${
   "allowedAlleles": {
@@ -16,14 +20,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e",
       "E/E"
     ],
-    "A_Agouti": [
-      "a/a",
-      "A/a",
-      "A/A",
-      "A/At",
-      "At/At",
-      "At/a"
-    ],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n"
     ],
@@ -88,14 +85,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e": 0.42,
       "E/E": 0.28
     },
-    "A_Agouti": {
-      "a/a": 0.2679,
-      "A/a": 0.3514,
-      "A/A": 0.1874,
-      "A/At": 0.0937,
-      "At/At": 0.0117,
-      "At/a": 0.0879
-    },
+    "A_Agouti": {"a/a": 0.2679, "A/a": 0.3479, "A/A": 0.1855, "A/At": 0.0937, "At/At": 0.0117, "At/a": 0.0879, "A+/A": 0.0019, "A+/a": 0.0035},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -178,48 +168,27 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 543, "status": "derived"},
+    "bayBlackDistribution": {"value": 541, "status": "derived"},
     "sooty": {"value": 408, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 383, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {
-      "light": 0.3,
-      "medium": 0.4,
-      "dark": 0.3
-    },
-    "Bay": {
-      "light": 0.3,
-      "standard": 0.4,
-      "dark": 0.3
-    },
-    "Seal Brown": {
-      "standard": 0.143,
-      "dark": 0.143,
-      "light": 0.143,
-      "sealskin": 0.143,
-      "black": 0.143,
-      "mahogany": 0.143,
-      "chocolate": 0.143
-    },
-    "Black": {
-      "standard": 0.5,
-      "faded": 0.5
-    },
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
+    "Black": {"standard": 0.5, "faded": 0.5},
     "Grulla": {"light": 0.2, "standard": 0.2, "mouse": 0.2, "slate": 0.2, "dark": 0.2},
-    "Red Dun": {
-      "light": 0.4,
-      "standard": 0.3,
-      "dark": 0.3
-    },
-    "Bay Dun": {
-      "light": 0.3,
-      "standard": 0.4,
-      "dark": 0.3
-    },
+    "Red Dun": {"light": 0.4, "standard": 0.3, "dark": 0.3},
+    "Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
-    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2}
+    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
+    "Red Dun Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Grulla Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Bay Dun Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

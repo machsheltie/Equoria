@@ -101,13 +101,15 @@ describe('Maremmano coat colors (Equoria-gychy)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.44, 'E/E': 0.28 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
-      'A/a': 0.336,
-      'A/A': 0.1472,
+      'A/a': 0.3326,
+      'A/A': 0.1457,
       'A/At': 0.0736,
       'At/At': 0.0092,
       'At/a': 0.084,
+      'A+/A': 0.0015,
+      'A+/a': 0.0034,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
     expect(profile.markingBias.maxLegsMarked).toBe(4);
   });

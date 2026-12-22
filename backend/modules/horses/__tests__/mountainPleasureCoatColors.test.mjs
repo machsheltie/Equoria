@@ -74,13 +74,15 @@ describe('Mountain Pleasure coat colors (Equoria-1hhja)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
-      'A/a': 0.32,
-      'A/A': 0.16,
+      'A/a': 0.3168,
+      'A/A': 0.1584,
       'A/At': 0.08,
       'At/At': 0.01,
       'At/a': 0.08,
+      'A+/A': 0.0016,
+      'A+/a': 0.0032,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 
   it('rolls the Cream genotypes at their weights, with double Cream about 1 in 200', () => {

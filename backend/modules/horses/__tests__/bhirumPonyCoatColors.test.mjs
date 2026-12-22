@@ -32,6 +32,10 @@
  * would cause, and that none is above 0.15 points.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,12 +51,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bhirum Pony.tx
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -96,18 +99,18 @@ const fitPercent = {
 // percentages of all generated horses). The buckskin figures are the documented default split (shares
 // of the buckskin family out of 100, no bead target).
 const beadShade = {
-  'Standard Bay': 18.13,
-  'Golden Bay': 3.33,
-  'Blood Bay': 4.44,
-  'Copper Bay': 3.33,
-  'Mahogany Bay': 5.92,
-  'Honey Bay': 1.85,
+  'Standard Bay': 17.9932,
+  'Golden Bay': 3.3049,
+  'Blood Bay': 4.4065,
+  'Copper Bay': 3.3049,
+  'Mahogany Bay': 5.8753,
+  'Honey Bay': 1.836,
   'Standard Chestnut': 6.96,
   'Red Chestnut': 7.68,
   'Light Chestnut': 2.64,
   'Golden Chestnut': 1.68,
-  'Dark Chestnut': 3.6,
-  'Liver Chestnut': 1.44,
+  'Dark Chestnut': 2.52,
+  'Liver Chestnut': 2.52,
   'Nonfading Black': 15.4,
   'Fading Black': 4.6,
   'Classic Palomino': 1.05,
@@ -253,6 +256,8 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
 
   it('rolls only the named coats, with the genotype categories matching the engine and no other pattern', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -260,6 +265,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
+      'Sealskin',
       'Smoky Black',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
@@ -304,7 +310,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealOf('Bay', sealBrownNames) - 37.0855 * sealShare)).toBeLessThan(0.1);
-    expect(Math.abs(sealOf('Buckskin', ['Seal Buckskin']) - 1.5452 * sealShare)).toBeLessThan(0.02);
+    expect(Math.abs(sealOf('Buckskin', ['Seal Buckskin', 'Sealskin']) - 1.5452 * sealShare)).toBeLessThan(0.02);
     // roan on a seal brown base (At/At or At/a on a non-chestnut base) is named Seal Brown Roan: the
     // roan family 5.0018 percent times 0.7 times 0.0578
     expect(
@@ -316,8 +322,8 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     }
   });
 
-  it('rolls the seven seal brown shades evenly (each 1/7 of the 3.26 percent)', () => {
-    const each = (37.0855 * sealShare) / 7;
+  it('rolls the six seal brown shades evenly (each 1/7 of the 3.26 percent)', () => {
+    const each = (37.0855 * sealShare) / 6;
     const sealHorses = sealBrownNames.map(name => families.Bay.counts.get(name) ?? 0);
     for (const [index, name] of sealBrownNames.entries()) {
       expect([name, Math.abs((sealHorses[index] / families.Bay.horses) * 37.0855 - each) < 0.05]).toEqual([name, true]);
@@ -329,9 +335,9 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -385,20 +391,36 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.343,
-      'A/a': 0.1577,
-      'A/A': 0.2943,
+      'A/a': 0.1561,
+      'A/A': 0.2914,
       'A/At': 0.1472,
       'At/At': 0.0184,
       'At/a': 0.0394,
+      'A+/A': 0.0029,
+      'A+/a': 0.0016,
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
+      'Bay Roan',
       'Black',
+      'Blue Roan',
       'Buckskin',
+      'Buckskin Roan',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Palomino Roan',
+      'Perlino',
+      'Perlino Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
-    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(7).fill(0.143));
+    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(6).fill(0.167));
   });
 });

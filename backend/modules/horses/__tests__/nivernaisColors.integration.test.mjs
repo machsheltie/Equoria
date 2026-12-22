@@ -48,7 +48,29 @@ const oldWeights = {
 };
 const newWeights = {
   E_Extension: { 'e/e': 0, 'E/e': 0.2, 'E/E': 0.8 },
-  A_Agouti: { 'a/a': 0.99, 'A/a': 0.006, 'A/A': 0.0016, 'A/At': 0.0008, 'At/At': 0.0001, 'At/a': 0.0015 },
+  A_Agouti: {
+    'a/a': 0.99,
+    'A/a': 0.0059,
+    'A/A': 0.0015,
+    'A/At': 0.0008,
+    'At/At': 0.0001,
+    'At/a': 0.0015,
+    'A+/A': 0.0001,
+    'A+/a': 0.0001,
+  },
+};
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.99, 'A/a': 0.006, 'A/A': 0.0016, 'A/At': 0.0008, 'At/At': 0.0001, 'At/a': 0.0015 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 560, status: 'derived' },
+  },
 };
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
@@ -89,7 +111,18 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
     expect(alleleWeights.E_Extension).toEqual(newWeights.E_Extension);
     expect(alleleWeights.A_Agouti).toEqual(newWeights.A_Agouti);
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(markingBias.legsGeneralProbability).toBe(0.2);
@@ -104,7 +137,7 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
         await runMigrations(tx);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'Nivernais Cross', breedGeneticProfile: { alleleWeights: oldWeights } },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
@@ -126,7 +159,7 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
 
   it('stores the derived bay/black tendency mean the stepped Agouti weights give: 560 (old contract 559)', () => {
     expect(row.breedGeneticProfile.appearanceTendencyMeans.bayBlackDistribution).toEqual({
-      value: 560,
+      value: 555,
       status: 'derived',
     });
   });

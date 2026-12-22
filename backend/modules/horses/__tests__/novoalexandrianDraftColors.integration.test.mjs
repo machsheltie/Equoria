@@ -52,6 +52,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.2222, 'A/a': 0.4, 'A/A': 0.1778, 'A/At': 0.0889, 'At/At': 0.0111, 'At/a': 0.1 },
+  },
+};
+
 describe('Novoalexandrian Draft colors in the real database (Equoria-yvlru)', () => {
   let row;
 
@@ -84,16 +94,29 @@ describe('Novoalexandrian Draft colors in the real database (Equoria-yvlru)', ()
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.55, 'E/e': 0.315, 'E/E': 0.135 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2222,
-      'A/a': 0.4,
-      'A/A': 0.1778,
+      'A/a': 0.396,
+      'A/A': 0.176,
       'A/At': 0.0889,
       'At/At': 0.0111,
       'At/a': 0.1,
+      'A+/A': 0.0018,
+      'A+/a': 0.004,
     });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.95, 'Rn/rn': 0.05 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.97, 'G/g': 0.03 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.2);
   });
 
@@ -106,7 +129,7 @@ describe('Novoalexandrian Draft colors in the real database (Equoria-yvlru)', ()
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           {
             name: 'Novoalexandrian Native',
             breedGeneticProfile: { alleleWeights: { E_Extension: oldWeights.E_Extension } },

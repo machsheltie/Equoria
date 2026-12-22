@@ -50,6 +50,35 @@ const corrected = {
   'Tushetian horse': { bayBlackDistribution: [544, 543] },
   Uzunyayla: { bayBlackDistribution: [552, 551] },
 };
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: the means above are
+// today's. New contract: wild bay came out of plain bay in these breeds, which lowers the mean again.
+// appearanceTendencyMeansMatchRule.test.mjs checks every breed file's mean against the rule.
+const wildBayMeans = {
+  'Bosnian Mountain Horse': 544,
+  'Camargue horse': 557,
+  'Estonian Draft': 538,
+  'French Trotter': 541,
+  Iomud: 543,
+  'Kabarda (Kabardin)': 545,
+  'Kalmyk horse': 541,
+  'Karachai horse': 547,
+  'Kiso horse': 531,
+  Kladruber: 554,
+  Medimurje: 545,
+  'Neapolitan horse': 547,
+  'Noma horse': 541,
+  'Novoalexandrian Draft': 541,
+  Percheron: 551,
+  'Russian Don': 540,
+  'Russian Heavy Draft': 539,
+  'Sardinian Anglo-Arab': 537,
+  'Silesian horse': 539,
+  'Swiss Warmblood': 537,
+  'Tokara horse': 547,
+  Tolfetano: 544,
+  'Tushetian horse': 541,
+  Uzunyayla: 548,
+};
 const names = Object.keys(corrected);
 
 /** The seed profile with its corrected means set to the before (0) or after (1) value. */
@@ -82,7 +111,11 @@ describe('stale appearance-tendency means in the real database (Equoria-r9xfn)',
     for (const { name, breedGeneticProfile } of rows) {
       const seed = seedRows.get(name).profile;
       expect([name, breedGeneticProfile]).toEqual([name, seed]);
-      expect([name, breedGeneticProfile]).toEqual([name, profileAt(seed, name, 1)]);
+      const today = profileAt(seed, name, 1);
+      if (Object.hasOwn(wildBayMeans, name)) {
+        today.appearanceTendencyMeans.bayBlackDistribution.value = wildBayMeans[name];
+      }
+      expect([name, breedGeneticProfile]).toEqual([name, today]);
     }
   });
 
@@ -102,7 +135,10 @@ describe('stale appearance-tendency means in the real database (Equoria-r9xfn)',
       const rows = await tx.$queryRaw`SELECT * FROM "breeds"`;
       expect(rows).toHaveLength(names.length + 1);
       for (const { name, breedGeneticProfile } of rows) {
-        expect([name, breedGeneticProfile]).toEqual([name, seedRows.get(name).profile]);
+        expect([name, breedGeneticProfile]).toEqual([
+          name,
+          names.includes(name) ? profileAt(seedRows.get(name).profile, name, 1) : seedRows.get(name).profile,
+        ]);
       }
     });
   });

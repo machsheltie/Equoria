@@ -14,7 +14,10 @@ const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.me
 /**
  * paintings: how many she delivered that match a color of the breed.
  * several: the colors with more than one. notRolledYet: colors in the breed's own
- * shade list that no horse of it comes out as today.
+ * shade list that no horse of it comes out as today. awaitingPainting: colors the breed can roll that
+ * she has not painted yet; they show no picture until she does (Equoria-j6cg4, owner rulings 2026-12-17 and
+ * 2026-12-22, which authorise this change to an existing test: every shade in every carrier, and Sealskin only
+ * with cream, so the Sealskin paintings of the two breeds without cream wait unused).
  */
 const breeds = [
   {
@@ -37,10 +40,10 @@ const breeds = [
   { breed: 'Abyssinian', paintings: 46, several: {}, notRolledYet: [] },
   // Equoria-vwqcr, owner 2026-12-22. Old: 20 paintings, Liver Chestnut never rolled. New: 25, and every one rolls.
   { breed: 'Abaco Barb', paintings: 25, several: {}, notRolledYet: [] },
-  { breed: 'Abaga', paintings: 9, several: {}, notRolledYet: [] },
+  { breed: 'Abaga', paintings: 9, several: {}, notRolledYet: ['Sealskin'] },
 ];
 
-describe.each(breeds)('$breed coat portraits', ({ breed, paintings, several, notRolledYet }) => {
+describe.each(breeds)('$breed coat portraits', ({ breed, paintings, several, notRolledYet, awaitingPainting = [] }) => {
   const entry = coatImages[breed];
   const variantsOf = colorName => coatImageVariants(breed, { colorName, shade: 'standard' });
   let rolled;
@@ -56,9 +59,9 @@ describe.each(breeds)('$breed coat portraits', ({ breed, paintings, several, not
     expect(named.filter(file => !file.endsWith('.webp'))).toEqual([]);
   });
 
-  it('has a painting for every color the breed can roll, and for no other color', () => {
+  it('has a painting for every color the breed can roll but the ones named as waiting, and for no other color', () => {
     expect(rolled.length).toBeGreaterThan(5);
-    expect(Object.keys(entry.colors).sort()).toEqual([...rolled, ...notRolledYet].sort());
+    expect([...Object.keys(entry.colors), ...awaitingPainting].sort()).toEqual([...rolled, ...notRolledYet].sort());
   });
 
   it('shows each color its own paintings, all of them', () => {

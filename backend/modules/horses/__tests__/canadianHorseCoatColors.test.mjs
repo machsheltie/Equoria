@@ -53,7 +53,7 @@ const shadeStreams = [
     seed: 20261414,
     e: { 'E/E': 1 },
     a: { 'A/A': 1 },
-    familyPercent: 27.285,
+    familyPercent: 27.0457,
     tolerance: 0.15,
   },
   {
@@ -79,7 +79,7 @@ const familyTolerance = 0.3;
 const greyTolerance = 0.1;
 const creamTolerances = { smoky: 0.03, buckskin: 0.025, palomino: 0.025, sealBuckskin: 0.006 };
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Light Seal Brown',
@@ -87,15 +87,34 @@ const sealNames = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const greyNames = ['White Grey', 'Rose Grey', 'Steel Grey', 'Dapple Grey', 'Light Dapple Grey', 'Fleabitten Grey'];
 const smokyNames = ['Smoky Black'];
-const buckskinNames = ['Golden Buckskin', 'Classic Buckskin', 'Buttermilk Buckskin'];
-const palominoNames = ['Golden Palomino', 'Light Palomino', 'Dark Palomino'];
-const sealBuckskinNames = ['Seal Buckskin'];
+const buckskinNames = [
+  'Classic Buckskin',
+  'Golden Buckskin',
+  'Buttermilk Buckskin',
+  'Copper Buckskin',
+  'Wild Buckskin',
+];
+const palominoNames = [
+  'Classic Palomino',
+  'Golden Palomino',
+  'Light Palomino',
+  'Dark Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+];
+const sealBuckskinNames = ['Seal Buckskin', 'Sealskin'];
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin'];
 
 // Family targets, percent of the whole breed.
@@ -117,23 +136,28 @@ const creamStreamPercent = 0.985;
 
 // Shade targets, percent of the whole breed, with the stream and shadeBias key that set them.
 const shadeTargets = [
-  { names: ['Golden Bay'], family: 'Bay', key: 'light', percent: 8.1855 },
-  { names: ['Standard Bay'], family: 'Bay', key: 'standard', percent: 10.914 },
-  { names: ['Mahogany Bay'], family: 'Bay', key: 'dark', percent: 8.1855 },
-  { names: ['Light Chestnut'], family: 'Chestnut', key: 'light', percent: 5.32725 },
-  { names: ['Red Chestnut'], family: 'Chestnut', key: 'medium', percent: 7.103 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], family: 'Chestnut', key: 'dark', percent: 5.32725 },
+  { names: ['Standard Bay'], family: 'Bay', key: 'standard', percent: 13.2524 },
+  { names: ['Golden Bay'], family: 'Bay', key: 'light', percent: 2.4341 },
+  { names: ['Blood Bay'], family: 'Bay', key: 'blood', percent: 3.2455 },
+  { names: ['Copper Bay'], family: 'Bay', key: 'copper', percent: 2.4341 },
+  { names: ['Mahogany Bay'], family: 'Bay', key: 'dark', percent: 4.3273 },
+  { names: ['Honey Bay'], family: 'Bay', key: 'honey', percent: 1.3523 },
+  { names: ['Standard Chestnut'], family: 'Chestnut', key: 'standard', percent: 5.1497 },
+  { names: ['Red Chestnut'], family: 'Chestnut', key: 'medium', percent: 5.6824 },
+  { names: ['Light Chestnut'], family: 'Chestnut', key: 'light', percent: 1.9533 },
+  { names: ['Golden Chestnut'], family: 'Chestnut', key: 'golden', percent: 1.243 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], family: 'Chestnut', key: 'dark', percent: 3.7291 },
   ...[
     ['Standard Seal Brown', 'standard'],
     ['Light Seal Brown', 'light'],
     ['Dark Seal Brown', 'dark'],
-    ['Sealskin', 'sealskin'],
     ['Black Seal Brown', 'black'],
     ['Mahogany Seal Brown', 'mahogany'],
     ['Chocolate Seal Brown', 'chocolate'],
-  ].map(([coat, key]) => ({ names: [coat], family: 'Seal Brown', key, percent: 4.6897 / 7 })),
+  ].map(([coat, key]) => ({ names: [coat], family: 'Seal Brown', key, percent: 4.6897 / 6 })),
 ];
-const familyPercents = { Bay: 27.285, Chestnut: 17.7575, 'Seal Brown': 4.6897 };
+// The bay stream forces A/A, so it rolls the plain shades: 27.285 less the 0.2393 that is Wild Bay.
+const familyPercents = { Bay: 27.0457, Chestnut: 17.7575, 'Seal Brown': 4.6897 };
 const shadeTolerances = { Bay: 0.15, Chestnut: 0.15, 'Seal Brown': 0.12 };
 
 // Gaps to the association description after one step, constants only (no roll).
@@ -210,8 +234,10 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.1821, 'E/e': 0.4294, 'E/E': 0.3885 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.5991,
-      'A/a': 0.2138,
-      'A/A': 0.0855,
+      'A/a': 0.2117,
+      'A/A': 0.0846,
+      'A+/A': 0.0009,
+      'A+/a': 0.0021,
       'A/At': 0.0428,
       'At/At': 0.0053,
       'At/a': 0.0535,
@@ -251,6 +277,9 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
     for (const { names, percent } of familyTargets) {
       near(familyStream, names, percent, familyTolerance);
     }
+    // The forced bay stream carries no A+ allele, so Wild Bay is checked here and never rolls there.
+    near(familyStream, ['Wild Bay'], 0.2393, 0.06);
+    expect(shadeStreamsById.Bay.counts.has('Wild Bay')).toBe(false);
     near(familyStream, greyNames, 1.5, greyTolerance);
   });
 
@@ -260,8 +289,8 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
     }
   });
 
-  it('rolls only Seal Buckskin on a forced seal brown base with Cream', () => {
-    expect([...sealCreamStream.counts.keys()]).toEqual(['Seal Buckskin']);
+  it('rolls only Seal Buckskin and its Sealskin shade on a forced seal brown base with Cream', () => {
+    expect([...sealCreamStream.counts.keys()].sort()).toEqual(sealBuckskinNames);
   });
 
   it('rolls every forced base color only as coats of its own family', () => {

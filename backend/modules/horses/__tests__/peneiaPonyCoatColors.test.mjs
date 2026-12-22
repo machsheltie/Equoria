@@ -25,6 +25,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,12 +44,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Peneia Pony.tx
 const rolls = 1000000;
 const tolerance = 0.15;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -66,12 +69,12 @@ const bayKept = (0.1379 + 0.0689 + 0.32) / 0.6154;
 // shadeBias key whose weight sets it, and the family's percent (for the weight-shift test).
 const bayShare = 40 * bayKept;
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 19.6 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
-  { names: ['Golden Bay'], percent: 3.6 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
-  { names: ['Blood Bay'], percent: 4.8 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
-  { names: ['Copper Bay'], percent: 3.6 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
-  { names: ['Mahogany Bay'], percent: 6.4 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
-  { names: ['Honey Bay'], percent: 2 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
+  { names: ['Standard Bay'], percent: 19.4296 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
+  { names: ['Golden Bay'], percent: 3.5687 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
+  { names: ['Blood Bay'], percent: 4.7583 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
+  { names: ['Copper Bay'], percent: 3.5687 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
+  { names: ['Mahogany Bay'], percent: 6.3444 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
+  { names: ['Honey Bay'], percent: 1.9826 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
   { names: ['Nonfading Black'], percent: 19.25, family: 'Black', key: 'standard', familyPercent: 25 },
   { names: ['Fading Black'], percent: 5.75, family: 'Black', key: 'faded', familyPercent: 25 },
   { names: ['Standard Chestnut'], percent: 4.35, family: 'Chestnut', key: 'standard', familyPercent: 15 },
@@ -138,8 +141,8 @@ describe('Peneia Pony coat colors (Equoria-qrz5x)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

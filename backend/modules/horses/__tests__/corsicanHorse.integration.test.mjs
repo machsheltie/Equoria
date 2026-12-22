@@ -71,7 +71,7 @@ describe('Corsican horse in the real database (Equoria-plj7z)', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.42, 'E/E': 0.53 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.35);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

@@ -73,7 +73,7 @@ describe('Mountain Pleasure in the real database (Equoria-1hhja)', () => {
     expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.83, 'n/Cr': 0.165, 'Cr/Cr': 0.005 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.35);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

@@ -19,6 +19,10 @@
  * Expected shares below are hard-coded constants from the bead targets, never computed from the
  * seed. Each stream has its own seed: the family sample (genotype and phenotype streams) and a
  * larger shade sample (its own genotype and phenotype streams), so no shade tolerance exceeds 0.15.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -34,12 +38,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Narragansett P
 const familyRolls = 100000;
 const shadeRolls = 500000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -63,12 +66,12 @@ const shadeChecks = [
   { names: ['Light Chestnut'], percent: 23.4, family: 'Chestnut', key: 'light', familyPercent: 90 },
   { names: ['Golden Chestnut'], percent: 9.9, family: 'Chestnut', key: 'golden', familyPercent: 90 },
   { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 8.1, family: 'Chestnut', key: 'dark', familyPercent: 90 },
-  { names: ['Standard Bay'], percent: 4.704, family: 'Bay', key: 'standard', familyPercent: 9.6 },
-  { names: ['Golden Bay'], percent: 0.864, family: 'Bay', key: 'light', familyPercent: 9.6 },
-  { names: ['Blood Bay'], percent: 1.152, family: 'Bay', key: 'blood', familyPercent: 9.6 },
-  { names: ['Copper Bay'], percent: 0.864, family: 'Bay', key: 'copper', familyPercent: 9.6 },
-  { names: ['Mahogany Bay'], percent: 1.536, family: 'Bay', key: 'dark', familyPercent: 9.6 },
-  { names: ['Honey Bay'], percent: 0.48, family: 'Bay', key: 'honey', familyPercent: 9.6 },
+  { names: ['Standard Bay'], percent: 4.6726, family: 'Bay', key: 'standard', familyPercent: 9.6 },
+  { names: ['Golden Bay'], percent: 0.8582, family: 'Bay', key: 'light', familyPercent: 9.6 },
+  { names: ['Blood Bay'], percent: 1.1443, family: 'Bay', key: 'blood', familyPercent: 9.6 },
+  { names: ['Copper Bay'], percent: 0.8582, family: 'Bay', key: 'copper', familyPercent: 9.6 },
+  { names: ['Mahogany Bay'], percent: 1.5258, family: 'Bay', key: 'dark', familyPercent: 9.6 },
+  { names: ['Honey Bay'], percent: 0.4768, family: 'Bay', key: 'honey', familyPercent: 9.6 },
 ].map(check => ({ ...check, tolerance: 0.15 }));
 
 const flagNames = [
@@ -146,9 +149,9 @@ describe('Narragansett Pacer coat colors (Equoria-ynvft)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(family.counts.has('Wild Bay')).toBe(false);
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(family.counts.has('Wild Bay')).toBe(true);
+    expect(shades.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -182,7 +185,7 @@ describe('Narragansett Pacer coat colors (Equoria-ynvft)', () => {
       }
     }
     expect(profile.allowedAlleles.E_Extension.sort()).toEqual(['E/E', 'e/e']);
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A+/A', 'A+/A+', 'A+/At', 'A/A', 'A/At', 'At/At']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);

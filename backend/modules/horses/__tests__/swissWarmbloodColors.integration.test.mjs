@@ -52,6 +52,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.15, 'A/a': 0.408, 'A/A': 0.2176, 'A/At': 0.1088, 'At/At': 0.0136, 'At/a': 0.102 },
+  },
+};
+
 describe('Swiss Warmblood in the real database (Equoria-wupyn)', () => {
   let row;
 
@@ -84,7 +94,7 @@ describe('Swiss Warmblood in the real database (Equoria-wupyn)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -100,11 +110,11 @@ describe('Swiss Warmblood in the real database (Equoria-wupyn)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
       for (const locus of ['A_Agouti', 'TO_Tobiano']) {
-        expect(result.breedGeneticProfile.alleleWeights[locus]).toEqual(profile.alleleWeights[locus]);
+        expect(result.breedGeneticProfile.alleleWeights[locus]).toEqual(replayed.alleleWeights[locus]);
       }
-      expect(result.breedGeneticProfile.allowedAlleles.TO_Tobiano).toEqual(profile.allowedAlleles.TO_Tobiano);
+      expect(result.breedGeneticProfile.allowedAlleles.TO_Tobiano).toEqual(replayed.allowedAlleles.TO_Tobiano);
     });
   });
 

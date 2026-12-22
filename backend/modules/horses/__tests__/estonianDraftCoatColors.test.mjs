@@ -59,6 +59,10 @@
  * Bay family 41.25% (Seal Brown included; the Board does not list Seal Brown); its Black 2% against 8.75%; its Roan 4% against 3%
  * (the 5-point step from 8% overshoots the Board's rounded 4% by one point; the ruling fixes the step, not the target). A gap of
  * 8, 5.25 and 6.75 points stays for later steps. The Board's figures carry no cohort year, so none of them is copied.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -91,7 +95,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -100,7 +103,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -117,7 +119,7 @@ const forcedStreams = [
     seed: 20261402,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'nd2/nd2', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     by: 'name',
-    shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+    shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
   {
     family: 'Red Roan',
@@ -166,16 +168,22 @@ const neverRollNames = [
 ];
 // Equoria-iuxp5: percent of the whole breed, hard-coded (enumerated by script, see the header).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 13.8283 },
-  { names: ['Golden Bay'], percent: 10.3712 },
-  { names: ['Mahogany Bay'], percent: 10.3712 },
-  { names: ['Red Chestnut'], percent: 19.4 },
-  { names: ['Light Chestnut'], percent: 14.55 },
-  { names: ['Dark Chestnut'], percent: 11.1383 },
-  { names: ['Liver Chestnut'], percent: 3.4117 },
+  { names: ['Standard Bay'], percent: 16.7953 },
+  { names: ['Golden Bay'], percent: 3.0849 },
+  { names: ['Mahogany Bay'], percent: 5.4842 },
+  { names: ['Blood Bay'], percent: 4.1131 },
+  { names: ['Copper Bay'], percent: 3.0849 },
+  { names: ['Honey Bay'], percent: 1.7138 },
+  { names: ['Wild Bay'], percent: 0.2945 },
+  { names: ['Red Chestnut'], percent: 15.52 },
+  { names: ['Light Chestnut'], percent: 5.335 },
+  { names: ['Dark Chestnut'], percent: 5.0925 },
+  { names: ['Liver Chestnut'], percent: 5.0925 },
+  { names: ['Standard Chestnut'], percent: 14.065 },
+  { names: ['Golden Chestnut'], percent: 3.395 },
   { names: ['Nonfading Black'], percent: 4.2438 },
   { names: ['Fading Black'], percent: 4.2438 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.7774 })),
+  ...sealNames.map(name => ({ names: [name], percent: 0.907 })),
   { names: ['Red Roan'], percent: 1.5 },
   { names: ['Bay Roan'], percent: 1.0692 },
   { names: ['Blue Roan'], percent: 0.2625 },
@@ -184,10 +192,21 @@ const shadeTargets = [
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 48.5,
   },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 34.5707 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 34.5707,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 5.4418 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 8.4876 },
   { label: 'Roan (all names)', names: ['Red Roan', 'Bay Roan', 'Blue Roan', 'Seal Brown Roan'], percent: 3 },
@@ -271,15 +290,28 @@ describe('Estonian Draft coat colors (Equoria-iuxp5)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.5, 'E/e': 0.345, 'E/E': 0.155 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.175,
-      'A/a': 0.396,
-      'A/A': 0.2112,
+      'A/a': 0.392,
+      'A/A': 0.2091,
       'A/At': 0.1056,
       'At/At': 0.0132,
       'At/a': 0.099,
+      'A+/A': 0.0021,
+      'A+/a': 0.004,
     });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.97, 'Rn/rn': 0.03 });
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
@@ -290,7 +322,9 @@ describe('Estonian Draft coat colors (Equoria-iuxp5)', () => {
       expect(sum).toBeCloseTo(1, 10);
     }
     // The ruled 0.8/0.2 split of A/a and At/a (Q-DESK-672) holds exactly.
-    expect(profile.alleleWeights.A_Agouti['A/a'] / profile.alleleWeights.A_Agouti['At/a']).toBeCloseTo(4, 10);
+    // Wild Bay's A+ share is part of the bay side (Equoria-j6cg4).
+    const agouti = profile.alleleWeights.A_Agouti;
+    expect((agouti['A/a'] + agouti['A+/a']) / agouti['At/a']).toBeCloseTo(4, 10);
   });
 
   it('fails if the old weights return: neither the old E, A nor Rn map is the seed, and the old shares do not roll', () => {
@@ -304,20 +338,21 @@ describe('Estonian Draft coat colors (Equoria-iuxp5)', () => {
 
   it('keeps the six shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
       'Red Roan': { light: 0.45, standard: 0.35, dark: 0.2 },
       'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
+      'Bay Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Brown Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
     });
   });
 

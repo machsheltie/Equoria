@@ -16,7 +16,7 @@
  *   family (shadeBias entry)   founder share  stream                          rolls    tolerance  sd multiple
  *   Chestnut                   11.60%         forced family selectShade      1,800,000  0.15       >= 4.0
  *   Bay                        18.03%         forced family selectShade      1,800,000  0.15       >= 4.0
- *   Seal Brown (7 shades)      2.82%          forced family selectShade       900,000  0.15       >= 4.0
+ *   Seal Brown (7 shades)      2.82%          forced family selectShade       1,000,000  0.15       >= 4.0
  *   Black                      8.91%          forced family selectShade      1,800,000  0.15       >= 4.0
  *   Smoky Black (1 shade)      0.36%          forced family selectShade      1,800,000  every roll is 'standard' (exact)
  *   Grulla (5 shades)          0.37%          forced family selectShade      1,800,000  0.15       >= 4.0
@@ -27,6 +27,10 @@
  *   Z/n Silver founders        0.5%           whole breed genotypes           1,000,000 0.05      7.1
  *   Grey family (phenotype)    55%            whole breed phenotypes          500,000   0.30      >= 4.0
  * Halving or doubling the Silver weight moves its share by 0.25 points, five times the tolerance, so it fails.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin, and only some shades of each color. New contract: six even plain seal browns,
+ * because Sealskin needs cream, and every shade of each color rolls.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,7 +48,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lusitano.txt')
 const genotypeRolls = 1000000;
 const phenotypeRolls = 500000;
 const familyRolls = 1800000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const inheritanceRolls = 60000;
 const forcedRolls = 300;
 const sigmas = 4.2;
@@ -66,30 +70,40 @@ const third = [
   ['dark', 30],
 ];
 const families = {
+  // Equoria-j6cg4: every shade of each color; Dark and Liver Chestnut share the one dark shade.
   Chestnut: [
-    ['light', 30],
-    ['medium', 40],
-    ['dark', 30],
+    ['standard', 29],
+    ['medium', 32],
+    ['light', 11],
+    ['golden', 7],
+    ['dark', 21],
   ],
   Bay: [
-    ['light', 30],
-    ['standard', 40],
-    ['dark', 30],
+    ['standard', 49],
+    ['light', 9],
+    ['blood', 12],
+    ['copper', 9],
+    ['dark', 16],
+    ['honey', 5],
   ],
-  'Seal Brown': ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(s => [s, 14.3]),
+  'Seal Brown': ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(s => [s, 14.3]),
   Black: [
     ['standard', 50],
     ['faded', 50],
   ],
   Palomino: [
-    ['pale', 30],
-    ['golden', 40],
-    ['copper', 30],
+    ['standard', 35],
+    ['golden', 25],
+    ['light', 15],
+    ['dark', 12],
+    ['chocolate', 8],
+    ['isabella', 5],
   ],
   Buckskin: [
-    ['cream', 30],
-    ['golden', 40],
-    ['burnished', 30],
+    ['standard', 45],
+    ['golden', 28],
+    ['cream', 17],
+    ['copper', 10],
   ],
   'Smoky Black': [['standard', 100]],
   Grulla: ['light', 'standard', 'mouse', 'slate', 'dark'].map(s => [s, 20]),
@@ -106,7 +120,7 @@ const families = {
   'Buckskin Pearl': third,
   'Smoky Black Pearl': third,
 };
-const sealShareOfShade = 1 / 7;
+const sealShareOfShade = 1 / 6;
 
 // Forced-locus founders: every black-based Silver coat and every modifier on the seal brown base the profile can produce.
 const forcedBase = {
@@ -123,7 +137,8 @@ const forcedNames = [
   ['Silver Bay', { A_Agouti: 'A/a', Z_Silver: 'Z/n' }],
   ['Silver Seal', { A_Agouti: 'At/a', Z_Silver: 'Z/n' }],
   ['Silver Seal', { A_Agouti: 'At/At', Z_Silver: 'Z/n' }],
-  ['Seal Buckskin', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }],
+  // Sealskin is the fourth Seal Buckskin shade (owner 2026-12-22), so one cream on seal brown gives either name.
+  ['Seal Buckskin', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, ['Seal Buckskin', 'Sealskin']],
   ['Seal Dun', { A_Agouti: 'At/a', D_Dun: 'D/nd1' }],
   ['Seal Brown Dunskin', { A_Agouti: 'At/a', D_Dun: 'D/nd1', Cr_Cream: 'n/Cr' }],
   ['Seal Brown Pearl Cream', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl' }],
@@ -216,13 +231,13 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
 
   it('names every Silver and seal brown modifier coat the profile can produce', () => {
     const rng = seededRng(20262014);
-    for (const [name, loci] of forcedNames) {
+    for (const [name, loci, names = [name]] of forcedNames) {
       const seen = new Set();
       for (let i = 0; i < forcedRolls; i++) {
         const genotype = { ...generateGenotype(profile, rng), ...forcedBase, ...loci };
         seen.add(calculateBreedPhenotype(genotype, profile, rng).colorName);
       }
-      expect([name, [...seen]]).toEqual([name, [name]]);
+      expect([name, [...seen].sort()]).toEqual([name, names]);
     }
   });
 
@@ -264,7 +279,7 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
     const multiples = [
       ['Silver founder', deviationsInTolerance(0.5, genotypeRolls, rareCap)],
       ['Grey family', deviationsInTolerance(55, phenotypeRolls, familyCap)],
-      ['Seal Brown shade', deviationsInTolerance(100 / 7, sealRolls, shadeCap)],
+      ['Seal Brown shade', deviationsInTolerance(100 / 6, sealRolls, shadeCap)],
       ...Object.entries(families)
         .filter(([family]) => family !== 'Seal Brown')
         .flatMap(([family, shades]) =>

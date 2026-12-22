@@ -43,6 +43,10 @@
  *
  * Documented cost: the real breed's color frequencies are unpublished; the single-Cream rate is the owner's
  * "about 0.5 percent" (Q-DESK-693), the Champagne starter mix and the Sabino 1 flag wait on Dot's research.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -75,7 +79,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -107,34 +110,63 @@ const forcedStreams = [
 const nameTargets = [
   { names: ['Gold Champagne'], percent: 80.5552, cap: familyCap },
   { names: ['Classic Champagne'], percent: 6.0416, cap: shadeCap },
-  { names: ['Amber Champagne'], percent: 4.2182, cap: shadeCap },
-  { names: ['Red Chestnut'], percent: 2.8019, cap: shadeCap },
-  { names: ['Light Chestnut'], percent: 2.1014, cap: shadeCap },
-  { names: ['Dark Chestnut'], percent: 1.7263, cap: shadeCap },
-  { names: ['Liver Chestnut'], percent: 0.3751, cap: shadeCap },
+  { names: ['Amber Champagne'], percent: 4.1808, cap: shadeCap },
+  { names: ['Wild Amber Champagne'], percent: 0.0373, cap: shadeCap },
+  { names: ['Red Chestnut'], percent: 2.2415, cap: shadeCap },
+  { names: ['Light Chestnut'], percent: 0.7705, cap: shadeCap },
+  { names: ['Dark Chestnut'], percent: 0.7355, cap: shadeCap },
+  { names: ['Liver Chestnut'], percent: 0.7355, cap: shadeCap },
+  { names: ['Standard Chestnut'], percent: 2.0314, cap: shadeCap },
+  { names: ['Golden Chestnut'], percent: 0.4903, cap: shadeCap },
   { names: ['Sable Champagne'], percent: 0.725, cap: shadeCap },
   { names: ['Gold Cream Champagne'], percent: 0.4048, cap: shadeCap },
   { names: ['Fading Black'], percent: 0.2627, cap: shadeCap },
   { names: ['Nonfading Black'], percent: 0.2627, cap: shadeCap },
-  { names: ['Standard Bay'], percent: 0.1467, cap: shadeCap },
-  { names: ['Golden Bay'], percent: 0.11, cap: shadeCap },
-  { names: ['Mahogany Bay'], percent: 0.11, cap: shadeCap },
-  { names: ['Classic Palomino'], percent: 0.0352, cap: shadeCap },
+  { names: ['Standard Bay'], percent: 0.1781, cap: shadeCap },
+  { names: ['Golden Bay'], percent: 0.0327, cap: shadeCap },
+  { names: ['Mahogany Bay'], percent: 0.0582, cap: shadeCap },
+  { names: ['Blood Bay'], percent: 0.0436, cap: shadeCap },
+  { names: ['Copper Bay'], percent: 0.0327, cap: shadeCap },
+  { names: ['Honey Bay'], percent: 0.0182, cap: shadeCap },
+  { names: ['Wild Bay'], percent: 0.0032, cap: shadeCap },
+  { names: ['Classic Palomino'], percent: 0.01232, cap: shadeCap },
+  { names: ['Golden Palomino'], percent: 0.0088, cap: shadeCap },
+  { names: ['Light Palomino'], percent: 0.00528, cap: shadeCap },
+  { names: ['Dark Palomino'], percent: 0.004224, cap: shadeCap },
+  { names: ['Chocolate Palomino'], percent: 0.002816, cap: shadeCap },
+  { names: ['Isabella Palomino'], percent: 0.00176, cap: shadeCap },
   { names: ['Classic Cream Champagne'], percent: 0.0304, cap: shadeCap },
-  { names: ['Amber Cream Champagne'], percent: 0.0212, cap: shadeCap },
-  ...sealNames.map(name => ({ names: [name], percent: 0.009, cap: shadeCap })),
+  { names: ['Amber Cream Champagne'], percent: 0.021009, cap: shadeCap },
+  { names: ['Wild Amber Cream Champagne'], percent: 0.000188, cap: shadeCap },
+  ...sealNames.map(name => ({ names: [name], percent: 0.0105, cap: shadeCap })),
   { names: ['Sable Cream Champagne'], percent: 0.0036, cap: shadeCap },
   { names: ['Smoky Black'], percent: 0.0026, cap: shadeCap },
-  { names: ['Classic Buckskin'], percent: 0.0018, cap: shadeCap },
-  { names: ['Seal Buckskin'], percent: 0.0003, cap: shadeCap },
+  { names: ['Classic Buckskin'], percent: 0.000822, cap: shadeCap },
+  { names: ['Golden Buckskin'], percent: 0.000512, cap: shadeCap },
+  { names: ['Buttermilk Buckskin'], percent: 0.000311, cap: shadeCap },
+  { names: ['Copper Buckskin'], percent: 0.000183, cap: shadeCap },
+  // Seal Buckskin with its Sealskin shade, and Wild Buckskin, are a handful of horses in a million: one check each group.
+  { names: ['Seal Buckskin', 'Sealskin'], percent: 0.0003, cap: shadeCap },
+  { names: ['Buttermilk Buckskin', 'Wild Buckskin'], percent: 0.00033, cap: shadeCap },
 ];
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 7.0047,
   },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 0.3667 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 0.3667,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 0.063 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 0.5254 },
   {
@@ -144,7 +176,22 @@ const familyShareTargets = [
   },
   {
     label: 'Cream carriers without Champagne (Classic Palomino, Classic Buckskin, Smoky Black, Seal Buckskin)',
-    names: ['Classic Palomino', 'Classic Buckskin', 'Smoky Black', 'Seal Buckskin'],
+    names: [
+      'Classic Palomino',
+      'Golden Palomino',
+      'Light Palomino',
+      'Dark Palomino',
+      'Chocolate Palomino',
+      'Isabella Palomino',
+      'Classic Buckskin',
+      'Golden Buckskin',
+      'Buttermilk Buckskin',
+      'Copper Buckskin',
+      'Wild Buckskin',
+      'Smoky Black',
+      'Seal Buckskin',
+      'Sealskin',
+    ],
     percent: 0.0399,
   },
 ];
@@ -160,7 +207,7 @@ const genotypeShareTargets = [
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the three the
 // breed's Champagne and Cream genes roll, and all the rest, which it has no gene for (Seal Dun and Seal Brown Roan among
 // them: no Dun or Roan gene). The namer lockstep test keeps this complete.
-const rollingSealModifierNames = ['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin'];
+const rollingSealModifierNames = ['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin', 'Sealskin'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -289,27 +336,61 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.88, 'E/e': 0.1, 'E/E': 0.02 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
-      'A/a': 0.24,
-      'A/A': 0.096,
+      'A/a': 0.2376,
+      'A/A': 0.095,
       'A/At': 0.048,
       'At/At': 0.006,
       'At/a': 0.06,
+      'A+/A': 0.001,
+      'A+/a': 0.0024,
     });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.05, 'nd1/nd2': 0.1, 'nd2/nd2': 0.85 });
   });
 
   it('keeps the shade weight maps exactly as the seed states them', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(profile.shadeBias['Gold Champagne']).toEqual({ light: 0.25, standard: 0.5, dark: 0.25 });
     expect(profile.shadeBias['Amber Champagne']).toEqual({ light: 0.3, standard: 0.7 });
     expect(profile.shadeBias['Classic Champagne']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Amber Champagne', 'Bay', 'Black', 'Chestnut', 'Classic Champagne', 'Gold Champagne', 'Seal Brown'].sort(),
+      [
+        'Amber Champagne',
+        'Bay',
+        'Black',
+        'Chestnut',
+        'Classic Champagne',
+        'Gold Champagne',
+        'Seal Brown',
+        'Amber Cream Champagne',
+        'Buckskin',
+        'Classic Cream Champagne',
+        'Cremello',
+        'Gold Cream Champagne',
+        'Ivory Champagne',
+        'Palomino',
+        'Perlino',
+        'Sable Champagne',
+        'Sable Cream Champagne',
+        'Seal Buckskin',
+        'Seal Perlino',
+        'Smoky Cream',
+        'Wild Amber Champagne',
+        'Wild Amber Cream Champagne',
+        'Wild Buckskin',
+        'Wild Perlino',
+      ].sort(),
     );
   });
 
@@ -413,7 +494,8 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    const named = new Set();
+    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
+    const named = new Set(['Sealskin']);
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -451,13 +533,15 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
-    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
+    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(34);
   });
 
   it('rolls the seal brown modifiers it does have by their own names, Sable Champagne, Sable Cream Champagne and Seal Buckskin', () => {
-    expect(rollingSealModifierNames).toEqual(['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin']);
+    expect(rollingSealModifierNames).toEqual(['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin', 'Sealskin']);
     for (const name of rollingSealModifierNames) {
-      near([name], nameTargets.find(target => target.names[0] === name).percent, shadeCap);
+      // Sealskin is a shade of Seal Buckskin, so the two share one target.
+      const { names, percent } = nameTargets.find(target => target.names.includes(name));
+      near(names, percent, shadeCap);
     }
   });
 

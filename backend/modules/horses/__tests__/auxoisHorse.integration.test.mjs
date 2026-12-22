@@ -47,8 +47,22 @@ const priorProfile = () => {
   };
   previous.alleleWeights.G_Gray = { 'g/g': 0.9, 'G/g': 0.09, 'G/G': 0.01 };
   previous.alleleWeights.Rn_Roan = { 'rn/rn': 0.78, 'Rn/rn': 0.22 };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 541, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 539, status: 'derived' };
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.15, 'A/a': 0.384, 'A/A': 0.2368, 'A/At': 0.1184, 'At/At': 0.0148, 'At/a': 0.096 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 539, status: 'derived' },
+  },
 };
 
 describe('Auxois in the real database (Equoria-z57yy)', () => {
@@ -78,15 +92,17 @@ describe('Auxois in the real database (Equoria-z57yy)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.25, 'E/e': 0.48, 'E/E': 0.27 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.15,
-      'A/a': 0.384,
-      'A/A': 0.2368,
+      'A/a': 0.3802,
+      'A/A': 0.2344,
       'A/At': 0.1184,
       'At/At': 0.0148,
       'At/a': 0.096,
+      'A+/A': 0.0024,
+      'A+/a': 0.0038,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.045, 'G/G': 0.005 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.73, 'Rn/rn': 0.27 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 537, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -98,7 +114,7 @@ describe('Auxois in the real database (Equoria-z57yy)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

@@ -5,6 +5,10 @@
 -- Round 1 moved no colour 5 points. Round 2 (Q-DESK-682 B, one 5-point step): Bay family one step toward Black. The A_Agouti A_ group (A/A, A/At,
 -- At/At, split 0.64/0.32/0.04 by the Q-DESK-672 seal brown ruling) 0.15 -> 0.10 and a/a 0.55 -> 0.60; A/a 0.24 and At/a 0.06 (the 0.8/0.2 split) stay.
 -- Of the whole breed (grey 60% hides the base): Bay 15.36 -> 13.44, Black 22 -> 24, Seal Brown 2.64 -> 2.56. US Percherons are out of scope.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Percheron', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -13,14 +17,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e",
       "E/E"
     ],
-    "A_Agouti": [
-      "a/a",
-      "A/a",
-      "A/A",
-      "A/At",
-      "At/At",
-      "At/a"
-    ],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n"
     ],
@@ -85,14 +82,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e": 0.3,
       "E/E": 0.7
     },
-    "A_Agouti": {
-      "a/a": 0.6,
-      "A/a": 0.24,
-      "A/A": 0.064,
-      "A/At": 0.032,
-      "At/At": 0.004,
-      "At/a": 0.06
-    },
+    "A_Agouti": {"a/a": 0.6, "A/a": 0.2376, "A/A": 0.0634, "A/At": 0.032, "At/At": 0.004, "At/a": 0.06, "A+/A": 0.0006, "A+/a": 0.0024},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -175,37 +165,20 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 553, "status": "derived"},
+    "bayBlackDistribution": {"value": 551, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 345, "status": "derived"}
   },
   "shadeBias": {
-    "Bay": {
-      "light": 0.3,
-      "standard": 0.4,
-      "dark": 0.3
-    },
-    "Seal Brown": {
-      "standard": 0.143,
-      "dark": 0.143,
-      "light": 0.143,
-      "sealskin": 0.143,
-      "black": 0.143,
-      "mahogany": 0.143,
-      "chocolate": 0.143
-    },
-    "Black": {
-      "standard": 0.5,
-      "faded": 0.5
-    },
-    "Chestnut": {
-      "light": 0.3,
-      "medium": 0.4,
-      "dark": 0.3
-    },
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
+    "Black": {"standard": 0.5, "faded": 0.5},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
     "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
-    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2}
+    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
+    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

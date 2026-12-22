@@ -17,6 +17,9 @@
  * White face and leg markings were stepped later by Q-DESK-758 A (Equoria-q5y84); the marking roll has no sex or height gate.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -38,8 +41,15 @@ const old = {
   bayFamilyVisible: 0.9 * 0.65,
   E: { 'e/e': 0.1, 'E/e': 0.42, 'E/E': 0.48 },
 };
-const plainBay = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
-const plainChestnut = ['Standard Chestnut'];
+const plainBay = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const plainChestnut = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const plainBlack = ['Nonfading Black', 'Fading Black'];
 const plainSeal = [
   'Standard Seal Brown',
@@ -48,7 +58,6 @@ const plainSeal = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
 
 describe('Corsican horse coat colors (Equoria-plj7z)', () => {
@@ -86,13 +95,15 @@ describe('Corsican horse coat colors (Equoria-plj7z)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.42, 'E/E': 0.53 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
-      'A/a': 0.336,
-      'A/A': 0.1472,
+      'A/a': 0.3326,
+      'A/A': 0.1457,
       'A/At': 0.0736,
       'At/At': 0.0092,
       'At/a': 0.084,
+      'A+/A': 0.0015,
+      'A+/a': 0.0034,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 
   it('rolls the extension genotypes at their weights, keeping 42 per cent Chestnut carriers', () => {
@@ -114,11 +125,18 @@ describe('Corsican horse coat colors (Equoria-plj7z)', () => {
     expect(named).not.toMatch(/Roan|Grey|Gray|Grulla|Buckskin|Palomino|Cremello|Perlino|Champagne|Silver/);
   });
 
-  it('keeps the seven Seal Brown shades and the other shade tables unchanged', () => {
+  it('keeps the six Seal Brown shades and the other shade tables unchanged', () => {
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.25, standard: 0.4, dark: 0.35 });
+    expect(profile.shadeBias.Bay).toEqual({
+      light: 0.185,
+      standard: 0.296,
+      dark: 0.259,
+      blood: 0.12,
+      copper: 0.09,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
   });
 

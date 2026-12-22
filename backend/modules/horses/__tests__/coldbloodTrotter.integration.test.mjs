@@ -16,6 +16,20 @@ const migration = new URL(
   import.meta.url,
 );
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.35, 'A/a': 0.3342, 'A/A': 0.1486, 'A/At': 0.0743, 'At/At': 0.0093, 'At/a': 0.0836 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 546, status: 'derived' },
+  },
+};
+
 describe('Coldblood Trotter founder colors (Equoria-4tzfe, Equoria-wumgt)', () => {
   it('loads the seed profile from the database', async () => {
     expect(name).toBe('Coldblood Trotter');
@@ -47,7 +61,7 @@ describe('Coldblood Trotter founder colors (Equoria-4tzfe, Equoria-wumgt)', () =
         await tx.$executeRawUnsafe(sql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name, breedGeneticProfile: profile },
+          { name, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

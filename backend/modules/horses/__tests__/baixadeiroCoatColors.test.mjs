@@ -33,6 +33,10 @@
  * deviations in the commit body). The black shade split is checked on a forced-loci stream. Drives
  * the real generator and color engine with the breed's real seed file profile and a seeded RNG, so
  * every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,12 +54,11 @@ const mainSeed = 20261217;
 const blackSeed = 20261218;
 const blackRolls = 200000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -86,11 +89,11 @@ const families = [
   { label: 'seal brown', names: sealBrownNames, expected: 1.1432, tolerance: 0.1 },
   {
     label: 'buckskin including seal buckskin',
-    names: [...buckskinNames, 'Seal Buckskin'],
+    names: [...buckskinNames, 'Seal Buckskin', 'Sealskin'],
     expected: 5.965,
     tolerance: 0.15,
   },
-  { label: 'seal buckskin', names: ['Seal Buckskin'], expected: 0.2385, tolerance: 0.06 },
+  { label: 'seal buckskin', names: ['Seal Buckskin', 'Sealskin'], expected: 0.2385, tolerance: 0.06 },
   { label: 'chestnut', names: chestnutNames, expected: 2.8621, tolerance: 0.1 },
   { label: 'palomino', names: palominoNames, expected: 0.5971, tolerance: 0.08 },
   { label: 'black including smoky black', names: [...blackNames, 'Smoky Black'], expected: 0.3315, tolerance: 0.03 },
@@ -202,7 +205,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
       grayPercent(),
       percent(families[0].names),
       roanPercent(),
-      percent([...buckskinNames, 'Seal Buckskin']),
+      percent([...buckskinNames, 'Seal Buckskin', 'Sealskin']),
       chestnutFamily,
       percent([...blackNames, 'Smoky Black']),
     ];
@@ -233,8 +236,8 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -276,10 +279,13 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
 
   it('rolls only the named coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       'GRAY',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       'Smoky Black',
       ...chestnutNames,
@@ -295,8 +301,23 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
   it('keeps the seed file honest: the Baixadeiro profile, a/a black at the study share, no dun, breeding may add other pairs', () => {
     expect(breedName).toBe('Baixadeiro');
     expect(profile.disallowedCombinations).toEqual({});
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'At/At', 'a/a']);
-    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6339, 'A/At': 0.317, 'At/At': 0.0396, 'a/a': 0.0095 });
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual([
+      'A+/A',
+      'A+/A+',
+      'A+/At',
+      'A+/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'a/a',
+    ]);
+    expect(profile.alleleWeights.A_Agouti).toEqual({
+      'A/A': 0.6276,
+      'A/At': 0.317,
+      'At/At': 0.0396,
+      'a/a': 0.0095,
+      'A+/A': 0.0063,
+    });
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);

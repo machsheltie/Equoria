@@ -47,6 +47,9 @@
  * Seeds (arbitrary, fixed before any run; none was chosen to pass): whole 20261218, forced 20261219-20261221.
  * Documented cost (owner question Q-DESK-708): the breed shows no dun coat until the mechanism is supported; the dun 54
  * percent is a visual target only. The Roan 12 share is the bead's estimate with no source (unverified).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -66,14 +69,13 @@ const wholeSeed = 20261218;
 // Hard-coded stream sizes, each the 4 sampling deviation need of its rarest check at its tolerance.
 const wholeRolls = 400000;
 const spaceDraws = 400;
-const spaceGenotypes = 12;
+const spaceGenotypes = 16;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -125,14 +127,15 @@ const forcedStreams = [
     rolls: 900000,
     seed: 20261219,
     loci: { E_Extension: 'E/E', A_Agouti: 'A/A', Rn_Roan: 'rn/rn' },
-    familyPercent: 69.5693,
+    // Bay 69.5693 less Wild Bay 0.4638, which comes from the A+ allele and not from a shade.
+    familyPercent: 69.1055,
     shades: {
-      standard: { names: ['Standard Bay'], percent: 34.0889 },
-      light: { names: ['Golden Bay'], percent: 6.2612 },
-      blood: { names: ['Blood Bay'], percent: 8.3483 },
-      copper: { names: ['Copper Bay'], percent: 6.2612 },
-      dark: { names: ['Mahogany Bay'], percent: 11.1311 },
-      honey: { names: ['Honey Bay'], percent: 3.4785 },
+      standard: { names: ['Standard Bay'], percent: 33.8617 },
+      light: { names: ['Golden Bay'], percent: 6.2195 },
+      blood: { names: ['Blood Bay'], percent: 8.2927 },
+      copper: { names: ['Copper Bay'], percent: 6.2195 },
+      dark: { names: ['Mahogany Bay'], percent: 11.0569 },
+      honey: { names: ['Honey Bay'], percent: 3.4553 },
     },
   },
   {
@@ -151,18 +154,18 @@ const forcedStreams = [
   },
   {
     family: 'Seal Brown',
-    rolls: 800,
+    // Equoria-j6cg4: 900 rolls, not 800: six shades instead of seven left the old size at 3.9 sampling deviations.
+    rolls: 900,
     seed: 20261221,
     loci: { E_Extension: 'E/E', A_Agouti: 'At/At', Rn_Roan: 'rn/rn' },
     familyPercent: 2.8987,
     shades: {
-      standard: { names: ['Standard Seal Brown'], percent: 0.4141 },
-      dark: { names: ['Dark Seal Brown'], percent: 0.4141 },
-      light: { names: ['Light Seal Brown'], percent: 0.4141 },
-      sealskin: { names: ['Sealskin'], percent: 0.4141 },
-      black: { names: ['Black Seal Brown'], percent: 0.4141 },
-      mahogany: { names: ['Mahogany Seal Brown'], percent: 0.4141 },
-      chocolate: { names: ['Chocolate Seal Brown'], percent: 0.4141 },
+      standard: { names: ['Standard Seal Brown'], percent: 0.4831 },
+      dark: { names: ['Dark Seal Brown'], percent: 0.4831 },
+      light: { names: ['Light Seal Brown'], percent: 0.4831 },
+      black: { names: ['Black Seal Brown'], percent: 0.4831 },
+      mahogany: { names: ['Mahogany Seal Brown'], percent: 0.4831 },
+      chocolate: { names: ['Chocolate Seal Brown'], percent: 0.4831 },
     },
   },
 ];
@@ -321,7 +324,7 @@ describe('Lundy Pony coat colors (Equoria-fetlv, Q-DESK-708)', () => {
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd2/nd2': 1 });
     expect([...profile.allowedAlleles.E_Extension].sort()).toEqual(['E/E', 'e/e']);
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.1765, 'E/E': 0.8235 });
-    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6336, 'A/At': 0.32, 'At/At': 0.04, 'A+/A': 0.0064 });
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.88, 'Rn/rn': 0.12 });
     expect(profile.disallowedCombinations).toEqual({});
@@ -338,12 +341,22 @@ describe('Lundy Pony coat colors (Equoria-fetlv, Q-DESK-708)', () => {
     });
     expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
+      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'standard'].sort(),
     );
     for (const weight of Object.values(profile.shadeBias['Seal Brown'])) {
-      expect(weight).toBe(0.143);
+      expect(weight).toBe(0.167);
     }
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
+    expect(profile.shadeBias['Bay Roan']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias['Red Roan']).toEqual({ light: 0.45, standard: 0.35, dark: 0.2 });
+    expect(profile.shadeBias['Seal Brown Roan']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -358,14 +371,12 @@ describe('Lundy Pony coat colors (Equoria-fetlv, Q-DESK-708)', () => {
     expect(named.offList).toBe(0);
   });
 
-  it('never rolls a dun coat, a Grulla, Wild Bay or a black coat (no dun allele per Q-DESK-708, no black base)', () => {
+  it('never rolls a dun coat, a Grulla or a black coat (no dun allele per Q-DESK-708, no black base), and Wild Bay only at its rare share', () => {
     for (const coat of dunNames) {
       expect([coat, whole.counts.has(coat), named.names.has(coat)]).toEqual([coat, false, false]);
     }
-    expect(whole.counts.has('Wild Bay')).toBe(false);
-    expect(
-      [...named.names].filter(coat => /Dun|Grulla|Black$|Blue Roan|Wild/.test(coat) && !/Seal/.test(coat)),
-    ).toEqual([]);
+    near(['Wild Bay'], 0.4638, 0.1);
+    expect([...named.names].filter(coat => /Dun|Grulla|Black$|Blue Roan/.test(coat) && !/Seal/.test(coat))).toEqual([]);
   });
 
   it('keeps the other loci closed: no dun, grey, cream, silver, champagne, pinto, leopard or white gene', () => {
@@ -376,7 +387,7 @@ describe('Lundy Pony coat colors (Equoria-fetlv, Q-DESK-708)', () => {
       }
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A+/A', 'A+/A+', 'A+/At', 'A/A', 'A/At', 'At/At']);
   });
 
   it('rolls each family at its share of the whole breed', () => {

@@ -62,7 +62,16 @@ const stepMigrationSql = existsSync(stepMigrationPath)
       .replace(/^COMMIT;$/m, '')
   : 'SELECT 1;';
 // Agouti as it was after round 1 (before the round-2 step).
-const round1Agouti = { 'a/a': 0.55, 'A/a': 0.24, 'A/A': 0.096, 'A/At': 0.048, 'At/At': 0.006, 'At/a': 0.06 };
+const round1Agouti = {
+  'a/a': 0.55,
+  'A/a': 0.2376,
+  'A/A': 0.095,
+  'A/At': 0.048,
+  'At/At': 0.006,
+  'At/a': 0.06,
+  'A+/A': 0.001,
+  'A+/a': 0.0024,
+};
 
 // The weight map the migration writes, as it was before it (old contract).
 const oldWeights = {
@@ -73,6 +82,16 @@ const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldWeights)));
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.6, 'A/a': 0.24, 'A/A': 0.064, 'A/At': 0.032, 'At/At': 0.004, 'At/a': 0.06 },
+  },
 };
 
 describe('Percheron colors in the real database (Equoria-ans1c)', () => {
@@ -110,11 +129,13 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
     expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.6,
-      'A/a': 0.24,
-      'A/A': 0.064,
+      'A/a': 0.2376,
+      'A/A': 0.0634,
       'A/At': 0.032,
       'At/At': 0.004,
       'At/a': 0.06,
+      'A+/A': 0.0006,
+      'A+/a': 0.0024,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.4, 'G/g': 0.5, 'G/G': 0.1 });
     expect(markingBias.legsGeneralProbability).toBe(0.2);
@@ -144,13 +165,26 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
     expect(stepMigrationSql).not.toBe('SELECT 1;');
     expect(row.breedGeneticProfile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.6,
-      'A/a': 0.24,
-      'A/A': 0.064,
+      'A/a': 0.2376,
+      'A/A': 0.0634,
       'A/At': 0.032,
       'At/At': 0.004,
       'At/a': 0.06,
+      'A+/A': 0.0006,
+      'A+/a': 0.0024,
     });
-    expect(row.breedGeneticProfile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(row.breedGeneticProfile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
   });
 
   it('round 2: replays the step migration twice on the round-1 row, reaches the seed and leaves other rows alone', async () => {
@@ -164,7 +198,7 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
         await tx.$executeRawUnsafe(stepMigrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'Percheron Cross', breedGeneticProfile: { alleleWeights: { A_Agouti: round1Agouti } } },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);

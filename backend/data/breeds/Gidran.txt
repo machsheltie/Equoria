@@ -2,6 +2,10 @@
 -- narrow strip and few small leg marks, so the broad face marks (strip, blaze) and the high leg marks (sock,
 -- stocking) were each lowered one small step: 5 points moved to no face white and to the low coronet and pastern
 -- marks. The per-leg chance (0.45) and the four-leg cap are unchanged, and no coat color weight changed.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Gidran', 'Eventing', $json${
   "allowedAlleles": {
@@ -69,8 +73,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "flaxen": {"value": 396, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143}
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

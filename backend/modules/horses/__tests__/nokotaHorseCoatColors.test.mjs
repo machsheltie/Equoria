@@ -19,6 +19,10 @@
  * pattern behind blue roan, black and gray. O/O (lethal white) is disallowed and never rolled.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -35,7 +39,16 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nokota horse.t
 const rolls = 400000;
 
 // The old contract's constants (the seed before Equoria-0j9ot).
-const old = { 'a/a': 0.4, 'A/a': 0.32, 'A/A': 0.128, 'A/At': 0.064, 'At/At': 0.008, 'At/a': 0.08 };
+const old = {
+  'a/a': 0.4,
+  'A/a': 0.3168,
+  'A/A': 0.1267,
+  'A/At': 0.064,
+  'At/At': 0.008,
+  'At/a': 0.08,
+  'A+/A': 0.0013,
+  'A+/a': 0.0032,
+};
 const extensionDominant = 0.9; // E/E 0.5 + E/e 0.4, unchanged
 const sealShare = old['At/At'] + old['At/a']; // of all Agouti weight, old
 const oldBlackBase = extensionDominant * old['a/a'];
@@ -88,14 +101,23 @@ describe('Nokota horse coat colors (Equoria-0j9ot, Equoria-zzaox)', () => {
 
   it('stores the stepped Agouti weights exactly, keeps the Seal Brown split and the derived mean', () => {
     const a = profile.alleleWeights.A_Agouti;
-    expect(a).toEqual({ 'a/a': 0.45, 'A/a': 0.2934, 'A/A': 0.1173, 'A/At': 0.0587, 'At/At': 0.0073, 'At/a': 0.0733 });
+    expect(a).toEqual({
+      'a/a': 0.45,
+      'A/a': 0.2905,
+      'A/A': 0.1161,
+      'A/At': 0.0587,
+      'At/At': 0.0073,
+      'At/a': 0.0733,
+      'A+/A': 0.0012,
+      'A+/a': 0.0029,
+    });
     expect(Object.values(a).reduce((sum, w) => sum + w, 0)).toBeCloseTo(1, 12);
     // Seal Brown carriers (At/At, At/a) keep their old share of the bay family within rounding.
     const newSeal = (a['At/At'] + a['At/a']) / (1 - a['a/a']);
     expect(Math.abs(newSeal - sealShare / (1 - old['a/a']))).toBeLessThan(0.0005);
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.1, 'E/e': 0.4, 'E/E': 0.5 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 549, status: 'derived' });
-    expect(ruleComputedMeans(profile).bayBlackDistribution).toBe(549);
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 547, status: 'derived' });
+    expect(ruleComputedMeans(profile).bayBlackDistribution).toBe(547);
   });
 
   it('rolls the base colors at the new shares: Black 40.5, Bay family 49.5, Chestnut 10', () => {

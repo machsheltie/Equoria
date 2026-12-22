@@ -45,6 +45,9 @@
  * The breed is not mixed with another breed's colors (Q-DESK-760): grey, dun, cream, silver, pinto and white stay out.
  * Documented cost: the real colour frequencies are unpublished (Dot's audit says the sources validate no 64% roan or
  * black weight), so this is the owner's provisional mix, open to a later ruling.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,14 +67,13 @@ const wholeSeed = 20261227;
 // Hard-coded stream sizes, each the 4 sampling deviation need of its rarest check at its tolerance.
 const wholeRolls = 450000;
 const spaceDraws = 400;
-const spaceGenotypes = 12;
+const spaceGenotypes = 16;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -98,6 +100,7 @@ const familyTargets = [
   { label: 'Black (plain)', names: blackNames, percent: 24.0012 },
   { label: 'Bay (plain)', names: bayNames, percent: 9.7956 },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 2.2032 },
+  { label: 'Wild Bay', names: ['Wild Bay'], percent: 0.0936 },
 ];
 const genotypeTargets = [
   { label: 'Black base (a/a)', percent: 66.67 },
@@ -113,14 +116,15 @@ const forcedStreams = [
     rolls: 17600,
     seed: 20261228,
     loci: { E_Extension: 'E/E', A_Agouti: 'A/A', Rn_Roan: 'rn/rn' },
-    familyPercent: 9.7956,
+    // The stream forces A/A, so it rolls the plain shades: 9.7956 less the 0.0936 that is Wild Bay.
+    familyPercent: 9.702,
     shades: {
-      standard: { names: ['Standard Bay'], percent: 4.7998 },
-      light: { names: ['Golden Bay'], percent: 0.8816 },
-      blood: { names: ['Blood Bay'], percent: 1.1755 },
-      copper: { names: ['Copper Bay'], percent: 0.8816 },
-      dark: { names: ['Mahogany Bay'], percent: 1.5673 },
-      honey: { names: ['Honey Bay'], percent: 0.4898 },
+      standard: { names: ['Standard Bay'], percent: 4.754 },
+      light: { names: ['Golden Bay'], percent: 0.8732 },
+      blood: { names: ['Blood Bay'], percent: 1.1642 },
+      copper: { names: ['Copper Bay'], percent: 0.8732 },
+      dark: { names: ['Mahogany Bay'], percent: 1.5523 },
+      honey: { names: ['Honey Bay'], percent: 0.4851 },
     },
   },
   {
@@ -136,18 +140,17 @@ const forcedStreams = [
   },
   {
     family: 'Seal Brown',
-    rolls: 440,
+    rolls: 485,
     seed: 20261230,
     loci: { E_Extension: 'E/E', A_Agouti: 'At/a', Rn_Roan: 'rn/rn' },
     familyPercent: 2.2032,
     shades: {
-      standard: { names: ['Standard Seal Brown'], percent: 0.3147 },
-      dark: { names: ['Dark Seal Brown'], percent: 0.3147 },
-      light: { names: ['Light Seal Brown'], percent: 0.3147 },
-      sealskin: { names: ['Sealskin'], percent: 0.3147 },
-      black: { names: ['Black Seal Brown'], percent: 0.3147 },
-      mahogany: { names: ['Mahogany Seal Brown'], percent: 0.3147 },
-      chocolate: { names: ['Chocolate Seal Brown'], percent: 0.3147 },
+      standard: { names: ['Standard Seal Brown'], percent: 0.3671 },
+      dark: { names: ['Dark Seal Brown'], percent: 0.3671 },
+      light: { names: ['Light Seal Brown'], percent: 0.3671 },
+      black: { names: ['Black Seal Brown'], percent: 0.3671 },
+      mahogany: { names: ['Mahogany Seal Brown'], percent: 0.3671 },
+      chocolate: { names: ['Chocolate Seal Brown'], percent: 0.3671 },
     },
   },
   {
@@ -318,11 +321,13 @@ describe('Cauchois horse coat colors (Equoria-dyf1d, Q-DESK-706 B)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 1 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.6667,
-      'A/a': 0.2397,
-      'A/A': 0.0216,
+      'A/a': 0.2373,
+      'A/A': 0.0214,
       'A/At': 0.0108,
       'At/At': 0.0013,
       'At/a': 0.0599,
+      'A+/A': 0.0002,
+      'A+/a': 0.0024,
     });
     expect(Object.values(profile.alleleWeights.A_Agouti).reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 10);
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.36, 'Rn/rn': 0.64 });
@@ -342,12 +347,19 @@ describe('Cauchois horse coat colors (Equoria-dyf1d, Q-DESK-706 B)', () => {
     expect(profile.shadeBias.Black).toEqual({ standard: 0.77, faded: 0.23 });
     expect(profile.shadeBias['Blue Roan']).toEqual({ light: 0.4, standard: 0.4, dark: 0.2 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
+      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'standard'].sort(),
     );
     for (const weight of Object.values(profile.shadeBias['Seal Brown'])) {
-      expect(weight).toBe(0.143);
+      expect(weight).toBe(0.167);
     }
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Blue Roan', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -505,7 +517,8 @@ describe('Cauchois horse coat colors (Equoria-dyf1d, Q-DESK-706 B)', () => {
     const total = familyTargets.slice(0, 3).reduce((sum, { percent }) => sum + percent, 0);
     expect(total).toBeCloseTo(64, 3);
     const everyCoat = familyTargets
-      .filter(({ label }) => label !== 'Roan (every name)')
+      // Wild Bay is inside the bay row, and the roan names inside the roan row.
+      .filter(({ label }) => !['Roan (every name)', 'Wild Bay'].includes(label))
       .reduce((sum, { percent }) => sum + percent, 0);
     expect(everyCoat).toBeCloseTo(100, 3);
     for (const stream of forcedStreams) {

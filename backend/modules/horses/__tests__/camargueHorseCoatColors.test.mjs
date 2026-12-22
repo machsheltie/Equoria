@@ -45,6 +45,10 @@
  * seven-seed trial was run at the earlier size and not repeated, the fixed seeds below pass at the sizes shown.
  * Every seal brown name the real namer can produce (33 besides the plain family) has its own never-rolls check.
  * Seeds are fixed (20261401-20261405, arbitrary, chosen before any run). Runtime: about 90 s for this file through the lock.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -82,24 +86,32 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 // Hard-coded percents of the whole breed on the forced g/g stream (header arithmetic).
 const familyTargets = [
   { label: 'Black (plain)', names: blackNames, percent: 90.003 },
-  { label: 'Chestnut (plain)', names: ['Standard Chestnut'], percent: 5 },
-  { label: 'Bay (plain)', names: ['Standard Bay'], percent: 3.9995 },
+  { label: 'Chestnut (plain)', names: chestnutNames, percent: 5 },
+  { label: 'Bay (plain)', names: bayNames, percent: 3.9995 },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 0.9975 },
 ];
-const sealNameTargets = sealNames.map(name => ({ names: [name], percent: 0.1425 }));
+const sealNameTargets = sealNames.map(name => ({ names: [name], percent: 0.1662 }));
 // Within-family shade splits on the direct shade roll (percent of the family).
 const blackShares = { standard: 77, faded: 23 };
 const sealShares = Object.fromEntries(
-  ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].map(shade => [shade, 100 / 7]),
+  ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(shade => [shade, 100 / 6]),
 );
 const genotypeTargets = [
   { label: 'G_Gray G/G', locus: 'G_Gray', pair: 'G/G', percent: 70 },
@@ -152,7 +164,7 @@ const absentSealModifierNames = [
   'Sunshine Seal Buckskin',
   'Sunshine Seal Pearl',
 ];
-const knownNames = new Set([...blackNames, 'Standard Chestnut', 'Standard Bay', ...sealNames]);
+const knownNames = new Set([...blackNames, ...chestnutNames, ...bayNames, ...sealNames]);
 
 // One table of every statistical check: the asserts and the meta-test both read it.
 const checks = [
@@ -306,7 +318,7 @@ describe('Camargue horse coat colors (Equoria-vrfd1, Equoria-25cri)', () => {
         .sort();
     expect(pairsOf('G_Gray')).toEqual(['G/G', 'G/g']);
     expect(pairsOf('E_Extension')).toEqual(['E/E', 'e/e']);
-    expect(pairsOf('A_Agouti')).toEqual(['A/a', 'At/a', 'a/a']);
+    expect(pairsOf('A_Agouti')).toEqual(['A+/a', 'A/a', 'At/a', 'a/a']);
   });
 
   it('shows the hidden base on a non-grey horse: only the named coats, each family at its share (cap 0.3 points)', () => {
@@ -319,15 +331,14 @@ describe('Camargue horse coat colors (Equoria-vrfd1, Equoria-25cri)', () => {
     }
   });
 
-  it('rolls each of the seven Seal Brown names at 1/7 of the family on the whole-breed stream', () => {
+  it('rolls each of the six Seal Brown names at 1/6 of the family on the whole-breed stream', () => {
     for (const { names, percent } of sealNameTargets) {
       expect([names[0], Math.abs(wholePercent(names) - percent) < toleranceOf(names[0])]).toEqual([names[0], true]);
     }
-    // The engine default for Bay and Chestnut is the one name each (no shade research).
-    expect([...whole.names.keys()].filter(name => /Bay|Chestnut/.test(name)).sort()).toEqual([
-      'Standard Bay',
-      'Standard Chestnut',
-    ]);
+    // Every Bay and Chestnut shade rolls (Equoria-j6cg4); before, the engine default gave one name each.
+    expect([...whole.names.keys()].filter(name => /Bay|Chestnut/.test(name)).sort()).toEqual(
+      [...bayNames, ...chestnutNames].sort(),
+    );
   });
 
   it.each([
@@ -414,8 +425,8 @@ describe('Camargue horse coat colors (Equoria-vrfd1, Equoria-25cri)', () => {
     expect(profile.alleleWeights.G_Gray).toEqual({ 'G/g': 0.3, 'G/G': 0.7 });
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E', 'e/e']);
     expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 0.95, 'e/e': 0.05 });
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'At/a']);
-    expect(profile.alleleWeights.A_Agouti).toEqual({ 'a/a': 0.9474, 'A/a': 0.0421, 'At/a': 0.0105 });
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At']);
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'a/a': 0.9474, 'A/a': 0.0417, 'At/a': 0.0105, 'A+/a': 0.0004 });
     for (const weights of Object.values(profile.alleleWeights)) {
       expect(Object.values(weights).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     }
@@ -425,9 +436,9 @@ describe('Camargue horse coat colors (Equoria-vrfd1, Equoria-25cri)', () => {
       }
     }
     expect(profile.shadeBias.Black).toEqual({ standard: 0.77, faded: 0.23 });
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Black', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(Object.keys(sealShares).sort());
-    expect(Object.values(profile.shadeBias['Seal Brown']).every(weight => weight === 0.143)).toBe(true);
+    expect(Object.values(profile.shadeBias['Seal Brown']).every(weight => weight === 0.167)).toBe(true);
   });
 
   it('moves no hidden-base family more than 5 points of the starting horses in this step (Q-DESK-682 B)', () => {

@@ -44,6 +44,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -61,7 +65,7 @@ const shadeRolls = 600000;
 const familyTolerance = 0.3;
 const shadeTolerance = 0.15;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies became At, so about 15.1% of the bay share rolls as seal brown (the brown end
@@ -70,13 +74,12 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 // every modifier on the seal brown base, by its own name
-const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -207,8 +210,8 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     near(family, chestnutNames, 17.25, familyTolerance);
     near(family, [...blackNames, 'Smoky Black'], 11.84, familyTolerance);
     near(family, palominoNames, 4.45, familyTolerance);
-    near(family, [...buckskinNames, 'Seal Buckskin'], 4.5, familyTolerance);
-    near(family, ['Seal Buckskin'], 0.72, familyTolerance);
+    near(family, [...buckskinNames, 'Seal Buckskin', 'Sealskin'], 4.5, familyTolerance);
+    near(family, ['Seal Buckskin', 'Sealskin'], 0.72, familyTolerance);
     near(family, ['Smoky Black'], 2.41, familyTolerance);
   });
 
@@ -236,9 +239,9 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     near(shade, ['Honey Bay'], 0.73, shadeTolerance);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shade.counts.has('Wild Bay')).toBe(false);
-    expect(family.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(shade.counts.has('Wild Bay')).toBe(true);
+    expect(family.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -283,9 +286,12 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
 
   it('rolls only the named plain coats and Dominant White Sabino, never brindle, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

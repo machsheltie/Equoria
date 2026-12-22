@@ -43,7 +43,17 @@ const { profile } = parseBreedSourceFile(
 );
 
 const oldAgouti = { 'a/a': 0.5, 'A/a': 0.336, 'A/A': 0.0512, 'A/At': 0.0256, 'At/At': 0.0032, 'At/a': 0.084 };
-const newAgouti = { 'a/a': 0.4474, 'A/a': 0.3714, 'A/A': 0.0566, 'A/At': 0.0283, 'At/At': 0.0035, 'At/a': 0.0928 };
+// Today's weights: the step, then one part in a hundred of plain bay to wild bay (Equoria-j6cg4).
+const newAgouti = {
+  'a/a': 0.4474,
+  'A/a': 0.3677,
+  'A/A': 0.056,
+  'A/At': 0.0283,
+  'At/At': 0.0035,
+  'At/a': 0.0928,
+  'A+/A': 0.0006,
+  'A+/a': 0.0037,
+};
 const oldMarkingBias = {
   face: { none: 0.55, star: 0.22, strip: 0.12, blaze: 0.04, snip: 0.07 },
   legsGeneralProbability: 0.2,
@@ -62,6 +72,16 @@ const priorProfile = () => {
   previous.alleleWeights.A_Agouti = { ...oldAgouti };
   previous.markingBias = JSON.parse(JSON.stringify(oldMarkingBias));
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.4474, 'A/a': 0.3714, 'A/A': 0.0566, 'A/At': 0.0283, 'At/At': 0.0035, 'At/a': 0.0928 },
+  },
 };
 
 describe('Uzunyayla Black to Bay and white markings step (Equoria-z7dz1)', () => {
@@ -153,7 +173,7 @@ describe('Uzunyayla Black to Bay and white markings step (Equoria-z7dz1)', () =>
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -169,8 +189,8 @@ describe('Uzunyayla Black to Bay and white markings step (Equoria-z7dz1)', () =>
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights).toEqual({ A_Agouti: profile.alleleWeights.A_Agouti });
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights).toEqual({ A_Agouti: replayed.alleleWeights.A_Agouti });
       expect(result.breedGeneticProfile.markingBias).toEqual({
         face: profile.markingBias.face,
         legsGeneralProbability: profile.markingBias.legsGeneralProbability,

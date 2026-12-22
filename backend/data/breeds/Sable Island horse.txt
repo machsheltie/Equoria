@@ -17,11 +17,15 @@
 -- Pleasure Driving. Conformation, gait and temperament values are the bead's. Hoof means follow the bead's 82/77
 -- targets; the research gives variability in the feet, so the hoof stdDev stays the usual 5. appearanceTendencyMeans
 -- are ruleComputedMeans on this profile, status derived.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Sable Island horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "e/e"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -43,7 +47,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/E": 0.69, "e/e": 0.31},
-    "A_Agouti": {"a/a": 0.1739, "A/a": 0.6319, "At/a": 0.1580, "A/A": 0.0232, "A/At": 0.0116, "At/At": 0.0014},
+    "A_Agouti": {"a/a": 0.1739, "A/a": 0.6256, "At/a": 0.158, "A/A": 0.023, "A/At": 0.0116, "At/At": 0.0014, "A+/A": 0.0002, "A+/a": 0.0063},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
@@ -78,14 +82,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 547, "status": "derived"},
+    "bayBlackDistribution": {"value": 544, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
     "Black": {"standard": 0.77, "faded": 0.23}
   },

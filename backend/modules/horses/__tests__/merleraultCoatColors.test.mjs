@@ -19,6 +19,10 @@
  * reproducible sample. One million rolls keep the sampling noise (about 0.05 points on the largest
  * share) well under the 0.15-point shade tolerance; the expected shares below are constants from the
  * bead, never computed from the seed file.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -33,12 +37,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Merlerault.txt');
 const rolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -59,12 +62,12 @@ const shadeTolerance = 0.15;
 // Each shade check: the names counted, the share of the whole breed (bead percent, times bayKept for bay),
 // the family it belongs to and the family's shade key.
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 34.3 * bayKept, family: 'Bay', key: 'standard', familyPercent: 70 * bayKept },
-  { names: ['Golden Bay'], percent: 6.3 * bayKept, family: 'Bay', key: 'light', familyPercent: 70 * bayKept },
-  { names: ['Blood Bay'], percent: 8.4 * bayKept, family: 'Bay', key: 'blood', familyPercent: 70 * bayKept },
-  { names: ['Copper Bay'], percent: 6.3 * bayKept, family: 'Bay', key: 'copper', familyPercent: 70 * bayKept },
-  { names: ['Mahogany Bay'], percent: 11.2 * bayKept, family: 'Bay', key: 'dark', familyPercent: 70 * bayKept },
-  { names: ['Honey Bay'], percent: 3.5 * bayKept, family: 'Bay', key: 'honey', familyPercent: 70 * bayKept },
+  { names: ['Standard Bay'], percent: 34.0713 * bayKept, family: 'Bay', key: 'standard', familyPercent: 70 * bayKept },
+  { names: ['Golden Bay'], percent: 6.258 * bayKept, family: 'Bay', key: 'light', familyPercent: 70 * bayKept },
+  { names: ['Blood Bay'], percent: 8.344 * bayKept, family: 'Bay', key: 'blood', familyPercent: 70 * bayKept },
+  { names: ['Copper Bay'], percent: 6.258 * bayKept, family: 'Bay', key: 'copper', familyPercent: 70 * bayKept },
+  { names: ['Mahogany Bay'], percent: 11.1253 * bayKept, family: 'Bay', key: 'dark', familyPercent: 70 * bayKept },
+  { names: ['Honey Bay'], percent: 3.4767 * bayKept, family: 'Bay', key: 'honey', familyPercent: 70 * bayKept },
   { names: ['Standard Chestnut'], percent: 8.7, family: 'Chestnut', key: 'standard', familyPercent: 30 },
   { names: ['Red Chestnut'], percent: 9.6, family: 'Chestnut', key: 'medium', familyPercent: 30 },
   { names: ['Light Chestnut'], percent: 3.3, family: 'Chestnut', key: 'light', familyPercent: 30 },
@@ -124,14 +127,14 @@ describe('Merlerault coat colors (Equoria-vopqi)', () => {
     }
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown share', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown share', () => {
     for (const name of sealBrownNames) {
-      near([name], sealBrownPercent / 7, 0.08);
+      near([name], sealBrownPercent / 6, 0.08);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -165,7 +168,7 @@ describe('Merlerault coat colors (Equoria-vopqi)', () => {
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
   });
 });

@@ -74,7 +74,7 @@ describe('Icelandic horse in the real database (Equoria-p6wbk)', () => {
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.8, 'G/g': 0.17, 'G/G': 0.03 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.35, 'E/e': 0.4, 'E/E': 0.25 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.92, 'Z/n': 0.08 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

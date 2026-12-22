@@ -82,11 +82,13 @@ describe('Hispano-Arabe colors in the real database (Equoria-tx3gr)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.37, 'E/e': 0.42, 'E/E': 0.21 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.28,
-      'A/a': 0.36,
-      'A/A': 0.1728,
+      'A/a': 0.3564,
+      'A/A': 0.1711,
       'A/At': 0.0864,
       'At/At': 0.0108,
       'At/a': 0.09,
+      'A+/A': 0.0017,
+      'A+/a': 0.0036,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.65, 'G/g': 0.28, 'G/G': 0.07 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });

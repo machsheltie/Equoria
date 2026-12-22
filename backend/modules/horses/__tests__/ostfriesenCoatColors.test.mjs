@@ -26,6 +26,10 @@
  *   Red Roan, Blue Roan  0%            founders: Rn/rn count 0 and no Roan name (exact); foals of carriers checked below
  * Worst deviation of any share or genotype check over five other seed offsets (+11, +22, +33, +44, +55): 1.30, 1.89, 2.11, 1.58 and 2.40
  * sampling deviations (Rose Grey, offset 55), against a limit of 4.2; the committed seed peaks at 2.31 (Light Seal Brown).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -54,13 +58,19 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const greyNames = ['Dapple Grey', 'White Grey', 'Rose Grey', 'Light Dapple Grey', 'Steel Grey', 'Fleabitten Grey'];
 const patternFlags = [
@@ -76,22 +86,28 @@ const patternFlags = [
 
 // Equoria-br6eq: percent of the whole breed, hard-coded (worked by hand, Grey names by script; see the header).
 const shadeTargets = [
-  { names: ['Light Chestnut'], percent: 7.92 },
-  { names: ['Red Chestnut'], percent: 10.56 },
-  { names: ['Dark Chestnut'], percent: 6.1642944 },
-  { names: ['Liver Chestnut'], percent: 1.7557056 },
-  { names: ['Standard Bay'], percent: 14.902272 },
-  { names: ['Golden Bay'], percent: 11.176704 },
-  { names: ['Mahogany Bay'], percent: 11.176704 },
+  { names: ['Light Chestnut'], percent: 2.904 },
+  { names: ['Red Chestnut'], percent: 8.448 },
+  { names: ['Dark Chestnut'], percent: 2.772 },
+  { names: ['Liver Chestnut'], percent: 2.772 },
+  { names: ['Standard Chestnut'], percent: 7.656 },
+  { names: ['Golden Chestnut'], percent: 1.848 },
+  { names: ['Standard Bay'], percent: 18.0998 },
+  { names: ['Golden Bay'], percent: 3.3244 },
+  { names: ['Mahogany Bay'], percent: 5.9101 },
+  { names: ['Blood Bay'], percent: 4.4326 },
+  { names: ['Copper Bay'], percent: 3.3244 },
+  { names: ['Honey Bay'], percent: 1.8469 },
+  { names: ['Wild Bay'], percent: 0.3174 },
   { names: ['Nonfading Black'], percent: 9.24 },
   { names: ['Fading Black'], percent: 9.24 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.83776 })),
-  { names: ['White Grey'], percent: 3.7461984 },
-  { names: ['Dapple Grey'], percent: 2.9491776 },
-  { names: ['Rose Grey'], percent: 2.8904544 },
-  { names: ['Light Dapple Grey'], percent: 0.9307968 },
-  { names: ['Steel Grey'], percent: 0.903168 },
-  { names: ['Fleabitten Grey'], percent: 0.5802048 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.9774 })),
+  { names: ['White Grey'], percent: 1.3333 },
+  { names: ['Dapple Grey'], percent: 2.6667 },
+  { names: ['Rose Grey'], percent: 4 },
+  { names: ['Light Dapple Grey'], percent: 1.3333 },
+  { names: ['Steel Grey'], percent: 1.3333 },
+  { names: ['Fleabitten Grey'], percent: 1.3333 },
 ];
 const familyTargets = [
   { label: 'Chestnut (visible, after Grey)', names: chestnutNames, percent: 26.4 },

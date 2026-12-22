@@ -32,6 +32,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -53,17 +57,16 @@ const blackTolerance = 0.07;
 // 0.125 points; the palomino shade tolerance is 0.10.
 const palominoTolerance = 0.1;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealBrownKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealBrownKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -97,15 +100,15 @@ const sealBrownFit = 3.85;
 // Each shade check: the names counted, the percent of the whole breed (bead shade share scaled to
 // the fitted family), the family and shadeBias key whose weight sets it, and the family percent.
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 15.59, family: 'Bay', key: 'standard', familyPercent: bayFit * bayKept },
-  { names: ['Golden Bay'], percent: 2.86, family: 'Bay', key: 'light', familyPercent: bayFit * bayKept },
-  { names: ['Blood Bay'], percent: 3.82, family: 'Bay', key: 'blood', familyPercent: bayFit * bayKept },
-  { names: ['Copper Bay'], percent: 2.86, family: 'Bay', key: 'copper', familyPercent: bayFit * bayKept },
-  { names: ['Mahogany Bay'], percent: 5.09, family: 'Bay', key: 'dark', familyPercent: bayFit * bayKept },
-  { names: ['Honey Bay'], percent: 1.59, family: 'Bay', key: 'honey', familyPercent: bayFit * bayKept },
+  { names: ['Standard Bay'], percent: 15.4632, family: 'Bay', key: 'standard', familyPercent: bayFit * bayKept },
+  { names: ['Golden Bay'], percent: 2.8402, family: 'Bay', key: 'light', familyPercent: bayFit * bayKept },
+  { names: ['Blood Bay'], percent: 3.7869, family: 'Bay', key: 'blood', familyPercent: bayFit * bayKept },
+  { names: ['Copper Bay'], percent: 2.8402, family: 'Bay', key: 'copper', familyPercent: bayFit * bayKept },
+  { names: ['Mahogany Bay'], percent: 5.0492, family: 'Bay', key: 'dark', familyPercent: bayFit * bayKept },
+  { names: ['Honey Bay'], percent: 1.5779, family: 'Bay', key: 'honey', familyPercent: bayFit * bayKept },
   ...sealBrownNames.map((name, i) => ({
     names: [name],
-    percent: sealBrownFit / 7,
+    percent: sealBrownFit / 6,
     family: 'Seal Brown',
     key: sealBrownKeys[i],
     familyPercent: sealBrownFit,
@@ -151,12 +154,12 @@ const shadeChecks = [
     key: 'copper',
     familyPercent: buckskinFit * bayKept,
   },
-  { names: ['Classic Palomino'], percent: 1.41, family: 'Palomino', key: 'standard', familyPercent: paloFit },
-  { names: ['Golden Palomino'], percent: 1.0, family: 'Palomino', key: 'golden', familyPercent: paloFit },
-  { names: ['Light Palomino'], percent: 0.6, family: 'Palomino', key: 'light', familyPercent: paloFit },
-  { names: ['Dark Palomino'], percent: 0.48, family: 'Palomino', key: 'dark', familyPercent: paloFit },
-  { names: ['Chocolate Palomino'], percent: 0.32, family: 'Palomino', key: 'chocolate', familyPercent: paloFit },
-  { names: ['Isabella Palomino'], percent: 0.2, family: 'Palomino', key: 'isabella', familyPercent: paloFit },
+  { names: ['Classic Palomino'], percent: 1.4035, family: 'Palomino', key: 'standard', familyPercent: paloFit },
+  { names: ['Golden Palomino'], percent: 1.0025, family: 'Palomino', key: 'golden', familyPercent: paloFit },
+  { names: ['Light Palomino'], percent: 0.6015, family: 'Palomino', key: 'light', familyPercent: paloFit },
+  { names: ['Dark Palomino'], percent: 0.4812, family: 'Palomino', key: 'dark', familyPercent: paloFit },
+  { names: ['Chocolate Palomino'], percent: 0.3208, family: 'Palomino', key: 'chocolate', familyPercent: paloFit },
+  { names: ['Isabella Palomino'], percent: 0.2005, family: 'Palomino', key: 'isabella', familyPercent: paloFit },
 ];
 
 describe('Marajoara coat colors (Equoria-sog0f)', () => {
@@ -217,8 +220,8 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
   it('rolls chestnut 15.59 (bead 17), palomino 4.02 (unlisted), buckskin 9.2 with Seal Buckskin 0.99 (bead 11)', () => {
     near(chestnutNames, chestnutFit);
     near(palominoNames, paloFit);
-    near([...buckskinNames, 'Seal Buckskin'], buckskinFit);
-    near(['Seal Buckskin'], 0.99);
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], buckskinFit);
+    near(['Seal Buckskin', 'Sealskin'], 0.99);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -227,14 +230,14 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
     }
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown coats', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown coats', () => {
     for (const { names, percent } of shadeChecks.filter(check => check.family === 'Seal Brown')) {
       near(names, percent);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -264,6 +267,8 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
 
   it('rolls only the named coats, never dun, white, roan, pinto or cremello, and no genotype outside the list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...blackNames,
@@ -271,6 +276,7 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
+      'Sealskin',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...unexpected]).toEqual([]);
@@ -306,8 +312,15 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Perlino',
       'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
     expect(profile.disallowedCombinations).toEqual({});
   });

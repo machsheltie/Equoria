@@ -39,12 +39,31 @@ const { profile } = parseBreedSourceFile(
 );
 
 const oldAgouti = { 'a/a': 0.2, 'A/a': 0.36, 'A/A': 0.224, 'A/At': 0.112, 'At/At': 0.014, 'At/a': 0.09 };
-const newAgouti = { 'a/a': 0.13, 'A/a': 0.416, 'A/A': 0.224, 'A/At': 0.112, 'At/At': 0.014, 'At/a': 0.104 };
+const newAgouti = {
+  'a/a': 0.13,
+  'A/a': 0.4118,
+  'A/A': 0.2218,
+  'A/At': 0.112,
+  'At/At': 0.014,
+  'At/a': 0.104,
+  'A+/A': 0.0022,
+  'A+/a': 0.0042,
+};
 
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.A_Agouti = { ...oldAgouti };
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.13, 'A/a': 0.416, 'A/A': 0.224, 'A/At': 0.112, 'At/At': 0.014, 'At/a': 0.104 },
+  },
 };
 
 describe('Sardinian Anglo-Arab Black step (Equoria-u2fyk)', () => {
@@ -72,7 +91,8 @@ describe('Sardinian Anglo-Arab Black step (Equoria-u2fyk)', () => {
 
   it('Black falls one step (at most 5 points), Bay and Seal Brown take it, Chestnut, Grey and the other weights stay', () => {
     const e = profile.alleleWeights.E_Extension;
-    const a = profile.alleleWeights.A_Agouti;
+    // The step itself, before wild bay came out of plain bay.
+    const a = replayed.alleleWeights.A_Agouti;
     const ePositive = e['E/e'] + e['E/E'];
     const blackOld = ePositive * oldAgouti['a/a'];
     const blackNew = ePositive * a['a/a'];
@@ -104,7 +124,7 @@ describe('Sardinian Anglo-Arab Black step (Equoria-u2fyk)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -120,8 +140,8 @@ describe('Sardinian Anglo-Arab Black step (Equoria-u2fyk)', () => {
       await tx.$executeRaw`INSERT INTO "breeds" VALUES (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights).toEqual({ A_Agouti: newAgouti });
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights).toEqual({ A_Agouti: replayed.alleleWeights.A_Agouti });
     });
   });
 

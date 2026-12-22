@@ -13,6 +13,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -34,7 +38,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -84,6 +87,7 @@ describe('Shandan Horse coat colors (Equoria-rx96z)', () => {
       'Copper Bay',
       'Mahogany Bay',
       'Honey Bay',
+      'Wild Bay',
       'Standard Chestnut',
       'Red Chestnut',
       'Light Chestnut',
@@ -99,7 +103,16 @@ describe('Shandan Horse coat colors (Equoria-rx96z)', () => {
 
   it('rolls the coat families at the research shares: bay 65, chestnut 15, black 20', () => {
     near(
-      ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', ...sealBrownNames],
+      [
+        'Standard Bay',
+        'Golden Bay',
+        'Blood Bay',
+        'Copper Bay',
+        'Mahogany Bay',
+        'Honey Bay',
+        'Wild Bay',
+        ...sealBrownNames,
+      ],
       65,
       0.4,
     );

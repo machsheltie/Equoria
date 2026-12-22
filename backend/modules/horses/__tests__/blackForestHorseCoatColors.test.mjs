@@ -50,6 +50,10 @@
  * check). The whole-breed rows for Silver Bay, Silver Black and Silver Seal were dropped: their expected shares (0.264, 0.131,
  * 0.042) sit under the 0.3 tolerance and could not fail; the silver stream pins them.
  * sd is the sampling standard deviation of the share at its expected value for that stream's roll count.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -93,13 +97,19 @@ const counts = {
   silverSeal: 15000,
   silverChestnut: 15000,
 };
-const chestnutNames = ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Red Chestnut',
+  'Light Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -112,7 +122,12 @@ const noGrey = { G_Gray: { 'g/g': 1 } };
 const noSilver = { Z_Silver: { 'n/n': 1 } };
 const streams = {
   chestnut: { E_Extension: { 'e/e': 1 }, ...noGrey, ...noSilver },
-  bay: { E_Extension: bayExtension, A_Agouti: { 'A/A': 0.1792, 'A/a': 0.336, 'A/At': 0.0896 }, ...noGrey, ...noSilver },
+  bay: {
+    E_Extension: bayExtension,
+    A_Agouti: { 'A/A': 0.1774, 'A/a': 0.3326, 'A/At': 0.0896, 'A+/A': 0.0018, 'A+/a': 0.0034 },
+    ...noGrey,
+    ...noSilver,
+  },
   black: { E_Extension: bayExtension, A_Agouti: { 'a/a': 1 }, ...noGrey, ...noSilver },
   seal: { E_Extension: bayExtension, A_Agouti: { 'At/At': 0.0112, 'At/a': 0.084 }, ...noGrey, ...noSilver },
   silver: { ...noGrey, Z_Silver: { 'Z/n': 1 } },
@@ -199,16 +214,22 @@ const shareChecks = [
   ['families', 'Seal Brown', 'main', n => sealNames.includes(n), 1.344, familyCap],
   ['families', 'Black', 'main', n => blackNames.includes(n), 4.234, familyCap],
   ['families', 'Grey', 'main', greyName, 3.0, familyCap],
-  ['chestnut', 'Red Chestnut', 'chestnut', n => n === 'Red Chestnut', 36.364, phenotypeCap],
-  ['chestnut', 'Light Chestnut', 'chestnut', n => n === 'Light Chestnut', 18.182, phenotypeCap],
-  ['chestnut', 'Dark Chestnut', 'chestnut', n => n === 'Dark Chestnut', 35.354, phenotypeCap],
-  ['chestnut', 'Liver Chestnut', 'chestnut', n => n === 'Liver Chestnut', 10.101, phenotypeCap],
-  ['bay', 'Standard Bay', 'bay', n => n === 'Standard Bay', 40, phenotypeCap],
-  ['bay', 'Golden Bay', 'bay', n => n === 'Golden Bay', 30, phenotypeCap],
-  ['bay', 'Mahogany Bay', 'bay', n => n === 'Mahogany Bay', 30, phenotypeCap],
+  ['chestnut', 'Red Chestnut', 'chestnut', n => n === 'Red Chestnut', 22.4, phenotypeCap],
+  ['chestnut', 'Light Chestnut', 'chestnut', n => n === 'Light Chestnut', 12.8, phenotypeCap],
+  ['chestnut', 'Dark Chestnut', 'chestnut', n => n === 'Dark Chestnut', 14.4, phenotypeCap],
+  ['chestnut', 'Liver Chestnut', 'chestnut', n => n === 'Liver Chestnut', 14.4, phenotypeCap],
+  ['chestnut', 'Standard Chestnut', 'chestnut', n => n === 'Standard Chestnut', 29, phenotypeCap],
+  ['chestnut', 'Golden Chestnut', 'chestnut', n => n === 'Golden Chestnut', 7, phenotypeCap],
+  ['bay', 'Standard Bay', 'bay', n => n === 'Standard Bay', 48.5787, phenotypeCap],
+  ['bay', 'Golden Bay', 'bay', n => n === 'Golden Bay', 8.9226, phenotypeCap],
+  ['bay', 'Mahogany Bay', 'bay', n => n === 'Mahogany Bay', 15.8624, phenotypeCap],
+  ['bay', 'Blood Bay', 'bay', n => n === 'Blood Bay', 11.8968, phenotypeCap],
+  ['bay', 'Copper Bay', 'bay', n => n === 'Copper Bay', 8.9226, phenotypeCap],
+  ['bay', 'Honey Bay', 'bay', n => n === 'Honey Bay', 4.957, phenotypeCap],
+  ['bay', 'Wild Bay', 'bay', n => n === 'Wild Bay', 0.8598, phenotypeCap],
   ['black', 'Nonfading Black', 'black', n => n === 'Nonfading Black', 50, phenotypeCap],
   ['black', 'Fading Black', 'black', n => n === 'Fading Black', 50, phenotypeCap],
-  ...sealNames.map(name => ['seal', name, 'seal', n => n === name, 100 / 7, phenotypeCap]),
+  ...sealNames.map(name => ['seal', name, 'seal', n => n === name, 100 / 6, phenotypeCap]),
   ['silver', 'Silver Bay', 'silver', n => n === 'Silver Bay', 9.072, familyCap],
   ['silver', 'Silver Black', 'silver', n => n === 'Silver Black', 4.5, familyCap],
   ['silver', 'Silver Seal', 'silver', n => n === 'Silver Seal', 1.428, phenotypeCap],
@@ -285,13 +306,15 @@ describe('Black Forest Horse coat colors (Equoria-gfn41)', () => {
   it('leaves Agouti, the derived mean, Grey, Dun and markings unchanged', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.336,
-      'A/A': 0.1792,
+      'A/a': 0.3326,
+      'A/A': 0.1774,
       'A/At': 0.0896,
       'At/At': 0.0112,
       'At/a': 0.084,
+      'A+/A': 0.0018,
+      'A+/a': 0.0034,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.97, 'G/g': 0.03 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.markingBias.face).toEqual({ none: 0.3, star: 0.24, strip: 0.16, blaze: 0.16, snip: 0.14 });
@@ -320,12 +343,12 @@ describe('Black Forest Horse phenotypes: shades, Silver and seal brown modifiers
     expect(failuresIn(measured, 'families')).toEqual([]);
   });
 
-  it('rolls the Chestnut shades within the Chestnut family (Red 36.364, Light 18.182, Dark 35.354, Liver 10.101)', () => {
+  it('rolls the Chestnut shades within the Chestnut family (Standard 29, Red 22.4, Light 12.8, Golden 7, Dark and Liver 14.4 each)', () => {
     expect(failuresIn(measured, 'chestnut')).toEqual([]);
     expect([...rolled.chestnut.names.keys()].sort()).toEqual([...chestnutNames].sort());
   });
 
-  it('rolls the Bay shades within the Bay family (Standard 40, Golden 30, Mahogany 30)', () => {
+  it('rolls the Bay shades within the Bay family (49 / 9 / 12 / 9 / 16 / 5 of plain bay, and Wild Bay)', () => {
     expect(failuresIn(measured, 'bay')).toEqual([]);
     expect([...rolled.bay.names.keys()].sort()).toEqual([...bayNames].sort());
   });
@@ -335,7 +358,7 @@ describe('Black Forest Horse phenotypes: shades, Silver and seal brown modifiers
     expect([...rolled.black.names.keys()].sort()).toEqual([...blackNames].sort());
   });
 
-  it('rolls each of the 7 Seal Brown shades at one seventh of the Seal Brown family', () => {
+  it('rolls each of the 7 Seal Brown shades at one sixth of the Seal Brown family', () => {
     expect(failuresIn(measured, 'seal')).toEqual([]);
     expect([...rolled.seal.names.keys()].sort()).toEqual([...sealNames].sort());
   });

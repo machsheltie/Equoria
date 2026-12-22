@@ -41,7 +41,8 @@ describe('breed seed appearance-tendency means match the rule (Equoria-r9xfn)', 
     const profile = copyOf('Camargue horse');
     profile.appearanceTendencyMeans.bayBlackDistribution.value = 500;
     expect(staleAppearanceTendencyMeans('Camargue horse', profile)).toEqual([
-      'Camargue horse bayBlackDistribution: seed 500 derived, rule 559 derived',
+      // 559 before wild bay came out of plain bay (Equoria-j6cg4, owner ruling 2026-12-22; authorises this change to an existing test).
+      'Camargue horse bayBlackDistribution: seed 500 derived, rule 557 derived',
     ]);
   });
 

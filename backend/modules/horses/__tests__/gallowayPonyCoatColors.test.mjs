@@ -35,6 +35,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -68,12 +72,11 @@ const bayShadeTimeoutMs = 135000;
 const chestnutShadeTimeoutMs = 63000;
 const blackShadeTimeoutMs = 45000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -98,12 +101,12 @@ const chestnutTarget = 2.5;
 const blackTarget = 1.5;
 const grayTarget = 1;
 const bayShadeTargets = {
-  'Standard Bay': 41.66,
-  'Golden Bay': 7.65,
-  'Blood Bay': 10.2,
-  'Copper Bay': 7.65,
-  'Mahogany Bay': 13.6,
-  'Honey Bay': 4.25,
+  'Standard Bay': 41.3268,
+  'Golden Bay': 7.5906,
+  'Blood Bay': 10.1208,
+  'Copper Bay': 7.5906,
+  'Mahogany Bay': 13.4945,
+  'Honey Bay': 4.217,
 };
 
 const patternFlags = [
@@ -226,8 +229,8 @@ describe('Galloway pony coat colors (Equoria-e1wr4)', () => {
       within(blackNames, share(blackNames), blackTarget, 0.3);
     });
 
-    it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-      expect(sample.counts.has('Wild Bay')).toBe(false);
+    it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+      expect(sample.counts.has('Wild Bay')).toBe(true);
       expect(profile.shadeBias.Bay.wild).toBeUndefined();
     });
   });

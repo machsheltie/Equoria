@@ -54,6 +54,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.365, 'A/a': 0.324, 'A/A': 0.1472, 'A/At': 0.0736, 'At/At': 0.0092, 'At/a': 0.081 },
+  },
+};
+
 describe('Kabarda (Kabardin) in the real database (Equoria-mk5lx)', () => {
   let row;
 
@@ -87,11 +97,13 @@ describe('Kabarda (Kabardin) in the real database (Equoria-mk5lx)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.15, 'E/e': 0.45, 'E/E': 0.4 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.365,
-      'A/a': 0.324,
-      'A/A': 0.1472,
+      'A/a': 0.3208,
+      'A/A': 0.1457,
       'A/At': 0.0736,
       'At/At': 0.0092,
       'At/a': 0.081,
+      'A+/A': 0.0015,
+      'A+/a': 0.0032,
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
@@ -107,7 +119,7 @@ describe('Kabarda (Kabardin) in the real database (Equoria-mk5lx)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

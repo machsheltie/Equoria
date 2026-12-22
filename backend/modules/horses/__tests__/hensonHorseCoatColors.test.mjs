@@ -52,6 +52,10 @@
  *
  * Documented cost (constants only, Q-DESK-682 B): one step leaves 30% non-Dun against about 5% plain Bay births in the IFCE
  * programme; further steps await Stacey's answer. The programme's colour census is not published, so no number is a target.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -66,7 +70,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Henson horse.txt');
 const wholeRolls = 700000;
 const creamRolls = 600000;
-const sealRolls = 880000;
+const sealRolls = 1013000;
 const wholeSeed = 20267101;
 const creamSeed = 20267102;
 const sealSeed = 20267103;
@@ -83,14 +87,34 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
-const buckskinNames = ['Golden Buckskin', 'Classic Buckskin', 'Buttermilk Buckskin'];
-const palominoNames = ['Light Palomino', 'Golden Palomino', 'Dark Palomino'];
+const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const buckskinNames = [
+  'Golden Buckskin',
+  'Classic Buckskin',
+  'Buttermilk Buckskin',
+  'Copper Buckskin',
+  'Wild Buckskin',
+];
+const palominoNames = [
+  'Light Palomino',
+  'Golden Palomino',
+  'Dark Palomino',
+  'Classic Palomino',
+  'Chocolate Palomino',
+  'Isabella Palomino',
+];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const dunNames = [
   'Bay Dun',
   'Red Dun',
@@ -103,13 +127,15 @@ const dunNames = [
 ];
 const nonDunNames = [
   ...bayNames,
-  'Standard Chestnut',
+  ...chestnutNames,
   'Nonfading Black',
+  'Fading Black',
   ...sealNames,
   ...buckskinNames,
   ...palominoNames,
   'Smoky Black',
   'Seal Buckskin',
+  'Sealskin',
 ];
 const knownNames = new Set([...dunNames, ...nonDunNames]);
 // Seal brown names the namer has but the Henson profile cannot make (no Roan, Champagne, Silver, Pearl or second Cream copy).
@@ -152,32 +178,48 @@ const wholeTargets = [
   { names: ['Red Dun'], percent: 13.3, cap: 0.3 },
   { names: ['Grulla'], percent: 7.98, cap: 0.3 },
   { names: ['Seal Dun'], percent: 5.6392, cap: 0.3 },
-  { names: ['Standard Bay'], percent: 6.78528, cap: 0.15 },
-  { names: ['Golden Bay'], percent: 5.08896, cap: 0.15 },
-  { names: ['Mahogany Bay'], percent: 5.08896, cap: 0.15 },
+  { names: ['Standard Bay'], percent: 8.2427, cap: 0.15 },
+  { names: ['Golden Bay'], percent: 1.514, cap: 0.15 },
+  { names: ['Mahogany Bay'], percent: 2.6915, cap: 0.15 },
+  { names: ['Blood Bay'], percent: 2.0186, cap: 0.15 },
+  { names: ['Copper Bay'], percent: 1.514, cap: 0.15 },
+  { names: ['Honey Bay'], percent: 0.8411, cap: 0.15 },
+  { names: ['Wild Bay'], percent: 0.1414, cap: 0.15 },
   { names: bayNames, percent: 16.9632, cap: 0.3 },
-  { names: ['Standard Chestnut'], percent: 5.7, cap: 0.3 },
-  { names: ['Nonfading Black'], percent: 3.42, cap: 0.3 },
+  { names: ['Standard Chestnut'], percent: 1.653, cap: 0.15 },
+  { names: ['Red Chestnut'], percent: 1.824, cap: 0.15 },
+  { names: ['Light Chestnut'], percent: 0.627, cap: 0.15 },
+  { names: ['Golden Chestnut'], percent: 0.399, cap: 0.15 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 1.197, cap: 0.15 },
+  { names: chestnutNames, percent: 5.7, cap: 0.3 },
+  { names: ['Nonfading Black'], percent: 1.71, cap: 0.15 },
+  { names: ['Fading Black'], percent: 1.71, cap: 0.15 },
+  { names: ['Nonfading Black', 'Fading Black'], percent: 3.42, cap: 0.3 },
   { names: dunNames, percent: 70, cap: 0.3 },
   { names: nonDunNames, percent: 30, cap: 0.3 },
 ];
 const creamTargets = [
-  { names: ['Golden Buckskin'], percent: 7.1424, cap: 0.15 },
-  { names: ['Classic Buckskin'], percent: 5.3568, cap: 0.15 },
-  { names: ['Buttermilk Buckskin'], percent: 5.3568, cap: 0.15 },
+  { names: ['Golden Buckskin'], percent: 4.958, cap: 0.15 },
+  { names: ['Classic Buckskin'], percent: 7.9682, cap: 0.15 },
+  { names: ['Buttermilk Buckskin'], percent: 3.0102, cap: 0.15 },
+  { names: ['Copper Buckskin'], percent: 1.7707, cap: 0.15 },
+  { names: ['Wild Buckskin'], percent: 0.1488, cap: 0.15 },
   { names: buckskinNames, percent: 17.856, cap: 0.3 },
-  { names: ['Light Palomino'], percent: 1.8, cap: 0.15 },
-  { names: ['Golden Palomino'], percent: 2.4, cap: 0.15 },
-  { names: ['Dark Palomino'], percent: 1.8, cap: 0.15 },
+  { names: ['Light Palomino'], percent: 0.9, cap: 0.15 },
+  { names: ['Golden Palomino'], percent: 1.5, cap: 0.15 },
+  { names: ['Dark Palomino'], percent: 0.72, cap: 0.15 },
+  { names: ['Classic Palomino'], percent: 2.1, cap: 0.15 },
+  { names: ['Chocolate Palomino'], percent: 0.48, cap: 0.15 },
+  { names: ['Isabella Palomino'], percent: 0.3, cap: 0.15 },
   { names: palominoNames, percent: 6, cap: 0.3 },
   { names: ['Smoky Black'], percent: 3.6, cap: 0.15 },
   { names: ['Dunskin'], percent: 41.664, cap: 0.3 },
   { names: ['Dunalino'], percent: 14, cap: 0.3 },
   { names: ['Smoky Grulla'], percent: 8.4, cap: 0.15 },
-  { names: ['Seal Buckskin'], percent: 2.544, cap: 0.15 },
+  { names: ['Seal Buckskin', 'Sealskin'], percent: 2.544, cap: 0.15 },
   { names: ['Seal Brown Dunskin'], percent: 5.936, cap: 0.15 },
 ];
-const sealWithin = 100 / 7;
+const sealWithin = 100 / 6;
 const patternFlags = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
 
 describe('Henson horse coat colors (Equoria-tq7xh)', () => {
@@ -264,14 +306,16 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.15,
-      'A/a': 0.36,
-      'A/A': 0.256,
+      'A/a': 0.3564,
+      'A/A': 0.2534,
       'A/At': 0.128,
       'At/At': 0.016,
       'At/a': 0.09,
+      'A+/A': 0.0026,
+      'A+/a': 0.0036,
     });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 538, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 536, status: 'derived' });
   });
 
   it('leaves Grey, Roan, white, patterns, markings and modifiers unchanged', () => {
@@ -301,19 +345,35 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
       'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
       Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
-      Buckskin: { cream: 0.3, golden: 0.4, burnished: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Buckskin: { standard: 0.45, golden: 0.28, cream: 0.17, copper: 0.1 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
-      Palomino: { pale: 0.3, golden: 0.4, copper: 0.3 },
+      Palomino: { standard: 0.35, golden: 0.25, light: 0.15, dark: 0.12, chocolate: 0.08, isabella: 0.05 },
       'Smoky Black': { standard: 1 },
+      Dunalino: { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Cremello Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+      Cremello: { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Smoky Grulla': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Smoky Cream Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+      Dunskin: { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Perlino Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+      Perlino: { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Brown Dunskin': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Wild Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Wild Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+      'Smoky Cream': { standard: 0.5, dark: 0.5 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Black: { standard: 0.5, faded: 0.5 },
     });
   });
 
@@ -352,7 +412,7 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
     expect(creamCounts.get('Seal Brown Dunskin')).toBeGreaterThan(0);
   });
 
-  it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream (family 2.4168% of founders)', () => {
+  it('rolls each Seal Brown shade at one sixth of the family on a forced-loci stream (family 2.4168% of founders)', () => {
     expect(sealCounts.size).toBe(sealNames.length);
     for (const name of sealNames) {
       const share = ((sealCounts.get(name) ?? 0) / sealRolls) * 100;

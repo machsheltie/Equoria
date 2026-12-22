@@ -16,6 +16,10 @@
  * sample has its own genotype and phenotype streams: a family sample (100,000 rolls) and a shade
  * sample (500,000 rolls), so no shade tolerance exceeds 0.15 points. Black shades use 0.11: a 0.05 change in the
  * Black split (0.77/0.23) moves Nonfading Black by only 0.131 points, so 0.15 could not tell it apart.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -31,12 +35,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Sable Island h
 const familyRolls = 100000;
 const shadeRolls = 500000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -53,14 +56,14 @@ const blackNames = ['Nonfading Black', 'Fading Black'];
 
 // Hard-coded from the bead (Equoria-1hz1p).
 const shares = { bay: 46, chestnut: 31, black: 12, sealBrown: 11 };
-const sealShadePercent = 11 / 7;
+const sealShadePercent = 11 / 6;
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 22.54, family: 'Bay', key: 'standard', familyPercent: 46 },
-  { names: ['Golden Bay'], percent: 4.14, family: 'Bay', key: 'light', familyPercent: 46 },
-  { names: ['Blood Bay'], percent: 5.52, family: 'Bay', key: 'blood', familyPercent: 46 },
-  { names: ['Copper Bay'], percent: 4.14, family: 'Bay', key: 'copper', familyPercent: 46 },
-  { names: ['Mahogany Bay'], percent: 7.36, family: 'Bay', key: 'dark', familyPercent: 46 },
-  { names: ['Honey Bay'], percent: 2.3, family: 'Bay', key: 'honey', familyPercent: 46 },
+  { names: ['Standard Bay'], percent: 22.3185, family: 'Bay', key: 'standard', familyPercent: 46 },
+  { names: ['Golden Bay'], percent: 4.0993, family: 'Bay', key: 'light', familyPercent: 46 },
+  { names: ['Blood Bay'], percent: 5.4658, family: 'Bay', key: 'blood', familyPercent: 46 },
+  { names: ['Copper Bay'], percent: 4.0993, family: 'Bay', key: 'copper', familyPercent: 46 },
+  { names: ['Mahogany Bay'], percent: 7.2877, family: 'Bay', key: 'dark', familyPercent: 46 },
+  { names: ['Honey Bay'], percent: 2.2774, family: 'Bay', key: 'honey', familyPercent: 46 },
   { names: ['Standard Chestnut'], percent: 8.99, family: 'Chestnut', key: 'standard', familyPercent: 31 },
   { names: ['Red Chestnut'], percent: 9.92, family: 'Chestnut', key: 'medium', familyPercent: 31 },
   { names: ['Light Chestnut'], percent: 3.41, family: 'Chestnut', key: 'light', familyPercent: 31 },
@@ -71,7 +74,6 @@ const shadeChecks = [
   { names: ['Standard Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'standard' },
   { names: ['Dark Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'dark' },
   { names: ['Light Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'light' },
-  { names: ['Sealskin'], percent: sealShadePercent, family: 'Seal Brown', key: 'sealskin' },
   { names: ['Black Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'black' },
   { names: ['Mahogany Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'mahogany' },
   { names: ['Chocolate Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'chocolate' },
@@ -147,9 +149,9 @@ describe('Sable Island horse coat colors (Equoria-1hz1p)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(family.counts.has('Wild Bay')).toBe(false);
-    expect(shades.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(family.counts.has('Wild Bay')).toBe(true);
+    expect(shades.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

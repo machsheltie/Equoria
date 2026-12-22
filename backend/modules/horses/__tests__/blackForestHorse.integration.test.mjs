@@ -68,7 +68,7 @@ describe('Black Forest Horse in the real database (Equoria-gfn41)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.85, 'E/e': 0.12, 'E/E': 0.03 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.97, 'Z/n': 0.03 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.3);
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

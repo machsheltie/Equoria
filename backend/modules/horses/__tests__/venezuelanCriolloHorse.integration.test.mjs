@@ -136,6 +136,18 @@ describe('Venezuelan Criollo horse in the real database (Equoria-89nld, Equoria-
     ]) {
       delete prior.shadeBias[coat];
     }
+    // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this
+    // migration leaves today's breed file. New contract: a later migration gave these four all their shades.
+    const replayed = {
+      ...seedProfile,
+      shadeBias: {
+        ...seedProfile.shadeBias,
+        Dunalino: { standard: 1 },
+        Dunskin: { standard: 1 },
+        'Smoky Grulla': { standard: 1 },
+        'Seal Brown Dunskin': { standard: 1 },
+      },
+    };
     expect(prior).not.toEqual(seedProfile);
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
@@ -145,7 +157,7 @@ describe('Venezuelan Criollo horse in the real database (Equoria-89nld, Equoria-
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: seedProfile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: prior },
         ]);
       }

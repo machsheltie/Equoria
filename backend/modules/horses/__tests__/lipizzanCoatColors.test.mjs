@@ -13,9 +13,12 @@
  *   check                               target     stream (rolls)              cap    sd multiple
  *   n/Cr, W20/w, SB1/n, SW2/n founders  0.5% each  whole breed genotypes (1,000,000)  0.05   7.1
  *   Grey family (phenotype)             88%        whole breed (300,000)       0.30   4.2
- *   seven Seal Brown shades             14.2857%   forced family (900,000)     0.15   >= 4.0
+ *   seven Seal Brown shades             14.2857%   forced family (1,000,000)     0.15   >= 4.0
  *   Seal Buckskin (Seal Brown + Cream)  100% of forced n/Cr At/a E/e g/g horses (named check)
  * Halving or doubling any rare weight moves its share by 0.25 points, five times the tolerance, so it fails.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,7 +35,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lipizzan.txt');
 const genotypeRolls = 1000000;
 const phenotypeRolls = 300000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const forcedRolls = 2000;
 const inheritanceRolls = 60000;
 const sigmas = 4.2;
@@ -51,7 +54,6 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
@@ -112,7 +114,7 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
         G_Gray: 'g/g',
         Cr_Cream: 'n/Cr',
       };
-      if (calculateBreedPhenotype(genotype, profile, forcedRng).colorName === 'Seal Buckskin') {
+      if (['Seal Buckskin', 'Sealskin'].includes(calculateBreedPhenotype(genotype, profile, forcedRng).colorName)) {
         sealBuckskin++;
       }
     }
@@ -139,11 +141,13 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.35, 'E/E': 0.6 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.4,
-      'A/a': 0.32,
-      'A/A': 0.128,
+      'A/a': 0.3168,
+      'A/A': 0.1267,
       'A/At': 0.064,
       'At/At': 0.008,
       'At/a': 0.08,
+      'A+/A': 0.0013,
+      'A+/a': 0.0032,
     });
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -165,14 +169,14 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
     near((greyPhenotypes / phenotypeRolls) * 100, 88, phenotypeRolls, familyCap);
   });
 
-  it('names a single-Cream Seal Brown founder Seal Buckskin', () => {
+  it('names a single-Cream Seal Brown founder Seal Buckskin or Sealskin', () => {
     expect(sealBuckskin).toBe(forcedRolls);
   });
 
-  it('keeps all seven Seal Brown shades within 0.15 points of an even split of the family', () => {
+  it('keeps all six Seal Brown shades within 0.15 points of an even split of the family', () => {
     expect([...sealCounts.keys()].sort()).toEqual(Object.values(sealNameOfShade).sort());
     for (const count of sealCounts.values()) {
-      near((count / sealRolls) * 100, 14.2857, sealRolls, shadeCap);
+      near((count / sealRolls) * 100, 16.6667, sealRolls, shadeCap);
     }
   });
 
@@ -212,7 +216,7 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
     const multiples = [
       ['rare founder', deviationsInTolerance(0.5, genotypeRolls, rareCap)],
       ['Grey family', deviationsInTolerance(88, phenotypeRolls, familyCap)],
-      ['Seal Brown shade', deviationsInTolerance(14.2857, sealRolls, shadeCap)],
+      ['Seal Brown shade', deviationsInTolerance(16.6667, sealRolls, shadeCap)],
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });

@@ -29,6 +29,10 @@
  * families 200k rolls (family tolerance at most 0.3), bay shades, chestnut and black shades 400k
  * each (shade tolerance at most 0.15), and the rare cream coats 400k (tolerances smaller than the
  * shift a 0.05 change of the shade's own weight would cause).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -42,12 +46,11 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Spanish Sport Horse.txt');
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -70,7 +73,7 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
-const buckskinFamily = [...buckskinNames, 'Seal Buckskin'];
+const buckskinFamily = [...buckskinNames, 'Seal Buckskin', 'Sealskin'];
 
 // Bead targets versus the shipped fit, constants only (percent of the whole breed).
 const BEAD = { palomino: 1, buckskin: 1, smokyBlack: 0, nonfadingBlack: 6.93 };
@@ -126,6 +129,8 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
 
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -174,14 +179,14 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
     near(bayStream, ['Honey Bay'], 2.4 * bayKept, 0.1);
   });
 
-  it('rolls the seven seal brown shades evenly (each about 0.66 of the whole breed)', () => {
+  it('rolls the six seal brown shades evenly (each about 0.66 of the whole breed)', () => {
     for (const name of sealBrownNames) {
-      near(bayStream, [name], (48 * (1 - bayKept)) / 7, 0.1);
+      near(bayStream, [name], (48 * (1 - bayKept)) / 6, 0.1);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(bayStream.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(bayStream.counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -212,7 +217,7 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
     near(creamStream, ['Golden Buckskin'], 0.3245, 0.03);
     near(creamStream, ['Buttermilk Buckskin'], 0.197, 0.025);
     near(creamStream, ['Copper Buckskin'], 0.1159, 0.02);
-    near(creamStream, ['Seal Buckskin'], 0.1241, 0.02);
+    near(creamStream, ['Seal Buckskin', 'Sealskin'], 0.1241, 0.02);
   });
 
   it('keeps every shade tolerance below the shift a 0.05 change of its own weight would cause', () => {
@@ -250,8 +255,15 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Perlino',
       'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

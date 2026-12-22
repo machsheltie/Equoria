@@ -2,6 +2,10 @@
  * Thoroughbred (Equoria-6k2jc). Haase et al. 2007, DOI 10.1371/journal.pgen.0030195,
  * places W3 in an Arabian family. Only existing carriers can pass it on here.
  * The unchanged base and shade targets below describe the game distribution.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: three
+ * bay and three chestnut shades, no Wild Bay, and seven even plain seal browns with Sealskin. New contract: every bay and
+ * chestnut shade, a rare Wild Bay counted inside bay, and six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -20,22 +24,30 @@ const { name, profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Thor
 // Of the non-grey 95%, 72% carry E. Their A locus splits into 70.72% Bay,
 // 11.28% Seal Brown and 18% Black. Dark and Liver Chestnut share one roll.
 const bay = 95 * 0.72 * 0.7072;
-const sealShade = (95 * 0.72 * 0.1128) / 7;
+const sealShade = (95 * 0.72 * 0.1128) / 6;
 const shadeTolerance = 0.25;
+// Wild Bay (the A+ pairs) is counted inside bay and has no shade weight, so the six weighted shades share the rest.
+const wildBay = 95 * 0.72 * 0.006;
+const shadedBay = bay - wildBay;
 const coatTargets = {
   Grey: 5,
-  'Golden Bay': bay * 0.3,
-  'Standard Bay': bay * 0.4,
-  'Mahogany Bay': bay * 0.3,
-  'Light Chestnut': 26.6 * 0.3,
-  'Red Chestnut': 26.6 * 0.4,
-  'Dark Chestnut': 26.6 * 0.3,
+  'Standard Bay': shadedBay * 0.49,
+  'Golden Bay': shadedBay * 0.09,
+  'Blood Bay': shadedBay * 0.12,
+  'Copper Bay': shadedBay * 0.09,
+  'Mahogany Bay': shadedBay * 0.16,
+  'Honey Bay': shadedBay * 0.05,
+  'Wild Bay': wildBay,
+  'Standard Chestnut': 26.6 * 0.29,
+  'Red Chestnut': 26.6 * 0.32,
+  'Light Chestnut': 26.6 * 0.11,
+  'Golden Chestnut': 26.6 * 0.07,
+  'Dark Chestnut': 26.6 * 0.21,
   'Nonfading Black': 12.312 / 2,
   'Fading Black': 12.312 / 2,
   'Standard Seal Brown': sealShade,
   'Dark Seal Brown': sealShade,
   'Light Seal Brown': sealShade,
-  Sealskin: sealShade,
   'Black Seal Brown': sealShade,
   'Mahogany Seal Brown': sealShade,
   'Chocolate Seal Brown': sealShade,
@@ -51,15 +63,15 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
 
   it('checks the shade weights even where rounding can hide a change of 0.05', () => {
     expect(profile.shadeBias).toMatchObject({
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       Black: { standard: 0.5, faded: 0.5 },
     });
     for (const [family, percent] of Object.entries({
-      Bay: bay,
+      Bay: shadedBay,
       Chestnut: 26.6,
       Black: 12.312,
-      'Seal Brown': 7 * sealShade,
+      'Seal Brown': 6 * sealShade,
     })) {
       const weights = Object.values(profile.shadeBias[family]);
       const total = weights.reduce((sum, weight) => sum + weight, 0);
@@ -100,7 +112,8 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
   it('rolls the same base colors and shades with no dominant white or roan founders', () => {
     const genotypeRng = seededRng(20261211);
     const shadeRng = seededRng(20261212);
-    const rolls = 100000;
+    // Equoria-j6cg4: 500,000 rolls, not 100,000. The tolerance is unchanged and now holds four sampling deviations.
+    const rolls = 500000;
     const counts = {};
     const whitePairs = new Set();
     for (let i = 0; i < rolls; i++) {
@@ -115,7 +128,7 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
     for (const [coat, percent] of Object.entries(coatTargets)) {
       expect(Math.abs((100 * counts[coat]) / rolls - percent)).toBeLessThan(shadeTolerance);
     }
-  });
+  }, 120000);
 
   it('keeps a viable copy from a legacy parent and allows two Grey copies in a foal', () => {
     const sire = { W_DominantWhite: 'W3/w', G_Gray: 'G/g' };

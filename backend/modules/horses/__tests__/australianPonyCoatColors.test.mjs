@@ -91,6 +91,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -108,12 +112,11 @@ const rolls = 2000000;
 const tolerance = 0.15;
 const smallTolerance = 0.05;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -185,6 +188,8 @@ const dunNames = [
 
 // At/At 0.0152 and At/a 0.0708 of the E-carrying rest turn 11.717% of the bay pattern seal brown.
 const bayKept = 0.88283;
+// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
+const plainBayKept = 0.99;
 // Fitted cream cost: share kept over the bead's family target (see KNOWN COST above).
 // Two-Cream founders (Q-DESK-681 A, Equoria-qb08e): Cr/Cr 0.005 comes out of n/n (0.842 -> 0.837), so every
 // plain (non-cream) base coat keeps 0.837 / 0.842 = 0.99406 of its former share; n/Cr stays 0.158.
@@ -215,16 +220,46 @@ const buckskinShare = 3 * buckskinCream * bayKept;
 const shadeChecks = [
   {
     names: ['Standard Bay'],
-    percent: 10.29 * bayKept * bayCream,
+    percent: 10.29 * bayKept * plainBayKept * bayCream,
     family: 'Bay',
     key: 'standard',
     familyPercent: bayShare,
   },
-  { names: ['Golden Bay'], percent: 1.89 * bayKept * bayCream, family: 'Bay', key: 'light', familyPercent: bayShare },
-  { names: ['Blood Bay'], percent: 2.52 * bayKept * bayCream, family: 'Bay', key: 'blood', familyPercent: bayShare },
-  { names: ['Copper Bay'], percent: 1.89 * bayKept * bayCream, family: 'Bay', key: 'copper', familyPercent: bayShare },
-  { names: ['Mahogany Bay'], percent: 3.36 * bayKept * bayCream, family: 'Bay', key: 'dark', familyPercent: bayShare },
-  { names: ['Honey Bay'], percent: 1.05 * bayKept * bayCream, family: 'Bay', key: 'honey', familyPercent: bayShare },
+  {
+    names: ['Golden Bay'],
+    percent: 1.89 * bayKept * plainBayKept * bayCream,
+    family: 'Bay',
+    key: 'light',
+    familyPercent: bayShare,
+  },
+  {
+    names: ['Blood Bay'],
+    percent: 2.52 * bayKept * plainBayKept * bayCream,
+    family: 'Bay',
+    key: 'blood',
+    familyPercent: bayShare,
+  },
+  {
+    names: ['Copper Bay'],
+    percent: 1.89 * bayKept * plainBayKept * bayCream,
+    family: 'Bay',
+    key: 'copper',
+    familyPercent: bayShare,
+  },
+  {
+    names: ['Mahogany Bay'],
+    percent: 3.36 * bayKept * plainBayKept * bayCream,
+    family: 'Bay',
+    key: 'dark',
+    familyPercent: bayShare,
+  },
+  {
+    names: ['Honey Bay'],
+    percent: 1.05 * bayKept * plainBayKept * bayCream,
+    family: 'Bay',
+    key: 'honey',
+    familyPercent: bayShare,
+  },
   {
     names: ['Standard Chestnut'],
     percent: 4.35 * chestnutCream,
@@ -457,8 +492,8 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
     near([...blackNames, 'Smoky Black'], 9);
     near(['Smoky Black'], 1.422);
     near(palominoNames, palominoShare);
-    near([...buckskinNames, 'Seal Buckskin'], 3 * buckskinCream);
-    near(['Seal Buckskin'], 3 * buckskinCream * (1 - bayKept));
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 3 * buckskinCream);
+    near(['Seal Buckskin', 'Sealskin'], 3 * buckskinCream * (1 - bayKept));
   });
 
   // The documented cost (owner question Q-DESK-721, still open): the bead target against the fitted
@@ -482,8 +517,8 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -512,9 +547,12 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
 
   it('rolls only the named plain coats, never white, brindle, leopard or other patterns, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

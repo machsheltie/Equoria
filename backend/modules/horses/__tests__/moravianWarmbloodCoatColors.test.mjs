@@ -24,6 +24,10 @@
  * smaller than the shift a 0.05 change in that shade's own weight would cause (the last test proves it).
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -39,17 +43,16 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Moravian Warmb
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -69,18 +72,18 @@ const sealFamilyPercent = familyPercent.Bay * (1 - bayKept);
 
 // Hard-coded shade targets from bead Equoria-skpgf (percentages of all generated horses).
 const beadShade = {
-  'Standard Bay': 23.03,
-  'Golden Bay': 4.23,
-  'Blood Bay': 5.64,
-  'Copper Bay': 4.23,
-  'Mahogany Bay': 7.52,
-  'Honey Bay': 2.35,
+  'Standard Bay': 22.8416,
+  'Golden Bay': 4.1954,
+  'Blood Bay': 5.5939,
+  'Copper Bay': 4.1954,
+  'Mahogany Bay': 7.4585,
+  'Honey Bay': 2.3308,
   'Standard Chestnut': 11.6,
   'Red Chestnut': 12.8,
   'Light Chestnut': 4.4,
   'Golden Chestnut': 2.8,
-  'Dark Chestnut': 6,
-  'Liver Chestnut': 2.4,
+  'Dark Chestnut': 4.2,
+  'Liver Chestnut': 4.2,
   'Nonfading Black': 4.62,
   'Fading Black': 1.38,
 };
@@ -136,7 +139,7 @@ const shadeChecks = [
     family: 'Bay',
     map: 'Seal Brown',
     key: sealKeys[index],
-    percent: sealFamilyPercent / 7,
+    percent: sealFamilyPercent / 6,
     scale: sealFamilyPercent,
     tolerance: 0.05,
   })),
@@ -252,7 +255,7 @@ describe('Moravian Warmblood coat colors (Equoria-skpgf)', () => {
     checkShades('Bay');
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown share', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown share', () => {
     for (const check of shadeChecks.filter(c => c.map === 'Seal Brown')) {
       expect([
         check.names,
@@ -261,9 +264,9 @@ describe('Moravian Warmblood coat colors (Equoria-skpgf)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -298,7 +301,18 @@ describe('Moravian Warmblood coat colors (Equoria-skpgf)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);

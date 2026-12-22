@@ -25,6 +25,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and its own
  * seeded RNG stream, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,18 +44,19 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Friesian Sport
 // One million rolls (about 40 s alone): the black split (48.51 : 14.49) moves 0.11 points on 200,000.
 const rolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 // Bay-based genotypes without an At/At or At/a pair: (A/A + A/At + A/a) of all A-bearing ones.
 const bayKept = (0.0832 + 0.0416 + 0.103) / 0.2588;
+// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
+const plainBayKept = 0.99;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -68,17 +73,52 @@ const bayFamily = 22 * bayKept;
 const shadeChecks = [
   {
     names: ['Standard Bay'],
-    percent: 10.78 * bayKept,
+    percent: 10.78 * bayKept * plainBayKept,
     tolerance: 0.15,
     family: 'Bay',
     key: 'standard',
     total: bayFamily,
   },
-  { names: ['Golden Bay'], percent: 1.98 * bayKept, tolerance: 0.15, family: 'Bay', key: 'light', total: bayFamily },
-  { names: ['Blood Bay'], percent: 2.64 * bayKept, tolerance: 0.15, family: 'Bay', key: 'blood', total: bayFamily },
-  { names: ['Copper Bay'], percent: 1.98 * bayKept, tolerance: 0.15, family: 'Bay', key: 'copper', total: bayFamily },
-  { names: ['Mahogany Bay'], percent: 3.52 * bayKept, tolerance: 0.15, family: 'Bay', key: 'dark', total: bayFamily },
-  { names: ['Honey Bay'], percent: 1.1 * bayKept, tolerance: 0.1, family: 'Bay', key: 'honey', total: bayFamily },
+  {
+    names: ['Golden Bay'],
+    percent: 1.98 * bayKept * plainBayKept,
+    tolerance: 0.15,
+    family: 'Bay',
+    key: 'light',
+    total: bayFamily,
+  },
+  {
+    names: ['Blood Bay'],
+    percent: 2.64 * bayKept * plainBayKept,
+    tolerance: 0.15,
+    family: 'Bay',
+    key: 'blood',
+    total: bayFamily,
+  },
+  {
+    names: ['Copper Bay'],
+    percent: 1.98 * bayKept * plainBayKept,
+    tolerance: 0.15,
+    family: 'Bay',
+    key: 'copper',
+    total: bayFamily,
+  },
+  {
+    names: ['Mahogany Bay'],
+    percent: 3.52 * bayKept * plainBayKept,
+    tolerance: 0.15,
+    family: 'Bay',
+    key: 'dark',
+    total: bayFamily,
+  },
+  {
+    names: ['Honey Bay'],
+    percent: 1.1 * bayKept * plainBayKept,
+    tolerance: 0.1,
+    family: 'Bay',
+    key: 'honey',
+    total: bayFamily,
+  },
   { names: ['Standard Chestnut'], percent: 0.87, tolerance: 0.08, family: 'Chestnut', key: 'standard', total: 3 },
   { names: ['Red Chestnut'], percent: 0.96, tolerance: 0.08, family: 'Chestnut', key: 'medium', total: 3 },
   { names: ['Light Chestnut'], percent: 0.33, tolerance: 0.08, family: 'Chestnut', key: 'light', total: 3 },
@@ -143,7 +183,7 @@ describe('Friesian Sporthorse coat colors (Equoria-l58we)', () => {
     near(chestnutNames, 3, 0.1);
   });
 
-  it('rolls every one of the seven seal brown shades', () => {
+  it('rolls every one of the six seal brown shades', () => {
     for (const name of sealBrownNames) {
       expect([name, (counts.get(name) ?? 0) > 0]).toEqual([name, true]);
     }
@@ -155,8 +195,8 @@ describe('Friesian Sporthorse coat colors (Equoria-l58we)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

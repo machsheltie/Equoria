@@ -19,6 +19,9 @@
  *   Splash carriers 0.5 whole 1,000,000 0.05 (sd 0.0071, 7.0; halving or doubling the weight fails)
  *   Coats of the splash carriers (same shares as the whole breed) forced-splash stream 40,000 1.0 (sd <= 0.25, >= 4.0).
  * Phenotype rolls use a seeded stream of their own, never the genotype stream. Drives the real generator and color engine.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -28,16 +31,23 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const file = new URL('../../../data/breeds/Trakehner.txt', import.meta.url);
-const rolls = 1000000;
+// Equoria-j6cg4: 1,250,000 rolls, not 1,000,000. The tolerances are unchanged and hold four sampling deviations.
+const rolls = 1250000;
 const splashRolls = 40000;
 
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -46,7 +56,7 @@ const blackNames = ['Nonfading Black', 'Fading Black'];
 
 // Hard-coded targets in percent of all founders (see the header).
 const targets = { gray: 10, chestnut: 25.2, bay: 44.79, sealBrown: 7.05, black: 12.96 };
-const sealBrownShadeTarget = 7.05 / 7;
+const sealBrownShadeTarget = 7.05 / 6;
 
 describe('Trakehner coat colors (Equoria-t2dff)', () => {
   let profile;
@@ -86,7 +96,7 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
       const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
       splashStream.set(key, (splashStream.get(key) ?? 0) + 1);
     }
-  }, 180000);
+  }, 240000);
 
   const percent = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
   const grayPercent = () =>
@@ -137,17 +147,23 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
   });
 
   it('rolls every shade at its weight: chestnut, bay and black shades within 0.15 points of the whole breed', () => {
-    within(percent(['Light Chestnut']), 7.56, 0.15);
-    within(percent(['Red Chestnut']), 10.08, 0.15);
-    within(percent(['Dark Chestnut', 'Liver Chestnut']), 7.56, 0.15);
-    within(percent(['Standard Bay']), 17.92, 0.15);
-    within(percent(['Golden Bay']), 13.44, 0.15);
-    within(percent(['Mahogany Bay']), 13.44, 0.15);
+    within(percent(['Standard Chestnut']), 7.308, 0.15);
+    within(percent(['Red Chestnut']), 8.064, 0.15);
+    within(percent(['Light Chestnut']), 2.772, 0.15);
+    within(percent(['Golden Chestnut']), 1.764, 0.15);
+    within(percent(['Dark Chestnut', 'Liver Chestnut']), 5.292, 0.15);
+    within(percent(['Standard Bay']), 21.763, 0.15);
+    within(percent(['Golden Bay']), 3.997, 0.15);
+    within(percent(['Mahogany Bay']), 7.106, 0.15);
+    within(percent(['Blood Bay']), 5.33, 0.15);
+    within(percent(['Copper Bay']), 3.997, 0.15);
+    within(percent(['Honey Bay']), 2.221, 0.15);
+    within(percent(['Wild Bay']), 0.376, 0.05);
     within(percent(['Nonfading Black']), 6.48, 0.15);
     within(percent(['Fading Black']), 6.48, 0.15);
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of seal brown', () => {
+  it('rolls each of the six seal brown shades at one sixth of seal brown', () => {
     for (const name of sealBrownNames) {
       within(percent([name]), sealBrownShadeTarget, 0.15);
     }

@@ -59,6 +59,10 @@
  * plain Bay 13, Black 9, Chestnut 6) were never matched by the independent loci (see the seed header); with Grey gone every non-dun coat
  * grows by 0.30 / 0.28, so the fitted plain Bay (with Seal Brown) is 16.1472 against 13 and Chestnut 4.77 against 6. No quoted number is a
  * target: no source has colour counts.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -91,7 +95,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -100,12 +103,11 @@ const sealNameOfShade = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
   black: 'Black Seal Brown',
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 // The engine names the dark chestnut shade Dark or Liver by genotype: both count as the one dark shade.
 const darkChestnut = ['Dark Chestnut', 'Liver Chestnut'];
@@ -146,17 +148,17 @@ const neverRollNames = [
   'Cremello',
   'Smoky Black',
   'Champagne',
-  'Wild Bay',
 ];
 // Equoria-uxim5: percent of the whole breed, hard-coded (exact enumeration, see the header).
 const nameTargets = [
-  { names: ['Standard Bay'], percent: 7.0022, cap: shadeCap },
-  { names: ['Golden Bay'], percent: 1.2861, cap: shadeCap },
-  { names: ['Blood Bay'], percent: 1.7148, cap: shadeCap },
-  { names: ['Copper Bay'], percent: 1.2861, cap: shadeCap },
-  { names: ['Mahogany Bay'], percent: 2.2864, cap: shadeCap },
-  { names: ['Honey Bay'], percent: 0.7145, cap: shadeCap },
-  ...sealNames.map(name => ({ names: [name], percent: 0.2653, cap: shadeCap })),
+  { names: ['Standard Bay'], percent: 6.9454, cap: shadeCap },
+  { names: ['Golden Bay'], percent: 1.2757, cap: shadeCap },
+  { names: ['Blood Bay'], percent: 1.7009, cap: shadeCap },
+  { names: ['Copper Bay'], percent: 1.2757, cap: shadeCap },
+  { names: ['Mahogany Bay'], percent: 2.2679, cap: shadeCap },
+  { names: ['Honey Bay'], percent: 0.7087, cap: shadeCap },
+  { names: ['Wild Bay'], percent: 0.1161, cap: shadeCap },
+  ...sealNames.map(name => ({ names: [name], percent: 0.3095, cap: shadeCap })),
   { names: ['Nonfading Black'], percent: 6.9938, cap: shadeCap },
   { names: ['Fading Black'], percent: 2.089, cap: shadeCap },
   { names: ['Standard Chestnut'], percent: 1.3833, cap: shadeCap },
@@ -164,16 +166,16 @@ const nameTargets = [
   { names: ['Light Chestnut'], percent: 0.5247, cap: shadeCap },
   { names: ['Golden Chestnut'], percent: 0.3339, cap: shadeCap },
   { names: darkChestnut, percent: 1.0017, cap: shadeCap },
-  // A single-shade dun coat is its own family (cap 0.3).
+  // The shades of a dun coat share one name, so each dun coat is its own family (cap 0.3).
   { names: ['Bay Dun'], percent: 33.344, cap: familyCap },
   { names: ['Seal Dun'], percent: 4.3328, cap: familyCap },
   { names: ['Grulla'], percent: 21.1932, cap: familyCap },
   { names: ['Red Dun'], percent: 11.13, cap: familyCap },
 ];
 const familyShareTargets = [
-  { label: 'Dun (all)', names: dunNames, percent: 70.0 },
-  { label: 'Bay (plain)', names: bayNames, percent: 14.2901 },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 1.8571 },
+  { label: 'Dun (all)', names: dunNames, percent: 70 },
+  { label: 'Bay (plain)', names: bayNames, percent: 14.2903 },
+  { label: 'Seal Brown (plain)', names: sealNames, percent: 1.8569 },
   { label: 'Black (plain)', names: blackNames, percent: 9.0828 },
   { label: 'Chestnut (plain)', names: chestnutNames, percent: 4.77 },
 ];
@@ -183,12 +185,12 @@ const oldShares = {
   'Seal Dun': 4.3329,
   Grulla: 21.1936,
   'Red Dun': 11.1302,
-  'Standard Bay': 6.5351,
-  'Golden Bay': 1.2003,
-  'Blood Bay': 1.6004,
-  'Copper Bay': 1.2003,
-  'Mahogany Bay': 2.1339,
-  'Honey Bay': 0.6668,
+  'Standard Bay': 6.4822,
+  'Golden Bay': 1.1906,
+  'Blood Bay': 1.5875,
+  'Copper Bay': 1.1906,
+  'Mahogany Bay': 2.1166,
+  'Honey Bay': 0.6615,
   ...Object.fromEntries(sealNames.map(name => [name, 0.2476])),
   'Nonfading Black': 6.5272,
   'Fading Black': 1.9497,
@@ -211,7 +213,7 @@ const forcedStreams = [
     seed: 20262222,
     loci: { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'nd2/nd2', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
     names: sealNameOfShade,
-    shares: Object.fromEntries(sealNames.map(name => [name, 14.2857])),
+    shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
   {
     family: 'Chestnut',
@@ -352,11 +354,13 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd, Equoria-uxim5)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.159, 'E/e': 0.4, 'E/E': 0.441 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.36,
-      'A/a': 0.24,
-      'A/A': 0.2176,
+      'A/a': 0.2376,
+      'A/A': 0.2154,
       'A/At': 0.1088,
       'At/At': 0.0136,
       'At/a': 0.06,
+      'A+/A': 0.0022,
+      'A+/a': 0.0024,
     });
     expect(Math.abs(eeCarriers / wholeRolls - 0.159)).toBeLessThan(0.003);
     expect(Math.abs(blackCarriers / wholeRolls - 0.36)).toBeLessThan(0.003);
@@ -370,7 +374,7 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd, Equoria-uxim5)', () => {
     const means = profile.appearanceTendencyMeans;
     expect(means).toEqual({
       modelVersion: 1,
-      bayBlackDistribution: { value: 544, status: 'derived' },
+      bayBlackDistribution: { value: 543, status: 'derived' },
       sooty: { value: 433, status: 'derived' },
       pangare: { value: 396, status: 'derived' },
       flaxen: { value: 359, status: 'derived' },
@@ -385,19 +389,19 @@ describe('Lac La Croix Pony coat colors (Equoria-g1wmd, Equoria-uxim5)', () => {
     expect(profile.shadeBias).toEqual({
       Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
       Black: { standard: 0.77, faded: 0.23 },
-      'Bay Dun': { standard: 1 },
-      'Red Dun': { standard: 1 },
-      Grulla: { standard: 1 },
+      'Bay Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+      'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
+      Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+      'Seal Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
     });
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });

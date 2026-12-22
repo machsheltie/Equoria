@@ -53,6 +53,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.175, 'A/a': 0.396, 'A/A': 0.2112, 'A/At': 0.1056, 'At/At': 0.0132, 'At/a': 0.099 },
+  },
+};
+
 describe('Estonian Draft colors in the real database (Equoria-iuxp5)', () => {
   let row;
 
@@ -85,16 +95,29 @@ describe('Estonian Draft colors in the real database (Equoria-iuxp5)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.5, 'E/e': 0.345, 'E/E': 0.155 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.175,
-      'A/a': 0.396,
-      'A/A': 0.2112,
+      'A/a': 0.392,
+      'A/A': 0.2091,
       'A/At': 0.1056,
       'At/At': 0.0132,
       'At/a': 0.099,
+      'A+/A': 0.0021,
+      'A+/a': 0.004,
     });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.97, 'Rn/rn': 0.03 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.4);
   });
 
@@ -107,7 +130,7 @@ describe('Estonian Draft colors in the real database (Equoria-iuxp5)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'Estonian Native', breedGeneticProfile: { alleleWeights: { E_Extension: oldWeights.E_Extension } } },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);

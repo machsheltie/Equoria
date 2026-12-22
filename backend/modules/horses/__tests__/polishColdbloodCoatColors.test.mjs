@@ -25,6 +25,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,7 +44,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Polish Coldblo
 const rolls = 100000;
 const familyRolls = 500000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
 // breed's A copies are At; At/a (0.06) and At/At (0.0136) horses are seal brown, the brown end of the
 // researched bay share. A bay-based horse (E/- with an A copy) is 0.64 of the A locus, so the bay
@@ -49,7 +53,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -69,12 +72,12 @@ const blackNames = ['Nonfading Black', 'Fading Black'];
 // of the whole breed), the family and the shadeBias key whose weight sets it, and the percent of the
 // whole breed the family's named shades share (the dark chestnut shade is one weight).
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 15.68 * bayKept, tolerance: 0.15, family: 'Bay', key: 'standard' },
-  { names: ['Golden Bay'], percent: 2.88 * bayKept, tolerance: 0.1, family: 'Bay', key: 'light' },
-  { names: ['Blood Bay'], percent: 3.84 * bayKept, tolerance: 0.1, family: 'Bay', key: 'blood' },
-  { names: ['Copper Bay'], percent: 2.88 * bayKept, tolerance: 0.1, family: 'Bay', key: 'copper' },
-  { names: ['Mahogany Bay'], percent: 5.12 * bayKept, tolerance: 0.12, family: 'Bay', key: 'dark' },
-  { names: ['Honey Bay'], percent: 1.6 * bayKept, tolerance: 0.06, family: 'Bay', key: 'honey' },
+  { names: ['Standard Bay'], percent: 15.5533 * bayKept, tolerance: 0.15, family: 'Bay', key: 'standard' },
+  { names: ['Golden Bay'], percent: 2.8567 * bayKept, tolerance: 0.1, family: 'Bay', key: 'light' },
+  { names: ['Blood Bay'], percent: 3.809 * bayKept, tolerance: 0.1, family: 'Bay', key: 'blood' },
+  { names: ['Copper Bay'], percent: 2.8567 * bayKept, tolerance: 0.1, family: 'Bay', key: 'copper' },
+  { names: ['Mahogany Bay'], percent: 5.0786 * bayKept, tolerance: 0.12, family: 'Bay', key: 'dark' },
+  { names: ['Honey Bay'], percent: 1.5871 * bayKept, tolerance: 0.06, family: 'Bay', key: 'honey' },
   { names: ['Standard Chestnut'], percent: 11.31, tolerance: 0.15, family: 'Chestnut', key: 'standard' },
   { names: ['Red Chestnut'], percent: 12.48, tolerance: 0.15, family: 'Chestnut', key: 'medium' },
   { names: ['Light Chestnut'], percent: 4.29, tolerance: 0.1, family: 'Chestnut', key: 'light' },
@@ -176,8 +179,8 @@ describe('Polish Coldblood coat colors (Equoria-dkjto)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -224,6 +227,15 @@ describe('Polish Coldblood coat colors (Equoria-dkjto)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
   });
 });

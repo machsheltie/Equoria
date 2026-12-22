@@ -37,6 +37,10 @@
  * Documented cost: the real breed's frequencies are one registry sample; one 5-point step per color is the most the evidence
  * supports (Q-DESK-682 B), so Roan is 27 percent (registry about 47.5), Cream carriers 5 percent (Palomino and Buckskin are
  * about 28 percent of the registry) and Grey 0.5 percent (registry 2.7); later steps await Stacey.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -68,7 +72,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -79,29 +82,39 @@ const wholeSeed = 20264121;
 const markingSeed = 20264122;
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 15.041718 },
-  { names: ['Golden Bay'], percent: 2.762764 },
-  { names: ['Blood Bay'], percent: 3.683686 },
-  { names: ['Copper Bay'], percent: 2.762764 },
-  { names: ['Mahogany Bay'], percent: 4.911581 },
-  { names: ['Honey Bay'], percent: 1.534869 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.796421 })),
-  { names: ['Standard Chestnut'], percent: 6.413507 },
-  { names: ['Red Chestnut'], percent: 7.076973 },
-  { names: ['Light Chestnut'], percent: 2.43271 },
-  { names: ['Golden Chestnut'], percent: 1.548088 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.644264 },
+  { names: ['Standard Bay'], percent: 14.9078 },
+  { names: ['Golden Bay'], percent: 2.7382 },
+  { names: ['Blood Bay'], percent: 3.6509 },
+  { names: ['Copper Bay'], percent: 2.7382 },
+  { names: ['Mahogany Bay'], percent: 4.8678 },
+  { names: ['Honey Bay'], percent: 1.5212 },
+  { names: ['Wild Bay'], percent: 0.2734 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.9292 })),
+  { names: ['Standard Chestnut'], percent: 6.4135 },
+  { names: ['Red Chestnut'], percent: 7.077 },
+  { names: ['Light Chestnut'], percent: 2.4327 },
+  { names: ['Golden Chestnut'], percent: 1.5481 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.6443 },
   { names: ['Nonfading Black'], percent: 8.17384 },
   { names: ['Fading Black'], percent: 2.441537 },
-  { names: ['Classic Buckskin'], percent: 1.615652 },
-  { names: ['Seal Buckskin'], percent: 0.293418 },
-  { names: ['Classic Palomino'], percent: 1.163976 },
+  { names: ['Classic Buckskin'], percent: 0.720603 },
+  { names: ['Golden Buckskin'], percent: 0.448375 },
+  { names: ['Buttermilk Buckskin'], percent: 0.272228 },
+  { names: ['Copper Buckskin'], percent: 0.160134 },
+  { names: ['Wild Buckskin'], percent: 0.014313 },
+  { names: ['Seal Buckskin', 'Sealskin'], percent: 0.293418 },
+  { names: ['Classic Palomino'], percent: 0.407392 },
+  { names: ['Golden Palomino'], percent: 0.290994 },
+  { names: ['Light Palomino'], percent: 0.174596 },
+  { names: ['Dark Palomino'], percent: 0.139677 },
+  { names: ['Chocolate Palomino'], percent: 0.093118 },
+  { names: ['Isabella Palomino'], percent: 0.058199 },
   { names: ['Smoky Black'], percent: 0.558704 },
 ];
 const familyShareTargets = [
   {
     label: 'Bay',
-    names: ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'],
+    names: ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'],
     percent: 30.708,
   },
   { label: 'Seal Brown', names: sealNames, percent: 5.574949 },
@@ -118,7 +131,19 @@ const familyShareTargets = [
     percent: 22.115542,
   },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 10.615377 },
-  { label: 'Buckskin (both)', names: ['Classic Buckskin', 'Seal Buckskin'], percent: 1.90907 },
+  {
+    label: 'Buckskin (both)',
+    names: [
+      'Classic Buckskin',
+      'Golden Buckskin',
+      'Buttermilk Buckskin',
+      'Copper Buckskin',
+      'Wild Buckskin',
+      'Seal Buckskin',
+      'Sealskin',
+    ],
+    percent: 1.90907,
+  },
 ];
 const genotypeShareTargets = [
   { label: 'Chestnut carriers (e/e)', percent: 32.05 },
@@ -276,13 +301,36 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3205, 'E/e': 0.45, 'E/E': 0.2295 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2264,
-      'A/a': 0.44,
-      'A/A': 0.1431,
+      'A/a': 0.4356,
+      'A/A': 0.1417,
       'A/At': 0.0716,
       'At/At': 0.0089,
       'At/a': 0.11,
+      'A+/A': 0.0014,
+      'A+/a': 0.0044,
     });
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Buckskin',
+      'Buckskin Roan',
+      'Chestnut',
+      'Cremello',
+      'Palomino',
+      'Palomino Roan',
+      'Perlino',
+      'Perlino Roan',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
+    ]);
     expect(profile.shadeBias.Bay).toEqual({
       standard: 0.49,
       light: 0.09,
@@ -404,7 +452,8 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    const named = new Set();
+    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
+    const named = new Set(['Sealskin']);
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -439,7 +488,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
         }
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Seal Brown Roan', ...absentSealModifierNames]);
+    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Sealskin', 'Seal Brown Roan', ...absentSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });

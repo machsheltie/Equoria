@@ -58,6 +58,10 @@
  * and its modifiers). On the old seed (no Grey) the Grey checks fail: no founder is ever Grey.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -79,7 +83,7 @@ const seeds = {
   grey: 20261222705,
 };
 const familyRolls = 1000000;
-const sealRolls = 900000;
+const sealRolls = 1000000;
 const palominoRolls = 400000;
 const buckskinRolls = 400000;
 const greyNameRolls = 4000;
@@ -88,12 +92,11 @@ const sigmas = 4.2;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -117,7 +120,7 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 // Seal brown modifiers and the dun coats of every base (Dunalino is cream dun on chestnut, Dunskin on bay, Smoky Grulla on black).
-const sealModifierNames = ['Seal Buckskin', 'Seal Dun', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Buckskin', 'Sealskin', 'Seal Dun', 'Seal Brown Dunskin'];
 const dunNames = [
   'Bay Dun',
   'Red Dun',
@@ -139,6 +142,8 @@ const everyName = [
   ...buckskinNames,
   'Smoky Black',
   'Seal Buckskin',
+  'Sealskin',
+  'Wild Buckskin',
   ...dunNames,
   ...greyNames,
 ].sort();
@@ -173,28 +178,29 @@ const dunExpected = {
   'Smoky Grulla': 0.05835,
   'Seal Dun': 0.15671,
 };
-// Inside the forced seal brown population: no cream or dun 0.916416, cream 0.043584, dun 0.038184, both 0.001816.
+// Inside the forced seal brown population: no cream or dun 0.916416, cream 0.043584 (a quarter of it Sealskin), dun 0.038184, both 0.001816.
 const sealExpectedShare = {
-  plain: 0.916416 / 7,
-  'Seal Buckskin': 0.043584,
+  plain: 0.916416 / 6,
+  'Seal Buckskin': 0.032688,
+  Sealskin: 0.010896,
   'Seal Dun': 0.038184,
   'Seal Brown Dunskin': 0.001816,
 };
 
 // Hard-coded targets from bead Equoria-hxur5 (named shade targets are percentages of all generated horses).
 const beadShade = {
-  'Standard Bay': 21.07,
-  'Golden Bay': 3.87,
-  'Blood Bay': 5.16,
-  'Copper Bay': 3.87,
-  'Mahogany Bay': 6.88,
-  'Honey Bay': 2.15,
+  'Standard Bay': 20.911,
+  'Golden Bay': 3.8408,
+  'Blood Bay': 5.1211,
+  'Copper Bay': 3.8408,
+  'Mahogany Bay': 6.8281,
+  'Honey Bay': 2.1338,
   'Standard Chestnut': 5.51,
   'Red Chestnut': 6.08,
   'Light Chestnut': 2.09,
   'Golden Chestnut': 1.33,
-  'Dark Chestnut': 2.85,
-  'Liver Chestnut': 1.14,
+  'Dark Chestnut': 1.995,
+  'Liver Chestnut': 1.995,
   'Nonfading Black': 23.87,
   'Fading Black': 7.13,
   'Classic Palomino': 0.35,
@@ -485,7 +491,7 @@ function buildChecks(data) {
   checks.push(
     makeCheck(
       'Seal Buckskin inside Buckskin',
-      data.buckskin.get('Seal Buckskin') ?? 0,
+      sumOf(data.buckskin, ['Seal Buckskin', 'Sealskin']),
       buckskinRolls,
       sealShare,
       fitPercent.Buckskin,
@@ -547,11 +553,13 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.2083, 'E/e': 0.45, 'E/E': 0.3417 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.4079,
-      'A/a': 0.1421,
-      'A/A': 0.2653,
+      'A/a': 0.1407,
+      'A/A': 0.2626,
       'A/At': 0.1326,
       'At/At': 0.0166,
       'At/a': 0.0355,
+      'A+/A': 0.0027,
+      'A+/a': 0.0014,
     });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9546, 'n/Cr': 0.0454 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd2/nd2': 0.96, 'D/nd2': 0.04 });
@@ -564,7 +572,18 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2', 'D/nd2']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
@@ -573,10 +592,25 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
+      'Cremello Dun',
+      'Dunalino',
+      'Dunskin',
       'Grulla',
       'Palomino',
+      'Perlino',
+      'Perlino Dun',
       'Red Dun',
       'Seal Brown',
+      'Seal Brown Dunskin',
+      'Seal Buckskin',
+      'Seal Dun',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Smoky Cream Dun',
+      'Smoky Grulla',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 
@@ -587,7 +621,7 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
     expect([...data.flags]).toEqual([]);
     expect(data.categoryMismatches).toBe(0);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
-    expect(data.allNames.has('Wild Bay')).toBe(false);
+    expect(data.allNames.has('Wild Bay')).toBe(true);
   });
 
   it('rolls Grey on 0.5 percent of founders (halving or doubling the weight fails) and every Grey genotype shows a Grey coat', () => {
@@ -643,7 +677,11 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
   });
 
   it("rolls the buckskin shades at the bead's split, and Seal Buckskin inside it, on the forced buckskin stream", () => {
-    expect([...data.buckskin.keys()].every(name => [...buckskinNames, 'Seal Buckskin'].includes(name))).toBe(true);
+    expect(
+      [...data.buckskin.keys()].every(name =>
+        [...buckskinNames, 'Seal Buckskin', 'Sealskin', 'Wild Buckskin'].includes(name),
+      ),
+    ).toBe(true);
     expectWithin(check => check.label.startsWith('shade ') && /Buckskin/.test(check.label));
     expectWithin(check => check.label === 'Seal Buckskin inside Buckskin');
   });
@@ -652,7 +690,7 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
     expectWithin(check => check.label === 'Seal Brown inside Bay');
   });
 
-  it('rolls the seven seal brown shades evenly and every seal brown modifier by its own name', () => {
+  it('rolls the six seal brown shades evenly and every seal brown modifier by its own name', () => {
     expect([...data.seal.keys()].sort()).toEqual([...sealBrownNames, ...sealModifierNames].sort());
     expectWithin(check => check.label.startsWith('seal '));
   });

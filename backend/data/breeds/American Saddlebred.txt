@@ -1,3 +1,7 @@
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise. This breed's shades are all equal (owner ruling q296).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Saddlebred', 'Gaited', $json${
   "allowedAlleles": {
@@ -69,7 +73,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "shadeBias": {
     "Chestnut": {"light": 0.2, "medium": 0.2, "dark": 0.2, "golden": 0.2, "standard": 0.2},
     "Bay": {"light": 0.143, "standard": 0.143, "dark": 0.143, "blood": 0.143, "copper": 0.143, "wild": 0.143, "honey": 0.143},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"light": 0.167, "golden": 0.167, "classic": 0.167, "dark": 0.167, "chocolate": 0.167, "isabella": 0.167},
     "Buckskin": {"cream": 0.25, "golden": 0.25, "burnished": 0.25, "copper": 0.25},
@@ -83,7 +87,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Gold Cream Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Amber Cream Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Classic Cream Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
-    "Seal Buckskin": {"cream": 0.333, "golden": 0.333, "burnished": 0.333},
+    "Seal Buckskin": {"cream": 0.25, "golden": 0.25, "burnished": 0.25, "sealskin": 0.25},
     "Seal Perlino": {"cream": 0.5, "peachy": 0.5},
     "Sable Champagne": {"faded": 0.333, "standard": 0.333, "rich": 0.333},
     "Sable Cream Champagne": {"light": 0.333, "rich": 0.333, "dark": 0.333},
@@ -102,7 +106,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Silver Classic Cream Champagne": {"light": 0.333, "silver": 0.333, "charcoal": 0.333},
     "Silver Sable Cream Champagne": {"light": 0.333, "rich": 0.333, "dark": 0.333},
     "Silver Ivory Champagne": {"ice": 0.5, "peachy": 0.5},
-    "Dominant White": {"white": 1.0}
+    "Dominant White": {"white": 1},
+    "Wild Amber Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
+    "Wild Buckskin": {"light": 0.333, "standard": 0.333, "dark": 0.333},
+    "Wild Amber Cream Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
+    "Wild Perlino": {"light": 0.333, "standard": 0.333, "dark": 0.333}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

@@ -53,6 +53,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.16667, 'A/a': 0.44444, 'A/A': 0.17778, 'A/At': 0.08889, 'At/At': 0.01111, 'At/a': 0.11111 },
+  },
+};
+
 describe('Russian Heavy Draft colors in the real database (Equoria-kiugl)', () => {
   let row;
 
@@ -85,16 +95,29 @@ describe('Russian Heavy Draft colors in the real database (Equoria-kiugl)', () =
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.55, 'E/e': 0.342, 'E/E': 0.108 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.16667,
-      'A/a': 0.44444,
-      'A/A': 0.17778,
+      'A/a': 0.44004,
+      'A/A': 0.17598,
       'A/At': 0.08889,
       'At/At': 0.01111,
       'At/a': 0.11111,
+      'A+/A': 0.0018,
+      'A+/a': 0.0044,
     });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.7, 'Rn/rn': 0.3 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.2);
   });
 
@@ -108,7 +131,7 @@ describe('Russian Heavy Draft colors in the real database (Equoria-kiugl)', () =
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
           { name: 'Russian Don', breedGeneticProfile: { alleleWeights: { E_Extension: oldWeights.E_Extension } } },
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

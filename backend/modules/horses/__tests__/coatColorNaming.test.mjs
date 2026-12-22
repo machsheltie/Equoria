@@ -9,7 +9,7 @@
  * 2026-11-02, Equoria-8xxnf). Pure functions, real breed data files; no DB.
  */
 
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, beforeAll } from '@jest/globals';
 import { calculatePhenotype, greyColorNames } from '../services/phenotypeCalculationService.mjs';
 import { familyShadeNames, spottedDominantWhiteAlleles } from '../services/coatColorNaming.mjs';
 import { coatColorNames } from '../services/coatColorNames.mjs';
@@ -271,7 +271,13 @@ describe("owner's coat color names (Equoria-7woyj)", () => {
   it('every family shade has an owner name and no family word is ever a color', () => {
     for (const [family, shades] of Object.entries(familyShadeNames)) {
       expect(shades.standard).toBeTruthy();
-      expect(Object.values(shades).flat()).not.toContain(family);
+      // Seal Buckskin is the owner's own color name and a family since Sealskin joined it (owner ruling
+      // 2026-12-22, Equoria-j6cg4; authorises this change to an existing test).
+      if (family === 'Seal Buckskin') {
+        expect(shades).toEqual({ standard: 'Seal Buckskin', sealskin: 'Sealskin' });
+      } else {
+        expect(Object.values(shades).flat()).not.toContain(family);
+      }
     }
   });
 
@@ -402,23 +408,26 @@ describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315;
   //    bay in the allowed list) and Q-DESK-649 (1 in 30 wild bay).
   //  - Adaev, American Saddlebred, Morgan A+ (Wild bay): Equoria-rm07z, owner ruling Q-DESK-941 A (2026-12-18),
   //    commit 173110c1c.
-  //  - Hackney Horse, Hackney Pony A+ (wild bay): Equoria-j6cg4.1, owner ruling 2026-12-22 (chat).
-  //  - Abaco Barb A+ (wild bay): Equoria-vwqcr, owner ruling 2026-12-22 (chat, her wildbay painting).
+  //  - A+ (wild bay) in every breed that carries bay (A): Equoria-j6cg4, owner ruling 2026-12-22 (chat) and
+  //    Q-DESK-624. Old contract: only the Abyssinian, Adaev, Saddlebred and Morgan. A breed without A stays forbidden.
   const admittedNewAlleles = {
-    'Abaco Barb': { A_Agouti: ['A+'] },
     'American Miniature Horse': { W_DominantWhite: ['W13'] },
-    Abyssinian: { A_Agouti: ['A+'] },
-    Adaev: { A_Agouti: ['A+'] },
-    'American Saddlebred': { A_Agouti: ['A+'] },
-    'Hackney Horse': { A_Agouti: ['A+'] },
-    'Hackney Pony': { A_Agouti: ['A+'] },
-    Morgan: { A_Agouti: ['A+'] },
   };
+  let bayBreeds = new Set();
+  beforeAll(async () => {
+    const profiles = await loadBreedSourceProfiles();
+    bayBreeds = new Set(
+      [...profiles]
+        .filter(([, p]) => (p.allowedAlleles.A_Agouti ?? []).some(pair => pair.split('/').includes('A')))
+        .map(([name]) => name),
+    );
+  });
+  const admits = (breed, locus, allele) =>
+    (allele === 'A+' && locus === 'A_Agouti' && bayBreeds.has(breed)) ||
+    admittedNewAlleles[breed]?.[locus]?.includes(allele);
   const carriesNew = (pair, breed, locus) =>
     typeof pair === 'string' &&
-    pair
-      .split('/')
-      .some(allele => newAlleles.includes(allele) && !admittedNewAlleles[breed]?.[locus]?.includes(allele));
+    pair.split('/').some(allele => newAlleles.includes(allele) && !admits(breed, locus, allele));
 
   it('no breed file allows or weights a new allele or locus', async () => {
     const profiles = await loadBreedSourceProfiles();

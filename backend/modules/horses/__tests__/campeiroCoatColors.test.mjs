@@ -28,6 +28,10 @@
  * fixed by the seed, so each is a statement about the fit, and the last tests prove every shade
  * tolerance is smaller than the shift a 0.05 change in that shade's own weight would cause (so a wrong
  * weight cannot pass).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,25 +44,27 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Campeiro.txt');
-// 400,000 rolls measured at about 25 seconds under the memory cap; the fixed sample keeps every run identical
-const rolls = 400000;
+// 900,000 rolls (was 400,000; Equoria-j6cg4) keep every 0.15 tolerance above 3.5 sampling deviations; the fixed sample keeps every run identical
+const rolls = 900000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 // Seal brown takes 0.0693 of the 0.9324 non-black genotypes (At/At 0.0293 + At/a 0.04): the bay and
 // buckskin shades keep 0.9257 of their targets (hard-coded from the ruled split, Equoria-2raf5).
 const bayKept = 0.9257;
+// Wild Bay (Equoria-j6cg4) takes one in a hundred of the A/A and A/a weight: 0.0063 of the 0.8631 that shows bay. On
+// the cream horses the same share shows as Wild Buckskin.
+const plainKept = 1 - 0.0063 / 0.8631;
 const unknownKept = 0.95;
 const creamShare = 29 / 69; // buckskin : (bay + buckskin), also the Smoky Black share of the black family
 const blackFamily = 5 / unknownKept;
@@ -125,11 +131,11 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     [['Honey Bay'], 2, 'honey', 0.15],
   ].map(([names, target, key, tolerance]) => ({
     names,
-    percent: (target / unknownKept) * bayKept,
+    percent: (target / unknownKept) * bayKept * plainKept,
     tolerance,
     family: 'Bay',
     key,
-    familyPercent: (40 / unknownKept) * bayKept,
+    familyPercent: (40 / unknownKept) * bayKept * plainKept,
   }));
   const buckskinShades = [
     [['Classic Buckskin'], 13.05, 'standard', 0.15],
@@ -138,15 +144,15 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     [['Copper Buckskin'], 2.9, 'copper', 0.15],
   ].map(([names, target, key, tolerance]) => ({
     names,
-    percent: (target / unknownKept) * bayKept,
+    percent: (target / unknownKept) * bayKept * plainKept,
     tolerance,
     family: 'Buckskin',
     key,
-    familyPercent: (29 / unknownKept) * bayKept,
+    familyPercent: (29 / unknownKept) * bayKept * plainKept,
   }));
   const sealShades = sealBrownNames.map((name, index) => ({
     names: [name],
-    percent: ((40 / unknownKept) * (1 - bayKept)) / 7,
+    percent: ((40 / unknownKept) * (1 - bayKept)) / 6,
     tolerance: 0.1,
     family: 'Seal Brown',
     key: sealKeys[index],
@@ -171,8 +177,10 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
   it('rolls bay (with seal brown), buckskin (with Seal Buckskin) and black (with Smoky Black) at the targets', () => {
     nearTarget([...bayNames, ...sealBrownNames], 40 / unknownKept, 0.25);
     nearTarget(sealBrownNames, (40 / unknownKept) * (1 - bayKept), 0.15);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 29 / unknownKept, 0.25);
-    nearTarget(['Seal Buckskin'], (29 / unknownKept) * (1 - bayKept), 0.15);
+    nearTarget([...buckskinNames, 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'], 29 / unknownKept, 0.25);
+    nearTarget(['Wild Bay'], (40 / unknownKept) * bayKept * (1 - plainKept), 0.08);
+    nearTarget(['Wild Buckskin'], (29 / unknownKept) * bayKept * (1 - plainKept), 0.08);
+    nearTarget(['Seal Buckskin', 'Sealskin'], (29 / unknownKept) * (1 - bayKept), 0.15);
     nearTarget([...blackNames, 'Smoky Black'], blackFamily, 0.2);
     nearTarget(['Smoky Black'], blackFamily * creamShare, 0.15);
   });
@@ -183,8 +191,8 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -194,7 +202,7 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     }
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown share', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown share', () => {
     for (const { names, percent, tolerance } of sealShades) {
       nearTarget(names, percent, tolerance);
     }
@@ -237,9 +245,12 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
 
   it('rolls only the named coats, never chestnut, palomino, white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...buckskinNames,
       'Smoky Black',

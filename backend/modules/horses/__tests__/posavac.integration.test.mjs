@@ -43,6 +43,20 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.075, 'A/a': 0.46, 'A/A': 0.224, 'A/At': 0.112, 'At/At': 0.014, 'At/a': 0.115 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 538, status: 'derived' },
+  },
+};
+
 describe('Posavac in the real database (Equoria-899ag)', () => {
   let row;
 
@@ -75,16 +89,18 @@ describe('Posavac in the real database (Equoria-899ag)', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.075,
-      'A/a': 0.46,
-      'A/A': 0.224,
+      'A/a': 0.4554,
+      'A/A': 0.2218,
       'A/At': 0.112,
       'At/At': 0.014,
       'At/a': 0.115,
+      'A+/A': 0.0022,
+      'A+/a': 0.0046,
     });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.96, 'Rn/rn': 0.04 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 538, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 535, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -96,7 +112,7 @@ describe('Posavac in the real database (Equoria-899ag)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -113,12 +129,12 @@ describe('Posavac in the real database (Equoria-899ag)', () => {
         (${breedName}, ${JSON.stringify({ booleanModifiersPrevalence: profile.booleanModifiersPrevalence, ...optional })}::jsonb)`;
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
-      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(profile.alleleWeights.A_Agouti);
+      expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(replayed.booleanModifiersPrevalence);
+      expect(result.breedGeneticProfile.alleleWeights?.A_Agouti).toEqual(replayed.alleleWeights.A_Agouti);
       // This step writes A_Agouti and the derived mean only: Grey (the earlier step) is not written here.
       expect(result.breedGeneticProfile.alleleWeights?.G_Gray).toBeUndefined();
       expect(result.breedGeneticProfile.appearanceTendencyMeans?.bayBlackDistribution).toEqual(
-        profile.appearanceTendencyMeans.bayBlackDistribution,
+        replayed.appearanceTendencyMeans.bayBlackDistribution,
       );
     });
   });

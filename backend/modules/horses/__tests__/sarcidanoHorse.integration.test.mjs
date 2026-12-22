@@ -49,8 +49,29 @@ const priorProfile = () => {
     'At/At': 0.008,
     'At/a': 0.09,
   };
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 547, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 545, status: 'derived' };
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: {
+      'a/a': 0.461111,
+      'A/a': 0.298462,
+      'A/A': 0.10612,
+      'A/At': 0.05306,
+      'At/At': 0.006632,
+      'At/a': 0.074615,
+    },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 550, status: 'derived' },
+  },
 };
 
 describe('Sarcidano horse in the real database (Equoria-lpctq)', () => {
@@ -86,14 +107,16 @@ describe('Sarcidano horse in the real database (Equoria-lpctq)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.55, 'E/e': 0.35, 'E/E': 0.1 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.461111,
-      'A/a': 0.298462,
-      'A/A': 0.10612,
+      'A/a': 0.295462,
+      'A/A': 0.10502,
       'A/At': 0.05306,
       'At/At': 0.006632,
       'At/a': 0.074615,
+      'A+/A': 0.0011,
+      'A+/a': 0.003,
     });
     expect(row.breedGeneticProfile.appearanceTendencyMeans.bayBlackDistribution).toEqual({
-      value: 550,
+      value: 548,
       status: 'derived',
     });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
@@ -110,7 +133,7 @@ describe('Sarcidano horse in the real database (Equoria-lpctq)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

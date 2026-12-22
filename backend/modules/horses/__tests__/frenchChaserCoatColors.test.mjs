@@ -28,6 +28,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,12 +48,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'French Chaser.
 const rolls = 1000000;
 const tolerance = 0.15;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -69,12 +72,12 @@ const chestnutNames = [
 // shadeBias key whose weight sets it, and the family's percent (for the weight-shift test).
 const bayShare = 66 * bayKept;
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 32.34 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
-  { names: ['Golden Bay'], percent: 5.94 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
-  { names: ['Blood Bay'], percent: 7.92 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
-  { names: ['Copper Bay'], percent: 5.94 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
-  { names: ['Mahogany Bay'], percent: 10.56 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
-  { names: ['Honey Bay'], percent: 3.3 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
+  { names: ['Standard Bay'], percent: 32.1244 * bayKept, family: 'Bay', key: 'standard', familyPercent: bayShare },
+  { names: ['Golden Bay'], percent: 5.9004 * bayKept, family: 'Bay', key: 'light', familyPercent: bayShare },
+  { names: ['Blood Bay'], percent: 7.8672 * bayKept, family: 'Bay', key: 'blood', familyPercent: bayShare },
+  { names: ['Copper Bay'], percent: 5.9004 * bayKept, family: 'Bay', key: 'copper', familyPercent: bayShare },
+  { names: ['Mahogany Bay'], percent: 10.4896 * bayKept, family: 'Bay', key: 'dark', familyPercent: bayShare },
+  { names: ['Honey Bay'], percent: 3.278 * bayKept, family: 'Bay', key: 'honey', familyPercent: bayShare },
   { names: ['Standard Chestnut'], percent: 6.67, family: 'Chestnut', key: 'standard', familyPercent: 23 },
   { names: ['Red Chestnut'], percent: 7.36, family: 'Chestnut', key: 'medium', familyPercent: 23 },
   { names: ['Light Chestnut'], percent: 2.53, family: 'Chestnut', key: 'light', familyPercent: 23 },
@@ -135,8 +138,8 @@ describe('French Chaser coat colors (Equoria-o759a)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -167,7 +170,7 @@ describe('French Chaser coat colors (Equoria-o759a)', () => {
       }
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
   });

@@ -74,7 +74,7 @@ describe('Soviet Heavy Draft in the real database (Equoria-qh1mw)', () => {
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.5, 'E/e': 0.38, 'E/E': 0.12 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 1 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

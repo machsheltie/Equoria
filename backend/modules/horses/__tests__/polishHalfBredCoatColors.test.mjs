@@ -31,6 +31,10 @@
  * forced cream profiles for the palomino and buckskin shade splits (they are too rare to test in
  * a whole-breed run). Each expected share is a hard-coded constant from the bead's targets (or the
  * documented fit above), never computed from the seed file.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -43,17 +47,17 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Polish Half-bred.txt');
-// Measured: about 4 s per 100,000 rolls on this laptop, so the three streams take about 30 s.
-const familyRolls = 200000;
+// Equoria-j6cg4: 1,000,000 family rolls, not 200,000. The tolerances are unchanged; the old size gave under two sampling
+// deviations for the largest family, so a new random order could fail it by luck.
+const familyRolls = 1000000;
 const shadeRolls = 400000;
 const forcedRolls = 20000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -78,6 +82,7 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+const wildBuckskin = 'Wild Buckskin';
 
 // Fit factors of the documented cream cost: bay family 46.09 of 46, chestnut 22.15 of 22, plain
 // black 0.989 of its 11 (Smoky Black takes the rest).
@@ -88,17 +93,17 @@ const plainBlackFit = 0.989;
 // Each shade check: the names counted, the percent of the whole breed (the bead's share, scaled by
 // the documented fit), the tolerance, and the family and key that carry its weight.
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 22.54 * bayKept * bayFit, family: 'Bay', key: 'standard', total: 46 * bayKept },
-  { names: ['Golden Bay'], percent: 4.14 * bayKept * bayFit, family: 'Bay', key: 'light', total: 46 * bayKept },
-  { names: ['Blood Bay'], percent: 5.52 * bayKept * bayFit, family: 'Bay', key: 'blood', total: 46 * bayKept },
-  { names: ['Copper Bay'], percent: 4.14 * bayKept * bayFit, family: 'Bay', key: 'copper', total: 46 * bayKept },
-  { names: ['Mahogany Bay'], percent: 7.36 * bayKept * bayFit, family: 'Bay', key: 'dark', total: 46 * bayKept },
-  { names: ['Honey Bay'], percent: 2.3 * bayKept * bayFit, family: 'Bay', key: 'honey', total: 46 * bayKept },
+  { names: ['Standard Bay'], percent: 22.3428 * bayKept * bayFit, family: 'Bay', key: 'standard', total: 46 * bayKept },
+  { names: ['Golden Bay'], percent: 4.1038 * bayKept * bayFit, family: 'Bay', key: 'light', total: 46 * bayKept },
+  { names: ['Blood Bay'], percent: 5.4717 * bayKept * bayFit, family: 'Bay', key: 'blood', total: 46 * bayKept },
+  { names: ['Copper Bay'], percent: 4.1038 * bayKept * bayFit, family: 'Bay', key: 'copper', total: 46 * bayKept },
+  { names: ['Mahogany Bay'], percent: 7.2956 * bayKept * bayFit, family: 'Bay', key: 'dark', total: 46 * bayKept },
+  { names: ['Honey Bay'], percent: 2.2799 * bayKept * bayFit, family: 'Bay', key: 'honey', total: 46 * bayKept },
   ...sealBrownNames.map(name => ({
     names: [name],
-    percent: (46 * (1 - bayKept) * bayFit) / 7,
+    percent: (46 * (1 - bayKept) * bayFit) / 6,
     family: 'Seal Brown',
-    key: ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'][sealBrownNames.indexOf(name)],
+    key: ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'][sealBrownNames.indexOf(name)],
     total: 46 * (1 - bayKept),
   })),
   { names: ['Standard Chestnut'], percent: 6.38 * chestnutFit, family: 'Chestnut', key: 'standard', total: 22 },
@@ -205,7 +210,7 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
         calculateBreedPhenotype(generateGenotype(buckskinProfile, forcedRng), buckskinProfile, forcedRng).colorName,
       );
     }
-  }, 120000);
+  }, 300000);
 
   const category = key => ((categories.get(key) ?? 0) / familyRolls) * 100;
   const familyShare = names => names.reduce((sum, name) => sum + (families.get(name) ?? 0), 0) / familyRolls;
@@ -214,7 +219,7 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
     expect([names, Math.abs(familyShare(names) * 100 - target) < tolerance]).toEqual([names, true]);
 
   it('rolls gray, tobiano and leopard at their bead targets', () => {
-    // 200,000 seeded rolls: one standard deviation of a 16% share is about 0.08 points.
+    // 1,000,000 seeded rolls: one standard deviation of a 16% share is about 0.04 points.
     expect(Math.abs(category('tobiano') - 3)).toBeLessThan(0.15);
     expect(Math.abs(category('gray') - 16)).toBeLessThan(0.15);
     expect(Math.abs(category('leopard') - 1)).toBeLessThan(0.1);
@@ -227,7 +232,7 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
     nearFamily([...blackNames, 'Smoky Black'], 11, 0.2);
     nearFamily(['Smoky Black'], 0.12, 0.06);
     nearFamily(palominoNames, 0.25, 0.08);
-    nearFamily([...buckskinNames, 'Seal Buckskin'], 0.51, 0.1);
+    nearFamily([...buckskinNames, wildBuckskin, 'Seal Buckskin', 'Sealskin'], 0.51, 0.1);
     // the documented cream cost keeps each listed family within 0.2 points of the bead target, except
     // palomino (0.75 short) and the unlisted buckskin (0.51 over)
     nearFamily([...bayNames, ...sealBrownNames], 46, 0.3);
@@ -244,9 +249,9 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.has('Wild Bay')).toBe(false);
-    expect(shadeCounts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.has('Wild Bay')).toBe(true);
+    expect(shadeCounts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -287,9 +292,12 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
 
   it('rolls only the named plain coats, never white, splash or brindle, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,
@@ -310,7 +318,18 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
-    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'a/a']);
+    expect(profile.allowedAlleles.A_Agouti.sort()).toEqual([
+      'A+/A',
+      'A+/A+',
+      'A+/At',
+      'A+/a',
+      'A/A',
+      'A/At',
+      'A/a',
+      'At/At',
+      'At/a',
+      'a/a',
+    ]);
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1);
     expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);

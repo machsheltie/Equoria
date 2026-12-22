@@ -39,14 +39,32 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Kentucky Mountain Saddle.txt'), 'utf8'),
   'Kentucky Mountain Saddle.txt',
 );
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). The sixteen sets this migration wrote, by name: a later
+// migration added the dun, roan and wild ones, which the replay leaves alone.
+const addedShades = [
+  'Gold Champagne',
+  'Amber Champagne',
+  'Classic Champagne',
+  'Gold Cream Champagne',
+  'Amber Cream Champagne',
+  'Classic Cream Champagne',
+  'Sable Champagne',
+  'Sable Cream Champagne',
+  'Ivory Champagne',
+  'Silver Amber Champagne',
+  'Silver Classic Champagne',
+  'Silver Sable Champagne',
+  'Silver Amber Cream Champagne',
+  'Silver Classic Cream Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Ivory Champagne',
+];
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.allowedAlleles.Ch_Champagne = ['n/n'];
   previous.alleleWeights.Ch_Champagne = { 'n/n': 1 };
-  for (const name of Object.keys(previous.shadeBias)) {
-    if (name.includes('Champagne')) {
-      delete previous.shadeBias[name];
-    }
+  for (const name of addedShades) {
+    delete previous.shadeBias[name];
   }
   return previous;
 };
@@ -83,7 +101,12 @@ describe('Kentucky Mountain Saddle one-copy Champagne in the real database (Equo
     const { allowedAlleles, alleleWeights, markingBias, shadeBias } = row.breedGeneticProfile;
     expect(allowedAlleles.Ch_Champagne).toEqual(['n/n', 'Ch/n']);
     expect(alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.995, 'Ch/n': 0.005 });
-    expect(Object.keys(shadeBias).filter(name => name.includes('Champagne'))).toHaveLength(16);
+    const later = ['Classic Champagne Roan', 'Wild Amber Champagne', 'Wild Amber Cream Champagne'];
+    expect(
+      Object.keys(shadeBias)
+        .filter(name => name.includes('Champagne'))
+        .sort(),
+    ).toEqual([...addedShades, ...later].sort());
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.92, 'n/Cr': 0.08 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.85, 'Z/n': 0.15 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });

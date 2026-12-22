@@ -8,7 +8,7 @@
  * Story: 31E-1b — Phenotype Calculation Engine
  */
 
-import { selectShade } from './coatShade.mjs';
+import { pickShade } from './coatShade.mjs';
 import { dilutedColorName, dominantWhiteName, familyShadeName } from './coatColorNaming.mjs';
 
 // ---------------------------------------------------------------------------
@@ -58,7 +58,7 @@ export const appaloosaPatternNames = Object.freeze([
 /** Appaloosa names for the minimal LP pattern (LP without PATN1). */
 export const appaloosaMinimalNames = Object.freeze(['Varnish Roan', 'Fewspot Leopard', 'Snowcap']);
 /**
- * Grey names, chosen by genotype hash. Equoria-erfm: the first is the early-stage
+ * Grey names. A new horse rolls one of the nine slots; without a roll the genotype hash picks. Equoria-erfm: the first is the early-stage
  * default. Owner rulings q311 (2026-10-29): the owner's names, spelled grey; the
  * dark dapples merge into dapple grey and rose grey (portrait match q269). The
  * list keeps all nine slots so each genotype keeps the grey it had.
@@ -83,9 +83,10 @@ export const greyColorNames = Object.freeze([
  *
  * @param {Object} genotype
  * @param {number} genotypeHash - deterministic hash for subtype selection
+ * @param {(() => number)|null} [rng] - rolls the grey instead (new horses)
  * @returns {Object} { colorName, isGrey, isRoan, isAppaloosa, isWhite, hasTobiano, hasFrameOvero, hasSabino, hasSplash, isBrindle, isFemaleOnly }
  */
-function applyPatterns(genotype, genotypeHash) {
+function applyPatterns(genotype, genotypeHash, rng = null) {
   const result = {
     colorName: 'Unknown',
     isGrey: false,
@@ -128,7 +129,13 @@ function applyPatterns(genotype, genotypeHash) {
   if (hasGrey) {
     result.isGrey = true;
     result.isAppaloosa = hasLP;
-    result.colorName = greyColorNames[genotypeHash % greyColorNames.length];
+    // A new horse rolls its grey: the genotype hash cannot reach every grey in a breed with few
+    // genotypes (owner 2026-12-17 and 2026-12-22: every shade in every carrier).
+    const greyIndex =
+      typeof rng === 'function'
+        ? Math.min(greyColorNames.length - 1, Math.floor(rng() * greyColorNames.length))
+        : genotypeHash % greyColorNames.length;
+    result.colorName = greyColorNames[greyIndex];
   } else if (hasLP) {
     result.isAppaloosa = true;
     const names = hasPATN1 ? appaloosaPatternNames : appaloosaMinimalNames;
@@ -224,11 +231,16 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null) 
   const genotypeHash = djb2Hash(JSON.stringify(sortedGenotype));
 
   // 1. Name the color: base, dilutions and pattern overlays
-  const patterns = applyPatterns(genotype, genotypeHash);
+  const patterns = applyPatterns(genotype, genotypeHash, shadeRng);
 
   // 2. Select shade; a color family's shade picks the owner's name (Bay + dark = Mahogany Bay)
-  const rolledShade = selectShade(patterns.colorName, shadeBias, genotypeHash, shadeRng);
-  const { colorName, shade } = familyShadeName(patterns.colorName, rolledShade, genotypeHash);
+  const rolled = pickShade(patterns.colorName, shadeBias, genotypeHash, shadeRng);
+  const { colorName, shade } = familyShadeName(
+    patterns.colorName,
+    rolled.shade,
+    genotypeHash,
+    rolled.within,
+  );
 
   return {
     colorName,

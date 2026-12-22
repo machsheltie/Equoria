@@ -44,6 +44,10 @@
  * output over the loci and fails both ways if a name is added to or dropped from the list.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -111,12 +115,11 @@ const absentSealModifierNames = [
   'Sunshine Seal Pearl',
 ];
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -131,12 +134,12 @@ const sealShare = 0.0507 / 0.3333;
 // Expected shares are built from these numbers, never read from the shadeBias table under test, so a
 // wrong weight copied into the seed and migration fails here.
 const beadShade = {
-  'Standard Bay': 0.98,
-  'Golden Bay': 0.18,
-  'Blood Bay': 0.24,
-  'Copper Bay': 0.18,
-  'Mahogany Bay': 0.32,
-  'Honey Bay': 0.1,
+  'Standard Bay': 0.9713,
+  'Golden Bay': 0.1784,
+  'Blood Bay': 0.2379,
+  'Copper Bay': 0.1784,
+  'Mahogany Bay': 0.3172,
+  'Honey Bay': 0.0991,
   'Nonfading Black': 3.08,
   'Fading Black': 0.92,
 };
@@ -276,8 +279,9 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
     expect(flags.has('isWhite')).toBe(false);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
+    // The forced streams carry no A+ allele, so they never roll it.
     expect(shadeCounts.has('Wild Bay')).toBe(false);
     expect(forcedCounts.get('Bay').has('Wild Bay')).toBe(false);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
@@ -286,7 +290,7 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
   it('rolls each bay shade at its weight over the family total (non-seal bay coats)', () => {
     const family = shadeTotal(bayNames);
     expect(family).toBe(bayShadeRolls);
-    expect(forcedCounts.get('Bay').size).toBe(bayNames.length);
+    expect([...forcedCounts.get('Bay').keys()].sort()).toEqual(bayNames.filter(name => name !== 'Wild Bay').sort());
     for (const { names, family: familyName, tolerance } of bayShadeChecks) {
       const observed = shadeTotal(names) / family;
       const expected = beadShare(names, familyName);

@@ -19,6 +19,10 @@
  * streams, so every run checks the same reproducible sample. The shares get their own stream with
  * 1,000,000 rolls (standard error near 0.05 points at a 42 percent share), so the 0.15 point
  * tolerance is three standard errors.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -38,19 +42,19 @@ const tolerance = 0.15;
 // Bead targets (Equoria-f479c), hard-coded on purpose: percent of the whole breed.
 const familyTargets = { roan: 42, bay: 32, chestnut: 21, gray: 5 };
 const bayShadeTargets = {
-  'Standard Bay': 15.68,
-  'Golden Bay': 2.88,
-  'Blood Bay': 3.84,
-  'Copper Bay': 2.88,
-  'Mahogany Bay': 5.12,
-  'Honey Bay': 1.6,
+  'Standard Bay': 15.5755,
+  'Golden Bay': 2.8608,
+  'Blood Bay': 3.8144,
+  'Copper Bay': 2.8608,
+  'Mahogany Bay': 5.0859,
+  'Honey Bay': 1.5893,
 };
 const chestnutShadeTargets = {
-  'Standard Chestnut': 6.09,
-  'Red Chestnut': 6.72,
-  'Light Chestnut': 2.31,
-  'Golden Chestnut': 1.47,
-  'Dark Chestnut + Liver Chestnut': 4.41,
+  'Standard Chestnut': 6.0897,
+  'Red Chestnut': 6.7196,
+  'Light Chestnut': 2.3099,
+  'Golden Chestnut': 1.4699,
+  'Dark Chestnut + Liver Chestnut': 4.4097,
 };
 const chestnutShadeNames = {
   'Standard Chestnut': ['Standard Chestnut'],
@@ -63,7 +67,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -189,18 +192,25 @@ describe('Poney du Logone coat colors (Equoria-f479c)', () => {
     }
   });
 
-  it('seeds the shade weights as bead share / family total, with the seven seal brown shades even', () => {
+  it('seeds the shade weights as bead share / family total, with the six seal brown shades even', () => {
     const bay = profile.shadeBias.Bay;
     expect(bay).toEqual({ standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 });
     expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
-    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(7).fill(0.143));
+    expect(Object.values(profile.shadeBias['Seal Brown'])).toEqual(Array(6).fill(0.167));
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence) or any black coat', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight or any black coat', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect(profile.allowedAlleles.A_Agouti.some(pair => pair.split('/').includes('a'))).toBe(false);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
   });
 
   it('allows only roan Rn/rn and gray G/g beyond the base loci, and every other locus is a single pair', () => {

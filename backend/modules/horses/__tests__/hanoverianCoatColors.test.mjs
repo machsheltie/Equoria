@@ -84,11 +84,13 @@ describe('Hanoverian horse one-copy W20 (Equoria-dlqfy)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.45, 'E/E': 0.27 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.28,
-      'A/a': 0.376,
-      'A/A': 0.16,
+      'A/a': 0.3722,
+      'A/A': 0.1584,
       'A/At': 0.08,
       'At/At': 0.01,
       'At/a': 0.094,
+      'A+/A': 0.0016,
+      'A+/a': 0.0038,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.88, 'G/g': 0.12 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });

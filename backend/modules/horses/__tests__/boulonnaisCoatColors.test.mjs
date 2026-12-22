@@ -45,6 +45,9 @@
  * is the owner's provisional ruling Q-DESK-688, open to a later ruling.
  * Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two roan parents can foal an Rn/Rn
  * roan; this test covers starting horses only.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,22 +67,28 @@ const wholeRolls = 450000;
 const sealRolls = 4000;
 const sealSeed = 20261215;
 const spaceDraws = 400;
-const spaceGenotypes = 324;
+const spaceGenotypes = 432;
 
 const greyNames = ['Dapple Grey', 'Rose Grey', 'White Grey', 'Light Dapple Grey', 'Steel Grey', 'Fleabitten Grey'];
 const roanNames = ['Blue Roan', 'Bay Roan', 'Red Roan', 'Seal Brown Roan'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const bayNames = ['Standard Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const patternFlags = ['isAppaloosa', 'isWhite', 'hasTobiano', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle'];
 
 // Percent of the whole breed, hard-coded (see the header for the arithmetic), each with its own tolerance in points.
@@ -99,9 +108,18 @@ const familyTargets = [
 const wholeShadeTargets = [
   { label: 'Black standard', names: ['Nonfading Black'], percent: 6.5448, tolerance: 0.15 },
   { label: 'Black faded', names: ['Fading Black'], percent: 6.5448, tolerance: 0.15 },
-  { label: 'Chestnut light', names: ['Light Chestnut'], percent: 3.0599, tolerance: 0.15 },
-  { label: 'Chestnut medium', names: ['Red Chestnut'], percent: 4.0799, tolerance: 0.15 },
-  { label: 'Chestnut dark', names: ['Dark Chestnut', 'Liver Chestnut'], percent: 3.0599, tolerance: 0.15 },
+  { label: 'Chestnut standard', names: ['Standard Chestnut'], percent: 2.9579, tolerance: 0.15 },
+  { label: 'Chestnut medium', names: ['Red Chestnut'], percent: 3.2639, tolerance: 0.15 },
+  { label: 'Chestnut light', names: ['Light Chestnut'], percent: 1.122, tolerance: 0.15 },
+  { label: 'Chestnut golden', names: ['Golden Chestnut'], percent: 0.714, tolerance: 0.15 },
+  { label: 'Chestnut dark', names: ['Dark Chestnut', 'Liver Chestnut'], percent: 2.1419, tolerance: 0.15 },
+  { label: 'Bay standard', names: ['Standard Bay'], percent: 4.4384, tolerance: 0.15 },
+  { label: 'Bay light', names: ['Golden Bay'], percent: 0.8152, tolerance: 0.15 },
+  { label: 'Bay blood', names: ['Blood Bay'], percent: 1.087, tolerance: 0.15 },
+  { label: 'Bay copper', names: ['Copper Bay'], percent: 0.8152, tolerance: 0.15 },
+  { label: 'Bay dark', names: ['Mahogany Bay'], percent: 1.4493, tolerance: 0.15 },
+  { label: 'Bay honey', names: ['Honey Bay'], percent: 0.4529, tolerance: 0.15 },
+  { label: 'Bay wild', names: ['Wild Bay'], percent: 0.0809, tolerance: 0.03 },
 ];
 const genotypeTargets = [
   { label: 'Roan carriers (Rn/rn)', percent: 2.86, tolerance: 0.12 },
@@ -117,13 +135,12 @@ const sealStream = {
   familyPercent: 1.5708,
   tolerance: 0.05,
   shades: {
-    standard: { names: ['Standard Seal Brown'], percent: 0.2244 },
-    dark: { names: ['Dark Seal Brown'], percent: 0.2244 },
-    light: { names: ['Light Seal Brown'], percent: 0.2244 },
-    sealskin: { names: ['Sealskin'], percent: 0.2244 },
-    black: { names: ['Black Seal Brown'], percent: 0.2244 },
-    mahogany: { names: ['Mahogany Seal Brown'], percent: 0.2244 },
-    chocolate: { names: ['Chocolate Seal Brown'], percent: 0.2244 },
+    standard: { names: ['Standard Seal Brown'], percent: 0.2618 },
+    dark: { names: ['Dark Seal Brown'], percent: 0.2618 },
+    light: { names: ['Light Seal Brown'], percent: 0.2618 },
+    black: { names: ['Black Seal Brown'], percent: 0.2618 },
+    mahogany: { names: ['Mahogany Seal Brown'], percent: 0.2618 },
+    chocolate: { names: ['Chocolate Seal Brown'], percent: 0.2618 },
   },
 };
 
@@ -278,25 +295,44 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.4, 'E/E': 0.3 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
-      'A/a': 0.24,
-      'A/A': 0.096,
+      'A/a': 0.2376,
+      'A/A': 0.095,
       'A/At': 0.048,
       'At/At': 0.006,
       'At/a': 0.06,
+      'A+/A': 0.001,
+      'A+/a': 0.0024,
     });
     expect(profile.disallowedCombinations).toEqual({});
   });
 
   it('pins the shade weights and offers a shade map for exactly the families the breed gives one', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard'].sort(),
+      ['black', 'chocolate', 'dark', 'light', 'mahogany', 'standard'].sort(),
     );
     for (const weight of Object.values(profile.shadeBias['Seal Brown'])) {
-      expect(weight).toBe(0.143);
+      expect(weight).toBe(0.167);
     }
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Black', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
   });
 
   it('rolls Red Roan and Bay Roan and their black-based cousin, and no pattern flag', () => {
@@ -348,7 +384,7 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
     }
   });
 
-  it('rolls every Black and Chestnut shade at its share of the whole breed (cap 0.15 points)', () => {
+  it('rolls every Black, Chestnut and Bay shade at its share of the whole breed (cap 0.15 points)', () => {
     for (const { names, percent, tolerance } of wholeShadeTargets) {
       near(names, percent, tolerance);
     }
@@ -436,7 +472,7 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
 
   it('sizes every check at 4 sampling deviations or more, from the same constants and the tallied sizes', () => {
     expect(whole.rolls).toBe(450000);
-    expect(seal.tallies.size).toBe(7);
+    expect(seal.tallies.size).toBe(6);
     const multiples = [
       ...familyTargets.map(({ label, percent, tolerance }) => [
         label,
@@ -474,8 +510,10 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
     expect(everyCoat).toBeCloseTo(100, 3);
     const blackParts = wholeShadeTargets.slice(0, 2).reduce((sum, { percent }) => sum + percent, 0);
     expect(blackParts).toBeCloseTo(13.0896, 3);
-    const chestnutParts = wholeShadeTargets.slice(2).reduce((sum, { percent }) => sum + percent, 0);
+    const chestnutParts = wholeShadeTargets.slice(2, 7).reduce((sum, { percent }) => sum + percent, 0);
     expect(chestnutParts).toBeCloseTo(10.1997, 3);
+    const bayParts = wholeShadeTargets.slice(7).reduce((sum, { percent }) => sum + percent, 0);
+    expect(bayParts).toBeCloseTo(9.1389, 3);
     const sealParts = Object.values(sealStream.shades).reduce((sum, shade) => sum + shade.percent, 0);
     expect(Math.abs(sealParts - sealStream.familyPercent)).toBeLessThan(0.001);
   });

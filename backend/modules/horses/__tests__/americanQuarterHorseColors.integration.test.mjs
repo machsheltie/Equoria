@@ -66,11 +66,25 @@ const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   Object.assign(previous.allowedAlleles, JSON.parse(JSON.stringify(oldAllowedAlleles)));
   Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldAlleleWeights)));
-  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 549, status: 'derived' };
+  previous.appearanceTendencyMeans.bayBlackDistribution = { value: 547, status: 'derived' };
   for (const family of silverShadeFamilies) {
     delete previous.shadeBias[family];
   }
   return previous;
+};
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.395, 'A/a': 0.308, 'A/A': 0.1408, 'A/At': 0.0704, 'At/At': 0.0088, 'At/a': 0.077 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 548, status: 'derived' },
+  },
 };
 
 describe('American Quarter Horse colors in the real database (Equoria-0r2eu)', () => {
@@ -106,11 +120,13 @@ describe('American Quarter Horse colors in the real database (Equoria-0r2eu)', (
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.5, 'E/e': 0.364, 'E/E': 0.136 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.395,
-      'A/a': 0.308,
-      'A/A': 0.1408,
+      'A/a': 0.3049,
+      'A/A': 0.1394,
       'A/At': 0.0704,
       'At/At': 0.0088,
       'At/a': 0.077,
+      'A+/A': 0.0014,
+      'A+/a': 0.0031,
     });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.987, 'W10/w': 0.005, 'W22/w': 0.005, 'W20/w': 0.003 });
@@ -123,7 +139,7 @@ describe('American Quarter Horse colors in the real database (Equoria-0r2eu)', (
       'SW6/n': 0.005,
     });
     expect(allowedAlleles.W_DominantWhite).not.toContain('W4/w');
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 548, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -137,7 +153,7 @@ describe('American Quarter Horse colors in the real database (Equoria-0r2eu)', (
         }
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

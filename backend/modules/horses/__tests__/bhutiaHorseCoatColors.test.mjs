@@ -24,6 +24,9 @@
  * G/G.
  *
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,14 +43,30 @@ const rolls = 410000;
 
 // The old contract's constants (the seed before Equoria-bpvad).
 const old = {
-  A_Agouti: { 'a/a': 0.3, 'A/a': 0.336, 'A/A': 0.1792, 'A/At': 0.0896, 'At/At': 0.0112, 'At/a': 0.084 },
+  A_Agouti: {
+    'a/a': 0.3,
+    'A/a': 0.3326,
+    'A/A': 0.1774,
+    'A/At': 0.0896,
+    'At/At': 0.0112,
+    'At/a': 0.084,
+    'A+/A': 0.0018,
+    'A+/a': 0.0034,
+  },
   blackVisible: 0.78 * 0.7 * 0.3,
   bayFamilyVisible: 0.78 * 0.7 * 0.7,
   chestnutVisible: 0.78 * 0.3,
   greyVisible: 0.22,
 };
-const plainBay = ['Golden Bay', 'Standard Bay', 'Mahogany Bay'];
-const plainChestnut = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const plainBay = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
+const plainChestnut = [
+  'Light Chestnut',
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 const plainBlack = ['Nonfading Black', 'Fading Black'];
 const plainSeal = [
   'Standard Seal Brown',
@@ -91,20 +110,33 @@ describe('Bhutia Horse coat colors (Equoria-bpvad)', () => {
   const nameShare = list => (list.reduce((sum, key) => sum + (names.get(key) ?? 0), 0) / rolls) * 100;
 
   it('parses the Bhutia Horse seed and rolls only genotypes it lists', () => {
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(offList).toBe(0);
   });
 
   it('stores the agouti weights exactly (0.25 black, Bay genotypes in their old proportions)', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
-      'A/a': 0.36,
-      'A/A': 0.192,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
       'A/At': 0.096,
       'At/At': 0.012,
       'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
   });
 
   it('rolls the agouti genotypes at their weights', () => {
@@ -132,12 +164,19 @@ describe('Bhutia Horse coat colors (Equoria-bpvad)', () => {
     expect(named).not.toMatch(/Roan|Dun|Grulla|Buckskin|Palomino|Cremello|Perlino|Champagne|Silver/);
   });
 
-  it('keeps the seven Seal Brown shades and the other shade tables unchanged', () => {
+  it('keeps the six Seal Brown shades and the other shade tables unchanged', () => {
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
   });
 

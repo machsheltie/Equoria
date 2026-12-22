@@ -94,7 +94,18 @@ describe('Estonian Native colors in the real database (Equoria-yc3bp)', () => {
     expect(allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.88, 'G/g': 0.12 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 });
-    expect(allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(markingBias.legsGeneralProbability).toBe(0.3);
   });
 

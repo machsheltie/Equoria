@@ -29,6 +29,10 @@
  * Phenotype rolls (shades) use their own seeded stream. Every shade tolerance is at most 0.15 and the
  * last tests prove each is smaller than the shift a 0.05 change in that shade's own weight would
  * cause, so a wrong weight cannot pass.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,17 +48,16 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Puruca.txt');
 // 400,000 rolls keep the rare palomino and buckskin shades inside their tight tolerances; the fixed sample keeps every run identical
 const rolls = 400000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -200,7 +203,7 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
   );
   const sealShades = sealBrownNames.map((name, index) => ({
     names: [name],
-    percent: (32 * (1 - bayKept)) / 7,
+    percent: (32 * (1 - bayKept)) / 6,
     tolerance: 0.1,
     family: 'Seal Brown',
     key: sealKeys[index],
@@ -231,9 +234,9 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     // the documented cream cost: the bead asks 3 and 3, the fit gives 2.85 and 3.15
     nearTarget(palominoNames, 3, 0.2);
     nearTarget(palominoNames, palominoFit, 0.1);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 3, 0.2);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], buckskinFit, 0.1);
-    nearTarget(['Seal Buckskin'], buckskinFit * (1 - bayKept), 0.1);
+    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 3, 0.2);
+    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], buckskinFit, 0.1);
+    nearTarget(['Seal Buckskin', 'Sealskin'], buckskinFit * (1 - bayKept), 0.1);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -242,8 +245,8 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -265,7 +268,7 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     }
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown share', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown share', () => {
     for (const { names, percent, tolerance } of sealShades) {
       nearTarget(names, percent, tolerance);
     }
@@ -308,9 +311,12 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
 
   it('rolls only the named coats, never white, brindle, pinto, dun or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...chestnutNames,
       ...blackNames,
       ...palominoNames,

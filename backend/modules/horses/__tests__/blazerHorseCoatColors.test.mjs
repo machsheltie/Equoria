@@ -45,6 +45,10 @@
  * roll at their shares; the other 27 never roll (no gene for them).
  * Runtime: this file alone measured 71 s on 2026-12-15 (jest wall time, one run; beforeAll limit 300 s).
  * Seed: 20261401 (arbitrary, fixed before any run; not chosen to pass).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -74,14 +78,14 @@ const deviationsInTolerance = (percent, count, cap) =>
 // Percent of the whole breed, hard-coded. A key 'name|shade' is the engine's own shade for that named coat; a plain
 // name is the coat name (plain Chestnut, Bay, Black and Seal Brown carry their shade in the name).
 const shareTargets = [
-  { key: 'Standard Bay', percent: 13.1467 },
-  { key: 'Red Chestnut', percent: 10.7256 },
-  { key: 'Golden Bay', percent: 9.86 },
-  { key: 'Mahogany Bay', percent: 9.86 },
+  { key: 'Standard Bay', percent: 15.9645 },
+  { key: 'Red Chestnut', percent: 8.5805 },
+  { key: 'Golden Bay', percent: 2.9322 },
+  { key: 'Mahogany Bay', percent: 5.2129 },
   { key: 'Nonfading Black', percent: 8.98 },
   { key: 'Fading Black', percent: 8.98 },
-  { key: 'Light Chestnut', percent: 8.0442 },
-  { key: 'Dark Chestnut', percent: 6.2097 },
+  { key: 'Light Chestnut', percent: 2.9495 },
+  { key: 'Dark Chestnut', percent: 2.8155 },
   { key: 'Bay Dun', percent: 2.858 },
   { key: 'Bay Dun|dark', percent: 0.8574 },
   { key: 'Bay Dun|light', percent: 0.8574 },
@@ -90,7 +94,7 @@ const shareTargets = [
   { key: 'Red Dun|dark', percent: 0.6995 },
   { key: 'Red Dun|light', percent: 0.9327 },
   { key: 'Red Dun|standard', percent: 0.6995 },
-  { key: 'Liver Chestnut', percent: 1.8345 },
+  { key: 'Liver Chestnut', percent: 2.8155 },
   { key: 'Smoky Black', percent: 1.5617 },
   { key: 'Smoky Black|standard', percent: 1.5617 },
   { key: 'Grulla', percent: 1.5617 },
@@ -99,24 +103,23 @@ const shareTargets = [
   { key: 'Grulla|mouse', percent: 0.3123 },
   { key: 'Grulla|slate', percent: 0.3123 },
   { key: 'Grulla|standard', percent: 0.3123 },
-  { key: 'Golden Buckskin', percent: 1.1432 },
-  { key: 'Golden Palomino', percent: 0.9327 },
-  { key: 'Buttermilk Buckskin', percent: 0.8574 },
-  { key: 'Classic Buckskin', percent: 0.8574 },
-  { key: 'Standard Seal Brown', percent: 0.7569 },
-  { key: 'Dark Seal Brown', percent: 0.7569 },
-  { key: 'Light Seal Brown', percent: 0.7569 },
-  { key: 'Sealskin', percent: 0.7569 },
-  { key: 'Black Seal Brown', percent: 0.7569 },
-  { key: 'Mahogany Seal Brown', percent: 0.7569 },
-  { key: 'Chocolate Seal Brown', percent: 0.7569 },
-  { key: 'Light Palomino', percent: 0.6995 },
-  { key: 'Dark Palomino', percent: 0.6995 },
+  { key: 'Golden Buckskin', percent: 0.7933 },
+  { key: 'Golden Palomino', percent: 0.5829 },
+  { key: 'Buttermilk Buckskin', percent: 0.4816 },
+  { key: 'Classic Buckskin', percent: 1.2749 },
+  { key: 'Standard Seal Brown', percent: 0.883 },
+  { key: 'Dark Seal Brown', percent: 0.883 },
+  { key: 'Light Seal Brown', percent: 0.883 },
+  { key: 'Black Seal Brown', percent: 0.883 },
+  { key: 'Mahogany Seal Brown', percent: 0.883 },
+  { key: 'Chocolate Seal Brown', percent: 0.883 },
+  { key: 'Light Palomino', percent: 0.3497 },
+  { key: 'Dark Palomino', percent: 0.2798 },
   { key: 'Silver Bay', percent: 0.5005 },
   { key: 'Silver Bay|dark', percent: 0.1502 },
   { key: 'Silver Bay|light', percent: 0.1502 },
   { key: 'Silver Bay|standard', percent: 0.2002 },
-  { key: 'Seal Buckskin', percent: 0.4677 },
+  { key: 'Seal Buckskin', percent: 0.3508 },
   { key: 'Seal Dun', percent: 0.4607 },
   { key: 'Bay Roan', percent: 0.335 },
   { key: 'Silver Black', percent: 0.2735 },
@@ -157,12 +160,23 @@ const shareTargets = [
   { key: 'Silver Dunskin', percent: 0.0038 },
   { key: 'Silver Blue Roan', percent: 0.003 },
   { key: 'Silver Dapple Grulla', percent: 0.0021 },
+  { key: 'Standard Chestnut', percent: 7.776 },
+  { key: 'Golden Chestnut', percent: 1.877 },
+  { key: 'Classic Palomino', percent: 0.8161 },
+  { key: 'Chocolate Palomino', percent: 0.1865 },
+  { key: 'Isabella Palomino', percent: 0.1166 },
+  { key: 'Blood Bay', percent: 3.9097 },
+  { key: 'Copper Bay', percent: 2.9322 },
+  { key: 'Honey Bay', percent: 1.629 },
+  { key: 'Copper Buckskin', percent: 0.2833 },
+  { key: 'Sealskin', percent: 0.1169 },
+  { key: 'Wild Bay', percent: 0.2862 },
+  { key: 'Wild Buckskin', percent: 0.0249 },
 ];
 const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -171,10 +185,21 @@ const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Flea
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 26.814,
   },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 32.8667 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 32.8667,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 5.2983 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 17.96 },
   {
@@ -224,6 +249,7 @@ const genotypeShareTargets = [
 // keeps this complete.
 const rollingSealModifierNames = [
   'Seal Buckskin',
+  'Sealskin',
   'Seal Dun',
   'Seal Brown Roan',
   'Seal Brown Dunskin',
@@ -425,7 +451,8 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    const named = new Set();
+    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
+    const named = new Set(['Sealskin']);
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -463,7 +490,7 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
-    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
+    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(34);
   });
 
   it('leaves Extension, Agouti, Cream, Dun, modifiers, markings and the derived mean unchanged', () => {
@@ -479,14 +506,16 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.32,
-      'A/a': 0.336,
-      'A/A': 0.1664,
+      'A/a': 0.3326,
+      'A/A': 0.1647,
       'A/At': 0.0832,
       'At/At': 0.0104,
       'At/a': 0.084,
+      'A+/A': 0.0017,
+      'A+/a': 0.0034,
     });
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.12, pangare: 0.1, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
     expect(profile.markingBias.face).toEqual({ none: 0.3, star: 0.26, strip: 0.16, blaze: 0.14, snip: 0.14 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
   });

@@ -57,6 +57,9 @@
  * set of colour names so a wrong base fails, and passes on five other seeds (checked by a scratch script, not
  * committed).
  * Drives the real generator and color engine with the real seed profile and fixed seeds.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -115,16 +118,15 @@ const familyStreams = [
 
 // The shade weights the shares above were measured against (hard-coded; the migration test ties them to the DB).
 const storedShadeWeights = {
-  Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-  Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+  Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+  Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
   'Seal Brown': {
-    standard: 0.143,
-    dark: 0.143,
-    light: 0.143,
-    sealskin: 0.143,
-    black: 0.143,
-    mahogany: 0.143,
-    chocolate: 0.143,
+    standard: 0.167,
+    dark: 0.167,
+    light: 0.167,
+    black: 0.167,
+    mahogany: 0.167,
+    chocolate: 0.167,
   },
   Black: { standard: 0.5, faded: 0.5 },
   Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
@@ -135,6 +137,30 @@ const storedShadeWeights = {
   Palomino: { classic: 0.167, golden: 0.167, light: 0.167, dark: 0.167, chocolate: 0.167, isabella: 0.167 },
   Buckskin: { standard: 0.25, golden: 0.25, cream: 0.25, copper: 0.25 },
   'Smoky Black': { standard: 1 },
+  // Every combined coat the breed's colors can make (Equoria-j6cg4) takes 30 / 40 / 30.
+  'Red Dun Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  Dunalino: { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Palomino Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Cremello Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+  Cremello: { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Grulla Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Smoky Grulla': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Smoky Cream Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Bay Dun Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Bay Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  Dunskin: { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Buckskin Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Perlino Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+  Perlino: { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Perlino Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Seal Dun': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Seal Brown Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Seal Brown Dunskin': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Seal Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Wild Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Wild Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+  'Smoky Cream': { standard: 0.5, dark: 0.5 },
 };
 
 // Rolls the real generator and namer with the given loci fixed (every other locus rolls as the seed says).
@@ -285,20 +311,26 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     // Plain coat 0.4833 x base share x shade weight (hard-coded; see the header).
     const chestnut = 0.28 * 0.4833 * 100; // 13.53
     const bay = 0.4458 * 0.4833 * 100; // 21.55
+    const plainBay = bay * (1 - 0.0053 / 0.6192); // the A+ weight over the weight of every bay pair
     const black = 0.2016 * 0.4833 * 100; // 9.74
-    const seal = (0.0726 * 0.4833 * 100) / 7; // 0.5012 each
+    const seal = (0.0726 * 0.4833 * 100) / 6; // 0.5848 each
     const expected = {
-      'Light Chestnut': chestnut * 0.3,
-      'Red Chestnut': chestnut * 0.4,
-      'Golden Bay': bay * 0.3,
-      'Standard Bay': bay * 0.4,
-      'Mahogany Bay': bay * 0.3,
+      'Standard Chestnut': chestnut * 0.29,
+      'Red Chestnut': chestnut * 0.32,
+      'Light Chestnut': chestnut * 0.11,
+      'Golden Chestnut': chestnut * 0.07,
+      'Standard Bay': plainBay * 0.49,
+      'Golden Bay': plainBay * 0.09,
+      'Blood Bay': plainBay * 0.12,
+      'Copper Bay': plainBay * 0.09,
+      'Mahogany Bay': plainBay * 0.16,
+      'Honey Bay': plainBay * 0.05,
+      'Wild Bay': bay - plainBay,
       'Nonfading Black': black * 0.5,
       'Fading Black': black * 0.5,
       'Standard Seal Brown': seal,
       'Dark Seal Brown': seal,
       'Light Seal Brown': seal,
-      Sealskin: seal,
       'Black Seal Brown': seal,
       'Mahogany Seal Brown': seal,
       'Chocolate Seal Brown': seal,
@@ -306,8 +338,8 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     for (const [name, percent] of Object.entries(expected)) {
       near(name, nameShare(name), percent, 0.15);
     }
-    // The engine names the dark chestnut shade Dark or Liver by genotype: one 0.3 weight, so they are counted together.
-    near('Dark or Liver Chestnut', nameShare('Dark Chestnut') + nameShare('Liver Chestnut'), chestnut * 0.3, 0.15);
+    // The engine names the dark chestnut shade Dark or Liver by genotype: one 0.21 weight, so they are counted together.
+    near('Dark or Liver Chestnut', nameShare('Dark Chestnut') + nameShare('Liver Chestnut'), chestnut * 0.21, 0.15);
   });
 
   it('stores the shade weights the shares were measured against', () => {

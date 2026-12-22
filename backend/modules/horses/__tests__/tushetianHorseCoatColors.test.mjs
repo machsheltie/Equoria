@@ -50,6 +50,10 @@
  *
  * Documented cost: the survey gives no denominator, so one 5-point step is the most it supports (Q-DESK-682 B); Bay stays
  * well under the survey's 85 percent and later steps await Stacey.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -83,7 +87,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -107,65 +110,82 @@ const lpSeed = 20264802;
 const markingSeed = 20264803;
 // Percent of the whole breed, hard-coded (see the header for how they were enumerated).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 15.889076 },
-  { names: ['Golden Bay'], percent: 11.916807 },
-  { names: ['Mahogany Bay'], percent: 11.916807 },
-  { names: ['Red Chestnut'], percent: 6.84 },
-  { names: ['Light Chestnut'], percent: 5.13 },
-  { names: ['Dark Chestnut'], percent: 3.72442482 },
-  { names: ['Liver Chestnut'], percent: 1.40557518 },
-  { names: ['Nonfading Black'], percent: 6.17498765 },
-  { names: ['Fading Black'], percent: 6.17498765 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.975333514 })),
-  { names: ['Dapple Grey'], percent: 3.73367341 },
-  { names: ['Steel Grey'], percent: 1.58265005 },
-  { names: ['Rose Grey'], percent: 4.81113108 },
-  { names: ['White Grey'], percent: 7.10911421 },
-  { names: ['Fleabitten Grey'], percent: 1.14165015 },
-  { names: ['Light Dapple Grey'], percent: 1.62178109 },
-  { names: ['Snowcap'], percent: 1.60471524 },
-  { names: ['Fewspot Leopard'], percent: 1.14201681 },
-  { names: ['Varnish Roan'], percent: 0.853267949 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 0.120145457 },
-  { names: ['Moderate Snowflake Leopard'], percent: 0.0702641953 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.0482124347 },
-  { names: ['Light Frost Roan Varnish'], percent: 0.0465434937 },
-  { names: ['Blanket'], percent: 0.0415035853 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.0359208791 },
-  { names: ['Leopard'], percent: 0.0248695819 },
-  { names: ['Light Snowflake Leopard'], percent: 0.0125403733 },
+  { names: ['Standard Bay'], percent: 19.29384 },
+  { names: ['Golden Bay'], percent: 3.54377 },
+  { names: ['Mahogany Bay'], percent: 6.30003 },
+  { names: ['Blood Bay'], percent: 4.72502 },
+  { names: ['Copper Bay'], percent: 3.54377 },
+  { names: ['Honey Bay'], percent: 1.96876 },
+  { names: ['Wild Bay'], percent: 0.34751 },
+  { names: ['Red Chestnut'], percent: 5.472 },
+  { names: ['Light Chestnut'], percent: 1.881 },
+  { names: ['Dark Chestnut'], percent: 1.7955 },
+  { names: ['Liver Chestnut'], percent: 1.7955 },
+  { names: ['Standard Chestnut'], percent: 4.959 },
+  { names: ['Golden Chestnut'], percent: 1.197 },
+  { names: ['Nonfading Black'], percent: 6.17499 },
+  { names: ['Fading Black'], percent: 6.17499 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.13789 })),
+  { names: ['Dapple Grey'], percent: 4.44444 },
+  { names: ['Steel Grey'], percent: 2.22222 },
+  { names: ['Rose Grey'], percent: 6.66667 },
+  { names: ['White Grey'], percent: 2.22222 },
+  { names: ['Fleabitten Grey'], percent: 2.22222 },
+  { names: ['Light Dapple Grey'], percent: 2.22222 },
+  { names: ['Snowcap'], percent: 1.59888 },
+  { names: ['Fewspot Leopard'], percent: 1.14175 },
+  { names: ['Varnish Roan'], percent: 0.85937 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 0.11959 },
+  { names: ['Moderate Snowflake Leopard'], percent: 0.06996 },
+  { names: ['Heavy Snowflake Leopard'], percent: 0.04877 },
+  { names: ['Light Frost Roan Varnish'], percent: 0.04628 },
+  { names: ['Blanket'], percent: 0.04138 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 0.03615 },
+  { names: ['Leopard'], percent: 0.02506 },
+  { names: ['Light Snowflake Leopard'], percent: 0.01282 },
 ];
 const familyShareTargets = [
   {
     label: 'Chestnut',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 17.1,
   },
-  { label: 'Bay', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 39.7226901 },
-  { label: 'Seal Brown', names: sealNames, percent: 6.8273346 },
-  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 12.3499753 },
+  {
+    label: 'Bay',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 39.72269,
+  },
+  { label: 'Seal Brown', names: sealNames, percent: 6.82733 },
+  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 12.34998 },
   { label: 'Grey (all stages)', names: greyNames, percent: 20 },
   { label: 'Appaloosa names (not grey)', names: appaloosaNames, percent: 4 },
 ];
 // Forced LP/lp stream: percent of that stream, hard-coded from the same enumeration.
 const lpTargets = [
-  { name: 'Snowcap', percent: 32.0943048 },
-  { name: 'Fewspot Leopard', percent: 22.8403363 },
-  { name: 'Varnish Roan', percent: 17.065359 },
-  { name: 'Rose Grey', percent: 6.15489197 },
-  { name: 'Dapple Grey', percent: 5.06445841 },
-  { name: 'Fleabitten Grey', percent: 2.82951174 },
-  { name: 'Steel Grey', percent: 2.67622342 },
-  { name: 'Light Dapple Grey', percent: 2.58592924 },
-  { name: 'Moderate Frost Roan Varnish', percent: 2.40290914 },
-  { name: 'Moderate Snowflake Leopard', percent: 1.40528391 },
-  { name: 'Heavy Snowflake Leopard', percent: 0.964248694 },
-  { name: 'Light Frost Roan Varnish', percent: 0.930869873 },
-  { name: 'Blanket', percent: 0.830071706 },
-  { name: 'Heavy Frost Roan Varnish', percent: 0.718417582 },
-  { name: 'White Grey', percent: 0.688985219 },
-  { name: 'Leopard', percent: 0.497391638 },
-  { name: 'Light Snowflake Leopard', percent: 0.250807465 },
+  { name: 'Snowcap', percent: 31.97755 },
+  { name: 'Fewspot Leopard', percent: 22.83501 },
+  { name: 'Varnish Roan', percent: 17.18743 },
+  { name: 'Rose Grey', percent: 6.66667 },
+  { name: 'Dapple Grey', percent: 4.44444 },
+  { name: 'Moderate Frost Roan Varnish', percent: 2.39179 },
+  { name: 'Steel Grey', percent: 2.22222 },
+  { name: 'White Grey', percent: 2.22222 },
+  { name: 'Fleabitten Grey', percent: 2.22222 },
+  { name: 'Light Dapple Grey', percent: 2.22222 },
+  { name: 'Moderate Snowflake Leopard', percent: 1.39911 },
+  { name: 'Heavy Snowflake Leopard', percent: 0.97534 },
+  { name: 'Light Frost Roan Varnish', percent: 0.92553 },
+  { name: 'Blanket', percent: 0.82767 },
+  { name: 'Heavy Frost Roan Varnish', percent: 0.723 },
+  { name: 'Leopard', percent: 0.50125 },
+  { name: 'Light Snowflake Leopard', percent: 0.25632 },
 ];
 const genotypeShareTargets = [
   { label: 'Chestnut carriers (e/e)', percent: 22.5 },
@@ -330,11 +350,13 @@ describe('Tushetian horse coat colors (Equoria-q0ic2)', () => {
     const weights = profile.alleleWeights.A_Agouti;
     expect(weights).toEqual({
       'a/a': 0.209677,
-      'A/a': 0.421506,
-      'A/A': 0.168602,
+      'A/a': 0.417306,
+      'A/A': 0.166902,
       'A/At': 0.084301,
       'At/At': 0.010538,
       'At/a': 0.105376,
+      'A+/A': 0.0017,
+      'A+/a': 0.0042,
     });
     expect(Object.values(weights).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     const ePositive = 1 - profile.alleleWeights.E_Extension['e/e'];
@@ -348,8 +370,9 @@ describe('Tushetian horse coat colors (Equoria-q0ic2)', () => {
     expect((weights['At/a'] + weights['At/At']) / (1 - weights['a/a'])).toBeCloseTo(0.11 / 0.75, 5);
     // Old agouti proportions kept: A/a 0.40 : A/A 0.16 : A/At 0.08 : At/At 0.01 : At/a 0.10.
     const scale = (1 - weights['a/a']) / 0.75;
-    expect(weights['A/a'] / scale).toBeCloseTo(0.4, 4);
-    expect(weights['A/A'] / scale).toBeCloseTo(0.16, 4);
+    // A Wild Bay pair (A+) counts with the plain pair it came from.
+    expect((weights['A/a'] + weights['A+/a']) / scale).toBeCloseTo(0.4, 4);
+    expect((weights['A/A'] + weights['A+/A']) / scale).toBeCloseTo(0.16, 4);
     expect(weights['A/At'] / scale).toBeCloseTo(0.08, 4);
     expect(weights['At/At'] / scale).toBeCloseTo(0.01, 4);
     expect(weights['At/a'] / scale).toBeCloseTo(0.1, 4);
@@ -362,16 +385,23 @@ describe('Tushetian horse coat colors (Equoria-q0ic2)', () => {
     expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.9, 'PATN1/patn1': 0.1 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
     expect(profile.shadeBias['Fewspot Leopard']).toEqual({ porcelain: 0.6, frosted: 0.4 });
     expect(profile.shadeBias.Snowcap).toEqual({ cream: 0.4, porcelain: 0.4, ivory: 0.2 });
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.06, pangare: 0.08, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
   });
 
   const genotypeShare = label =>

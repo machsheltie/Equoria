@@ -18,6 +18,9 @@
  * Streams: 400k main rolls, tolerance 0.3 on families and 0.15 on shades; 300k forced-loci rolls check the seven Seal
  * Brown shades inside the Seal Brown family.
  * Every roll uses the real generator and color engine with the real seed profile and its own seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -102,12 +105,19 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
 
   it('rolls the Bay, Chestnut and Black shades at their shares', () => {
     const { near } = reader(main);
-    near(only(['Golden Bay']), 3.175, 0.15);
-    near(only(['Standard Bay']), 4.2333, 0.15);
-    near(only(['Mahogany Bay']), 3.175, 0.15);
-    near(only(['Light Chestnut']), 2.25, 0.15);
-    near(only(['Red Chestnut']), 3, 0.15);
-    near(only(['Dark Chestnut', 'Liver Chestnut']), 2.25, 0.15);
+    // Plain bay keeps its 10.5833 and chestnut its 7.5; every shade of each now rolls (Equoria-j6cg4).
+    near(only(['Standard Bay']), 5.1413, 0.15);
+    near(only(['Golden Bay']), 0.9443, 0.15);
+    near(only(['Blood Bay']), 1.2591, 0.15);
+    near(only(['Copper Bay']), 0.9443, 0.15);
+    near(only(['Mahogany Bay']), 1.6788, 0.15);
+    near(only(['Honey Bay']), 0.5246, 0.15);
+    near(only(['Wild Bay']), 0.0909, 0.05);
+    near(only(['Standard Chestnut']), 2.175, 0.15);
+    near(only(['Red Chestnut']), 2.4, 0.15);
+    near(only(['Light Chestnut']), 0.825, 0.15);
+    near(only(['Golden Chestnut']), 0.525, 0.15);
+    near(only(['Dark Chestnut', 'Liver Chestnut']), 1.575, 0.15);
     near(only(['Nonfading Black']), 2.625, 0.15);
     near(only(['Fading Black']), 2.625, 0.15);
   });
@@ -118,7 +128,6 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
       'Standard Seal Brown',
       'Dark Seal Brown',
       'Light Seal Brown',
-      'Sealskin',
       'Black Seal Brown',
       'Mahogany Seal Brown',
       'Chocolate Seal Brown',
@@ -129,9 +138,9 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
 
   it('splits the Seal Brown family evenly across its seven shades when every horse is Seal Brown', () => {
     const { names, near } = reader(forcedSeal);
-    expect(names(isSeal).length).toBe(7);
+    expect(names(isSeal).length).toBe(6);
     for (const shade of names(isSeal)) {
-      near(only([shade]), 14.2857, 0.3);
+      near(only([shade]), 16.6667, 0.3);
     }
     near(isSeal, 100, 0.01);
   });

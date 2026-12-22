@@ -52,6 +52,16 @@ const priorProfile = () => {
   return previous;
 };
 
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
+// breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 },
+  },
+};
+
 describe('Kalmyk horse colors in the real database (Equoria-ek40d)', () => {
   let row;
 
@@ -85,11 +95,13 @@ describe('Kalmyk horse colors in the real database (Equoria-ek40d)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.45, 'E/E': 0.25 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
-      'A/a': 0.36,
-      'A/A': 0.192,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
       'A/At': 0.096,
       'At/At': 0.012,
       'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
     });
     expect(alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.03, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.72 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.92, 'G/g': 0.08 });
@@ -106,7 +118,7 @@ describe('Kalmyk horse colors in the real database (Equoria-ek40d)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           {
             name: 'Kalmyk horse (other)',
             breedGeneticProfile: { alleleWeights: { E_Extension: { 'e/e': 0.35, 'E/e': 0.42, 'E/E': 0.23 } } },

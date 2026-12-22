@@ -15,6 +15,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -36,12 +40,13 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const bayKept = 0.8851;
+// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
+const plainBayKept = 0.99;
 
 describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
   let profile;
@@ -87,6 +92,7 @@ describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
       'Copper Bay',
       'Mahogany Bay',
       'Honey Bay',
+      'Wild Bay',
       'Standard Chestnut',
       'Red Chestnut',
       'Light Chestnut',
@@ -102,7 +108,16 @@ describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
 
   it('rolls the coat families at the research shares: bay 74, chestnut 4, black 3, gray 19', () => {
     near(
-      ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', ...sealBrownNames],
+      [
+        'Standard Bay',
+        'Golden Bay',
+        'Blood Bay',
+        'Copper Bay',
+        'Mahogany Bay',
+        'Honey Bay',
+        'Wild Bay',
+        ...sealBrownNames,
+      ],
       74,
       0.4,
     );
@@ -117,12 +132,12 @@ describe('Tibetan Pony coat colors (Equoria-hsh5n)', () => {
   });
 
   it('rolls the bay shades at the research shares', () => {
-    near(['Standard Bay'], 39.22 * bayKept, 0.4);
-    near(['Golden Bay'], 5.92 * bayKept);
-    near(['Blood Bay'], 7.4 * bayKept);
-    near(['Copper Bay'], 5.18 * bayKept);
-    near(['Mahogany Bay'], 13.32 * bayKept, 0.3);
-    near(['Honey Bay'], 2.96 * bayKept);
+    near(['Standard Bay'], 39.22 * bayKept * plainBayKept, 0.4);
+    near(['Golden Bay'], 5.92 * bayKept * plainBayKept);
+    near(['Blood Bay'], 7.4 * bayKept * plainBayKept);
+    near(['Copper Bay'], 5.18 * bayKept * plainBayKept);
+    near(['Mahogany Bay'], 13.32 * bayKept * plainBayKept, 0.3);
+    near(['Honey Bay'], 2.96 * bayKept * plainBayKept);
   });
 
   it('rolls the chestnut shades at the research shares (Dark and Liver Chestnut together 0.92)', () => {

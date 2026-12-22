@@ -33,6 +33,9 @@
  * from their own, larger stream.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,15 +48,16 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Turkoman horse.txt');
-const familyRolls = 300000;
-const shadeRolls = 500000;
+// Equoria-j6cg4: 500,000 and 1,000,000 rolls, not 300,000 and 500,000. The tolerances are unchanged and now hold four
+// sampling deviations.
+const familyRolls = 500000;
+const shadeRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -87,7 +91,12 @@ const sealFamily = 5.8;
 const chestnutFamily = 28.607;
 const palominoFamily = 5.449;
 const buckskinFamily = 6.56;
-const sealBuckskin = 1.105;
+const sealBuckskin = 1.105; // three quarters Seal Buckskin, one quarter Sealskin
+// Wild Bay (A+) is counted inside bay, and Wild Buckskin inside buckskin; neither has a shade weight.
+const wildBay = 0.2673;
+const wildBuckskin = 0.0509;
+const shadedBay = plainBay - wildBay;
+const shadedBuckskin = 5.455 - wildBuckskin;
 const plainBuckskin = 5.455;
 const smokyBlack = 2.071;
 const plainBlack = 10.875;
@@ -135,7 +144,7 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Turkoman horse.txt'));
     family = rollBreed(profile, 20261215, familyRolls);
     shade = rollBreed(profile, 20261216, shadeRolls);
-  }, 150000);
+  }, 300000);
 
   const share = (sample, names) =>
     (names.reduce((sum, name) => sum + (sample.counts.get(name) ?? 0), 0) / sample.rolls) * 100;
@@ -159,32 +168,31 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
 
   it('rolls palomino and buckskin at the documented cream fit, over palomino 5 and short of buckskin 7', () => {
     near(family, palominoNames, palominoFamily, 0.3);
-    near(family, [...buckskinNames, 'Seal Buckskin'], buckskinFamily, 0.3);
+    near(family, [...buckskinNames, 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'], buckskinFamily, 0.3);
     // the cost: one cream rate serves both, so the bead's 5 : 7 cannot be met
     expect(share(family, palominoNames)).toBeGreaterThan(5);
-    expect(share(family, [...buckskinNames, 'Seal Buckskin'])).toBeLessThan(7);
+    expect(share(family, [...buckskinNames, 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'])).toBeLessThan(7);
     expect(share(family, chestnutNames)).toBeLessThan(29);
     expect(share(family, [...bayNames, ...sealBrownNames])).toBeGreaterThan(34);
   });
 
   it('rolls each bay shade at its bead share of the whole breed (seal brown taken out)', () => {
-    near(shade, ['Standard Bay'], (16.66 / 34) * plainBay, 0.15);
-    near(shade, ['Golden Bay'], (3.06 / 34) * plainBay, 0.15);
-    near(shade, ['Blood Bay'], (4.08 / 34) * plainBay, 0.15);
-    near(shade, ['Copper Bay'], (3.06 / 34) * plainBay, 0.15);
-    near(shade, ['Mahogany Bay'], (5.44 / 34) * plainBay, 0.15);
-    near(shade, ['Honey Bay'], (1.7 / 34) * plainBay, 0.15);
+    near(shade, ['Standard Bay'], (16.66 / 34) * shadedBay, 0.15);
+    near(shade, ['Golden Bay'], (3.06 / 34) * shadedBay, 0.15);
+    near(shade, ['Blood Bay'], (4.08 / 34) * shadedBay, 0.15);
+    near(shade, ['Copper Bay'], (3.06 / 34) * shadedBay, 0.15);
+    near(shade, ['Mahogany Bay'], (5.44 / 34) * shadedBay, 0.15);
+    near(shade, ['Honey Bay'], (1.7 / 34) * shadedBay, 0.15);
   });
 
-  it('rolls each of the seven seal brown shades at one seventh of the seal brown share', () => {
+  it('rolls each of the six seal brown shades at one sixth of the seal brown share', () => {
     for (const name of sealBrownNames) {
-      near(shade, [name], sealFamily / 7, 0.08);
+      near(shade, [name], sealFamily / 6, 0.08);
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(shade.counts.has('Wild Bay')).toBe(false);
-    expect(family.counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele at its small share, not from a shade weight', () => {
+    near(shade, ['Wild Bay'], wildBay, 0.03);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -211,11 +219,13 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
     near(shade, ['Dark Palomino'], 0.12 * palominoFamily, 0.1);
     near(shade, ['Chocolate Palomino'], 0.08 * palominoFamily, 0.1);
     near(shade, ['Isabella Palomino'], 0.05 * palominoFamily, 0.1);
-    near(shade, ['Classic Buckskin'], 0.45 * plainBuckskin, 0.1);
-    near(shade, ['Golden Buckskin'], 0.28 * plainBuckskin, 0.1);
-    near(shade, ['Buttermilk Buckskin'], 0.17 * plainBuckskin, 0.1);
-    near(shade, ['Copper Buckskin'], 0.1 * plainBuckskin, 0.1);
-    near(shade, ['Seal Buckskin'], sealBuckskin, 0.1);
+    near(shade, ['Classic Buckskin'], 0.45 * shadedBuckskin, 0.1);
+    near(shade, ['Golden Buckskin'], 0.28 * shadedBuckskin, 0.1);
+    near(shade, ['Buttermilk Buckskin'], 0.17 * shadedBuckskin, 0.1);
+    near(shade, ['Copper Buckskin'], 0.1 * shadedBuckskin, 0.1);
+    near(shade, ['Seal Buckskin'], 0.75 * sealBuckskin, 0.1);
+    near(shade, ['Sealskin'], 0.25 * sealBuckskin, 0.1);
+    near(shade, ['Wild Buckskin'], wildBuckskin, 0.025);
   });
 
   it('keeps every shade tolerance below the shift a 0.05 change of its own weight would cause', () => {
@@ -242,9 +252,11 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
 
   it('rolls only the named plain coats, never white, brindle or leopard, and no genotype outside the list', () => {
     const known = new Set([
+      'Wild Buckskin',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
+      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

@@ -32,6 +32,10 @@
  * Drives the real generator and color engine with the breed's real seed file profile and seeded
  * RNGs. The families, the bay shades and the other shades each get their own seeded stream; the shade
  * streams have more rolls so a 0.15-point shade tolerance is a statement about the fit.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -46,15 +50,15 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Skyros Pony.txt');
 
 const familyRolls = 100000;
-const bayShadeRolls = 500000;
+// Equoria-j6cg4: 1,500,000 bay rolls, not 500,000. The 0.15 tolerance is unchanged and now holds four sampling deviations.
+const bayShadeRolls = 1500000;
 const otherShadeRolls = 300000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -100,7 +104,7 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     families = roll(profile, 20261215, familyRolls, flags);
     bayShades = roll(profile, 20261216, bayShadeRolls);
     otherShades = roll(profile, 20261217, otherShadeRolls);
-  }, 60000);
+  }, 240000);
 
   const shareOf = (counts, rolls, names) => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
   const grayNames = () => [...families.keys()].filter(name => name.endsWith('Grey'));
@@ -135,18 +139,18 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     nearFamily(dunNames, 3, 0.3);
   });
 
-  it('rolls each bay shade at its share of the whole breed (60 x target / 55)', () => {
-    nearBay(['Standard Bay'], 29.4, 0.15);
-    nearBay(['Golden Bay'], 5.4, 0.15);
-    nearBay(['Blood Bay'], 7.2, 0.15);
-    nearBay(['Copper Bay'], 5.4, 0.15);
-    nearBay(['Mahogany Bay'], 9.6, 0.15);
-    nearBay(['Honey Bay'], 3.0, 0.15);
+  it('rolls each bay shade at its share of the whole breed (60 x target / 55, less the small Wild Bay share)', () => {
+    nearBay(['Standard Bay'], 29.1073, 0.15);
+    nearBay(['Golden Bay'], 5.3462, 0.15);
+    nearBay(['Blood Bay'], 7.1283, 0.15);
+    nearBay(['Copper Bay'], 5.3462, 0.15);
+    nearBay(['Mahogany Bay'], 9.5044, 0.15);
+    nearBay(['Honey Bay'], 2.9701, 0.15);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.has('Wild Bay')).toBe(false);
-    expect(bayShades.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.has('Wild Bay')).toBe(true);
+    nearBay(['Wild Bay'], 0.6, 0.05);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -158,8 +162,8 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     nearOther(['Dark Chestnut', 'Liver Chestnut'], 2.1, 0.15);
   });
 
-  it('rolls the seven seal brown shades equally, 15 / 7 each, and the duns at their base shares', () => {
-    const each = 15 / 7;
+  it('rolls the six seal brown shades equally, 15 / 6 each, and the duns at their base shares', () => {
+    const each = 15 / 6;
     for (const name of sealBrownNames) {
       nearOther([name], each, 0.15);
     }
@@ -189,8 +193,17 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/a', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/a', 'At/a', 'A+/A+', 'A+/A', 'A+/a', 'A+/At']);
     expect(profile.allowedAlleles.A_Agouti.some(pair => pair === 'a/a')).toBe(false);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Bay Dun', 'Chestnut', 'Red Dun', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Dun',
+      'Black',
+      'Chestnut',
+      'Grulla',
+      'Red Dun',
+      'Seal Brown',
+      'Seal Dun',
+    ]);
   });
 });

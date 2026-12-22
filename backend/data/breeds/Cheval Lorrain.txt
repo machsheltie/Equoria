@@ -28,11 +28,15 @@
 -- the lone "gris fer" (iron-grey) lead traces to a 1997 retrospective bulletin, not a measurement,
 -- and iron-grey is not a test for Gray, true Dun or Roan. No cohort or counts exist.
 -- The colors above stay the Q-DESK-660 default A; Dot published no coat shares, so nothing moved.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Cheval Lorrain', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "E/e", "e/e"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -54,7 +58,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/E": 0.4222, "E/e": 0.3, "e/e": 0.2778},
-    "A_Agouti": {"a/a": 0.2308, "A/a": 0.32, "A/A": 0.2363, "A/At": 0.1181, "At/At": 0.0148, "At/a": 0.08},
+    "A_Agouti": {"a/a": 0.2308, "A/a": 0.3168, "A/A": 0.2339, "A/At": 0.1181, "At/At": 0.0148, "At/a": 0.08, "A+/A": 0.0024, "A+/a": 0.0032},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
@@ -89,14 +93,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 541, "status": "derived"},
+    "bayBlackDistribution": {"value": 539, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
     "Black": {"standard": 0.77, "faded": 0.23}
   },

@@ -32,6 +32,10 @@
  * weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,7 +51,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'French Saddle 
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of the
 // breed's A copies are At: A/A 0.3549, A/At 0.1774, At/At 0.0222, A/a 0.1901, At/a 0.0475, a/a 0.2079.
 // Seal brown is At/At and At/a: 0.0697 of all horses, 0.0697 / 0.7921 = 8.80 percent of the bay
@@ -56,7 +60,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -92,18 +95,18 @@ const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1, Palomino: 1, Buckskin
 // Hard-coded targets from bead Equoria-j07dj ("Equoria profile targets": named shade targets are
 // percentages of all generated horses).
 const beadShade = {
-  'Standard Bay': 15.68,
-  'Golden Bay': 2.88,
-  'Blood Bay': 3.84,
-  'Copper Bay': 2.88,
-  'Mahogany Bay': 5.12,
-  'Honey Bay': 1.6,
+  'Standard Bay': 15.5617,
+  'Golden Bay': 2.8583,
+  'Blood Bay': 3.811,
+  'Copper Bay': 2.8583,
+  'Mahogany Bay': 5.0814,
+  'Honey Bay': 1.5879,
   'Standard Chestnut': 7.54,
   'Red Chestnut': 8.32,
   'Light Chestnut': 2.86,
   'Golden Chestnut': 1.82,
-  'Dark Chestnut': 3.9,
-  'Liver Chestnut': 1.56,
+  'Dark Chestnut': 2.73,
+  'Liver Chestnut': 2.73,
   'Nonfading Black': 7.7,
   'Fading Black': 2.3,
   'Classic Palomino': 2.1,
@@ -259,6 +262,7 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
 
   it('rolls only the named coats, with the genotype categories matching the engine and no other pattern', () => {
     const known = new Set([
+      'Wild Buckskin', // a buckskin with the Wild Bay allele (Equoria-j6cg4)
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -268,6 +272,7 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
       ...roanNames,
       'Smoky Black',
       'Seal Buckskin',
+      'Sealskin',
     ]);
     expect(
       [...counts.keys()].filter(
@@ -322,7 +327,7 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealShare('Bay', sealBrownNames) - 32.1 * 0.088)).toBeLessThan(0.1);
-    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin']) - 6.02 * 0.088)).toBeLessThan(0.1);
+    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin', 'Sealskin']) - 6.02 * 0.088)).toBeLessThan(0.1);
   });
 
   it('rolls Seal Brown Roan, Buckskin Roan and Palomino Roan inside the roan family', () => {
@@ -336,9 +341,9 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -386,18 +391,43 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
       }
     }
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
+      'Bay Roan',
       'Black',
+      'Blue Roan',
       'Buckskin',
+      'Buckskin Roan',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Palomino Roan',
+      'Perlino',
+      'Perlino Roan',
+      'Red Roan',
       'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

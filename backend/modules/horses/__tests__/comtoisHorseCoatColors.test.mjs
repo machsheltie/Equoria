@@ -48,7 +48,7 @@ const shadeStreams = [
     seed: 20261306,
     e: { 'E/E': 1 },
     a: { 'A/A': 1 },
-    familyPercent: 24.2352,
+    familyPercent: 24.0287,
     tolerance: 0.15,
   },
   {
@@ -82,7 +82,7 @@ const shadeStreams = [
 const familyTolerance = 0.3;
 const genotypeTolerance = 0.3;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
   'Standard Seal Brown',
   'Light Seal Brown',
@@ -90,9 +90,15 @@ const sealNames = [
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
-  'Sealskin',
 ];
-const chestnutNames = ['Light Chestnut', 'Red Chestnut', 'Dark Chestnut', 'Liver Chestnut'];
+const chestnutNames = [
+  'Standard Chestnut',
+  'Red Chestnut',
+  'Light Chestnut',
+  'Golden Chestnut',
+  'Dark Chestnut',
+  'Liver Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const silverNames = ['Silver Bay', 'Silver Black', 'Silver Seal'];
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
@@ -110,25 +116,30 @@ const familyTargets = [
 
 // Shade targets, percent of the whole breed, with the stream and shadeBias key that set them.
 const shadeTargets = [
-  { names: ['Golden Bay'], family: 'Bay', key: 'light', percent: 7.27056 },
-  { names: ['Standard Bay'], family: 'Bay', key: 'standard', percent: 9.69408 },
-  { names: ['Mahogany Bay'], family: 'Bay', key: 'dark', percent: 7.27056 },
+  { names: ['Standard Bay'], family: 'Bay', key: 'standard', percent: 11.7741 },
+  { names: ['Golden Bay'], family: 'Bay', key: 'light', percent: 2.1626 },
+  { names: ['Blood Bay'], family: 'Bay', key: 'blood', percent: 2.8834 },
+  { names: ['Copper Bay'], family: 'Bay', key: 'copper', percent: 2.1626 },
+  { names: ['Mahogany Bay'], family: 'Bay', key: 'dark', percent: 3.8446 },
+  { names: ['Honey Bay'], family: 'Bay', key: 'honey', percent: 1.2014 },
   { names: ['Nonfading Black'], family: 'Black', key: 'standard', percent: 5.10065 },
   { names: ['Fading Black'], family: 'Black', key: 'faded', percent: 5.10065 },
-  { names: ['Light Chestnut'], family: 'Chestnut', key: 'light', percent: 16.5 },
-  { names: ['Red Chestnut'], family: 'Chestnut', key: 'medium', percent: 22 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], family: 'Chestnut', key: 'dark', percent: 16.5 },
+  { names: ['Standard Chestnut'], family: 'Chestnut', key: 'standard', percent: 15.95 },
+  { names: ['Red Chestnut'], family: 'Chestnut', key: 'medium', percent: 17.6 },
+  { names: ['Light Chestnut'], family: 'Chestnut', key: 'light', percent: 6.05 },
+  { names: ['Golden Chestnut'], family: 'Chestnut', key: 'golden', percent: 3.85 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], family: 'Chestnut', key: 'dark', percent: 11.55 },
   ...[
     ['Standard Seal Brown', 'standard'],
     ['Light Seal Brown', 'light'],
     ['Dark Seal Brown', 'dark'],
-    ['Sealskin', 'sealskin'],
     ['Black Seal Brown', 'black'],
     ['Mahogany Seal Brown', 'mahogany'],
     ['Chocolate Seal Brown', 'chocolate'],
-  ].map(([coat, key]) => ({ names: [coat], family: 'Seal Brown', key, percent: 3.8135 / 7 })),
+  ].map(([coat, key]) => ({ names: [coat], family: 'Seal Brown', key, percent: 3.8135 / 6 })),
 ];
-const familyPercents = { Bay: 24.2352, Black: 10.2013, Chestnut: 55, 'Seal Brown': 3.8135 };
+// The bay stream forces A/A, so it rolls the plain shades: 24.2352 less the 0.2065 that is Wild Bay.
+const familyPercents = { Bay: 24.0287, Black: 10.2013, Chestnut: 55, 'Seal Brown': 3.8135 };
 const shadeTolerances = { Bay: 0.15, Black: 0.15, Chestnut: 0.15, 'Seal Brown': 0.14 };
 
 // Gaps to the thesis after one step, constants only (no roll): game value against the cited figure.
@@ -202,8 +213,10 @@ describe('Comtois horse coat colors (Equoria-fx4xa)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.55, 'E/e': 0.3375, 'E/E': 0.1125 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2667,
-      'A/a': 0.352,
-      'A/A': 0.1877,
+      'A/a': 0.3485,
+      'A/A': 0.1858,
+      'A+/A': 0.0019,
+      'A+/a': 0.0035,
       'A/At': 0.0939,
       'At/At': 0.0117,
       'At/a': 0.088,
@@ -229,6 +242,9 @@ describe('Comtois horse coat colors (Equoria-fx4xa)', () => {
     for (const { names, percent } of familyTargets) {
       near(familyStream, names, percent, familyTolerance);
     }
+    // The forced bay stream carries no A+ allele, so Wild Bay is checked here and never rolls there.
+    near(familyStream, ['Wild Bay'], 0.2065, 0.06);
+    expect(shadeStreamsById.Bay.counts.has('Wild Bay')).toBe(false);
     near(familyStream, [...bayNames, ...sealNames, 'Silver Bay', 'Silver Seal'], 33, familyTolerance);
     near(familyStream, [...blackNames, 'Silver Black'], 12, familyTolerance);
   });

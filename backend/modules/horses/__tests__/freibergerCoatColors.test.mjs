@@ -47,6 +47,10 @@
  * Documented cost (constants only, Q-DESK-682 B): one step leaves visible Bay (Bay plus Seal Brown) at 57.005% against 62.8%
  * brown in the 2009 counts, Black at 7.995% against 0.8%, and Chestnut at 35% against 34.7%; further steps await Stacey's
  * answer.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -77,7 +81,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -99,23 +102,40 @@ const absentSealModifierNames = [
 ];
 // Equoria-8iuxn: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 19.6976 },
-  { names: ['Golden Bay'], percent: 14.7732 },
-  { names: ['Mahogany Bay'], percent: 14.7732 },
-  { names: ['Red Chestnut'], percent: 14 },
-  { names: ['Light Chestnut'], percent: 10.5 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 10.5 },
+  { names: ['Standard Bay'], percent: 23.9239 },
+  { names: ['Golden Bay'], percent: 4.3942 },
+  { names: ['Mahogany Bay'], percent: 7.8119 },
+  { names: ['Blood Bay'], percent: 5.8589 },
+  { names: ['Copper Bay'], percent: 4.3942 },
+  { names: ['Honey Bay'], percent: 2.4412 },
+  { names: ['Wild Bay'], percent: 0.4196 },
+  { names: ['Red Chestnut'], percent: 11.2 },
+  { names: ['Light Chestnut'], percent: 3.85 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 7.35 },
+  { names: ['Standard Chestnut'], percent: 10.15 },
+  { names: ['Golden Chestnut'], percent: 2.45 },
   { names: ['Nonfading Black'], percent: 3.9975 },
   { names: ['Fading Black'], percent: 3.9975 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.1087 })),
+  ...sealNames.map(name => ({ names: [name], percent: 1.2935 })),
 ];
 const familyShareTargets = [
   {
     label: 'Chestnut',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 35,
   },
-  { label: 'Bay', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 49.244 },
+  {
+    label: 'Bay',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 49.244,
+  },
   { label: 'Seal Brown', names: sealNames, percent: 7.761 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 7.995 },
 ];
@@ -160,37 +180,38 @@ describe('Freiberger coat colors (Equoria-8iuxn)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.35, 'E/e': 0.42, 'E/E': 0.23 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.123,
-      'A/a': 0.4216,
-      'A/A': 0.224,
+      'A/a': 0.4174,
+      'A/A': 0.2218,
       'A/At': 0.112,
       'At/At': 0.014,
       'At/a': 0.1054,
+      'A+/A': 0.0022,
+      'A+/a': 0.0042,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 537, status: 'derived' });
     for (const locus of ['E_Extension', 'A_Agouti']) {
       const sum = Object.values(profile.alleleWeights[locus]).reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 10);
     }
     // Both bay splits the owner ruling keeps (Q-DESK-672), by cross-multiplication: A/a : At/a = 0.8 : 0.2 and
-    // A/A : A/At : At/At = 0.64 : 0.32 : 0.04.
+    // A/A : A/At : At/At = 0.64 : 0.32 : 0.04. Wild Bay's A+ pairs count with the plain A pair they came from.
     const w = profile.alleleWeights.A_Agouti;
-    expect(w['A/a'] * 0.2).toBeCloseTo(w['At/a'] * 0.8, 10);
-    expect(w['A/A'] * 0.32).toBeCloseTo(w['A/At'] * 0.64, 10);
-    expect(w['A/A'] * 0.04).toBeCloseTo(w['At/At'] * 0.64, 10);
+    expect((w['A/a'] + w['A+/a']) * 0.2).toBeCloseTo(w['At/a'] * 0.8, 10);
+    expect((w['A/A'] + w['A+/A']) * 0.32).toBeCloseTo(w['A/At'] * 0.64, 10);
+    expect((w['A/A'] + w['A+/A']) * 0.04).toBeCloseTo(w['At/At'] * 0.64, 10);
   });
 
   it('keeps the four shade weight maps exactly as the seed states them', () => {
     expect(profile.shadeBias).toEqual({
-      Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
-      Bay: { light: 0.3, standard: 0.4, dark: 0.3 },
+      Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
+      Bay: { standard: 0.49, light: 0.09, blood: 0.12, copper: 0.09, dark: 0.16, honey: 0.05 },
       'Seal Brown': {
-        standard: 0.143,
-        dark: 0.143,
-        light: 0.143,
-        sealskin: 0.143,
-        black: 0.143,
-        mahogany: 0.143,
-        chocolate: 0.143,
+        standard: 0.167,
+        dark: 0.167,
+        light: 0.167,
+        black: 0.167,
+        mahogany: 0.167,
+        chocolate: 0.167,
       },
       Black: { standard: 0.5, faded: 0.5 },
     });

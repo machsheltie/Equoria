@@ -27,6 +27,10 @@
  * shift a 0.05 change in that shade's own weight would cause.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -42,17 +46,16 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Manipuri pony.
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const sealKeys = ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'];
+const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -71,18 +74,18 @@ const sealFamilyPercent = 58 * (1 - bayKept);
 
 // Hard-coded shade targets from bead Equoria-knqir (percentages of all generated horses).
 const beadShade = {
-  'Standard Bay': 28.42,
-  'Golden Bay': 5.22,
-  'Blood Bay': 6.96,
-  'Copper Bay': 5.22,
-  'Mahogany Bay': 9.28,
-  'Honey Bay': 2.9,
+  'Standard Bay': 28.1875,
+  'Golden Bay': 5.1773,
+  'Blood Bay': 6.9031,
+  'Copper Bay': 5.1773,
+  'Mahogany Bay': 9.2041,
+  'Honey Bay': 2.8763,
   'Standard Chestnut': 4.64,
   'Red Chestnut': 5.12,
   'Light Chestnut': 1.76,
   'Golden Chestnut': 1.12,
-  'Dark Chestnut': 2.4,
-  'Liver Chestnut': 0.96,
+  'Dark Chestnut': 1.68,
+  'Liver Chestnut': 1.68,
   'Nonfading Black': 6.16,
   'Fading Black': 1.84,
 };
@@ -137,7 +140,7 @@ const shadeChecks = [
     family: 'Bay',
     map: 'Seal Brown',
     key: sealKeys[index],
-    percent: sealFamilyPercent / 7,
+    percent: sealFamilyPercent / 6,
     scale: sealFamilyPercent,
     tolerance: 0.05,
   })),
@@ -283,7 +286,7 @@ describe('Manipuri pony coat colors (Equoria-knqir)', () => {
     checkShades('Bay');
   });
 
-  it('rolls each seal brown shade at one seventh of the seal brown share', () => {
+  it('rolls each seal brown shade at one sixth of the seal brown share', () => {
     for (const check of shadeChecks.filter(c => c.map === 'Seal Brown')) {
       expect([
         check.names,
@@ -292,9 +295,9 @@ describe('Manipuri pony coat colors (Equoria-knqir)', () => {
     }
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -332,11 +335,31 @@ describe('Manipuri pony coat colors (Equoria-knqir)', () => {
     expect(profile.disallowedCombinations ?? {}).toEqual({});
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+      'Bay',
+      'Bay Roan',
+      'Black',
+      'Blue Roan',
+      'Chestnut',
+      'Red Roan',
+      'Seal Brown',
+      'Seal Brown Roan',
+    ]);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });

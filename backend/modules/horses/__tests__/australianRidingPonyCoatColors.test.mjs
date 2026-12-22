@@ -36,6 +36,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG of its own, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -48,9 +52,11 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Australian Riding Pony.txt');
-const rolls = 100000;
+// Raised from 100,000 (Equoria-j6cg4): the 0.1 black tolerance was only one sampling deviation, so it passed or failed on
+// the seed. At a million rolls it is 3.2.
+const rolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies are At, so 10.68% of the bay share (At/At and At/a of the horses with an A
 // copy) rolls as seal brown, the brown end of the bay range; the bay coats keep the rest (bayKept).
@@ -58,7 +64,6 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -98,18 +103,18 @@ const buckskinFamily = 5.08 * bayKept;
 // Expected shares are built from these numbers, never read from the shadeBias table under test, so a
 // wrong weight copied into the seed and migration fails here.
 const beadShade = {
-  'Standard Bay': 17.64,
-  'Golden Bay': 3.24,
-  'Blood Bay': 4.32,
-  'Copper Bay': 3.24,
-  'Mahogany Bay': 5.76,
-  'Honey Bay': 1.8,
+  'Standard Bay': 17.5004,
+  'Golden Bay': 3.2144,
+  'Blood Bay': 4.2858,
+  'Copper Bay': 3.2144,
+  'Mahogany Bay': 5.7144,
+  'Honey Bay': 1.7858,
   'Standard Chestnut': 7.54,
   'Red Chestnut': 8.32,
   'Light Chestnut': 2.86,
   'Golden Chestnut': 1.82,
-  'Dark Chestnut': 3.9,
-  'Liver Chestnut': 1.56,
+  'Dark Chestnut': 2.73,
+  'Liver Chestnut': 2.73,
   'Nonfading Black': 12.32,
   'Fading Black': 3.68,
   'Classic Palomino': 1.75,
@@ -206,6 +211,8 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
 
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
+      'Wild Buckskin',
+      'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -213,6 +220,7 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
+      'Sealskin',
       ...doubleCreamNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
@@ -230,8 +238,8 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
     near(blackNames, 16, 0.25);
     near(chestnutNames, chestnutFamily, 0.2);
     near(palominoNames, palominoFamily, 0.15);
-    near([...buckskinNames, 'Seal Buckskin'], 5.08, 0.2);
-    near(['Seal Buckskin'], 5.08 * (1 - bayKept), 0.15);
+    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 5.08, 0.2);
+    near(['Seal Buckskin', 'Sealskin'], 5.08 * (1 - bayKept), 0.15);
   });
 
   it('rolls Smoky Black from cream on black: about 2.0 of the whole breed', () => {
@@ -273,8 +281,8 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
     expect(Math.abs((tally['n/n'] / crRolls) * 100 - 87.162)).toBeLessThan(0.3);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -314,8 +322,15 @@ describe('Australian Riding Pony coat colors (Equoria-44y94)', () => {
       'Black',
       'Buckskin',
       'Chestnut',
+      'Cremello',
       'Palomino',
+      'Perlino',
       'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
   });
 });

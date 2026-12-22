@@ -120,9 +120,12 @@ describe('breed insert migrations carry the seed data (Codex 1214a)', () => {
 
   it('a breed no listed migration corrects holds its seed profile and default discipline exactly', () => {
     const uncorrected = inserts.filter(insert => !listed.has(insert.name));
-    // The guard against a parser that silently checks nothing: the breeds added after the seal
-    // brown migration are all in this set.
-    expect(uncorrected.length).toBeGreaterThan(15);
+    // The guard against a parser that silently checks nothing: every insert is read, and at least
+    // one has no correction. Old contract: more than 15 uncorrected. The every-shade migration
+    // (Equoria-j6cg4, owner ruling 2026-12-22) corrects almost all of them; the replay test proves
+    // each corrected breed equals its seed.
+    expect(inserts.length).toBeGreaterThan(140);
+    expect(uncorrected.length).toBeGreaterThan(0);
     const mismatches = [];
     for (const insert of uncorrected) {
       const seed = seedRows.get(insert.name);

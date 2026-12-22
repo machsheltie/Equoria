@@ -4,6 +4,10 @@
 -- stays 0.8 : 0.2 and A/A : A/At : At/At stays 0.64 : 0.32 : 0.04 (Q-DESK-672). Visible Black 12.3% -> 9.2%.
 -- Tobiano added at 1 in 200 (Q-DESK-681 A): Unique von Gurbrue CH is registered as bay tobiano from a tobiano sire line (no lab certificate
 -- seen). No TO/TO founders. Grey, Cream, rabicano and the other modifiers, shades and markings do not move.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Swiss Warmblood', 'Show Jumping', $json${
   "allowedAlleles": {
@@ -12,14 +16,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e",
       "E/E"
     ],
-    "A_Agouti": [
-      "a/a",
-      "A/a",
-      "A/A",
-      "A/At",
-      "At/At",
-      "At/a"
-    ],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n",
       "n/Cr"
@@ -84,14 +81,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e": 0.45,
       "E/E": 0.27
     },
-    "A_Agouti": {
-      "a/a": 0.15,
-      "A/a": 0.408,
-      "A/A": 0.2176,
-      "A/At": 0.1088,
-      "At/At": 0.0136,
-      "At/a": 0.102
-    },
+    "A_Agouti": {"a/a": 0.15, "A/a": 0.4039, "A/A": 0.2154, "A/At": 0.1088, "At/At": 0.0136, "At/a": 0.102, "A+/A": 0.0022, "A+/a": 0.0041},
     "Cr_Cream": {
       "n/n": 0.98,
       "n/Cr": 0.02
@@ -174,48 +164,26 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 540, "status": "derived"},
+    "bayBlackDistribution": {"value": 537, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {
-      "light": 0.3,
-      "medium": 0.4,
-      "dark": 0.3
-    },
-    "Bay": {
-      "light": 0.3,
-      "standard": 0.4,
-      "dark": 0.3
-    },
-    "Seal Brown": {
-      "standard": 0.143,
-      "dark": 0.143,
-      "light": 0.143,
-      "sealskin": 0.143,
-      "black": 0.143,
-      "mahogany": 0.143,
-      "chocolate": 0.143
-    },
-    "Black": {
-      "standard": 0.5,
-      "faded": 0.5
-    },
-    "Palomino": {
-      "pale": 0.3,
-      "golden": 0.4,
-      "copper": 0.3
-    },
-    "Buckskin": {
-      "cream": 0.3,
-      "golden": 0.4,
-      "burnished": 0.3
-    },
-    "Smoky Black": {
-      "standard": 1
-    }
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
+    "Black": {"standard": 0.5, "faded": 0.5},
+    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
+    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.1},
+    "Smoky Black": {"standard": 1},
+    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Cream": {"standard": 0.5, "dark": 0.5},
+    "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

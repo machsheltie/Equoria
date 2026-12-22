@@ -27,6 +27,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,12 +54,11 @@ const shadeRolls = 700000;
 const familyTimeoutMs = 35000;
 const shadeTimeoutMs = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -124,16 +127,16 @@ const within = (names, actual, target, tolerance) =>
 // Every shade check: the coat names counted, the hard-coded target (percent of the whole breed),
 // the tolerance and the shade map entry it tests (used by the tolerance-sensitivity test).
 const bayShadeChecks = [
-  { names: ['Standard Bay'], percent: 21.48, key: 'standard' },
-  { names: ['Golden Bay'], percent: 3.945, key: 'light' },
-  { names: ['Blood Bay'], percent: 5.26, key: 'blood' },
-  { names: ['Copper Bay'], percent: 3.945, key: 'copper' },
-  { names: ['Mahogany Bay'], percent: 7.015, key: 'dark' },
-  { names: ['Honey Bay'], percent: 2.19, key: 'honey' },
+  { names: ['Standard Bay'], percent: 21.302, key: 'standard' },
+  { names: ['Golden Bay'], percent: 3.9126, key: 'light' },
+  { names: ['Blood Bay'], percent: 5.2168, key: 'blood' },
+  { names: ['Copper Bay'], percent: 3.9126, key: 'copper' },
+  { names: ['Mahogany Bay'], percent: 6.9557, key: 'dark' },
+  { names: ['Honey Bay'], percent: 2.1737, key: 'honey' },
 ].map(check => ({ ...check, tolerance: 0.15, family: 'Bay', familyPercent: bayCoatTarget }));
 const chestnutShadeChecks = [
   { names: ['Standard Chestnut'], percent: 7.25, key: 'standard' },
-  { names: ['Red Chestnut'], percent: 8.0, key: 'medium' },
+  { names: ['Red Chestnut'], percent: 8, key: 'medium' },
   { names: ['Light Chestnut'], percent: 2.75, key: 'light' },
   { names: ['Golden Chestnut'], percent: 1.75, key: 'golden' },
   { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.25, key: 'dark' },
@@ -186,8 +189,8 @@ describe('Irish Hobby coat colors (Equoria-1i0cb)', () => {
       within(blackNames, share(blackNames), blackTarget, 0.3);
     });
 
-    it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-      expect(sample.counts.has('Wild Bay')).toBe(false);
+    it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+      expect(sample.counts.has('Wild Bay')).toBe(true);
       expect(profile.shadeBias.Bay.wild).toBeUndefined();
     });
   });

@@ -495,10 +495,10 @@ export function dominantWhiteName(wPair) {
 // ---------------------------------------------------------------------------
 
 /**
- * Owner names for each shade of the six color families (portrait match q269 and
+ * Owner names for each shade of the seven color families (portrait match q269 and
  * the owner list). The standard shade, or no shade, is the family's plain name
  * (q311: classic palomino, classic buckskin). Dark chestnut is two owner names
- * (dark chestnut, liver chestnut); the genotype picks one.
+ * (dark chestnut, liver chestnut); a new horse's roll picks one, else the genotype.
  */
 export const familyShadeNames = Object.freeze({
   Bay: Object.freeze({
@@ -548,6 +548,10 @@ export const familyShadeNames = Object.freeze({
     mahogany: 'Mahogany Seal Brown',
     chocolate: 'Chocolate Seal Brown',
   }),
+  // Owner 2026-12-22: "Sealskin is basically the seal version of buckskin", so only a seal horse with
+  // one cream rolls it. Its other shades stay words beside the name (Light Seal Buckskin). Seal
+  // Brown keeps the word above only to read horses named before this; no breed weights it there.
+  'Seal Buckskin': Object.freeze({ standard: 'Seal Buckskin', sealskin: 'Sealskin' }),
 });
 
 /**
@@ -559,9 +563,11 @@ export const familyShadeNames = Object.freeze({
  * @param {string} colorName
  * @param {string} shade
  * @param {number} genotypeHash - picks between two names for one shade
+ * @param {number|null} [within] - a new horse's roll inside the shade (pickShade), 0 up to 1;
+ *   it picks between the two names instead, so every breed can reach both (owner 2026-12-22)
  * @returns {{ colorName: string, shade: string }}
  */
-export function familyShadeName(colorName, shade, genotypeHash) {
+export function familyShadeName(colorName, shade, genotypeHash, within = null) {
   const family = Object.hasOwn(familyShadeNames, colorName) ? familyShadeNames[colorName] : null;
   if (!family) {
     return { colorName, shade };
@@ -570,6 +576,8 @@ export function familyShadeName(colorName, shade, genotypeHash) {
   if (named === null) {
     return { colorName: family.standard, shade };
   }
-  const name = Array.isArray(named) ? named[(genotypeHash >>> 3) % named.length] : named;
+  const pick = list =>
+    within === null ? (genotypeHash >>> 3) % list.length : Math.floor(within * list.length);
+  const name = Array.isArray(named) ? named[pick(named)] : named;
   return { colorName: name, shade: 'standard' };
 }

@@ -93,7 +93,7 @@ describe('Monterufolino in the real database (Equoria-3ejh8)', () => {
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.2, 'E/e': 0.45, 'E/E': 0.35 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.4);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 548, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
     expect(markingBias.face).toEqual(newFace);
     expect(markingBias.legsGeneralProbability).toBe(0.25);
     expect(markingBias.legSpecificProbabilities).toEqual(newLegTypes);

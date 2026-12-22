@@ -2,7 +2,8 @@
  * Abaga coat colors against the real database (owner ruling 2026-12-10,
  * Equoria-5okvg): one breed data set. The database profile of Abaga is its seed
  * file, and rolling new horses from the database profile reaches only the real
- * breed's colors: Nonfading Black, Fading Black and the seven Seal Brown shades.
+ * breed's colors: Nonfading Black, Fading Black and six Seal Brown shades (seven with Sealskin until
+ * the owner ruling of 2026-12-22, Equoria-j6cg4, which authorises this change: Sealskin needs cream).
  *
  * Real DB (equoria_test), real generator, seeded RNG, no mocks.
  */
@@ -43,7 +44,6 @@ const allowedNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',

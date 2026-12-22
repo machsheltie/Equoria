@@ -44,11 +44,21 @@ const replayTwice = (previous, ...migrations) =>
       }
       const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
       expect(rows).toEqual([
-        { name, breedGeneticProfile: profile },
+        { name, breedGeneticProfile: replayed },
         { name: 'otherBreed', breedGeneticProfile: {} },
       ]);
     }
   });
+
+// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: these migrations leave today's
+// breed file. New contract: a later migration added wild bay, so they leave the values recorded here.
+const replayed = {
+  ...profile,
+  alleleWeights: {
+    ...profile.alleleWeights,
+    A_Agouti: { 'a/a': 0.268, 'A/a': 0.3536, 'A/A': 0.1856, 'A/At': 0.0928, 'At/At': 0.0116, 'At/a': 0.0884 },
+  },
+};
 
 describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
   it('loads the stepped seed from the database', async () => {
@@ -120,7 +130,7 @@ describe('Noma horse founder profile (Equoria-kea7f, Equoria-nixgi)', () => {
         allowedAlleles: { G_Gray: profile.allowedAlleles.G_Gray },
         alleleWeights: {
           E_Extension: profile.alleleWeights.E_Extension,
-          A_Agouti: profile.alleleWeights.A_Agouti,
+          A_Agouti: replayed.alleleWeights.A_Agouti,
           G_Gray: profile.alleleWeights.G_Gray,
         },
       });

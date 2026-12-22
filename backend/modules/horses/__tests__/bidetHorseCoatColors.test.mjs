@@ -21,6 +21,9 @@
  * Drives the real generator and color engine with the breed's real seed file profile and seeded
  * RNGs. Family and shade tolerances are 0.15 points on a 400000-roll stream of their own (about 25 s,
  * so the setup timeout is 60 s).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -160,11 +163,11 @@ describe('Bidet horse coat colors (Equoria-xqf3y)', () => {
   });
 
   it('carries seal brown (At) with the ruled 0.64 / 0.32 / 0.04 split and no black base', () => {
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
-    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 });
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6336, 'A/At': 0.32, 'At/At': 0.04, 'A+/A': 0.0064 });
     expect(sumNames(/Seal Brown$|^Sealskin$/)).toBeGreaterThan(0);
     expect(Object.keys(profile.shadeBias.Chestnut)).toEqual(['standard', 'medium', 'light', 'golden', 'dark']);
-    expect(Object.keys(profile.shadeBias['Seal Brown'])).toHaveLength(7);
+    expect(Object.keys(profile.shadeBias['Seal Brown'])).toHaveLength(6);
   });
 
   it('holds the roan and dun alleles at the solved weights and allows no other overlay', () => {

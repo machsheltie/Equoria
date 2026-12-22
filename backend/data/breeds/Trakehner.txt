@@ -1,6 +1,10 @@
 -- Splash White 1 (Q-DESK-681 A, Q-DESK-665 A, Equoria-t2dff): Hauswirth et al. 2012 Table 2 (PLoS Genetics, doi 10.1371/journal.pgen.1002653) and OMIA 000214 record SW1 in typed Trakehners.
 -- That is a known gene in a few registered horses and no breed-wide rate, so one copy SW1/n is about 1 in 200 founders (0.005), never two copies at the start. Splash is a pattern flag on top of any coat.
 -- Gray 0.1, base colors, white markings and every other locus are unchanged (Q-682; Q-DESK-783: nothing shows the markings smaller).
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Trakehner', 'Dressage', $json${
   "allowedAlleles": {
@@ -9,14 +13,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e",
       "E/E"
     ],
-    "A_Agouti": [
-      "a/a",
-      "A/a",
-      "A/A",
-      "A/At",
-      "At/At",
-      "At/a"
-    ],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n"
     ],
@@ -80,14 +77,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e": 0.45,
       "E/E": 0.27
     },
-    "A_Agouti": {
-      "a/a": 0.2,
-      "A/a": 0.384,
-      "A/A": 0.2048,
-      "A/At": 0.1024,
-      "At/At": 0.0128,
-      "At/a": 0.096
-    },
+    "A_Agouti": {"a/a": 0.2, "A/a": 0.3802, "A/A": 0.2028, "A/At": 0.1024, "At/At": 0.0128, "At/a": 0.096, "A+/A": 0.002, "A+/a": 0.0038},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -169,35 +159,16 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 541, "status": "derived"},
+    "bayBlackDistribution": {"value": 539, "status": "derived"},
     "sooty": {"value": 383, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 345, "status": "derived"}
   },
   "shadeBias": {
-    "Chestnut": {
-      "light": 0.3,
-      "medium": 0.4,
-      "dark": 0.3
-    },
-    "Bay": {
-      "light": 0.3,
-      "standard": 0.4,
-      "dark": 0.3
-    },
-    "Seal Brown": {
-      "standard": 0.143,
-      "dark": 0.143,
-      "light": 0.143,
-      "sealskin": 0.143,
-      "black": 0.143,
-      "mahogany": 0.143,
-      "chocolate": 0.143
-    },
-    "Black": {
-      "standard": 0.5,
-      "faded": 0.5
-    }
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
+    "Black": {"standard": 0.5, "faded": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

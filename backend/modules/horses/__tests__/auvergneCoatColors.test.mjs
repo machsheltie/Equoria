@@ -11,6 +11,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -23,7 +27,8 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Auvergne.txt');
-const rolls = 100000;
+// Raised from 100,000 (Equoria-j6cg4) for the rarer shades that joined.
+const rolls = 200000;
 
 describe('Auvergne coat colors (Equoria-euu1q)', () => {
   let profile;
@@ -50,25 +55,40 @@ describe('Auvergne coat colors (Equoria-euu1q)', () => {
     'Standard Seal Brown',
     'Dark Seal Brown',
     'Light Seal Brown',
-    'Sealskin',
     'Black Seal Brown',
     'Mahogany Seal Brown',
     'Chocolate Seal Brown',
   ];
 
-  it('rolls only the three Bay shades and the seven Seal Brown shades: no Black, Chestnut or other base', () => {
-    expect([...counts.keys()].sort()).toEqual(['Golden Bay', 'Mahogany Bay', 'Standard Bay', ...sealNames].sort());
+  it('rolls only the three Bay shades and the six Seal Brown shades: no Black, Chestnut or other base', () => {
+    expect([...counts.keys()].sort()).toEqual(
+      [
+        'Golden Bay',
+        'Mahogany Bay',
+        'Standard Bay',
+        'Blood Bay',
+        'Copper Bay',
+        'Honey Bay',
+        'Wild Bay',
+        ...sealNames,
+      ].sort(),
+    );
   });
 
-  it('keeps the Bay shade split 20 / 40 / 40 of the 88.48% bay share', () => {
-    near(counts, 'Golden Bay', 17.7, 0.5);
-    near(counts, 'Standard Bay', 35.39, 0.5);
-    near(counts, 'Mahogany Bay', 35.39, 0.5);
+  it('rolls every Bay shade of the 88.48% bay share, the researched three still 20 / 40 / 40 of their part', () => {
+    // Blood 12, Copper 9 and Honey 5 in a hundred join; the researched three share the other 74.
+    near(counts, 'Golden Bay', 12.99, 0.5);
+    near(counts, 'Standard Bay', 25.98, 0.5);
+    near(counts, 'Mahogany Bay', 25.98, 0.5);
+    near(counts, 'Blood Bay', 10.53, 0.5);
+    near(counts, 'Copper Bay', 7.9, 0.5);
+    near(counts, 'Honey Bay', 4.39, 0.3);
+    near(counts, 'Wild Bay', 0.72, 0.1);
   });
 
-  it('rolls Seal Brown at 11.52%, one seventh to each shade', () => {
+  it('rolls Seal Brown at 11.52%, one sixth to each shade', () => {
     for (const name of sealNames) {
-      near(counts, name, 1.646, 0.2);
+      near(counts, name, 1.92, 0.2);
     }
     const seal = sealNames.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0);
     expect(Math.abs((seal / rolls) * 100 - 11.52) < 0.5).toBe(true);
@@ -86,11 +106,19 @@ describe('Auvergne coat colors (Equoria-euu1q)', () => {
     near(agouti, 'At/a', 9.4, 0.4);
   });
 
-  it('keeps the Bay shade weights unchanged and gives Seal Brown seven equal shades', () => {
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.2, standard: 0.4, dark: 0.4 });
-    expect(Object.keys(profile.shadeBias)).toEqual(['Bay', 'Seal Brown']);
+  it('adds the missing Bay shades to the researched three and gives Seal Brown six equal shades', () => {
+    expect(profile.shadeBias.Bay).toEqual({
+      light: 0.148,
+      standard: 0.296,
+      dark: 0.296,
+      blood: 0.12,
+      copper: 0.09,
+      honey: 0.05,
+    });
+    // Black and Chestnut hold tables for foals only: this breed's founders roll neither.
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['standard', 'dark', 'light', 'sealskin', 'black', 'mahogany', 'chocolate'].sort(),
+      ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].sort(),
     );
   });
 });

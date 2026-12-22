@@ -39,6 +39,10 @@
  *   modifier | flaxen                |      20 | 1200000 | 0.15 |  4.1 | 0.0727
  * Rabicano: 40000 whole-breed markings, exactly 0 (old 0.04 gives about 1600).
  * The forced Cream, seal brown, Palomino and Buckskin streams are in toriHorseShadeStreams.test.mjs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
@@ -64,19 +68,41 @@ const markingRolls = 40000;
 const sameDrawRolls = 20000;
 
 const chestnut = {
-  light: ['Light Chestnut'],
+  standard: ['Standard Chestnut'],
   medium: ['Red Chestnut'],
+  light: ['Light Chestnut'],
+  golden: ['Golden Chestnut'],
   dark: ['Dark Chestnut', 'Liver Chestnut'],
 };
-const bay = { standard: ['Standard Bay'], golden: ['Golden Bay'], mahogany: ['Mahogany Bay'] };
+const bay = {
+  standard: ['Standard Bay'],
+  golden: ['Golden Bay'],
+  mahogany: ['Mahogany Bay'],
+  blood: ['Blood Bay'],
+  copper: ['Copper Bay'],
+  honey: ['Honey Bay'],
+  wild: ['Wild Bay'],
+};
 const black = { nonfading: ['Nonfading Black'], fading: ['Fading Black'] };
-const palomino = { light: ['Light Palomino'], golden: ['Golden Palomino'], dark: ['Dark Palomino'] };
-const buckskin = { buttermilk: ['Buttermilk Buckskin'], golden: ['Golden Buckskin'], classic: ['Classic Buckskin'] };
+const palomino = {
+  classic: ['Classic Palomino'],
+  golden: ['Golden Palomino'],
+  light: ['Light Palomino'],
+  dark: ['Dark Palomino'],
+  chocolate: ['Chocolate Palomino'],
+  isabella: ['Isabella Palomino'],
+};
+const buckskin = {
+  classic: ['Classic Buckskin'],
+  golden: ['Golden Buckskin'],
+  buttermilk: ['Buttermilk Buckskin'],
+  copper: ['Copper Buckskin'],
+  wild: ['Wild Buckskin'],
+};
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -86,6 +112,7 @@ const allNames = [
   ...[chestnut, bay, black, palomino, buckskin].flatMap(namesOf),
   ...sealBrownNames,
   'Seal Buckskin',
+  'Sealskin',
   'Smoky Black',
 ];
 
@@ -97,17 +124,24 @@ const wholeChecks = [
   ['bay family', 23.808, 0.15],
   ['buckskin family', 1.792, 0.15],
   ['seal brown family', 4.092, 0.15],
-  ['Seal Buckskin', 0.308, 0.15],
+  ['Seal Buckskin', 0.231, 0.05],
+  ['Sealskin', 0.077, 0.03],
   ['black family', 9.3, 0.15],
   ['Smoky Black', 0.7, 0.15],
   ['cream carriers', 7, 0.1],
   ['splash carriers', 0.5, 0.05],
-  ['chestnut light', 16.74, 0.15],
-  ['chestnut medium', 22.32, 0.15],
-  ['chestnut dark', 16.74, 0.15],
-  ['bay standard', 9.5232, 0.15],
-  ['bay golden', 7.1424, 0.15],
-  ['bay mahogany', 7.1424, 0.15],
+  ['chestnut standard', 16.182, 0.15],
+  ['chestnut medium', 17.856, 0.15],
+  ['chestnut light', 6.138, 0.15],
+  ['chestnut golden', 3.906, 0.15],
+  ['chestnut dark', 11.718, 0.15],
+  ['bay standard', 11.5638, 0.15],
+  ['bay golden', 2.124, 0.15],
+  ['bay mahogany', 3.7759, 0.15],
+  ['bay blood', 2.832, 0.15],
+  ['bay copper', 2.124, 0.15],
+  ['bay honey', 1.18, 0.15],
+  ['bay wild', 0.2083, 0.05],
   ['black nonfading', 4.65, 0.15],
   ['black fading', 4.65, 0.15],
 ];
@@ -128,13 +162,22 @@ const namesByLabel = {
       Object.entries(shades).map(([shade, names]) => [`${family} ${shade}`, names]),
     ),
   ),
-  ...Object.fromEntries([...sealBrownNames, 'Seal Buckskin', 'Smoky Black'].map(name => [name, [name]])),
+  ...Object.fromEntries([...sealBrownNames, 'Seal Buckskin', 'Sealskin', 'Smoky Black'].map(name => [name, [name]])),
 };
 
 // Every weight of the new seed, hard-coded: any other locus moving fails here.
 const expectedWeights = {
   E_Extension: { 'e/e': 0.6, 'E/e': 0.29, 'E/E': 0.11 },
-  A_Agouti: { 'a/a': 0.25, 'A/a': 0.4, 'A/A': 0.16, 'A/At': 0.08, 'At/At': 0.01, 'At/a': 0.1 },
+  A_Agouti: {
+    'a/a': 0.25,
+    'A/a': 0.396,
+    'A/A': 0.1584,
+    'A/At': 0.08,
+    'At/At': 0.01,
+    'At/a': 0.1,
+    'A+/A': 0.0016,
+    'A+/a': 0.004,
+  },
   Cr_Cream: { 'n/n': 0.93, 'n/Cr': 0.07 },
   D_Dun: { 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 },
   Z_Silver: { 'n/n': 1 },
@@ -218,7 +261,18 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
         expect([locus, pairs]).toEqual([locus, Object.keys(expectedWeights[locus])]);
       }
     }
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(Object.keys(profile.allowedAlleles).sort()).toEqual(Object.keys(expectedWeights).sort());
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.2, pangare: 0.06, rabicano: 0 });
     expect(profile.markingBias).toEqual({
@@ -269,13 +323,13 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
       ...wholeChecks.map(check => [...check, wholeRolls]),
       ...modifierChecks.map(check => [...check, modifierRolls]),
     ];
-    expect(rows).toHaveLength(21);
+    expect(rows).toHaveLength(28);
     expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sdOfShare(share, rolls) < 4)).toEqual([]);
     expect(rows.filter(([, share, tolerance]) => tolerance >= share / 2)).toEqual([]);
   });
 
   it('leaves the derived appearance tendency means as the rule computes them', () => {
-    const expected = { bayBlackDistribution: 544, sooty: 396, pangare: 345, flaxen: 416 };
+    const expected = { bayBlackDistribution: 542, sooty: 396, pangare: 345, flaxen: 416 };
     expect(ruleComputedMeans(profile)).toEqual(expected);
     for (const [trait, value] of Object.entries(expected)) {
       expect(profile.appearanceTendencyMeans[trait]).toEqual({ value, status: 'derived' });

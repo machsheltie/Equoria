@@ -26,7 +26,7 @@
  *   whole    1,000,000 rolls, the seed as it is;
  *   rare       800,000 rolls, Gray fixed off, and Cream, True Dun, Roan and Pearl each forced to "absent or one copy" at one half, so every
  *              rare family and every combination of them rolls (forced loci);
- *   seal       900,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the seven Seal Brown shades
+ *   seal       1,013,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the seven Seal Brown shades
  *              roll at one seventh of the family each.
  * Every expected share is hard-coded in percent of its stream, measured by exact enumeration of the genotype weights through the real
  * generator, the real namer and the real shade slots (never read from the seed under test). Every check's tolerance is the smaller of
@@ -49,6 +49,10 @@
  * here has its own named check (Seal Buckskin, Seal Brown Roan, Seal Dun, Seal Brown Dunskin, Seal Brown Pearl Cream); the ones only
  * breeding can name never roll on a founder. Tobiano doubles from 5 to 10 percent: the genotype share and the flag share both fail a
  * 0.05 weight shift (tested below).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -88,7 +92,7 @@ const streams = {
     },
   },
   seal: {
-    rolls: 900000,
+    rolls: 1013000,
     seeds: [20261945, 20261946],
     forced: {
       G_Gray: gray,
@@ -106,54 +110,66 @@ const streams = {
 // generator, namer and shade slots; never read from the seed under test).
 const grayShare = 15;
 const wholeNames = [
-  ['Standard Bay', 11.32332],
-  ['Red Chestnut', 10.41183],
-  ['Golden Bay', 8.49249],
-  ['Mahogany Bay', 8.49249],
-  ['Light Chestnut', 7.80888],
-  ['Nonfading Black', 7.7345],
+  ['Standard Bay', 13.75026],
+  ['Red Chestnut', 8.32947],
   ['Fading Black', 7.7345],
-  ['Dark Chestnut', 5.96234],
-  ['Liver Chestnut', 1.84653],
+  ['Nonfading Black', 7.7345],
+  ['Standard Chestnut', 7.54858],
+  ['Mahogany Bay', 4.48988],
+  ['Blood Bay', 3.36741],
+  ['Light Chestnut', 2.86325],
+  ['Dark Chestnut', 2.73311],
+  ['Liver Chestnut', 2.73311],
+  ['Copper Bay', 2.52556],
+  ['Golden Bay', 2.52556],
+  ['Golden Chestnut', 1.82207],
+  ['Honey Bay', 1.40309],
   ['Bay Dun', 1.17951],
   ['Smoky Black', 1.15269],
   ['Red Dun', 1.08457],
-  ['Golden Buckskin', 0.84377],
-  ['Golden Palomino', 0.77585],
-  ['Standard Seal Brown', 0.65191],
-  ['Dark Seal Brown', 0.65191],
-  ['Light Seal Brown', 0.65191],
-  ['Sealskin', 0.65191],
-  ['Black Seal Brown', 0.65191],
-  ['Mahogany Seal Brown', 0.65191],
-  ['Chocolate Seal Brown', 0.65191],
+  ['Classic Buckskin', 0.94097],
+  ['Black Seal Brown', 0.76056],
+  ['Chocolate Seal Brown', 0.76056],
+  ['Dark Seal Brown', 0.76056],
+  ['Light Seal Brown', 0.76056],
+  ['Mahogany Seal Brown', 0.76056],
+  ['Standard Seal Brown', 0.76056],
+  ['Classic Palomino', 0.67887],
   ['Grulla', 0.64454],
-  ['Buttermilk Buckskin', 0.63283],
-  ['Classic Buckskin', 0.63283],
-  ['Light Palomino', 0.58189],
-  ['Dark Palomino', 0.58189],
+  ['Golden Buckskin', 0.58549],
   ['Bay Roan', 0.57951],
   ['Red Roan', 0.53287],
+  ['Golden Palomino', 0.48491],
+  ['Buttermilk Buckskin', 0.35548],
   ['Blue Roan', 0.3402],
-  ['Seal Buckskin', 0.34004],
+  ['Light Palomino', 0.29094],
+  ['Seal Buckskin', 0.25503],
+  ['Wild Bay', 0.24654],
+  ['Dark Palomino', 0.23275],
+  ['Copper Buckskin', 0.20911],
   ['Seal Dun', 0.19014],
+  ['Chocolate Palomino', 0.15517],
   ['Seal Brown Roan', 0.10424],
+  ['Isabella Palomino', 0.09698],
   ['Dunskin', 0.08789],
+  ['Sealskin', 0.08501],
   ['Dunalino', 0.08082],
   ['Smoky Grulla', 0.04803],
   ['Buckskin Roan', 0.04305],
   ['Palomino Roan', 0.03958],
   ['Bay Dun Roan', 0.02407],
-  ['Buckskin Pearl', 0.02265],
+  ['Buckskin Pearl', 0.02246],
   ['Red Dun Roan', 0.02213],
-  ['Palomino Pearl', 0.02082],
+  ['Palomino Pearl', 0.02083],
+  ['Wild Buckskin', 0.01837],
   ['Seal Brown Dunskin', 0.01417],
   ['Grulla Roan', 0.01315],
   ['Smoky Black Pearl', 0.01238],
   ['Seal Brown Pearl Cream', 0.00365],
+  ['Wild Buckskin Pearl', 0.00019],
 ];
 const rareNames = [
-  ['Buckskin Pearl', 9.516],
+  ['Buckskin Pearl', 9.49528],
   ['Palomino Pearl', 8.75],
   ['Bay Roan', 7.137],
   ['Red Roan', 6.5625],
@@ -167,37 +183,49 @@ const rareNames = [
   ['Grulla Roan', 2.6],
   ['Buckskin Roan', 2.379],
   ['Dunskin', 2.379],
+  ['Standard Bay', 2.31112],
   ['Seal Brown Roan', 2.301],
-  ['Palomino Roan', 2.1875],
   ['Dunalino', 2.1875],
-  ['Standard Bay', 1.9032],
-  ['Red Chestnut', 1.75],
+  ['Palomino Roan', 2.1875],
   ['Seal Brown Pearl Cream', 1.534],
-  ['Golden Bay', 1.4274],
-  ['Mahogany Bay', 1.4274],
-  ['Light Chestnut', 1.3125],
-  ['Nonfading Black', 1.3],
-  ['Fading Black', 1.3],
-  ['Smoky Black', 1.3],
+  ['Red Chestnut', 1.4],
   ['Smoky Grulla', 1.3],
-  ['Golden Buckskin', 0.9516],
-  ['Dark Chestnut', 0.91513],
-  ['Golden Palomino', 0.875],
+  ['Fading Black', 1.3],
+  ['Nonfading Black', 1.3],
+  ['Smoky Black', 1.3],
+  ['Standard Chestnut', 1.26875],
+  ['Classic Buckskin', 1.06123],
   ['Seal Dun', 0.767],
-  ['Buttermilk Buckskin', 0.7137],
-  ['Classic Buckskin', 0.7137],
-  ['Light Palomino', 0.65625],
-  ['Dark Palomino', 0.65625],
-  ['Liver Chestnut', 0.39737],
-  ['Seal Buckskin', 0.3835],
+  ['Classic Palomino', 0.76562],
+  ['Mahogany Bay', 0.75465],
+  ['Golden Buckskin', 0.66032],
+  ['Blood Bay', 0.56599],
+  ['Golden Palomino', 0.54688],
+  ['Light Chestnut', 0.48125],
+  ['Dark Chestnut', 0.45937],
+  ['Liver Chestnut', 0.45937],
+  ['Copper Bay', 0.42449],
+  ['Golden Bay', 0.42449],
+  ['Buttermilk Buckskin', 0.40091],
   ['Seal Brown Dunskin', 0.3835],
-  ['Standard Seal Brown', 0.10957],
-  ['Dark Seal Brown', 0.10957],
-  ['Light Seal Brown', 0.10957],
-  ['Sealskin', 0.10957],
-  ['Black Seal Brown', 0.10957],
-  ['Mahogany Seal Brown', 0.10957],
-  ['Chocolate Seal Brown', 0.10957],
+  ['Light Palomino', 0.32812],
+  ['Golden Chestnut', 0.30625],
+  ['Seal Buckskin', 0.28763],
+  ['Dark Palomino', 0.2625],
+  ['Honey Bay', 0.23583],
+  ['Copper Buckskin', 0.23583],
+  ['Chocolate Palomino', 0.175],
+  ['Black Seal Brown', 0.12783],
+  ['Chocolate Seal Brown', 0.12783],
+  ['Dark Seal Brown', 0.12783],
+  ['Light Seal Brown', 0.12783],
+  ['Mahogany Seal Brown', 0.12783],
+  ['Standard Seal Brown', 0.12783],
+  ['Isabella Palomino', 0.10937],
+  ['Sealskin', 0.09588],
+  ['Wild Bay', 0.04144],
+  ['Wild Buckskin', 0.02072],
+  ['Wild Buckskin Pearl', 0.02072],
 ];
 const wholeFamilies = [
   {
@@ -220,17 +248,47 @@ const wholeFamilies = [
     ],
     percent: 1.6988,
   },
-  { label: 'Chestnut', names: ['Dark Chestnut', 'Light Chestnut', 'Liver Chestnut', 'Red Chestnut'], percent: 26.0296 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Dark Chestnut',
+      'Light Chestnut',
+      'Liver Chestnut',
+      'Red Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 26.0296,
+  },
   {
     label: 'Pearl',
-    names: ['Buckskin Pearl', 'Palomino Pearl', 'Seal Brown Pearl Cream', 'Smoky Black Pearl'],
+    names: ['Buckskin Pearl', 'Palomino Pearl', 'Seal Brown Pearl Cream', 'Smoky Black Pearl', 'Wild Buckskin Pearl'],
     percent: 0.0595,
   },
-  { label: 'Palomino', names: ['Dark Palomino', 'Golden Palomino', 'Light Palomino'], percent: 1.9396 },
+  {
+    label: 'Palomino',
+    names: [
+      'Dark Palomino',
+      'Golden Palomino',
+      'Light Palomino',
+      'Classic Palomino',
+      'Chocolate Palomino',
+      'Isabella Palomino',
+    ],
+    percent: 1.9396,
+  },
   { label: 'Black', names: ['Fading Black', 'Nonfading Black'], percent: 15.469 },
   { label: 'Smoky Black', names: ['Smoky Black'], percent: 1.1527 },
-  { label: 'Bay', names: ['Golden Bay', 'Mahogany Bay', 'Standard Bay'], percent: 28.3083 },
-  { label: 'Buckskin', names: ['Buttermilk Buckskin', 'Classic Buckskin', 'Golden Buckskin'], percent: 2.1094 },
+  {
+    label: 'Bay',
+    names: ['Golden Bay', 'Mahogany Bay', 'Standard Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 28.3083,
+  },
+  {
+    label: 'Buckskin',
+    names: ['Buttermilk Buckskin', 'Classic Buckskin', 'Golden Buckskin', 'Copper Buckskin', 'Wild Buckskin'],
+    percent: 2.1094,
+  },
   {
     label: 'Seal Brown',
     names: [
@@ -239,12 +297,11 @@ const wholeFamilies = [
       'Dark Seal Brown',
       'Light Seal Brown',
       'Mahogany Seal Brown',
-      'Sealskin',
       'Standard Seal Brown',
     ],
     percent: 4.5634,
   },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.34 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.34 },
 ];
 const rareFamilies = [
   {
@@ -267,17 +324,47 @@ const rareFamilies = [
     ],
     percent: 37.5,
   },
-  { label: 'Chestnut', names: ['Dark Chestnut', 'Light Chestnut', 'Liver Chestnut', 'Red Chestnut'], percent: 4.375 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Dark Chestnut',
+      'Light Chestnut',
+      'Liver Chestnut',
+      'Red Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
+    percent: 4.375,
+  },
   {
     label: 'Pearl',
-    names: ['Buckskin Pearl', 'Palomino Pearl', 'Seal Brown Pearl Cream', 'Smoky Black Pearl'],
+    names: ['Buckskin Pearl', 'Palomino Pearl', 'Seal Brown Pearl Cream', 'Smoky Black Pearl', 'Wild Buckskin Pearl'],
     percent: 25,
   },
-  { label: 'Palomino', names: ['Dark Palomino', 'Golden Palomino', 'Light Palomino'], percent: 2.1875 },
+  {
+    label: 'Palomino',
+    names: [
+      'Dark Palomino',
+      'Golden Palomino',
+      'Light Palomino',
+      'Classic Palomino',
+      'Chocolate Palomino',
+      'Isabella Palomino',
+    ],
+    percent: 2.1875,
+  },
   { label: 'Black', names: ['Fading Black', 'Nonfading Black'], percent: 2.6 },
   { label: 'Smoky Black', names: ['Smoky Black'], percent: 1.3 },
-  { label: 'Bay', names: ['Golden Bay', 'Mahogany Bay', 'Standard Bay'], percent: 4.758 },
-  { label: 'Buckskin', names: ['Buttermilk Buckskin', 'Classic Buckskin', 'Golden Buckskin'], percent: 2.379 },
+  {
+    label: 'Bay',
+    names: ['Golden Bay', 'Mahogany Bay', 'Standard Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 4.758,
+  },
+  {
+    label: 'Buckskin',
+    names: ['Buttermilk Buckskin', 'Classic Buckskin', 'Golden Buckskin', 'Copper Buckskin', 'Wild Buckskin'],
+    percent: 2.379,
+  },
   {
     label: 'Seal Brown',
     names: [
@@ -286,30 +373,30 @@ const rareFamilies = [
       'Dark Seal Brown',
       'Light Seal Brown',
       'Mahogany Seal Brown',
-      'Sealskin',
       'Standard Seal Brown',
     ],
     percent: 0.767,
   },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.3835 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.3835 },
 ];
 
 const sealShades = [
-  ['Standard Seal Brown', 14.28571],
-  ['Dark Seal Brown', 14.28571],
-  ['Light Seal Brown', 14.28571],
-  ['Sealskin', 14.28571],
-  ['Black Seal Brown', 14.28571],
-  ['Mahogany Seal Brown', 14.28571],
-  ['Chocolate Seal Brown', 14.28571],
+  ['Standard Seal Brown', 16.6667],
+  ['Dark Seal Brown', 16.6667],
+  ['Light Seal Brown', 16.6667],
+  ['Black Seal Brown', 16.6667],
+  ['Mahogany Seal Brown', 16.6667],
+  ['Chocolate Seal Brown', 16.6667],
 ];
 const genotypeShares = [
   ['E_Extension', 'e/e', 35],
   ['E_Extension', 'E/e', 39],
   ['E_Extension', 'E/E', 26],
   ['A_Agouti', 'a/a', 32],
-  ['A_Agouti', 'A/a', 33.6],
-  ['A_Agouti', 'A/A', 16.64],
+  ['A_Agouti', 'A/a', 33.26],
+  ['A_Agouti', 'A/A', 16.47],
+  ['A_Agouti', 'A+/A', 0.17],
+  ['A_Agouti', 'A+/a', 0.34],
   ['A_Agouti', 'A/At', 8.32],
   ['A_Agouti', 'At/At', 1.04],
   ['A_Agouti', 'At/a', 8.4],
@@ -336,7 +423,14 @@ const flagShares = [
   ['hasSabino', 6],
 ];
 const neverFlags = ['hasFrameOvero', 'hasSplash', 'isAppaloosa', 'isBrindle', 'isWhite'];
-const sealRolling = ['Seal Brown Dunskin', 'Seal Brown Pearl Cream', 'Seal Brown Roan', 'Seal Buckskin', 'Seal Dun'];
+const sealRolling = [
+  'Seal Brown Dunskin',
+  'Seal Brown Pearl Cream',
+  'Seal Brown Roan',
+  'Seal Buckskin',
+  'Sealskin',
+  'Seal Dun',
+];
 const allRollingNames = [...new Set([...wholeNames, ...rareNames].map(([name]) => name))];
 
 const forcedProfile = (profile, forced) => {
@@ -434,11 +528,13 @@ describe('Mangalarga coat colors (Equoria-doqnk)', () => {
     expect(w.TO_Tobiano).toEqual({ 'to/to': 0.9, 'TO/to': 0.1 });
     expect(w.A_Agouti).toEqual({
       'a/a': 0.32,
-      'A/a': 0.336,
-      'A/A': 0.1664,
+      'A/a': 0.3326,
+      'A/A': 0.1647,
       'A/At': 0.0832,
       'At/At': 0.0104,
       'At/a': 0.084,
+      'A+/A': 0.0017,
+      'A+/a': 0.0034,
     });
     expect(w.Cr_Cream).toEqual({ 'n/n': 0.93, 'n/Cr': 0.07 });
     expect(w.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
@@ -493,8 +589,8 @@ describe('Mangalarga coat colors (Equoria-doqnk)', () => {
     expect([...whole.names.keys()].filter(name => name !== 'GREY' && !allRollingNames.includes(name))).toEqual([]);
   });
 
-  it('rolls each of the seven Seal Brown shades at one seventh of the family (forced Seal Brown loci)', () => {
-    expect(sealShades).toHaveLength(7);
+  it('rolls each of the six Seal Brown shades at one sixth of the family (forced Seal Brown loci)', () => {
+    expect(sealShades).toHaveLength(6);
     for (const [name, percent] of sealShades) {
       near(name, shareOf(seal, [name]), percent, seal.rolls, shadeCap);
     }
@@ -588,7 +684,8 @@ describe('Mangalarga coat colors (Equoria-doqnk)', () => {
   });
 
   it('names every Seal Brown coat the real namer can produce here: a name added to the namer fails until it is listed', () => {
-    const named = new Set();
+    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
+    const named = new Set(['Sealskin']);
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of profile.allowedAlleles.Cr_Cream) {
         for (const Prl_Pearl of profile.allowedAlleles.Prl_Pearl) {

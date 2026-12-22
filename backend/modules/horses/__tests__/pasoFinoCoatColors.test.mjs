@@ -21,6 +21,9 @@
  *
  * Each tolerance is at least 4 standard deviations of the sampling error of its own seeded stream. Streams roll
  * the real generator over the real seed's weights for the loci under test.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -111,31 +114,34 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.32, 'E/e': 0.41, 'E/E': 0.27 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.28,
-      'A/a': 0.3456,
-      'A/A': 0.18432,
+      'A/a': 0.3421,
+      'A/A': 0.18252,
       'A/At': 0.09216,
       'At/At': 0.01152,
       'At/a': 0.0864,
+      'A+/A': 0.0018,
+      'A+/a': 0.0035,
     });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.98, 'Rn/rn': 0.02 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.895, 'n/Cr': 0.1, 'Cr/Cr': 0.005 }); // Q-DESK-681 A (Equoria-egmvc); was 0.9 / 0.1
     // Q-DESK-756 C (Equoria-lzmqh): the true-dun D/nd1 (was 0.04) is gone; the other three keep their proportions.
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1042, 'nd1/nd2': 0.1563, 'nd2/nd2': 0.7395 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
   it('keeps the Seal Brown 20 per cent split exact (Q-DESK-672)', () => {
     const a = profile.alleleWeights.A_Agouti;
     const q = 0.432;
     const p = 0.288;
-    expect(a['A/a']).toBeCloseTo(0.8 * q, 12);
+    // A Wild Bay pair (A+) counts with the plain pair it came from.
+    expect(a['A/a'] + a['A+/a']).toBeCloseTo(0.8 * q, 12);
     expect(a['At/a']).toBeCloseTo(0.2 * q, 12);
-    expect(a['A/A']).toBeCloseTo(0.64 * p, 12);
+    expect(a['A/A'] + a['A+/A']).toBeCloseTo(0.64 * p, 12);
     expect(a['A/At']).toBeCloseTo(0.32 * p, 12);
     expect(a['At/At']).toBeCloseTo(0.04 * p, 12);
     expect(Object.values(a).reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 12);
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
   });
 
@@ -157,8 +163,10 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
     const check = (map, key, expected, tolerance) =>
       expect([key, Math.abs(share(map.get(key) ?? 0, n) - expected) < tolerance]).toEqual([key, true]);
     check(baseStream.a, 'a/a', 28, 0.26);
-    check(baseStream.a, 'A/a', 34.56, 0.27);
-    check(baseStream.a, 'A/A', 18.432, 0.22);
+    check(baseStream.a, 'A/a', 34.21, 0.27);
+    check(baseStream.a, 'A+/a', 0.35, 0.05);
+    check(baseStream.a, 'A/A', 18.252, 0.22);
+    check(baseStream.a, 'A+/A', 0.18, 0.04);
     check(baseStream.a, 'A/At', 9.216, 0.16);
     check(baseStream.a, 'At/At', 1.152, 0.06);
     check(baseStream.a, 'At/a', 8.64, 0.16);
@@ -216,7 +224,16 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
     expect(families.roan[1]).toBeLessThan(families.roan[0]);
     expect(families.roan[1]).toBeGreaterThan(0.01);
     // Every genotype weight moves at most 5 points.
-    const oldA = { 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 };
+    const oldA = {
+      'a/a': 0.25,
+      'A/a': 0.3564,
+      'A/A': 0.1901,
+      'A/At': 0.096,
+      'At/At': 0.012,
+      'At/a': 0.09,
+      'A+/A': 0.0019,
+      'A+/a': 0.0036,
+    };
     for (const [genotype, before] of Object.entries(oldA)) {
       expect(Math.abs(profile.alleleWeights.A_Agouti[genotype] - before)).toBeLessThanOrEqual(cap);
     }

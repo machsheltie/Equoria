@@ -17,6 +17,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG (its own stream for the phenotype rolls), so every run checks the same sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -31,7 +35,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Navarrin horse.txt');
 const rolls = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies became At, so 4% of the bay share (At/At) now rolls as seal brown and the
@@ -40,12 +44,13 @@ const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const bayKept = 0.96;
+// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
+const plainBayKept = 0.99;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -104,16 +109,16 @@ describe('Navarrin horse coat colors (Equoria-8gmej)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 24.5 * bayKept, 0.3);
-    near(['Golden Bay'], 4.5 * bayKept, 0.15);
-    near(['Blood Bay'], 6 * bayKept, 0.2);
-    near(['Copper Bay'], 4.5 * bayKept, 0.15);
-    near(['Mahogany Bay'], 8 * bayKept, 0.25);
-    near(['Honey Bay'], 2.5 * bayKept, 0.12);
+    near(['Standard Bay'], 24.5 * bayKept * plainBayKept, 0.3);
+    near(['Golden Bay'], 4.5 * bayKept * plainBayKept, 0.15);
+    near(['Blood Bay'], 6 * bayKept * plainBayKept, 0.2);
+    near(['Copper Bay'], 4.5 * bayKept * plainBayKept, 0.15);
+    near(['Mahogany Bay'], 8 * bayKept * plainBayKept, 0.25);
+    near(['Honey Bay'], 2.5 * bayKept * plainBayKept, 0.12);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -140,7 +145,7 @@ describe('Navarrin horse coat colors (Equoria-8gmej)', () => {
       }
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);

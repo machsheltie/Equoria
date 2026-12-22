@@ -73,11 +73,13 @@ describe('Fleuve in the real database (Equoria-oa8ic)', () => {
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.73, 'G/g': 0.22, 'G/G': 0.05 });
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.336,
-      'A/A': 0.1792,
+      'A/a': 0.3326,
+      'A/A': 0.1774,
       'A/At': 0.0896,
       'At/At': 0.0112,
       'At/a': 0.084,
+      'A+/A': 0.0018,
+      'A+/a': 0.0034,
     });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.32, 'E/e': 0.42, 'E/E': 0.26 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });

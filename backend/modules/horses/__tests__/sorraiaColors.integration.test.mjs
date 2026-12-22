@@ -84,11 +84,13 @@ describe('Sorraia colors in the real database (Equoria-ze3fx)', () => {
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
-      'A/a': 0.32,
-      'A/A': 0.032,
+      'A/a': 0.3168,
+      'A/A': 0.0317,
       'A/At': 0.016,
       'At/At': 0.002,
       'At/a': 0.08,
+      'A+/A': 0.0003,
+      'A+/a': 0.0032,
     });
     expect(alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.45, 'D/nd2': 0.25, 'D/D': 0.3 });
     expect(markingBias.legsGeneralProbability).toBe(0.04);

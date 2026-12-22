@@ -93,6 +93,9 @@
  *   Silver Seal                           0.13  whole 0.015 (4.2 sd; worst 0.0057, 1.6 sd); silver 0.045 (4.2 sd; worst 0.016, 1.5 sd)
  *   Silver Seal Brown Dun                0.027  whole 0.0069 (4.2 sd; worst 0.0036, 2.2 sd); silver 0.045 (4.2 sd; worst 0.018, 1.7 sd)
  *   W20/w gene                             0.5  whole 0.03 (4.2 sd; worst 0.014, 2.0 sd)
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
+ * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -146,7 +149,8 @@ const streams = {
   rare: { rolls: 600000, seeds: [20262703, 20262704], forced: rareForced },
   silver: { rolls: 400000, seeds: [20262705, 20262706], forced: { ...rareForced, Z_Silver: { 'Z/n': 1 } } },
   seal: {
-    rolls: 900000,
+    // Raised from 900,000 (Equoria-j6cg4): each of the six even shades is now a sixth of the family.
+    rolls: 1000000,
     seeds: [20262707, 20262708],
     forced: {
       G_Gray: { 'g/g': 1 },
@@ -331,8 +335,8 @@ describe('American Indian Horse coat colors (Equoria-eawdh)', () => {
     expect(unlisted(silver, firstNames(silverNames))).toEqual([]);
   });
 
-  it('rolls each of the seven Seal Brown shades at one seventh of the family (forced Seal Brown loci)', () => {
-    expect(sealShades).toHaveLength(7);
+  it('rolls each of the six Seal Brown shades at one sixth of the family (forced Seal Brown loci)', () => {
+    expect(sealShades).toHaveLength(6);
     for (const [name, percent] of sealShades) {
       near(name, shareOf(seal, [name]), percent, seal.rolls, shadeCap);
     }
@@ -362,7 +366,7 @@ describe('American Indian Horse coat colors (Equoria-eawdh)', () => {
       const counts = new Map();
       for (let i = 0; i < shadeSteps; i++) {
         const phenotype = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / shadeSteps);
-        // Dark Chestnut has two owner names; the genotype, not the shade roll, picks between them.
+        // Dark Chestnut has two owner names; where the roll lands inside that shade picks between them.
         const name = phenotype.colorName === 'Liver Chestnut' ? 'Dark Chestnut' : phenotype.colorName;
         const key = phenotype.shade === 'standard' ? name : `${name} / ${phenotype.shade}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);

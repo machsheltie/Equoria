@@ -24,6 +24,10 @@
  * whole-breed sample use a stream of their own too.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -39,12 +43,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Canadian Warmb
 const rolls = 100000;
 const shadeRolls = 300000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -67,18 +70,18 @@ const sealShare = (0.012 + 0.0956) / 0.7778;
 // Expected shares are built from these numbers, never read from the shadeBias table under test, so a
 // wrong weight copied into the seed and migration fails here.
 const beadShade = {
-  'Standard Bay': 24.01,
-  'Golden Bay': 4.41,
-  'Blood Bay': 5.88,
-  'Copper Bay': 4.41,
-  'Mahogany Bay': 7.84,
-  'Honey Bay': 2.45,
+  'Standard Bay': 23.8043,
+  'Golden Bay': 4.3722,
+  'Blood Bay': 5.8296,
+  'Copper Bay': 4.3722,
+  'Mahogany Bay': 7.7728,
+  'Honey Bay': 2.429,
   'Standard Chestnut': 6.96,
   'Red Chestnut': 7.68,
   'Light Chestnut': 2.64,
   'Golden Chestnut': 1.68,
-  'Dark Chestnut': 3.6,
-  'Liver Chestnut': 1.44,
+  'Dark Chestnut': 2.52,
+  'Liver Chestnut': 2.52,
   'Nonfading Black': 10.78,
   'Fading Black': 3.22,
 };
@@ -167,7 +170,7 @@ describe('Canadian Warmblood coat colors (Equoria-bvi6j)', () => {
     near(grayNames(), 13, 0.25);
   });
 
-  it('rolls seal brown as about 13.83 percent of the bay share, in all seven shades', () => {
+  it('rolls seal brown as about 13.83 percent of the bay share, in all six shades', () => {
     near(sealBrownNames, 49 * sealShare, 0.2);
     for (const name of sealBrownNames) {
       expect([name, counts.has(name)]).toEqual([name, true]);
@@ -179,9 +182,9 @@ describe('Canadian Warmblood coat colors (Equoria-bvi6j)', () => {
     expect(flags.has('isWhite')).toBe(false);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
-    expect(shadeCounts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
+    expect(shadeCounts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

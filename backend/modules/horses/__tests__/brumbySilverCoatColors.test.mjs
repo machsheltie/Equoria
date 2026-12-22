@@ -68,10 +68,10 @@ describe('Brumby silver (Equoria-rviel, Q-DESK-762 B)', () => {
     expect(chestnut.colorName).toBe('Standard Chestnut');
   });
 
-  it('changes no other locus and no other allowed pair', () => {
+  it('changes no other locus and no other allowed pair, beyond the Wild Bay pairs every bay breed now has', () => {
     expect(profile.allowedAlleles).toEqual({
       E_Extension: ['e/e', 'E/e', 'E/E'],
-      A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a'],
+      A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At'],
       Cr_Cream: ['n/n', 'n/Cr', 'Cr/Cr'],
       D_Dun: ['D/nd1', 'D/nd2', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2'],
       Z_Silver: ['n/n', 'Z/n'],
@@ -94,7 +94,16 @@ describe('Brumby silver (Equoria-rviel, Q-DESK-762 B)', () => {
     expect(silver).toEqual({ 'n/n': 0.998, 'Z/n': 0.002 });
     expect(others).toEqual({
       E_Extension: { 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 },
-      A_Agouti: { 'a/a': 0.35, 'A/a': 0.32, 'A/A': 0.16, 'A/At': 0.08, 'At/At': 0.01, 'At/a': 0.08 },
+      A_Agouti: {
+        'a/a': 0.35,
+        'A/a': 0.3168,
+        'A/A': 0.1584,
+        'A/At': 0.08,
+        'At/At': 0.01,
+        'At/a': 0.08,
+        'A+/A': 0.0016,
+        'A+/a': 0.0032,
+      },
       Cr_Cream: { 'n/n': 0.92, 'n/Cr': 0.07, 'Cr/Cr': 0.01 },
       D_Dun: { 'D/nd1': 0.04, 'D/nd2': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.14, 'nd2/nd2': 0.68 },
       Ch_Champagne: { 'n/n': 1 },
@@ -166,7 +175,7 @@ describe('Brumby silver shade sets (Equoria-rviel, Q-DESK-762 B)', () => {
     }
   });
 
-  it('keeps every existing non-silver shade set as it was', () => {
+  it('keeps every existing non-silver shade set and adds one for each combined coat (Equoria-j6cg4)', () => {
     expect(Object.keys(profile.shadeBias).filter(name => !name.startsWith('Silver '))).toEqual([
       'Chestnut',
       'Bay',
@@ -183,7 +192,34 @@ describe('Brumby silver shade sets (Equoria-rviel, Q-DESK-762 B)', () => {
       'Bay Dun',
       'Red Roan',
       'Blue Roan',
+      'Seal Buckskin',
+      'Red Dun Roan',
+      'Dunalino',
+      'Palomino Roan',
+      'Cremello Dun',
+      'Grulla Roan',
+      'Smoky Grulla',
+      'Smoky Cream Dun',
+      'Bay Dun Roan',
+      'Bay Roan',
+      'Dunskin',
+      'Buckskin Roan',
+      'Perlino Dun',
+      'Perlino Roan',
+      'Seal Dun',
+      'Seal Brown Roan',
+      'Seal Brown Dunskin',
+      'Seal Perlino',
+      'Wild Buckskin',
+      'Wild Perlino',
     ]);
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
   });
 });

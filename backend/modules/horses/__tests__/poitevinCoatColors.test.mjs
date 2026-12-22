@@ -55,6 +55,10 @@
  * Documented cost: the real breed's color frequencies are unpublished; one step is the most the audit's evidence supports
  * (Q-DESK-682 B), so visible Chestnut is still 22.5% and later steps await Stacey; Dun, Roan and Pangare rates await
  * Dot's research (Q-DESK-752, Q-DESK-684).
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -88,7 +92,6 @@ const sealNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -124,15 +127,21 @@ const forcedStreams = [
 ];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 13.0815 },
-  { names: ['Golden Bay'], percent: 9.8111 },
-  { names: ['Mahogany Bay'], percent: 9.8111 },
-  { names: ['Red Chestnut'], percent: 7.2675 },
-  { names: ['Light Chestnut'], percent: 5.4506 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 5.4506 },
+  { names: ['Standard Bay'], percent: 15.8859 },
+  { names: ['Golden Bay'], percent: 2.9178 },
+  { names: ['Mahogany Bay'], percent: 5.1872 },
+  { names: ['Blood Bay'], percent: 3.8904 },
+  { names: ['Copper Bay'], percent: 2.9178 },
+  { names: ['Honey Bay'], percent: 1.621 },
+  { names: ['Wild Bay'], percent: 0.2834 },
+  { names: ['Red Chestnut'], percent: 5.814 },
+  { names: ['Light Chestnut'], percent: 1.9986 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 3.8154 },
+  { names: ['Standard Chestnut'], percent: 5.2689 },
+  { names: ['Golden Chestnut'], percent: 1.2718 },
   { names: ['Nonfading Black'], percent: 8.1759 },
   { names: ['Fading Black'], percent: 8.1759 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.7787 })),
+  ...sealNames.map(name => ({ names: [name], percent: 0.9085 })),
   { names: ['Bay Dun'], percent: 5.7713 },
   { names: ['Grulla'], percent: 2.8856 },
   { names: ['Red Dun'], percent: 3.2062 },
@@ -144,12 +153,12 @@ const shadeTargets = [
   { names: ['Bay Dun Roan'], percent: 0.3038 },
   { names: ['Grulla Roan'], percent: 0.1519 },
   { names: ['Red Dun Roan'], percent: 0.1688 },
-  { names: ['Rose Grey'], percent: 2.71 },
-  { names: ['Dapple Grey'], percent: 2.1744 },
-  { names: ['Steel Grey'], percent: 0.8369 },
-  { names: ['Fleabitten Grey'], percent: 0.6134 },
-  { names: ['Light Dapple Grey'], percent: 0.8597 },
-  { names: ['White Grey'], percent: 2.8056 },
+  { names: ['Rose Grey'], percent: 3.3333 },
+  { names: ['Dapple Grey'], percent: 2.2222 },
+  { names: ['Steel Grey'], percent: 1.1111 },
+  { names: ['Fleabitten Grey'], percent: 1.1111 },
+  { names: ['Light Dapple Grey'], percent: 1.1111 },
+  { names: ['White Grey'], percent: 1.1111 },
 ];
 // Bay Dun's own three shades on the whole-breed stream (0.3 / 0.4 / 0.3 of 5.7713).
 const bayDunShades = [
@@ -160,16 +169,37 @@ const bayDunShades = [
 const familyShareTargets = [
   {
     label: 'Chestnut (plain)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+    ],
     percent: 18.1688,
   },
-  { label: 'Bay (plain)', names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay'], percent: 32.7038 },
+  {
+    label: 'Bay (plain)',
+    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+    percent: 32.7038,
+  },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 5.4506 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 16.3519 },
   { label: 'Grey (all names)', names: greyNames, percent: 10 },
   {
     label: 'Visible Chestnut (plain, Red Dun, Red Roan, Red Dun Roan)',
-    names: ['Red Chestnut', 'Light Chestnut', 'Dark Chestnut', 'Liver Chestnut', 'Red Dun', 'Red Roan', 'Red Dun Roan'],
+    names: [
+      'Red Chestnut',
+      'Light Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+      'Standard Chestnut',
+      'Golden Chestnut',
+      'Red Dun',
+      'Red Roan',
+      'Red Dun Roan',
+    ],
     percent: 22.5,
   },
 ];
@@ -304,14 +334,37 @@ describe('Poitevin coat colors (Equoria-3756d)', () => {
   });
 
   it('keeps the shade weight maps exactly as the seed states them', () => {
-    expect(profile.shadeBias.Chestnut).toEqual({ light: 0.3, medium: 0.4, dark: 0.3 });
-    expect(profile.shadeBias.Bay).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
+    expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
+    expect(profile.shadeBias.Bay).toEqual({
+      standard: 0.49,
+      light: 0.09,
+      blood: 0.12,
+      copper: 0.09,
+      dark: 0.16,
+      honey: 0.05,
+    });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.5, faded: 0.5 });
     expect(Object.keys(profile.shadeBias['Seal Brown']).sort()).toEqual(
-      ['chocolate', 'dark', 'light', 'mahogany', 'sealskin', 'standard', 'black'].sort(),
+      ['chocolate', 'dark', 'light', 'mahogany', 'standard', 'black'].sort(),
     );
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
-      ['Bay', 'Bay Dun', 'Black', 'Blue Roan', 'Chestnut', 'Grulla', 'Red Dun', 'Red Roan', 'Seal Brown'].sort(),
+      [
+        'Bay',
+        'Bay Dun',
+        'Bay Dun Roan',
+        'Bay Roan',
+        'Black',
+        'Blue Roan',
+        'Chestnut',
+        'Grulla',
+        'Grulla Roan',
+        'Red Dun',
+        'Red Dun Roan',
+        'Red Roan',
+        'Seal Brown',
+        'Seal Brown Roan',
+        'Seal Dun',
+      ].sort(),
     );
   });
 
@@ -468,14 +521,16 @@ describe('Poitevin coat colors (Equoria-3756d)', () => {
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.95, 'Rn/rn': 0.05 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.3,
-      'A/a': 0.36,
-      'A/A': 0.16,
+      'A/a': 0.3564,
+      'A/A': 0.1584,
       'A/At': 0.08,
       'At/At': 0.01,
       'At/a': 0.09,
+      'A+/A': 0.0016,
+      'A+/a': 0.0036,
     });
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.15, pangare: 0.1, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
   });
 
   it('holds the white markings at the Q-DESK-783 A step: small white stays, nothing is prohibited', () => {

@@ -14,6 +14,10 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG (its own stream for the phenotype rolls), so every run checks the same sample.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -28,17 +32,18 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Limousin horse.txt');
 const rolls = 100000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
 const bayKept = 0.96;
+// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
+const plainBayKept = 0.99;
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -96,7 +101,7 @@ describe('Limousin horse coat colors (Equoria-8i6z5)', () => {
     expect(share(['Nonfading Black', 'Fading Black'])).toBe(0);
   });
 
-  it('rolls seal brown at the ruled 4% of the bay family, in all seven shades', () => {
+  it('rolls seal brown at the ruled 4% of the bay family, in all six shades', () => {
     near(sealBrownNames, 48 * (1 - bayKept), 0.15);
     for (const name of sealBrownNames) {
       expect([name, counts.has(name)]).toEqual([name, true]);
@@ -104,16 +109,16 @@ describe('Limousin horse coat colors (Equoria-8i6z5)', () => {
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
-    near(['Standard Bay'], 23.52 * bayKept, 0.2);
-    near(['Golden Bay'], 4.32 * bayKept, 0.12);
-    near(['Blood Bay'], 5.76 * bayKept, 0.12);
-    near(['Copper Bay'], 4.32 * bayKept, 0.15);
-    near(['Mahogany Bay'], 7.68 * bayKept, 0.12);
-    near(['Honey Bay'], 2.4 * bayKept, 0.1);
+    near(['Standard Bay'], 23.52 * bayKept * plainBayKept, 0.2);
+    near(['Golden Bay'], 4.32 * bayKept * plainBayKept, 0.12);
+    near(['Blood Bay'], 5.76 * bayKept * plainBayKept, 0.12);
+    near(['Copper Bay'], 4.32 * bayKept * plainBayKept, 0.15);
+    near(['Mahogany Bay'], 7.68 * bayKept * plainBayKept, 0.12);
+    near(['Honey Bay'], 2.4 * bayKept * plainBayKept, 0.1);
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -140,7 +145,7 @@ describe('Limousin horse coat colors (Equoria-8i6z5)', () => {
       }
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Chestnut', 'Seal Brown']);
   });
 });

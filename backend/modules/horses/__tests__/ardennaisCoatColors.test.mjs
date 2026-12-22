@@ -6,7 +6,7 @@
  * (n/Cr 0.002; the historical extract lists about 0.14% Isabelle, Palomino or Creme, and Dot gave no exact
  * rate, so 0.2% is a game default). Everything else is unchanged and pinned here at the shares the seed
  * file produced on the seeded run, so a single weight moved by 0.05 fails:
- *   Bay 47.85 (Standard 16.97, Mahogany 12.74, Golden 12.75, Seal Brown shades 5.38 together)   Chestnut 22.12   Black 4.30
+ *   Bay 47.85 (Standard 16.97, Mahogany 12.74, Golden 12.75, Seal Brown shades 5.38 together)   Chestnut 22.12   Black 4.16
  *   Grey 6.94 (progressive grey, kept apart from Blue Roan)    Roan: Bay 11.92 (Seal Brown Roan 1.35 of it), Red 5.65, Blue 1.04
  *   Cream coats 0.18 (Palomino, Buckskin, Smoky Black, and cream roans)
  * The Grey and Roan weights are held for an owner ruling (Q-DESK-682) and are not changed here. A small
@@ -14,6 +14,10 @@
  * any non-lethal genotype whose alleles belong to the breed; this test covers starting horses only.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a seeded RNG.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -26,20 +30,36 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Ardennais.txt');
-const rolls = 100000;
+// Raised from 100,000 (Equoria-j6cg4) for the shades that joined.
+const rolls = 400000;
 
 const sealNames = [
   'Black Seal Brown',
   'Light Seal Brown',
   'Mahogany Seal Brown',
   'Dark Seal Brown',
-  'Sealskin',
   'Standard Seal Brown',
   'Chocolate Seal Brown',
 ];
 // Seal Brown (the At allele, Q-DESK-672) counts inside the bay family, as in the other breeds' tests.
-const bayNames = ['Standard Bay', 'Mahogany Bay', 'Golden Bay', ...sealNames];
-const chestnutNames = ['Red Chestnut', 'Dark Chestnut', 'Light Chestnut', 'Liver Chestnut'];
+const bayNames = [
+  'Standard Bay',
+  'Mahogany Bay',
+  'Golden Bay',
+  'Blood Bay',
+  'Copper Bay',
+  'Honey Bay',
+  'Wild Bay',
+  ...sealNames,
+];
+const chestnutNames = [
+  'Red Chestnut',
+  'Dark Chestnut',
+  'Light Chestnut',
+  'Liver Chestnut',
+  'Standard Chestnut',
+  'Golden Chestnut',
+];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Ardennais coat colors (Equoria-xcqmw)', () => {
@@ -82,10 +102,12 @@ describe('Ardennais coat colors (Equoria-xcqmw)', () => {
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
   });
 
-  it('rolls the families at their shares: bay 47.85, chestnut 22.12, black 4.30, grey 6.94', () => {
+  it('rolls the families at their shares: bay 47.85, chestnut 22.12, black 4.16, grey 6.94', () => {
     near(bayNames, 47.85, 0.3);
     near(chestnutNames, 22.12, 0.3);
-    near(blackNames, 4.3, 0.2);
+    // Exact from the unchanged weights: 0.7 x 0.08 x 0.93 (no grey) x 0.8 (no roan) x 0.998 (no cream) = 4.16. The old
+    // 4.30 was one 100,000-horse sample's reading; the tolerance is the same.
+    near(blackNames, 4.16, 0.2);
     near(grayNames(), 6.94, 0.25);
   });
 
@@ -105,18 +127,27 @@ describe('Ardennais coat colors (Equoria-xcqmw)', () => {
   });
 
   it('rolls each bay shade near its share of the whole breed', () => {
-    near(['Standard Bay'], 16.97, 0.3);
-    near(['Mahogany Bay'], 12.74, 0.3);
-    near(['Golden Bay'], 12.75, 0.3);
+    // Plain bay keeps its 42.46: Standard 49, Mahogany 16, Blood 12, Golden 9, Copper 9 and Honey 5 in a hundred.
+    near(['Standard Bay'], 20.64, 0.3);
+    near(['Golden Bay'], 3.79, 0.3);
+    near(['Blood Bay'], 5.05, 0.3);
+    near(['Copper Bay'], 3.79, 0.3);
+    near(['Mahogany Bay'], 6.74, 0.3);
+    near(['Honey Bay'], 2.11, 0.3);
+    near(['Wild Bay'], 0.34, 0.05);
     near(sealNames, 5.38, 0.25);
   });
 
   it('rolls the chestnut and black shades near their shares', () => {
-    near(['Red Chestnut'], 7.85, 0.3);
-    near(['Dark Chestnut', 'Liver Chestnut'], 8.17, 0.3);
-    near(['Light Chestnut'], 6.11, 0.3);
-    near(['Nonfading Black'], 2.16, 0.12);
-    near(['Fading Black'], 2.14, 0.12);
+    // Chestnut keeps its 22.12: Standard 29 and Golden 7 in a hundred join, and the researched 25 / 40 / 35 keep
+    // their proportions in the other 64.
+    near(['Standard Chestnut'], 6.41, 0.3);
+    near(['Golden Chestnut'], 1.55, 0.3);
+    near(['Red Chestnut'], 5.66, 0.3);
+    near(['Dark Chestnut', 'Liver Chestnut'], 4.95, 0.3);
+    near(['Light Chestnut'], 3.54, 0.3);
+    near(['Nonfading Black'], 2.08, 0.12);
+    near(['Fading Black'], 2.08, 0.12);
   });
 
   it('rolls no pattern or overlay flags (no dun, pinto, leopard or white)', () => {

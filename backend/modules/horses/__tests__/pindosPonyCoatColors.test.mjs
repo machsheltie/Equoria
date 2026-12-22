@@ -30,6 +30,10 @@
  * would cause, and that none is above 0.15 points.
  *
  * Drives the real generator and color engine with the breed's real seed file profile and seeded RNGs.
+ *
+ * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
+ * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,12 +49,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Pindos Pony.tx
 const rolls = 100000;
 const familyRolls = 1000000;
 
-const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'];
+const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
@@ -76,18 +79,18 @@ const bayKept = 1 - sealShare;
 const beadFamilyTotal = { Bay: 41, Chestnut: 17, Black: 13 };
 const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1 };
 const beadShade = {
-  'Standard Bay': 20.09,
-  'Golden Bay': 3.69,
-  'Blood Bay': 4.92,
-  'Copper Bay': 3.69,
-  'Mahogany Bay': 6.56,
-  'Honey Bay': 2.05,
+  'Standard Bay': 19.9385,
+  'Golden Bay': 3.6622,
+  'Blood Bay': 4.8829,
+  'Copper Bay': 3.6622,
+  'Mahogany Bay': 6.5105,
+  'Honey Bay': 2.0345,
   'Standard Chestnut': 4.93,
   'Red Chestnut': 5.44,
   'Light Chestnut': 1.87,
   'Golden Chestnut': 1.19,
-  'Dark Chestnut': 2.55,
-  'Liver Chestnut': 1.02,
+  'Dark Chestnut': 1.785,
+  'Liver Chestnut': 1.785,
   'Nonfading Black': 10.01,
   'Fading Black': 2.99,
 };
@@ -232,8 +235,8 @@ describe('Pindos Pony coat colors (Equoria-jubgm)', () => {
     expect([...families.Black.counts.keys()].every(name => blackNames.includes(name))).toBe(true);
   });
 
-  it('rolls the seven seal brown shades evenly (each 1/7 of the seal brown share)', () => {
-    const each = (41 * sealShare) / 7;
+  it('rolls the six seal brown shades evenly (each 1/7 of the seal brown share)', () => {
+    const each = (41 * sealShare) / 6;
     for (const name of sealBrownNames) {
       const share = ((families.Bay.counts.get(name) ?? 0) / families.Bay.horses) * 41;
       expect([name, Math.abs(share - each) < 0.05]).toEqual([name, true]);
@@ -245,9 +248,9 @@ describe('Pindos Pony coat colors (Equoria-jubgm)', () => {
     checkFamily('Bay');
   });
 
-  it('never rolls Wild Bay (no sourced low black-point evidence)', () => {
-    expect(families.Bay.counts.has('Wild Bay')).toBe(false);
-    expect(counts.has('Wild Bay')).toBe(false);
+  it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
+    expect(families.Bay.counts.has('Wild Bay')).toBe(true);
+    expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
@@ -283,7 +286,18 @@ describe('Pindos Pony coat colors (Equoria-jubgm)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a']);
+    expect(profile.allowedAlleles.A_Agouti).toEqual([
+      'a/a',
+      'A/a',
+      'A/A',
+      'A/At',
+      'At/At',
+      'At/a',
+      'A+/A+',
+      'A+/a',
+      'A+/A',
+      'A+/At',
+    ]);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2', 'D/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
@@ -294,6 +308,7 @@ describe('Pindos Pony coat colors (Equoria-jubgm)', () => {
       'Grulla',
       'Red Dun',
       'Seal Brown',
+      'Seal Dun',
     ]);
   });
 });
