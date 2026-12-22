@@ -47,10 +47,12 @@ fi
 # replayed to every consumer. Git also passes the remote's name and URL as
 # arguments. Without them, or on a terminal, this is a manual run and there may be
 # no refs (Equoria-k3h3j); by hand: git hook run pre-push.
+# Node reads it, not cat: the cat of Ubuntu 26.04 takes unreadable input for empty
+# input and reports success.
 GIT_PUSH=""
 PUSH_REFS=""
 if [ ! -t 0 ]; then
-  if ! PUSH_REFS="$(cat)"; then
+  if ! PUSH_REFS="$(node -e 'process.stdin.on("error", () => process.exit(1)).pipe(process.stdout)')"; then
     echo "[pre-push] FATAL: cannot read what git is about to push." >&2
     exit 1
   fi
