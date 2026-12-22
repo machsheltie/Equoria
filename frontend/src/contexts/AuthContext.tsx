@@ -16,6 +16,7 @@
 import { createContext, useContext, ReactNode, useMemo, useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProfile, useLogout, useVerificationStatus, User, UserRole } from '../hooks/useAuth';
+import { useRenewalHold } from '../hooks/useRenewalHold';
 import type { ApiError } from '../lib/api-client';
 import { endSession, forceLogoutStorageKey } from '../lib/sessionEnd';
 
@@ -100,6 +101,11 @@ interface AuthContextValue {
   isEmailVerified: boolean;
   /** Error from profile fetch */
   error: ApiError | null;
+  /**
+   * Set while the player is held on her page because the sign-in could not be
+   * renewed (hooks/useRenewalHold.ts, Equoria-zvgzh): the latest cause.
+   */
+  renewalError?: ApiError | null;
   /** Logout function */
   logout: () => void;
   /** Whether logout is in progress */
@@ -195,6 +201,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Derived state
   const user = profileData?.user ?? null;
   const isAuthenticated = !!user;
+  const renewalError = useRenewalHold(isAuthenticated, profileError);
   const isEmailVerified = verificationData?.verified ?? false;
 
   // Role helpers (Story 1-6)
@@ -252,6 +259,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isAuthenticated,
       isEmailVerified,
       error: profileError as ApiError | null,
+      renewalError,
       logout,
       isLoggingOut,
       refetchProfile: () => refetchProfile(),
@@ -268,6 +276,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isAuthenticated,
     isEmailVerified,
     profileError,
+    renewalError,
     logout,
     isLoggingOut,
     refetchProfile,

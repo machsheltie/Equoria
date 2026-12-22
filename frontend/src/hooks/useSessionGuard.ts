@@ -26,7 +26,6 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { rosterOwner } from '../lib/rosterPlace';
-import { isRenewalUnavailableError } from '../lib/sessionEnd';
 
 /**
  * Session guard options
@@ -88,8 +87,9 @@ export interface SessionGuardResult {
   /** Message to display to the user (e.g., "Your session has expired") */
   sessionMessage: string | null;
   /**
-   * True when the page needs a player and the sign-in could not be renewed just
-   * now (Equoria-zvgzh): nobody was refused, so stay here and offer another try.
+   * True when the page needs a player and the sign-in could not be renewed
+   * (Equoria-zvgzh): nobody was refused, so stay here and offer another try. It
+   * stays true, also while asking again, until the server answers.
    */
   renewalUnavailable?: boolean;
   /** Path to redirect to */
@@ -113,11 +113,24 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
     authenticatedRedirectPath = '/',
   } = options;
 
-  const { isLoading, isAuthenticated, isEmailVerified, error } = useAuth();
+  const { isLoading, isAuthenticated, isEmailVerified, error, renewalError } = useAuth();
   const location = useLocation();
 
   // Compute the guard result based on auth state and options
   const result = useMemo<SessionGuardResult>(() => {
+    // Protected page, sign-in not renewed yet: stay here. Before the loading
+    // check, so asking again does not swap the card for a spinner.
+    if (requireAuth && !isAuthenticated && renewalError) {
+      return {
+        isLoading: false,
+        shouldRedirect: false,
+        sessionMessage: null,
+        renewalUnavailable: true,
+        redirectPath: loginPath,
+        redirectState: null,
+      };
+    }
+
     // Still loading - no redirect decision yet
     if (isLoading) {
       return {
@@ -153,17 +166,6 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
 
     // Protected page: user is not authenticated
     if (!isAuthenticated) {
-      if (isRenewalUnavailableError(error)) {
-        return {
-          isLoading: false,
-          shouldRedirect: false,
-          sessionMessage: null,
-          renewalUnavailable: true,
-          redirectPath: loginPath,
-          redirectState: null,
-        };
-      }
-
       // Determine the message based on error type
       let sessionMessage: string | null = null;
 
@@ -222,6 +224,7 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
     isAuthenticated,
     isEmailVerified,
     error,
+    renewalError,
     requireAuth,
     requireEmailVerification,
     redirectAuthenticated,

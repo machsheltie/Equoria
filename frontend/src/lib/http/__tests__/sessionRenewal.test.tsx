@@ -11,11 +11,12 @@
  * ProtectedRoute; the network is answered by MSW.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { http, HttpResponse, delay } from 'msw';
 import { server } from '@/test/msw/server';
 import { apiClient, refreshAccessToken } from '@/lib/http/apiClient';
@@ -23,6 +24,7 @@ import type { ApiError } from '@/lib/http/types';
 import authSessionState from '@/lib/authSessionState';
 import { createAppQueryClient } from '@/lib/queryClient';
 import {
+  forceLogoutStorageKey,
   isRenewalUnavailableError,
   isSessionExpiredError,
   subscribeSessionEnd,
@@ -38,7 +40,11 @@ type RefreshAnswer = number | 'dropped';
 
 let accessValid: boolean;
 let refreshAnswer: RefreshAnswer;
+/** What stands between the page and GET /auth/profile, before any sign-in check. */
+let profileFault: RefreshAnswer | null;
 let refreshCalls: number;
+let profileCalls: number;
+let loginVisits: number;
 let ledgerCalls: number;
 let client: QueryClient;
 let sessionEnds: string[];
@@ -56,7 +62,10 @@ function guarded(body: Record<string, unknown>) {
 beforeEach(() => {
   accessValid = true;
   refreshAnswer = 200;
+  profileFault = null;
   refreshCalls = 0;
+  profileCalls = 0;
+  loginVisits = 0;
   ledgerCalls = 0;
   sessionEnds = [];
   unsubscribe = subscribeSessionEnd((reason) => sessionEnds.push(reason));
@@ -64,7 +73,17 @@ beforeEach(() => {
   client = createAppQueryClient();
 
   server.use(
-    http.get(`${base}/api/v1/auth/profile`, () => guarded({ user: player })),
+    http.get(`${base}/api/v1/auth/profile`, () => {
+      profileCalls += 1;
+      if (profileFault === 'dropped') return HttpResponse.error();
+      if (profileFault !== null) {
+        return HttpResponse.json(
+          { success: false, message: 'profile answer' },
+          { status: profileFault }
+        );
+      }
+      return guarded({ user: player });
+    }),
     http.get(`${base}/api/v1/auth/verification-status`, () => guarded({ verified: true })),
     http.get(`${base}/api/v1/stable-ledger`, () => {
       ledgerCalls += 1;
@@ -89,6 +108,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  window.dispatchEvent(new Event('online'));
   // The transport shares one renewal per tab, so a renewal still in flight here
   // (a signed-out page asks for the profile once more) would be joined by the
   // next test and give it this test's answer. Let it end first.
@@ -99,7 +119,20 @@ afterEach(async () => {
 });
 
 function LoginProbe() {
+  useEffect(() => {
+    loginVisits += 1;
+  }, []);
   return <div data-testid="login-page">{JSON.stringify(useLocation().state ?? null)}</div>;
+}
+
+function AddressProbe() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <button type="button" data-testid="address" onClick={() => navigate('/barn')}>
+      {pathname + search}
+    </button>
+  );
 }
 
 function StablePage() {
@@ -126,8 +159,17 @@ function openStable() {
     <QueryClientProvider client={client}>
       <AuthProvider>
         <MemoryRouter initialEntries={['/stable?view=barn']}>
+          <AddressProbe />
           <Routes>
             <Route path="/login" element={<LoginProbe />} />
+            <Route
+              path="/barn"
+              element={
+                <ProtectedRoute>
+                  <div data-testid="barn-page" />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/stable"
               element={
@@ -306,5 +348,162 @@ describe('a page opened while the renewal cannot be done', () => {
 
     const login = await screen.findByTestId('login-page');
     expect(JSON.parse(login.textContent || 'null')).toMatchObject({ from: '/stable?view=barn' });
+  });
+});
+
+describe('once the Try Again card is up', () => {
+  type Outage = RefreshAnswer | 'offline';
+  const outages: Outage[] = ['offline', 'dropped', 404, 429, 500, 503];
+  const pressTryAgain = () => fireEvent.click(screen.getByRole('button', { name: /^Try/ }));
+  const leaveAndReturn = () => {
+    const state = vi.spyOn(document, 'visibilityState', 'get');
+    for (const visibility of ['hidden', 'visible'] as const) {
+      state.mockReturnValue(visibility);
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    }
+    state.mockRestore();
+  };
+  const triggers: [string, () => void][] = [
+    ['pressing Try Again', pressTryAgain],
+    ['returning to the tab', leaveAndReturn],
+  ];
+  const cases = triggers.flatMap(([name, trigger]) =>
+    outages.map((outage) => [name, outage, trigger] as const)
+  );
+
+  /** The card, reached the ordinary way: the page was opened and the renewal answered 503. */
+  async function openCard() {
+    accessValid = false;
+    refreshAnswer = 503;
+    openStable();
+    const card = await screen.findByRole('alert');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    return card;
+  }
+
+  function begin(outage: Outage) {
+    if (outage === 'offline') window.dispatchEvent(new Event('offline'));
+    else profileFault = outage;
+  }
+
+  /** Do it, and let every request it causes end (none leaves an offline device). */
+  async function settle(trigger: () => void, outage: Outage) {
+    const before = profileCalls;
+    await act(async () => trigger());
+    if (outage !== 'offline') await waitFor(() => expect(profileCalls).toBe(before + 1));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await act(async () => {
+      await delay(60);
+    });
+    expect(profileCalls).toBe(outage === 'offline' ? before : before + 1);
+  }
+
+  function expectStillThere(card: HTMLElement) {
+    // The very same card, not one put back after a spinner or a visit to /login.
+    expect(screen.getByRole('alert')).toBe(card);
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+    expect(screen.getByTestId('address')).toHaveTextContent('/stable?view=barn');
+    expect(screen.queryByTestId('stable-page')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(player.username);
+    expect(document.body).not.toHaveTextContent(player.email);
+    expect(loginVisits).toBe(0);
+  }
+
+  it.each(cases)('%s while the profile meets %s keeps it', async (_name, outage, trigger) => {
+    const card = await openCard();
+    begin(outage);
+
+    // Twice: the first answer replaces the error that put the card up.
+    await settle(trigger, outage);
+    expectStillThere(card);
+    await settle(trigger, outage);
+    expectStillThere(card);
+
+    // Recovery: the same page opens, by itself when the device is online again.
+    refreshAnswer = 200;
+    profileFault = null;
+    if (outage === 'offline') act(() => void window.dispatchEvent(new Event('online')));
+    else act(trigger);
+    expect(await screen.findByText('hay 12')).toBeInTheDocument();
+    expect(screen.getByTestId('address')).toHaveTextContent('/stable?view=barn');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(loginVisits).toBe(0);
+  });
+
+  it('says it is trying while the request runs, and keeps the button in hand', async () => {
+    const card = await openCard();
+    const button = screen.getByRole('button', { name: 'Try Again' });
+    button.focus();
+    fireEvent.click(button);
+    expect(await screen.findByRole('button', { name: 'Trying Again...' })).toBe(button);
+    await waitFor(() => expect(button).toHaveTextContent('Try Again'));
+    expect(button).toHaveFocus();
+    expect(screen.getByRole('alert')).toBe(card);
+  });
+
+  it('follows the player to another address of the game', async () => {
+    await openCard();
+    begin(503);
+    await settle(pressTryAgain, 503);
+    fireEvent.click(screen.getByTestId('address'));
+    expect(screen.getByTestId('address')).toHaveTextContent('/barn');
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+    expect(loginVisits).toBe(0);
+  });
+
+  it.each(refusals)('a renewal then refused with %i opens /login once', async (status) => {
+    await openCard();
+    begin('dropped');
+    await settle(pressTryAgain, 'dropped');
+
+    profileFault = null;
+    refreshAnswer = status;
+    pressTryAgain();
+    const login = await screen.findByTestId('login-page');
+    expect(JSON.parse(login.textContent || 'null')).toMatchObject({
+      from: '/stable?view=barn',
+      message: 'Your session has expired. Please log in again.',
+    });
+
+    // The card does not come back on the login page's own requests.
+    refreshAnswer = 503;
+    await act(async () => leaveAndReturn());
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    expect(loginVisits).toBe(1);
+  });
+
+  it.each([401, 403])('a profile then refused with %i opens /login once', async (status) => {
+    await openCard();
+    begin(503);
+    await settle(pressTryAgain, 503);
+
+    refreshAnswer = 200;
+    profileFault = status;
+    pressTryAgain();
+    await screen.findByTestId('login-page');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(loginVisits).toBe(1);
+  });
+
+  it('signing out in another tab ends it, and it stays ended while the server is down', async () => {
+    await openCard();
+    begin(503);
+    await settle(pressTryAgain, 503);
+
+    act(
+      () =>
+        void window.dispatchEvent(
+          new StorageEvent('storage', { key: forceLogoutStorageKey, newValue: '1' })
+        )
+    );
+    const login = await screen.findByTestId('login-page');
+    expect(login).toHaveTextContent('You were signed out in another tab.');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    fireEvent.click(screen.getByTestId('address'));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('login-page')).toBeInTheDocument();
   });
 });
