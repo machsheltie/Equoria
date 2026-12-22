@@ -310,3 +310,86 @@ describe('a week in which the clocks change names the right day', () => {
     expect((await seasonalNews())[1].body).toBe('Entries close tonight.');
   });
 });
+
+// Equoria-4m2ca.13: Time Back moves the closing date of open shows only, after the set opened.
+const threeTitles = [
+  `The ${themeName} Parades are open`,
+  `Last call for the ${themeName} Parades`,
+  `Entries are closed for the ${themeName} Parades`,
+];
+
+async function moveOpenParades(days) {
+  const moved = new Date(closesAt.getTime() + days * 24 * 60 * 60 * 1000);
+  await prisma.show.updateMany({
+    where: { name: { contains: prefix }, status: 'open' },
+    data: { closeDate: moved, runDate: moved },
+  });
+}
+
+async function runEach(...instants) {
+  for (const instant of instants) {
+    await run(at(instant));
+  }
+}
+
+describe('closing dates moved after the set opened', () => {
+  it('with one Parade cancelled, follows the ones still open', async () => {
+    await makeTheme();
+    await run(openedAt);
+    const first = await prisma.show.findFirst({ where: { name: { contains: prefix } } });
+    await prisma.show.update({ where: { id: first.id }, data: { status: 'cancelled' } });
+    await moveOpenParades(2);
+
+    // The old last day of entry and the old close: nothing is due.
+    await runEach('2037-01-07T05:04:00.000Z', '2037-01-08T06:04:00.000Z');
+    expect(await titles()).toEqual(threeTitles.slice(0, 1));
+
+    await runEach('2037-01-09T05:04:00.000Z');
+    expect(await titles()).toEqual(threeTitles.slice(0, 2));
+    expect((await seasonalNews())[1].body).toBe('Entries close tonight.');
+
+    await runEach('2037-01-10T06:04:00.000Z', '2037-01-11T06:04:00.000Z');
+    expect(await titles()).toEqual(threeTitles);
+  });
+
+  it('by five days, still gets its last call and its closed post', async () => {
+    await makeTheme();
+    await run(openedAt);
+    await moveOpenParades(5);
+
+    await runEach('2037-01-07T05:04:00.000Z', '2037-01-08T06:04:00.000Z');
+    expect(await titles()).toEqual(threeTitles.slice(0, 1));
+
+    await runEach('2037-01-12T05:04:00.000Z', '2037-01-13T06:04:00.000Z', '2037-01-14T06:04:00.000Z');
+    expect(await titles()).toEqual(threeTitles);
+    expect((await seasonalNews())[1].body).toBe('Entries close tonight.');
+  });
+
+  it('by one day soon after opening, does not announce the opening a second time', async () => {
+    await makeTheme();
+    await run(openedAt);
+    await moveOpenParades(1);
+
+    await runEach('2037-01-02T05:04:00.000Z');
+    expect(await titles()).toEqual(threeTitles.slice(0, 1));
+
+    await runEach('2037-01-08T05:04:00.000Z', '2037-01-09T06:04:00.000Z');
+    expect(await titles()).toEqual(threeTitles);
+  });
+});
+
+describe("a failed opening of the new month's Parades", () => {
+  it('still posts what a set that is open is due, and the run fails', async () => {
+    await makeTheme();
+    // Opened on January 28, so it closes at 00:04 Eastern on February 4.
+    await run(at('2037-01-28T05:04:00.000Z'));
+    await makeTheme({
+      monthKey: '2037-02',
+      name: `${prefix} Thaw`,
+      paradeDisciplines: ['Not A Discipline'],
+    });
+
+    await expect(run(at('2037-02-03T05:04:00.000Z'))).rejects.toThrow('Invalid discipline');
+    expect(await titles()).toEqual(threeTitles.slice(0, 2));
+  });
+});

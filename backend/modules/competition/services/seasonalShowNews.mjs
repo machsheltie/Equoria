@@ -5,9 +5,13 @@
  * before and when it closes; only seasonal shows, never regular ones.
  *
  * Three entries for each opening SET, not for each show: the set is what the game opened on
- * the month's theme (themeParadeService.mjs), so its shows share one closing time. A show
- * belongs to it only if the game runs it (no creating player or club) and it opened when
- * the theme says its Parades opened.
+ * the month's theme (themeParadeService.mjs). A show belongs to it only if the game runs it
+ * (no creating player or club) and it opened when the theme says its Parades opened.
+ *
+ * The set opens with one closing time, but Time Back later moves the close of the shows that
+ * are still open (Equoria-4m2ca.13). The News follows the latest close among those (once
+ * none is open, among those not cancelled). The source keys keep the set's original close,
+ * so a moved close never posts an entry a second time; a published entry keeps its wording.
  *
  *   open       when the set opens, while it takes entries
  *   last call  from the day before the closing day, while it takes entries
@@ -32,10 +36,11 @@ import {
   startOfGameDay,
   startOfGameDayIndex,
 } from '../../../utils/gameTime.mjs';
+import { msPerWeek } from '../../../constants/time.mjs';
 
 const lookbackGameDays = 2;
-// A set stays open 7 days, and one day more covers the hour a clock change can add.
-const openGameDays = 8;
+// The News only speaks of the game's own event Parades.
+const gameParades = { showType: 'parade', createdByUserId: null, createdByClubId: null };
 // A close before 4 am belongs to the night before; one from 11 pm on, to its own night.
 const smallHoursEnd = 4;
 const lateNightStart = 23;
@@ -62,8 +67,17 @@ function setName(themeName, count) {
 function entriesForSet({ themeName, openedAt, shows }, now) {
   const today = gameDayIndex(now);
   const lookbackStart = startOfGameDayIndex(today - lookbackGameDays);
-  const closesAt = shows[0].closeDate;
-  const key = closesAt.toISOString();
+  // A cancelled show never takes its entries to a close, so a cancelled set says nothing.
+  const held = shows.filter(show => show.status !== 'cancelled');
+  if (held.length === 0) {
+    return { open: [], close: [] };
+  }
+  const stillOpen = held.filter(show => show.status === 'open');
+  const closesAt = new Date(
+    Math.max(...(stillOpen.length > 0 ? stillOpen : held).map(show => show.closeDate.getTime())),
+  );
+  // The close the set opened with (eventParadeService.mjs), whatever has moved since.
+  const key = new Date(openedAt.getTime() + msPerWeek).toISOString();
   const { hour } = gameDateParts(closesAt);
   const afterMidnight = hour < smallHoursEnd;
   const atNight = afterMidnight || hour >= lateNightStart;
@@ -101,9 +115,7 @@ function entriesForSet({ themeName, openedAt, shows }, now) {
     }
   }
 
-  // A cancelled show never took its entries to a close, so a cancelled set says nothing.
-  const held = shows.filter(show => show.status !== 'cancelled');
-  if (held.length > 0 && closesAt <= now && closesAt >= lookbackStart) {
+  if (closesAt <= now && closesAt >= lookbackStart) {
     close.push({
       sourceKey: `seasonalCompetitionClose:parades:closed:${key}`,
       title: `Entries are closed for the ${setName(themeName, held.length)}`,
@@ -122,9 +134,16 @@ function entriesForSet({ themeName, openedAt, shows }, now) {
  * @returns {Promise<{ seasonalCompetitionOpen: object[], seasonalCompetitionClose: object[] }>}
  */
 export async function collectSeasonalShowNews(now) {
-  const oldest = startOfGameDayIndex(gameDayIndex(now) - lookbackGameDays - openGameDays);
+  // Every set with something left to say has a Parade that closes no earlier than this,
+  // however far its close has moved.
+  const lookbackStart = startOfGameDayIndex(gameDayIndex(now) - lookbackGameDays);
+  const recentSets = await prisma.show.findMany({
+    where: { ...gameParades, closeDate: { gte: lookbackStart } },
+    select: { openDate: true },
+    distinct: ['openDate'],
+  });
   const themes = await prisma.seasonalTheme.findMany({
-    where: { paradesOpenedAt: { gte: oldest, lte: now } },
+    where: { paradesOpenedAt: { in: recentSets.map(show => show.openDate), lte: now } },
     select: { name: true, paradesOpenedAt: true },
     orderBy: { paradesOpenedAt: 'asc' },
   });
@@ -132,12 +151,7 @@ export async function collectSeasonalShowNews(now) {
   const news = { seasonalCompetitionOpen: [], seasonalCompetitionClose: [] };
   for (const theme of themes) {
     const shows = await prisma.show.findMany({
-      where: {
-        showType: 'parade',
-        createdByUserId: null,
-        createdByClubId: null,
-        openDate: theme.paradesOpenedAt,
-      },
+      where: { ...gameParades, openDate: theme.paradesOpenedAt },
       select: { status: true, closeDate: true },
     });
     if (shows.length === 0) {
