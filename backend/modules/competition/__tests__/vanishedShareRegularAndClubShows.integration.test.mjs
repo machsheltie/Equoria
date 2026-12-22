@@ -1,10 +1,11 @@
 /**
- * vanishedShareRegularAndClubShows.integration.test.mjs (Equoria-0mnse)
+ * vanishedShareRegularAndClubShows.integration.test.mjs (Equoria-0mnse, Equoria-74dda)
  *
  * A placed horse that is deleted after the run but before the recovery pays it has its share
  * paid to the player who entered it, as a Parade does (owner ruling Q-DESK-950 A,
  * Equoria-0mnse): in one transaction with the escrow change, once, with Show.prizeEscrow and
- * Show.feeEscrow ending at 0 and no coin created. No owner XP goes with it (Parades only).
+ * Show.feeEscrow ending at 0 and no coin created. The owner XP for the place goes with it, once,
+ * as in a Parade (20/15/10; owner ruling Q-DESK-972 A, Equoria-74dda).
  *
  * Same real failure as paradeVanishedShare: a horse's lifetime winnings sit at the Int maximum,
  * so its settlement overflows inside Postgres and rolls back. Real DB, the real executor, the
@@ -29,7 +30,7 @@ import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs'
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
-import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { createBarrierClient, holdLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 
 const prefix = 'TestFixture-0mnsev';
 const uid = () => randomBytes(5).toString('hex');
@@ -230,18 +231,40 @@ const payoutsTo = async (showId, userId) =>
     })
   ).map(row => row.amount);
 
-const ownerXpEvents = userId => prisma.xpEvent.count({ where: { userId } });
+/** What the player's experience stands at, and the events that made it. */
+async function ownerXp(userId) {
+  const { xp } = await prisma.user.findUnique({ where: { id: userId }, select: { xp: true } });
+  const events = await prisma.xpEvent.findMany({ where: { userId }, select: { amount: true } });
+  return { xp, events: events.map(e => e.amount) };
+}
 
-/** The vanished entrant was paid its share once, by one ledger row, with no owner XP. */
+/** The player got `amount` experience, by one event. */
+const once = amount => ({ xp: amount, events: [amount] });
+
+/** The state Equoria-0mnse left: the coins and their ledger row are there, the owner XP is not. */
+async function forgetOwnerXp(userId) {
+  await prisma.xpEvent.deleteMany({ where: { userId } });
+  await prisma.user.update({ where: { id: userId }, data: { xp: 0, level: 1 } });
+}
+
+/** So that the next failed run does not quarantine the show (the third try does). */
+const resetTries = showId =>
+  prisma.show.update({ where: { id: showId }, data: { status: 'completed', executionAttempts: 0 } });
+
+const userRowLock = userId => tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+
+/** The vanished entrant was paid its share and the owner XP for its place, each once. */
 async function expectPaidOnce(show, entrant, share, moneyBefore) {
   expect(await moneyOf(entrant.owner.id)).toBe(moneyBefore + share);
   const rows = await payoutsTo(show.showId, entrant.owner.id);
   expect(rows).toHaveLength(1);
   expect(Math.abs(Number(rows[0]))).toBe(share);
-  expect(await ownerXpEvents(entrant.owner.id)).toBe(0);
-  // The nightly XP repair is a Parade's only.
+  // Q-DESK-972 A: 20 for first, 15 for second.
+  const owed = once(share === show.prize * 0.5 ? 20 : 15);
+  expect(await ownerXp(entrant.owner.id)).toEqual(owed);
+  // The nightly XP repair has nothing left to give.
   expect(await repairVanishedShareOwnerXp({ showIds: [show.showId] })).toBe(0);
-  expect(await ownerXpEvents(entrant.owner.id)).toBe(0);
+  expect(await ownerXp(entrant.owner.id)).toEqual(owed);
 }
 
 /** Every coin in play: the wallets, the club's treasury, the game-wide show escrow account. */
@@ -522,5 +545,117 @@ describe.each(showTypes)(
         });
       }
     }, 180_000);
+
+    it('two recoveries that both planned a vanished placing before either paid it give its coins and XP once', async () => {
+      const show = await build();
+      const { second } = await payOnlyTheWinner(show);
+      const secondMoney = await moneyOf(second.owner.id);
+      await prisma.horse.delete({ where: { id: second.horse.id } });
+      await prisma.show.update({
+        where: { id: show.showId },
+        data: { executionAttempts: 0, executedAt: new Date(Date.now() - 3_600_000) },
+      });
+
+      const recover = () =>
+        executeClosedShows({ body: { showIds: [show.showId] } }, null).then(
+          () => 'finished',
+          () => 'third unpaid',
+        );
+      // Both queue on the entrant's row, so both have planned to pay second place.
+      expect(await raceBehindLock(barrierClient, userRowLock(second.owner.id), [recover, recover])).toEqual([
+        'third unpaid',
+        'third unpaid',
+      ]);
+
+      await expectPaidOnce(show, second, show.prize * 0.3, secondMoney);
+    }, 180_000);
+
+    it('coins paid without the XP (Equoria-0mnse): the repair gives the XP once, also when two repairs overlap, and no coin', async () => {
+      const show = await build();
+      const { first, second, third } = await payOnlyTheWinner(show);
+      const secondMoney = await moneyOf(second.owner.id);
+      await prisma.horse.delete({ where: { id: second.horse.id } });
+      await poison(third.horse.id, 0);
+      await run(show.showId); // finishes the show, so no recovery ever revisits it
+      await forgetOwnerXp(second.owner.id);
+
+      const repair = () => repairVanishedShareOwnerXp({ showIds: [show.showId] });
+      const granted = await raceBehindLock(barrierClient, userRowLock(second.owner.id), [repair, repair]);
+
+      expect(granted.sort()).toEqual([0, 1]);
+      await expectPaidOnce(show, second, show.prize * 0.3, secondMoney);
+      // The placings whose horse was there got theirs from the ordinary payout, and nothing more.
+      expect(await ownerXp(first.owner.id)).toEqual(once(20));
+      expect(await ownerXp(third.owner.id)).toEqual(once(10));
+    }, 180_000);
+
+    it('a payout whose XP cannot be written pays no coin either; the next recovery gives both once', async () => {
+      const show = await build();
+      const { second, third } = await payOnlyTheWinner(show);
+      const coinsBefore = await coinsInPlay(show);
+      const secondMoney = await moneyOf(second.owner.id);
+      await prisma.horse.delete({ where: { id: second.horse.id } });
+      await poison(third.horse.id, 0);
+      await resetTries(show.showId);
+      // The XP is the last write of the payout: at the Int maximum it overflows inside Postgres.
+      await prisma.user.update({ where: { id: second.owner.id }, data: { xp: intMax } });
+      await run(show.showId);
+      expect(await moneyOf(second.owner.id)).toBe(secondMoney);
+      expect(await payoutsTo(show.showId, second.owner.id)).toHaveLength(0);
+      expect((await readShow(show.showId)).prizeEscrow).toBe(show.prize * 0.3);
+
+      await prisma.user.update({ where: { id: second.owner.id }, data: { xp: 0 } });
+      await run(show.showId);
+      await expectNothingStranded(show, coinsBefore);
+      await expectPaidOnce(show, second, show.prize * 0.3, secondMoney);
+    }, 180_000);
+
+    it('a winner paid with its horse there, whose horse is deleted afterwards, gets no second XP', async () => {
+      const show = await build();
+      const { first, third } = await payOnlyTheWinner(show);
+      await prisma.horse.delete({ where: { id: first.horse.id } });
+      await resetTries(show.showId);
+      await run(show.showId);
+      await poison(third.horse.id, 0);
+      await run(show.showId);
+      expect(await repairVanishedShareOwnerXp({ showIds: [show.showId] })).toBe(0);
+      expect(await ownerXp(first.owner.id)).toEqual(once(20));
+    }, 180_000);
+
+    it.each([
+      ['deleted before its payout', false],
+      ['settled for no coins, then deleted', true],
+    ])(
+      'an escrow that cannot cover the prize, second place %s: the XP for the place is given once',
+      async (_when, settledFirst) => {
+        const show = await build();
+        const { second, third } = await payOnlyTheWinner(show);
+        // Third fails every run (its XP overflows; with no coins to add, its winnings no longer do),
+        // so the show keeps its staged ordering and each run plans second place again.
+        await prisma.user.update({ where: { id: third.owner.id }, data: { xp: intMax } });
+        const { prizeEscrow: held } = await readShow(show.showId);
+        await prisma.show.update({ where: { id: show.showId }, data: { prizeEscrow: 0 } });
+        const secondMoney = await moneyOf(second.owner.id);
+        try {
+          if (settledFirst) {
+            await poison(second.horse.id, 0);
+            await run(show.showId);
+            expect(await ownerXp(second.owner.id)).toEqual(once(15));
+          }
+          await prisma.horse.delete({ where: { id: second.horse.id } });
+          await resetTries(show.showId);
+          await run(show.showId);
+          await run(show.showId);
+          expect((await readShow(show.showId)).stagedOrdering).not.toBeNull();
+
+          expect(await ownerXp(second.owner.id)).toEqual(once(15));
+          expect(await moneyOf(second.owner.id)).toBe(secondMoney);
+        } finally {
+          // The coins this test took out of the show's column, so the cleanup releases them.
+          await prisma.show.update({ where: { id: show.showId }, data: { prizeEscrow: { increment: held } } });
+        }
+      },
+      180_000,
+    );
   },
 );

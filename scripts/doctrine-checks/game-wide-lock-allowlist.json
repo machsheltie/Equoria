@@ -661,6 +661,11 @@
       "reason": "awardPlacementProgression(db, { horseId, ownerId, ... }): awards one entrant horse and its owner."
     },
     {
+      "name": "ownerPlacementXpReason",
+      "files": ["backend/modules/competition/services/competitionAwards.mjs"],
+      "reason": "ownerPlacementXpReason(placementNumber, horseName, discipline): pure, words one event."
+    },
+    {
       "name": "recordProgressionOnResult",
       "files": ["backend/modules/competition/services/competitionResultRecord.mjs"],
       "reason": "recordProgressionOnResult(db, { showId, horseId }, ...): updates one competition result."

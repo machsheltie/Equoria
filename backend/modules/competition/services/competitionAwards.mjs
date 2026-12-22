@@ -34,6 +34,15 @@ import { calculateStatGains, computePlacementAwards } from '../rules/competition
 export { computePlacementAwards };
 
 /**
+ * The XpEvent reason of a placing's owner XP. The payout of a placing whose horse has since gone
+ * looks it up to see whether that XP was already given (shows/vanishedShare.mjs).
+ */
+export function ownerPlacementXpReason(placementNumber, horseName, discipline) {
+  const { ordinal } = computePlacementAwards(placementNumber);
+  return `${ordinal} place with horse ${horseName ?? 'Unknown'} in ${discipline}`;
+}
+
+/**
  * Perform ALL progression writes for one placed entry, on the supplied client.
  *
  * Order (matches the legacy semantics + the PRD):
@@ -102,7 +111,7 @@ export async function awardPlacementProgression(
       db,
       ownerId,
       awards.userXp,
-      `${awards.ordinal} place with horse ${horseName ?? 'Unknown'} in ${discipline}`,
+      ownerPlacementXpReason(placementNumber, horseName, discipline),
     );
   }
 

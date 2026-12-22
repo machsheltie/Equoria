@@ -3,7 +3,7 @@
  * rows go with it) still earned its share: it is paid to the player who entered it, from the
  * escrow, with no result row (the horse is gone) and never twice. Every show type: Parades
  * (Equoria-3s28k, Codex qrkmj-r5), player-hosted and club shows (Equoria-0mnse, Q-DESK-950).
- * The owner XP that goes with a vanished placing is a Parade's only.
+ * The owner XP for the place goes with it, once, in every show type (Q-DESK-972, Equoria-74dda).
  *
  * "Already paid" is read from the payout's ledger row, not from the result row: the result
  * row is deleted with the horse, the ledger row is the entrant's and stays.
@@ -12,19 +12,24 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../economy/index.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
 import { computePlacementAwards } from '../rules/competitionRewards.mjs';
+import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
 import { lockUserRowsTx, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
 import { payoutUserIds, planPlacementPayouts } from './showSettlementRecovery.mjs';
 
 const payoutCategory = 'showPayoutPrize';
 
-/** The placings a show's payouts already reached a player for: `[{ userId, placement }]`. */
+/** The placings a show's payouts already reached a player for: `[{ userId, placement, horseGone }]`. */
 export async function readPaidPlacings(client, showId) {
   const rows = await client.userTransaction.findMany({
     where: { category: payoutCategory, metadata: { path: ['showId'], equals: showId } },
     select: { userId: true, metadata: true },
   });
-  return rows.map(row => ({ userId: row.userId, placement: row.metadata?.placement }));
+  return rows.map(({ userId, metadata }) => ({
+    userId,
+    placement: metadata?.placement,
+    horseGone: metadata?.horseGone === true,
+  }));
 }
 
 /**
@@ -58,14 +63,15 @@ export function planVanishedPlacings({ show, ordering, results, entries, paidPla
 /**
  * The owner XP a normal placing earns (20/15/10, never doubled), once per show + placing: the
  * XpEvent row is the record, written in the caller's transaction under the entrant's row lock.
- * The reason text is the once-only key. Returns whether it granted the XP.
+ * The reason text is the once-only key, so its wording must never change: a changed text would
+ * give every past placing its XP again. Returns whether it granted the XP.
  */
-async function grantVanishedOwnerXpInTx(tx, showId, userId, placement) {
+async function grantVanishedOwnerXpInTx(tx, { showId, userId, placement, isParade }) {
   const ownerXp = computePlacementAwards(placement).userXp;
   if (!(ownerXp > 0)) {
     return false;
   }
-  const reason = `Parade ${showId} placing ${placement}: owner XP for a placed horse that was gone before payout`;
+  const reason = `${isParade ? 'Parade' : 'Show'} ${showId} placing ${placement}: owner XP for a placed horse that was gone before payout`;
   const given = await tx.xpEvent.findFirst({ where: { userId, reason }, select: { id: true } });
   if (given) {
     return false;
@@ -75,26 +81,50 @@ async function grantVanishedOwnerXpInTx(tx, showId, userId, placement) {
 }
 
 /**
+ * Whether the ordinary payout already gave this placing its owner XP before the horse went. Asked
+ * only of a placing that got no coins (an escrow that cannot cover it): one that got coins has
+ * its ledger row to say so, but the result row went with the horse. The event names no show, so
+ * a player's same place with a horse of the same name in the same discipline since this show ran
+ * counts too: the doubt withholds the XP rather than giving it twice.
+ */
+async function ordinaryOwnerXpGivenInTx(tx, show, staged) {
+  if (!show.executedAt) {
+    return false; // never run, so no placing was ever settled
+  }
+  const reason = ownerPlacementXpReason(staged.placement, staged.horseName, show.discipline);
+  const given = await tx.xpEvent.findFirst({
+    where: { userId: staged.userId, reason, timestamp: { gte: show.executedAt } },
+    select: { id: true },
+  });
+  return given !== null;
+}
+
+/**
  * Pay one vanished placing's share to its entrant, inside the caller's transaction. A vanished
  * winner of a short field also carries the unpaid share back to the host or club, as a winner's
  * payout does. A show whose escrow cannot cover the share fails for a Parade; any other show
- * pays nothing, as its placings with a horse do (a prize never escrowed, Equoria-law5w).
+ * pays no coins, as its placings with a horse do (a prize never escrowed, Equoria-law5w). The
+ * owner XP for the place is given in the same transaction, coins or not.
  *
  * @returns {Promise<number>} the coins paid to the entrant
  */
 export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeShare = 0) {
   const isParade = show.showType === 'parade';
+  const placing = { showId: show.id, userId: staged.userId, placement: staged.placement, isParade };
   // The order of a placing's payout: Users, then the Club, then the show row.
   await lockUserRowsTx(tx, payoutUserIds(show, staged, unpaidPrizeShare));
   if (staged.placement === 1 && unpaidPrizeShare > 0) {
     await lockClubRowTx(tx, show.createdByClubId);
   }
   await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${show.id} FOR NO KEY UPDATE`;
-  const already = await readPaidPlacings(tx, show.id);
-  if (already.some(p => p.userId === staged.userId && p.placement === staged.placement)) {
-    // Paid already (the first deploy paid coins without the XP): never the coins again, the XP once.
-    if (isParade) {
-      await grantVanishedOwnerXpInTx(tx, show.id, staged.userId, staged.placement);
+  const already = (await readPaidPlacings(tx, show.id)).find(
+    p => p.userId === staged.userId && p.placement === staged.placement,
+  );
+  if (already) {
+    // Paid already: never the coins again. The first deploys paid a vanished placing's coins
+    // without the XP, so that is given once; a placing paid with its horse there had its XP then.
+    if (already.horseGone) {
+      await grantVanishedOwnerXpInTx(tx, placing);
     }
     return 0;
   }
@@ -109,7 +139,7 @@ export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeS
       category: payoutCategory,
       description: `Prize payout for show ${show.id}, placement ${staged.placement}`,
       linkedUserId: staged.userId,
-      // `showType` keeps the Parade-only XP repair below away from the other shows' rows.
+      // The XP repair below reads `showType` to word its reason; a Parade's rows carry none.
       metadata: {
         showId: show.id,
         placement: staged.placement,
@@ -122,14 +152,15 @@ export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeS
   if (staged.placement === 1) {
     await refundUnpaidPrizeShareToPayerInTx(tx, show, unpaidPrizeShare);
   }
-  if (isParade) {
-    await grantVanishedOwnerXpInTx(tx, show.id, staged.userId, staged.placement);
+  if (paid > 0 || !(await ordinaryOwnerXpGivenInTx(tx, show, staged))) {
+    await grantVanishedOwnerXpInTx(tx, placing);
   }
   return paid;
 }
 
 /**
- * Repair (Equoria-3s28k, Codex r14): the first deploy paid a vanished placing's coins (ledger row
+ * Repair (Equoria-3s28k, Codex r14; Equoria-74dda): the first deploy for Parades, and the first
+ * for player-hosted and club shows (Equoria-0mnse), paid a vanished placing's coins (ledger row
  * with horseGone: true) without the owner XP, and a show it finished no longer holds the staged
  * ordering the recovery reads, so the nightly recovery never revisits it; the nightly show job calls this. This reads the ledger rows
  * instead and grants each missing XP once, one transaction per placing, under the entrant's lock.
@@ -145,8 +176,7 @@ export async function repairVanishedShareOwnerXp({ showIds = null } = {}) {
   let granted = 0;
   for (const { userId, metadata } of rows) {
     const { showId, placement, showType } = metadata ?? {};
-    // Only a Parade's rows carry no showType; no other show's vanished placing earns owner XP.
-    if (showType || !Number.isInteger(showId) || !Number.isInteger(placement)) {
+    if (!Number.isInteger(showId) || !Number.isInteger(placement)) {
       continue;
     }
     if (showIds && !showIds.includes(showId)) {
@@ -154,7 +184,9 @@ export async function repairVanishedShareOwnerXp({ showIds = null } = {}) {
     }
     granted += await prisma.$transaction(async tx => {
       await lockUserRowsTx(tx, [userId]);
-      return (await grantVanishedOwnerXpInTx(tx, showId, userId, placement)) ? 1 : 0;
+      // Only a Parade's rows carry no showType.
+      const placing = { showId, userId, placement, isParade: !showType };
+      return (await grantVanishedOwnerXpInTx(tx, placing)) ? 1 : 0;
     });
   }
   return granted;
