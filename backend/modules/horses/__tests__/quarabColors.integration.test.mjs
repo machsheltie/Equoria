@@ -1,7 +1,8 @@
 /**
  * Quarab colors against the real database (Equoria-zztft, Q-DESK-946 C): the database row equals the seed, and the data-only
- * migration 20261221860000_quarab_colors_correction turns the prior row (the old allowed pairs, weights and shade families) into that
- * seed without touching other rows or other profile keys.
+ * migration 20261221860000_quarab_colors_correction, followed by 20261222740000_quarter_horse_and_quarab_colors (Equoria-0r2eu:
+ * Silver, W10, W22, SW2, SW3 and SW6 in, W4 out), turns the prior row (the old allowed pairs, weights and shade families) into
+ * that seed without touching other rows or other profile keys.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -29,6 +30,16 @@ const migrationPath = join(
   '20261221860000_quarab_colors_correction',
   'migration.sql',
 );
+const followUpPath = join(
+  here,
+  '../../../../packages/database/prisma/migrations/20261222740000_quarter_horse_and_quarab_colors/migration.sql',
+);
+const followUp = existsSync(followUpPath)
+  ? readFileSync(followUpPath, 'utf8')
+      .replace(/^(BEGIN|COMMIT);$/gm, '')
+      .split(/;$/m)
+      .filter(statement => statement.includes('UPDATE "breeds"'))
+  : [];
 // Before the production migration exists, SELECT 1 keeps the RED run an assertion failure rather than a file-load error.
 // The file wraps itself in BEGIN/COMMIT; the test already runs inside a transaction and a prepared statement takes one command.
 const migrationSql = existsSync(migrationPath)
@@ -85,6 +96,21 @@ const oldAlleleWeights = {
   BR1_Brindle1: { 'n/n': 1 },
 };
 const oldDisallowedCombinations = {};
+const silverShadeFamilies = [
+  'Silver Bay',
+  'Silver Black',
+  'Silver Buckskin',
+  'Silver Seal',
+  'Silver Smoky Black',
+  'Silver Grulla',
+  'Silver Amber Champagne',
+  'Silver Classic Champagne',
+  'Silver Sable Champagne',
+  'Silver Amber Cream Champagne',
+  'Silver Classic Cream Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Ivory Champagne',
+];
 const addedShadeFamilies = [
   'Cremello',
   'Perlino',
@@ -105,6 +131,7 @@ const addedShadeFamilies = [
   'Palomino Pearl',
   'Smoky Black Pearl',
   'Dominant White',
+  ...silverShadeFamilies,
 ];
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
@@ -135,8 +162,9 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
     await prisma.$disconnect();
   });
 
-  it('the committed migration is present', () => {
+  it('the committed migrations are present', () => {
     expect(migrationSql).not.toBe('SELECT 1;');
+    expect(followUp).toHaveLength(2);
   });
 
   it('the database row is exactly the seed profile and default discipline', () => {
@@ -149,11 +177,21 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
     const { alleleWeights, allowedAlleles, disallowedCombinations, markingBias } = row.breedGeneticProfile;
     expect(alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.995, 'Ch/n': 0.005, 'Ch/Ch': 0 });
     expect(alleleWeights.W_DominantWhite).toEqual({
-      'w/w': 0.985,
+      'w/w': 0.98,
       'W3/w': 0.005,
-      'W4/w': 0.005,
+      'W10/w': 0.005,
+      'W22/w': 0.005,
       'W20/w': 0.005,
       'W20/W20': 0,
+    });
+    expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
+    expect(alleleWeights.SW_SplashWhite).toEqual({
+      'n/n': 0.98,
+      'SW1/n': 0.005,
+      'SW2/n': 0.005,
+      'SW3/n': 0.005,
+      'SW6/n': 0.005,
+      'SW1/SW1': 0,
     });
     expect(alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.995, 'O/n': 0.005 });
     expect(allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
@@ -172,6 +210,9 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
         (${breedName}, ${JSON.stringify(priorProfile())}::jsonb), ('otherBreed', '{}'::jsonb)`;
       for (let pass = 0; pass < 2; pass++) {
         await tx.$executeRawUnsafe(migrationSql);
+        for (const statement of followUp) {
+          await tx.$executeRawUnsafe(statement);
+        }
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
           { name: breedName, breedGeneticProfile: profile },
@@ -186,7 +227,9 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (${breedName}, NULL), (${breedName}, 'null'::jsonb), (${breedName}, '[]'::jsonb), (${breedName}, '"legacy"'::jsonb)`;
-      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+      for (const statement of [migrationSql, ...followUp]) {
+        expect(await tx.$executeRawUnsafe(statement)).toBe(0);
+      }
     });
   });
 

@@ -28,7 +28,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd2/nd2"
     ],
     "Z_Silver": [
-      "n/n"
+      "n/n",
+      "Z/n"
     ],
     "Ch_Champagne": [
       "n/n",
@@ -47,7 +48,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "W_DominantWhite": [
       "w/w",
-      "W4/w",
+      "W10/w",
+      "W22/w",
       "W20/w",
       "W20/W20",
       "W3/w"
@@ -66,7 +68,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "SW_SplashWhite": [
       "n/n",
       "SW1/n",
-      "SW1/SW1"
+      "SW1/SW1",
+      "SW2/n",
+      "SW3/n",
+      "SW6/n"
     ],
     "LP_LeopardComplex": [
       "lp/lp"
@@ -123,7 +128,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "D/nd2": 0
     },
     "Z_Silver": {
-      "n/n": 1
+      "n/n": 0.995,
+      "Z/n": 0.005
     },
     "Ch_Champagne": {
       "n/n": 0.995,
@@ -141,9 +147,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/Rn": 0
     },
     "W_DominantWhite": {
-      "w/w": 0.985,
+      "w/w": 0.98,
       "W3/w": 0.005,
-      "W4/w": 0.005,
+      "W10/w": 0.005,
+      "W22/w": 0.005,
       "W20/w": 0.005,
       "W20/W20": 0
     },
@@ -159,8 +166,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "SB1/n": 0.005
     },
     "SW_SplashWhite": {
-      "n/n": 0.995,
+      "n/n": 0.98,
       "SW1/n": 0.005,
+      "SW2/n": 0.005,
+      "SW3/n": 0.005,
+      "SW6/n": 0.005,
       "SW1/SW1": 0
     },
     "LP_LeopardComplex": {
@@ -378,6 +388,69 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "light": 0.3,
       "standard": 0.4,
       "dark": 0.3
+    },
+    "Silver Bay": {
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
+    },
+    "Silver Black": {
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
+    },
+    "Silver Buckskin": {
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
+    },
+    "Silver Seal": {
+      "light": 0.333,
+      "brushed bronze": 0.333,
+      "burnished": 0.333
+    },
+    "Silver Smoky Black": {
+      "steel": 0.5,
+      "rich black": 0.5
+    },
+    "Silver Grulla": {
+      "light": 0.3,
+      "standard": 0.4,
+      "dark": 0.3
+    },
+    "Silver Amber Champagne": {
+      "light": 0.333,
+      "medium": 0.333,
+      "deep": 0.333
+    },
+    "Silver Classic Champagne": {
+      "faded": 0.333,
+      "standard": 0.333,
+      "rich": 0.333
+    },
+    "Silver Sable Champagne": {
+      "faded": 0.333,
+      "standard": 0.333,
+      "rich": 0.333
+    },
+    "Silver Amber Cream Champagne": {
+      "light": 0.333,
+      "rich": 0.333,
+      "dark": 0.333
+    },
+    "Silver Classic Cream Champagne": {
+      "light": 0.333,
+      "silver": 0.333,
+      "charcoal": 0.333
+    },
+    "Silver Sable Cream Champagne": {
+      "light": 0.333,
+      "rich": 0.333,
+      "dark": 0.333
+    },
+    "Silver Ivory Champagne": {
+      "ice": 0.5,
+      "peachy": 0.5
     },
     "Dominant White": {
       "white": 1

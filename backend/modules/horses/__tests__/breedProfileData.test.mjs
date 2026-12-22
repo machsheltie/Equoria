@@ -131,7 +131,9 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
   // American Quarter Horse and the Arabian carry, and the Quarter Horse carries SW1, so the SW1 list grows 20 -> 21 by owner ruling.
   // Tori horse (Equoria-3i8kk, Q-DESK-665 A / Q-DESK-681 A, 2026-12-21): OMIA 000214-9796 lists SW1 in the Tori, so the SW1
   // list grows 21 -> 22 by owner ruling.
-  it('22 breeds admit SW1/n and 4 admit SW2/n', () => {
+  // American Quarter Horse and Quarab (Equoria-0r2eu, Q-DESK-969 A / Q-DESK-946 C, 2026-12-22): SW2 was found in 208 of
+  // 5,516 tested Quarter Horses (Avila 2022) and the Quarab carries what the Quarter Horse carries, so the SW2 list grows 4 -> 6.
+  it('22 breeds admit SW1/n and 6 admit SW2/n', () => {
     expect(splashCarriers('SW1')).toHaveLength(22);
     expect(splashCarriers('SW1')).toContain('Tori horse');
     expect(splashCarriers('SW1')).toContain('Quarab');
@@ -140,8 +142,10 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
     expect(splashCarriers('SW2')).toEqual([
       'American Indian Horse',
       'American Paint Horse',
+      'American Quarter Horse',
       'American Warmblood',
       'Lipizzan',
+      'Quarab',
     ]);
   });
 
@@ -176,9 +180,11 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
       },
     );
 
-    it('American Quarter Horse: W4/w x W20/w can have a W4/W20 foal, by the seed and the DB profile', () => {
-      for (const foal of foalOf('American Quarter Horse', { W_DominantWhite: 'W4/w' }, { W_DominantWhite: 'W20/w' })) {
-        expect(foal.W_DominantWhite).toBe('W4/W20');
+    // Equoria-0r2eu: the breed lost W4 (a Camarillo White family gene it never carried). Old contract: W4/w x W20/w gave
+    // W4/W20. New contract: the same rule with a gene the breed has, W10/w x W20/w gives W10/W20.
+    it('American Quarter Horse: W10/w x W20/w can have a W10/W20 foal, by the seed and the DB profile', () => {
+      for (const foal of foalOf('American Quarter Horse', { W_DominantWhite: 'W10/w' }, { W_DominantWhite: 'W20/w' })) {
+        expect(foal.W_DominantWhite).toBe('W10/W20');
       }
     });
 
