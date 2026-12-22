@@ -735,11 +735,14 @@ jobs:
         # had since added (Footprints, Tooltip, advanceOnboarding hoist).
         # vitest.config.ts testTimeout bumped 10s → 20s for jsdom 4-fork
         # contention headroom. Suite now 243/243 green.
+        # The last reporter writes the files this shard ran, which the result
+        # job compares with the files git tracks.
         run: >-
           npm run test:coverage --
           --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           --reporter=default --reporter=blob
           --outputFile.blob=vitest-blobs/blob-${{ matrix.shard }}.json
+          --reporter=./src/test/shardFilesReporter.ts
 
       - name: Upload test and coverage results — shard ${{ matrix.shard }}
         uses: actions/upload-artifact@v7
@@ -750,10 +753,20 @@ jobs:
           overwrite: true
           retention-days: 7
 
+      - name: Upload the list of files run — shard ${{ matrix.shard }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-files-${{ matrix.shard }}
+          path: ./frontend/vitest-shard-files/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
   # ──────────────────────────────────────────────────────────────────────────────
   # The frontend result (Equoria-orvio). Branch protection requires a check by
-  # this exact name, so it stays one job: it fails unless every shard passed and
-  # sent its results, then merges them into one test report and one coverage
+  # this exact name, so it stays one job: it fails unless every shard passed,
+  # sent its results, and together they ran every test and story file git tracks
+  # exactly once; then it merges them into one test report and one coverage
   # report. `always()` keeps a failed or cancelled shard from turning this check
   # into a skip, which GitHub would accept as a pass.
   # ──────────────────────────────────────────────────────────────────────────────
@@ -781,10 +794,19 @@ jobs:
           path: ./frontend/vitest-blobs
           merge-multiple: true
 
-      - name: Fail unless every shard passed and reported
+      - name: Download the file lists of every shard
+        uses: actions/download-artifact@v8
+        with:
+          pattern: frontend-files-*
+          path: ./frontend/vitest-shard-files
+          merge-multiple: true
+
+      - name: Fail unless every shard passed and every file ran once
         env:
           SHARD_RESULT: ${{ needs.frontend-tests-shard.result }}
-        run: node scripts/check-frontend-shards.mjs frontend/vitest-blobs 4
+        run: >-
+          node scripts/check-frontend-shards.mjs
+          frontend/vitest-blobs 4 frontend/vitest-shard-files
 
       - name: Install root dependencies
         run: npm ci --no-audit --no-fund
@@ -794,8 +816,8 @@ jobs:
         run: npm ci
 
       # A merged run is not a sharded one, so the reporter in vitest.config.ts
-      # that fails when a configured project ran nothing (Equoria-bnwip) checks
-      # the whole suite here.
+      # that fails when a configured project ran nothing (Equoria-bnwip) runs
+      # here too. It cannot see files one shard left out; the check above does.
       - name: Merge test and coverage results
         working-directory: ./frontend
         run: npx vitest run --merge-reports=vitest-blobs --coverage

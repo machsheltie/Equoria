@@ -38,7 +38,15 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/', 'src/test/', '**/*.d.ts', '**/*.config.*', '**/index.ts'],
+      exclude: [
+        'node_modules/',
+        'src/test/',
+        // Tests and their helpers (horseCutOutChecks.ts) are not product code.
+        '**/__tests__/**',
+        '**/*.d.ts',
+        '**/*.config.*',
+        '**/index.ts',
+      ],
     },
     projects: [
       {

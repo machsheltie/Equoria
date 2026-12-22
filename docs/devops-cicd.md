@@ -482,14 +482,35 @@ of paintings. A shard cannot split a file, so those checks now sit in
 be dealt out the same way.
 
 `Frontend Tests (Vitest)` is the required check and stands for all four. It
-runs even when a shard fails or is cancelled (`if: always()`), and
-`scripts/check-frontend-shards.mjs` fails it unless the matrix succeeded and
-every shard sent its results. It then merges them (`vitest --merge-reports`),
-which gives the one `frontend-coverage` artifact and lets
-`RequireAllProjectsReporter` check that both Vitest projects ran (it stands
-down inside a shard). No frontend coverage thresholds are set today. One added
-to `vitest.config.ts` would also apply to each shard's partial coverage, so
-switch it off on the shard command then and leave it to the merge step.
+runs even when a shard fails or is cancelled (`if: always()`, which
+`check-critical-jobs-mirrors.mjs` accepts on this one job only). First it runs
+`scripts/check-frontend-shards.mjs`, which fails closed unless the matrix
+succeeded, every shard sent its results and its list of files, and the lists
+together hold every `*.test.*`, `*.spec.*` and `*.stories.*` file git tracks
+under `frontend/src` exactly once, at this commit.
+
+That file comparison is there because a shard can pass while leaving files out.
+`RequireAllProjectsReporter` (Equoria-bnwip) stands down inside a shard, and
+the merge only asks that each project ran something in one of the four. Each
+shard writes its list with `frontend/src/test/shardFilesReporter.ts`. The check
+lists the expected files from git, not from Vitest, so it cannot repeat what
+Vitest dropped. A new kind of test file, or a new Vitest project, has to be
+added to the patterns in the script; until then the check is red.
+
+The job then merges the results (`vitest --merge-reports`), which gives the one
+`frontend-coverage` artifact. No frontend coverage thresholds are set today. One
+added to `vitest.config.ts` would also apply to each shard's partial coverage,
+so switch it off on the shard command then and leave it to the merge step.
+
+"Re-run failed jobs" is safe to use here. A shard that is not run again keeps
+the result and list its earlier attempt uploaded, and GitHub's download action
+reaches them: "By default with no token specified, the action will only be able
+to download from the current workflow run and any previous run attempts"
+([GitHub Blog, Get started with v4 of GitHub Actions
+Artifacts](https://github.blog/news-insights/product-news/get-started-with-v4-of-github-actions-artifacts/)).
+No re-run of these jobs has been tried here yet. If an earlier upload were not
+reachable, the check would fail on the missing file, not pass; "Re-run all jobs"
+then makes every file again.
 
 Add a shard when one passes about 8 minutes: change the matrix list and the
 count on the check's command line together
