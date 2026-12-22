@@ -188,6 +188,8 @@ export const allRowEntryPoints = [
   // Groom career progression and payroll, unscoped job wrappers.
   'runGroomCareerProgression',
   'runSalaryProcessing',
+  // Rider hire dates left behind by an older server: every rider (Equoria-cs5sh.3).
+  'repairRiderHireDates',
   // Hall of fame rounds, daily news.
   'runHallOfFameRounds',
   'postDailyNewsEntries',

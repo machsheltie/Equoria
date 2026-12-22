@@ -13,21 +13,30 @@
  * weekly pay from the player automatically. The owner's manual groom payday (q262,
  * POST /api/v1/staff/payroll/grooms/run behind the emailed staff check-in) is unchanged.
  *
+ * Before the riders, it corrects any hire date an older server left behind during a deploy
+ * (Equoria-cs5sh.3).
+ *
  * The job name and lock key are kept so the heartbeat history and health checks carry on.
  */
 
 import logger from '../../utils/logger.mjs';
 import { settleEndedGroomPayWeek } from '../../modules/grooms/index.mjs';
-import { settleEndedRiderPayWeek } from '../../modules/riders/index.mjs';
+import { repairRiderHireDates, settleEndedRiderPayWeek } from '../../modules/riders/index.mjs';
 
 /** Settle the pay week that has just ended, for grooms and then riders. */
 export async function runSalaryProcessing() {
-  // Each pass in its own try, so a groom-pass failure never skips the riders, nor the reverse.
+  // Each pass in its own try, so one that fails never skips the others.
   try {
     const results = await settleEndedGroomPayWeek();
     logger.info(`[cronJobService] Groom pay week settled: ${JSON.stringify(results)}`);
   } catch (error) {
     logger.error(`[cronJobService] Error settling the groom pay week: ${error.message}`);
+  }
+  try {
+    const corrected = await repairRiderHireDates();
+    logger.info(`[cronJobService] Rider hire dates corrected: ${corrected}`);
+  } catch (error) {
+    logger.error(`[cronJobService] Error correcting rider hire dates: ${error.message}`);
   }
   try {
     const results = await settleEndedRiderPayWeek();

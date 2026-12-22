@@ -8,7 +8,7 @@
  * Real DB, real hire / dismiss / roster routes, the real weekly career pass.
  *
  * Game-wide suite lock exclusive (Equoria-g750f.7): runs incrementWeeklyCareerWeeks over
- * every player's rows.
+ * every player's rows, and the weekly pay-week job and hire-date repair over every rider.
  *
  * @gameWideLock exclusive
  */
@@ -25,7 +25,9 @@ import config from '../../../config/config.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { incrementWeeklyCareerWeeks } from '../../trainers/index.mjs';
+import { runSalaryProcessing } from '../../../services/jobs/weeklySalariesJob.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
+import { repairRiderHireDates } from '../services/riderHireDateRepair.mjs';
 
 const PREFIX = 'TestFixture-riderHiredAt';
 const tag = () => randomBytes(4).toString('hex');
@@ -109,6 +111,25 @@ async function rosterOf({ user, token }) {
   expect(res.status).toBe(200);
   return res.body.data;
 }
+
+/**
+ * A pool hire by the server that ran before hiredAt existed. Its hire transaction is today's
+ * without the hiredAt write, so the real route runs and the column goes back to what it held.
+ * Resolves to when the hire was recorded.
+ */
+async function hireByOldServer(token, riderId) {
+  const { hiredAt } = await riderRow(riderId);
+  expect((await hire(token, riderId)).status).toBe(201);
+  await prisma.rider.update({ where: { id: riderId }, data: { hiredAt } });
+  return hireRecordedAt(riderId);
+}
+const hireRecordedAt = async riderId =>
+  (
+    await prisma.userTransaction.findFirst({
+      where: { category: 'riderHire', metadata: { path: ['riderId'], equals: riderId } },
+      orderBy: { createdAt: 'desc' },
+    })
+  ).createdAt;
 
 /** Run `action`, and check `hiredAt` of the rider it returns lies within the run. */
 async function expectHiredDuring(action) {
@@ -235,5 +256,87 @@ describe('Rider.hiredAt (Equoria-cs5sh.3)', () => {
     expect((await riderRow(rider.id)).hiredAt).toEqual(createdLongAgo);
     await incrementWeeklyCareerWeeks();
     expect((await riderRow(rider.id)).careerWeeks).toBe(1);
+  }, 60000);
+});
+
+describe('a pool hire by an older server during a deploy (Codex r81 finding 2)', () => {
+  const hiredInJune = new Date('2026-06-01T12:00:00.000Z');
+
+  it('the weekly pay-week job replaces the previous holder hire date with the real one', async () => {
+    const player = await makeUser();
+    const rider = await makeRider({ hiredAt: hiredInJune });
+    const recordedAt = await hireByOldServer(player.token, rider.id);
+    expect((await rosterOf(player))[0].hiredDate).toBe(hiredInJune.toISOString());
+
+    await runSalaryProcessing();
+
+    expect((await riderRow(rider.id)).hiredAt).toEqual(recordedAt);
+    expect((await rosterOf(player))[0].hiredDate).toBe(recordedAt.toISOString());
+
+    // Run again: nothing moves.
+    await repairRiderHireDates();
+    expect((await riderRow(rider.id)).hiredAt).toEqual(recordedAt);
+  }, 60000);
+
+  it('a rider with no hire date, hired and let go by the old server, gets its date and ages again', async () => {
+    const player = await makeUser();
+    const rider = await makeRider();
+    const recordedAt = await hireByOldServer(player.token, rider.id);
+    // The old server's let-go: back to the pool, hiredAt untouched.
+    await prisma.rider.update({ where: { id: rider.id }, data: { userId: null, freeAgentSince: new Date() } });
+
+    await repairRiderHireDates();
+    expect((await riderRow(rider.id)).hiredAt).toEqual(recordedAt);
+    await incrementWeeklyCareerWeeks();
+    expect((await riderRow(rider.id)).careerWeeks).toBe(1);
+  }, 60000);
+
+  it('leaves right dates alone: a hire by this server, a never-hired rider, a rider whose hire has no record', async () => {
+    const player = await makeUser();
+    const hired = await makeRider({ hiredAt: hiredInJune });
+    const waiting = await makeRider();
+    const unrecorded = await makeRider({ hiredAt: hiredInJune });
+    expect((await hire(player.token, hired.id)).status).toBe(201);
+    const { hiredAt } = await riderRow(hired.id);
+    // The hire's record is written after its date in the same transaction; at midnight
+    // taking the record's time could move the hire into the next pay week.
+    await prisma.userTransaction.updateMany({
+      where: { userId: player.user.id, category: 'riderHire' },
+      data: { createdAt: new Date(hiredAt.getTime() + 4000) },
+    });
+
+    await repairRiderHireDates();
+
+    expect((await riderRow(hired.id)).hiredAt).toEqual(hiredAt);
+    expect((await riderRow(waiting.id)).hiredAt).toBeNull();
+    expect((await riderRow(unrecorded.id)).hiredAt).toEqual(hiredInJune);
+  }, 60000);
+
+  it('a hire committing while the repair waits for the rider keeps its own date', async () => {
+    const player = await makeUser();
+    const rider = await makeRider({ hiredAt: hiredInJune });
+    await hireByOldServer(player.token, rider.id);
+    const newerHire = new Date(Date.now() + 3600000);
+
+    let repair;
+    await prisma.$transaction(
+      async tx => {
+        await tx.rider.update({ where: { id: rider.id }, data: { hiredAt: newerHire } });
+        const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+        repair = Promise.allSettled([repairRiderHireDates()]);
+        let waiting = 0;
+        for (let i = 0; i < 100 && waiting === 0; i += 1) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+          [{ waiting }] = await prisma.$queryRaw`
+          SELECT COUNT(*)::int AS waiting FROM pg_locks l
+          WHERE NOT l.granted AND ${pid}::int = ANY(pg_blocking_pids(l.pid))`;
+        }
+        expect(waiting).toBeGreaterThan(0);
+      },
+      { timeout: 15000 },
+    );
+    expect((await repair)[0].status).toBe('fulfilled');
+
+    expect((await riderRow(rider.id)).hiredAt).toEqual(newerHire);
   }, 60000);
 });
