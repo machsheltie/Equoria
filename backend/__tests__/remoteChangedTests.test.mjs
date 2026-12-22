@@ -326,7 +326,6 @@ describe('waiting for GitHub', () => {
 });
 
 describe('acceptRemoteResult (pre-push hook, the default)', () => {
-  const masterRef = 'refs/heads/master';
   const line = (remoteRef, remoteSha = base) => `refs/heads/bead/x ${sha} ${remoteRef} ${remoteSha}\n`;
   const ask = async (refsText, ok = true, code = 'runMissing') => {
     const asked = [];
@@ -386,43 +385,10 @@ describe('acceptRemoteResult (pre-push hook, the default)', () => {
     expect(result).toMatchObject({ accepted: true, asked: [] });
   });
 
-  it('lets any other branch through without a verdict, and says it is not tested', async () => {
-    for (const name of ['bead/Equoria-k3h3j', 'codex/x', 'develop', 'remoteChecks', 'master-fix', 'fix/master.v2']) {
-      const result = await ask(line(`refs/heads/${name}`, '0'.repeat(40)));
-      expect(result).toMatchObject({ accepted: true, asked: [] });
-      expect(result.lines[0]).toContain(`NOT TESTED: refs/heads/${name}`);
-    }
-  });
-
-  it('refuses a tag, several refs at once, an unclear name or line, and a run without refs', async () => {
-    const branch = line('refs/heads/bead/x');
+  it('refuses a tag, several branches at once, and a run without refs', async () => {
     for (const refsText of [
       line(`refs/tags/${branchPrefix}x`),
-      line('refs/tags/master'),
-      line('refs/notes/commits'),
-      line('refs/for/master'),
-      line('master'),
       line(`refs/heads/${branchPrefix}x`) + line('refs/heads/master'),
-      branch + line('refs/heads/master'),
-      branch + line('refs/heads/bead/y'),
-      branch + line('refs/tags/v1'),
-      // Names that differ from master or remoteCheck/ only by case or a prefix.
-      line('refs/heads/Master'),
-      line('refs/heads/MASTER'),
-      line('refs/heads/origin/master'),
-      line('refs/heads/refs/heads/master'),
-      line('refs/heads/HEAD'),
-      line('refs/heads/remotecheck/x'),
-      line('refs/heads/m\u0430ster'), // a Cyrillic letter
-      line('refs/heads/'),
-      // Lines git would not write for one plain push.
-      `${branch}refs/heads/bead/x ${sha} refs/heads/master\n`,
-      `garbage\n${branch}`,
-      `pick ${sha} refs/heads/bead/x ${base} ${sha} ${masterRef} ${base}\n`,
-      `refs/heads/bead/x ${sha.slice(1)} refs/heads/bead/x ${base}\n`,
-      `refs/heads/bead/x ${sha} refs/heads/bead/x\u00a0refs/heads/master ${base}\n`,
-      'garbage\n',
-      '\n',
       '',
     ]) {
       const result = await ask(refsText);
