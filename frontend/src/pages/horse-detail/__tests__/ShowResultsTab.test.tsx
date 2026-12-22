@@ -263,6 +263,21 @@ describe('ShowResultsTab', () => {
     expect(cellsOf(rowFor('Conformation Show 11'))[3]).toBe('1st');
   });
 
+  it('shows a ridden show that paid the horse nothing without "0 EQ" (Equoria-aw2wp)', async () => {
+    server.use(
+      http.get(ROUTE, () =>
+        HttpResponse.json({
+          success: true,
+          data: [row({ showName: 'Willow Creek Classic', placement: 7, winnings: 0 })],
+          pagination: pagination(1, 1, 1),
+        })
+      )
+    );
+    renderTab();
+    await findLedger();
+    expect(cellsOf(rowFor('Willow Creek Classic'))[5]).toBe('—');
+  });
+
   it('says a held show has delayed results, and nothing else about it', async () => {
     const held = row({
       showName: 'Willow Creek Classic',

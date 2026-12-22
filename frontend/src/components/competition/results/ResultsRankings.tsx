@@ -217,6 +217,22 @@ function groupByClass(rows: ParticipantResult[]) {
   return groups;
 }
 
+/** What a place was paid. Nothing won is said as no prize, never as "0 EQ" (Equoria-aw2wp). */
+function Prize({ result }: { result: ParticipantResult }) {
+  const paysNothing =
+    result.prizeWon === 0 ||
+    (result.prizeWon === null && (result.conformationAward !== null || result.rank === null));
+  if (paysNothing) {
+    return (
+      <span role="img" aria-label="no prize">
+        —
+      </span>
+    );
+  }
+  // Unknown (null) renders as an em dash labelled "unknown amount".
+  return <Currency amount={result.prizeWon ?? Number.NaN} />;
+}
+
 interface ResultsRankingsProps {
   isLoading: boolean;
   error: string | null;
@@ -427,8 +443,7 @@ const ResultsRankings = memo(function ResultsRankings({
                           : 'text-slate-400'
                       }
                     >
-                      {/* Unknown (null) renders as an em dash labelled "unknown amount". */}
-                      <Currency amount={result.prizeWon ?? Number.NaN} />
+                      <Prize result={result} />
                     </span>
                   </td>
                 </tr>

@@ -215,12 +215,15 @@ const ResultCard = memo(
 
         {/* Summary Row */}
         <div className="flex items-center justify-between border-t border-[var(--glass-border)] pt-3 text-sm">
-          <div className="flex items-center">
-            <Wallet className="h-4 w-4 text-[var(--role-success-text)] mr-1" aria-hidden="true" />
-            <span className="text-role-primary">
-              <Currency amount={totalPrize} />
-            </span>
-          </div>
+          {/* A show that paid the player nothing has no prize to show (Equoria-aw2wp). */}
+          {totalPrize > 0 && (
+            <div className="flex items-center">
+              <Wallet className="h-4 w-4 text-[var(--role-success-text)] mr-1" aria-hidden="true" />
+              <span className="text-role-primary">
+                <Currency amount={totalPrize} />
+              </span>
+            </div>
+          )}
           <div className="flex items-center" data-testid="horse-points-total">
             <Star className="h-4 w-4 text-[var(--role-accent-text)] mr-1" aria-hidden="true" />
             <span className="text-role-primary">{totalHorsePoints ?? '—'} Horse Points</span>

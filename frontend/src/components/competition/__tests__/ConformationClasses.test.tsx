@@ -1,6 +1,7 @@
 /**
  * What the player reads of a Conformation Show's age classes (Equoria-ywt9y.2; owner
- * rulings Q-DESK-880, 991 and 1058).
+ * rulings Q-DESK-880, 991 and 1058), and no "0 EQ" where nothing could be won
+ * (Equoria-aw2wp).
  *
  * Real components, hooks and api client; only the network is stubbed (MSW). Every class
  * name comes from the server's answer: the browser holds no list of them.
@@ -263,6 +264,18 @@ describe('the results window', () => {
     expect(headings()).toEqual([]);
     expect(grouped(table)).toEqual([[null, ['Silver Thistle', 'Harrow Bell']]]);
   });
+
+  it.each([
+    ['a paid conformation show', 'conformation', 0],
+    ['a free conformation show', 'conformation', null],
+    ['a ridden show', 'ridden', 0],
+  ])('fourth place in %s says no prize, never 0 EQ', async (_label, showType, prize) => {
+    stubResults([['Quiet Ember', 4, 55, prize]], { showType, prize: 600 });
+    await openResults();
+    const cell = screen.getByTestId('prize-value');
+    expect(cell).not.toHaveTextContent('0 EQ');
+    expect(within(cell).getByLabelText('no prize')).toBeInTheDocument();
+  });
 });
 
 describe('My Results cards', () => {
@@ -302,8 +315,9 @@ describe('My Results cards', () => {
     expect(screen.getByTestId('result-card')).toHaveTextContent('100 EQ');
   });
 
-  it('shows no class line for a result without one', () => {
+  it('shows no class line for a result without one, and no 0 EQ for a show that paid nothing', () => {
     card({});
     expect(screen.queryByTestId('result-class')).not.toBeInTheDocument();
+    expect(screen.getByTestId('result-card')).not.toHaveTextContent('EQ');
   });
 });

@@ -90,8 +90,8 @@ function WinningsCell({ row }: { row: HorseShowResultRow }) {
       {`${award.ribbon} ribbon`}
     </span>
   ) : null;
-  // A conformation placing that was paid nothing has its ribbon alone.
-  if (row.winnings === null || (row.conformationAward && row.winnings === 0)) {
+  // A placing that was paid nothing has its ribbon alone, never "0 EQ".
+  if (!row.winnings) {
     return ribbon ?? <>{UNKNOWN}</>;
   }
   return (
