@@ -1,7 +1,7 @@
 /**
  * MessageBoardPage — Community Message Board (Epic 11 + 19B-1)
  *
- * Five-section community board backed by the live /api/forum API.
+ * Six-section community board backed by the live /api/forum API.
  * Features: thread list (paginated), create thread modal, clickable thread rows.
  *
  * Data source: ForumThread + ForumPost via useThreads() / useCreateThread() hooks.
@@ -71,6 +71,11 @@ const sectionConfig: Record<ForumSection, { label: string; emoji: string; descri
     label: 'Services',
     emoji: '🛠️',
     description: 'Training, grooms & more',
+  },
+  clubs: {
+    label: 'Clubs',
+    emoji: '🤝',
+    description: 'Find your club or welcome new members',
   },
   venting: {
     label: 'Venting',

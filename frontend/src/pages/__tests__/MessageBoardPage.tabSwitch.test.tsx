@@ -66,6 +66,22 @@ describe('MessageBoardPage — section tab switching (Equoria-o5hub.30)', () => 
     });
   });
 
+  it('has a Clubs board with its own name and description (Equoria-qpt5q, Q-DESK-909)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Welcome to Equoria Forums');
+
+    const tab = screen.getByRole('tab', { name: /clubs/i });
+    expect(screen.getAllByRole('tab')).toHaveLength(6);
+    await user.click(tab);
+
+    expect(screen.getByText('Find your club or welcome new members')).toBeInTheDocument();
+    expect(await screen.findByText('No threads yet in Clubs')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('new-post-button'));
+    expect(await screen.findByText('New Thread in Clubs')).toBeInTheDocument();
+  });
+
   it('switching to a section with no threads shows the honest empty state', async () => {
     const user = userEvent.setup();
     renderPage();

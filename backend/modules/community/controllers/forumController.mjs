@@ -47,7 +47,7 @@ import { activityAsSeen, findThreadPageHidingWriters } from '../services/forumTh
 const _viewLog = new Map();
 const viewCooldownMs = 60 * 60 * 1000; // 1 hour
 
-const validSections = ['general', 'art', 'sales', 'services', 'venting'];
+const validSections = ['general', 'art', 'sales', 'services', 'clubs', 'venting'];
 const threadsPerPage = 20;
 
 /**

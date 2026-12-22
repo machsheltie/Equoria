@@ -173,7 +173,8 @@ describe('CommunityPage — hub stats four-state (Equoria-r4cyk)', () => {
   });
 
   // SUCCESS — every stat shows its real API value; the sections stat comes
-  // from the shared forumSections constant (5), not a magic literal.
+  // from the shared forumSections constant (6 since the Clubs board, Q-DESK-909),
+  // not a magic literal.
   it('renders real API values for every stat on success', async () => {
     stubHappy();
 
@@ -184,10 +185,11 @@ describe('CommunityPage — hub stats four-state (Equoria-r4cyk)', () => {
     // Discipline clubs = 2, breed clubs = 1 (+ Inductees also 1).
     expect(screen.getAllByText('2').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(1);
-    // Unread = 3, Conversations = 4, Nominees = 2 (Sections = 5).
+    // Unread = 3, Conversations = 4, Nominees = 2 (Sections = 6).
     expect(screen.getAllByText('3').length).toBeGreaterThanOrEqual(1);
     expect(await screen.findAllByText('4')).not.toHaveLength(0);
-    expect(await screen.findAllByText('5')).not.toHaveLength(0);
+    expect(await screen.findAllByText('6')).not.toHaveLength(0);
+    expect(screen.getByText(/club recruiting/i)).toBeInTheDocument();
     expect(screen.queryByText('…')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

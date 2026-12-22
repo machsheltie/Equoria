@@ -1242,7 +1242,7 @@ paths:
         - {
             name: section,
             in: query,
-            schema: { type: string, enum: [general, art, sales, services, venting] },
+            schema: { type: string, enum: [general, art, sales, services, clubs, venting] },
           }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
       responses:

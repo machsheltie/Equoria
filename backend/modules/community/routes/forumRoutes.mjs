@@ -38,7 +38,7 @@ const handleValidation = (req, res, next) => {
   next();
 };
 
-const validSections = ['general', 'art', 'sales', 'services', 'venting'];
+const validSections = ['general', 'art', 'sales', 'services', 'clubs', 'venting'];
 
 router.get(
   '/threads',

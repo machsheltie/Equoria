@@ -82,20 +82,20 @@ test.describe('Community', () => {
     await expect(breedTab).toHaveAttribute('aria-selected', 'true', { timeout: 5000 });
   });
 
-  test('AC3: /message-board renders 5 section tabs and a real thread list', async ({ page }) => {
+  test('AC3: /message-board renders 6 section tabs and a real thread list', async ({ page }) => {
     await page.goto('/message-board', { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByRole('heading', { name: 'Message Board' }).first()).toBeVisible({
       timeout: 20000,
     });
 
-    // The section-tabs container holds the 5 board sections
+    // The section-tabs container holds the 6 board sections
     const sectionTabs = page.locator('[data-testid="section-tabs"]');
     await expect(sectionTabs).toBeVisible({ timeout: 10000 });
 
-    // 5 tabs (general, art, sales, services, venting) — by selector
+    // 6 tabs (general, art, sales, services, clubs, venting) — by selector
     const tabButtons = page.locator('[data-testid^="section-tab-"]');
-    await expect(tabButtons).toHaveCount(5, { timeout: 5000 });
+    await expect(tabButtons).toHaveCount(6, { timeout: 5000 });
 
     // The thread list region is mounted (whether populated or skeleton/empty)
     await expect(page.locator('[data-testid="thread-list"]')).toBeVisible({ timeout: 10000 });

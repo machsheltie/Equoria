@@ -2,7 +2,7 @@
  * CommunityPage — Community Hub (Epic 11 — Community Features)
  *
  * Central hub for all community features, linking to:
- * - Message Board (/message-board): General discussion, art, sales, services
+ * - Message Board (/message-board): General discussion, art, sales, services, clubs
  * - Clubs (/clubs): Discipline and breed associations with governance
  * - Messages/Inbox (/messages): Direct messaging between players
  * - Hall of Fame (/hall-of-fame): nominated and inducted horses (Equoria-vb1n0)
@@ -204,7 +204,7 @@ const CommunityPageContent: React.FC = () => {
     {
       title: 'Message Board',
       description:
-        'Join the conversation. General chat, art sharing, horse sales, services, and community venting.',
+        'Join the conversation. General chat, art sharing, horse sales, services, club recruiting, and community venting.',
       href: '/message-board',
       icon: <MessageSquare />,
       role: 'info',

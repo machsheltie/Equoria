@@ -4,7 +4,7 @@
 
 import { apiClient } from '../http/apiClient.js';
 
-export type ForumSection = 'general' | 'art' | 'sales' | 'services' | 'venting';
+export type ForumSection = 'general' | 'art' | 'sales' | 'services' | 'clubs' | 'venting';
 
 /**
  * Canonical board sections — mirrors the backend's VALID_SECTIONS
@@ -17,6 +17,7 @@ export const forumSections: readonly ForumSection[] = [
   'art',
   'sales',
   'services',
+  'clubs',
   'venting',
 ] as const;
 
