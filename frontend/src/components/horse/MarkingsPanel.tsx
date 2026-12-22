@@ -21,6 +21,7 @@
 
 import React from 'react';
 import type { HorseMarkings } from '@/pages/horse-detail/HorseDetailPageTypes';
+import '@/styles/horseCare.css';
 
 interface MarkingsPanelProps {
   markings?: HorseMarkings | null;
@@ -87,18 +88,16 @@ const MarkingsPanel: React.FC<MarkingsPanelProps> = ({ markings, inline = false 
     return inline ? notRecorded : null;
   }
 
-  // In the ledger the value column is right-aligned, so the chip rows are too.
-  const chipRow = inline ? 'flex flex-wrap justify-end gap-1.5' : 'flex flex-wrap gap-1.5';
-
   const lines = (
-    <div className={inline ? 'space-y-1' : 'space-y-2 text-sm fantasy-body'}>
+    <div
+      className={
+        inline ? 'horse-markings__lines horse-markings__lines--inline' : 'horse-markings__lines'
+      }
+    >
       {hasFace && (
         <div data-testid="markings-face">
-          <span className="text-[var(--text-secondary)]">Face: </span>
-          <span
-            className="font-medium text-[var(--text-primary)]"
-            data-testid="markings-face-value"
-          >
+          <span className="horse-markings__part">Face: </span>
+          <span className="horse-markings__value" data-testid="markings-face-value">
             {capitalize(faceMarking)}
           </span>
         </div>
@@ -106,8 +105,8 @@ const MarkingsPanel: React.FC<MarkingsPanelProps> = ({ markings, inline = false 
 
       {hasLegs && legMarkings && (
         <div data-testid="markings-legs">
-          <span className="text-[var(--text-secondary)]">Legs: </span>
-          <span className="font-medium text-[var(--text-primary)]">
+          <span className="horse-markings__part">Legs: </span>
+          <span className="horse-markings__value">
             {(Object.keys(legLabels) as Array<keyof typeof legLabels>)
               .map((leg) => `${legLabels[leg]}: ${capitalize(legMarkings[leg])}`)
               .join(', ')}
@@ -116,12 +115,12 @@ const MarkingsPanel: React.FC<MarkingsPanelProps> = ({ markings, inline = false 
       )}
 
       {hasAdvanced && (
-        <div data-testid="markings-advanced" className={chipRow}>
+        <div data-testid="markings-advanced" className="horse-markings__tags">
           {presentAdvanced.map(([key]) => (
             <span
               key={key}
               data-testid={`markings-advanced-${key}`}
-              className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-900/30 border border-amber-500/40 text-amber-300"
+              className="horse-markings__tag horse-markings__tag--advanced"
             >
               {advancedLabels[key]}
             </span>
@@ -130,12 +129,12 @@ const MarkingsPanel: React.FC<MarkingsPanelProps> = ({ markings, inline = false 
       )}
 
       {hasModifiers && (
-        <div data-testid="markings-modifiers" className={chipRow}>
+        <div data-testid="markings-modifiers" className="horse-markings__tags">
           {presentModifiers.map(([key]) => (
             <span
               key={key}
               data-testid={`markings-modifier-${key}`}
-              className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800/50 border border-slate-500/40 text-slate-300"
+              className="horse-markings__tag"
             >
               {modifierLabels[key]}
             </span>
@@ -150,14 +149,8 @@ const MarkingsPanel: React.FC<MarkingsPanelProps> = ({ markings, inline = false 
   }
 
   return (
-    <div
-      className="mt-3 p-3 rounded-md bg-[var(--surface-subtle)] border border-[var(--border-subtle)]"
-      data-testid="markings-panel"
-    >
-      <h3
-        className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)] mb-2"
-        data-testid="markings-panel-title"
-      >
+    <div className="horse-markings" data-testid="markings-panel">
+      <h3 className="horse-markings__title" data-testid="markings-panel-title">
         Markings
       </h3>
       {lines}

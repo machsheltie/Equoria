@@ -9,6 +9,7 @@
 
 import React from 'react';
 import { useCareStatus } from '@/hooks/api/useGroomCare';
+import '@/styles/horsePage.css';
 import '@/styles/foalGroomingStrip.css';
 
 const foalDays = 21;
@@ -42,11 +43,15 @@ const FoalGroomingStrip: React.FC<{ horseId: number }> = ({ horseId }) => {
   const groomed = new Set(foal.groomedDays ?? []);
 
   return (
-    <section aria-labelledby="foal-strip-heading" data-testid="foal-grooming-strip">
-      <h3 id="foal-strip-heading" className="type-section-heading mb-3">
+    <section
+      className="horse-page-section"
+      aria-labelledby="foal-strip-heading"
+      data-testid="foal-grooming-strip"
+    >
+      <h3 id="foal-strip-heading" className="horse-page-title">
         The First Three Weeks
       </h3>
-      <p className="foal-strip__caption fantasy-body">
+      <p className="foal-strip__caption">
         Day {foal.day} of {foalDays}
       </p>
       <ol className="foal-strip__row" aria-label="Grooming, day by day">
@@ -63,7 +68,7 @@ const FoalGroomingStrip: React.FC<{ horseId: number }> = ({ horseId }) => {
           );
         })}
       </ol>
-      <p className="foal-strip__legend fantasy-caption">
+      <p className="horse-page-quiet">
         A filled mark is a day the groom was with {data?.horseName ?? 'the foal'}; an empty ring is
         a day missed.
       </p>

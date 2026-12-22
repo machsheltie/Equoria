@@ -3,10 +3,13 @@
  * request 2026-10-23, Equoria-0l0tq). Filled by level, always labelled with the
  * level word, so the state is never carried by colour alone. Excellent is green,
  * Very Good yellow-green, Good yellow, Fair orange, Bad red (--health-* tokens).
+ * The five segments are cut into the slate like the page's other meters.
  */
 
 import React from 'react';
 import { formatHealth, healthWords, type HealthWord } from '@/lib/healthWords';
+import '@/styles/horsePage.css';
+import '@/styles/horseCare.css';
 
 const colorVarByWord: Record<HealthWord, string> = {
   Excellent: 'var(--health-excellent)',
@@ -31,7 +34,7 @@ export const HealthLevelBar: React.FC<HealthLevelBarProps> = ({ title, level, te
 
   return (
     <div data-testid={testId}>
-      <p className="fantasy-caption text-[var(--text-secondary)] mb-1">{title}</p>
+      <p className="horse-page-label">{title}</p>
       <div
         role="meter"
         aria-label={title}
@@ -39,24 +42,23 @@ export const HealthLevelBar: React.FC<HealthLevelBarProps> = ({ title, level, te
         aria-valuemax={healthWords.length}
         aria-valuenow={filledSegments}
         aria-valuetext={word ?? 'Unknown'}
-        className="flex gap-1 h-2.5 mb-1"
+        className="horse-health__gauge"
       >
         {healthWords.map((_, index) => (
           <span
             key={index}
             data-testid={`${testId}-segment`}
             data-filled={index < filledSegments}
-            className="flex-1 rounded-sm"
-            style={{
-              backgroundColor:
-                word !== null && index < filledSegments
-                  ? colorVarByWord[word]
-                  : 'var(--border-muted)',
-            }}
+            className="horse-health__segment"
+            style={
+              word === null
+                ? undefined
+                : ({ '--horse-health-colour': colorVarByWord[word] } as React.CSSProperties)
+            }
           />
         ))}
       </div>
-      <p className="fantasy-body text-[var(--text-primary)]" data-testid={`${testId}-label`}>
+      <p className="horse-page-text" data-testid={`${testId}-label`}>
         {word ?? '—'}
       </p>
     </div>

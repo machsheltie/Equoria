@@ -43,6 +43,7 @@ import type { StaffFamiliarity } from '@/lib/api/horses';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { formatDate } from '@/lib/formatDate';
 import type { HorseCareStatus } from '@/lib/api/horseCareStatus';
+import '@/styles/horsePage.css';
 import '@/styles/horseCare.css';
 
 /** "Last Trained: May 3, 2026" under a staff line; glows when ready now. */
@@ -58,7 +59,7 @@ const CareDate: React.FC<{
     data-glow={ready === true ? 'ready' : 'none'}
   >
     {label}: {formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' }, 'Never')}
-    {ready === true && <span className="sr-only"> (ready now)</span>}
+    {ready === true && <span className="horse-status__spoken"> (ready now)</span>}
   </span>
 );
 
@@ -139,19 +140,19 @@ const StaffRow: React.FC<{
   /** Shown whatever this line's own read is doing (the care date). */
   after?: React.ReactNode;
 }> = ({ label, testId, isPending, error, loadingText, onRetry, children, after }) => (
-  <div className="horse-status__row">
-    <dt>{label}</dt>
-    <dd data-testid={testId}>
+  <div className="horse-page-ledger__row">
+    <dt className="horse-page-ledger__label">{label}</dt>
+    <dd className="horse-page-ledger__value" data-testid={testId}>
       {isPending ? (
-        <span className="text-[var(--text-muted)]" role="status">
+        <span className="horse-page-quiet" role="status">
           {loadingText}
         </span>
       ) : error ? (
-        <span className="inline-flex flex-wrap items-center justify-end gap-3">
+        <span className="horse-care__line">
           <InlineError message={userMessageFor(error).message} />
           <button
             type="button"
-            className="fantasy-caption underline text-[var(--text-secondary)]"
+            className="horse-page-link horse-page-link--standalone"
             onClick={onRetry}
           >
             Try Again
@@ -165,7 +166,7 @@ const StaffRow: React.FC<{
   </div>
 );
 
-const assignLinkClass = 'text-[var(--gold-400)] hover:underline';
+const assignLinkClass = 'horse-page-link horse-page-link--standalone';
 
 type VisitCareTeam = Record<
   'trainer' | 'groom' | 'rider',
@@ -183,24 +184,28 @@ const visitorRoles = [
  * the visit, with no assign links.
  */
 export const VisitorCareTeam: React.FC<{ careTeam: VisitCareTeam | null }> = ({ careTeam }) => (
-  <section className="horse-status" aria-labelledby="care-team-heading" data-testid="care-team">
-    <h3 id="care-team-heading" className="type-section-heading mb-3">
+  <section
+    className="horse-page-section"
+    aria-labelledby="care-team-heading"
+    data-testid="care-team"
+  >
+    <h3 id="care-team-heading" className="horse-page-title">
       Care Team
     </h3>
-    <dl className="horse-status__record">
+    <dl className="horse-page-ledger">
       {visitorRoles.map((role) => {
         const member = careTeam?.[role.key] ?? null;
         return (
-          <div key={role.key} className="horse-status__row">
-            <dt>{role.label}</dt>
-            <dd data-testid={`care-team-${role.key}`}>
+          <div key={role.key} className="horse-page-ledger__row">
+            <dt className="horse-page-ledger__label">{role.label}</dt>
+            <dd className="horse-page-ledger__value" data-testid={`care-team-${role.key}`}>
               {member ? (
                 <span>
                   {member.name}{' '}
                   {isStaffLevel(member.starLevel) && <StaffLevelStars level={member.starLevel} />}
                 </span>
               ) : (
-                <span className="text-[var(--text-secondary)]">{role.none}</span>
+                <span className="horse-care__vacant">{role.none}</span>
               )}
             </dd>
           </div>
@@ -244,11 +249,15 @@ const CareTeamSection: React.FC<{
     riderRows.find((a) => a.isActive && Number(a.horseId) === horseId) ?? null;
 
   return (
-    <section className="horse-status" aria-labelledby="care-team-heading" data-testid="care-team">
-      <h3 id="care-team-heading" className="type-section-heading mb-3">
+    <section
+      className="horse-page-section"
+      aria-labelledby="care-team-heading"
+      data-testid="care-team"
+    >
+      <h3 id="care-team-heading" className="horse-page-title">
         Care Team
       </h3>
-      <dl className="horse-status__record">
+      <dl className="horse-page-ledger">
         <StaffRow
           label="Assigned Trainer"
           testId="care-team-trainer"
@@ -271,10 +280,10 @@ const CareTeamSection: React.FC<{
           }
         >
           {trainer.assignment ? (
-            <span className="inline-flex flex-wrap items-center justify-end gap-3">
+            <span className="horse-care__line">
               <Link
                 to={`/trainers/${trainer.assignment.trainerId}`}
-                className="text-[var(--text-primary)] hover:underline"
+                className="horse-page-link horse-page-link--standalone"
                 data-testid="care-team-trainer-link"
               >
                 {trainer.assignment.trainerName}
@@ -286,12 +295,12 @@ const CareTeamSection: React.FC<{
                 personality={trainer.assignment.trainerPersonality}
                 size="sm"
               />
-              <span className="text-sm text-[var(--text-secondary)]">
+              <span className="horse-care__fee">
                 <Currency amount={trainer.fee} /> per session
               </span>
             </span>
           ) : (
-            <span className="text-[var(--text-secondary)]">
+            <span className="horse-care__vacant">
               No trainer assigned.{' '}
               <Link to={`/trainers?horseId=${horseId}`} className={assignLinkClass}>
                 Assign Trainer
@@ -327,7 +336,7 @@ const CareTeamSection: React.FC<{
               {isStaffLevel(groom.starLevel) && <StaffLevelStars level={groom.starLevel} />}
             </span>
           ) : (
-            <span className="text-[var(--text-secondary)]">
+            <span className="horse-care__vacant">
               No groom assigned.{' '}
               <Link to={`/grooms?horseId=${horseId}`} className={assignLinkClass}>
                 Assign Groom
@@ -353,7 +362,7 @@ const CareTeamSection: React.FC<{
               )}
             </span>
           ) : (
-            <span className="text-[var(--text-secondary)]">
+            <span className="horse-care__vacant">
               No rider assigned.{' '}
               {onAssignRider ? (
                 <button type="button" className={assignLinkClass} onClick={onAssignRider}>

@@ -40,9 +40,9 @@ import { useHorseCareStatus } from '@/hooks/api/useHorseCareStatus';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { getBreedName } from '@/lib/utils';
 import { colorWithShade } from '@/lib/coatColor';
-import { Button } from '@/components/ui/button';
 import MarkingsPanel from '@/components/horse/MarkingsPanel';
 import type { Horse } from './HorseDetailPageTypes';
+import '@/styles/horsePage.css';
 import '@/styles/horseCare.css';
 
 type Glow = 'ready' | 'overdue' | null;
@@ -53,9 +53,11 @@ const LedgerRow: React.FC<{ label: string; children: React.ReactNode; testId?: s
   children,
   testId,
 }) => (
-  <div className="horse-status__row">
-    <dt>{label}</dt>
-    <dd data-testid={testId}>{children}</dd>
+  <div className="horse-page-ledger__row">
+    <dt className="horse-page-ledger__label">{label}</dt>
+    <dd className="horse-page-ledger__value" data-testid={testId}>
+      {children}
+    </dd>
   </div>
 );
 
@@ -66,12 +68,12 @@ const CareDateRow: React.FC<{
   glow: Glow;
   testId: string;
 }> = ({ label, date, glow, testId }) => (
-  <div className="horse-status__row">
-    <dt>{label}</dt>
-    <dd data-testid={testId} data-glow={glow ?? 'none'}>
+  <div className="horse-page-ledger__row">
+    <dt className="horse-page-ledger__label">{label}</dt>
+    <dd className="horse-page-ledger__value" data-testid={testId} data-glow={glow ?? 'none'}>
       {formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' }, 'Never')}
-      {glow === 'ready' && <span className="sr-only"> (ready now)</span>}
-      {glow === 'overdue' && <span className="sr-only"> (more than a week ago)</span>}
+      {glow === 'ready' && <span className="horse-status__spoken"> (ready now)</span>}
+      {glow === 'overdue' && <span className="horse-status__spoken"> (more than a week ago)</span>}
     </dd>
   </div>
 );
@@ -98,12 +100,12 @@ const OverviewTab: React.FC<{
   const bondScore = isOwnedFoal ? foalBondScore : horse.bondScore;
 
   return (
-    <div className="space-y-6" data-testid="horse-detail-overview">
-      <section className="horse-status" aria-labelledby="horse-status-heading">
-        <h3 id="horse-status-heading" className="type-section-heading mb-3">
+    <div data-testid="horse-detail-overview">
+      <section className="horse-page-section" aria-labelledby="horse-status-heading">
+        <h3 id="horse-status-heading" className="horse-page-title">
           Horse Details
         </h3>
-        <div className="horse-status__body">
+        <div className="horse-page-columns">
           <div className="horse-status__condition">
             <HealthLevelBar
               title="Health Status"
@@ -118,13 +120,11 @@ const OverviewTab: React.FC<{
             {typeof bondScore === 'number' && (
               <div data-testid="horse-bond">
                 <div className="horse-status__bond-head">
-                  <p className="fantasy-caption text-[var(--text-secondary)]">Bond</p>
-                  <p className="fantasy-body text-[var(--text-primary)] tabular-nums">
-                    {bondScore}
-                  </p>
+                  <p className="horse-page-label">Bond</p>
+                  <p className="horse-status__bond-value">{bondScore}</p>
                 </div>
                 <div
-                  className="horse-status__bond-track"
+                  className="horse-page-meter"
                   role="meter"
                   aria-label="Bond"
                   aria-valuenow={bondScore}
@@ -132,23 +132,25 @@ const OverviewTab: React.FC<{
                   aria-valuemax={100}
                 >
                   <div
-                    className="horse-status__bond-fill"
-                    style={{
-                      transform: `scaleX(${Math.min(100, Math.max(0, bondScore)) / 100})`,
-                    }}
+                    className="horse-page-meter__fill"
+                    style={
+                      {
+                        '--horse-page-meter-value': Math.min(100, Math.max(0, bondScore)) / 100,
+                      } as React.CSSProperties
+                    }
                   />
                 </div>
               </div>
             )}
           </div>
 
-          <dl className="horse-status__record">
+          <dl className="horse-page-ledger">
             <LedgerRow label="Breed" testId="horse-detail-breed">
               {getBreedName(horse.breed)}
             </LedgerRow>
             {horse.breedRegistrationStatus === 'ineligible' && (
               <LedgerRow label="Registration" testId="horse-breed-registration">
-                <span className="horse-status__registration-ineligible">
+                <span className="horse-page-tone--warning">
                   Ineligible for automatic Camarillo White registration
                 </span>
               </LedgerRow>
@@ -164,7 +166,7 @@ const OverviewTab: React.FC<{
               )}
             </LedgerRow>
             <LedgerRow label="Gender">
-              <span className="capitalize">{horse.gender}</span>
+              <span className="horse-status__gender">{horse.gender}</span>
             </LedgerRow>
             {/* Equoria-lsi5 + Equoria-iwy3 — phenotype.colorName is the visible
                 color. Legacy horses (phenotype: null) never read 'Unknown';
@@ -182,17 +184,15 @@ const OverviewTab: React.FC<{
                 {horse.temperament ?? 'not recorded'}
               </span>
               {onOpenTemperamentReference && (
-                <Button
+                <button
                   type="button"
-                  variant="link"
-                  size="sm"
                   onClick={onOpenTemperamentReference}
-                  className="text-xs h-auto p-0 ml-2"
+                  className="horse-page-link horse-page-link--standalone horse-status__learn"
                   data-testid="temperament-reference-open"
                   aria-label="Open temperament reference"
                 >
                   Learn more
-                </Button>
+                </button>
               )}
             </LedgerRow>
             {care && (
@@ -208,16 +208,16 @@ const OverviewTab: React.FC<{
           </dl>
         </div>
         {!visit && careStatus.isPending && (
-          <p className="fantasy-caption text-[var(--text-muted)] mt-3" role="status">
+          <p className="horse-page-loading" role="status">
             Loading shoeing, training and grooming dates…
           </p>
         )}
         {!visit && careStatus.isError && (
-          <div className="mt-3 flex items-center gap-3" data-testid="care-status-error">
+          <div className="horse-status__failed" data-testid="care-status-error">
             <InlineError message={userMessageFor(careStatus.error).message} />
             <button
               type="button"
-              className="fantasy-caption underline text-[var(--text-secondary)]"
+              className="horse-page-button horse-page-button--quiet"
               onClick={() => careStatus.refetch()}
             >
               Try Again

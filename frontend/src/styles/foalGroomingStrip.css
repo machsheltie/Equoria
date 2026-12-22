@@ -39,7 +39,7 @@
 .foal-strip__mark--today {
   background: transparent;
   border: 2px solid var(--gold-light);
-  box-shadow: 0 0 0 3px var(--gold-dim);
+  outline: 3px solid var(--gold-dim);
 }
 
 .foal-strip__mark--ahead {
@@ -49,7 +49,17 @@
   background: var(--border-muted);
 }
 
-.foal-strip__legend {
-  margin: 0;
-  color: var(--text-muted);
+/* Contrast themes drop backgrounds, so a groomed day would look like a missed
+   one and a day still to come would vanish: draw both in the system's text
+   colour. Their sizes still tell them apart. */
+@media (forced-colors: active) {
+  .foal-strip__mark--groomed,
+  .foal-strip__mark--ahead {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .foal-strip__mark--groomed {
+    border-color: CanvasText;
+  }
 }

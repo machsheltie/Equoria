@@ -14,9 +14,9 @@
  * Triggered from the HorseDetailPage temperament line (Equoria-8k7k).
  *
  * Design-system migration (Equoria-o5hub.20 / DECISIONS.md §8): the
- * page-local `fixed inset-0` overlay is replaced by the canonical GameDialog
- * (Radix supplies Escape close / focus trap / scroll lock — the manual
- * keydown listener was removed). Status colors use role tokens.
+ * page-local overlay is replaced by the canonical GameDialog (it supplies
+ * Escape close / focus trap / scroll lock). Inside it the twelve are a ruled
+ * list on the horse page's shared look (Equoria-mz0at.6), not a stack of cards.
  */
 
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -29,8 +29,8 @@ import {
   GameDialogHeader,
   GameDialogTitle,
 } from '@/components/ui/game';
-import { Surface } from '@/components/ui/Surface';
-import { SectionLoading } from '@/components/ui/state';
+import '@/styles/horsePage.css';
+import '@/styles/horseCare.css';
 
 export interface TemperamentReferenceModalProps {
   isOpen: boolean;
@@ -49,67 +49,59 @@ const TemperamentReferenceModal = ({
     <GameDialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <GameDialogContent size="lg" data-testid="temperament-reference-modal">
         <GameDialogHeader>
-          <GameDialogTitle id="temperament-reference-title" className="text-lg">
-            Temperament Reference
-          </GameDialogTitle>
+          <GameDialogTitle id="temperament-reference-title">Temperament Reference</GameDialogTitle>
         </GameDialogHeader>
 
-        <GameDialogBody className="max-h-[70vh]">
+        <GameDialogBody className="horse-temperaments">
           {isLoading && (
             <div data-testid="temperament-reference-loading">
-              <SectionLoading label="Loading temperament reference" minHeight="160px" />
+              <p
+                className="horse-page-loading"
+                role="status"
+                aria-label="Loading temperament reference"
+              >
+                Loading temperament reference…
+              </p>
             </div>
           )}
 
           {error && (
             <div
-              className="rounded-[var(--radius-md)] border border-[var(--role-danger-border)] bg-[var(--badge-danger-bg)] p-4"
+              className="horse-page-notice horse-page-notice--danger"
+              role="alert"
               data-testid="temperament-reference-error"
             >
-              <div className="flex items-start gap-3">
-                <AlertCircle
-                  className="h-5 w-5 text-[var(--status-danger)] mt-0.5"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p className="text-sm font-semibold text-[var(--status-danger)]">
-                    Failed to load temperament reference
-                  </p>
-                  <p className="text-sm text-role-secondary mt-1">
-                    {userMessageFor(error).message}
-                  </p>
-                </div>
+              <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+              <div className="horse-page-notice__body">
+                <p className="horse-page-notice__title">Failed to load temperament reference</p>
+                <p className="horse-page-quiet">{userMessageFor(error).message}</p>
               </div>
             </div>
           )}
 
           {data && (
-            <div className="space-y-3" data-testid="temperament-reference-list">
+            <ul className="horse-temperaments__list" data-testid="temperament-reference-list">
               {data.definitions.map((def) => {
                 const isHighlighted = highlightTemperament === def.name;
                 return (
-                  /* Nested inside the dialog overlay — Surface(subtle), never blurs */
-                  <Surface
+                  <li
                     key={def.name}
-                    variant="subtle"
                     data-testid={`temperament-def-${def.name.toLowerCase()}`}
-                    className={`p-4 ${
-                      isHighlighted ? 'border-[var(--gold-primary)] bg-[var(--btn-gold-bg)]' : ''
-                    }`}
+                    className={
+                      isHighlighted
+                        ? 'horse-temperaments__entry horse-temperaments__entry--own'
+                        : 'horse-temperaments__entry'
+                    }
                   >
-                    <div className="flex items-baseline justify-between mb-1">
-                      <h3 className="font-semibold text-role-primary">{def.name}</h3>
-                      {isHighlighted && (
-                        <span className="text-xs uppercase tracking-wider text-[var(--gold-light)]">
-                          This horse
-                        </span>
-                      )}
+                    <div className="horse-temperaments__name">
+                      <h3 className="horse-page-subtitle">{def.name}</h3>
+                      {isHighlighted && <span className="horse-temperaments__own">This horse</span>}
                     </div>
-                    <p className="text-sm text-role-secondary mb-2">{def.description}</p>
-                  </Surface>
+                    <p className="horse-page-text">{def.description}</p>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </GameDialogBody>
       </GameDialogContent>

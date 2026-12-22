@@ -1,9 +1,9 @@
-import { EmptyState } from '@/components/ui/EmptyState';
-import { GameBadge } from '@/components/ui/game/GameBadge';
-import { ErrorState, SectionLoading } from '@/components/ui/state';
+import { InlineError } from '@/components/ui/state';
 import type { useFoalDevelopment } from '@/hooks/api/useBreeding';
 import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
+import '@/styles/horsePage.css';
+import '@/styles/horseCare.css';
 
 const badgeLabels = [
   ['bond-25', 'Bond 25'],
@@ -23,58 +23,62 @@ export default function FoalDevelopmentSection({
   const badges = badgeLabels.filter(([id]) => earnedIds.has(id));
 
   return (
-    <section aria-labelledby="foal-development-heading">
-      <h3 id="foal-development-heading" className="type-section-heading mb-3">
+    <section className="horse-page-section" aria-labelledby="foal-development-heading">
+      <h3 id="foal-development-heading" className="horse-page-title">
         Foal Development
       </h3>
       {development.isPending ? (
-        <SectionLoading label="Loading foal development" minHeight={64} />
+        <p className="horse-page-loading" role="status" aria-label="Loading foal development">
+          Loading foal development…
+        </p>
       ) : development.isError ? (
-        <ErrorState
-          title="Could not load foal development"
-          message={userMessageFor(development.error).message}
-          retry={{ label: 'Try Again', onClick: development.refetch }}
-          focusOnMount={false}
-        />
+        <div className="horse-care__failed">
+          <p className="horse-page-subtitle">Could not load foal development</p>
+          <InlineError message={userMessageFor(development.error).message} />
+          <button
+            type="button"
+            className="horse-page-button horse-page-button--quiet"
+            onClick={() => development.refetch()}
+          >
+            Try Again
+          </button>
+        </div>
       ) : activities.length === 0 && badges.length === 0 ? (
-        <EmptyState
-          variant="first-use"
-          title="No groom activities recorded yet"
-          description="No badges earned yet"
-        />
+        <>
+          <p className="horse-page-text">No groom activities recorded yet</p>
+          <p className="horse-page-quiet">No badges earned yet</p>
+        </>
       ) : (
-        <div className="space-y-4">
+        <div className="horse-page-columns">
           <div>
-            <h4 className="type-card-title mb-2">Groom Activity History</h4>
+            <h4 className="horse-page-subtitle">Groom Activity History</h4>
             {activities.length > 0 ? (
-              <ul className="divide-y divide-[var(--border-muted)]">
+              <ul className="horse-page-ledger horse-foal__history">
                 {activities.map(({ id, description, timestamp }) => (
-                  <li key={id} className="flex flex-wrap justify-between gap-x-4 py-2">
-                    <span className="fantasy-body">{description}</span>
-                    <time dateTime={timestamp} className="fantasy-caption text-[var(--text-muted)]">
+                  <li key={id} className="horse-page-ledger__row">
+                    <span>{description}</span>
+                    <time dateTime={timestamp} className="horse-page-ledger__label">
                       {formatDate(timestamp)}
                     </time>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="fantasy-caption text-[var(--text-muted)]">
-                No groom activities recorded yet
-              </p>
+              <p className="horse-page-quiet">No groom activities recorded yet</p>
             )}
           </div>
           <div>
-            <h4 className="type-card-title mb-2">Earned Badges</h4>
+            <h4 className="horse-page-subtitle">Earned Badges</h4>
             {badges.length > 0 ? (
-              <ul className="flex flex-wrap gap-2">
+              <ul className="horse-foal__badges">
                 {badges.map(([id, label]) => (
-                  <li key={id}>
-                    <GameBadge>{label}</GameBadge>
+                  <li key={id} className="horse-foal__badge">
+                    {label}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="fantasy-caption text-[var(--text-muted)]">No badges earned yet</p>
+              <p className="horse-page-quiet">No badges earned yet</p>
             )}
           </div>
         </div>

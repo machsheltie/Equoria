@@ -217,12 +217,12 @@
   transition: var(--transition-hover);
 }
 
-.horse-page-button.horse-page-button:hover {
+.horse-page-button.horse-page-button:hover:where(:not([aria-busy='true'])) {
   border-color: var(--gold-primary);
   background: var(--horse-page-plate-hover);
 }
 
-.horse-page-button.horse-page-button:active {
+.horse-page-button.horse-page-button:active:where(:not([aria-busy='true'])) {
   background: var(--horse-page-plate-pressed);
   transform: translateY(1px);
 }
@@ -267,11 +267,11 @@
   mask-size: 51% 51%;
 }
 
-.horse-page-button--primary:hover::before {
+.horse-page-button--primary:hover:where(:not([aria-busy='true']))::before {
   --horse-page-brass: var(--horse-page-brass-hover);
 }
 
-.horse-page-button--primary:active::before {
+.horse-page-button--primary:active:where(:not([aria-busy='true']))::before {
   --horse-page-brass: var(--horse-page-brass-pressed);
 }
 
@@ -288,7 +288,7 @@
   color: var(--status-danger);
 }
 
-.horse-page-button.horse-page-button--danger:hover {
+.horse-page-button.horse-page-button--danger:hover:where(:not([aria-busy='true'])) {
   background:
     linear-gradient(var(--btn-destructive-bg-hover), var(--btn-destructive-bg-hover)),
     var(--horse-page-ground);
@@ -302,7 +302,7 @@
   color: var(--gold-light);
 }
 
-.horse-page-button.horse-page-button--quiet:hover {
+.horse-page-button.horse-page-button--quiet:hover:where(:not([aria-busy='true'])) {
   border-color: var(--gold-dim);
   color: var(--gold-bright);
 }
@@ -626,7 +626,7 @@ button.horse-page-choice {
   font-size: var(--text-sm);
 }
 
-.horse-page-choice.horse-page-choice:hover {
+.horse-page-choice.horse-page-choice:hover:where(:not([aria-busy='true'])) {
   background: var(--horse-page-plate-off);
 }
 
@@ -661,14 +661,41 @@ button.horse-page-choice {
 
 /* The name dims; the note stays readable, because it says why. */
 .horse-page-choice.horse-page-choice:disabled {
-  background: none;
   color: var(--text-muted);
   cursor: not-allowed;
 }
 
+.horse-page-choice.horse-page-choice:disabled:where(:not([aria-busy='true'])) {
+  background: none;
+}
+
+/* Pending: the words stay readable, a picked one keeps its fill, and a turning
+   ring takes the tick's place. */
 .horse-page-choice.horse-page-choice[aria-busy='true'] {
   color: var(--text-primary);
   cursor: progress;
+}
+
+.horse-page-choice.horse-page-choice:is(
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [aria-selected='true']
+  )[aria-busy='true'] {
+  color: var(--gold-bright);
+}
+
+.horse-page-choice.horse-page-choice[aria-busy='true']::after {
+  position: absolute;
+  top: calc(50% - 7px);
+  right: var(--space-4);
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--gold-light);
+  border-top-color: transparent;
+  border-radius: var(--radius-circle);
+  content: '';
+  animation: horse-page-turn var(--horse-page-turn-duration) linear infinite;
 }
 
 /* A text box, number box or select. Put a horse-page-label above it; mark a
@@ -799,6 +826,7 @@ button.horse-page-choice {
   }
 
   .horse-page-button[aria-busy='true']::after,
+  .horse-page-choice.horse-page-choice[aria-busy='true']::after,
   .horse-page-loading::before {
     animation-duration: var(--horse-page-turn-duration-reduced);
   }
@@ -817,6 +845,7 @@ button.horse-page-choice {
 }
 
 :root[data-reduced-motion='true'] .horse-page-button[aria-busy='true']::after,
+:root[data-reduced-motion='true'] .horse-page-choice.horse-page-choice[aria-busy='true']::after,
 :root[data-reduced-motion='true'] .horse-page-loading::before {
   animation: horse-page-turn var(--horse-page-turn-duration-reduced) linear infinite !important;
 }
@@ -859,8 +888,8 @@ button.horse-page-choice {
     content: none;
   }
 
-  .horse-page-button.horse-page-button:hover,
-  .horse-page-choice.horse-page-choice:hover {
+  .horse-page-button.horse-page-button:hover:where(:not([aria-busy='true'])),
+  .horse-page-choice.horse-page-choice:hover:where(:not([aria-busy='true'])) {
     border-color: Highlight;
   }
 
@@ -939,9 +968,20 @@ button.horse-page-choice {
   }
 
   .horse-page-button[aria-busy='true']::after,
+  .horse-page-choice.horse-page-choice[aria-busy='true']::after,
   .horse-page-loading::before {
     border-color: CanvasText;
     border-top-color: Canvas;
     forced-color-adjust: none;
+  }
+
+  /* On a picked choice the ring sits on the Highlight fill. */
+  .horse-page-choice.horse-page-choice:is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true']
+    )[aria-busy='true']::after {
+    border-color: HighlightText;
+    border-top-color: Highlight;
   }
 }

@@ -1,55 +1,321 @@
 /**
- * The horse page's Current Status ledger and Care area (Equoria-jaeot,
- * Equoria-j765w.2; owner rulings q67 / q71, 2026-10-26). Authored CSS over the
- * Celestial Night tokens: no tiles, no card wall. Current Status is a stable
- * ledger (condition bars beside a care record); the Care area is tonight's line
- * in the horse's care journal, open until the player grooms her.
+ * The horse page's Horse Details, Care Team and Foal Development sections
+ * (Equoria-mz0at.6), built on the shared look in horsePage.css: this file holds
+ * only what that one does not. Also the Care area of the action bar, the Home
+ * grooming reminder, the show record line and the tab bar. Authored CSS over the
+ * Celestial Night tokens: ledgers and ruled lists, no tiles, no card wall.
  */
 
-/* ── Current Status ────────────────────────────────────────────────── */
-
-.horse-status__body {
-  display: grid;
-  gap: var(--space-5);
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 768px) {
-  .horse-status__body {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: var(--space-6);
-  }
-}
+/* ── Horse Details: condition beside the record ────────────────────── */
 
 .horse-status__condition {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
+}
+
+/* The five health and hunger segments, cut into the slate like a meter. */
+.horse-health__gauge {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  height: 14px;
+  margin-bottom: var(--space-1);
+  padding: 2px;
+  border: 1px solid var(--horse-page-field-edge);
+  border-radius: var(--radius-sm);
+  background: var(--horse-page-well);
+}
+
+.horse-health__segment {
+  border-radius: 2px;
+  background: var(--horse-page-ridge);
+}
+
+.horse-health__segment[data-filled='true'] {
+  background: var(--horse-health-colour);
 }
 
 .horse-status__bond-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: var(--space-1);
 }
 
-.horse-status__bond-track {
-  height: 0.625rem;
-  border-radius: var(--radius-sm);
-  background: var(--border-muted);
+.horse-status__bond-head .horse-status__bond-value {
+  margin: 0 0 var(--space-1);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.horse-status__gender {
+  text-transform: capitalize;
+}
+
+/* "Learn more" beside the temperament: a full tap height without a taller row. */
+.horse-status__learn {
+  margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+/* The care dates glow by the server's verdict; the words carry it too. */
+.horse-page-ledger__value[data-glow='ready'],
+.horse-status__care-date[data-glow='ready'] {
+  color: var(--health-excellent);
+  text-shadow: var(--glow-text-ready);
+}
+
+.horse-page-ledger__value[data-glow='overdue'] {
+  color: var(--health-bad);
+  text-shadow: var(--glow-text-danger);
+}
+
+/* Read by assistive technology, not drawn. */
+.horse-status__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
   overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.horse-status__bond-fill {
-  width: 100%;
-  height: 100%;
+.horse-status__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* ── Care Team ─────────────────────────────────────────────────────── */
+
+/* A person's name with their stars, manner and fee, or a failed read. */
+.horse-care__line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-3);
+}
+
+.horse-care__fee,
+.horse-care__vacant {
+  color: var(--text-secondary);
+}
+
+.horse-care__fee {
+  font-size: var(--text-sm);
+}
+
+/* Last Trained / Last Groomed under a Care Team staff line (Equoria-67yn9). */
+.horse-status__care-date {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* ── Familiarity under a Care Team person (Equoria-40uae) ───────────── */
+
+.horse-status__familiarity {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A full tap height without a wide gap around the line. */
+.horse-status__familiarity-why summary {
+  margin: calc(-1 * var(--space-2)) 0;
+  padding: var(--space-3) 0;
+  cursor: pointer;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.horse-status__familiarity-why ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ── Foal Development ──────────────────────────────────────────────── */
+
+.horse-care__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.horse-care__failed > p {
+  margin: 0;
+}
+
+/* The activity takes the room; its date stays beside it. */
+.horse-foal__history .horse-page-ledger__row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* Earned badges: small brass plates, pinned in a row. */
+.horse-foal__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.horse-foal__badge {
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--horse-page-brass-edge);
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--gold-dim), var(--gold-primary), var(--gold-light));
-  transform-origin: left center;
-  transition: transform var(--duration-slow, 400ms) var(--ease-reward, ease-out);
+  background: var(--horse-page-brass);
+  box-shadow:
+    inset 0 2px 0 -1px var(--gold-bright),
+    var(--shadow-subtle);
+  color: var(--horse-page-brass-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
+/* ── Markings (the ledger row and the foal's birth card) ───────────── */
+
+.horse-markings {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-border);
+}
+
+.horse-markings__title {
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.horse-markings__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.horse-markings__lines--inline {
+  gap: var(--space-1);
+}
+
+.horse-markings__part {
+  color: var(--text-secondary);
+}
+
+.horse-markings__value {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.horse-markings__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* The ledger and the birth card set their values to the right. */
+.horse-markings__lines--inline .horse-markings__tags {
+  justify-content: flex-end;
+}
+
+/* Engraved tags: gilt under an unusual marking, silver under a coat effect. */
+.horse-markings__tag {
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--tier-silver);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.horse-markings__tag--advanced {
+  border-bottom-color: var(--gold-primary);
+  color: var(--gold-light);
+}
+
+/* ── Temperament guide (dialog) ────────────────────────────────────── */
+
+.horse-temperaments.horse-temperaments {
+  max-height: 70vh;
+}
+
+.horse-temperaments__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.horse-temperaments__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-5);
+  padding: var(--space-3) var(--space-3);
+  border-bottom: 1px solid var(--horse-page-ridge);
+  border-left: 3px solid transparent;
+}
+
+@media (min-width: 640px) {
+  .horse-temperaments__entry {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    align-items: baseline;
+  }
+}
+
+/* This horse's own: a gilt edge and the words, never the edge alone. */
+.horse-temperaments__entry--own {
+  border-left-color: var(--gold-primary);
+  background: var(--shell-slate-link-active);
+}
+
+.horse-temperaments__name .horse-page-subtitle {
+  margin: 0;
+}
+
+.horse-temperaments__own {
+  color: var(--gold-light);
+  font-size: var(--text-sm);
+}
+
+/* ── Contrast themes ───────────────────────────────────────────────── */
+
+/* Backgrounds are dropped here, so filled segments are drawn in the system's
+   text colour and empty ones get an edge. */
+@media (forced-colors: active) {
+  .horse-health__segment {
+    border: 1px solid CanvasText;
+  }
+
+  .horse-health__segment[data-filled='true'] {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .horse-status__bond-head .horse-status__bond-value,
+  .horse-status__care-date,
+  .horse-status__familiarity,
+  .horse-status__familiarity-why summary,
+  .horse-markings__part,
+  .horse-markings__title,
+  .horse-care__fee,
+  .horse-care__vacant {
+    color: CanvasText;
+  }
+}
+
+/* ── Lines the Disciplines tab still borrows ───────────────────────── */
+
+/* DisciplineScoresSection uses these two until it moves to the shared ledger. */
 .horse-status__record {
   margin: 0;
   border-top: 1px solid var(--glass-border);
@@ -75,60 +341,6 @@
   color: var(--text-primary);
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.horse-status__row dd[data-glow='ready'] {
-  color: var(--health-excellent);
-  text-shadow: var(--glow-text-ready);
-}
-
-.horse-status__row dd[data-glow='overdue'] {
-  color: var(--health-bad);
-  text-shadow: var(--glow-text-danger);
-}
-
-.horse-status__registration-ineligible {
-  color: var(--role-warning-text);
-}
-
-/* Last Trained / Last Groomed under a Care Team staff line (Equoria-67yn9). */
-.horse-status__care-date {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-}
-
-.horse-status__care-date[data-glow='ready'] {
-  color: var(--health-excellent);
-  text-shadow: var(--glow-text-ready);
-}
-
-/* ── Familiarity under a Care Team person (Equoria-40uae) ───────────── */
-
-.horse-status__familiarity {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.horse-status__familiarity-why {
-  margin-top: var(--space-1);
-}
-
-.horse-status__familiarity-why summary {
-  cursor: pointer;
-  color: var(--text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.horse-status__familiarity-why ul {
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
 }
 
 /* ── Groom Horse in Quick Actions (Equoria-7dje4) ───────────────────── */
@@ -178,12 +390,6 @@
 
 .groom-action__error {
   white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .horse-status__bond-fill {
-    transition: none;
-  }
 }
 
 /* ── Home reminder: tonight's grooming ─────────────────────────────── */
