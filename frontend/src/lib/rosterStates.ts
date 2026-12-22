@@ -97,7 +97,9 @@ export function rosterBreedingWords(
     const days = gameDayIndex(horse.breedingCooldownEndsAt) - gameDayIndex(now);
     return days > 0 ? `Resting, ${dayCount(days)}` : null;
   }
-  return Object.hasOwn(fixedBreedingWords, state) ? (fixedBreedingWords[state] ?? null) : null;
+  return Object.prototype.hasOwnProperty.call(fixedBreedingWords, state)
+    ? (fixedBreedingWords[state] ?? null)
+    : null;
 }
 
 export function rosterStates(
