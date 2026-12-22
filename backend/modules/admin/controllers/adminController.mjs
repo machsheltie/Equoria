@@ -26,12 +26,7 @@ import {
   getTraitMetadata,
 } from '../../traits/index.mjs';
 import { can } from '../../staff/index.mjs';
-import {
-  cancelShowByOwner,
-  createEventParade,
-  EventParadeRefusal,
-  ShowCancelRefusal,
-} from '../../competition/index.mjs';
+import { cancelShowByOwner, ShowCancelRefusal } from '../../competition/index.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -312,37 +307,6 @@ export async function triggerFoaling(req, res) {
       message: 'Failed to run foaling job',
       error: error.message,
     });
-  }
-}
-
-/**
- * POST /api/v1/admin/shows/event-parade — Owner only (Equoria-ni6lx; owner rulings
- * Q-DESK-487 and Q-DESK-524). The game's own Parade of the current month's seasonal
- * event: Stacey names it, picks its discipline and sets its entry fee (and an optional
- * level) when the month's theme is up; the game then pays out 100% of the fees. It is
- * refused while the month's theme is not published. Once created its fee cannot change
- * and only the owner can cancel it (Q-DESK-801).
- */
-export async function createSeasonalParade(req, res, next) {
-  const { name, discipline, level, entryFee, description } = req.body ?? {};
-  try {
-    const show = await createEventParade({ name, discipline, level, entryFee, description });
-    logger.info(`[adminController] Owner opened seasonal Parade ${show.id}`);
-    return res.status(201).json({ success: true, data: { show } });
-  } catch (error) {
-    if (error instanceof EventParadeRefusal) {
-      return res
-        .status(error.code === 'themeNotPublished' ? 409 : 400)
-        .json({ success: false, code: error.code, message: error.message });
-    }
-    if (error?.code === 'P2002') {
-      return res.status(409).json({
-        success: false,
-        code: 'showNameTaken',
-        message: 'A show with that name already exists',
-      });
-    }
-    return next(error);
   }
 }
 

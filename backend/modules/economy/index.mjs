@@ -84,3 +84,7 @@ export {
 // Equoria-m1wpx (owner ruling Q-DESK-661): owed weekly rewards are granted automatically by
 // the nightly job (services/jobs/owedWeeklyRewardsJob.mjs).
 export { grantOwedWeeklyRewards } from './inventory/services/weeklyRewardClaim.mjs';
+
+// Equoria-ni6lx: the monthly theme's Parades reach the competition module through a port the
+// app layer fills (competition imports economy, so not the other way).
+export { registerThemeParades } from './inventory/services/themeParadePort.mjs';

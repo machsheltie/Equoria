@@ -25,6 +25,8 @@
  *    be fixed; its items, draft or published, change only before its month starts (and no
  *    theme is created once its month has started), and never drop a piece a week uses.
  *
+ * The theme also carries the month's event Parades (themeParadePlan.mjs, Equoria-ni6lx).
+ *
  * Release gate (design T-12, Equoria-s6ctz): the reward and every theme item pass the shared
  * theme-item release gate (tackShop/services/themeItemReleaseGate.mjs), because a piece
  * scores exactly like its ordinary twin (Q-DESK-579). Parade decorations wait for the
@@ -57,6 +59,7 @@ import {
   ThemeItemNotReleasableError,
   themeItemReleaseProblem,
 } from '../../tackShop/services/themeItemReleaseGate.mjs';
+import { describeParades, paradePlanProblem, paradePlanUpdate } from './themeParadePlan.mjs';
 
 export const weeklyTaskScheduleCapability = 'seasonal.schedule';
 
@@ -116,6 +119,7 @@ export function describeTheme(theme) {
     story: theme.story,
     status: theme.status,
     publishedAt: theme.publishedAt,
+    parades: describeParades(theme),
     items: theme.items
       .map(item => ({ itemId: item.itemId, name: itemName(item.itemId) }))
       .sort((a, b) => a.itemId.localeCompare(b.itemId)),
@@ -195,14 +199,18 @@ function mapUnique(error, code, message) {
 
 /**
  * Create a month's theme as a draft, or change an existing one.
- * @param {{ actor: {id: string, role: string}, monthKey: string, name: string, story?: string|null, itemIds: string[], now?: Date }} input
+ * @param {{ actor: {id: string, role: string}, monthKey: string, name: string, story?: string|null, itemIds: string[], parades?: {disciplines: string[], entryFee: number|null}, now?: Date }} input
  */
-export async function saveTheme({ actor, monthKey, name, story, itemIds, now }) {
+export async function saveTheme({ actor, monthKey, name, story, itemIds, parades, now }) {
   if (!isThemeMonthKey(monthKey)) {
     throw refuse(400, 'monthKey', 'A theme month is written YYYY-MM.');
   }
   validateThemeText({ name, story });
   validateThemeItems(itemIds);
+  const paradeProblem = paradePlanProblem(parades);
+  if (paradeProblem) {
+    throw refuse(400, 'themeParades', paradeProblem);
+  }
   const { startsAt, endsAt } = monthBounds(monthKey);
   // The clock is read again inside the transaction, once the theme lock is held: a save
   // queued behind another across the first of the month is judged on the month it runs in.
@@ -226,6 +234,15 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, now }) 
           include: themeInclude,
         });
         const before = existing ? describeTheme(existing) : null;
+        // Judged under the theme lock, which the opening of the Parades also takes.
+        const paradeData = paradePlanUpdate(existing, parades);
+        if (!paradeData) {
+          throw refuse(
+            409,
+            'paradesOpened',
+            'This month’s Parades have opened, so they can no longer be changed.',
+          );
+        }
         let themeId;
         if (!existing) {
           if (monthStarted) {
@@ -233,7 +250,7 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, now }) 
           }
           themeId = (
             await tx.seasonalTheme.create({
-              data: { monthKey, name: name.trim(), story: story ?? null },
+              data: { monthKey, name: name.trim(), story: story ?? null, ...paradeData },
               select: { id: true },
             })
           ).id;
@@ -262,7 +279,7 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, now }) 
           await tx.seasonalTheme.update({
             where: { id: themeId },
             // An omitted story stays as it is; an explicit null clears it.
-            data: story === undefined ? { name: name.trim() } : { name: name.trim(), story },
+            data: { name: name.trim(), ...(story === undefined ? {} : { story }), ...paradeData },
           });
           await tx.seasonalThemeItem.deleteMany({ where: { themeId } });
         }

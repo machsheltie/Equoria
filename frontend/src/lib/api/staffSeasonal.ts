@@ -5,12 +5,10 @@
  *
  *   GET  /options                  -> SeasonalOptions
  *   GET  /themes/:monthKey         -> SeasonalTheme (404 when there is none yet)
- *   PUT  /themes/:monthKey         { name, story?, itemIds } -> SeasonalThemeSummary
+ *   PUT  /themes/:monthKey         { name, story?, itemIds, parades? } -> SeasonalThemeSummary
  *   POST /themes/:monthKey/publish -> SeasonalThemeSummary
  *   GET  /weeks/:weekKey           -> WeekView
  *   PUT  /weeks/:weekKey           { rewardItemId, tasks } -> WeeklySet (writing it publishes the week)
- *   POST /api/v1/admin/shows/event-parade { name, discipline, level?, entryFee } -> { show }
- *        (a Parade of the current month's published theme; Equoria-ni6lx)
  */
 
 import { apiClient } from '../http/apiClient.js';
@@ -54,6 +52,20 @@ export interface WeeklySet {
   tasks: WeeklyTaskEntry[];
 }
 
+/**
+ * The event Parades the game opens for the month (Q-DESK-968): one discipline for each
+ * Parade, and the one entry fee they all charge.
+ */
+export interface ThemeParadesInput {
+  disciplines: string[];
+  entryFee: number | null;
+}
+
+export interface ThemeParades extends ThemeParadesInput {
+  /** When the game opened them; the set can no longer change after that. */
+  openedAt: string | null;
+}
+
 export interface SeasonalThemeSummary {
   monthKey: string;
   name: string;
@@ -61,6 +73,7 @@ export interface SeasonalThemeSummary {
   status: 'draft' | 'published';
   publishedAt: string | null;
   items: { itemId: string; name: string | null }[];
+  parades: ThemeParades;
 }
 
 export interface SeasonalTheme extends SeasonalThemeSummary {
@@ -79,28 +92,13 @@ export interface ThemeInput {
   name: string;
   story: string | null;
   itemIds: string[];
+  /** Left out when the Parades did not change; the server then keeps what it has. */
+  parades?: ThemeParadesInput;
 }
 
 export interface WeekInput {
   rewardItemId: string;
   tasks: { kind: string; target: number }[];
-}
-
-/** What the Head Admin sets for one of the month's event Parades (Q-DESK-524: she sets the fee). */
-export interface EventParadeInput {
-  name: string;
-  discipline: string;
-  /** One horse level (1-20); leave out for every level. */
-  level?: number;
-  entryFee: number;
-}
-
-export interface EventParade {
-  id: number;
-  name: string;
-  discipline: string;
-  entryFee: number;
-  runDate: string;
 }
 
 export const staffSeasonalApi = {
@@ -111,8 +109,6 @@ export const staffSeasonalApi = {
   publishTheme: (monthKey: string) =>
     apiClient.post<SeasonalThemeSummary>(`${BASE}/themes/${monthKey}/publish`, {}),
   week: (weekKey: string) => apiClient.get<WeekView>(`${BASE}/weeks/${weekKey}`),
-  openEventParade: (input: EventParadeInput) =>
-    apiClient.post<{ show: EventParade }>('/api/v1/admin/shows/event-parade', input),
   saveWeek: (weekKey: string, input: WeekInput) =>
     apiClient.put<WeeklySet>(`${BASE}/weeks/${weekKey}`, input),
 };

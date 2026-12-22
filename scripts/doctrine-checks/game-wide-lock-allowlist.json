@@ -989,7 +989,8 @@
         "backend/services/jobs/dailyStaffFamiliarityJob.mjs",
         "backend/services/jobs/owedWeeklyRewardsJob.mjs",
         "backend/services/jobs/clubTreasuryWeeklyPayJob.mjs",
-        "backend/services/jobs/weeklyConformationShowsJob.mjs"
+        "backend/services/jobs/weeklyConformationShowsJob.mjs",
+        "backend/services/jobs/seasonalThemeParadesJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },
@@ -1037,6 +1038,21 @@
       "name": "openWeeklyConformationShows",
       "files": ["backend/modules/competition/shows/weeklyConformationShowService.mjs"],
       "reason": "Equoria-f9wan: inserts at most the two game-held Conformation Shows of the week that holds its clock, found by their unique slot. Its only update writes that slot on one such show, by id, that an older server opened without it; it never updates a player's show and deletes nothing."
+    },
+    {
+      "name": "runSeasonalThemeParades",
+      "files": ["backend/services/jobs/seasonalThemeParadesJob.mjs"],
+      "reason": "Equoria-ni6lx: the monthly event Parades job's run; it only calls openThemeParades, listed below."
+    },
+    {
+      "name": "openThemeParades",
+      "files": ["backend/modules/competition/shows/themeParadeService.mjs"],
+      "reason": "Equoria-ni6lx: locks the one theme of the month that holds its clock, inserts that theme's event Parades (game-held shows) and marks that theme opened; it changes no player's row and no other show."
+    },
+    {
+      "name": "createEventParade",
+      "files": ["backend/modules/competition/shows/eventParadeService.mjs"],
+      "reason": "Equoria-ni6lx: reads one month's theme and inserts one game-held Parade; no existing row changes."
     }
   ],
   "routesReachingAllRowJob": [

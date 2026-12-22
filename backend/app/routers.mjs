@@ -127,6 +127,8 @@ import {
   diagnoseQuarantinedShow,
   testRunQuarantinedShow,
   runQuarantinedShow,
+  isKnownDiscipline,
+  openThemeParades,
 } from '../modules/competition/index.mjs';
 // Equoria-szhht: the Inventory and Equip pages read a crafted item's effect text
 // from its recipe through an economy port (crafting imports economy, so not the
@@ -134,6 +136,7 @@ import {
 import {
   registerClothiersGrant,
   registerCraftedTackDefinitions,
+  registerThemeParades,
 } from '../modules/economy/index.mjs';
 // Equoria-e31ko.4: the Clothiers purchase grants through the users module's write seam
 // (economy may not import users: users imports grooms and horses, which import economy).
@@ -186,6 +189,8 @@ export function buildRouters() {
     itemId => craftingRecipes.find(recipe => recipe.result === itemId) ?? null,
   );
   registerClothiersGrant(grantAttireEntryTx);
+  // Equoria-ni6lx (Q-DESK-968): publishing a theme after the 1st opens its Parades at once.
+  registerThemeParades({ openThemeParades, isParadeDiscipline: isKnownDiscipline });
 
   // Public router - No authentication required
   const publicRouter = express.Router();

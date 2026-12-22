@@ -7,7 +7,7 @@
  * reward piece; saving a week publishes it to players. What can no longer change is
  * shown read-only with the reason, in plain words: the theme's pieces are fixed from
  * 00:00 Eastern on the 1st (draft or published), a week from 00:00 Eastern on its
- * Monday, and a week once players have progress. The server's refusals are shown
+ * Monday, the theme's Parades once they have opened, and a week once players have progress. The server's refusals are shown
  * only through seasonalWords.ts, never as codes.
  *
  * Just a game (owner ruling 2026-10-26): no confirm page, no receipt. A save is the
@@ -36,7 +36,7 @@ import type {
 import { gameDateKey } from '@/lib/gameTime';
 import { monthWords, nextMonthKey, seasonalError, weekWords } from './seasonalWords';
 import StaffSection from './StaffSection';
-import { StaffSeasonalParades } from './StaffSeasonalParades';
+import { paradesReady, StaffSeasonalParades } from './StaffSeasonalParades';
 import '@/styles/staffSeasonal.css';
 
 const taskCount = 5;
@@ -102,6 +102,8 @@ function ThemeForm({
   const [name, setName] = useState(theme?.name ?? '');
   const [story, setStory] = useState(theme?.story ?? '');
   const [itemIds, setItemIds] = useState<string[]>(theme?.items.map((item) => item.itemId) ?? []);
+  const [disciplines, setDisciplines] = useState<string[]>(theme?.parades?.disciplines ?? []);
+  const [entryFee, setEntryFee] = useState<number | string>(theme?.parades?.entryFee ?? '');
   const save = useSaveSeasonalTheme(monthKey);
   const publish = usePublishSeasonalTheme(monthKey);
   useCheckinWatch([save.error, publish.error], onCheckinRequired);
@@ -112,6 +114,13 @@ function ThemeForm({
       ids.includes(itemId) ? ids.filter((id) => id !== itemId) : [...ids, itemId]
     );
   const names = (theme?.items ?? []).map((item) => item.name ?? item.itemId);
+  const parades = {
+    disciplines,
+    entryFee: disciplines.length === 0 || entryFee === '' ? null : Number(entryFee),
+  };
+  const paradesChanged =
+    parades.disciplines.join() !== (theme?.parades?.disciplines ?? []).join() ||
+    parades.entryFee !== (theme?.parades?.entryFee ?? null);
 
   if (month.over) {
     return (
@@ -161,26 +170,45 @@ function ThemeForm({
           ))}
         </fieldset>
       )}
+      <StaffSeasonalParades
+        monthKey={monthKey}
+        disciplines={disciplines}
+        entryFee={entryFee}
+        onDisciplines={setDisciplines}
+        onEntryFee={setEntryFee}
+        monthStarted={month.started}
+        published={theme?.status === 'published'}
+        opened={Boolean(theme?.parades?.openedAt)}
+      />
       <div className="staff-seasonal__actions">
         <Button
           pending={save.isPending}
-          disabled={name.trim() === ''}
+          disabled={name.trim() === '' || !paradesReady(disciplines, entryFee)}
           onClick={() =>
             save.mutate({
               name: name.trim(),
               story: story.trim() === '' ? null : story,
               itemIds: piecesFrozen ? (theme?.items.map((item) => item.itemId) ?? []) : itemIds,
+              ...(paradesChanged ? { parades } : {}),
             })
           }
         >
           {theme ? 'Save theme' : 'Create theme'}
         </Button>
         {theme?.status === 'draft' && (
-          <Button variant="secondary" pending={publish.isPending} onClick={() => publish.mutate()}>
+          <Button
+            variant="secondary"
+            pending={publish.isPending}
+            disabled={paradesChanged}
+            onClick={() => publish.mutate()}
+          >
             Publish theme
           </Button>
         )}
       </div>
+      {theme?.status === 'draft' && paradesChanged && (
+        <p className="staff-seasonal__note">Save the theme’s Parades before you publish it.</p>
+      )}
       {theme?.status === 'published' && (
         <p role="status" className="staff-seasonal__note">
           This theme is published.
@@ -407,16 +435,13 @@ function MonthPanel({
   return (
     <div className="staff-seasonal__stack staff-seasonal__stack--section">
       <ThemeForm
-        key={`${monthKey}-${theme.data?.name ?? ''}-${theme.data?.story ?? ''}-${theme.data?.items.map((item) => item.itemId).join(',') ?? ''}`}
+        key={`${monthKey}-${theme.data?.name ?? ''}-${theme.data?.story ?? ''}-${theme.data?.items.map((item) => item.itemId).join(',') ?? ''}-${JSON.stringify(theme.data?.parades ?? null)}`}
         monthKey={monthKey}
         theme={theme.data ?? null}
         options={options.data}
         month={month}
         onCheckinRequired={onCheckinRequired}
       />
-      {theme.data?.status === 'published' && monthKey === currentMonth && (
-        <StaffSeasonalParades monthKey={monthKey} onCheckinRequired={onCheckinRequired} />
-      )}
       {theme.data?.status === 'published' && (
         <div>
           <h3 className="type-section-heading">The weeks of {monthWords(monthKey)}</h3>
@@ -454,7 +479,7 @@ export function StaffSeasonal({ onCheckinRequired }: StaffSeasonalProps) {
   return (
     <StaffSection
       title="Seasonal themes"
-      intro="Each month has a theme and themed tack. Each week of it has five tasks and one reward piece."
+      intro="Each month has a theme, themed tack and Parades. Each week of it has five tasks and one reward piece."
     >
       <div className="staff-seasonal__stack staff-seasonal__stack--section">
         <div className="staff-seasonal__picker">

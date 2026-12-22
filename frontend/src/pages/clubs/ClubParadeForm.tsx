@@ -8,7 +8,9 @@
  * enter). The officer sets only the name, discipline, level and entry fee.
  *
  * The prize is the club's regular show prize. The number is shown only so the officer
- * knows what the club pays; the server decides it and ignores anything sent.
+ * knows what the club pays; the server decides it and ignores anything sent. It sits on
+ * the button, and the form simply closes once the Parade is open: no receipt (owner
+ * ruling 2026-10-26, just a game).
  */
 
 import React, { useState } from 'react';
@@ -53,7 +55,6 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
   const [discipline, setDiscipline] = useState('');
   const [level, setLevel] = useState('');
   const [entryFee, setEntryFee] = useState<number | string>(0);
-  const [openedName, setOpenedName] = useState<string | null>(null);
 
   const fee = Number(entryFee);
   const feeValid = entryFee !== '' && Number.isInteger(fee) && fee >= 0 && fee <= maxEntryFee;
@@ -61,39 +62,17 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
 
   const submit = () => {
     if (!ready || createParade.isPending) return;
-    const paradeName = name.trim();
     createParade.mutate(
       {
         clubId: membership.club.id,
-        name: paradeName,
+        name: name.trim(),
         discipline,
         level: level === '' ? undefined : Number(level),
         entryFee: fee,
       },
-      { onSuccess: () => setOpenedName(paradeName) }
+      { onSuccess: onClose }
     );
   };
-
-  if (openedName !== null) {
-    return (
-      <Surface
-        variant="panel"
-        className="mt-3 space-y-3"
-        data-testid={`club-parade-opened-${membership.club.id}`}
-      >
-        <p role="status" className="text-sm text-role-primary">
-          <span className="font-semibold">{openedName}</span> is open. {membership.club.name} has
-          set aside {clubParadePrize.toLocaleString()} EQ for its prize, and the Parade runs in
-          seven days.
-        </p>
-        <div className="flex justify-end">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-            Done
-          </Button>
-        </div>
-      </Surface>
-    );
-  }
 
   return (
     <Surface
@@ -189,7 +168,9 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
           onClick={submit}
           data-testid="club-parade-submit"
         >
-          {createParade.isPending ? 'Opening…' : 'Open the Parade'}
+          {createParade.isPending
+            ? 'Opening…'
+            : `Open the Parade (${clubParadePrize.toLocaleString()} EQ)`}
         </Button>
       </div>
     </Surface>

@@ -364,6 +364,13 @@ model SeasonalTheme {
   publishedAt    DateTime?
   publishedById  String?
   publishedBy    User?               @relation("SeasonalThemePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  /// Equoria-ni6lx (Q-DESK-968 B): the event Parades the game opens for this month, one
+  /// discipline per Parade, so the length is how many. Empty: the month opens none.
+  paradeDisciplines String[]            @default([])
+  /// The entry fee every Parade of the set charges; required with a set (CHECK), no default.
+  paradeEntryFee    Int?
+  /// When the game opened the set. Null until then; the set opens once.
+  paradesOpenedAt   DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   items          SeasonalThemeItem[]

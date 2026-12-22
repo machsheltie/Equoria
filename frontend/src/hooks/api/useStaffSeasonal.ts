@@ -4,12 +4,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import {
-  staffSeasonalApi,
-  type EventParadeInput,
-  type ThemeInput,
-  type WeekInput,
-} from '@/lib/api/staffSeasonal';
+import { staffSeasonalApi, type ThemeInput, type WeekInput } from '@/lib/api/staffSeasonal';
 import { statusOf } from '@/hooks/api/useStaff';
 
 export const seasonalKeys = {
@@ -52,12 +47,18 @@ export function useSeasonalWeek(weekKey: string, enabled = true) {
   });
 }
 
+/** Saving or publishing this month's theme may open its Parades, so the shows are read again. */
+const refetchThemeAndShows = (queryClient: QueryClient) => () => {
+  void queryClient.invalidateQueries({ queryKey: ['competitions'] });
+  return queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] });
+};
+
 export function useSaveSeasonalTheme(monthKey: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ['staff', 'seasonal', 'save-theme'],
     mutationFn: (input: ThemeInput) => staffSeasonalApi.saveTheme(monthKey, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] }),
+    onSuccess: refetchThemeAndShows(queryClient),
     onError: refetchAfterRefusal(queryClient),
   });
 }
@@ -67,7 +68,7 @@ export function usePublishSeasonalTheme(monthKey: string) {
   return useMutation({
     mutationKey: ['staff', 'seasonal', 'publish-theme'],
     mutationFn: () => staffSeasonalApi.publishTheme(monthKey),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] }),
+    onSuccess: refetchThemeAndShows(queryClient),
     onError: refetchAfterRefusal(queryClient),
   });
 }
@@ -78,17 +79,6 @@ export function useSaveSeasonalWeek(weekKey: string) {
     mutationKey: ['staff', 'seasonal', 'save-week'],
     mutationFn: (input: WeekInput) => staffSeasonalApi.saveWeek(weekKey, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff', 'seasonal'] }),
-    onError: refetchAfterRefusal(queryClient),
-  });
-}
-
-/** The Head Admin opens one of the current month's event Parades (Equoria-ni6lx). */
-export function useOpenEventParade() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ['staff', 'seasonal', 'open-parade'],
-    mutationFn: (input: EventParadeInput) => staffSeasonalApi.openEventParade(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['competitions'] }),
     onError: refetchAfterRefusal(queryClient),
   });
 }

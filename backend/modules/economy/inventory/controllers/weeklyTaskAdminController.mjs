@@ -11,6 +11,7 @@ import {
   saveWeekSet,
   WeeklyTaskPublishingError,
 } from '../services/weeklyTaskPublishing.mjs';
+import { openParadesOfPublishedTheme } from '../services/themeParadePort.mjs';
 import { readOptions, readTheme, readWeek } from '../services/weeklyTaskPublishingReads.mjs';
 
 const actorOf = req => ({ id: req.user.id, role: req.user.role });
@@ -47,13 +48,16 @@ export const putTheme = handle(async (req, res) =>
   answer(
     res,
     'Theme saved',
-    await saveTheme({
-      actor: actorOf(req),
-      monthKey: req.params.monthKey,
-      name: req.body.name,
-      story: req.body.story,
-      itemIds: req.body.itemIds,
-    }),
+    await openParadesOfPublishedTheme(
+      await saveTheme({
+        actor: actorOf(req),
+        monthKey: req.params.monthKey,
+        name: req.body.name,
+        story: req.body.story,
+        itemIds: req.body.itemIds,
+        parades: req.body.parades,
+      }),
+    ),
   ),
 );
 
@@ -61,7 +65,9 @@ export const postPublishTheme = handle(async (req, res) =>
   answer(
     res,
     'Theme published',
-    await publishTheme({ actor: actorOf(req), monthKey: req.params.monthKey }),
+    await openParadesOfPublishedTheme(
+      await publishTheme({ actor: actorOf(req), monthKey: req.params.monthKey }),
+    ),
   ),
 );
 
@@ -69,11 +75,13 @@ export const postPublishThemeWithWeeks = handle(async (req, res) =>
   answer(
     res,
     'Theme published with its weeks',
-    await publishThemeWithWeeks({
-      actor: actorOf(req),
-      monthKey: req.params.monthKey,
-      weeks: req.body.weeks,
-    }),
+    await openParadesOfPublishedTheme(
+      await publishThemeWithWeeks({
+        actor: actorOf(req),
+        monthKey: req.params.monthKey,
+        weeks: req.body.weeks,
+      }),
+    ),
   ),
 );
 

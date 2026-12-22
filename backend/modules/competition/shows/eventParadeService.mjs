@@ -8,6 +8,8 @@
  *   Q-DESK-524 (2026-12-08)  Stacey sets the entry fee for each month's event
  *                            Parades when she sets up that month's theme, so the
  *                            fee is an input here and is never defaulted.
+ *   Q-DESK-968 (2026-12-21)  The game opens the set itself on the 1st of the month
+ *                            once the theme is published (themeParadeService.mjs).
  *   Q-DESK-525 (2026-12-08)  A field of fewer than three shares the whole pot in
  *                            50:30:20 proportions (planPlacementPayouts).
  *   Q-DESK-588               A month whose theme is not published opens no theme
@@ -19,10 +21,8 @@
  * so no coin leaves any player. It is not a player's or a club's show, so no
  * hosting limit counts it. It runs exactly 7 days after creation, as every show.
  *
- * Nothing here is reachable by a player. Its caller is the owner-only admin route
- * POST /api/v1/admin/shows/event-parade (Equoria-ni6lx), used by the Head Admin's
- * seasonal tools once the month's theme is published; Stacey names each Parade and
- * sets its fee, so no count, date or fee is invented by the game.
+ * Nothing here is reachable by a player. Its caller is themeParadeService.mjs, which
+ * opens the set stored on the month's theme.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -45,10 +45,10 @@ export class EventParadeRefusal extends Error {
  *
  * @param {{ name: string, discipline: string, level?: number, entryFee: number,
  *   description?: string }} input
- * @param {{ now?: Date }} [options]
+ * @param {{ now?: Date, tx?: object }} [options] `tx`: create it in the caller's transaction
  * @returns {Promise<object>} the created show
  */
-export async function createEventParade(input, { now = new Date() } = {}) {
+export async function createEventParade(input, { now = new Date(), tx: callerTx } = {}) {
   const { name, discipline, level, entryFee, description } = input;
   if (!name || typeof name !== 'string' || name.trim().length < 2) {
     throw new EventParadeRefusal('invalidEventParade', 'Parade name must be at least 2 characters');
@@ -74,7 +74,7 @@ export async function createEventParade(input, { now = new Date() } = {}) {
   }
 
   const closeDate = new Date(now.getTime() + msPerWeek);
-  return prisma.$transaction(async tx => {
+  const create = async tx => {
     const theme = await tx.seasonalTheme.findUnique({
       where: { monthKey: gameMonthKey(now) },
       select: { status: true },
@@ -104,5 +104,6 @@ export async function createEventParade(input, { now = new Date() } = {}) {
         feeEscrow: 0,
       },
     });
-  });
+  };
+  return callerTx ? create(callerTx) : prisma.$transaction(create);
 }

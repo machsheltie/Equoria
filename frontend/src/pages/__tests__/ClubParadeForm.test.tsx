@@ -104,10 +104,18 @@ describe('a club officer opens a club Parade', () => {
       expect(screen.getByText(/1,000 EQ from its own EQ/)).toBeInTheDocument();
       expect(screen.getByText(/neither the fee nor the prize can change/)).toBeInTheDocument();
       await fillForm(user);
+      // What the club pays sits on the button; there is no receipt (owner ruling 2026-10-26).
+      expect(screen.getByTestId('club-parade-submit')).toHaveTextContent(
+        'Open the Parade (1,000 EQ)'
+      );
       await user.click(screen.getByTestId('club-parade-submit'));
 
-      expect(await screen.findByTestId('club-parade-opened-10')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent('Spring Pageant is open');
+      await waitFor(() =>
+        expect(screen.queryByTestId('club-parade-form-10')).not.toBeInTheDocument()
+      );
+      expect(screen.queryByText(/Spring Pageant|set aside|is open/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+      expect(screen.getByTestId('club-parade-toggle-10')).toHaveAttribute('aria-expanded', 'false');
       expect(sent).toEqual({
         clubId: 10,
         name: 'Spring Pageant',

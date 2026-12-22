@@ -18,6 +18,9 @@ const byCode: Record<string, string> = {
     'This month has started, so its pieces can no longer be set or changed. The name and story still can.',
   themeItemInUse:
     'A week already gives one of those pieces as its reward, so that piece must stay in the theme.',
+  themeParades:
+    'Choose a discipline for each Parade and an entry fee, a whole number from 0 to 100,000.',
+  paradesOpened: 'This month’s Parades have opened, so they can no longer be changed.',
   noTheme: 'There is no theme for that month yet.',
   alreadyPublished: 'That theme is already published.',
   monthOver: 'That month is over, so it can no longer be changed.',

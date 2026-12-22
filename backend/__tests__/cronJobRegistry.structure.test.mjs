@@ -36,6 +36,7 @@ import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
 import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs';
 import { runClubTreasuryWeeklyPay } from '../services/jobs/clubTreasuryWeeklyPayJob.mjs';
 import { runWeeklyConformationShows } from '../services/jobs/weeklyConformationShowsJob.mjs';
+import { runSeasonalThemeParades } from '../services/jobs/seasonalThemeParadesJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -137,6 +138,9 @@ const expectedJobs = [
   // Equoria-f9wan (Q-DESK-976): the week's two Conformation Shows, hourly at :12 (a free
   // minute; only what the week is missing is opened), appended last.
   { jobName: 'weeklyConformationShows', schedule: '12 * * * *', staleAfterMs: 2 * 60 * 60 * 1000 },
+  // Equoria-ni6lx (Q-DESK-968): the month's event Parades, hourly at :04 (a free minute; a
+  // theme's set opens once), appended last.
+  { jobName: 'seasonalThemeParades', schedule: '4 * * * *', staleAfterMs: 2 * 60 * 60 * 1000 },
 ];
 
 afterEach(() => {
@@ -208,6 +212,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       owedWeeklyRewards: runOwedWeeklyRewards,
       clubTreasuryWeeklyPay: runClubTreasuryWeeklyPay,
       weeklyConformationShows: runWeeklyConformationShows,
+      seasonalThemeParades: runSeasonalThemeParades,
     };
 
     for (const job of cronJobRegistry) {
