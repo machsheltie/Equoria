@@ -108,6 +108,7 @@
     "NOT_FOUND": "Gmail API error status, mirrored by the fake Gmail server in emailServiceGmailApi.test.mjs",
     "IS_REACT_ACT_ENVIRONMENT": "React global flag read by react-dom act() (frontend/src/test/shim.ts)",
     "DOCUMENT_POSITION_FOLLOWING": "DOM Node.compareDocumentPosition constant",
+    "back_forward": "browser PerformanceNavigationTiming.type value for a page loaded by Back or Forward (frontend/src/hooks/useRosterView.ts, Equoria-1sx3d.12)",
     "INTERLEAVING_TEST_SEAMS": "owner-only rule file name .claude/rules/INTERLEAVING_TEST_SEAMS.md, quoted by check-no-test-only-imports.mjs",
     "replace_with": "placeholder text operators paste into secrets (replace_with_...), matched by backend/utils/runtimeSecretPolicy.mjs",
     "replace_with_real": "placeholder secret text fed to runtimeSecretPolicy.mjs by its test",
