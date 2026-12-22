@@ -1,7 +1,7 @@
 /**
  * Riders-for-hire pool: list and hire (owner ruling 2026-10-28, q177; Equoria-xlw03).
  *
- * GET  /api/riders/free-agents        riders other players let go, at their current level
+ * GET  /api/riders/free-agents        new riders, and riders let go at their current level
  * POST /api/riders/free-agents/hire   { riderId } — one week at the rider's level's price
  *
  * The pool predicate and the list projection live in riderFreeAgentPool.mjs. A hire is
@@ -10,6 +10,8 @@
  * predicate, so two players cannot both get the same rider. The weekly retirement notice
  * locks the same row first (riderRetirementService.mjs). Every refusal of a rider nobody
  * else hired is the one plain "not available" answer, never a reason (Equoria-cs5sh.2).
+ * Hiring a rider nobody ever hired puts a new one in its place, in the same transaction
+ * (Equoria-cs5sh.4).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -29,6 +31,7 @@ import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { listFreeAgentRiders, riderFreeAgentWhere } from '../services/riderFreeAgentPool.mjs';
+import { createNewcomerTx } from '../services/riderPoolNewcomers.mjs';
 import { riderDebtOnHireTx } from '../services/riderUnpaidService.mjs';
 
 const notAvailableMessage = 'That rider is not available for hire';
@@ -106,7 +109,8 @@ export async function hireFreeAgentRider(req, res) {
           // reads another table, and a claim that itself waited for the lock would still
           // see that table as it was before the wait.
           const [locked] = await tx.$queryRaw`
-            SELECT "userId" FROM "riders" WHERE "id" = ${riderId} FOR UPDATE`;
+            SELECT "userId", "hiredAt", "personality"
+            FROM "riders" WHERE "id" = ${riderId} FOR UPDATE`;
           // One instant for the hire date and the pay week it pays for (Equoria-cs5sh.3).
           const hiredAt = new Date();
           const claimed = await tx.rider.updateMany({
@@ -158,6 +162,12 @@ export async function hireFreeAgentRider(req, res) {
             description: `Hired rider ${riderName}`,
             metadata: { riderId, freeAgent: true },
           });
+          // A rider nobody had hired before is replaced by a new one like it. Read from the
+          // locked row: the claim has set hiredAt since, and the offer may be out of date.
+          // Last, and only inserts: it takes no lock another player could be holding.
+          if (locked.hiredAt === null) {
+            await createNewcomerTx(tx, { personality: locked.personality });
+          }
           return { moneyAfter };
         }),
         { message: 'The riders for hire are busy right now, please retry in a moment.' },

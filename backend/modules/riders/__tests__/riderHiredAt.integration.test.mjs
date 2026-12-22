@@ -28,6 +28,7 @@ import { incrementWeeklyCareerWeeks } from '../../trainers/index.mjs';
 import { runSalaryProcessing } from '../../../services/jobs/weeklySalariesJob.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { repairRiderHireDates } from '../services/riderHireDateRepair.mjs';
+import { riderNewcomerWhere } from '../services/riderPoolNewcomers.mjs';
 
 const PREFIX = 'TestFixture-riderHiredAt';
 const tag = () => randomBytes(4).toString('hex');
@@ -45,6 +46,12 @@ cleanup.add(
   () => prisma.$executeRaw`
     DELETE FROM "staff_career_ticks" WHERE "staffKind" = 'rider' AND "staffId" = ANY(${riderIds}::int[])`,
   'career-week records',
+);
+// Each hire of a never-hired rider here puts a new one in the pool (Equoria-cs5sh.4).
+const fileStartedAt = new Date();
+cleanup.add(
+  () => prisma.rider.deleteMany({ where: { ...riderNewcomerWhere, createdAt: { gte: fileStartedAt } } }),
+  'replacement riders',
 );
 // A pool rider has no userId, so riders are deleted by id.
 cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');

@@ -69,6 +69,8 @@ const makePoolRider = () =>
       lastName: `Rider-${tag()}`,
       personality: 'calm',
       starLevel: 'novice',
+      // Hired before, so hiring it puts no new rider in the pool (Equoria-cs5sh.4).
+      hiredAt: new Date('2026-03-01T12:00:00.000Z'),
     },
   });
 

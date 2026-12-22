@@ -22,6 +22,20 @@
  */
 export const maxHorsesPerRider = 20;
 
+/** The four rider personalities (stored words). */
+export const riderPersonalities = Object.freeze([
+  'daring',
+  'methodical',
+  'intuitive',
+  'competitive',
+]);
+
+/**
+ * New riders waiting in the shared pool, per personality: 5 of each, 20 in all
+ * (owner ruling Q-DESK-979 A, 2026-12-21, Equoria-cs5sh.4).
+ */
+export const newRidersPerPersonality = 5;
+
 /**
  * Maximum NON-retired riders a user may hold, keyed by stable level (1–5).
  * Adopts the (previously orphaned) frontend slotCapByStableLevel map.

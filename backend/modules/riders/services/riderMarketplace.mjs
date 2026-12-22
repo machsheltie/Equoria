@@ -14,6 +14,8 @@
 
 import crypto from 'crypto';
 import { staffLevelFee } from '../../../constants/staffLevels.mjs';
+import { riderPersonalities } from '../config/riderConfig.mjs';
+import { generateBio, generateFirstName, generateLastName } from './riderPoolNewcomers.mjs';
 import { drawRiderStartAge } from './riderRetirementScheduleService.mjs';
 
 // Marketplace configuration
@@ -23,96 +25,6 @@ export const riderMarketplaceConfig = {
   premiumRefreshCost: 50,
 };
 
-const PERSONALITIES = ['daring', 'methodical', 'intuitive', 'competitive'];
-
-function generateFirstName() {
-  const names = [
-    'Alex',
-    'Jordan',
-    'Casey',
-    'Morgan',
-    'Riley',
-    'Avery',
-    'Quinn',
-    'Sage',
-    'Blake',
-    'Cameron',
-    'Dakota',
-    'Emery',
-    'Finley',
-    'Harper',
-    'Hayden',
-    'Jamie',
-    'Kendall',
-    'Logan',
-    'Parker',
-    'Peyton',
-    'Reese',
-    'River',
-    'Rowan',
-    'Skyler',
-    'Taylor',
-    'Drew',
-    'Ellis',
-    'Kai',
-    'Remy',
-    'Shay',
-  ];
-  return names[Math.floor(Math.random() * names.length)];
-}
-
-function generateLastName() {
-  const lastNames = [
-    'Anderson',
-    'Brooks',
-    'Carter',
-    'Davis',
-    'Evans',
-    'Foster',
-    'Garcia',
-    'Harris',
-    'Johnson',
-    'Kelly',
-    'Lewis',
-    'Miller',
-    'Nelson',
-    'Parker',
-    'Roberts',
-    'Smith',
-    'Taylor',
-    'Turner',
-    'Walker',
-    'Wilson',
-    'Young',
-    'Adams',
-    'Baker',
-    'Clark',
-    'Cooper',
-    'Edwards',
-    'Fisher',
-    'Green',
-    'Hall',
-    'Hill',
-    'King',
-    'Lee',
-    'Moore',
-    'Phillips',
-    'Reed',
-    'Scott',
-  ];
-  return lastNames[Math.floor(Math.random() * lastNames.length)];
-}
-
-// Every new rider is a Rookie, so every bio is a newcomer's, and none names a discipline
-// (q283: disciplines are learned through growth).
-function generateBio(firstName) {
-  const bios = [
-    `${firstName} is new to competitive riding but brings natural talent and enthusiasm.`,
-    `Fresh from training, ${firstName} is eager to prove themselves on the circuit.`,
-  ];
-  return bios[Math.floor(Math.random() * bios.length)];
-}
-
 /**
  * Generate a random marketplace rider entry.
  * @returns {Object} Marketplace rider data
@@ -120,7 +32,7 @@ function generateBio(firstName) {
 export function generateRandomRider() {
   // The star level is always Rookie (q160); staff earn no XP, so experience starts at 0.
   const starLevel = 'rookie';
-  const personality = PERSONALITIES[Math.floor(Math.random() * PERSONALITIES.length)];
+  const personality = riderPersonalities[Math.floor(Math.random() * riderPersonalities.length)];
   const weeklyRate = staffLevelFee(starLevel);
   const experience = 0;
   const firstName = generateFirstName();

@@ -400,7 +400,11 @@ describe('a rider given retirement notice is not for hire (Equoria-cs5sh.2, owne
   /** A rider waiting in the pool; by default one tick from retiring, not yet noticed. */
   async function makePoolRider(overrides = {}) {
     const rider = await makeRider({ userId: null, startAge: 20, careerWeeks: 30, retirementAge: 51, ...overrides });
-    return prisma.rider.update({ where: { id: rider.id }, data: { freeAgentSince: new Date() } });
+    return prisma.rider.update({
+      where: { id: rider.id },
+      // Hired before, so hiring it puts no new rider in the pool (Equoria-cs5sh.4).
+      data: { freeAgentSince: new Date(), hiredAt: new Date('2026-03-01T12:00:00.000Z') },
+    });
   }
 
   /** The answer for a rider that does not exist: the one body every refusal must match. */
