@@ -19,6 +19,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { findOwnedResource } from '../../../middleware/ownership.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
+import { conformationClassMoveAge } from '../rules/conformationClassRules.mjs';
 import { sendEntryRefusal } from '../services/entryEligibility.mjs';
 import {
   validateConformationEntry,
@@ -287,9 +288,11 @@ export async function enterConformationShow(req, res) {
  * Automatically resolves the horse's active groom assignment — no groomId
  * required in the request. Returns eligibility status with detailed reasons.
  * With `?showId=` the class is the one the horse shows in there, by its age on that
- * show's night (Equoria-ywt9y.1); without it, the class of its age today.
+ * show's night (Equoria-ywt9y.1); without it, the class of its age today. `movesUpAtAge` is
+ * the birthday that puts it in that class by the show night, or null (Equoria-ywt9y.2).
  *
- * Returns 200 with eligibility data (eligible, errors, warnings, ageClass, groomAssigned).
+ * Returns 200 with eligibility data (eligible, errors, warnings, ageClass, movesUpAtAge,
+ * groomAssigned).
  */
 export async function checkConformationEligibility(req, res) {
   try {
@@ -365,6 +368,9 @@ export async function checkConformationEligibility(req, res) {
         errors: result.errors,
         warnings: result.warnings,
         ageClass: result.ageClass,
+        movesUpAtAge: result.ageClass
+          ? conformationClassMoveAge(horse, show?.closeDate ?? null)
+          : null,
         groomAssigned: !!assignment,
       },
     });

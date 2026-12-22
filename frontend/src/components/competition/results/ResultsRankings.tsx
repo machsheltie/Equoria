@@ -22,6 +22,7 @@ import type { CrestBadgeSource } from '@/hooks/api/useCrestBadges';
 import { resultIdOf, type ParticipantResult } from '@/lib/api/competitionResults';
 import type { SortDirection, SortField } from './useCompetitionResultsModal';
 import '@/styles/paradeProgram.css';
+import '@/styles/conformationShows.css';
 
 /**
  * Get placement badge styling based on rank
@@ -196,6 +197,26 @@ function ownerCrest(
   return <CrestBadge catalog={badges.catalog} crest={entry.crest} />;
 }
 
+/**
+ * The rows under one heading each: the classes of a Conformation Show, then any withdrawn
+ * horses. A show without classes is one group with no heading. The rows arrive in class
+ * order (useCompetitionResultsModal).
+ */
+function groupByClass(rows: ParticipantResult[]) {
+  const isJudgedInClasses = rows.some((row) => row.conformationAward?.ageClass);
+  const groups: { heading: string | null; rows: ParticipantResult[] }[] = [];
+  for (const row of rows) {
+    const heading = isJudgedInClasses ? (row.conformationAward?.ageClass ?? 'Withdrawn') : null;
+    const last = groups.at(-1);
+    if (last && last.heading === heading) {
+      last.rows.push(row);
+    } else {
+      groups.push({ heading, rows: [row] });
+    }
+  }
+  return groups;
+}
+
 interface ResultsRankingsProps {
   isLoading: boolean;
   error: string | null;
@@ -331,75 +352,90 @@ const ResultsRankings = memo(function ResultsRankings({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[rgba(37,99,235,0.2)]">
-          {rows.map((result, index) => {
-            // The player's own entry, not the horse's current owner (q256, Equoria-j52zs).
-            const isViewerEntry = result.isCurrentUser;
-            const rowClasses = `
+        {groupByClass(rows).map((group) => (
+          <tbody key={group.heading ?? 'show'} className="divide-y divide-[rgba(37,99,235,0.2)]">
+            {group.heading && (
+              <tr>
+                <th scope="rowgroup" colSpan={5} className="results-class">
+                  <span>{group.heading}</span>
+                </th>
+              </tr>
+            )}
+            {group.rows.map((result, index) => {
+              // The player's own entry, not the horse's current owner (q256, Equoria-j52zs).
+              const isViewerEntry = result.isCurrentUser;
+              const rowClasses = `
               ${isViewerEntry ? 'bg-[rgba(37,99,235,0.1)]' : index % 2 === 0 ? 'bg-[rgba(15,35,70,0.4)]' : 'bg-[rgba(15,35,70,0.5)]'}
               transition-colors
             `;
 
-            return (
-              <tr
-                key={result.horseId}
-                className={rowClasses}
-                data-testid={`result-row-${result.horseId}`}
-              >
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex items-center gap-2">
-                    <span data-testid="rank-value" className="font-medium text-[rgb(220,235,255)]">
-                      {result.rank ?? '—'}
-                    </span>
-                    {result.rank !== null && <PlacementBadge rank={result.rank} />}
-                    {result.conformationAward && (
-                      <span className="parade-ribbon" data-testid="conformation-ribbon">
-                        {`${result.conformationAward.ribbon} ribbon`}
+              return (
+                <tr
+                  key={result.horseId}
+                  className={rowClasses}
+                  data-testid={`result-row-${result.horseId}`}
+                >
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span
+                        data-testid="rank-value"
+                        className="font-medium text-[rgb(220,235,255)]"
+                      >
+                        {result.rank ?? '—'}
                       </span>
-                    )}
-                    {/* A Parade ribbon by place, named in words (P-18, Equoria-6y89o). */}
-                    {result.paradeAward && (
-                      <span className="parade-ribbon" data-testid="parade-ribbon">
-                        {`${result.paradeAward.ribbon} ribbon`}
+                      {result.rank !== null && <PlacementBadge rank={result.rank} />}
+                      {result.conformationAward && (
+                        <span className="parade-ribbon" data-testid="conformation-ribbon">
+                          {`${result.conformationAward.ribbon} ribbon`}
+                        </span>
+                      )}
+                      {/* A Parade ribbon by place, named in words (P-18, Equoria-6y89o). */}
+                      {result.paradeAward && (
+                        <span className="parade-ribbon" data-testid="parade-ribbon">
+                          {`${result.paradeAward.ribbon} ribbon`}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span
+                        data-testid="horse-name"
+                        className="font-medium text-[rgb(220,235,255)]"
+                      >
+                        {result.horseName ?? '—'}
                       </span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex items-center gap-2">
-                    <span data-testid="horse-name" className="font-medium text-[rgb(220,235,255)]">
-                      {result.horseName ?? '—'}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span data-testid="owner-name" className="text-slate-400">
+                      {ownerCrest(result, badges)}
+                      {result.ownerName ?? '—'}
                     </span>
-                  </div>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <span data-testid="owner-name" className="text-slate-400">
-                    {ownerCrest(result, badges)}
-                    {result.ownerName ?? '—'}
-                  </span>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <span data-testid="score-value" className="font-medium text-[rgb(220,235,255)]">
-                    {result.finalScore.toFixed(1)}
-                  </span>
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <span
-                    data-testid="prize-value"
-                    className={
-                      result.prizeWon !== null && result.prizeWon > 0
-                        ? 'font-semibold text-emerald-400'
-                        : 'text-slate-400'
-                    }
-                  >
-                    {/* Unknown (null) renders as an em dash labelled "unknown amount". */}
-                    <Currency amount={result.prizeWon ?? Number.NaN} />
-                  </span>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span data-testid="score-value" className="font-medium text-[rgb(220,235,255)]">
+                      {result.finalScore.toFixed(1)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span
+                      data-testid="prize-value"
+                      className={
+                        result.prizeWon !== null && result.prizeWon > 0
+                          ? 'font-semibold text-emerald-400'
+                          : 'text-slate-400'
+                      }
+                    >
+                      {/* Unknown (null) renders as an em dash labelled "unknown amount". */}
+                      <Currency amount={result.prizeWon ?? Number.NaN} />
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
       </table>
     </div>
   );

@@ -39,7 +39,13 @@ export interface ConformationShowEligibilityResult {
   eligible: boolean;
   errors: string[];
   warnings: string[];
-  ageClass: string;
+  /**
+   * The name of the class the horse shows in on the show's night, decided by the server
+   * (Equoria-ywt9y.2); null for a horse whose age keeps it out.
+   */
+  ageClass: string | null;
+  /** The age the horse turns by show night when that puts it in `ageClass`; else null. */
+  movesUpAtAge?: number | null;
   groomAssigned: boolean;
 }
 
@@ -61,11 +67,12 @@ export const conformationShowsApi = {
 
   /**
    * Check eligibility of a horse for conformation shows.
-   * Equoria-1vkm — wires GET /eligibility/:horseId.
+   * Equoria-1vkm — wires GET /eligibility/:horseId. Name the show to get the class of its
+   * night; without one the server answers for the horse's age today.
    */
-  getEligibility: (horseId: number) =>
+  getEligibility: (horseId: number, showId?: number) =>
     apiClient.get<ConformationShowEligibilityResult>(
-      `/api/v1/competition/conformation/eligibility/${horseId}`
+      `/api/v1/competition/conformation/eligibility/${horseId}${showId ? `?showId=${showId}` : ''}`
     ),
 
   /**

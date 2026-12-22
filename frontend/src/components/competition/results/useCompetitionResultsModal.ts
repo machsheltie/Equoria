@@ -27,8 +27,28 @@ interface UseCompetitionResultsModalArgs {
   onFirstView?: () => void;
 }
 
-/** Order the rows by the active sort; unplaced horses sort last by rank. */
+/**
+ * Order the rows by the active sort, inside their classes: a Conformation Show's classes
+ * keep the server's order whatever the sort, and a row with no class comes after them.
+ */
 function sortRows(
+  rows: ParticipantResult[],
+  field: SortField,
+  direction: SortDirection
+): ParticipantResult[] {
+  const classOf = (row: ParticipantResult) => row.conformationAward?.ageClass;
+  const classes = [...new Set(rows.map(classOf).filter(Boolean)), undefined];
+  return classes.flatMap((ageClass) =>
+    sortWithinClass(
+      rows.filter((row) => classOf(row) === ageClass),
+      field,
+      direction
+    )
+  );
+}
+
+/** Order one class, or a whole show without classes; unplaced horses sort last by rank. */
+function sortWithinClass(
   rows: ParticipantResult[],
   field: SortField,
   direction: SortDirection

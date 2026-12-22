@@ -9,6 +9,7 @@ import Currency from '@/components/ui/Currency';
 import { formatDate } from '@/lib/formatDate';
 import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
 import type { CompetitionResults } from '@/lib/api/competitionResults';
+import '@/styles/conformationShows.css';
 
 interface ResultsSummaryProps {
   results: CompetitionResults | null;
@@ -46,7 +47,7 @@ export default function ResultsSummary({ results }: ResultsSummaryProps) {
 
       {/* Prize Distribution */}
       {/* Shows that pay no prize money (free conformation shows) have no pool to show. */}
-      {results && results.prizePool !== null && results.prizeDistribution && (
+      {results && results.prizePool !== null && (
         <div
           className="bg-[var(--alpha-gold-primary-10)] border border-amber-500/20 rounded-lg p-4"
           data-testid="prize-distribution"
@@ -57,29 +58,36 @@ export default function ResultsSummary({ results }: ResultsSummaryProps) {
               Prize Pool: <Currency amount={results.prizePool} />
             </h3>
           </div>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="text-center" data-testid="prize-1st">
-              <div className="text-lg font-bold text-amber-400">1st</div>
-              {namesShares && <div className="text-sm text-slate-400">50%</div>}
-              <div className="font-semibold text-[rgb(220,235,255)]">
-                <Currency amount={results.prizeDistribution.first ?? Number.NaN} />
+          {!results.prizeDistribution && (
+            <p className="results-class-shares">
+              Each class shares out the entry fees of its own horses.
+            </p>
+          )}
+          {results.prizeDistribution && (
+            <div className="grid grid-cols-3 gap-4">
+              <div className="text-center" data-testid="prize-1st">
+                <div className="text-lg font-bold text-amber-400">1st</div>
+                {namesShares && <div className="text-sm text-slate-400">50%</div>}
+                <div className="font-semibold text-[rgb(220,235,255)]">
+                  <Currency amount={results.prizeDistribution.first ?? Number.NaN} />
+                </div>
+              </div>
+              <div className="text-center" data-testid="prize-2nd">
+                <div className="text-lg font-bold text-slate-400">2nd</div>
+                {namesShares && <div className="text-sm text-slate-400">30%</div>}
+                <div className="font-semibold text-[rgb(220,235,255)]">
+                  <Currency amount={results.prizeDistribution.second ?? Number.NaN} />
+                </div>
+              </div>
+              <div className="text-center" data-testid="prize-3rd">
+                <div className="text-lg font-bold text-orange-600">3rd</div>
+                {namesShares && <div className="text-sm text-slate-400">20%</div>}
+                <div className="font-semibold text-orange-600">
+                  <Currency amount={results.prizeDistribution.third ?? Number.NaN} />
+                </div>
               </div>
             </div>
-            <div className="text-center" data-testid="prize-2nd">
-              <div className="text-lg font-bold text-slate-400">2nd</div>
-              {namesShares && <div className="text-sm text-slate-400">30%</div>}
-              <div className="font-semibold text-[rgb(220,235,255)]">
-                <Currency amount={results.prizeDistribution.second ?? Number.NaN} />
-              </div>
-            </div>
-            <div className="text-center" data-testid="prize-3rd">
-              <div className="text-lg font-bold text-orange-600">3rd</div>
-              {namesShares && <div className="text-sm text-slate-400">20%</div>}
-              <div className="font-semibold text-orange-600">
-                <Currency amount={results.prizeDistribution.third ?? Number.NaN} />
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       )}
     </>

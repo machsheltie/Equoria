@@ -18,7 +18,7 @@ LOCKED	Shows run 7 days after creation; search includes discipline/level/fee/pri
 
 LOCKED	24-discipline 50/30/20 stat map; rider ±; prizes 50/30/20; Horse Points 1/3/5/10 by result; seasonal game events double Horse Points. For ridden-show luck, see the later ruling above.
 
-LOCKED	Conformation 70/20/10 and Parade 50/30/20 baselines.
+LOCKED	Conformation Shows: 50% conformation, 20% movement, 15% presentation, 10% temperament, 5% bond (Q-G6), judged in four age classes by the horse's age on show night: Foals and Yearlings, Youngstock (2), Adults (3 to 14), Veterans (15 to 20) (Q-DESK-880, Q-DESK-991). Each class pays out its own entry fees 50/30/20 (Q-DESK-1058). This replaces the 70/20/10 baseline.
 
 OPEN	Health vocabulary, training-score conversion, item/tack values and some host/economy balancing.
 
@@ -155,7 +155,6 @@ Open decisions still requiring an explicit lock
 •	SUPERSEDED for ridden shows: no flat or percent generic matching-trait +5 decision remains open.
 •	Final show-level system if horse levels are retained.
 •	Fairness review of 10 vs 100 user-hosted shows/week.
-•	Conformation classes/ages and whether later groom/bond weighting replaces or supplements 70/20/10.
 Recovery provenance & precedence
 This file is a reconstruction of Equoria’s discussed design intent. It intentionally preserves conflicts and historical alternatives instead of silently normalizing them.
 Precedence used here: later explicit user decisions outrank older plans; direct user constraints outrank assistant proposals; mockup values are examples unless independently locked; reported implementation is not treated as canonical design if it conflicts with a later decision.

@@ -22,6 +22,8 @@ export interface StatGain {
 export interface ConformationAward {
   ribbon: string;
   titlePoints: number;
+  /** The age class it was placed in, as players read it; absent before there were classes. */
+  ageClass?: string;
 }
 
 /**
@@ -124,7 +126,11 @@ export interface CompetitionResults {
   totalParticipants: number;
   /** null for a conformation show that paid no coins, or a missing show. */
   prizePool: number | null;
-  /** What each podium place was actually paid; null where nobody took it. */
+  /**
+   * What each podium place was actually paid; null where nobody took it. The whole object
+   * is null for a show with no pool, and for one judged in classes, where every class pays
+   * its own first, second and third.
+   */
   prizeDistribution: {
     first: number | null;
     second: number | null;
@@ -161,6 +167,7 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
   const paysPrizes =
     show !== null &&
     (show.showType !== 'conformation' || results.some((r) => (r.prizeWon ?? 0) > 0));
+  const isJudgedInClasses = results.some((r) => r.conformationAward?.ageClass);
   const isPending = show !== null && show.status !== 'completed';
   const paidFor = (placement: number): number | null =>
     results.find((r) => r.placement === placement)?.prizeWon ?? null;
@@ -173,9 +180,10 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
     date: results[0]?.runDate ?? show?.executedAt ?? null,
     totalParticipants: envelope.count,
     prizePool: paysPrizes ? show.prize : null,
-    prizeDistribution: paysPrizes
-      ? { first: paidFor(1), second: paidFor(2), third: paidFor(3) }
-      : null,
+    prizeDistribution:
+      paysPrizes && !isJudgedInClasses
+        ? { first: paidFor(1), second: paidFor(2), third: paidFor(3) }
+        : null,
     results: results.map((r) => {
       const row: ParticipantResult = {
         rank: r.placement,
@@ -326,6 +334,10 @@ export interface CompetitionResultUserRow {
   horseName: string;
   /** Null for a withdrawn horse: it has no place (Q-DESK-482). */
   rank: number | null;
+  /** The Conformation Show class the rank is in, as players read it; null without one. */
+  ageClass?: string | null;
+  /** How many horses the rank is out of: its class, or the whole show without one. */
+  fieldSize?: number;
   score: number;
   prizeWon: number;
   /**

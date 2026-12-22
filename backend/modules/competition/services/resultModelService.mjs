@@ -1,7 +1,13 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { resultsOfPlayer, myResultsListLimit, myResultsOrder } from '../../users/index.mjs';
+import {
+  getResultFieldSizes,
+  myResultsListLimit,
+  myResultsOrder,
+  resultsOfPlayer,
+} from '../../users/index.mjs';
+import { readConformationAward } from './competitionResultRecord.mjs';
 
 // A player cannot meaningfully open more shows' results than this in one visit,
 // and the bound keeps an `IN (...)` list from growing without limit. The route's
@@ -83,9 +89,9 @@ async function getFirstWinResultIds(horseIds) {
  *   - Rank is the persisted placement. A null placement is a withdrawn horse
  *     (Q-DESK-482): rank is null, never derived from its stored score, and the
  *     horse is not counted in totalParticipants.
- *   - Runs one extra findMany to fetch peer results for the distinct set
- *     of shows the user touched. Cheap even with hundreds of shows
- *     because we only select { id, showId, horseId, score, placement }.
+ *   - `totalParticipants` counts the whole show. Each row's `fieldSize` counts the
+ *     horses its rank is out of: its age class in a Conformation Show, named in
+ *     `ageClass` (null for every other result), else the show (Equoria-ywt9y.2).
  *
  * @param {string} userId - Authenticated users id.
  * @returns {Promise<Array>} Array of CompetitionResultSummary-shaped rows,
@@ -101,19 +107,7 @@ async function getUserResultsSummary(userId) {
   const firstWinIds = await getFirstWinResultIds(
     Array.from(new Set(rawResults.map(r => r.horseId))),
   );
-  const allShowResults = await prisma.competitionResult.findMany({
-    where: { showId: { in: showIds } },
-    orderBy: [{ showId: 'asc' }, { score: 'desc' }],
-    select: { showId: true, horseId: true, score: true, placement: true },
-  });
-
-  const resultsByShow = new Map();
-  for (const r of allShowResults) {
-    if (!resultsByShow.has(r.showId)) {
-      resultsByShow.set(r.showId, []);
-    }
-    resultsByShow.get(r.showId).push(r);
-  }
+  const fieldSizes = await getResultFieldSizes(showIds);
 
   const placementToRank = placement => {
     if (!placement) {
@@ -133,8 +127,7 @@ async function getUserResultsSummary(userId) {
         discipline: r.discipline,
         date: (r.runDate instanceof Date ? r.runDate : new Date(r.runDate)).toISOString(),
         // Q-DESK-482: a withdrawn horse (null placement) is not in the field.
-        totalParticipants: (resultsByShow.get(showId) || []).filter(r => r.placement !== null)
-          .length,
+        totalParticipants: fieldSizes.ofShow(showId),
         prizePool: Number(r.show?.prize ?? 0),
         userResults: [],
       });
@@ -145,6 +138,8 @@ async function getUserResultsSummary(userId) {
       // Q-DESK-482: a withdrawn horse (null placement) has no place, so no rank
       // is ever derived from its stored score.
       rank: placementToRank(r.placement),
+      ageClass: readConformationAward(r.statGains)?.ageClass ?? null,
+      fieldSize: fieldSizes.ofResult(r),
       score: Number(r.score),
       prizeWon: Number(r.prizeWon ?? 0),
       // Horse Points recorded at settlement; null on legacy rows, never a fake 0

@@ -22,6 +22,7 @@ import { DISCIPLINES, competitionDisciplineLabel } from '@/lib/utils/training-ut
 import { Select } from '@/components/ui/form';
 import { Skeleton, ErrorState } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
+import '@/styles/conformationShows.css';
 import { sumHorsePoints, type CompetitionResultUserRow } from '@/lib/api/competitionResults';
 
 /** User result for a single horse in a competition (the canonical API row). */
@@ -196,9 +197,17 @@ const ResultCard = memo(
               key={userResult.horseId}
               className="flex items-center justify-between bg-[var(--role-neutral-bg)] rounded p-2"
             >
-              <span className="text-sm font-medium text-role-primary truncate">
-                {userResult.horseName}
-              </span>
+              <div className="result-horse">
+                <p className="text-sm font-medium text-role-primary truncate">
+                  {userResult.horseName}
+                </p>
+                {/* A Conformation place is a place in its class, so the class is counted. */}
+                {userResult.ageClass && (
+                  <p className="result-horse__class" data-testid="result-class">
+                    {`${userResult.ageClass}, ${userResult.fieldSize} in class`}
+                  </p>
+                )}
+              </div>
               <PlacementBadge rank={userResult.rank} />
             </div>
           ))}

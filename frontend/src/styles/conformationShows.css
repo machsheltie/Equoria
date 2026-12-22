@@ -1,0 +1,119 @@
+/*
+ * Conformation Shows (Equoria-ywt9y.2, Equoria-aw2wp): the entry window, and the age
+ * class named in the results. Authored CSS on Celestial Night tokens only; every text
+ * colour here is at least 4.5:1 on its own ground. Phone first, nothing scrolls sideways.
+ */
+
+.conformation-entry {
+  display: grid;
+  gap: var(--space-4);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.conformation-entry p,
+.conformation-entry ul {
+  margin: 0;
+}
+
+/* The horse leads the window; its class follows on the same line of thought. */
+.conformation-entry__class {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.conformation-entry__horse {
+  font-family: var(--font-entity);
+  font-weight: 400;
+  color: var(--gold-light);
+}
+
+.conformation-entry__verdict {
+  padding-left: var(--space-4);
+  border-left: 3px solid var(--status-success);
+}
+
+.conformation-entry__verdict[data-eligible='no'],
+.conformation-entry__refusal {
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--status-danger);
+  background: var(--badge-danger-bg);
+}
+
+.conformation-entry__verdict-word {
+  font-weight: 600;
+}
+
+.conformation-entry__verdict ul {
+  padding: 0;
+  list-style: none;
+}
+
+.conformation-entry__quiet {
+  color: var(--text-secondary);
+}
+
+.conformation-entry__groom-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.conformation-entry__groom {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-midnight);
+  color: var(--text-primary);
+  color-scheme: dark;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.conformation-entry__groom option {
+  background-color: var(--bg-midnight);
+  color: var(--text-primary);
+}
+
+.conformation-entry__groom:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* A class heading runs across the results table and stays in view when a phone
+   scrolls the columns sideways. */
+.results-class {
+  padding: var(--space-5) var(--space-4) var(--space-2);
+  text-align: left;
+}
+
+.results-class span {
+  position: sticky;
+  left: var(--space-4);
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  color: var(--gold-light);
+}
+
+.results-class-shares {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+/* The class under the horse's name on a My Results card. */
+.result-horse {
+  min-width: 0;
+}
+
+.result-horse__class {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}

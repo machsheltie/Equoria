@@ -34,6 +34,8 @@ export {
   myResultsOrder,
 } from './rules/playerResults.mjs';
 export { readStatGain, statGainsObject } from './rules/storedStatGains.mjs';
+// Equoria-ywt9y.2: how many horses a result was placed against, its class or the whole show.
+export { getResultFieldSizes } from './services/resultFieldSizes.mjs';
 
 // Equoria-81uop: account erasure is gone (owner rulings 2026-09-22/25: no account is
 // ever deleted — not self-service, not on request, not by an operator).

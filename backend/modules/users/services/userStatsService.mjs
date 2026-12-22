@@ -11,6 +11,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { resultsOfPlayer } from '../rules/playerResults.mjs';
+import { getResultFieldSizes } from './resultFieldSizes.mjs';
 
 /**
  * Parse a placement string like "1st", "3rd", "5th", or "4" into its numeric
@@ -53,15 +54,9 @@ export async function computeUserCompetitionStats(userId) {
       showName: true,
       prizeWon: true,
       showId: true,
+      statGains: true,
       horse: { select: { id: true, name: true } },
-      show: {
-        select: {
-          id: true,
-          name: true,
-          // Q-DESK-482: a withdrawn horse (null placement) is not in the field.
-          _count: { select: { competitionResults: { where: { placement: { not: null } } } } },
-        },
-      },
+      show: { select: { id: true, name: true } },
     },
     orderBy: { runDate: 'desc' },
   });
@@ -117,14 +112,16 @@ export async function computeUserCompetitionStats(userId) {
 
   const winRate = totalCompetitions > 0 ? (totalWins / totalCompetitions) * 100 : 0;
 
-  const recentCompetitions = results.slice(0, 5).map(r => ({
+  const recent = results.slice(0, 5);
+  const fieldSizes = await getResultFieldSizes([...new Set(recent.map(r => r.showId))]);
+  const recentCompetitions = recent.map(r => ({
     competitionId: r.showId,
     competitionName: r.show?.name ?? r.showName,
     discipline: r.discipline,
     date: r.runDate,
     placement: placementToNumber(r.placement),
-    // Derive participant count from results recorded for this show (actual field size).
-    totalParticipants: r.show?._count?.competitionResults ?? 0,
+    // The horses it was placed against: its age class in a Conformation Show, else the show.
+    totalParticipants: fieldSizes.ofResult(r),
     finalScore: Number(r.score),
     prizeMoney: Number(r.prizeWon ?? 0),
     // xpGained: omitted — not stored in CompetitionResult and cannot be reliably

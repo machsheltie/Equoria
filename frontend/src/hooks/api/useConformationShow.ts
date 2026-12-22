@@ -3,10 +3,9 @@
  *
  * Wraps `conformationShowsApi` from api-client.ts with typed React Query
  * primitives. Mutation invalidates competition + balance caches so the UI
- * updates after a successful entry; eligibility query is cached briefly
- * (1 minute) because the underlying signals — groom assignment, displayed
- * health, age class — can shift between sessions and we want a fresh read
- * when the user opens the entry surface.
+ * updates after a successful entry; the eligibility query is read again each
+ * time the entry window opens, because groom assignment, displayed health and
+ * age class can all have changed and the player pays on what it says.
  *
  * There is no hook to settle a show (Equoria-mwjst): the nightly show job
  * settles a conformation show once its closing date has passed.
@@ -22,19 +21,21 @@ import {
 } from '@/lib/api-client';
 
 /**
- * GET /api/v1/competition/conformation/eligibility/:horseId
+ * GET /api/v1/competition/conformation/eligibility/:horseId?showId=
  *
- * Returns the eligibility envelope (eligible flag, errors, warnings, ageClass,
- * groomAssigned). Disabled when horseId is missing.
+ * Returns the eligibility envelope for this horse at this show (eligible flag, errors,
+ * warnings, groomAssigned, and the class it shows in on the show's night). Disabled when
+ * either is missing.
  */
 export function useConformationEligibility(
-  horseId: number | null | undefined
+  horseId: number | null | undefined,
+  showId: number | null | undefined
 ): UseQueryResult<ConformationShowEligibilityResult, Error> {
   return useQuery({
-    queryKey: ['competitions', 'conformation', 'eligibility', horseId],
-    queryFn: () => conformationShowsApi.getEligibility(horseId as number),
-    enabled: typeof horseId === 'number' && horseId > 0,
-    staleTime: 60 * 1000, // 1 minute — eligibility shifts with grooming + health
+    queryKey: ['competitions', 'conformation', 'eligibility', horseId, showId],
+    queryFn: () => conformationShowsApi.getEligibility(horseId as number, showId as number),
+    enabled: typeof horseId === 'number' && horseId > 0 && typeof showId === 'number' && showId > 0,
+    staleTime: 0,
     gcTime: 5 * 60 * 1000,
   });
 }

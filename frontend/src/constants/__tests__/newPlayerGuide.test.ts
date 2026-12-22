@@ -167,16 +167,20 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
     ]);
   });
 
-  it('says conformation shows are one open class', () => {
-    expect(allText).toContain(
-      'Every conformation show is one open class. There are no separate classes by age or sex.'
+  // Old contract: "one open class". Stacey's rulings Q-DESK-880 and Q-DESK-991 set four.
+  it('names the four age classes, judged by the age on show night', () => {
+    const joined = allText.join(' ');
+    expect(joined).toContain(
+      'Horses are judged with others their own age: **Foals and Yearlings**, **Youngstock** (2), **Adults** (3 to 14) and **Veterans** (15 to 20).'
     );
+    expect(joined).toContain("What counts is the horse's age on show night");
+    expect(joined).not.toMatch(/one open class/i);
   });
 
   it('says a conformation show pays its entry fees back out 50/30/20 (Q-DESK-1054)', () => {
     const joined = allText.join(' ');
     expect(joined).toContain(
-      'All the entry fees go back out as prizes: half to first, 30% to second and 20% to third.'
+      'All the entry fees go back out as prizes. Each class shares out the fees of its own horses: half to first, 30% to second and 20% to third.'
     );
     expect(joined).not.toMatch(/no prize money/i);
   });

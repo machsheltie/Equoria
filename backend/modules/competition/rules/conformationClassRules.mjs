@@ -57,3 +57,18 @@ function ageOnShowNight(horse, closeDate, now) {
 export function conformationClassOnShowNight(horse, closeDate, now = new Date()) {
   return conformationClassOfAge(ageOnShowNight(horse, closeDate, now));
 }
+
+/**
+ * The age a horse turns by the show night, when that birthday puts it in another class than
+ * its age today does; null when it stays in its class (Equoria-ywt9y.2).
+ *
+ * @param {{ age?: number|null, dateOfBirth?: Date|string|null }} horse
+ * @param {Date|string|null} closeDate - the show's closing
+ * @param {Date} [now]
+ * @returns {number|null}
+ */
+export function conformationClassMoveAge(horse, closeDate, now = new Date()) {
+  const showNightAge = ageOnShowNight(horse, closeDate, now);
+  const today = conformationClassOfAge(liveHorseAgeYears(horse, now));
+  return conformationClassOfAge(showNightAge) === today ? null : showNightAge;
+}

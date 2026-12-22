@@ -15,6 +15,7 @@
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { isResultOfPlayer, readStatGain, statGainsObject } from '../../users/index.mjs';
 import { paradeRibbon } from '../rules/competitionRewards.mjs';
+import { conformationClasses } from '../rules/conformationClassRules.mjs';
 import { getSettledShowIds } from '../shows/showSettlementRecovery.mjs';
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -22,10 +23,12 @@ const isPlainObject = value => value !== null && typeof value === 'object' && !A
 export { readStatGain };
 
 /**
- * The ribbon and title points stored on a conformation result, or null.
+ * The ribbon and title points stored on a conformation result, or null. `ageClass` is the
+ * name of the class it was placed in, never the stored key; a result from before there were
+ * classes has none (Equoria-ywt9y.2).
  *
  * @param {unknown} raw - CompetitionResult.statGains.
- * @returns {{ ribbon: string, titlePoints: number } | null}
+ * @returns {{ ribbon: string, titlePoints: number, ageClass?: string } | null}
  */
 export function readConformationAward(raw) {
   const value = statGainsObject(raw);
@@ -36,7 +39,12 @@ export function readConformationAward(raw) {
   ) {
     return null;
   }
-  return { ribbon: value.ribbon, titlePoints: value.titlePoints };
+  const ageClass = conformationClasses.find(c => c.key === value.ageClass)?.name;
+  return {
+    ribbon: value.ribbon,
+    titlePoints: value.titlePoints,
+    ...(ageClass ? { ageClass } : {}),
+  };
 }
 
 /**
@@ -63,7 +71,7 @@ export function readParadeAward(placement) {
  * @param {{ showType?: string, placement?: unknown }} [show] - The show's type and the
  *   result's place (null when the show has not run).
  * @returns {{ statGain: { stat: string, gain: number } | null,
- *   conformationAward: { ribbon: string, titlePoints: number } | null,
+ *   conformationAward: { ribbon: string, titlePoints: number, ageClass?: string } | null,
  *   paradeAward?: { ribbon: string } | null }}
  */
 export function readRecordedAwards(discipline, statGains, { showType, placement } = {}) {
@@ -125,8 +133,18 @@ export function toResultView(row, viewerId) {
   };
 }
 
-/** Placement ascending (unplaced last), then score descending. */
-function byPlacementThenScore(a, b) {
+/** Youngest class first; a result with no class after them. */
+function classOrder({ conformationAward }) {
+  const i = conformationClasses.findIndex(c => c.name === conformationAward?.ageClass);
+  return i === -1 ? conformationClasses.length : i;
+}
+
+/** By class, then placement ascending (unplaced last), then score descending. */
+function byClassThenPlacement(a, b) {
+  const classes = classOrder(a) - classOrder(b);
+  if (classes !== 0) {
+    return classes;
+  }
   const pa = a.placement ?? Number.POSITIVE_INFINITY;
   const pb = b.placement ?? Number.POSITIVE_INFINITY;
   return pa === pb ? b.score - a.score : pa - pb;
@@ -152,7 +170,9 @@ const resultSelect = {
 /**
  * The most results one show's list returns (Equoria-cmw85.12, moved here by
  * Equoria-0aej5): the top of the field by placement. A show can have any number
- * of entrants; no player needs more than this in one view.
+ * of entrants; no player needs more than this in one view. The cut is made by placement
+ * before the classes are put in order, so every class of a Conformation Show keeps its
+ * best places (Equoria-ywt9y.2).
  */
 export const showResultsLimit = 100;
 
@@ -189,8 +209,7 @@ export async function getShowResultsView(showId, viewerId) {
       ? prisma.competitionResult.findMany({
           where: { showId },
           select: resultSelect,
-          // The same order byPlacementThenScore applies below, so the rows kept are
-          // the top of the field: placement ascending (unplaced last), score
+          // The rows kept are the top of the field, or of every class: placement ascending (unplaced last), score
           // descending, id breaking ties so the cut is stable.
           orderBy: [
             { placement: { sort: 'asc', nulls: 'last' } },
@@ -202,7 +221,7 @@ export async function getShowResultsView(showId, viewerId) {
       : [],
   ]);
   const isSettling = !settled && ['executing', 'completed'].includes(show?.status);
-  const results = rows.map(row => toResultView(row, viewerId)).sort(byPlacementThenScore);
+  const results = rows.map(row => toResultView(row, viewerId)).sort(byClassThenPlacement);
   return {
     success: true,
     showId,

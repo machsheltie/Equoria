@@ -237,6 +237,32 @@ describe('ShowResultsTab', () => {
     expect(cellsOf(rowFor('Conformation Show 11'))[5]).toBe('White ribbon');
   });
 
+  it('names the class a horse was placed in, and none for a show from before classes', async () => {
+    const shown = (showId: number, ageClass?: string) =>
+      row({
+        showId,
+        showName: `Conformation Show ${showId}`,
+        competitionType: { showType: 'conformation', discipline: 'Conformation' },
+        placement: 1,
+        winnings: null,
+        conformationAward: { ribbon: 'Blue', titlePoints: 10, ...(ageClass ? { ageClass } : {}) },
+      });
+    server.use(
+      http.get(ROUTE, () =>
+        HttpResponse.json({
+          success: true,
+          data: [shown(12, 'Veterans'), shown(11)],
+          pagination: pagination(1, 1, 2),
+        })
+      )
+    );
+    renderTab();
+    await findLedger();
+
+    expect(cellsOf(rowFor('Conformation Show 12'))[3]).toBe('1st, Veterans');
+    expect(cellsOf(rowFor('Conformation Show 11'))[3]).toBe('1st');
+  });
+
   it('says a held show has delayed results, and nothing else about it', async () => {
     const held = row({
       showName: 'Willow Creek Classic',

@@ -76,6 +76,7 @@ function PlacementCell({ row }: { row: HorseShowResultRow }) {
   return (
     <span className="show-ledger__placement" data-podium={metal}>
       {ordinal(row.placement)}
+      {row.conformationAward?.ageClass && `, ${row.conformationAward.ageClass}`}
     </span>
   );
 }
