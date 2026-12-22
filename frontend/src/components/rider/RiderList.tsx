@@ -15,7 +15,7 @@
  * palette / text-white/NN).
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Users, AlertCircle, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import RiderPersonalityBadge from './RiderPersonalityBadge';
@@ -47,6 +47,9 @@ const comparators: Record<string, (_a: PoolRider, _b: PoolRider) => number> = {
   'rate-desc': (a, b) => b.weeklyRate - a.weeklyRate,
 };
 
+/** A rider whose Hire was pressed, and where the card stood. */
+type Pressed = { rider: PoolRider; index: number };
+
 const RiderList: React.FC = () => {
   const { user } = useAuth();
   const [filterStarLevel, setFilterStarLevel] = useState<string>('all');
@@ -57,20 +60,19 @@ const RiderList: React.FC = () => {
     level: filterStarLevel === 'all' ? undefined : filterStarLevel,
     personality: filterPersonality === 'all' ? undefined : filterPersonality,
   });
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = pool;
+  const { hasNextPage, isFetching, isFetchNextPageError, showMore } = pool;
 
   const poolHire = useHireRiderFromPool();
-  // The rider the last Hire click was for, and where its card stood: the card shows
-  // "Hiring..." and any refusal.
-  const [attempt, setAttempt] = useState<{ rider: PoolRider; index: number } | null>(null);
-  const [joined, setJoined] = useState<string | null>(null);
+  // The last Hire click: its card shows "Hiring..." and any refusal.
+  const [attempt, setAttempt] = useState<Pressed | null>(null);
+  const [joined, setJoined] = useState<Pressed | null>(null);
 
   // Any other order needs every rider: the server's pages run from the most stars down.
   useEffect(() => {
-    if (sortBy !== 'stars' && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
-      void fetchNextPage();
+    if (sortBy !== 'stars' && hasNextPage && !isFetching && !isFetchNextPageError) {
+      void showMore();
     }
-  }, [sortBy, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
+  }, [sortBy, hasNextPage, isFetching, isFetchNextPageError, showMore]);
 
   const riders = useMemo(() => {
     // Hires move the list between two page reads, so a rider can be on both: show it once.
@@ -88,10 +90,32 @@ const RiderList: React.FC = () => {
     poolHire.isError && attempt
       ? actionMessageFor(poolHire.error, poolHireRefused, hireRefusalCodes('rider'))
       : null;
-  // Another player got there first and the list has reloaded without that rider: the
-  // refusal stands where the card was.
-  const goneRider =
-    refusal && attempt && !riders.some((r) => r.id === attempt.rider.id) ? attempt : null;
+  const listed = (id: number) => riders.some((r) => r.id === id);
+  // Another player got there first: the card stays where it is, with the refusal in the
+  // Hire button's place, until the player's next choice. The list may still name the rider
+  // after its reload (let go again since): then they can be hired after all.
+  const refusedStatus = poolHire.error?.statusCode;
+  const taken =
+    attempt &&
+    (refusedStatus === 404 || refusedStatus === 409) &&
+    (isFetching || !listed(attempt.rider.id))
+      ? attempt
+      : null;
+  const shown = [...riders];
+  if (taken && !listed(taken.rider.id)) shown.splice(taken.index, 0, taken.rider);
+
+  // The hired rider's card goes away with the button that had the keyboard's place. The
+  // name now standing there takes it: a name, so a second Enter never hires someone else.
+  const listRef = useRef<HTMLDivElement>(null);
+  const nextNameRef = useRef<HTMLHeadingElement>(null);
+  const leftIndex =
+    joined && !listed(joined.rider.id) ? Math.min(joined.index, shown.length - 1) : null;
+  const cardLeft = leftIndex !== null;
+  useEffect(() => {
+    if (cardLeft && document.activeElement === document.body) {
+      (nextNameRef.current ?? listRef.current)?.focus({ preventScroll: true });
+    }
+  }, [cardLeft]);
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
   const clearAttempt = () => {
@@ -101,13 +125,14 @@ const RiderList: React.FC = () => {
   };
 
   // One click hires, the weekly price on the button (q230).
-  const handleHire = (rider: PoolRider, index: number) => {
+  const handleHire = (rider: PoolRider) => {
+    const index = riders.indexOf(rider);
     clearAttempt();
     setAttempt({ rider, index });
     poolHire.mutate(rider.id, {
       onSuccess: () => {
         setAttempt(null);
-        setJoined(rider.name);
+        setJoined({ rider, index });
       },
     });
   };
@@ -123,7 +148,7 @@ const RiderList: React.FC = () => {
   };
   const filtered = filterStarLevel !== 'all' || filterPersonality !== 'all';
 
-  const cards = riders.map((rider, index) => (
+  const cards = shown.map((rider, index) => (
     <ReturningStaffCard
       key={rider.id}
       testId={`returning-rider-${rider.id}`}
@@ -136,25 +161,12 @@ const RiderList: React.FC = () => {
       affordable={(user?.money ?? 0) >= rider.weeklyRate}
       hiring={poolHire.isPending && attempt?.rider.id === rider.id}
       disabled={poolHire.isPending}
-      onHire={() => handleHire(rider, index)}
+      onHire={() => handleHire(rider)}
       errorMessage={attempt?.rider.id === rider.id ? refusal : null}
+      taken={taken?.rider.id === rider.id}
+      nameRef={index === leftIndex ? nextNameRef : undefined}
     />
   ));
-  if (goneRider) {
-    cards.splice(
-      goneRider.index,
-      0,
-      <Surface
-        key="goneRider"
-        variant="panel"
-        data-testid="rider-hire-refusal"
-        className="returning-staff__card"
-      >
-        <h3 className="returning-staff__name">{goneRider.rider.name}</h3>
-        <InlineError message={refusal ?? ''} />
-      </Surface>
-    );
-  }
 
   return (
     <main role="main" aria-label="Rider marketplace" data-testid="rider-list" className="space-y-6">
@@ -248,7 +260,7 @@ const RiderList: React.FC = () => {
       </Surface>
 
       {/* Rider Grid */}
-      <div data-testid="rider-marketplace">
+      <div ref={listRef} tabIndex={-1} data-testid="rider-marketplace">
         {pool.isPending ? (
           <SectionLoading label="Loading rider marketplace" minHeight="192px" />
         ) : !pool.data ? (
@@ -292,7 +304,7 @@ const RiderList: React.FC = () => {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void (isFetchNextPageError ? fetchNextPage() : pool.refetch())}
+              onClick={() => void (isFetchNextPageError ? showMore() : pool.refetch())}
             >
               Try Again
             </Button>
@@ -306,8 +318,8 @@ const RiderList: React.FC = () => {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void fetchNextPage()}
-              pending={isFetchingNextPage}
+              onClick={() => void showMore()}
+              pending={isFetching}
             >
               Show More
             </Button>
@@ -316,7 +328,7 @@ const RiderList: React.FC = () => {
       </div>
 
       <p role="status" className="returning-staff__joined">
-        {joined ? `${joined} has joined your riders.` : ''}
+        {joined ? `${joined.rider.name} has joined your riders.` : ''}
       </p>
 
       {/* Low balance warning */}

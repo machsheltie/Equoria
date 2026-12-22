@@ -9,7 +9,7 @@
  * as the newly generated staff, with no separate section.
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
@@ -35,6 +35,10 @@ export interface ReturningStaffCardProps {
   onHire: () => void;
   /** The refusal of this card's last hire, already in player words. */
   errorMessage?: string | null;
+  /** Somebody else has them: the refusal stands in the Hire button's place. */
+  taken?: boolean;
+  /** The name can take the keyboard's place when a card before it goes away. */
+  nameRef?: React.Ref<HTMLHeadingElement>;
 }
 
 function noteModifier(item: StaffGrowthItem): string {
@@ -85,44 +89,67 @@ const ReturningStaffCard: React.FC<ReturningStaffCardProps> = ({
   disabled,
   onHire,
   errorMessage,
-}) => (
-  <Surface variant="panel" data-testid={testId} className="returning-staff__card">
-    <div>
-      <h3 className="returning-staff__name">{name}</h3>
-      <div className="returning-staff__identity">
-        <StaffLevelStars level={starLevel} />
-        {personality}
+  taken = false,
+  nameRef,
+}) => {
+  const refusalRef = useRef<HTMLDivElement>(null);
+  // The pressed button is switched off during the hire, and gone when somebody else was
+  // first, so the browser drops the player's place: the refusal takes it, and is in view.
+  useEffect(() => {
+    if (errorMessage && document.activeElement === document.body) refusalRef.current?.focus();
+  }, [errorMessage]);
+
+  return (
+    <Surface variant="panel" data-testid={testId} className="returning-staff__card">
+      <div>
+        <h3 ref={nameRef} tabIndex={-1} className="returning-staff__name">
+          {name}
+        </h3>
+        <div className="returning-staff__identity">
+          <StaffLevelStars level={starLevel} />
+          {personality}
+        </div>
       </div>
-    </div>
 
-    <RevealedItems growth={growth} />
+      <RevealedItems growth={growth} />
 
-    {bio && <p className="returning-staff__bio">&ldquo;{bio}&rdquo;</p>}
+      {bio && <p className="returning-staff__bio">&ldquo;{bio}&rdquo;</p>}
 
-    <div className="returning-staff__hire">
-      <Button
-        type="button"
-        onClick={onHire}
-        disabled={!affordable || disabled}
-        aria-busy={hiring || undefined}
-        className="returning-staff__hire-button"
-        aria-label={`Hire ${name}, ${weeklyPrice.toLocaleString('en-US')} EQ a week`}
-        data-testid={`${testId}-hire`}
-      >
-        {hiring ? (
-          'Hiring...'
-        ) : (
-          <span className="returning-staff__price">
-            Hire — <Currency amount={weeklyPrice} /> /wk
-          </span>
+      <div className="returning-staff__hire">
+        {!taken && (
+          <Button
+            type="button"
+            onClick={onHire}
+            disabled={!affordable || disabled}
+            aria-busy={hiring || undefined}
+            className="returning-staff__hire-button"
+            aria-label={`Hire ${name}, ${weeklyPrice.toLocaleString('en-US')} EQ a week`}
+            data-testid={`${testId}-hire`}
+          >
+            {hiring ? (
+              'Hiring...'
+            ) : (
+              <span className="returning-staff__price">
+                Hire — <Currency amount={weeklyPrice} /> /wk
+              </span>
+            )}
+          </Button>
         )}
-      </Button>
-      {!affordable && (
-        <p className="returning-staff__short">Your balance doesn&rsquo;t cover a week yet.</p>
-      )}
-      {errorMessage && <InlineError message={errorMessage} className="returning-staff__error" />}
-    </div>
-  </Surface>
-);
+        {!affordable && !taken && (
+          <p className="returning-staff__short">Your balance doesn&rsquo;t cover a week yet.</p>
+        )}
+        {errorMessage && (
+          <div
+            ref={refusalRef}
+            tabIndex={-1}
+            className={taken ? 'returning-staff__taken' : 'returning-staff__error'}
+          >
+            <InlineError message={errorMessage} />
+          </div>
+        )}
+      </div>
+    </Surface>
+  );
+};
 
 export default ReturningStaffCard;

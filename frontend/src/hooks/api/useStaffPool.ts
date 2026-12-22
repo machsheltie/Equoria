@@ -10,6 +10,7 @@
  * invalidation of those prefixes (a hire, a dismissal) refreshes the pool too.
  */
 
+import { useCallback } from 'react';
 import {
   useInfiniteQuery,
   useMutation,
@@ -22,6 +23,7 @@ import {
   staffPoolPageSize,
   type PoolGroomList,
   type PoolRiderFilters,
+  type PoolRiderList,
 } from '@/lib/api/staffPoolTypes';
 import { riderKeys } from './useRiders';
 import { groomKeys } from './useGrooms';
@@ -56,9 +58,21 @@ function refreshStalePool(queryClient: QueryClient, error: unknown, queryKey: re
   }
 }
 
-/** The riders for hire, a page at a time in the server's order (Expert first). */
+/**
+ * Pages go by position, so a rider hired or let go between two page reads moves the rest
+ * across the page edge: one is on neither page, or on both.
+ */
+function listMoved(pages: PoolRiderList[]): boolean {
+  const ids = pages.flatMap((page) => page.riders.map((rider) => rider.id));
+  return pages.some((page) => page.total !== pages[0].total) || new Set(ids).size < ids.length;
+}
+
+/**
+ * The riders for hire, a page at a time in the server's order (Expert first). `showMore`
+ * adds the next page, and reads the whole list again when it moved in between.
+ */
 export function useRiderPool(filters: PoolRiderFilters = {}) {
-  return useInfiniteQuery({
+  const pool = useInfiniteQuery({
     queryKey: [...riderPoolKey, filters],
     queryFn: ({ pageParam }) => ridersApi.getFreeAgents(filters, pageParam),
     initialPageParam: 0,
@@ -71,6 +85,13 @@ export function useRiderPool(filters: PoolRiderFilters = {}) {
     // for hire" (owner ruling 2026-10-23, Equoria-i2xxj).
     networkMode: 'always',
   });
+  const { fetchNextPage, refetch } = pool;
+  const showMore = useCallback(async () => {
+    // Never cancel a reload on its way: it is what takes a hired rider off the list.
+    const { data, isError } = await fetchNextPage({ cancelRefetch: false });
+    if (data && !isError && listMoved(data.pages)) await refetch();
+  }, [fetchNextPage, refetch]);
+  return { ...pool, showMore };
 }
 
 export function useHireRiderFromPool() {

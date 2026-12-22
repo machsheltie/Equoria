@@ -9,8 +9,9 @@
  * the marketplace hire's money path (debit + burn, ledger row, this pay week paid) on an
  * existing rider row, claimed under that row's lock with a guarded update on the pool
  * predicate, so two players cannot both get the same rider. The weekly retirement notice
- * locks the same row first (riderRetirementService.mjs). Every refusal of a rider nobody
- * else hired is the one plain "not available" answer, never a reason (Equoria-cs5sh.2).
+ * locks the same row first (riderRetirementService.mjs). A rider another player has just
+ * hired is refused as that and nothing more (Equoria-cs5sh.7); every other refusal is the
+ * one plain "not available" answer, never a reason (Equoria-cs5sh.2).
  * Hiring a rider nobody ever hired puts a new one in its place, in the same transaction
  * (Equoria-cs5sh.4).
  */
@@ -36,6 +37,25 @@ import { createNewcomerTx } from '../services/riderPoolNewcomers.mjs';
 import { riderDebtOnHireTx } from '../services/riderUnpaidService.mjs';
 
 const notAvailableMessage = 'That rider is not available for hire';
+const hiredAwayMessage = 'That rider was hired by someone else a moment ago.';
+/** How long after a hire "a moment ago" is still true of a list read before it. */
+const momentAgoMs = 5 * 60 * 1000;
+
+/**
+ * Another player hired this rider a moment ago. Read from the owner and the hire date only,
+ * so the answer never depends on, or shows, whether the rider has retired.
+ */
+async function wasJustHiredAway(riderId, userId) {
+  const taken = await prisma.rider.findFirst({
+    where: {
+      id: riderId,
+      AND: [{ userId: { not: null } }, { userId: { not: userId } }],
+      hiredAt: { gte: new Date(Date.now() - momentAgoMs) },
+    },
+    select: { id: true },
+  });
+  return taken !== null;
+}
 
 /** The rider left the pool after the offer was read; the message is player-facing. */
 class FreeAgentRiderUnavailableError extends Error {
@@ -85,6 +105,9 @@ export async function hireFreeAgentRider(req, res) {
       select: { id: true, firstName: true, lastName: true, starLevel: true },
     });
     if (!offer) {
+      if (await wasJustHiredAway(riderId, userId)) {
+        return res.status(409).json({ success: false, message: hiredAwayMessage, data: null });
+      }
       return res.status(404).json({ success: false, message: notAvailableMessage, data: null });
     }
     // One week at the rider's CURRENT level's price, as any hire (q226, q177).
@@ -126,11 +149,8 @@ export async function hireFreeAgentRider(req, res) {
             data: { userId, hiredAt, freeAgentSince: null, feeUnpaidSince: null },
           });
           if (claimed.count !== 1) {
-            throw locked?.userId
-              ? new FreeAgentRiderUnavailableError(
-                  409,
-                  'That rider was hired by someone else a moment ago.',
-                )
+            throw locked?.userId && locked.userId !== userId
+              ? new FreeAgentRiderUnavailableError(409, hiredAwayMessage)
               : new FreeAgentRiderUnavailableError(404, notAvailableMessage);
           }
           const rosterCount = await tx.rider.count({ where: { userId, retired: false } });

@@ -116,6 +116,21 @@
   margin-top: var(--space-3);
 }
 
+/* In the Hire button's place, and as tall. */
+.returning-staff__taken {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* What the keyboard is moved to is never under the top bar or the travel ribbon. */
+.returning-staff__name,
+.returning-staff__error,
+.returning-staff__taken {
+  scroll-margin-top: calc(var(--roster-pin-top) + var(--space-3));
+  scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + var(--space-3));
+}
+
 .returning-staff__short {
   margin-top: var(--space-2);
   font-size: var(--text-sm);
