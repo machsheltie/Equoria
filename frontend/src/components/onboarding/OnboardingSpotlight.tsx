@@ -38,7 +38,7 @@ interface OnboardingStep {
 const onboardingSteps: OnboardingStep[] = [
   {
     step: 1,
-    message: 'Welcome! Start by claiming your weekly coins from the Bank.',
+    message: 'Welcome! Start by collecting your week’s pay from the Bank.',
     route: '/bank',
     highlightTarget: 'bank-claim-button',
   },

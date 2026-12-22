@@ -376,7 +376,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
         kind: 'list',
         items: [
           '10,000 coins to start.',
-          '**5,000 coins** from the **Bank** every week. Remember to claim it.',
+          '**5,000 EQ** of pay from the **Bank** every week. Remember to collect it.',
           'Show prize money, horse sales, and stud fees from other players.',
           'The entry fees from shows you host.',
         ],

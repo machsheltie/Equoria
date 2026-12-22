@@ -88,7 +88,7 @@ function nextWeekStart(weekStart) {
 /**
  * POST /api/v1/bank/claim
  *
- * Claim the weekly 500-coin reward. Resets every Sunday at midnight Eastern.
+ * Claim the weekly 5,000 EQ pay. Resets every Sunday at midnight Eastern.
  * Uses atomic SQL to prevent double-claim race conditions.
  * Returns { success, newBalance, nextClaimDate }.
  */
@@ -194,7 +194,7 @@ export async function claimWeeklyReward(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: `Claimed ${amount} coins!`,
+      message: `Claimed ${amount} EQ!`,
       data: {
         amount,
         newBalance,

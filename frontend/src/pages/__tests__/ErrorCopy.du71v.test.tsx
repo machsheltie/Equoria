@@ -24,7 +24,6 @@ import StableView from '../StableView';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = '42';
-const transactionsPath = `${base}/api/v1/users/transactions`;
 const claimStatusPath = `${base}/api/v1/bank/claim-status`;
 const claimPath = `${base}/api/v1/bank/claim`;
 const prizeHistoryPath = `${base}/api/v1/users/${userId}/prize-history`;
@@ -61,36 +60,7 @@ describe('BankPage error copy (Equoria-du71v)', () => {
     server.use(http.get(claimStatusPath, claimable));
   });
 
-  it('says it is rate-limited, retryable, for a 429 on the ledger', async () => {
-    server.use(http.get(transactionsPath, () => fail(429)));
-    renderBank();
-
-    const section = await screen.findByTestId('transaction-history');
-    const alert = await within(section).findByRole('alert');
-    expect(alert).toHaveTextContent(/slow down/i);
-    expect(within(alert).getByRole('button', { name: /try again/i })).toBeInTheDocument();
-    expect(screen.queryByText(/RAW-SERVER-DETAIL/)).not.toBeInTheDocument();
-  });
-
-  it('offers no retry for a 403 on the ledger (a blind retry repeats the failure)', async () => {
-    server.use(http.get(transactionsPath, () => fail(403)));
-    renderBank();
-
-    const section = await screen.findByTestId('transaction-history');
-    const alert = await within(section).findByRole('alert');
-    expect(alert).toHaveTextContent(/don't have access/i);
-    expect(within(alert).queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
-  });
-
   it('a failed claim shows class-mapped copy (never the raw server text) and re-reads the status', async () => {
-    server.use(
-      http.get(transactionsPath, () =>
-        HttpResponse.json({
-          success: true,
-          data: { transactions: [], total: 0, page: 1, pageSize: 20 },
-        })
-      )
-    );
     let statusCalls = 0;
     server.use(
       http.get(claimStatusPath, () => {
@@ -109,7 +79,7 @@ describe('BankPage error copy (Equoria-du71v)', () => {
     renderBank();
 
     const button = await screen.findByTestId('claim-button');
-    await screen.findByText(/claim your 5,000 coin weekly reward/i);
+    await screen.findByText(/it.s waiting for you/i);
     await user.click(button);
 
     const section = screen.getByTestId('weekly-reward-section');

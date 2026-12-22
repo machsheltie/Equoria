@@ -55,7 +55,8 @@ is a layout, a page structure or a copy deck.
   `feedPurchase`, `tackPurchase`, `vetService`, `farrierService`, `crafting`,
   a description and metadata naming the horse or item) and the paired system
   credit row (the same category with a `Burn` suffix, linked to the player).
-  The player reads the ledger from the Bank, newest first, paged.
+  The ledger is a server record; no player page shows it (owner rulings
+  Q-DESK-894 and Q-DESK-896).
 - A horse named in a request must belong to the caller. A horse that is
   someone else's and a horse that does not exist answer the same 404.
 - Spending routes run behind authentication, the financial rate limiter and
@@ -75,8 +76,9 @@ is a layout, a page structure or a copy deck.
   `weeklyReward` ledger row. It is the only coin faucet among these systems and
   has no system-account counterpart.
 - A claim-status read says whether the claim is open and, when it is not, when
-  it reopens. The Bank also serves the transaction ledger described above,
-  including at its older path under the users prefix.
+  it reopens. The Bank page is only this pickup: no balance, coin history or
+  receipt (the total is in the top bar). A transaction-history read remains at
+  `GET /api/v1/users/transactions` with no player-page reader.
 
 ## Feed shop
 

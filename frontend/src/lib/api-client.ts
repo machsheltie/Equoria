@@ -177,12 +177,7 @@ export type {
   SendMessageRequest,
 } from './api/messages.js';
 export { bankApi } from './api/bank.js';
-export type {
-  WeeklyClaimResponse,
-  ClaimStatusResponse,
-  TransactionHistoryItem,
-  TransactionHistoryResponse,
-} from './api/bank.js';
+export type { WeeklyClaimResponse, ClaimStatusResponse } from './api/bank.js';
 
 // -- Clubs --
 // Extracted to ./api/clubs (Equoria-rfsml). Re-exported for barrel compat.

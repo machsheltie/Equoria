@@ -31,8 +31,8 @@ test('bank claim reward updates displayed balance by 5000 coins', async ({ page 
   await page.goto('/bank', { waitUntil: 'domcontentloaded' });
   await claimStatusSettled;
 
-  // Balance element is populated from the cached profile query.
-  const balanceEl = page.locator('[data-testid="balance-amount"]');
+  // The Vault shows no balance (Q-DESK-894); the top-bar total is the balance.
+  const balanceEl = page.locator('[data-testid="coins-display"]');
   await balanceEl.waitFor({ state: 'visible' });
 
   const initialText = (await balanceEl.innerText()).replace(/[^0-9]/g, '');

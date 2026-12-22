@@ -23,7 +23,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
         items: [
           '**7 real days make 1 game year.** A horse born today turns 1 a week from now.',
           '**Game time runs on Eastern time.** Days roll over at midnight Eastern. The nightly run that settles shows and delivers foals happens in the early hours, Eastern.',
-          '**You start with 10,000 coins**, and you can claim **5,000 coins** from the Bank every week.',
+          '**You start with 10,000 EQ**, and you can collect **5,000 EQ** of pay from the Bank every week.',
           '**Only two birthdays change what a horse can do: 3 and 21.** At 3 a horse can train, show and breed. At 21 it retires, and that is the only way a horse retires.',
         ],
       },

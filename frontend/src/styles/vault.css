@@ -1,0 +1,73 @@
+/*
+ * The Vault (Equoria-lvq5w) — authored CSS over Celestial Night tokens. One
+ * lantern-lit spot for the week's pay; open composition, no card.
+ */
+
+.vault {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-7) var(--space-4) var(--space-8);
+  text-align: center;
+  background: radial-gradient(ellipse 60% 55% at 50% 30%, var(--glass-glow) 0%, transparent 70%);
+}
+
+.vault__pouch {
+  width: 9rem;
+  height: 9rem;
+  overflow: visible;
+  filter: drop-shadow(0 0 18px var(--glass-glow));
+}
+
+.vault__pouch path {
+  stroke: var(--gold-primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vault__pouch-bag,
+.vault__pouch-neck {
+  fill: var(--bg-midnight);
+}
+
+.vault__pouch path.vault__pouch-cord,
+.vault__pouch path.vault__pouch-shoe {
+  fill: none;
+  stroke: var(--gold-light);
+}
+
+.vault__pouch path.vault__pouch-shoe {
+  stroke-width: 5;
+}
+
+/* Taken: the pouch settles and its light goes out. */
+.vault__pouch--empty {
+  transform: scaleY(0.8);
+  transform-origin: bottom;
+  filter: none;
+  opacity: 0.55;
+}
+
+.vault__title {
+  margin: 0;
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-h2);
+  line-height: 1.2;
+}
+
+.vault__line {
+  max-width: 28rem;
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+}
+
+.vault__trouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}

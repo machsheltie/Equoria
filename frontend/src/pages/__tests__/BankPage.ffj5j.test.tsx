@@ -1,12 +1,13 @@
 /**
- * BankPage — weekly-reward claim status + balance honesty
- * (Equoria-ffj5j, Equoria-bvddn.39)
+ * BankPage — weekly-reward claim status (Equoria-ffj5j)
  *
  * The claim-status fetch used to be `.catch(() => {})` with the UI defaulting
  * to "claimable", so a failed read presented a live Claim button on a money
  * surface. FRONTEND_ASYNC_STATE_DOCTRINE §1/§4: a failed read is an error with
- * a retry, never a plausible positive state. The balance likewise must not
- * fall back to a believable "0" when the profile has no balance yet.
+ * a retry, never a plausible positive state.
+ *
+ * Owner ruling Q-DESK-894 (Equoria-lvq5w) took the balance off this page (the
+ * top bar keeps it, MainNavigation.bvddn39) and Q-DESK-919 names money "EQ".
  *
  * Real BankPage + real hooks + real apiClient; MSW only at the HTTP boundary.
  */
@@ -21,20 +22,8 @@ import { server } from '@/test/msw/server';
 import BankPage from '../BankPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const transactionsPath = `${base}/api/v1/users/transactions`;
 const claimStatusPath = `${base}/api/v1/bank/claim-status`;
 const userId = '42';
-
-function stubTransactions() {
-  server.use(
-    http.get(transactionsPath, () =>
-      HttpResponse.json({
-        success: true,
-        data: { transactions: [], total: 0, page: 1, pageSize: 20 },
-      })
-    )
-  );
-}
 
 function claimStatus(canClaim: boolean) {
   return HttpResponse.json({
@@ -50,13 +39,12 @@ describe('BankPage — weekly reward claim status (Equoria-ffj5j)', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    stubTransactions();
   });
 
-  const renderPage = (userOverrides: Record<string, unknown> = { money: 15000 }) =>
+  const renderPage = () =>
     render(
       <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: userId, username: 'BankTester', ...userOverrides }}>
+        <MockAuthProvider userOverrides={{ id: userId, username: 'BankTester', money: 15000 }}>
           <MemoryRouter initialEntries={['/bank']}>
             <BankPage />
           </MemoryRouter>
@@ -76,12 +64,12 @@ describe('BankPage — weekly reward claim status (Equoria-ffj5j)', () => {
     const section = screen.getByTestId('weekly-reward-section');
     const alert = await within(section).findByRole('alert');
     expect(alert.textContent).toBeTruthy();
-    expect(within(section).getByText(/couldn.t check your weekly reward/i)).toBeInTheDocument();
+    expect(within(section).getByText(/couldn.t check your pay/i)).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: /try again/i })).toBeInTheDocument();
     // The claim control must not be live on a failed read.
     expect(screen.getByTestId('claim-button')).toBeDisabled();
     // Not the "claimed" lie either.
-    expect(within(section).queryByText(/claimed!/i)).not.toBeInTheDocument();
+    expect(within(section).queryByText(/collected|come back next week/i)).not.toBeInTheDocument();
     // Raw server text never reaches the UI (doctrine §4).
     expect(screen.queryByText(/boom internals/i)).not.toBeInTheDocument();
   });
@@ -104,7 +92,7 @@ describe('BankPage — weekly reward claim status (Equoria-ffj5j)', () => {
     const section = screen.getByTestId('weekly-reward-section');
     await user.click(await within(section).findByRole('button', { name: /try again/i }));
 
-    await screen.findByText(/claim your 5,000 coin weekly reward/i);
+    await screen.findByText(/it.s waiting for you/i);
     expect(screen.getByTestId('claim-button')).toBeEnabled();
     expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
@@ -121,7 +109,7 @@ describe('BankPage — weekly reward claim status (Equoria-ffj5j)', () => {
     renderPage();
 
     expect(screen.getByTestId('claim-button')).toBeDisabled();
-    await screen.findByText(/claim your 5,000 coin weekly reward/i);
+    await screen.findByText(/it.s waiting for you/i);
     expect(screen.getByTestId('claim-button')).toBeEnabled();
   });
 
@@ -139,7 +127,7 @@ describe('BankPage — weekly reward claim status (Equoria-ffj5j)', () => {
 
     renderPage();
 
-    expect(await screen.findByText(/claim your 5,000 coin weekly reward/i)).toBeInTheDocument();
+    expect(await screen.findByText(/it.s waiting for you/i)).toBeInTheDocument();
     expect(screen.getByTestId('claim-button')).toBeEnabled();
   });
 });
@@ -155,7 +143,6 @@ describe('BankPage — weeks lost to an outage (Equoria-puj1e.5, owner ruling 20
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    stubTransactions();
     render(
       <QueryClientProvider client={queryClient}>
         <MockAuthProvider userOverrides={{ id: userId, money: 15000 }}>
@@ -173,9 +160,9 @@ describe('BankPage — weeks lost to an outage (Equoria-puj1e.5, owner ruling 20
     renderOwed();
 
     expect(
-      await screen.findByText('Claim this week’s reward and 1 week lost while the game was down.')
+      await screen.findByText('This week’s pay, plus 1 week of pay lost while the game was down.')
     ).toBeInTheDocument();
-    expect(screen.getByTestId('claim-button')).toHaveTextContent('Claim +10,000');
+    expect(screen.getByTestId('claim-button')).toHaveTextContent('Collect 10,000 EQ');
     expect(screen.getByTestId('claim-button')).toBeEnabled();
   });
 
@@ -185,33 +172,8 @@ describe('BankPage — weeks lost to an outage (Equoria-puj1e.5, owner ruling 20
     renderOwed();
 
     expect(
-      await screen.findByText('Claim the rewards for 2 weeks lost while the game was down.')
+      await screen.findByText('The pay for 2 weeks lost while the game was down.')
     ).toBeInTheDocument();
-    expect(screen.getByTestId('claim-button')).toHaveTextContent('Claim +10,000');
-  });
-});
-
-describe('BankPage — balance is not fabricated (Equoria-bvddn.39)', () => {
-  it('shows an unknown marker, not 0, when the profile carries no balance', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    });
-    stubTransactions();
-    server.use(http.get(claimStatusPath, () => claimStatus(true)));
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MockAuthProvider userOverrides={{ id: userId, money: undefined }}>
-          <MemoryRouter initialEntries={['/bank']}>
-            <BankPage />
-          </MemoryRouter>
-        </MockAuthProvider>
-      </QueryClientProvider>
-    );
-
-    const amount = screen.getByTestId('balance-amount');
-    expect(within(amount).getByLabelText(/unknown amount/i)).toBeInTheDocument();
-    expect(amount.textContent).not.toMatch(/\b0\b/);
-    await screen.findByText(/claim your 5,000 coin weekly reward/i);
+    expect(screen.getByTestId('claim-button')).toHaveTextContent('Collect 10,000 EQ');
   });
 });
