@@ -1,3 +1,7 @@
+// Read once: inside Jest's vm context every global lookup is slow, and the breed
+// coat suites draw tens of millions of times each (Equoria-5px58).
+const { imul } = Math;
+
 /**
  * A seeded 0..1 random function for statistical tests (Equoria-b6n4k, Equoria-0frwt).
  *
@@ -19,8 +23,8 @@ export function seededRng(seed) {
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    t = imul(t ^ (t >>> 15), t | 1);
+    t ^= t + imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
