@@ -17,7 +17,7 @@
  *
  * An event Parade has no host and no club (createdByUserId and createdByClubId
  * stay empty), carries no prize of its own (the pot is the fees, moved into the
- * prize at the run: moveGameParadeFeesToPotInTx), and escrows nothing at creation,
+ * prize at the run: moveGameHeldFeesToPotInTx), and escrows nothing at creation,
  * so no coin leaves any player. It is not a player's or a club's show, so no
  * hosting limit counts it. It runs exactly 7 days after creation, as every show.
  *

@@ -31,6 +31,7 @@ import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs'
 
 import { conformationShowConfig, getConformationAgeClass } from './conformationShowScoring.mjs';
 import { showHandlingFor } from './conformationShowInputs.mjs';
+import { announcePlacement } from '../shows/placementNotice.mjs';
 import {
   ConformationEntrantsChangedError,
   ConformationShowAlreadySettledError,
@@ -314,6 +315,10 @@ async function executeConformationShowRun(showId, { now = new Date(), rng = Math
   }
   await dropHorsePointsCaches(run.results);
   finalizeStaffNews(run.staffNews);
+  // Equoria-cjz1j.1: the settlement has committed; a notice that fails undoes nothing.
+  for (const placing of run.placings ?? []) {
+    await announcePlacement(show, placing, placing.prize);
+  }
   return run;
 }
 
@@ -342,9 +347,10 @@ async function dropHorsePointsCaches(results) {
 /**
  * Settle one due conformation show, or hold it (Equoria-k1p62.9): score every
  * entry from its inputs frozen at the run, rank (ties re-roll luck), award
- * ribbons, title points, titles, breeding-value boosts and Horse Points, write a
- * CompetitionResult per horse (no prize money) with its score inputs, complete
- * the show and pay its entry-fee escrow to the creator (or burn it). A class
+ * ribbons, title points, titles, breeding-value boosts, Horse Points and the top three
+ * players' experience, write a CompetitionResult per horse with its score inputs, and
+ * complete the show. The entry fees it holds go to its creator or club or, at a show the
+ * game itself holds, to the top three as prizes (Equoria-cjz1j.1). A class
  * with a horse whose core data is broken is held instead and re-run nightly
  * (owner ruling Q-DESK-482); a held class returns no results.
  *

@@ -42,7 +42,7 @@ import {
 import { systemAccountBurn, systemAccountShowEscrow } from '../../economy/index.mjs';
 import {
   lockUserRowsTx,
-  moveGameParadeFeesToPotInTx,
+  moveGameHeldFeesToPotInTx,
   settleShowFeeEscrowInTx,
 } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
@@ -100,7 +100,7 @@ export async function loadQuarantinedShow(client, showId) {
 /**
  * A game-run Parade that has not yet paid anyone still holds its fees in feeEscrow; its pot
  * is those fees (Q-DESK-487, P-24). The plan reads the show as it will stand once the
- * settlement has moved them (moveGameParadeFeesToPotInTx), so the placings, the digest and
+ * settlement has moved them (moveGameHeldFeesToPotInTx), so the placings, the digest and
  * the test run all see the same pot.
  */
 function withGameParadePot(show) {
@@ -299,7 +299,7 @@ async function settleQuarantinedInTx(
   }
   await lockHorseAndAccountRows(tx, plan);
   // The pot the plan was made for (withGameParadePot): the fees move in once the show is claimed.
-  await moveGameParadeFeesToPotInTx(tx, showId);
+  await moveGameHeldFeesToPotInTx(tx, showId);
   const coinsBefore = await countCoins(tx, userIds, live);
 
   // Equoria-law5w: what each placing was really paid (escrow only).

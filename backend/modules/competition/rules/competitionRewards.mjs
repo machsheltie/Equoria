@@ -55,6 +55,22 @@ export function isGameRunParade(show) {
 }
 
 /**
+ * True for a Conformation Show the game itself holds: no host, no creator and no club. The
+ * entry fees it holds go back out to its top three (Q-DESK-986, Equoria-cjz1j.1).
+ *
+ * @param {{ showType?: string, hostUserId?: string|null, createdByUserId?: string|null,
+ *   createdByClubId?: number|null }} show
+ */
+export function isGameHeldConformationShow(show) {
+  return (
+    show.showType === 'conformation' &&
+    !show.hostUserId &&
+    !show.createdByUserId &&
+    !show.createdByClubId
+  );
+}
+
+/**
  * Design P-16 / P-16b (Equoria-k1p62.10): Horse Points are doubled at the game's
  * monthly-theme events, and every game-run Parade is part of one, so it pays
  * 20/10/6 and 2 for every other finisher. A club Parade pays the normal 10/5/3/1.

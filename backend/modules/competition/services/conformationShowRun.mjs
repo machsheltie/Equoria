@@ -11,8 +11,11 @@
  * among any still tied, keeping every roll (Q-DESK-478), and awards ribbons,
  * title points and the breeding-value boost (live rewardTable) plus Horse
  * Points 10 / 5 / 3 and 1 to every other finisher, once, at settlement (bead
- * Equoria-k1p62.9; owner ruling R8). Every input, the luck roll and the tie
- * rolls are stored in CompetitionResult.scoreInputs (owner and admins only).
+ * Equoria-k1p62.9; owner ruling R8). The top three players earn experience and, at a
+ * show the game itself holds, its entry fees (conformationShowPayout.mjs;
+ * Equoria-cjz1j.1, owner rulings Q-DESK-881 and Q-DESK-986). Every input, the
+ * luck roll and the tie rolls are stored in CompetitionResult.scoreInputs (owner
+ * and admins only).
  *
  * Holding (Q-DESK-482): every entry is recorded exactly as it stands on the run
  * night (the frozen entries, kept in Show.stagedOrdering while the show waits as
@@ -28,15 +31,11 @@ import logger from '../../../utils/logger.mjs';
 import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { gameDayIndex, sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
-import {
-  lockUserRowsTx,
-  refundWithdrawnEntryFeeInTx,
-  settleShowFeeEscrowInTx,
-} from '../shows/showEscrowTx.mjs';
-import { recordWeeklyTaskProgressTx, weeklyTaskCountsTx } from '../../events/index.mjs';
+import { refundWithdrawnEntryFeeInTx, settleShowFeeEscrowInTx } from '../shows/showEscrowTx.mjs';
+import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
 import { recordClassPrestigeTx } from '../../horses/index.mjs';
-import { computePlacementAwards } from '../rules/competitionRewards.mjs';
+import { computePlacementAwards, paidPlaceCount } from '../rules/competitionRewards.mjs';
 import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { rankScoredEntries } from './competitionScoring.mjs';
 import {
@@ -48,7 +47,15 @@ import {
   activeGroomsForLegacyEntries,
   applyConformationRewards,
   handlerSelect,
+  lockPresentHorsesTx,
 } from './conformationShowSettlement.mjs';
+import {
+  awardConformationExperienceInTx,
+  conformationPotTx,
+  lockConformationPlayersTx,
+  payConformationPrizesInTx,
+  planConformationPrizes,
+} from './conformationShowPayout.mjs';
 import {
   conformationScoringHorseSelect,
   freezeConformationEntries,
@@ -226,8 +233,10 @@ function scoreInputsOf(f, scored, tieRolls) {
 }
 
 /**
- * Score, rank and pay out a class from its frozen entries.
- * @returns {Promise<{ status: 'completed', results: Array<object> }>}
+ * Score, rank and pay out a class from its frozen entries. The caller holds the User row of
+ * every entrant and the show.
+ * @returns {Promise<{ status: 'completed', results: Array<object>, staffNews: Array<object>,
+ *   placings: Array<object> }>} `placings`: the top three, to be told after the commit
  */
 async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
   const showId = show.id;
@@ -242,8 +251,15 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
     }
     tieRolls.get(horseId).push({ round, roll });
   });
-  const placed = ranked.map(({ f, calc }, i) => ({
+  const presentHorseIds = await lockPresentHorsesTx(
+    tx,
+    [...frozen, ...withdrawn].map(f => f.horseId),
+  );
+  const ranking = ranked.map(({ f, calc }, i) => ({
     horse: { id: f.horseId },
+    // A horse deleted while the class was held keeps its place: its entrant is paid, but no
+    // row can reference it (Equoria-cjz1j.1).
+    horseGone: !presentHorseIds.has(f.horseId),
     f,
     calc,
     finalScore: calc.finalScore,
@@ -254,13 +270,18 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
     horsePointsReason: `Competition: ${computePlacementAwards(i + 1).ordinal} place in conformation`,
   }));
 
-  const rewarded = placed.length
-    ? await applyConformationRewards(tx, placed, { boostCap: breedingBoostCap })
+  const pot = await conformationPotTx(tx, showId, withdrawn);
+  const prizes = planConformationPrizes([{ pot, placed: ranking }]);
+  const placed = ranking.map(p => ({ ...p, prize: prizes.get(p.horse.id) }));
+  const present = placed.filter(p => !p.horseGone);
+
+  const rewarded = present.length
+    ? await applyConformationRewards(tx, present, { boostCap: breedingBoostCap })
     : new Map();
 
   await tx.competitionResult.createMany({
     data: [
-      ...placed.map(({ f, calc, finalScore, placement, reward, entrantUserId, horsePoints }) => ({
+      ...present.map(({ f, calc, finalScore, placement, reward, entrantUserId, ...won }) => ({
         horseId: f.horseId,
         showId,
         entrantUserId,
@@ -269,24 +290,30 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
         discipline: 'conformation',
         runDate: now,
         showName: show.name ?? `Show #${showId}`,
-        prizeWon: null,
+        prizeWon: won.prize,
         statGains: { ribbon: reward.ribbon, titlePoints: reward.titlePoints },
-        horsePointsAwarded: horsePoints,
+        horsePointsAwarded: won.horsePoints,
         scoreInputs: scoreInputsOf(f, calc, tieRolls.get(f.horseId) ?? []),
       })),
-      ...withdrawn.map(f => ({
-        horseId: f.horseId,
-        showId,
-        entrantUserId: f.entrantUserId,
-        score: 0,
-        placement: null,
-        discipline: 'conformation',
-        runDate: now,
-        showName: show.name ?? `Show #${showId}`,
-        prizeWon: null,
-        horsePointsAwarded: 0,
-        scoreInputs: { version: conformationScoreInputsVersion, withdrawn: true, broken: f.broken },
-      })),
+      ...withdrawn
+        .filter(f => presentHorseIds.has(f.horseId))
+        .map(f => ({
+          horseId: f.horseId,
+          showId,
+          entrantUserId: f.entrantUserId,
+          score: 0,
+          placement: null,
+          discipline: 'conformation',
+          runDate: now,
+          showName: show.name ?? `Show #${showId}`,
+          prizeWon: null,
+          horsePointsAwarded: 0,
+          scoreInputs: {
+            version: conformationScoreInputsVersion,
+            withdrawn: true,
+            broken: f.broken,
+          },
+        })),
     ],
   });
 
@@ -299,22 +326,21 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
       horseId: p.f.horseId,
       ownerId: runOwnerOrEntrant(p.f, p.entrantUserId),
       placement: p.placement,
+      horseGone: p.horseGone,
     })),
     settledAt: now,
   });
 
   // Equoria-m1wpx: a top-three finish counts for the entrant in the week the results come in.
-  const topThree = placed.filter(p => p.placement <= 3 && p.entrantUserId);
-  if (topThree.length) {
-    for (const p of topThree) {
-      await recordWeeklyTaskProgressTx(tx, {
-        userId: p.entrantUserId,
-        kind: 'topThreeFinish',
-        showId,
-        placing: p.placement,
-        resultsAt: now,
-      });
-    }
+  const topThree = placed.filter(p => p.placement <= paidPlaceCount);
+  for (const p of topThree) {
+    await recordWeeklyTaskProgressTx(tx, {
+      userId: p.entrantUserId,
+      kind: 'topThreeFinish',
+      showId,
+      placing: p.placement,
+      resultsAt: now,
+    });
   }
 
   // Owner rulings 2026-10-28 (q160): each show a groom presents a horse in counts
@@ -345,29 +371,35 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
   await tx.show.update({ where: { id: showId }, data: { status: 'completed', executedAt: now } });
   await clearStagedOrdering(showId, tx);
 
-  // Q-DESK-482: a withdrawn horse's fee goes back to its entrant before the host's settlement.
+  // Q-DESK-482: a withdrawn horse's fee goes back to its entrant before anyone else is paid.
   for (const f of withdrawn) {
     await refundWithdrawnEntryFeeInTx(tx, { showId, userId: f.entrantUserId, amount: f.feePaid });
   }
-  // Equoria-mwjst: the fees leave escrow on the SAME transaction as the results.
+  // Q-DESK-986: the game's own show pays the fees it still holds to its top three.
+  await payConformationPrizesInTx(tx, show, placed);
+  // Equoria-mwjst: the fees leave escrow on the SAME transaction as the results. A creator's or
+  // club's show pays them there; a show that just paid its placings has none left.
   await settleShowFeeEscrowInTx(tx, showId);
+  // Q-DESK-881. After the escrow account: it adds to the Monthly experience totals.
+  await awardConformationExperienceInTx(tx, show, placed);
 
   // The Monthly boards LAST, after the escrow account (Equoria-mwjst.4 lock
-  // order), with the Horse Points each horse won (added to the horse above).
+  // order), with the Horse Points each horse won (added to the horse above). They count the
+  // results written, so a horse that is gone adds nothing, as in a ridden show.
   await recordSettledResultTotals(
     tx,
-    placed.map(({ horse, placement, entrantUserId, horsePoints }) => ({
+    present.map(({ horse, placement, entrantUserId, horsePoints, prize }) => ({
       horseId: horse.id,
       ownerId: entrantUserId,
       placement,
-      prize: 0,
+      prize: prize ?? 0,
       discipline: 'conformation',
       horsePoints,
     })),
     now,
   );
 
-  const results = placed.map(({ horse, finalScore, placement, reward, horsePoints }) => {
+  const results = present.map(({ horse, finalScore, placement, reward, horsePoints }) => {
     const after = rewarded.get(horse.id);
     return {
       horseId: horse.id,
@@ -380,20 +412,23 @@ async function settleClass(tx, show, frozen, withdrawn, { now, rng }) {
       breedingValueBoost: after.breedingValueBoost,
     };
   });
-  return { status: 'completed', results, staffNews };
+  const placings = topThree.map(({ horse, f, entrantUserId, placement, prize }) => ({
+    userId: entrantUserId,
+    horseId: horse.id,
+    horseName: f.horseName,
+    placement,
+    prize: prize ?? 0,
+  }));
+  return { status: 'completed', results, staffNews, placings };
 }
 
 /**
- * Refuse to go on when the weekly task recorder would lock a User row this run did not lock
- * before the claim. The recorder locks each top-three entrant, and a User row taken after the
- * show is claimed is the wrong order (Equoria-m1wpx): an entry holds the entrant's row while
- * it waits for the claimed show, and the settlement waits for that row. Only a week with a
- * top-three task records, so only then does it matter who is locked.
+ * Refuse to go on when the settlement would write a User row this run did not lock before the
+ * claim: the coins, the experience and the weekly task count of a placing all do. A User row
+ * taken after the show is claimed is the wrong order (Equoria-m1wpx): an entry holds the
+ * entrant's row while it waits for the claimed show, and the settlement waits for that row.
  */
-async function assertRecordedEntrantsLocked(tx, showId, entrantUserIds, lockedUserIds, now) {
-  if (!(await weeklyTaskCountsTx(tx, 'topThreeFinish', now))) {
-    return;
-  }
+function assertEntrantsLocked(showId, entrantUserIds, lockedUserIds) {
   if (entrantUserIds.some(userId => userId && !lockedUserIds.has(userId))) {
     throw new ConformationEntrantsChangedError(showId);
   }
@@ -401,21 +436,21 @@ async function assertRecordedEntrantsLocked(tx, showId, entrantUserIds, lockedUs
 
 /** First run of a due, open show. */
 async function runOpenShow(tx, show, { now, rng }) {
-  // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the User rows first (the creator, and, when the
-  // week has a top-three task, the entrants, whose finish the weekly task recorder counts below
-  // and locks them for; Equoria-m1wpx), ascending, then the show (the claim), then the horses
-  // and the grooms, then the escrow. With no such task the entrants' rows are not locked: the
-  // settlement only references them, and an action holding one does not hold it up.
+  // Lock order (Equoria-mwjst.1, Equoria-qc7cx): the User rows first (the creator and every
+  // entrant: any of them may place and be paid, Equoria-cjz1j.1), ascending, then the show (the
+  // claim), then the horses and the grooms, then the escrow, the Monthly totals last.
   // The entrants are read before the claim, so an entry committing between that read and the
   // claim is not among the rows locked. The entrants are read again once the claim is held (no
-  // entry can commit after it), and a week that records top-three finishes where the claim
-  // covers an unlocked entrant rolls the run back to start over: every entrant it records is
-  // locked before the show is claimed, or the run does not go on.
-  const entrants = (await weeklyTaskCountsTx(tx, 'topThreeFinish', now))
-    ? await tx.showEntry.findMany({ where: { showId: show.id }, select: { userId: true } })
-    : [];
-  const lockedUserIds = new Set([show.createdByUserId, ...entrants.map(entry => entry.userId)]);
-  await lockUserRowsTx(tx, [...lockedUserIds]);
+  // entry can commit after it), and a claim that covers an unlocked entrant rolls the run back
+  // to start over: every entrant is locked before the show is claimed, or the run does not go on.
+  const entrants = await tx.showEntry.findMany({
+    where: { showId: show.id },
+    select: { userId: true },
+  });
+  const lockedUserIds = await lockConformationPlayersTx(tx, [
+    show.createdByUserId,
+    ...entrants.map(entry => entry.userId),
+  ]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'open', showType: 'conformation', closeDate: { lte: now } },
     data: { status: 'executing' },
@@ -434,12 +469,10 @@ async function runOpenShow(tx, show, { now, rng }) {
     where: { showId: show.id },
     select: { userId: true },
   });
-  await assertRecordedEntrantsLocked(
-    tx,
+  assertEntrantsLocked(
     show.id,
     claimedEntrants.map(entry => entry.userId),
     lockedUserIds,
-    now,
   );
   const resolved = await resolvedEntries(tx, show.id);
   const frozen = await freezeConformationEntries(tx, show, resolved, { now, rng });
@@ -461,17 +494,12 @@ async function runHeldShow(tx, show, { now, rng }) {
   if (!fastHold) {
     throw new ConformationShowAlreadySettledError(show.id);
   }
-  // Every User row this run may credit (the creator, and an entrant whose fee a withdrawal
-  // returns) before the show row, ascending (Equoria-ifnhc); with a top-three task in the week,
-  // every entrant too, for the weekly task count (Equoria-m1wpx).
-  const countsTopThree = await weeklyTaskCountsTx(tx, 'topThreeFinish', now);
-  const lockedUserIds = new Set([
+  // Every User row this run may credit (the creator, an entrant whose fee a withdrawal returns,
+  // and every entrant who may place) before the show row, ascending (Equoria-ifnhc).
+  const lockedUserIds = await lockConformationPlayersTx(tx, [
     show.createdByUserId,
-    ...fastHold.entries
-      .filter(f => countsTopThree || f.broken.length > 0)
-      .map(f => f.entrantUserId),
+    ...fastHold.entries.map(f => f.entrantUserId),
   ]);
-  await lockUserRowsTx(tx, [...lockedUserIds]);
   const claim = await tx.show.updateMany({
     where: { id: show.id, status: 'closed', showType: 'conformation' },
     data: { status: 'executing' },
@@ -488,12 +516,10 @@ async function runHeldShow(tx, show, { now, rng }) {
     throw new ConformationShowAlreadySettledError(show.id);
   }
   // The hold read after the claim is the one the run settles: the players it records are locked.
-  await assertRecordedEntrantsLocked(
-    tx,
+  assertEntrantsLocked(
     show.id,
     hold.entries.map(f => f.entrantUserId),
     lockedUserIds,
-    now,
   );
   const entries = await repairHeldEntries(tx, hold.entries);
   const stillBroken = entries.filter(f => f.broken.length > 0);
@@ -520,7 +546,8 @@ async function runHeldShow(tx, show, { now, rng }) {
  * @param {object} tx
  * @param {object} show - the show row as read before the transaction
  * @param {{ now: Date, rng: () => number }} clock
- * @returns {Promise<{ status: 'completed'|'held', results: Array<object>, staffNews?: Array<object> }>}
+ * @returns {Promise<{ status: 'completed'|'held', results: Array<object>,
+ *   staffNews?: Array<object>, placings?: Array<object> }>}
  */
 export async function runConformationShowTx(tx, show, { now, rng }) {
   if (show.status === 'closed') {

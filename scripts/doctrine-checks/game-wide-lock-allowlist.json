@@ -216,11 +216,6 @@
       "reason": "Locks the one player's User row (FOR NO KEY UPDATE) that the weekly task recorder is about to write for, as the settlement's top-three finish does for one entrant; it never visits another player's rows."
     },
     {
-      "name": "weeklyTaskCountsTx",
-      "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
-      "reason": "A read: finds the one week set for the instant and says whether it has a task of the one kind (the settlement asks before it locks its entrants' User rows); it writes nothing and never visits another player's rows."
-    },
-    {
       "name": "recordWeeklyTaskProgressTx",
       "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
       "reason": "Called by the player actions the nightly show settlement runs (a top-three finish): reads the one week set for the instant, then writes at most one WeeklyTaskProgress row for the one entrant and event it is handed, plus that player's own completion row; it never visits another player's rows."
@@ -506,6 +501,46 @@
       "reason": "refundWithdrawnEntryFeeInTx(tx, { showId, userId, amount }): returns one withdrawn entry's fee from the one show's escrow to its entrant."
     },
     {
+      "name": "lockPresentHorsesTx",
+      "files": ["backend/modules/competition/services/conformationShowSettlement.mjs"],
+      "reason": "lockPresentHorsesTx(tx, horseIds): locks the horses of the one show it is handed; no writes (Equoria-cjz1j.1)."
+    },
+    {
+      "name": "lockConformationPlayersTx",
+      "files": ["backend/modules/competition/services/conformationShowPayout.mjs"],
+      "reason": "lockConformationPlayersTx(tx, userIds): locks the user rows handed, the entrants of one show; no writes (Equoria-cjz1j.1)."
+    },
+    {
+      "name": "conformationPotTx",
+      "files": ["backend/modules/competition/services/conformationShowPayout.mjs"],
+      "reason": "conformationPotTx(tx, showId, withdrawn): reads the one show and returns the fees it has to share; no writes (Equoria-cjz1j.1)."
+    },
+    {
+      "name": "planConformationPrizes",
+      "files": ["backend/modules/competition/services/conformationShowPayout.mjs"],
+      "reason": "planConformationPrizes(groups): pure arithmetic on the placings handed; no database (Equoria-cjz1j.1)."
+    },
+    {
+      "name": "payConformationPrizesInTx",
+      "files": ["backend/modules/competition/services/conformationShowPayout.mjs"],
+      "reason": "payConformationPrizesInTx(tx, show, placed): pays the one show's placings from its own held fees (Equoria-cjz1j.1)."
+    },
+    {
+      "name": "awardConformationExperienceInTx",
+      "files": ["backend/modules/competition/services/conformationShowPayout.mjs"],
+      "reason": "awardConformationExperienceInTx(tx, show, placed): gives the one show's top three their experience (Equoria-cjz1j.1)."
+    },
+    {
+      "name": "payPlacementPrizeInTx",
+      "files": ["backend/modules/competition/shows/placementPrizeTx.mjs"],
+      "reason": "payPlacementPrizeInTx(tx, prize): pays one placing of one show to its player and horse (Equoria-cjz1j.1)."
+    },
+    {
+      "name": "announcePlacement",
+      "files": ["backend/modules/competition/shows/placementNotice.mjs"],
+      "reason": "announcePlacement(show, placing, prize): writes one notification to the player of one placing (Equoria-cjz1j.1)."
+    },
+    {
       "name": "applyConformationRewards",
       "files": ["backend/modules/competition/services/conformationShowSettlement.mjs"],
       "reason": "applyConformationRewards(tx, placed, ...): rewards the placed entries of one show it is handed."
@@ -586,9 +621,9 @@
       "reason": "settleShowFeeEscrow(showId): settles the one show's fee escrow."
     },
     {
-      "name": "moveGameParadeFeesToPotInTx",
+      "name": "moveGameHeldFeesToPotInTx",
       "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
-      "reason": "moveGameParadeFeesToPotInTx(tx, showId): moves the one game-run Parade's held fees into its own prize columns; writes only that show's row."
+      "reason": "moveGameHeldFeesToPotInTx(tx, showId): moves the held fees of one game-run Parade or game-held Conformation Show into its own prize columns; writes only that show's row."
     },
     {
       "name": "settleShowFeeEscrowInTx",

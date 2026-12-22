@@ -219,11 +219,12 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
 
 /**
  * Write the ledger rows of a whole settled class (the conformation settlement
- * settles every horse in one transaction), in ascending horse id order.
+ * settles every horse in one transaction), in ascending horse id order. A placed horse that
+ * is gone (`horseGone`, Equoria-cjz1j.1) still counts in the field but can hold no row.
  */
 export async function recordClassPrestigeTx(tx, { show, field, settledAt }) {
   const horseIds = field
-    .filter(f => Number.isInteger(f.placement))
+    .filter(f => Number.isInteger(f.placement) && !f.horseGone)
     .map(f => f.horseId)
     .sort((a, b) => a - b);
   for (const horseId of horseIds) {

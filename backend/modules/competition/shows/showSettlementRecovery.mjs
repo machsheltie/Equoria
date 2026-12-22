@@ -25,7 +25,7 @@ import {
 } from '../rules/competitionRewards.mjs';
 import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
-import { lockUserRowsTx, moveGameParadeFeesToPotInTx } from './showEscrowTx.mjs';
+import { lockUserRowsTx, moveGameHeldFeesToPotInTx } from './showEscrowTx.mjs';
 import {
   lockClubRowTx,
   lockShowCreatorRowsTx,
@@ -286,7 +286,7 @@ export async function completeUnenteredShow(show, now) {
 /**
  * Mark a claimed show 'completed' before its entries are paid (Equoria-koodu). A game-run
  * Parade's entry fees become its prize pot in the same transaction (Q-DESK-487, design P-24;
- * moveGameParadeFeesToPotInTx), and the show handed back carries that pot so the payout plan
+ * moveGameHeldFeesToPotInTx), and the show handed back carries that pot so the payout plan
  * sees it. Any other show is returned as it was.
  *
  * @param {{ id: number }} show
@@ -295,7 +295,7 @@ export async function completeUnenteredShow(show, now) {
  */
 export async function completeClaimedShow(show, now) {
   return prisma.$transaction(async tx => {
-    const pot = await moveGameParadeFeesToPotInTx(tx, show.id);
+    const pot = await moveGameHeldFeesToPotInTx(tx, show.id);
     await tx.show.update({
       where: { id: show.id },
       data: { status: 'completed', executedAt: now, claimedAt: null },

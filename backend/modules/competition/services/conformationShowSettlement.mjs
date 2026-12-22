@@ -73,18 +73,36 @@ export async function activeGroomsForLegacyEntries(tx, entries) {
 }
 
 /**
- * Award every placed entrant its title points and breeding-value boost, and
- * write any title newly reached.
+ * Lock the settling horses' rows, in ascending id order (the repository lock order), so
+ * two settlements sharing a horse queue instead of deadlocking on the grouped updates.
  *
- * - The entrants' rows are locked first, in ascending id order (the repository
- *   lock order), so two settlements sharing a horse queue instead of
- *   deadlocking on the grouped updates. FOR NO KEY UPDATE, the lock the
- *   updates below take anyway (they change no key column): it still queues
- *   every other writer of the horse, but not the key-share lock a row that
- *   only references the horse takes (Equoria-qc7cx). With FOR UPDATE, an entry
- *   of this horse into another conformation show queued its ShowEntry insert
- *   behind this settlement while holding the groom this settlement locks next:
- *   a deadlock.
+ * FOR NO KEY UPDATE, the lock the reward updates take anyway (they change no key
+ * column): it still queues every other writer of the horse, but not the key-share lock a
+ * row that only references the horse takes (Equoria-qc7cx). With FOR UPDATE, an entry of
+ * this horse into another conformation show queued its ShowEntry insert behind this
+ * settlement while holding the groom this settlement locks next: a deadlock.
+ *
+ * A horse deleted while its class was held has no row any more (Equoria-cjz1j.1): it is
+ * not among the ids returned, and nothing may be written that references it.
+ *
+ * @param {object} tx - the settlement transaction
+ * @param {number[]} horseIds
+ * @returns {Promise<Set<number>>} the horses that are there, now locked
+ */
+export async function lockPresentHorsesTx(tx, horseIds) {
+  if (horseIds.length === 0) {
+    return new Set();
+  }
+  const ascending = [...horseIds].sort((a, b) => a - b);
+  const rows =
+    await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ANY(${ascending}) ORDER BY "id" FOR NO KEY UPDATE`;
+  return new Set(rows.map(row => Number(row.id)));
+}
+
+/**
+ * Award every placed entrant its title points and breeding-value boost, and
+ * write any title newly reached. The caller holds the horses (lockPresentHorsesTx).
+ *
  * - Equoria-mwjst: breedingValueBoost is a capped increment evaluated by the
  *   database on the row as it is now (the rule applyBreedingValueBoost states),
  *   never an absolute value from a row read earlier. One UPDATE per boost tier.
@@ -106,9 +124,6 @@ export async function activeGroomsForLegacyEntries(tx, entries) {
  */
 export async function applyConformationRewards(tx, placed, { boostCap }) {
   const horseIds = placed.map(p => p.horse.id);
-  const ascending = [...horseIds].sort((a, b) => a - b);
-  await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ANY(${ascending}) ORDER BY "id" FOR NO KEY UPDATE`;
-
   const boosted = placed.filter(p => p.reward.breedingBoostDelta > 0);
   for (const [delta, ids] of idsByTier(
     boosted,

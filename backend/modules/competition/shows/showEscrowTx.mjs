@@ -21,7 +21,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { checkEntryEligibility } from '../services/entryEligibility.mjs';
-import { isGameRunParade } from '../rules/competitionRewards.mjs';
+import { isGameHeldConformationShow, isGameRunParade } from '../rules/competitionRewards.mjs';
 import {
   systemAccountShowEscrow,
   systemAccountBurn,
@@ -220,9 +220,9 @@ export function enterShowTx(
 }
 
 /**
- * A game-run Parade pays out 100% of its entry fees to the top three, 50/30/20
- * (Q-DESK-487, design P-24). Once its entries are final, the fees held for it become its
- * prize pot: they move from feeEscrow to prize and prizeEscrow, so the ordinary placement
+ * A game-run Parade (Q-DESK-487, design P-24) and the game's own Conformation Show
+ * (Q-DESK-986, Equoria-cjz1j.1) pay out 100% of their entry fees to the top three, 50/30/20.
+ * Once the show's entries are final, the fees held for it become its prize pot: they move from feeEscrow to prize and prizeEscrow, so the ordinary placement
  * payout takes them from the show's escrow and nothing is left to settle to a host (there is
  * none) or to burn. The coins stay in SystemAccount[showEscrow]; only the show's own columns
  * change. Runs inside the caller's transaction, takes the show row lock, and moves only what
@@ -232,12 +232,12 @@ export function enterShowTx(
  * @param {number} showId
  * @returns {Promise<number>} the coins moved into the pot
  */
-export async function moveGameParadeFeesToPotInTx(tx, showId) {
+export async function moveGameHeldFeesToPotInTx(tx, showId) {
   const rows = await tx.$queryRaw`
-    SELECT "feeEscrow", "showType", "createdByUserId", "createdByClubId"
+    SELECT "feeEscrow", "showType", "hostUserId", "createdByUserId", "createdByClubId"
     FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
   const show = rows[0];
-  if (!show || !isGameRunParade(show)) {
+  if (!show || !(isGameRunParade(show) || isGameHeldConformationShow(show))) {
     return 0;
   }
   const fees = Number(show.feeEscrow);

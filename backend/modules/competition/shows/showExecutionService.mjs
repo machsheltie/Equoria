@@ -14,14 +14,13 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
-// Equoria-si69u: show money now routes through a named system-account escrow
-// so creator account deletion can never sink entry fees mid-flight. See the
-// si69u close note for the full design + the money-conservation sentinel.
-import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../economy/index.mjs';
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 // Equoria-8pb6w: the two escrow-touching transactions live in a sibling module
 // (extracted for deterministic testability + file-size discipline).
 import { lockUserRowsTx, settleShowFeeEscrow, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
+// Equoria-cjz1j.1: the coin steps and the notice the Conformation settlement shares.
+import { payPlacementPrizeInTx } from './placementPrizeTx.mjs';
+import { announcePlacement } from './placementNotice.mjs';
 import { settleDueConformationShows } from '../services/conformationShowService.mjs';
 // Equoria-yu25a: a show nobody entered returns its prize (a club show's to its club).
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
@@ -62,12 +61,6 @@ import {
   buildRiddenResultRow,
   recordProgressionOnResult,
 } from '../services/competitionResultRecord.mjs';
-// Equoria-o26xc: sibling-fix of Equoria-pi4nk for the cron-driven executor.
-// executeClosedShows previously never wrote competitionPlacement
-// notifications — owners of winning horses got zero UI signal that their
-// horses had placed. Mirrors the pi4nk pattern from enterAndRunShow:
-// fire-and-forget OUTSIDE the prize-payout tx (fail-soft).
-import { createNotification } from '../../../utils/notificationService.mjs';
 import { recordRiddenResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { finalizeStaffNews } from '../../staff/index.mjs';
@@ -133,26 +126,7 @@ export async function settleEntryInTx(
     resultsAt: now,
   });
 
-  if (paid > 0) {
-    // Equoria-si69u: the share leaves SystemAccount[showEscrow] (credited at
-    // createShow) in the same tx as the Show.prizeEscrow decrement above.
-    await debitSystemAccountOrThrow(tx, systemAccountShowEscrow, paid, {
-      category: 'showPayoutPrize',
-      description: `Prize payout for show ${show.id}, placement ${placement}`,
-      linkedUserId: userId,
-      metadata: { showId: show.id, placement },
-    });
-    await tx.user.update({
-      where: { id: userId },
-      data: { money: { increment: paid } },
-    });
-    // Equoria-xal4m: the horse's lifetime winnings (Horse.totalEarnings, leaderboard and horse
-    // pages) grow with the same prize in the same tx: totalEarnings == SUM(prizeWon) of results.
-    await tx.horse.update({
-      where: { id: horseId },
-      data: { totalEarnings: { increment: paid } },
-    });
-  }
+  await payPlacementPrizeInTx(tx, { showId: show.id, userId, horseId, placement, paid });
   if (placement === 1) {
     // Equoria-yu25a: a club show's unpaid share goes back to the club's treasury, a hosted show's to its host.
     await refundUnpaidPrizeShareToPayerInTx(tx, show, unpaidPrizeShare);
@@ -217,7 +191,7 @@ export async function settleEntryInTx(
  * commit). Fail-soft: neither the cache drop nor the notification may undo a payout.
  */
 export async function announceSettledEntry(show, staged, prize) {
-  const { horseId, userId, horseName, placement } = staged;
+  const { horseId } = staged;
   finalizeStaffNews(staged.staffNews);
 
   // Equoria-7vhgr: the horse XP routes cache a horse's XP status and history
@@ -234,30 +208,7 @@ export async function announceSettledEntry(show, staged, prize) {
   // Riders are fixed NPCs: no XP (Equoria-dea06) and no prestige from wins
   // (owner ruling 2026-10-22, Equoria-0d4wa).
 
-  // Equoria-o26xc / sibling-fix of Equoria-pi4nk: fire a
-  // competitionPlacement notification on every top-3 finish for the
-  // cron-driven executor (the canonical post-toqet path). OUTSIDE the
-  // tx and wrapped in try/catch — a notification-subsystem failure
-  // must NEVER roll back the prize payout or block show execution.
-  // Ordinal labels match the enterAndRunShow convention (`1st`/`2nd`/
-  // `3rd`) so the frontend renders the same payload shape regardless
-  // of which executor path produced the row.
-  if (placement <= 3) {
-    try {
-      const placementLabel = placement === 1 ? '1st' : placement === 2 ? '2nd' : '3rd';
-      await createNotification(userId, 'competitionPlacement', {
-        horseName,
-        placement: placementLabel,
-        discipline: show.discipline,
-        showName: show.name,
-        prizeWon: prize,
-      });
-    } catch (notifErr) {
-      logger.error(
-        `[showController] Failed to create competitionPlacement notification for user ${userId} (horse ${horseId}): ${notifErr.message}`,
-      );
-    }
-  }
+  await announcePlacement(show, staged, prize);
 }
 
 /** Pay one placement. A recovery that finds it paid by a concurrent run does nothing (Equoria-ifnhc). */
