@@ -130,13 +130,13 @@ describe('the picture', () => {
     expect(picture()).toBeNull();
     expect(bay().querySelector('.roster-portrait__crest')).toHaveTextContent(/^E$/);
 
-    const repainted = makeHorse({ imageUrl: largePortrait.replace('bloodbay1', 'bloodbay2') });
+    const repainted = makeHorse({ imageUrl: largePortrait.replace('bloodbay1', 'copperbay1') });
     rerender(
       <MemoryRouter>
         <PortraitGallery horses={[repainted]} statesOf={() => wellStates} />
       </MemoryRouter>
     );
-    expect(picture()).toHaveAttribute('src', cutOut.replace('bloodbay1', 'bloodbay2'));
+    expect(picture()).toHaveAttribute('src', cutOut.replace('bloodbay1', 'copperbay1'));
   });
 
   it.each([
