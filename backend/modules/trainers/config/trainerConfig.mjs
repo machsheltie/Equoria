@@ -14,18 +14,9 @@
  * refusal can never disagree.
  */
 
-/** The most trainers any player may hold (q222). */
-export const trainerRosterCapMax = 10;
-
-/**
- * Resolve the trainer roster cap for a player level (User.level): 2 at level 1, one
- * more per level, never more than 10. Any out-of-range or non-numeric input counts as
- * level 1.
- *
- * @param {number} playerLevel
- * @returns {number} Max non-retired trainers allowed.
- */
-export function getTrainerRosterCap(playerLevel) {
-  const level = Number.isInteger(playerLevel) && playerLevel >= 1 ? playerLevel : 1;
-  return Math.min(trainerRosterCapMax, level + 1);
-}
+// The limit itself is the one staff rule, shared with grooms (Equoria-14r6q):
+// backend/constants/staffRosterCap.mjs.
+export {
+  staffRosterCapMax as trainerRosterCapMax,
+  getStaffRosterCapForPlayerLevel as getTrainerRosterCap,
+} from '../../../constants/staffRosterCap.mjs';

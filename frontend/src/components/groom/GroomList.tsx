@@ -383,7 +383,7 @@ const GroomList: React.FC<GroomListProps> = ({
                         ? actionMessageFor(
                             poolHire.error,
                             poolHireRefused,
-                            hireRefusalCodes('groom')
+                            hireRefusalCodes('groom', poolHire.error)
                           )
                         : null
                     }
@@ -466,7 +466,7 @@ const GroomList: React.FC<GroomListProps> = ({
                       message={actionMessageFor(
                         hireMutation.error,
                         hireRefused,
-                        hireRefusalCodes('groom')
+                        hireRefusalCodes('groom', hireMutation.error)
                       )}
                       className="mt-3"
                     />

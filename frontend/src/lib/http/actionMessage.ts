@@ -70,6 +70,12 @@ export const hireRefused: ActionCopy = {
   400: "That hire couldn't go through. Your roster may be full or your balance may be short.",
 };
 
+function maxAllowedOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null || !('maxAllowed' in error)) return undefined;
+  const limit = (error as { maxAllowed: unknown }).maxAllowed;
+  return typeof limit === 'number' ? limit : undefined;
+}
+
 /** The kinds of staff a player hires from a marketplace. */
 export type HireStaffKind = 'rider' | 'trainer' | 'groom';
 
@@ -84,10 +90,18 @@ const rosterFullAdvice: Record<HireStaffKind, string> = {
  * The exact refusal for a coded staff hire 400 (Equoria-dosig): the backend's
  * `rosterCapReached` and `insufficientFunds`. Pass as the third argument of
  * `actionMessageFor` beside `hireRefused`.
+ *
+ * Pass the refusal itself for grooms: their limit follows the player's level
+ * (owner ruling Q-DESK-973), so the copy names the number the server sent.
  */
-export function hireRefusalCodes(staff: HireStaffKind): ActionCodeCopy {
+export function hireRefusalCodes(staff: HireStaffKind, error?: unknown): ActionCodeCopy {
+  const limit = staff === 'groom' ? maxAllowedOf(error) : undefined;
+  const advice =
+    limit === undefined
+      ? rosterFullAdvice[staff]
+      : `At your level you can have up to ${limit} grooms. You can hire again once you have fewer than ${limit}.`;
   return {
-    rosterCapReached: `Your ${staff} roster is full. ${rosterFullAdvice[staff]}`,
+    rosterCapReached: `Your ${staff} roster is full. ${advice}`,
     insufficientFunds: "Your balance doesn't cover this hire.",
   };
 }

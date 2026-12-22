@@ -234,6 +234,10 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
+        text: '**How many grooms:** 2 at player level 1, and one more for each level after that, up to 10.',
+      },
+      {
+        kind: 'paragraph',
         text: '**One weekly fee per groom.** Each groom costs one weekly fee at their star level, however many horses they look after, up to 20. Hiring pays the first week. After that, press **Pay Groom** on the Staff page once a week, any time before the week ends at Sunday midnight (Eastern). A groom left unpaid cannot work until paid, and leaves if the next week ends unpaid too.',
       },
     ],

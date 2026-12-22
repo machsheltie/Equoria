@@ -425,6 +425,31 @@ describe('grooms back for hire, in the groom hire list (Equoria-266h7, q284)', (
     const alert = await within(screen.getByTestId('returning-groom-77')).findByRole('alert');
     expect(alert).toHaveTextContent(/groom roster is full/i);
   });
+
+  // Through the real transport: the server's number reaches the player (Equoria-14r6q).
+  it('a full groom roster refusal names the limit the server sent', async () => {
+    server.use(
+      http.get(groomPoolUrl, () => groomPage([poolGroom])),
+      http.post(groomHireUrl, () =>
+        HttpResponse.json(
+          {
+            success: false,
+            code: 'rosterCapReached',
+            message: 'RAW-SERVER-TEXT',
+            data: { currentCount: 4, maxAllowed: 4 },
+          },
+          { status: 400 }
+        )
+      )
+    );
+    const user = userEvent.setup();
+    renderWith(groomList);
+
+    await user.click(await screen.findByTestId('returning-groom-77-hire'));
+
+    const alert = await within(screen.getByTestId('returning-groom-77')).findByRole('alert');
+    expect(alert).toHaveTextContent('At your level you can have up to 4 grooms.');
+  });
 });
 
 describe('Rider Hall — the Hire tab is one list (q284)', () => {

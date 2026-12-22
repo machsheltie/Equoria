@@ -282,6 +282,10 @@ export async function fetchWithAuth<T>(
             ? { code: errorData.data.code }
             : {}),
         ...(typeof errorData.until === 'string' ? { until: errorData.until } : {}),
+        // A full-roster refusal names how many the player may hold (rosterCapReached).
+        ...(Number.isInteger(errorData.data?.maxAllowed)
+          ? { maxAllowed: errorData.data.maxAllowed as number }
+          : {}),
         // A refused purchase names the price the listing says now (priceChanged).
         ...(Number.isInteger(errorData.data?.currentPrice)
           ? { currentPrice: errorData.data.currentPrice as number }

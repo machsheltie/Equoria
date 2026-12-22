@@ -33,7 +33,7 @@ import {
   InsufficientFundsError,
   systemAccountBurn,
 } from '../../economy/index.mjs';
-import { maxGroomsPerUser } from '../../../config/groomConfig.mjs';
+import { groomRosterFullMessage, readGroomRosterStanding } from '../services/groomRosterLimit.mjs';
 import { CapExceededError } from '../groomErrors.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
@@ -189,27 +189,16 @@ export async function hireFreeAgent(req, res) {
     // costs.
     const hiringCost = hiredStaffFee(offer);
 
-    // Fast-path cap reject, mirroring both existing hire paths.
-    // Equoria-bvddn.12: retired grooms keep their userId (Prisma schema —
-    // retirement deliberately does not clear it) so they must be excluded
-    // here or they count against the cap forever. Matches the rider/trainer
-    // idiom (riderMarketplaceController.mjs, trainerMarketplaceController.mjs).
-    const existingGroomCount = await prisma.groom.count({ where: { userId, retired: false } });
-    if (existingGroomCount >= maxGroomsPerUser) {
+    // Fast-path cap reject, mirroring the marketplace hire. TOCTOU on its own; the
+    // in-transaction check below is the authoritative one.
+    const existing = await readGroomRosterStanding(prisma, userId);
+    if (existing.currentCount >= existing.maxAllowed) {
       return res.status(400).json({
         success: false,
         // Equoria-266h7: the hiring page tells a full roster from a short balance by code.
         code: staffHireRefusal.rosterCapReached,
-        // Fix round 1 (F12): the sibling hire paths say "Please release a groom
-        // before hiring a new one", and there is no player-initiated release
-        // anywhere — the only way a groom leaves your staff is the game's own
-        // (retirement, or a full pay week unpaid). Pointing a player at an action
-        // that does not exist is worse than saying nothing, so this message states
-        // the limit and stops. The two older messages are left alone: rewording a
-        // string a player already reads is a copy change belonging to whoever owns
-        // that surface (Equoria-ypb7d.5).
-        message: `You already have the maximum of ${maxGroomsPerUser} grooms on your staff.`,
-        data: { currentCount: existingGroomCount, maxAllowed: maxGroomsPerUser },
+        message: groomRosterFullMessage(existing.maxAllowed),
+        data: existing,
       });
     }
 
@@ -255,11 +244,11 @@ export async function hireFreeAgent(req, res) {
             );
           }
 
-          // Equoria-bvddn.12: exclude retired grooms — see the fast-path count above.
-          const rosterCount = await tx.groom.count({ where: { userId, retired: false } });
-          if (rosterCount > maxGroomsPerUser) {
+          const standing = await readGroomRosterStanding(tx, userId);
+          if (standing.currentCount > standing.maxAllowed) {
             throw new CapExceededError(
-              `You have reached the maximum limit of ${maxGroomsPerUser} grooms. Please release a groom before hiring a new one.`,
+              groomRosterFullMessage(standing.maxAllowed),
+              standing.maxAllowed,
             );
           }
 
@@ -308,7 +297,7 @@ export async function hireFreeAgent(req, res) {
           success: false,
           code: staffHireRefusal.rosterCapReached,
           message: txErr.message,
-          data: { currentCount: maxGroomsPerUser, maxAllowed: maxGroomsPerUser },
+          data: { currentCount: txErr.maxAllowed, maxAllowed: txErr.maxAllowed },
         });
       }
       if (txErr instanceof InsufficientFundsError) {

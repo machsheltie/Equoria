@@ -51,4 +51,12 @@ describe('actionMessageFor — refusal codes', () => {
       expect(roster).not.toContain('RAW-SERVER-TEXT');
     }
   });
+
+  // Owner ruling Q-DESK-973 (A, Equoria-14r6q): the groom limit follows the level.
+  it('a full groom roster says how many grooms the player may have at their level', () => {
+    const refusal = { ...apiError(400, 'rosterCapReached'), maxAllowed: 3 };
+    expect(actionMessageFor(refusal, hireRefused, hireRefusalCodes('groom', refusal))).toBe(
+      'Your groom roster is full. At your level you can have up to 3 grooms. You can hire again once you have fewer than 3.'
+    );
+  });
 });

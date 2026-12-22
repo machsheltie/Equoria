@@ -42,6 +42,9 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-bvddn12-groom';
+// Old contract: a flat 10 grooms for every player. Owner ruling Q-DESK-973 (A,
+// Equoria-14r6q): the limit is min(10, level + 1), so 10 is the limit from level 9 and
+// this suite's buyer is level 9.
 const maxGroomsPerUser = 10;
 const retiredCount = 6;
 const activeCount = maxGroomsPerUser - retiredCount; // 4 — well under the cap
@@ -69,6 +72,7 @@ async function makeUser(label, money) {
       firstName: 'Bvddn12',
       lastName: label,
       money,
+      level: 9, // the level that allows 10 grooms (see the constant's comment above)
       settings: {},
     },
   });

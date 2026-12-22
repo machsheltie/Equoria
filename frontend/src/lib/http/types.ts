@@ -26,6 +26,8 @@ export interface ApiError {
    * a pre-session endpoint (login), never carries this flag.
    */
   sessionExpired?: boolean;
+  /** How many the player may hold, on a full-roster refusal. Shown only as a number. */
+  maxAllowed?: number;
 }
 
 /**

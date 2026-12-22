@@ -11,9 +11,10 @@
  * shape when those caps are implemented.
  */
 export class CapExceededError extends Error {
-  constructor(message) {
+  constructor(message, maxAllowed) {
     super(message);
     this.name = 'CapExceededError';
     this.statusCode = 400;
+    this.maxAllowed = maxAllowed;
   }
 }

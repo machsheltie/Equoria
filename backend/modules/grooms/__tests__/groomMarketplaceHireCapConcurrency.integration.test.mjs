@@ -39,7 +39,10 @@ import { hireFromMarketplace } from '../controllers/groomMarketplaceController.m
 
 const fixturePrefix = 'TestFixture-hduc5-groom';
 
-// Mirrors the shared roster-cap constant (backend/config/groomConfig.mjs).
+// Named for the level 9+ limit in backend/constants/staffRosterCap.mjs.
+// Old contract: a flat 10 grooms for every player. Owner ruling Q-DESK-973 (A,
+// Equoria-14r6q): the limit is min(10, level + 1), so 10 is the limit from level 9 and
+// this suite's buyer is level 9.
 const maxGroomsPerUser = 10;
 // hireFromMarketplace charges one week at the offer's star-level price (owner
 // rulings q226/q228, Equoria-7hu4d). Old contract: sessionRate x 7.
@@ -77,6 +80,7 @@ async function makeUser(money) {
       firstName: 'Hduc5',
       lastName: 'Groom',
       money,
+      level: 9, // the level that allows 10 grooms (see the constant's comment above)
     },
   });
   createdUserIds.push(u.id);

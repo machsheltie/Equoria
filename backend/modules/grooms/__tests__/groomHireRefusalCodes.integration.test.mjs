@@ -20,7 +20,9 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import config from '../../../config/config.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 
-// Mirrors the roster cap in config/groomConfig.mjs, named in camelCase for the naming ratchet.
+// Old contract: a flat 10 grooms for every player. Owner ruling Q-DESK-973 (A,
+// Equoria-14r6q): the limit is min(10, level + 1), so 10 is the limit from level 9 and
+// this suite's buyer is level 9.
 const maxGroomsPerUser = 10;
 const fixturePrefix = 'TestFixture-dosig-groom';
 const offerRate = 100;
@@ -42,6 +44,7 @@ async function makeUser(money) {
       firstName: 'Code',
       lastName: 'Buyer',
       money,
+      level: 9, // the level that allows 10 grooms (see the constant's comment above)
     },
   });
   createdUserIds.push(user.id);

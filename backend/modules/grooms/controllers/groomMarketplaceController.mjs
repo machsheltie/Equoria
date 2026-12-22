@@ -24,7 +24,7 @@ import {
   InsufficientFundsError,
   systemAccountBurn,
 } from '../../economy/index.mjs';
-import { maxGroomsPerUser } from '../../../config/groomConfig.mjs';
+import { groomRosterFullMessage, readGroomRosterStanding } from '../services/groomRosterLimit.mjs';
 import { CapExceededError } from '../groomErrors.mjs';
 // Equoria-bvddn.19: remove the hired offer INSIDE the hire transaction via a
 // compare-and-swap on the persisted offer list, instead of a post-commit
@@ -295,23 +295,16 @@ export async function hireFromMarketplace(req, res) {
     // star-level price. The retirement migration normalizes older cached offers.
     const { starLevel, fee: hiringCost } = offerLevelAndFee('groom', groomData);
 
-    // Equoria-hduc5: fast-path roster-cap reject (mirrors hireGroom). Previously
-    // hireFromMarketplace enforced NO cap at all — a user could exceed
-    // maxGroomsPerUser via the marketplace path entirely (sequentially AND
-    // concurrently). This read is TOCTOU on its own, so it is NOT the
-    // authoritative guard (the in-tx post-lock re-count below is); it only
+    // Equoria-hduc5: fast-path roster-cap reject. This read is TOCTOU on its own, so it
+    // is NOT the authoritative guard (the in-tx post-lock check below is); it only
     // avoids opening a tx for an already-full user.
-    // Equoria-bvddn.12: retired grooms keep their userId (Prisma schema —
-    // retirement deliberately does not clear it) so they must be excluded
-    // here or they count against the cap forever. Matches the rider/trainer
-    // idiom (riderMarketplaceController.mjs, trainerMarketplaceController.mjs).
-    const existingGroomCount = await prisma.groom.count({ where: { userId, retired: false } });
-    if (existingGroomCount >= maxGroomsPerUser) {
+    const existing = await readGroomRosterStanding(prisma, userId);
+    if (existing.currentCount >= existing.maxAllowed) {
       return res.status(400).json({
         success: false,
         code: staffHireRefusal.rosterCapReached,
-        message: `You have reached the maximum limit of ${maxGroomsPerUser} grooms. Please release a groom before hiring a new one.`,
-        data: { currentCount: existingGroomCount, maxAllowed: maxGroomsPerUser },
+        message: groomRosterFullMessage(existing.maxAllowed),
+        data: existing,
       });
     }
 
@@ -373,14 +366,14 @@ export async function hireFromMarketplace(req, res) {
           // Equoria-n4m5j). debitMoneyOrThrow above row-locked the User row, so
           // concurrent same-user hires serialize through here and this count
           // observes every committed sibling hire. groom.create ran first, so
-          // rosterCount INCLUDES this hire — if it now exceeds the cap the last
+          // the count INCLUDES this hire — if it now exceeds the cap the last
           // slot was already taken by a racing sibling; throw so the create +
           // debit roll back together (no over-cap groom, no charge).
-          // Equoria-bvddn.12: exclude retired grooms — see the fast-path count above.
-          const rosterCount = await tx.groom.count({ where: { userId, retired: false } });
-          if (rosterCount > maxGroomsPerUser) {
+          const standing = await readGroomRosterStanding(tx, userId);
+          if (standing.currentCount > standing.maxAllowed) {
             throw new CapExceededError(
-              `You have reached the maximum limit of ${maxGroomsPerUser} grooms. Please release a groom before hiring a new one.`,
+              groomRosterFullMessage(standing.maxAllowed),
+              standing.maxAllowed,
             );
           }
 
@@ -430,13 +423,13 @@ export async function hireFromMarketplace(req, res) {
     } catch (txErr) {
       // Equoria-hduc5: the post-lock re-count rejected an over-cap racing hire.
       // The groom.create + debit rolled back atomically (user left at exactly
-      // maxGroomsPerUser, not charged). Same cap-400 envelope as the fast-path.
+      // the limit, not charged). Same cap-400 envelope as the fast-path.
       if (txErr instanceof CapExceededError) {
         return res.status(400).json({
           success: false,
           code: staffHireRefusal.rosterCapReached,
           message: txErr.message,
-          data: { currentCount: maxGroomsPerUser, maxAllowed: maxGroomsPerUser },
+          data: { currentCount: txErr.maxAllowed, maxAllowed: txErr.maxAllowed },
         });
       }
       if (txErr instanceof InsufficientFundsError) {

@@ -347,6 +347,10 @@ describe('NEW_PLAYER_GUIDE staff rulings of 2026-10-28', () => {
     expect(joined).toContain(
       '2 at player level 1, and one more for each level after that, up to 10'
     );
+    // Owner ruling Q-DESK-973 (A, Equoria-14r6q): grooms follow the trainer rule.
+    expect(joined).toContain(
+      '**How many grooms:** 2 at player level 1, and one more for each level after that, up to 10.'
+    );
     expect(joined).toContain('**Each rider can ride up to 20 horses.**');
     expect(joined).toContain('Each groom costs one weekly fee at their star level');
     expect(joined).not.toMatch(/Grooms for Hire|Trainers for Hire/);
