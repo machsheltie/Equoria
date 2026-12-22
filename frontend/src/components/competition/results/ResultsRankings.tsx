@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Currency from '@/components/ui/Currency';
+import { NoPrize } from '../PrizeAmount';
 import { CrestBadge } from '@/components/crest/CrestBadge';
 import type { NamedCrest } from '@/lib/api/crestBadges';
 import type { CrestBadgeSource } from '@/hooks/api/useCrestBadges';
@@ -223,11 +224,7 @@ function Prize({ result }: { result: ParticipantResult }) {
     result.prizeWon === 0 ||
     (result.prizeWon === null && (result.conformationAward !== null || result.rank === null));
   if (paysNothing) {
-    return (
-      <span role="img" aria-label="no prize">
-        —
-      </span>
-    );
+    return <NoPrize />;
   }
   // Unknown (null) renders as an em dash labelled "unknown amount".
   return <Currency amount={result.prizeWon ?? Number.NaN} />;

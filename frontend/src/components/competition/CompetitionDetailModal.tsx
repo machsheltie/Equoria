@@ -140,7 +140,10 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
     return null;
   }
 
-  const prizeDistribution = competition ? calculatePrizeDistribution(competition.prizePool) : null;
+  // A show with no prize has no shares to list (Equoria-aw2wp).
+  const prizeDistribution = competition?.prizePool
+    ? calculatePrizeDistribution(competition.prizePool)
+    : null;
 
   // Map the real backend scouting response into CompetitionFieldPreview's
   // shape (topStats[] → stats record). No fabricated values.
@@ -300,7 +303,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       Total Prize Pool
                     </p>
                     <p className="text-[var(--text-primary)] font-bold text-lg">
-                      <MoneyAmount amount={competition.prizePool} />
+                      <Currency amount={competition.prizePool} zeroLabel="None" />
                     </p>
                   </div>
                 </div>

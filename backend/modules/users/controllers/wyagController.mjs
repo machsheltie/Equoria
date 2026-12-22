@@ -72,7 +72,11 @@ export async function getWhileYouWereGone(req, res) {
           type: 'competition-result',
           priority: 1,
           title: `${result.horse?.name ?? 'Your horse'} competed in ${result.show?.name ?? 'a show'}`,
-          description: `Placed ${result.placement ?? '?'} — Prize: ${prizeWon.toLocaleString('en-US')} EQ`,
+          // Nothing won is left unsaid, never "Prize: 0 EQ" (Equoria-aw2wp).
+          description:
+            prizeWon > 0
+              ? `Placed ${result.placement ?? '?'} — Prize: ${prizeWon.toLocaleString('en-US')} EQ`
+              : `Placed ${result.placement ?? '?'}`,
           timestamp: result.createdAt.toISOString(),
           // Equoria-jrgw9: open this show's results, not the list of shows to enter.
           actionUrl: `/competition-results/${result.showId}`,

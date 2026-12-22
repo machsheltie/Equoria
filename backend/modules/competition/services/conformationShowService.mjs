@@ -136,7 +136,10 @@ export async function validateConformationEntry(
     if (!horse || !groom) {
       return {
         valid: false,
-        errors: ['Horse and groom are required'],
+        // One plain line for a horse with no groom (Equoria-ywt9y.2 review).
+        errors: [
+          horse ? `No groom is assigned to ${horse.name} yet.` : 'Horse and groom are required',
+        ],
         warnings: [],
         assignment: null,
         ageClass: null,

@@ -15,7 +15,7 @@
 
 import React, { memo, useCallback } from 'react';
 import { Trophy, Medal, Star, Calendar } from 'lucide-react';
-import Currency from '@/components/ui/Currency';
+import PrizeAmount from './PrizeAmount';
 import { Surface } from '@/components/ui/Surface';
 
 /**
@@ -219,7 +219,7 @@ const TableRowLayout = memo(
             className="text-sm font-medium text-[var(--role-success-text)] flex items-center justify-end gap-1"
             data-testid="prize-money"
           >
-            <Currency amount={transaction.prizeMoney} />
+            <PrizeAmount amount={transaction.prizeMoney} />
           </span>
         </td>
       </tr>
@@ -329,7 +329,7 @@ const CardLayout = memo(
               className="text-sm font-medium text-[var(--role-success-text)] flex items-center gap-1"
               data-testid="prize-money"
             >
-              <Currency amount={transaction.prizeMoney} />
+              <PrizeAmount amount={transaction.prizeMoney} />
             </span>
           </div>
         </div>

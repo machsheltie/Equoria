@@ -22,7 +22,7 @@
 
 import React, { memo, useEffect, useRef } from 'react';
 import { Trophy, Medal, Calendar, Award, Wallet } from 'lucide-react';
-import Currency from '@/components/ui/Currency';
+import PrizeAmount from './PrizeAmount';
 import { GameDialog, GameDialogContent, GameDialogTitle } from '@/components/ui/game/GameDialog';
 
 /**
@@ -265,7 +265,7 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
                     <span className="text-sm font-medium text-[rgb(220,235,255)]">Prize Money</span>
                   </div>
                   <span className="text-xl font-bold text-emerald-400" data-testid="prize-money">
-                    <Currency amount={prizeMoney} />
+                    <PrizeAmount amount={prizeMoney} />
                   </span>
                 </div>
               </div>

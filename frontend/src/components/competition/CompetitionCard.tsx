@@ -122,7 +122,7 @@ const CompetitionCard = ({
         <div className="flex items-center" data-testid="competition-prize">
           <Trophy className="h-4 w-4 text-[var(--gold-light)] mr-2" aria-hidden="true" />
           <span className="text-[var(--text-primary)]">
-            Prize: <Currency amount={prizePool} />
+            Prize: <Currency amount={prizePool} zeroLabel="None" />
           </span>
         </div>
 

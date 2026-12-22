@@ -166,7 +166,8 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
   // A conformation show pays its entry fees out as prizes, so a free one paid none.
   const paysPrizes =
     show !== null &&
-    (show.showType !== 'conformation' || results.some((r) => (r.prizeWon ?? 0) > 0));
+    (results.some((r) => (r.prizeWon ?? 0) > 0) ||
+      (show.showType !== 'conformation' && show.prize > 0));
   const isJudgedInClasses = results.some((r) => r.conformationAward?.ageClass);
   const isPending = show !== null && show.status !== 'completed';
   const paidFor = (placement: number): number | null =>

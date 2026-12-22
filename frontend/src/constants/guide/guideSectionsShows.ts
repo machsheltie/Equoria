@@ -150,7 +150,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
           "They're open to young horses as well as adults, and use the same levels as ridden shows, based on the horse's conformation score.",
           "The horse needs an assigned groom to enter, and you pay the show's entry fee when you enter.",
           "Shows run 7 days after they're created, in the nightly run.",
-          "All the entry fees go back out as prizes. Each class shares out the fees of its own horses: half to first, 30% to second and 20% to third. Ribbons, title points and a boost to the horse's breeding value come with the placings, and the top three earn you experience too.",
+          "All the entry fees go back out as prizes. Each class shares out the fees of its own horses: half to first, 30% to second and 20% to third. With only two horses in a class, first gets 62.5% and second 37.5%, and a horse alone in its class gets its entry fee back. Ribbons, title points and a boost to the horse's breeding value come with the placings, and the top three earn you experience too.",
           'A **Show Halter** and a **Show Lead Rope** add **+5 each** to a conformation score; a basic halter (Leather, Foal or Handcrafted) adds **+2**. Saddles and bridles add nothing here.',
         ],
       },

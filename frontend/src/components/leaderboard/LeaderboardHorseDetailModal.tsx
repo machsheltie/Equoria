@@ -20,6 +20,7 @@
 
 import { Trophy, User, Award } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
+import PrizeAmount from '@/components/competition/PrizeAmount';
 import { ErrorState } from '@/components/ui/state';
 import {
   GameDialog,
@@ -377,7 +378,7 @@ const LeaderboardHorseDetailModal = ({
                               {comp.rank}/{comp.totalParticipants}
                             </td>
                             <td className="px-3 py-2 text-right text-[var(--text-primary)]">
-                              <Currency amount={comp.prizeWon} />
+                              <PrizeAmount amount={comp.prizeWon} />
                             </td>
                           </tr>
                         ))}

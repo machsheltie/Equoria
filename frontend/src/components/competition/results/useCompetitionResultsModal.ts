@@ -115,7 +115,11 @@ export function useCompetitionResultsModal({
     // `isCurrentUser` is the player's own entry, never the horse's current owner:
     // after a sale the prize stays with the seller who entered (q256, Equoria-j52zs).
     return results.results.flatMap((r) =>
-      r.isCurrentUser && r.rank !== null && r.rank <= 3 && r.prizeWon !== null
+      r.isCurrentUser &&
+      r.rank !== null &&
+      r.rank <= 3 &&
+      r.prizeWon !== null &&
+      (r.prizeWon > 0 || (r.horsePointsAwarded ?? 0) > 0)
         ? [
             {
               horseId: r.horseId,

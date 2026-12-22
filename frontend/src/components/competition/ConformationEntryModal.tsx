@@ -181,7 +181,6 @@ export default function ConformationEntryModal({
                 </p>
                 {(!eligData.eligible || eligData.warnings.length > 0) && (
                   <ul>
-                    {!eligData.groomAssigned && <li>No groom is assigned to {horse.name} yet.</li>}
                     {eligData.errors.map((e) => (
                       <li key={e}>{e}</li>
                     ))}
