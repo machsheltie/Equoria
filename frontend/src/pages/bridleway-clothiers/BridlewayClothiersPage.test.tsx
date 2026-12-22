@@ -9,11 +9,11 @@
  * hooks, real apiClient; the HTTP boundary is stubbed by MSW.
  */
 
-import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, describe, it, expect } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import BridlewayClothiersPage from '../BridlewayClothiersPage';
@@ -80,10 +80,12 @@ function openShop(entries: unknown[] = []) {
   );
 }
 
-function renderPage() {
-  const qc = new QueryClient({
+const newClient = () =>
+  new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+
+function renderPage(qc = newClient()) {
   return render(
     <QueryClientProvider client={qc}>
       <MockAuthProvider>
@@ -102,6 +104,19 @@ describe('Bridleway Clothiers before any piece is released', () => {
     expect(soon).toHaveTextContent('Coming soon');
     expect(screen.queryByRole('button', { name: /buy/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/\bEQ\b/)).not.toBeInTheDocument();
+  });
+
+  it('says the show pieces are what is missing, which stays true once the dressing room opens', async () => {
+    server.use(
+      http.get(CATALOG, () => ok(readyCatalog)),
+      http.get(OWN, () => ok({ avatar: null, entries: [] }))
+    );
+    renderPage();
+    const soon = await screen.findByTestId('bridleway-clothiers-coming-soon');
+    expect(soon).toHaveTextContent(
+      "The show pieces aren't on the rack yet. Bridleway Clothiers will dress your avatar in show jackets, shirts, breeches, boots, helmets and gloves."
+    );
+    expect(soon).not.toHaveTextContent(/arrive/i);
   });
 
   it('stays Coming soon while the dressing room is closed, even if the shop lists pieces', async () => {
@@ -212,5 +227,238 @@ describe('Bridleway Clothiers once pieces are released', () => {
     await user.click(within(failed).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByTestId('clothiers-rack')).toBeInTheDocument();
     expect(calls).toBe(2);
+  });
+});
+
+/**
+ * A shop that keeps its own books, like the real server: a purchase takes the coins and
+ * adds the entry, and the wardrobe read shows it. `answer` decides what the player's
+ * browser hears back, so an answer can be lost after the purchase was saved.
+ */
+function shopWithBooks(answer: () => Response | Promise<Response>) {
+  const books = { charges: 0, storefrontReads: 0, entries: [] as Record<string, string>[] };
+  server.use(
+    http.get(STOREFRONT, () => {
+      books.storefrontReads += 1;
+      return ok(sellingJacketAndBoots);
+    }),
+    http.get(CATALOG, () => ok(readyCatalog)),
+    http.get(OWN, () => ok({ avatar: null, entries: books.entries })),
+    http.post(PURCHASE, async ({ request }) => {
+      const { item, color } = (await request.json()) as { item: string; color: string };
+      books.charges += 1;
+      const entry = { id: `attirefixture0${books.charges}`, itemId: item, color };
+      books.entries = [...books.entries, { ...entry, itemLabel: 'x', colorLabel: 'x' }];
+      return answer();
+    })
+  );
+  return books;
+}
+
+const bought = () => ok({ item: jacket, color: black, cost: 500, remainingMoney: 4500 });
+const refusedWith = (status: number) =>
+  HttpResponse.json({ success: false, message: 'no' }, { status });
+
+/** A promise the test opens by hand, to hold a request in flight. */
+function gate() {
+  let open = () => {};
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { open: () => open(), opened };
+}
+
+const findPiece = () => screen.findByTestId(`clothiers-piece-${jacket}`);
+const blackButton = () => screen.queryByRole('button', { name: /black show jacket/i });
+const navyButton = () => screen.queryByRole('button', { name: /navy show jacket/i });
+
+describe('Bridleway Clothiers when the answer to a purchase is lost (Equoria-e31ko.7)', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('shows the saved piece as owned, so trying again cannot charge twice', async () => {
+    const books = shopWithBooks(() => HttpResponse.error());
+    const qc = newClient();
+    qc.setQueryData(['profile'], { user: { money: 5000 } });
+    const user = userEvent.setup();
+    renderPage(qc);
+    await findPiece();
+    await user.click(blackButton()!);
+    await waitFor(() => expect(books.charges).toBe(1));
+    await waitFor(() => expect(navyButton()).toBeEnabled());
+    // She presses the same button again if the page still offers it.
+    const again = blackButton();
+    if (again) await user.click(again);
+    await waitFor(() => expect(navyButton()).toBeEnabled());
+    expect(books.charges).toBe(1);
+    const piece = await findPiece();
+    expect(within(piece).getByText('In your wardrobe')).toBeInTheDocument();
+    expect(within(piece).queryByRole('alert')).not.toBeInTheDocument();
+    // Her coins and the shop's own list are read again too.
+    expect(qc.getQueryState(['profile'])?.isInvalidated).toBe(true);
+    expect(books.storefrontReads).toBeGreaterThan(1);
+  });
+
+  it('sells nothing until the wardrobe has been read again', async () => {
+    const books = shopWithBooks(() => HttpResponse.error());
+    const user = userEvent.setup();
+    renderPage();
+    await findPiece();
+    const wardrobe = gate();
+    let rereads = 0;
+    server.use(
+      http.get(OWN, async () => {
+        rereads += 1;
+        await wardrobe.opened;
+        return ok({ avatar: null, entries: books.entries });
+      })
+    );
+    await user.click(blackButton()!);
+    await waitFor(() => expect(rereads).toBe(1));
+    expect(blackButton()).toBeDisabled();
+    expect(navyButton()).toBeDisabled();
+    wardrobe.open();
+    expect(await screen.findByText('In your wardrobe')).toBeInTheDocument();
+    expect(navyButton()).toBeEnabled();
+  });
+
+  it('sells nothing when the wardrobe cannot be read either, until Try Again reads it', async () => {
+    const books = shopWithBooks(() => HttpResponse.error());
+    const user = userEvent.setup();
+    renderPage();
+    await findPiece();
+    let down = true;
+    server.use(
+      http.get(OWN, () =>
+        down ? HttpResponse.error() : ok({ avatar: null, entries: books.entries })
+      )
+    );
+    await user.click(blackButton()!);
+    const failed = await screen.findByTestId('bridleway-clothiers-wardrobe-error');
+    expect(screen.queryByRole('button', { name: /buy/i })).not.toBeInTheDocument();
+    down = false;
+    await user.click(within(failed).getByRole('button', { name: 'Try Again' }));
+    const owned = await screen.findByText('In your wardrobe');
+    await waitFor(() => expect(owned).toHaveFocus());
+    expect(books.charges).toBe(1);
+  });
+
+  it('sells nothing while the device is offline, and shows the saved piece once it is back', async () => {
+    const books = shopWithBooks(() => {
+      onlineManager.setOnline(false);
+      return HttpResponse.error();
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await findPiece();
+    await user.click(blackButton()!);
+    await waitFor(() => expect(onlineManager.isOnline()).toBe(false));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(blackButton()).toBeDisabled();
+    expect(navyButton()).toBeDisabled();
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText('In your wardrobe')).toBeInTheDocument();
+    expect(books.charges).toBe(1);
+  });
+
+  it('still sells nothing if she leaves the shop and returns before the answer', async () => {
+    const answer = gate();
+    const books = shopWithBooks(async () => {
+      await answer.opened;
+      return HttpResponse.error();
+    });
+    const qc = newClient();
+    const user = userEvent.setup();
+    const visit = renderPage(qc);
+    await findPiece();
+    await user.click(blackButton()!);
+    await waitFor(() => expect(books.charges).toBe(1));
+    visit.unmount();
+    renderPage(qc);
+    await findPiece();
+    // The wardrobe read on her return already shows the saved piece; nothing else sells yet.
+    expect(navyButton()).toBeDisabled();
+    answer.open();
+    await waitFor(() => expect(navyButton()).toBeEnabled());
+    expect(await screen.findByText('In your wardrobe')).toBeInTheDocument();
+    expect(books.charges).toBe(1);
+  });
+
+  it('sends one purchase when the button is pressed twice before the page redraws', async () => {
+    const books = shopWithBooks(bought);
+    renderPage();
+    await findPiece();
+    const button = blackButton()!;
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(await screen.findByText('In your wardrobe')).toBeInTheDocument();
+    expect(books.charges).toBe(1);
+  });
+});
+
+describe('Bridleway Clothiers keyboard focus (Equoria-e31ko.7)', () => {
+  /** Press the black jacket's button from the keyboard and hold the answer. */
+  async function pressAndHold(answer: () => Response) {
+    const held = gate();
+    const books = shopWithBooks(async () => {
+      await held.opened;
+      return answer();
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await findPiece();
+    blackButton()!.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(books.charges).toBe(1));
+    expect(blackButton()).toBeDisabled();
+    // A browser drops focus to the page from a button that becomes disabled. jsdom keeps it
+    // there, so do it by hand: focus something else and take it away.
+    const passing = document.body.appendChild(document.createElement('input'));
+    act(() => passing.focus());
+    passing.remove();
+    expect(document.body).toHaveFocus();
+    return { held, user };
+  }
+
+  it('moves to "In your wardrobe" after buying, and announces the piece politely', async () => {
+    const { held } = await pressAndHold(bought);
+    const announcer = screen.getByRole('status');
+    expect(announcer).toBeEmptyDOMElement();
+    held.open();
+    const owned = await screen.findByText('In your wardrobe');
+    await waitFor(() => expect(owned).toHaveFocus());
+    expect(announcer).toHaveTextContent('The black show jacket is in your wardrobe.');
+  });
+
+  it('returns to the same button after a refusal', async () => {
+    const { held } = await pressAndHold(() => refusedWith(400));
+    server.use(http.get(OWN, () => ok({ avatar: null, entries: [] })));
+    held.open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not enough EQ for this piece.');
+    await waitFor(() => expect(blackButton()).toHaveFocus());
+  });
+
+  it('stays where she moved it while the purchase was running', async () => {
+    const { held } = await pressAndHold(bought);
+    const link = screen.getByRole('link', { name: 'dressing room' });
+    act(() => link.focus());
+    held.open();
+    expect(await screen.findByText('In your wardrobe')).toBeInTheDocument();
+    expect(link).toHaveFocus();
+  });
+
+  it('keeps the refusal in view, with focus on it, when the piece has left the rack', async () => {
+    const { held } = await pressAndHold(() => refusedWith(409));
+    server.use(
+      http.get(STOREFRONT, () => ok({ price: 500, pieces: [{ item: jacket, colors: [navy] }] })),
+      http.get(OWN, () => ok({ avatar: null, entries: [] }))
+    );
+    held.open();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("That piece isn't on sale right now.");
+    expect(blackButton()).not.toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toContainElement(alert));
+    expect(document.body).not.toHaveFocus();
   });
 });

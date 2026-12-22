@@ -12,10 +12,16 @@
  *   - her own wardrobe (GET /avatar): which colors she already owns.
  * A piece is on the rack only when both the shop sells it and the catalog offers it, so
  * nothing un-drawable can be bought. Until then the shop is honestly "Coming soon".
+ *
+ * Nothing is sold while a purchase is running, and a purchase runs until her wardrobe has
+ * been read again (useClothiers.ts), so a lost answer cannot lead to a second charge. The
+ * pressed button is disabled meanwhile and may then be gone, so focus is put back in its
+ * place: on "In your wardrobe" after buying, on the button after a refusal (Equoria-e31ko.7).
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Shirt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Currency from '@/components/ui/Currency';
@@ -24,7 +30,12 @@ import { Surface } from '@/components/ui/Surface';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useAvatarCatalog, useOwnAvatar } from '@/hooks/api/useAvatar';
-import { useClothiersStorefront, usePurchaseClothiersPiece } from '@/hooks/api/useClothiers';
+import {
+  clothiersKeys,
+  useClothiersBusy,
+  useClothiersStorefront,
+  usePurchaseClothiersPiece,
+} from '@/hooks/api/useClothiers';
 import type { AvatarCatalogReady } from '@/lib/api/avatar';
 import type { ClothiersStorefront } from '@/lib/api/clothiers';
 import '@/styles/clothiers.css';
@@ -75,7 +86,7 @@ const ComingSoon: React.FC = () => (
       variant="unavailable"
       icon={<Shirt className="w-8 h-8" aria-hidden="true" />}
       title="Coming soon"
-      description="Bridleway Clothiers opens once rider avatars arrive. It will dress your avatar in show jackets, shirts, breeches, boots, helmets and gloves."
+      description="The show pieces aren't on the rack yet. Bridleway Clothiers will dress your avatar in show jackets, shirts, breeches, boots, helmets and gloves."
     />
   </Surface>
 );
@@ -86,6 +97,8 @@ export const ClothiersCounter: React.FC = () => {
   const open = catalog.data?.ready === true;
   const own = useOwnAvatar(open);
   const purchase = usePurchaseClothiersPiece();
+  const busy = useClothiersBusy();
+  const queryClient = useQueryClient();
   // Bought this visit: shown as owned at once, before her wardrobe read refreshes.
   const [bought, setBought] = useState<Set<string>>(() => new Set());
 
@@ -99,6 +112,20 @@ export const ClothiersCounter: React.FC = () => {
     for (const entry of own.data?.entries ?? []) keys.add(keyOf(entry.itemId, entry.color));
     return keys;
   }, [own.data, bought]);
+
+  // Where focus belongs once the purchase settles, and whether it still has to go there.
+  const focusTarget = useRef<HTMLElement | null>(null);
+  const focusOwed = useRef(false);
+  const broken = storefront.isError || catalog.isError || own.isError;
+  useEffect(() => {
+    // While a read has failed its own error card holds focus; the rack is not there.
+    if (!focusOwed.current || busy || broken) return;
+    focusOwed.current = false;
+    const active = document.activeElement;
+    // Never take focus from something she has moved to since.
+    if (active && active !== document.body) return;
+    focusTarget.current?.focus({ preventScroll: true });
+  }, [busy, broken]);
 
   if (storefront.isPending || catalog.isPending) {
     return <SectionLoading label="Opening Bridleway Clothiers" minHeight="200px" />;
@@ -114,6 +141,7 @@ export const ClothiersCounter: React.FC = () => {
             onClick: () => {
               if (storefront.isError) void storefront.refetch();
               if (catalog.isError) void catalog.refetch();
+              if (own.isError) void own.refetch();
             },
           }}
         />
@@ -140,13 +168,23 @@ export const ClothiersCounter: React.FC = () => {
 
   const price = storefront.data.price;
   const buy = (item: string, color: string) => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (queryClient.isMutating({ mutationKey: clothiersKeys.purchase() }) > 0) return;
+    focusOwed.current = true;
     purchase.mutate(
       { item, color },
       { onSuccess: () => setBought((prev) => new Set(prev).add(keyOf(item, color))) }
     );
   };
-  const failedHere = (item: string, color: string) =>
-    purchase.isError && purchase.variables?.item === item && purchase.variables?.color === color;
+  const isLast = (item: string, color: string) =>
+    purchase.variables?.item === item && purchase.variables?.color === color;
+  const lastPiece = rack.find((piece) => piece.item === purchase.variables?.item);
+  const lastColor = lastPiece?.colors.find((color) => color.id === purchase.variables?.color);
+  const lastOwned =
+    !busy && lastPiece && lastColor && owned.has(keyOf(lastPiece.item, lastColor.id));
+  const setFocusTarget = (node: HTMLElement | null) => {
+    focusTarget.current = node;
+  };
 
   return (
     <section
@@ -161,6 +199,17 @@ export const ClothiersCounter: React.FC = () => {
         <p className="clothiers-rack__note">
           One piece in one color for each purchase. Every piece fits both riders.
         </p>
+        {/* The refused color has left the rack, so its message has no button to sit under. */}
+        {purchase.isError && !lastColor && (
+          <p ref={setFocusTarget} tabIndex={-1} className="clothiers-rack__refusal">
+            <InlineError message={purchaseFailure(purchase.error)} />
+          </p>
+        )}
+        <p role="status" className="sr-only">
+          {lastOwned
+            ? `The ${lastColor.label.toLowerCase()} ${lastPiece.label.toLowerCase()} is in your wardrobe.`
+            : ''}
+        </p>
       </header>
 
       <ul className="clothiers-rack__pieces">
@@ -174,10 +223,7 @@ export const ClothiersCounter: React.FC = () => {
             <ul className="clothiers-piece__colors" aria-label={`${piece.label} colors`}>
               {piece.colors.map((color) => {
                 const isOwned = owned.has(keyOf(piece.item, color.id));
-                const isBuying =
-                  purchase.isPending &&
-                  purchase.variables?.item === piece.item &&
-                  purchase.variables?.color === color.id;
+                const isLastPressed = isLast(piece.item, color.id);
                 return (
                   <li key={color.id} className="clothiers-color">
                     <span
@@ -188,21 +234,28 @@ export const ClothiersCounter: React.FC = () => {
                     <span className="clothiers-color__name">{color.label}</span>
                     <span className="clothiers-color__action">
                       {isOwned ? (
-                        <span className="clothiers-color__owned">In your wardrobe</span>
+                        <span
+                          ref={isLastPressed ? setFocusTarget : undefined}
+                          tabIndex={-1}
+                          className="clothiers-color__owned"
+                        >
+                          In your wardrobe
+                        </span>
                       ) : (
                         <Button
+                          ref={isLastPressed ? setFocusTarget : undefined}
                           type="button"
                           variant="secondary"
                           size="sm"
-                          disabled={purchase.isPending}
-                          pending={isBuying}
+                          disabled={busy}
+                          pending={isLastPressed && purchase.isPending}
                           onClick={() => buy(piece.item, color.id)}
                           aria-label={`Buy the ${color.label.toLowerCase()} ${piece.label.toLowerCase()} for ${price.toLocaleString('en-US')} EQ`}
                         >
                           Buy <Currency amount={price} />
                         </Button>
                       )}
-                      {failedHere(piece.item, color.id) && (
+                      {isLastPressed && purchase.isError && !isOwned && (
                         <InlineError message={purchaseFailure(purchase.error)} />
                       )}
                     </span>
