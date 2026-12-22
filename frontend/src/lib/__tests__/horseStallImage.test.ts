@@ -24,14 +24,14 @@ const withoutEnding = (file: string) => file.replace(/\.[a-z]+$/, '');
 
 /** The breeds with a painting for each coat color: folder, how many paintings. */
 const paintedBreeds: [folder: string, paintings: number][] = [
-  ['american_saddlebred', 92],
-  ['morgan', 89],
-  ['adaev', 67],
-  ['abyssinian', 46],
-  ['abacoBarb', 20],
-  ['abaga', 9],
+  ['/images/breeds/american_saddlebred', 92],
+  ['/images/breeds/morgan', 89],
+  ['/images/breeds/adaev', 67],
+  ['/images/breeds/abyssinian', 46],
+  ['/images/breeds/abacoBarb', 20],
+  ['/images/breeds/abaga', 9],
 ];
-const coatFolders = paintedBreeds.map(([folder]) => folder);
+const coatFolders = paintedBreeds.map(([folder]) => folder.slice(breeds.length + 1));
 /** Every coat portrait, as folder/file. */
 const coatPortraits = coatFolders.flatMap((folder) =>
   pictures(`${breeds}/${folder}`, /\.webp$/).map((file) => `${folder}/${file}`)
@@ -46,9 +46,10 @@ function isTransparentWebp(url: string): boolean {
 
 describe('cut-outs on disk', () => {
   it.each(paintedBreeds)('covers every %s portrait', (folder, paintings) => {
-    const portraits = pictures(`${breeds}/${folder}`, /./);
+    const portraits = pictures(folder, /./);
     expect(portraits).toHaveLength(paintings);
-    expect(pictures(`${breeds}/coatCutOuts/${folder}`, /./).sort()).toEqual(portraits.sort());
+    const cutOuts = pictures(folder.replace(breeds, `${breeds}/coatCutOuts`), /./);
+    expect(cutOuts.sort()).toEqual(portraits.sort());
   });
 
   it('covers all 9 breed pictures, and every painted breed is checked here', () => {

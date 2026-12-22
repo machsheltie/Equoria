@@ -69,7 +69,7 @@ function coatPortraits(oneEach: string, several: CoatPortraits = {}): CoatPortra
 /** Coat portraits with a cut-out, by portrait folder. */
 const coatCutOuts = new Map<string, CoatPortraits>([
   [
-    'american_saddlebred',
+    '/images/breeds/american_saddlebred',
     coatPortraits(
       `
     standardbay mahoganybay goldenbay bloodbay copperbay honeybay wildbay
@@ -101,7 +101,7 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     ),
   ],
   [
-    'morgan',
+    '/images/breeds/morgan',
     coatPortraits(
       `
     bloodbay copperbay goldenbay honeybay mahoganybay
@@ -133,7 +133,7 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     ),
   ],
   [
-    'adaev',
+    '/images/breeds/adaev',
     coatPortraits(`
     bloodbay copperbay goldenbay honeybay mahoganybay
     standardbay wildbay fadingblack nonfadingblack buttermilkbuckskin
@@ -152,7 +152,7 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     `),
   ],
   [
-    'abyssinian',
+    '/images/breeds/abyssinian',
     coatPortraits(`
     bloodbay copperbay goldenbay honeybay mahoganybay
     standardbay wildbay fadingblack nonfadingblack buttermilkbuckskin
@@ -167,7 +167,7 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     `),
   ],
   [
-    'abacoBarb',
+    '/images/breeds/abacoBarb',
     coatPortraits(`
     bloodbay copperbay goldenbay honeybay mahoganybay
     standardbay darkchestnut lightchestnut liverchestnut redchestnut
@@ -176,7 +176,7 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     `),
   ],
   [
-    'abaga',
+    '/images/breeds/abaga',
     coatPortraits(`
     fadingblack nonfadingblack sealskin blacksealbrown chocolatesealbrown
     darksealbrown lightsealbrown mahoganysealbrown standardsealbrown
@@ -184,9 +184,9 @@ const coatCutOuts = new Map<string, CoatPortraits>([
   ],
 ]);
 
-/** The portrait folder of this name, whatever its capitals: a stored URL may differ. */
+/** The portrait folder at this path, whatever its capitals: a stored URL may differ. */
 function findCoatFolder(folder: string): string | undefined {
-  return [...coatCutOuts.keys()].find((name) => name.toLowerCase() === folder.toLowerCase());
+  return [...coatCutOuts.keys()].find((path) => path.toLowerCase() === folder.toLowerCase());
 }
 
 function hasCoatCutOut(folder: string, file: string): boolean {
@@ -212,9 +212,9 @@ function findCutOut(portraitUrl: string): string | null {
     const cutOut = `${breedFolder}cutout/${file}.webp`;
     return breedCutOuts.has(cutOut) ? cutOut : null;
   }
-  const coatFolder = findCoatFolder(folder);
+  const coatFolder = findCoatFolder(`${breedFolder}${folder}`);
   return coatFolder && hasCoatCutOut(coatFolder, file)
-    ? `${breedFolder}coatCutOuts/${coatFolder}/${file}.webp`
+    ? `${coatFolder.replace(breedFolder, `${breedFolder}coatCutOuts/`)}/${file}.webp`
     : null;
 }
 

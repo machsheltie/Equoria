@@ -44,14 +44,14 @@ function paintedBreed(folder, onePainting, severalPaintings = {}, borrowed = {})
     colors[colorName] = imageName;
   }
   return Object.freeze({
-    folder: `/images/breeds/${folder}`,
+    folder,
     images,
     colors: { ...colors, ...borrowed },
   });
 }
 
 const americanSaddlebred = paintedBreed(
-  'american_saddlebred',
+  '/images/breeds/american_saddlebred',
   [
     'Standard Bay',
     'Mahogany Bay',
@@ -135,7 +135,7 @@ const americanSaddlebred = paintedBreed(
 );
 
 const morgan = paintedBreed(
-  'morgan',
+  '/images/breeds/morgan',
   [
     'Blood Bay',
     'Copper Bay',
@@ -223,7 +223,7 @@ const morgan = paintedBreed(
   },
 );
 
-const adaev = paintedBreed('adaev', [
+const adaev = paintedBreed('/images/breeds/adaev', [
   'Blood Bay',
   'Copper Bay',
   'Golden Bay',
@@ -293,7 +293,7 @@ const adaev = paintedBreed('adaev', [
   'Standard Seal Brown',
 ]);
 
-const abyssinian = paintedBreed('abyssinian', [
+const abyssinian = paintedBreed('/images/breeds/abyssinian', [
   'Blood Bay',
   'Copper Bay',
   'Golden Bay',
@@ -342,7 +342,7 @@ const abyssinian = paintedBreed('abyssinian', [
   'Standard Seal Brown',
 ]);
 
-const abacoBarb = paintedBreed('abacoBarb', [
+const abacoBarb = paintedBreed('/images/breeds/abacoBarb', [
   'Blood Bay',
   'Copper Bay',
   'Golden Bay',
@@ -365,7 +365,7 @@ const abacoBarb = paintedBreed('abacoBarb', [
   'Standard Seal Brown',
 ]);
 
-const abaga = paintedBreed('abaga', [
+const abaga = paintedBreed('/images/breeds/abaga', [
   'Fading Black',
   'Nonfading Black',
   'Sealskin',
