@@ -1,4 +1,105 @@
 {
+  "abacoBarb/bayroan1.webp": [[804, 35]],
+  "abacoBarb/blacksealbrown1.webp": [[465, 218]],
+  "abacoBarb/bloodbay1.webp": [
+    [829, 63],
+    [662, 76],
+    [564, 138]
+  ],
+  "abacoBarb/chocolatesealbrown1.webp": [
+    [705, 59],
+    [474, 214],
+    [445, 232],
+    [738, 47]
+  ],
+  "abacoBarb/copperbay1.webp": [
+    [829, 55],
+    [700, 57],
+    [832, 57]
+  ],
+  "abacoBarb/darkchestnut1.webp": [
+    [662, 81],
+    [572, 143],
+    [568, 148],
+    [525, 182],
+    [522, 182],
+    [513, 197],
+    [453, 229]
+  ],
+  "abacoBarb/darksealbrown1.webp": [
+    [831, 61],
+    [838, 68],
+    [577, 141]
+  ],
+  "abacoBarb/goldenbay1.webp": [
+    [583, 128],
+    [578, 128]
+  ],
+  "abacoBarb/honeybay1.webp": [
+    [643, 87],
+    [632, 97],
+    [519, 185],
+    [517, 186],
+    [803, 33]
+  ],
+  "abacoBarb/lightchestnut1.webp": [
+    [618, 107],
+    [449, 232]
+  ],
+  "abacoBarb/lightsealbrown1.webp": [
+    [850, 87],
+    [586, 127],
+    [584, 128],
+    [582, 131],
+    [521, 185],
+    [486, 205]
+  ],
+  "abacoBarb/liverchestnut1.webp": [
+    [736, 50],
+    [732, 52],
+    [857, 79],
+    [565, 149],
+    [513, 195]
+  ],
+  "abacoBarb/mahoganybay1.webp": [
+    [857, 104],
+    [598, 114],
+    [578, 129],
+    [567, 141],
+    [562, 146],
+    [561, 149]
+  ],
+  "abacoBarb/mahoganysealbrown1.webp": [
+    [854, 90],
+    [509, 196],
+    [468, 214],
+    [451, 228]
+  ],
+  "abacoBarb/redchestnut1.webp": [
+    [610, 115],
+    [588, 131]
+  ],
+  "abacoBarb/redroan1.webp": [
+    [668, 74],
+    [571, 140]
+  ],
+  "abacoBarb/sealbrownroan1.webp": [
+    [753, 40],
+    [816, 49],
+    [831, 60],
+    [656, 82],
+    [520, 183]
+  ],
+  "abacoBarb/sealskin1.webp": [
+    [659, 77],
+    [605, 112],
+    [544, 165],
+    [511, 194],
+    [480, 209],
+    [478, 210],
+    [819, 48]
+  ],
+  "abacoBarb/standardbay1.webp": [[531, 173]],
   "abyssinian/blacksealbrown1.webp": [
     [624, 67],
     [561, 111],

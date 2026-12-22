@@ -342,9 +342,33 @@ const abyssinian = paintedBreed('abyssinian', [
   'Standard Seal Brown',
 ]);
 
+const abacoBarb = paintedBreed('abacoBarb', [
+  'Blood Bay',
+  'Copper Bay',
+  'Golden Bay',
+  'Honey Bay',
+  'Mahogany Bay',
+  'Standard Bay',
+  'Dark Chestnut',
+  'Light Chestnut',
+  'Liver Chestnut',
+  'Red Chestnut',
+  'Sealskin',
+  'Bay Roan',
+  'Red Roan',
+  'Seal Brown Roan',
+  'Black Seal Brown',
+  'Chocolate Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Mahogany Seal Brown',
+  'Standard Seal Brown',
+]);
+
 export const coatImages = Object.freeze({
   'American Saddlebred': americanSaddlebred,
   Morgan: morgan,
   Adaev: adaev,
   Abyssinian: abyssinian,
+  'Abaco Barb': abacoBarb,
 });

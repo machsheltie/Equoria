@@ -166,6 +166,15 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     standardsealbrown
     `),
   ],
+  [
+    'abacoBarb',
+    coatPortraits(`
+    bloodbay copperbay goldenbay honeybay mahoganybay
+    standardbay darkchestnut lightchestnut liverchestnut redchestnut
+    sealskin bayroan redroan sealbrownroan blacksealbrown
+    chocolatesealbrown darksealbrown lightsealbrown mahoganysealbrown standardsealbrown
+    `),
+  ],
 ]);
 
 /** The portrait folder of this name, whatever its capitals: a stored URL may differ. */

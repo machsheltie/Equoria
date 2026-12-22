@@ -34,6 +34,7 @@ const breeds = [
   },
   { breed: 'Adaev', paintings: 67, several: {}, notRolledYet: [] },
   { breed: 'Abyssinian', paintings: 46, several: {}, notRolledYet: [] },
+  { breed: 'Abaco Barb', paintings: 20, several: {}, notRolledYet: ['Liver Chestnut'] },
 ];
 
 describe.each(breeds)('$breed coat portraits', ({ breed, paintings, several, notRolledYet }) => {
