@@ -18,7 +18,6 @@ import { SkeletonBase } from '@/components/ui/SkeletonCard';
 import { CardGrid } from '@/components/ui/CardGrid';
 import { LoadingRegion } from '@/components/ui/state';
 import { ErrorCard } from '@/components/ui/ErrorCard';
-import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input, Select } from '@/components/ui/form';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -47,6 +46,9 @@ import {
   noRosterFilters,
   rosterFiltersActive,
 } from '@/components/horse/RosterFilters';
+import { rosterViewNames, useRosterArrival } from '@/hooks/useRosterArrival';
+import { RosterArrivalNote } from './stable-roster/RosterArrivalNote';
+import { RosterPagination } from './stable-roster/RosterPagination';
 
 /** Resolve a stat from the horse's flat stat columns — used by list view's top-stat reducer. */
 function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
@@ -132,6 +134,9 @@ const StableView = () => {
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState('roster');
   const searchInput = useRef<HTMLInputElement>(null);
+  // Opened from a Stable Rounds line: only the horses that line counts.
+  const arrival = useRosterArrival(horsesData);
+  const categoryTabs = useRef<HTMLDivElement>(null);
   const handleSearchChange = (value: string) => {
     setSearch(value);
     setCurrentPage(1);
@@ -159,6 +164,14 @@ const StableView = () => {
     setCurrentPage(1);
   };
 
+  const handleShowAll = () => {
+    arrival.showAll();
+    setCurrentPage(1);
+    // The pressed button leaves with the note: hand focus to the open tab.
+    const openTab = categoryTabs.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    (openTab ?? searchInput.current)?.focus();
+  };
+
   const handleViewChange = (mode: 'grid' | 'list') => {
     setViewMode(mode);
     localStorage.setItem('stableViewMode', mode);
@@ -183,7 +196,7 @@ const StableView = () => {
 
   // Narrow and order the complete roster before slicing the visible page.
   const filtered = sortHorses(
-    (horsesData ?? []).filter(
+    (arrival.horses ?? []).filter(
       (horse) =>
         (activeCategory === 'all' ||
           (selectedCustomBarnId !== null
@@ -198,7 +211,7 @@ const StableView = () => {
   );
 
   const renderHorseList = () => {
-    if (isLoading) {
+    if (isLoading || (!isError && arrival.isLoading)) {
       return (
         <LoadingRegion label="Loading horses">
           <CardGrid className="p-4">
@@ -216,6 +229,16 @@ const StableView = () => {
           title="Unable to Load Horses"
           message={userMessageFor(error).message}
           onRetry={() => refetch()}
+        />
+      );
+    }
+
+    if (arrival.view && arrival.error) {
+      return (
+        <ErrorCard
+          title="Unable to Load This List"
+          message={userMessageFor(arrival.error).message}
+          onRetry={arrival.retry}
         />
       );
     }
@@ -242,6 +265,16 @@ const StableView = () => {
         );
       }
 
+      // On a Stable Rounds list an empty tab does not mean the stable has none.
+      const onThisList =
+        activeCategory === 'all'
+          ? 'horses'
+          : selectedCustomBarnId !== null
+            ? 'horses from this barn'
+            : activeCategory === 'retired'
+              ? 'retired horses'
+              : activeCategory;
+
       return (
         <EmptyState
           variant="filtered"
@@ -251,10 +284,14 @@ const StableView = () => {
               ? 'No horses match your search'
               : filtersOn
                 ? 'No horses match these filters'
-                : `No ${activeCategory} yet`
+                : arrival.view
+                  ? `No ${onThisList} on this list`
+                  : `No ${activeCategory} yet`
           }
           description={
-            searchTerm || filtersOn ? undefined : 'You have no horses in this category yet.'
+            searchTerm || filtersOn || arrival.view
+              ? undefined
+              : 'You have no horses in this category yet.'
           }
           secondaryAction={
             searchTerm
@@ -387,67 +424,8 @@ const StableView = () => {
           </div>
         )}
 
-        {/* Pagination controls — truncated for large page counts */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-2">
-            {/* Pagination — canonical Button tiers (raw command buttons removed, D-08/D-09) */}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
-              disabled={safePage === 1}
-            >
-              Previous
-            </Button>
-            {(() => {
-              const pages: (number | 'ellipsis-start' | 'ellipsis-end')[] = [];
-              if (totalPages <= 7) {
-                for (let i = 1; i <= totalPages; i++) pages.push(i);
-              } else {
-                pages.push(1);
-                if (safePage > 3) pages.push('ellipsis-start');
-                const start = Math.max(2, safePage - 1);
-                const end = Math.min(totalPages - 1, safePage + 1);
-                for (let i = start; i <= end; i++) pages.push(i);
-                if (safePage < totalPages - 2) pages.push('ellipsis-end');
-                pages.push(totalPages);
-              }
-              return pages.map((page) =>
-                typeof page === 'string' ? (
-                  <span
-                    key={page}
-                    className="w-8 h-8 flex items-center justify-center text-xs text-[var(--text-muted)]"
-                  >
-                    ...
-                  </span>
-                ) : (
-                  <Button
-                    key={page}
-                    type="button"
-                    variant={page === safePage ? 'outline' : 'ghost'}
-                    size="sm"
-                    onClick={() => setCurrentPage(page)}
-                    aria-current={page === safePage ? 'page' : undefined}
-                    className={
-                      page === safePage ? 'text-[var(--gold-primary)]' : 'text-[var(--text-muted)]'
-                    }
-                  >
-                    {page}
-                  </Button>
-                )
-              );
-            })()}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
-              disabled={safePage === totalPages}
-            >
-              Next
-            </Button>
-          </div>
+          <RosterPagination page={safePage} totalPages={totalPages} onPage={setCurrentPage} />
         )}
       </div>
     );
@@ -524,6 +502,14 @@ const StableView = () => {
 
       {/* Main content — tabbed horse grid */}
       <div className="mt-2">
+        {arrival.view && horsesData?.length !== 0 && (
+          <RosterArrivalNote
+            name={rosterViewNames[arrival.view]}
+            count={arrival.horses?.length ?? null}
+            total={horsesData?.length ?? null}
+            onShowAll={handleShowAll}
+          />
+        )}
         {customBarnRoster && customBarnRoster.slots > 0 && (
           <CustomBarnRail
             roster={customBarnRoster}
@@ -534,6 +520,7 @@ const StableView = () => {
         )}
         <p className="sr-only" role="status">
           {showRosterControls &&
+            arrival.horses &&
             `${filtered.length} horse${filtered.length !== 1 ? 's' : ''} found`}
         </p>
         {showRosterControls && (
@@ -565,7 +552,9 @@ const StableView = () => {
             onChange={handleFiltersChange}
           />
         )}
-        <CanonicalTabs tabs={tabs} value={activeCategory} onValueChange={handleCategoryChange} />
+        <div ref={categoryTabs}>
+          <CanonicalTabs tabs={tabs} value={activeCategory} onValueChange={handleCategoryChange} />
+        </div>
         {selectedCustomBarnId !== null && renderHorseList()}
       </div>
     </PageContainer>

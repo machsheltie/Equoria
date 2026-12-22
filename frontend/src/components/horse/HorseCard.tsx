@@ -12,14 +12,18 @@
  *   chips    → text-2xs
  */
 
+import { useId } from 'react';
 import { cn, getBreedName } from '@/lib/utils';
 import { getHorseImage } from '@/lib/breed-images';
 import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-utils';
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
 import { CareChip } from '@/components/common/CareChip';
+import { deriveHorseChip } from '@/components/hub/NarrativeChip';
+import { isUnnamed } from '@/lib/horseNamePolicy';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
+import './horseCard.css';
 
 const statKeys: { label: string; key: keyof SimpleHorseStats }[] = [
   { label: 'PRC', key: 'precision' },
@@ -83,12 +87,22 @@ export function HorseCard({
   // hardcoded "featured" flag. Cards for non-champion horses render bare.
   const isChampion = horse.hasChampionship === true;
 
+  // Her Bad health sentence (ruling q28), as the Home card says it. Only that
+  // line is asked for; every other chip needs a field not passed here.
+  const badHealth = deriveHorseChip({
+    name: isUnnamed(horse.name) ? null : horse.name,
+    health: horse.displayedHealth,
+    feedHealth: horse.feedHealth,
+  });
+  const badHealthId = useId();
+
   const card = (
     <button
       type="button"
       onClick={onClick}
       disabled={!onClick}
       aria-label={`View ${horse.name}`}
+      aria-describedby={badHealth ? badHealthId : undefined}
       data-testid={dataTestId}
       className={cn(
         'w-full text-left bg-[var(--glass-bg)] border rounded-[var(--radius-lg)] overflow-hidden',
@@ -193,6 +207,12 @@ export function HorseCard({
           </div>
         </div>
       </div>
+
+      {badHealth && (
+        <p id={badHealthId} className="horse-card__bad-health">
+          {badHealth.text}
+        </p>
+      )}
 
       {/* Stats — compact 5×2 grid, the ten stats */}
       {!hideStats && (
