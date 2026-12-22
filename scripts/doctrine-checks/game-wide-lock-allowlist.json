@@ -1277,6 +1277,7 @@
       "backend/services/docCoverageSnapshotRetentionService.mjs",
       "backend/services/eventBus.mjs",
       "backend/services/jobs/cronJobMonitor.mjs",
+      "backend/services/jobs/cronRunLogColumns.mjs",
       "backend/services/jobs/cronSchedule.mjs",
       "backend/utils/cacheHelper.mjs",
       "backend/utils/cronLock.mjs",

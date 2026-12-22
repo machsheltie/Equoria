@@ -2,7 +2,9 @@ import prisma from '../../../packages/database/prismaClient.mjs';
 import logger from '../../utils/logger.mjs';
 import { withAdmission, withAdvisoryLock } from '../../utils/cronLock.mjs';
 import { cronJobRegistry } from './index.mjs';
+import electionTransitionJob from './electionTransitionJob.mjs';
 import { expectedIntervalMs, alertThresholdForIntervalMs } from './cronSchedule.mjs';
+import { cronRunLogColumns } from './cronRunLogColumns.mjs';
 import { admitJobRunTx } from '../../modules/staff/index.mjs';
 
 /**
@@ -308,13 +310,12 @@ export class CronJobMonitor {
           startedAt,
           finishedAt,
           status,
-          horsesProcessed: summaryObj?.horsesProcessed ?? summaryObj?.totalProcessed ?? null,
-          birthdaysFound: summaryObj?.birthdaysFound ?? null,
-          milestonesEvaluated:
-            summaryObj?.milestonesEvaluated ?? summaryObj?.milestonesTriggered ?? null,
-          electionsOpened: summaryObj?.opened ?? null,
-          electionsClosed: summaryObj?.closed ?? null,
-          errorsCount: typeof summaryObj?.errors === 'number' ? summaryObj.errors : null,
+          // Other registered jobs return `opened`/`closed` too (shows, Hall of
+          // Fame rounds), so only the election job fills the election columns.
+          ...cronRunLogColumns(summaryObj, {
+            elections:
+              jobName === electionTransitionJob.jobName || !Object.hasOwn(jobStalenessMs, jobName),
+          }),
           errorMessage,
           summary: summaryObj,
         },
