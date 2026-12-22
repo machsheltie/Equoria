@@ -20,6 +20,7 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { createFoalFromPregnancy } from '../services/foalingService.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-c72yq';
@@ -106,6 +107,7 @@ beforeAll(async () => {
     'detachParentage',
   );
   // The marker rows go with their horses (cascade); deleting by id is the scoped cleanup.
+  cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: createdUserIds } } }), 'notifications');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: createdHorseIds } } }), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }), 'users');
 
@@ -131,12 +133,20 @@ afterAll(async () => {
 
 describe('birth card read and dismiss', () => {
   it('shows the card once with exactly the five listed items, and never again', async () => {
+    // Equoria-8om7v: this fixture used to nest the markings under
+    // phenotype.markings, and the card was specified to send that object. No
+    // writer stores that shape: foaling and horse creation put faceMarking,
+    // legMarkings, advancedMarkings and modifiers directly on phenotype, so a
+    // real foal's card showed no markings. The fixture now has the real shape.
     const colour = fixtureColor();
+    const markings = {
+      faceMarking: 'star',
+      legMarkings: { frontLeft: 'sock' },
+      advancedMarkings: colour.phenotype.advancedMarkings,
+      modifiers: colour.phenotype.modifiers,
+    };
     const foal = await makeHorse(owner.id, `${fixturePrefix}-Foal1`, {
-      phenotype: {
-        ...colour.phenotype,
-        markings: { faceMarking: 'star', legMarkings: { frontLeft: 'sock' } },
-      },
+      phenotype: { ...colour.phenotype, ...markings },
       sireId: sire.id,
       damId: dam.id,
       epigeneticModifiers: { positive: ['brave'], negative: [], hidden: [] },
@@ -151,7 +161,7 @@ describe('birth card read and dismiss', () => {
     expect(card.sex).toBe('Mare');
     expect(card.imageUrl).toBe(foal.imageUrl);
     expect(card.colorName).toBe(foal.phenotype.colorName);
-    expect(card.markings).toEqual({ faceMarking: 'star', legMarkings: { frontLeft: 'sock' } });
+    expect(card.markings).toEqual(markings);
     expect(card.sire).toEqual({ name: sire.name });
     expect(card.dam).toEqual({ name: dam.name });
     expect(card.traits).toEqual([{ name: 'Brave' }]);
@@ -261,5 +271,91 @@ describe('birth card read and dismiss', () => {
     await dismissCard(foal.id, otherAuth);
     expect((await readCard(foal.id, otherAuth)).body.data.card).toBeNull();
     expect(await markerCount(foal.id)).toBe(2);
+  });
+});
+
+/**
+ * Equoria-8om7v: the card read phenotype.markings, which nothing writes. These
+ * foals are born through the real foaling service, so the card is read against
+ * the shape a real foal is stored in.
+ */
+describe('birth card markings of a really born foal', () => {
+  const noLegs = { frontLeft: 'none', frontRight: 'none', hindLeft: 'none', hindRight: 'none' };
+
+  /**
+   * Foal a mare bred to a stallion, both carrying the given markings. The
+   * constant rng makes every inherited slot come from the sire.
+   */
+  async function bornFoal(label, parentMarkings) {
+    const adult = { dateOfBirth: gameCalendarDate(new Date(), -5 * 7), age: 5, healthStatus: 'Good' };
+    const marked = () => {
+      const colour = fixtureColor();
+      return { ...colour, phenotype: { ...colour.phenotype, ...parentMarkings } };
+    };
+    const stallion = await makeHorse(owner.id, `${fixturePrefix}-${label}-Sire`, {
+      ...adult,
+      ...marked(),
+      sex: 'Stallion',
+    });
+    const mare = await makeHorse(owner.id, `${fixturePrefix}-${label}-Dam`, {
+      ...adult,
+      ...marked(),
+      inFoalSinceDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+      pregnancySireId: stallion.id,
+      pendingFoalName: `${fixturePrefix}-${label}-Foal`,
+    });
+    const { foal } = await createFoalFromPregnancy({ damId: mare.id, options: { rng: () => 0.1 } });
+    createdHorseIds.push(foal.id);
+    return prisma.horse.findUnique({ where: { id: foal.id } });
+  }
+
+  const storedMarkings = ({ faceMarking, legMarkings, advancedMarkings, modifiers }) => ({
+    faceMarking,
+    legMarkings,
+    advancedMarkings,
+    modifiers,
+  });
+
+  it('shows the face, leg and other markings the foal was born with', async () => {
+    const foal = await bornFoal('marked', {
+      faceMarking: 'blaze',
+      legMarkings: { ...noLegs, frontLeft: 'sock', hindRight: 'stocking' },
+      advancedMarkings: { bloodyShoulderPresent: true, snowflakePresent: false, frostPresent: false },
+      modifiers: { isSooty: true, isFlaxen: false, hasPangare: false, isRabicano: false },
+    });
+    // The foal really was born marked.
+    expect(foal.phenotype.faceMarking).not.toBe('none');
+    expect(foal.phenotype.legMarkings.frontLeft).not.toBe('none');
+    expect(foal.phenotype.advancedMarkings.bloodyShoulderPresent).toBe(true);
+    expect(foal.phenotype.modifiers.isSooty).toBe(true);
+
+    const res = await readCard(foal.id, ownerAuth);
+    expect(res.status).toBe(200);
+    expect(res.body.data.card.markings).toEqual(storedMarkings(foal.phenotype));
+  }, 60000);
+
+  it('shows no marking on a foal born without any', async () => {
+    const foal = await bornFoal('plain', {
+      faceMarking: 'none',
+      legMarkings: noLegs,
+      advancedMarkings: { bloodyShoulderPresent: false, snowflakePresent: false, frostPresent: false },
+      modifiers: { isSooty: false, isFlaxen: false, hasPangare: false, isRabicano: false },
+    });
+
+    const res = await readCard(foal.id, ownerAuth);
+    expect(res.status).toBe(200);
+    const { markings } = res.body.data.card;
+    expect(markings.faceMarking).toBe('none');
+    expect(markings.legMarkings).toEqual(noLegs);
+    expect(Object.values(markings.advancedMarkings)).not.toContain(true);
+    expect(Object.values(markings.modifiers)).not.toContain(true);
+  }, 60000);
+
+  it('carries null markings for a foal with none recorded', async () => {
+    const foal = await makeHorse(owner.id, `${fixturePrefix}-Unrecorded`, {
+      phenotype: { colorName: 'Bay', shade: 'standard' },
+    });
+    const res = await readCard(foal.id, ownerAuth);
+    expect(res.body.data.card.markings).toBeNull();
   });
 });

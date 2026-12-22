@@ -47,6 +47,7 @@ import {
   calculateOverallConformation,
   camarilloRegistrationStatus,
   starterStatKeys,
+  storedMarkingsOf,
 } from '../../modules/horses/index.mjs';
 
 const studModeByStatus = Object.freeze({
@@ -210,16 +211,12 @@ function traitDiscoveryOf(row, includeHidden) {
 
 /** The visible phenotype: colour, shade and markings (never the genotype). */
 function coatOf(phenotype) {
-  const text = value => (typeof value === 'string' && value.length > 0 ? value : null);
+  const { shade } = phenotype;
+  const { faceMarking, legMarkings } = storedMarkingsOf(phenotype);
   return {
-    shade: text(phenotype.shade),
-    faceMarking: text(phenotype.faceMarking),
-    legMarkings:
-      phenotype.legMarkings &&
-      typeof phenotype.legMarkings === 'object' &&
-      !Array.isArray(phenotype.legMarkings)
-        ? phenotype.legMarkings
-        : null,
+    shade: typeof shade === 'string' && shade.length > 0 ? shade : null,
+    faceMarking,
+    legMarkings,
   };
 }
 

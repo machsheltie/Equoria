@@ -20,16 +20,17 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { playerTraitLabel, visibleTraitKeys } from '../../traits/index.mjs';
 import { isFoalByBirthDate } from './foalAgeUtils.mjs';
+import { storedMarkingsOf } from './storedMarkings.mjs';
 
 /**
  * The card's markings: the horse's stored markings only (what the horse page
  * already shows), or null when none are recorded.
  */
 function cardMarkings(phenotype) {
-  const markings = phenotype?.markings;
-  return markings !== null && typeof markings === 'object' && !Array.isArray(markings)
-    ? markings
-    : null;
+  const recorded = Object.entries(storedMarkingsOf(phenotype)).filter(
+    ([, value]) => value !== null,
+  );
+  return recorded.length > 0 ? Object.fromEntries(recorded) : null;
 }
 
 const foalHorseSelect = {

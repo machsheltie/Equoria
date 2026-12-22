@@ -76,6 +76,70 @@ describe('FoalBirthCard', () => {
     expect(dialog.textContent ?? '').not.toMatch(/odds|genotype|probab|hidden|%/i);
   });
 
+  // Equoria-8om7v: the shape the server sends for a really born foal.
+  const noLegs = { frontLeft: 'none', frontRight: 'none', hindLeft: 'none', hindRight: 'none' };
+  const noTags = {
+    advancedMarkings: {
+      bloodyShoulderPresent: false,
+      snowflakePresent: false,
+      frostPresent: false,
+      bodyWhitePresent: false,
+      sparseManeTailPresent: false,
+    },
+    modifiers: { isSooty: false, isFlaxen: false, hasPangare: false, isRabicano: false },
+  };
+
+  it('names every marking the foal has in player words', async () => {
+    serve([
+      {
+        ...card,
+        markings: {
+          faceMarking: 'blaze',
+          legMarkings: { ...noLegs, frontLeft: 'sock', hindRight: 'stocking' },
+          advancedMarkings: {
+            bloodyShoulderPresent: true,
+            snowflakePresent: true,
+            frostPresent: true,
+            bodyWhitePresent: true,
+            sparseManeTailPresent: true,
+          },
+          modifiers: { isSooty: true, isFlaxen: true, hasPangare: true, isRabicano: true },
+        },
+      },
+    ]);
+    renderCard();
+    await screen.findByTestId('foal-birth-card');
+    const row = screen.getByTestId('foal-birth-card-markings');
+    expect(row).toHaveTextContent('Face: Blaze');
+    expect(row).toHaveTextContent('Legs: FL: Sock, FR: None, HL: None, HR: Stocking');
+    for (const label of [
+      'Bloody Shoulder',
+      'Snowflake',
+      'Frost',
+      'Body White',
+      'Sparse mane and tail',
+      'Sooty',
+      'Flaxen',
+      'Pangare',
+      'Rabicano',
+    ]) {
+      expect(within(row).getByText(label)).toBeInTheDocument();
+    }
+    // No stored key reaches the player.
+    expect(row.textContent ?? '').not.toMatch(/Present|isSooty|isFlaxen|hasPangare|isRabicano/);
+  });
+
+  it('shows no marking for a foal born without any', async () => {
+    serve([{ ...card, markings: { faceMarking: 'none', legMarkings: noLegs, ...noTags } }]);
+    renderCard();
+    await screen.findByTestId('foal-birth-card');
+    const row = screen.getByTestId('foal-birth-card-markings');
+    expect(row).toHaveTextContent('Face: None');
+    expect(row).toHaveTextContent('Legs: FL: None, FR: None, HL: None, HR: None');
+    expect(screen.queryByTestId('markings-advanced')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('markings-modifiers')).not.toBeInTheDocument();
+  });
+
   it('leaves the traits row out for a foal that shows none at birth', async () => {
     serve([{ ...card, traits: [] }]);
     renderCard();
