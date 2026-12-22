@@ -118,12 +118,14 @@ export const LedgerRow = React.memo(function LedgerRow({
             className={`roster-ledger__cell roster-ledger__cell--${ledgerColumnLooks[column].kind}`}
             data-sorted={sortedColumn === column || undefined}
           >
-            {words ?? (
-              <>
-                <span aria-hidden="true">—</span>
-                <span className="roster-spoken">not known yet</span>
-              </>
-            )}
+            <div className="roster-ledger__words">
+              {words ?? (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="roster-spoken">not known yet</span>
+                </>
+              )}
+            </div>
             {column === 'care' && badHealth && (
               <span id={badHealthId} className="roster-spoken">
                 {badHealth}

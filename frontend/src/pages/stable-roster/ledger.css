@@ -9,7 +9,7 @@
  *     __heading (--horse, --words, --number, --earnings), __sort, __mark
  *     __row, __horse, __link, __identity, __picture, __crest, __name (--unnamed)
  *     __bad-health           runs the width of the screen, under the horse's line
- *     __cell (--words, --number, --earnings)
+ *     __cell (--words, --number, --earnings), __words
  */
 
 .roster-ledger {
@@ -21,19 +21,19 @@
   --roster-ledger-row: 52px;
   --roster-ledger-heading: 2.75rem;
   --roster-ledger-pad: 6px;
-  --roster-ledger-edge: 20px; /* the soft edge where columns go out of sight */
+  --roster-ledger-edge: 14px; /* the soft edge where columns go out of sight */
   --roster-ledger-text: 0.8125rem;
   --roster-ledger-horse: min(8.25rem, 45cqi);
   --roster-ledger-bar: 0px; /* a scroll bar's width; RosterLedger measures it */
   --roster-ledger-mark: 8px;
 
-  /* Between the top bar and the ribbon, and that less the rows above the Ledger.
-     The first is all there is when the rail is not pinned (roster.css). */
+  /* Between the top bar and the ribbon, less the rows above the Ledger; on a
+     short screen a few lines' height, which always fits once the page is scrolled. */
   --roster-ledger-room: calc(
     100dvh - var(--roster-pin-top) - var(--bottom-nav-height) - var(--safe-area-bottom)
   );
   --roster-ledger-height: max(
-    min(16rem, var(--roster-ledger-room)),
+    min(13rem, var(--roster-ledger-room) - var(--roster-pinned-cover)),
     var(--roster-ledger-room) - var(--roster-above-height) - var(--roster-pinned-height)
   );
 
@@ -82,7 +82,7 @@
   overflow: auto;
   overscroll-behavior-x: contain;
   container-type: inline-size;
-  scroll-padding: var(--roster-ledger-heading) var(--roster-ledger-edge) 0
+  scroll-padding: var(--roster-ledger-heading) var(--roster-ledger-edge) 1px
     var(--roster-ledger-horse);
   scrollbar-color: var(--gold-dim) var(--roster-ledger-slate);
   background: var(--roster-ledger-slate);
@@ -240,32 +240,45 @@
 /* ── A horse's line ────────────────────────────────────────────────── */
 
 .roster-ledger__row {
+  --roster-ledger-line: var(--roster-ledger-slate);
+
   cursor: pointer;
+}
+
+.roster-ledger__row:hover,
+.roster-ledger__row:has(:focus-visible) {
+  --roster-ledger-line: var(--roster-ledger-slate-lit);
 }
 
 .roster-ledger__horse,
 .roster-ledger__cell {
   padding: 0;
   border-bottom: 1px solid var(--horse-page-groove);
-  background: var(--roster-ledger-slate);
+  background: var(--roster-ledger-line);
   box-shadow: inset 0 1px 0 var(--horse-page-ridge);
   font-weight: 400;
   text-align: left;
   vertical-align: top;
 }
 
-/* The words sit in the middle of the line as it is without a warning under it. */
 .roster-ledger__cell {
-  height: var(--roster-ledger-row);
-  padding: calc((var(--roster-ledger-row) - 2.5em) / 2) var(--roster-ledger-pad) 0;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
-.roster-ledger__cell--number,
-.roster-ledger__cell--earnings {
+/* Level with the name, whether or not a warning runs under the line. */
+.roster-ledger__words {
+  display: flex;
+  align-items: center;
+  min-height: var(--roster-ledger-row);
+  padding: var(--space-1) var(--roster-ledger-pad);
+}
+
+/* Numbers end under the last letter of their heading. */
+.roster-ledger__cell--number .roster-ledger__words,
+.roster-ledger__cell--earnings .roster-ledger__words {
+  justify-content: flex-end;
   padding-right: calc(var(--roster-ledger-pad) + var(--roster-ledger-mark) + 4px);
-  text-align: right;
 }
 
 .roster-ledger__cell--earnings {
@@ -281,7 +294,6 @@
 .roster-ledger__link {
   display: block;
   color: var(--text-primary);
-  scroll-margin-bottom: 1px; /* the line cut under it */
   text-decoration: none;
 }
 
@@ -335,9 +347,12 @@
 /* Wider than its column on purpose: it takes the width of the screen, under the
    other columns' words, and adds its own height to the line. */
 .roster-ledger__bad-health {
+  position: relative;
+  z-index: 1; /* over the timber upright */
   display: block;
   width: 100cqi;
   padding: 0 var(--roster-ledger-edge) var(--space-2) var(--roster-gutter);
+  background: var(--roster-ledger-line);
   color: var(--status-danger);
   font-weight: 600;
   line-height: 1.3;
@@ -350,19 +365,21 @@
   font-weight: 600;
 }
 
-.roster-ledger__row:hover > *,
-.roster-ledger__row:has(:focus-visible) > * {
-  background: var(--roster-ledger-slate-lit);
-}
-
 .roster-ledger__row:hover .roster-ledger__name {
   color: var(--gold-bright);
 }
 
+/* Round the horse, over the upright; a warning under the line would hide the
+   lower edge of a ring round the whole link. */
 .roster-ledger__link:focus-visible {
-  border-radius: 0;
+  outline: none;
+}
+
+.roster-ledger__link:focus-visible .roster-ledger__identity {
+  position: relative;
+  z-index: 2;
   outline: 2px solid var(--gold-bright);
-  outline-offset: -3px;
+  outline-offset: -2px;
 }
 
 /* ── Edges ─────────────────────────────────────────────────────────── */
@@ -449,6 +466,7 @@
 
   .roster-ledger .roster-ledger__scroll,
   .roster-ledger .roster-ledger__horse,
+  .roster-ledger .roster-ledger__bad-health,
   .roster-ledger .roster-ledger__cell,
   .roster-ledger .roster-ledger__heading {
     border-color: CanvasText;

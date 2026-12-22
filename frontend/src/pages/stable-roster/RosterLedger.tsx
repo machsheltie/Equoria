@@ -170,23 +170,28 @@ function LedgerTable<Horse extends HorseCardData>({
   const factColumns = React.useMemo(() => columns.slice(1), [columns]);
   const widthOf = (column: LedgerColumn) => {
     const { width, phoneWidth } = ledgerColumnLooks[column];
-    return isComputer ? width : (phoneWidth ?? width);
+    // With very large text no column is wider than the space beside the horse.
+    return `min(${isComputer ? width : (phoneWidth ?? width)}rem, 50cqi)`;
   };
-  const factsWidth = factColumns.reduce((sum, column) => sum + widthOf(column), 0);
+  const factsWidth = factColumns.map(widthOf).join(' + ');
 
-  // The browser brings the focused line into view inside the Ledger; this brings
-  // the Ledger itself clear of the rail and the ribbon.
-  const handleFocus = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (event.target.matches(':focus-visible')) {
-      ledgerRef.current?.scrollIntoView({ block: 'nearest' });
-    }
+  // Left to itself the browser leaves a heading half behind the horse column. So:
+  // first the line or heading clear inside the Ledger, then the Ledger itself
+  // clear of the rail and the ribbon.
+  const handleFocus = ({ target }: React.FocusEvent<HTMLDivElement>) => {
+    if (!target.matches(':focus-visible')) return;
+    const nearest: ScrollIntoViewOptions = { block: 'nearest', inline: 'nearest' };
+    // The whole line: another column's words can make it taller than its link.
+    const part = target.closest('tbody tr') ?? target;
+    if (part !== scrollRef.current) part.scrollIntoView(nearest);
+    ledgerRef.current?.scrollIntoView(nearest);
   };
 
   return (
     <div
       ref={ledgerRef}
       className="roster-ledger"
-      style={{ '--roster-ledger-facts': `${factsWidth}rem` } as React.CSSProperties}
+      style={{ '--roster-ledger-facts': factsWidth } as React.CSSProperties}
       onFocus={handleFocus}
     >
       <div className="roster-ledger__beam" aria-hidden="true" />
@@ -205,7 +210,7 @@ function LedgerTable<Horse extends HorseCardData>({
           <colgroup>
             <col className="roster-ledger__horse-column" />
             {factColumns.map((column) => (
-              <col key={column} style={{ width: `${widthOf(column)}rem` }} />
+              <col key={column} style={{ width: widthOf(column) }} />
             ))}
           </colgroup>
           <thead>

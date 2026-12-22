@@ -1,0 +1,443 @@
+/**
+ * Ledger mode (Equoria-1sx3d.7): a real table, its headings and sorting, what an
+ * unknown value says, and that all the horses are sorted before some are drawn.
+ * The frozen column, pinned headings and focus are checked in a real browser.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import type { HorseCardData } from '@/lib/api-client';
+import { ledgerColumns, ledgerSortWords, type LedgerOrder } from '@/lib/rosterOrder';
+import type { RosterStateRanks, RosterStates } from '@/lib/rosterStates';
+import { RosterFrame } from '../RosterFrame';
+import { RosterLedger } from '../RosterLedger';
+
+const computerHeadings = [
+  ...['Horse', 'Breed', 'Sex', 'Age', 'Care', 'Training', 'Breeding', 'Color', 'Temperament'],
+  ...['Precision', 'Strength', 'Speed', 'Agility', 'Intelligence', 'Stamina', 'Balance'],
+  ...['Flexibility', 'Obedience', 'Focus', 'Earnings'],
+];
+const phoneHeadings = [
+  ...['Horse', 'Care', 'Training', 'Breeding'],
+  ...['Precision', 'Strength', 'Speed', 'Agility', 'Intelligence', 'Stamina', 'Balance'],
+  ...['Flexibility', 'Obedience', 'Focus'],
+  ...['Breed', 'Color', 'Temperament', 'Sex', 'Age', 'Earnings'],
+];
+
+function makeHorse(changes: Partial<HorseCardData> = {}): HorseCardData {
+  return {
+    id: 7,
+    name: 'Emberdawn',
+    breed: { id: 3, name: 'American Saddlebred' },
+    age: 49,
+    ageYears: 7,
+    sex: 'Mare',
+    dateOfBirth: '2026-11-03T05:00:00.000Z',
+    healthStatus: 'Excellent',
+    displayedHealth: 'Excellent',
+    feedHealth: 'Excellent',
+    imageUrl: '/images/breeds/american_saddlebred/bloodbay1.webp',
+    precision: 18,
+    strength: 14,
+    speed: 21,
+    agility: 22,
+    intelligence: 16,
+    stamina: 15,
+    balance: 1204,
+    flexibility: 12,
+    obedience: 13,
+    focus: 0,
+    totalEarnings: 9480,
+    temperament: 'Spirited',
+    phenotype: { colorName: 'Blood Bay', shade: 'standard' },
+    ...changes,
+  };
+}
+
+const states: RosterStates = { care: 'Well', training: 'Ready', breeding: 'Breedable' };
+const ranks: RosterStateRanks = { care: 1, training: 0, breeding: 0 };
+
+interface LedgerProps {
+  horses: HorseCardData[];
+  start?: LedgerOrder;
+  statesOf?: (horse: HorseCardData) => RosterStates;
+  ranksOf?: (horse: HorseCardData) => RosterStateRanks;
+}
+
+/** Holds the order and says it in the frame, as the page will. */
+function Ledger({ horses, start, statesOf = () => states, ranksOf = () => ranks }: LedgerProps) {
+  const [order, setOrder] = React.useState<LedgerOrder>(
+    start ?? { column: 'horse', direction: 'ascending' }
+  );
+  return (
+    <RosterFrame
+      status="ready"
+      barn="all"
+      onBarnChange={() => {}}
+      counts={null}
+      mode="ledger"
+      onModeChange={() => {}}
+      sortWords={ledgerSortWords(order)}
+    >
+      <RosterLedger
+        horses={horses}
+        statesOf={statesOf}
+        ranksOf={ranksOf}
+        order={order}
+        onOrderChange={setOrder}
+      />
+    </RosterFrame>
+  );
+}
+
+function renderLedger(props: LedgerProps) {
+  return render(
+    <MemoryRouter initialEntries={['/stable']}>
+      <Routes>
+        <Route path="/stable" element={<Ledger {...props} />} />
+        <Route path="/horses/:id" element={<p>The horse page</p>} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+const heading = (name: string) => screen.getByRole('columnheader', { name });
+const press = (name: string) =>
+  userEvent.click(within(heading(name)).getByRole('button', { name }));
+const horseNames = () =>
+  [...document.querySelectorAll('.roster-ledger__name')].map((name) => name.textContent);
+const cell = (name: string) => {
+  const index = screen.getAllByRole('columnheader').indexOf(heading(name));
+  return screen.getAllByRole('row')[1].children[index];
+};
+
+const onComputer = () =>
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: query === '(min-width: 1024px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList
+  );
+afterEach(() => vi.restoreAllMocks());
+
+describe('the table', () => {
+  it('has the computer columns in order, by their full names, with ten stats', () => {
+    onComputer();
+    renderLedger({ horses: [makeHorse()] });
+    const table = screen.getByRole('table', { name: 'Horse ledger' });
+    const headings = within(table).getAllByRole('columnheader');
+    expect(headings).toHaveLength(computerHeadings.length);
+    headings.forEach((column, index) =>
+      expect(column).toHaveAccessibleName(computerHeadings[index])
+    );
+    for (const short of ['PRC', 'STR', 'SPD', 'AGI', 'INT', 'STA', 'BAL', 'FLX', 'OBD', 'FCS']) {
+      expect(screen.getByText(short)).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(table).not.toHaveTextContent(/END|BOL|Endurance|Boldness/);
+  });
+
+  it('has the phone columns in order: the three states first, Earnings last', () => {
+    renderLedger({ horses: [makeHorse()] });
+    screen
+      .getAllByRole('columnheader')
+      .forEach((column, index) => expect(column).toHaveAccessibleName(phoneHeadings[index]));
+    expect(screen.getAllByRole('columnheader')).toHaveLength(phoneHeadings.length);
+  });
+
+  it('writes each fact under its own heading', () => {
+    renderLedger({ horses: [makeHorse()] });
+    const written = Object.fromEntries(
+      phoneHeadings.slice(1).map((name) => [name, cell(name).textContent])
+    );
+    expect(written).toEqual({
+      Care: 'Well',
+      Training: 'Ready',
+      Breeding: 'Breedable',
+      Precision: '18',
+      Strength: '14',
+      Speed: '21',
+      Agility: '22',
+      Intelligence: '16',
+      Stamina: '15',
+      Balance: '1,204',
+      Flexibility: '12',
+      Obedience: '13',
+      Focus: '0',
+      Breed: 'American Saddlebred',
+      Color: 'Blood Bay',
+      Temperament: 'Spirited',
+      Sex: 'Mare',
+      Age: '7',
+      Earnings: '9,480',
+    });
+  });
+
+  it('names each row by its horse, whose name is the only link', () => {
+    renderLedger({ horses: [makeHorse()] });
+    expect(screen.getByRole('rowheader', { name: 'Emberdawn' })).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('link')).toEqual([
+      screen.getByRole('link', { name: 'Emberdawn' }),
+    ]);
+    expect(screen.getByRole('link', { name: 'Emberdawn' })).toHaveAttribute('href', '/horses/7');
+    // Nothing to tick, and no button but the headings.
+    expect(within(table).queryByRole('checkbox')).toBeNull();
+    expect(within(table).getAllByRole('button')).toHaveLength(phoneHeadings.length);
+  });
+
+  it('opens the horse from anywhere on its row, but not while text is being marked', () => {
+    renderLedger({ horses: [makeHorse()] });
+    const marking = vi
+      .spyOn(window, 'getSelection')
+      .mockReturnValue({ isCollapsed: false } as Selection);
+    fireEvent.click(cell('Speed'));
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    marking.mockRestore();
+    fireEvent.click(cell('Speed'));
+    expect(screen.getByText('The horse page')).toBeInTheDocument();
+  });
+
+  it('can be reached and scrolled by keyboard', () => {
+    renderLedger({ horses: [makeHorse()] });
+    expect(screen.getByRole('region', { name: 'Horse ledger' })).toHaveAttribute('tabindex', '0');
+  });
+
+  it('draws nothing at all with no horses: the page says why', () => {
+    renderLedger({ horses: [] });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Horse ledger' })).toBeNull();
+  });
+});
+
+describe('what is not known', () => {
+  it('says so with a dash, never a word, a zero or good news', () => {
+    const nothing = makeHorse({
+      breed: null,
+      sex: '',
+      phenotype: null,
+      temperament: null,
+      totalEarnings: undefined,
+      ...Object.fromEntries(ledgerColumns.slice(9, 19).map((stat) => [stat, undefined])),
+    });
+    renderLedger({
+      horses: [nothing],
+      statesOf: () => ({ care: null, training: null, breeding: null }),
+    });
+    for (const name of phoneHeadings.slice(1).filter((column) => column !== 'Age')) {
+      expect(cell(name)).toHaveTextContent('—not known yet');
+      expect(within(cell(name) as HTMLElement).getByText('—')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    }
+  });
+
+  it('still shows a real zero, and a foal not yet a year old', () => {
+    renderLedger({ horses: [makeHorse({ totalEarnings: 0, ageYears: 0 })] });
+    expect(cell('Earnings')).toHaveTextContent(/^0$/);
+    expect(cell('Age')).toHaveTextContent(/^0$/);
+  });
+});
+
+describe('sorting', () => {
+  it('starts at Horse, A to Z, says so in words, and turns round when pressed again', async () => {
+    const names = ['Iron Vale', 'ashen Reed', 'Brightwater'];
+    renderLedger({ horses: names.map((name, index) => makeHorse({ id: index + 1, name })) });
+    expect(horseNames()).toEqual(['ashen Reed', 'Brightwater', 'Iron Vale']);
+    expect(heading('Horse')).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByText('Sorted: Horse, A–Z')).toHaveAttribute('aria-live', 'polite');
+    await press('Horse');
+    expect(horseNames()).toEqual(['Iron Vale', 'Brightwater', 'ashen Reed']);
+    expect(heading('Horse')).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByText('Sorted: Horse, Z–A')).toBeInTheDocument();
+  });
+
+  it('marks one column only, on its heading and its values', async () => {
+    renderLedger({ horses: [makeHorse()] });
+    await press('Speed');
+    const marked = screen
+      .getAllByRole('columnheader')
+      .filter((column) => column.hasAttribute('aria-sort'));
+    expect(marked).toEqual([heading('Speed')]);
+    expect(heading('Speed')).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByText('Sorted: Speed, high to low')).toBeInTheDocument();
+    expect(document.querySelectorAll('tbody [data-sorted]')).toHaveLength(1);
+    expect(cell('Speed')).toHaveAttribute('data-sorted');
+  });
+
+  it('sorts by every heading, both ways, with the unknown last each time', async () => {
+    const stats = ledgerColumns.slice(9, 19);
+    const low = makeHorse({
+      id: 1,
+      name: 'Aaa',
+      breed: { id: 1, name: 'Arabian' },
+      sex: 'Colt',
+      ageYears: 2,
+      phenotype: { colorName: 'Bay' },
+      temperament: 'Calm',
+      totalEarnings: 0,
+      ...Object.fromEntries(stats.map((stat) => [stat, 9])),
+    });
+    const high = makeHorse({
+      id: 2,
+      name: 'Bbb',
+      breed: { id: 2, name: 'Shire' },
+      sex: 'Mare',
+      ageYears: 12,
+      phenotype: { colorName: 'Silver' },
+      temperament: 'Willing',
+      totalEarnings: 100,
+      ...Object.fromEntries(stats.map((stat) => [stat, 10])),
+    });
+    // Named first in the alphabet, so only "unknown last" can put it at the end.
+    const unknown = makeHorse({
+      id: 3,
+      name: 'A',
+      breed: null,
+      sex: '',
+      ageYears: undefined,
+      phenotype: null,
+      temperament: null,
+      totalEarnings: undefined,
+      ...Object.fromEntries(stats.map((stat) => [stat, undefined])),
+    });
+    const rank = (value: number | null) => ({ care: value, training: value, breeding: value });
+    renderLedger({
+      horses: [unknown, high, low],
+      ranksOf: ({ id }) => rank(id === 3 ? null : id),
+    });
+    const ids = () =>
+      within(screen.getByRole('table'))
+        .getAllByRole('link')
+        .map((link) => Number(link.getAttribute('href')?.split('/').pop()));
+    for (const name of phoneHeadings.slice(1)) {
+      await press(name);
+      const first = heading(name).getAttribute('aria-sort');
+      expect([name, ids()]).toEqual([name, first === 'ascending' ? [1, 2, 3] : [2, 1, 3]]);
+      await press(name);
+      expect(heading(name).getAttribute('aria-sort')).not.toBe(first);
+      expect([name, ids()]).toEqual([name, first === 'ascending' ? [2, 1, 3] : [1, 2, 3]]);
+    }
+  });
+});
+
+describe('a stable of 300', () => {
+  // jsdom has no layout, so "the end came near" is sent by hand.
+  let reachEnd: (() => void) | undefined;
+  beforeEach(() => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        private readonly send: () => void;
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          this.send = () => callback([{ isIntersecting: true }]);
+        }
+        observe(element: Element) {
+          if (element.classList.contains('roster-ledger__end')) reachEnd = this.send;
+        }
+        disconnect() {
+          if (reachEnd === this.send) reachEnd = undefined;
+        }
+      }
+    );
+  });
+  afterEach(() => {
+    reachEnd = undefined;
+    vi.unstubAllGlobals();
+  });
+
+  it('sorts all of them, draws a hundred at a time, and always gives the true count', async () => {
+    // The fastest horse is the last of all by name.
+    const horses = Array.from({ length: 300 }, (_, index) =>
+      makeHorse({ id: index + 1, name: `Horse ${index + 1}`, speed: index + 1 })
+    );
+    renderLedger({ horses });
+    const rows = () => screen.getAllByRole('rowheader').length;
+    expect(screen.getByRole('table')).toHaveAttribute('aria-rowcount', '301');
+    expect(rows()).toBe(100);
+    act(() => reachEnd?.());
+    expect(rows()).toBe(200);
+
+    await press('Speed');
+    expect(rows()).toBe(100);
+    expect(horseNames().slice(0, 2)).toEqual(['Horse 300', 'Horse 299']);
+
+    act(() => reachEnd?.());
+    act(() => reachEnd?.());
+    expect(rows()).toBe(300);
+    expect(reachEnd).toBeUndefined();
+    const last = screen.getAllByRole('row')[300];
+    expect(last).toHaveAttribute('aria-rowindex', '301');
+    expect(last).toHaveTextContent('Horse 1');
+  }, 30_000);
+});
+
+describe('bad health', () => {
+  it('is said in the approved words, with the link and in the Care column, and only then', () => {
+    renderLedger({
+      horses: [
+        makeHorse({ id: 1, name: 'Moonflower', displayedHealth: 'Bad', feedHealth: 'Bad' }),
+        makeHorse({ id: 2, name: 'Oakhollow', displayedHealth: 'Fair' }),
+      ],
+    });
+    const sentence = 'Moonflower is in bad health and needs to be vetted and fed.';
+    expect(screen.getByRole('link', { name: 'Moonflower' })).toHaveAccessibleDescription(sentence);
+    expect(cell('Care')).toHaveTextContent(`Well${sentence}`);
+    expect(document.querySelector('.roster-ledger__bad-health')).toHaveTextContent(sentence);
+    expect(document.querySelectorAll('.roster-ledger__bad-health')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Oakhollow' })).not.toHaveAccessibleDescription();
+  });
+});
+
+describe('the picture', () => {
+  it('is the cut-out, and gives way to the initial when it cannot load', () => {
+    renderLedger({ horses: [makeHorse()] });
+    const picture = document.querySelector('.roster-ledger__picture img');
+    expect(picture).toHaveAttribute(
+      'src',
+      '/images/breeds/coatCutOuts/american_saddlebred/bloodbay1.webp'
+    );
+    fireEvent.error(picture!);
+    expect(document.querySelector('.roster-ledger__picture img')).toBeNull();
+    expect(document.querySelector('.roster-ledger__crest')).toHaveTextContent(/^E$/);
+    expect(screen.getByRole('link', { name: 'Emberdawn' })).toBeInTheDocument();
+  });
+});
+
+describe('authored, not stock', () => {
+  it('uses only the roster classes, defines each one, and names only real tokens', () => {
+    const { container } = renderLedger({
+      horses: [
+        makeHorse({ id: 1, displayedHealth: 'Bad' }),
+        makeHorse({ id: 2, name: 'unnamed', imageUrl: undefined, breed: null }),
+      ],
+    });
+    const ledger = container.querySelector('.roster-ledger')!;
+    const used = [...ledger.querySelectorAll('[class]')].flatMap((node) => [...node.classList]);
+    expect(used.filter((name) => !name.startsWith('roster-'))).toEqual([]);
+    expect(ledger.querySelector('svg')).toBeNull();
+
+    const read = (file: string) => readFileSync(path.resolve(process.cwd(), 'src', file), 'utf8');
+    const css = read('pages/stable-roster/ledger.css') + read('pages/stable-roster/roster.css');
+    expect(used).toContain('roster-ledger__name--unnamed');
+    // `--words` cells need no rule of their own.
+    const plain = ['roster-ledger__cell--words', 'roster-ledger__heading--words'];
+    expect(
+      [...new Set(used)].filter((name) => !plain.includes(name) && !css.includes(`.${name}`))
+    ).toEqual([]);
+
+    const tokens = read('styles/tokens.css') + css;
+    const settings = [...css.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]);
+    // The width of the fact columns is set by RosterLedger.
+    expect(
+      settings.filter((name) => !tokens.includes(`${name}:`) && name !== '--roster-ledger-facts')
+    ).toEqual([]);
+  });
+});

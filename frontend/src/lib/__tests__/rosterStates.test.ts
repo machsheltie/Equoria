@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   rosterBreedingWords,
   rosterCareWord,
+  rosterStateRanks,
   rosterStates,
   rosterTrainingWords,
 } from '../rosterStates';
@@ -140,5 +141,81 @@ describe('rosterStates', () => {
       training: null,
       breeding: null,
     });
+  });
+});
+
+describe('rosterStateRanks', () => {
+  const trainable = (changes: object) => ({
+    age: 7,
+    canTrain: false,
+    nextEligibleAt: null,
+    ineligibleReason: null,
+    ...changes,
+  });
+  const breeding = (breedingState: RosterBreedingState, changes: object = {}) => ({
+    ...caredFor(),
+    breedingState,
+    ...changes,
+  });
+  const expectInOrder = (ranks: (number | null)[]) => {
+    expect(ranks).not.toContain(null);
+    expect([...ranks].sort((a, b) => a! - b!)).toEqual(ranks);
+    expect(new Set(ranks).size).toBe(ranks.length);
+  };
+
+  it('puts Needs Care before Well', () => {
+    expectInOrder(
+      [{ ageYears: 7 }, caredFor()].map((horse) => rosterStateRanks(horse, undefined, now).care)
+    );
+  });
+
+  it('puts Ready first, then the shortest wait, then who cannot train', () => {
+    expectInOrder(
+      [
+        trainable({ canTrain: true }),
+        trainable({ nextEligibleAt: at(40 * 60_000) }),
+        trainable({ nextEligibleAt: at(18 * hour) }),
+        trainable({ nextEligibleAt: at(2 * day) }), // by time, not by the word "2 days"
+        trainable({ nextEligibleAt: at(7 * day) }),
+        trainable({ ineligibleCode: 'trainerRequired' }),
+        trainable({ ineligibleReason: 'Bad health' }),
+        trainable({ age: 2 }),
+        trainable({ age: 21 }),
+      ].map((row) => rosterStateRanks(caredFor(), row, now).training)
+    );
+  });
+
+  it('puts Breedable first, and fewer days before more', () => {
+    expectInOrder(
+      [
+        breeding('breedable'),
+        breeding('atStud'),
+        breeding('requestWaiting'),
+        breeding('resting', { breedingCooldownEndsAt: at(2 * day) }),
+        breeding('resting', { breedingCooldownEndsAt: at(10 * day) }),
+        breeding('inFoal', { inFoalSinceDate: at(-6 * day) }),
+        breeding('inFoal', { inFoalSinceDate: at(-day) }),
+        breeding('badHealth'),
+        breeding('tooYoung'),
+        breeding('retired'),
+      ].map((horse) => rosterStateRanks(horse, undefined, now).breeding)
+    );
+  });
+
+  it('is not known exactly when the word is not', () => {
+    for (const horse of [
+      caredFor(),
+      breeding('resting'),
+      breeding('somethingNew' as RosterBreedingState),
+    ]) {
+      expect(rosterStates(horse, undefined, now)).toMatchObject({ training: null, breeding: null });
+      expect(rosterStateRanks(horse, undefined, now)).toMatchObject({
+        training: null,
+        breeding: null,
+      });
+    }
+    const odd = trainable({ ineligibleReason: 'Something new' });
+    expect(rosterStates(caredFor(), odd, now).training).toBeNull();
+    expect(rosterStateRanks(caredFor(), odd, now).training).toBeNull();
   });
 });

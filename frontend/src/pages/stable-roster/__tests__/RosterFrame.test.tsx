@@ -169,6 +169,51 @@ describe('the title and utility row', () => {
   });
 });
 
+describe('the measured heights', () => {
+  // jsdom has no layout, so each height and the browser's report are given by hand.
+  let resize: (() => void) | undefined;
+  let heights = { pinned: 0, above: 0 };
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {
+          resize = undefined;
+        }
+      }
+    );
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      const isPinned = this.classList.contains('roster-pinned');
+      return { height: isPinned ? heights.pinned : heights.above } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('follow the pinned rows and what is above them, so focus stays clear of both', () => {
+    const { container, unmount } = render(<Roster sortWords="Sorted: Horse, A–Z" />);
+    const frame = container.querySelector<HTMLElement>('.roster-frame')!;
+    const read = () =>
+      ['pinned', 'above'].map((name) => frame.style.getPropertyValue(`--roster-${name}-height`));
+    heights = { pinned: 163.8, above: 36 };
+    act(() => resize?.());
+    expect(read()).toEqual(['164px', '36px']);
+    heights = { pinned: 216, above: 80 };
+    act(() => resize?.());
+    expect(read()).toEqual(['216px', '80px']);
+    unmount();
+    expect(resize).toBeUndefined();
+  });
+});
+
 describe('the other states', () => {
   const controls = {
     search: { value: '', onChange: () => {} },
