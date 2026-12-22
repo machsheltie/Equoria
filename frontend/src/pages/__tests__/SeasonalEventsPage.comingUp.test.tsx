@@ -192,4 +192,44 @@ describe('Seasonal Events: Coming up', () => {
     expect(await screen.findByText('No tasks this week')).toBeInTheDocument();
     expect(screen.queryByText('No theme this month')).not.toBeInTheDocument();
   });
+
+  // Equoria-09ohy: the strip that names the theme and today's date has not been read.
+  const failComingUp = () =>
+    server.use(
+      http.get(comingUpPath, () =>
+        HttpResponse.json({ success: false, message: 'boom detail' }, { status: 500 })
+      )
+    );
+  const stripFailed = () => screen.findByTestId('seasonal-coming-up-error');
+
+  it('does not say the month has no theme when the strip cannot be read', async () => {
+    serveWeek(null);
+    failComingUp();
+    renderPage();
+    await stripFailed();
+    expect(await screen.findByText('No tasks this week')).toBeInTheDocument();
+    expect(screen.queryByText('No theme this month')).not.toBeInTheDocument();
+  });
+
+  it('does not say a theme is in season in a week that crosses months, the date unread', async () => {
+    serveWeek('2026-12-28', 'Winter Lights');
+    failComingUp();
+    renderPage();
+    await stripFailed();
+    expect(
+      await screen.findByText(
+        'This week’s tasks belong to Winter Lights. Finish four of the week’s five tasks and a piece of its tack is yours.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/is in season/)).not.toBeInTheDocument();
+  });
+
+  it('does not call a newer week’s theme an old one on a page read the month before', async () => {
+    serveWeek('2027-02-01', 'Candlelight');
+    serveComingUp({ today: '2027-01-31', showDays: [], weekEndsOn: null });
+    renderPage();
+    await lines();
+    expect(await screen.findByText(/^Candlelight is in season\./)).toBeInTheDocument();
+    expect(screen.queryByText(/This week still belongs to/)).not.toBeInTheDocument();
+  });
 });

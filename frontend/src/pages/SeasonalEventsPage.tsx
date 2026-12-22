@@ -13,7 +13,8 @@
  * Composition: an open page in a register's voice, not a dashboard. The theme leads, the
  * tasks are written lines with progress in words, and the reward closes the page as a plaque
  * with the claim button. States are separate: loading, error with a real retry, and empty
- * ("No theme this month") only after a successful read. Authored CSS: styles/seasonalEvents.css.
+ * ("No theme this month") only after successful reads of both the tasks and the strip. Authored
+ * CSS: styles/seasonalEvents.css.
  */
 
 import { useRef, useState } from 'react';
@@ -35,12 +36,22 @@ const dayFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-/** "Monday, December 7 to Sunday, December 13" from the Monday key (a calendar date). */
-function weekRange(weekKey: string): string | null {
+/** The Monday and Sunday of the week whose Monday key (a calendar date) is given. */
+function weekDays(weekKey: string): [Date, Date] | null {
   const monday = new Date(`${weekKey}T12:00:00Z`);
   if (Number.isNaN(monday.getTime())) return null;
-  const sunday = new Date(monday.getTime() + 6 * 24 * 60 * 60 * 1000);
-  return `${dayFormat.format(monday)} to ${dayFormat.format(sunday)}`;
+  return [monday, new Date(monday.getTime() + 6 * 24 * 60 * 60 * 1000)];
+}
+
+/** "Monday, December 7 to Sunday, December 13". */
+function weekRange(weekKey: string): string | null {
+  const days = weekDays(weekKey);
+  return days && `${dayFormat.format(days[0])} to ${dayFormat.format(days[1])}`;
+}
+
+function crossesMonths(weekKey: string): boolean {
+  const days = weekDays(weekKey);
+  return days !== null && days[0].getUTCMonth() !== days[1].getUTCMonth();
 }
 
 function tasksToGo(week: WeeklyTaskWeek): number {
@@ -58,13 +69,19 @@ function standing(week: WeeklyTaskWeek): string {
 /**
  * The page's opening line. A week keeps the theme of its Monday (Q-DESK-574), so on the first
  * days of a month the tasks may still be last month's; then nothing says that theme is in season.
+ * `today` is the server's Eastern date. Until it is read (never the device's clock), a week that
+ * crosses months says neither.
  */
 function opening(week: WeeklyTaskWeek | null, today: string | undefined): string {
   if (!week) {
     return 'Each month has a theme, and each week brings five small tasks that earn a piece of its tack.';
   }
-  if (today && today.slice(0, 7) !== week.weekKey.slice(0, 7)) {
-    return `This week still belongs to ${week.themeName}. Finish four of the week’s five tasks and a piece of its tack is yours.`;
+  const reward = 'Finish four of the week’s five tasks and a piece of its tack is yours.';
+  if (today && today.slice(0, 7) > week.weekKey.slice(0, 7)) {
+    return `This week still belongs to ${week.themeName}. ${reward}`;
+  }
+  if (!today && crossesMonths(week.weekKey)) {
+    return `This week’s tasks belong to ${week.themeName}. ${reward}`;
   }
   return `${week.themeName} is in season. Finish four of the week’s five tasks and a piece of the theme tack is yours.`;
 }
@@ -113,6 +130,8 @@ const SeasonalEventsPage = () => {
   const previous = useWeeklyTasks(previousKey, previousKey !== null);
 
   const week = current.data?.week ?? null;
+  // Only a strip that has been read can say the month has no theme.
+  const noTheme = comingUp.data !== undefined && !comingUp.data.themeName;
 
   // What this player claimed on this page stays on screen with its confirmation: the server
   // re-read drops a claimed week, which would take the "Claimed" line and inventory link with it.
@@ -183,12 +202,12 @@ const SeasonalEventsPage = () => {
             <section className="weekly-board__section" data-testid="weekly-empty">
               {/* A month can have its theme and still have no tasks this week. */}
               <h2 className="weekly-board__heading">
-                {comingUp.data?.themeName ? 'No tasks this week' : 'No theme this month'}
+                {noTheme ? 'No theme this month' : 'No tasks this week'}
               </h2>
               <p className="weekly-board__note">
-                {comingUp.data?.themeName
-                  ? 'There are no seasonal tasks this week. When the next ones are set, they will be posted here.'
-                  : 'There are no seasonal tasks this week. When the next theme opens, its tasks will be posted here.'}
+                {noTheme
+                  ? 'There are no seasonal tasks this week. When the next theme opens, its tasks will be posted here.'
+                  : 'There are no seasonal tasks this week. When the next ones are set, they will be posted here.'}
               </p>
             </section>
           )}
