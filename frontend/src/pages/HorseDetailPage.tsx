@@ -329,52 +329,52 @@ const HorseDetailPage: React.FC = () => {
                   ))}
                 </TabsList>
               </div>
-              <TabsContent value="overview" className="mt-0 p-6">
+              <TabsContent value="overview" className="horse-detail-section mt-0 p-6">
                 <OverviewTab
                   horse={horse}
                   onOpenTemperamentReference={() => setShowTemperamentReference(true)}
                   onAssignRider={isVisitor ? undefined : () => setShowRiderPicker(true)}
                 />
               </TabsContent>
-              <TabsContent value="disciplines" className="mt-0 p-6">
+              <TabsContent value="disciplines" className="horse-detail-section mt-0 p-6">
                 <DisciplinesTab horse={horse} />
               </TabsContent>
-              <TabsContent value="genetics" className="mt-0 p-6">
+              <TabsContent value="genetics" className="horse-detail-section mt-0 p-6">
                 <Suspense fallback={lazyTabFallback}>
                   <GeneticsTab horse={horse} />
                 </Suspense>
               </TabsContent>
-              <TabsContent value="conformation" className="mt-0 p-6">
+              <TabsContent value="conformation" className="horse-detail-section mt-0 p-6">
                 {/* Equoria-uvgsz (audit HP-06): the horse's breed, so the tab can
                     compare its scores with the breed average. */}
                 <ConformationTab horseId={horse.id} breedId={horse.breedId} />
               </TabsContent>
-              <TabsContent value="gaits" className="mt-0 p-6">
+              <TabsContent value="gaits" className="horse-detail-section mt-0 p-6">
                 <GaitsTab horseId={horse.id} />
               </TabsContent>
-              <TabsContent value="progression" className="mt-0 p-6">
+              <TabsContent value="progression" className="horse-detail-section mt-0 p-6">
                 <ProgressionTab horse={horse} />
               </TabsContent>
-              <TabsContent value="training" className="mt-0 p-6">
+              <TabsContent value="training" className="horse-detail-section mt-0 p-6">
                 <Suspense fallback={lazyTabFallback}>
                   <TrainingTab horse={horse} />
                 </Suspense>
               </TabsContent>
-              <TabsContent value="show-results" className="mt-0 p-6">
+              <TabsContent value="show-results" className="horse-detail-section mt-0 p-6">
                 {/* Equoria-2eylq (Q-DESK-850 A): the horse's Prestige; visitors see it too (Q-DESK-918 B). */}
                 <PrestigeSection horseId={horse.id} />
                 <ShowResultsTab horseId={horse.id} />
               </TabsContent>
-              <TabsContent value="pedigree" className="mt-0 p-6">
+              <TabsContent value="pedigree" className="horse-detail-section mt-0 p-6">
                 <PedigreeTab horse={horse} />
               </TabsContent>
-              <TabsContent value="progeny" className="mt-0 p-6">
+              <TabsContent value="progeny" className="horse-detail-section mt-0 p-6">
                 <HorseOffspringList horse={horse} />
               </TabsContent>
-              <TabsContent value="tack" className="mt-0 p-6">
+              <TabsContent value="tack" className="horse-detail-section mt-0 p-6">
                 <TackTab horse={horse} />
               </TabsContent>
-              <TabsContent value="stud-sale" className="mt-0 p-6">
+              <TabsContent value="stud-sale" className="horse-detail-section mt-0 p-6">
                 <StudSaleTab
                   horse={horse}
                   onListForSale={() => setShowListModal(true)}

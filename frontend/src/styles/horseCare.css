@@ -482,3 +482,13 @@
   background: var(--glass-surface-subtle-bg);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
+
+/*
+ * The open section under the tab bar: solid slate, so the stable painting never
+ * shows through behind its words (Equoria-xuaeq). Every section's status colors
+ * are chosen against this ground, not against the translucent panel around it.
+ */
+.horse-detail-section {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background-color: var(--horse-page-ground);
+}
