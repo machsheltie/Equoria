@@ -1,0 +1,671 @@
+/**
+ * The Horse Roster's barn (Equoria-1sx3d.4; wireframes F2, F3, F7).
+ *
+ * Slate signs along the top, timber below. Pieces and sizes are the HORSE
+ * ROSTER block in tokens.css, so approved art replaces them there. Buttons, the
+ * search field and engraved lines are the horse page's (horsePage.css). All
+ * words sit on solid slate, never on the scene.
+ *
+ *   Signs    roster-title, roster-own-barns, roster-pinned
+ *   Rail     roster-rail, roster-fixture (__count), roster-emblem
+ *   Controls roster-utility, roster-control, roster-switch, roster-search,
+ *            roster-refine
+ *   Barn     roster-bays (--one-row), roster-bay (__canopy, __opening, __sill)
+ *   Board    roster-board-wall, roster-board
+ */
+
+.roster-frame {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.roster-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Title row ─────────────────────────────────────────────────────── */
+
+.roster-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: var(--space-2) var(--roster-gutter);
+  background: var(--horse-page-ground);
+}
+
+.roster-title__name {
+  margin: 0;
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1;
+  text-shadow: var(--horse-page-engraved);
+}
+
+.roster-title__count {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.roster-title__banner {
+  align-self: center;
+  margin-left: auto;
+}
+
+.roster-own-barns {
+  padding: 0 var(--roster-gutter) var(--space-2);
+  background: var(--horse-page-ground);
+}
+
+@media (min-width: 1024px) {
+  .roster-title {
+    padding-block: 2px 1px;
+  }
+
+  .roster-title__name {
+    font-size: 1.375rem;
+  }
+}
+
+/* ── Pinned rail and utility row ───────────────────────────────────── */
+
+.roster-pinned {
+  position: sticky;
+  top: var(--roster-pin-top);
+  z-index: var(--z-sticky);
+  border-bottom: 1px solid var(--gold-dim);
+  background:
+    radial-gradient(ellipse 45% 120% at 12% 0%, var(--horse-page-lamplight), transparent 75%),
+    radial-gradient(ellipse 45% 120% at 88% 0%, var(--horse-page-moonlight), transparent 75%),
+    var(--horse-page-slate);
+}
+
+/* Too short to give up this much height: a phone on its side, or text or zoom
+   turned up. The limit is in em, so it grows with the player's text size. */
+@media (max-height: 29.99em) {
+  .roster-pinned {
+    position: static;
+  }
+}
+
+/* After scrolling: the lamps go out and a shadow falls. The shape never changes. */
+.roster-pinned[data-scrolled] {
+  background: var(--horse-page-ground);
+  box-shadow: var(--roster-pinned-shadow);
+}
+
+/* Three across, then six from 768 px. The minimum is in text units, so very
+   large words get fewer across instead of being cut. */
+.roster-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(5.9rem, 30%), 1fr));
+  gap: var(--roster-fixture-gap);
+  padding: 1px var(--roster-fixture-gap);
+  border-top: 1px solid var(--shell-gilt-border);
+  border-bottom: 1px solid var(--horse-page-groove);
+}
+
+@media (min-width: 768px) {
+  .roster-rail {
+    grid-template-columns: repeat(auto-fit, minmax(max(5.9rem, 15%), 1fr));
+  }
+}
+
+/* A fixture is engraved into the rail: a dark groove and a lit edge, no box. */
+.roster-fixture {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: var(--roster-fixture-height);
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  box-shadow:
+    1px 0 0 var(--horse-page-groove),
+    2px 0 0 var(--horse-page-ridge);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-hover);
+}
+
+/* The press area reaches past the drawn edge. */
+.roster-fixture::after,
+.roster-control::after {
+  position: absolute;
+  inset: calc(-1 * var(--roster-press-reach));
+  content: '';
+}
+
+.roster-fixture__count {
+  margin-left: auto;
+  color: var(--gold-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-emblem {
+  flex: none;
+  width: var(--roster-emblem-size);
+  height: var(--roster-emblem-size);
+  background-color: var(--gold-primary);
+  mask: var(--roster-emblem) center / contain no-repeat;
+}
+
+.roster-emblem--all {
+  --roster-emblem: var(--roster-emblem-all);
+}
+
+.roster-emblem--mares {
+  --roster-emblem: var(--roster-emblem-mares);
+}
+
+.roster-emblem--stallions {
+  --roster-emblem: var(--roster-emblem-stallions);
+}
+
+.roster-emblem--colts {
+  --roster-emblem: var(--roster-emblem-colts);
+}
+
+.roster-emblem--fillies {
+  --roster-emblem: var(--roster-emblem-fillies);
+}
+
+.roster-emblem--retired {
+  --roster-emblem: var(--roster-emblem-retired);
+}
+
+/* Narrow for its text (under 360 px at normal size): the emblem goes first. */
+@media (max-width: 22.49em) {
+  .roster-emblem {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .roster-fixture {
+    justify-content: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .roster-fixture__count {
+    margin-left: 0;
+  }
+}
+
+.roster-fixture:hover {
+  background: var(--horse-page-plate-off);
+}
+
+/* The open barn: lit words over a brass bar, so it never rests on color alone. */
+.roster-fixture[aria-selected='true'] {
+  background:
+    linear-gradient(0deg, var(--gold-primary) 0 3px, transparent 3px), var(--horse-page-plate);
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.roster-fixture[aria-selected='true'] .roster-emblem {
+  background-color: var(--gold-bright);
+}
+
+.roster-pinned[data-scrolled] .roster-fixture:not([aria-selected='true']) {
+  color: var(--text-secondary);
+}
+
+.roster-pinned[data-scrolled] .roster-fixture:not([aria-selected='true']) .roster-fixture__count {
+  color: var(--text-secondary);
+}
+
+/* No horses yet: every barn is named, none is lit. Still 4.5:1. */
+.roster-pinned[data-no-horses] .roster-fixture,
+.roster-pinned[data-no-horses] .roster-fixture__count {
+  color: var(--text-muted);
+}
+
+.roster-pinned[data-no-horses] .roster-emblem {
+  background-color: var(--gold-dim);
+}
+
+.roster-fixture:focus-visible {
+  z-index: 1;
+  border-radius: var(--horse-page-focus-radius);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
+/* ── Utility row ───────────────────────────────────────────────────── */
+
+.roster-utility {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  padding: var(--roster-control-reach) var(--roster-gutter);
+}
+
+.roster-switch {
+  display: flex;
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-badge);
+}
+
+.roster-control {
+  position: relative;
+  min-height: var(--roster-control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-badge);
+  background: var(--horse-page-plate);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: var(--transition-hover);
+}
+
+.roster-control::after {
+  inset: calc(-1 * var(--roster-control-reach)) 0;
+}
+
+.roster-control:hover {
+  background: var(--horse-page-plate-hover);
+}
+
+.roster-control:active {
+  background: var(--horse-page-plate-pressed);
+}
+
+.roster-switch__side {
+  min-height: calc(var(--roster-control-height) - 2px);
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+}
+
+.roster-switch__side::after {
+  inset-block: calc(-1 * var(--roster-control-reach) - 1px);
+}
+
+.roster-switch__side[aria-pressed='true'] {
+  background:
+    linear-gradient(0deg, var(--gold-primary) 0 2px, transparent 2px), var(--horse-page-plate);
+  color: var(--gold-bright);
+}
+
+.roster-control:focus-visible {
+  z-index: 1;
+  border-radius: var(--radius-badge);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.roster-refine {
+  margin-left: auto;
+}
+
+.roster-refine::after {
+  inset-block: calc(-1 * var(--roster-control-reach) - 1px);
+}
+
+.roster-refine[aria-expanded='true'] {
+  border-color: var(--gold-light);
+  color: var(--gold-bright);
+}
+
+.roster-utility__sort,
+.roster-utility__title {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
+/* On a phone the order gets its own line under the controls. */
+.roster-utility__sort {
+  flex: 1 0 100%;
+  order: 1;
+  padding: var(--space-2) 0 var(--space-1);
+}
+
+.roster-search,
+.roster-utility__title {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  .roster-refine__rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 640px) {
+  .roster-utility__title {
+    display: block;
+  }
+}
+
+@media (min-width: 1024px) {
+  .roster-search {
+    display: block;
+    width: 15rem;
+  }
+
+  .roster-search__field.roster-search__field {
+    display: block;
+    min-height: var(--roster-control-height);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-badge);
+    font-size: var(--text-sm);
+  }
+
+  .roster-utility__sort {
+    flex: 0 1 auto;
+    order: 0;
+    padding: 0;
+  }
+}
+
+/* ── The barn ──────────────────────────────────────────────────────── */
+
+.roster-panel:focus-visible {
+  outline-offset: -2px;
+}
+
+/*
+ * No gap between columns: each bay carries half the gap inside itself, so the
+ * canopy lengths and half posts of neighbors meet with no seam, and a bay can
+ * be skipped off screen without cutting its neighbor's timber.
+ */
+.roster-bays {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--roster-column-min), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster-bays--one-row {
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  overflow: hidden;
+}
+
+.roster-bay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 calc(var(--roster-bay-gap) / 2);
+}
+
+/* A focused horse is never left under the pinned rail or the ribbon. */
+.roster-bay,
+.roster-bay :is(a, button) {
+  scroll-margin-top: calc(var(--roster-pin-top) + var(--roster-pinned-height) + var(--space-2));
+  scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--space-2));
+}
+
+.roster-bay__canopy {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: var(--roster-canopy-height);
+  margin: 0 calc(var(--roster-bay-gap) / -2);
+  background: var(--roster-canopy);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.45);
+}
+
+/* The braces between post and canopy. */
+.roster-bay__canopy::before,
+.roster-bay__canopy::after {
+  position: absolute;
+  top: 100%;
+  left: calc(var(--roster-post-width) / 2);
+  width: var(--roster-brace-size);
+  height: var(--roster-brace-size);
+  background: var(--roster-brace);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  content: '';
+}
+
+.roster-bay__canopy::after {
+  right: calc(var(--roster-post-width) / 2);
+  left: auto;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+/* Half a post at each side; two neighbors make a whole one. */
+.roster-bay::before,
+.roster-bay::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--roster-post-width) / 2);
+  background: var(--roster-post-left);
+  content: '';
+}
+
+.roster-bay::after {
+  right: 0;
+  left: auto;
+  background: var(--roster-post-right);
+}
+
+.roster-bay__opening {
+  flex: none;
+  height: var(--roster-picture-height);
+  background: var(--roster-bay-wall);
+}
+
+.roster-bay__opening--unlit {
+  background: var(--roster-bay-wall-unlit);
+}
+
+.roster-bay__sill {
+  flex: 1 0 auto;
+  min-height: var(--roster-sill-height);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2);
+  border-top: 3px solid var(--roster-sill-edge);
+  background: var(--roster-sill);
+}
+
+/* ── Hung board: could not load, no horses ─────────────────────────── */
+
+.roster-board-wall {
+  position: relative;
+  padding: calc(var(--roster-canopy-height) + var(--space-5)) var(--roster-gutter) var(--space-5);
+}
+
+.roster-board-wall::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--roster-canopy-height);
+  background: var(--roster-canopy);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.45);
+  content: '';
+}
+
+.roster-board {
+  position: relative;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+  border: 1px solid var(--gold-dim);
+  background: var(--roster-board);
+  box-shadow:
+    inset 0 0 0 3px var(--horse-page-groove),
+    inset 0 0 0 4px var(--shell-gilt-border-subtle),
+    var(--shadow-raised);
+}
+
+/* Two leather straps, from the canopy down to the board. */
+.roster-board::before,
+.roster-board::after {
+  position: absolute;
+  bottom: 100%;
+  left: 14%;
+  width: 10px;
+  height: var(--space-5);
+  background: var(--roster-strap);
+  content: '';
+}
+
+.roster-board::after {
+  right: 14%;
+  left: auto;
+}
+
+.roster-board__title {
+  margin: 0 0 var(--space-2);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────── */
+
+/* Nothing here moves, and transitions already drop to zero in tokens.css. The
+   shared rules push every focus ring outside its control; these two fill the
+   screen's width, so an outside ring would be cut off. */
+@media (prefers-reduced-motion: reduce) {
+  .roster-fixture:focus-visible,
+  .roster-panel:focus-visible {
+    outline-offset: -2px !important;
+  }
+}
+
+:root[data-reduced-motion='true'] :is(.roster-fixture, .roster-panel):focus-visible {
+  outline-offset: -2px !important;
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+/* Fills, gradients and shadows go, so every piece gets a real edge, and nothing
+   uses the gray that means "disabled". */
+@media (forced-colors: active) {
+  .roster-pinned.roster-pinned,
+  .roster-title,
+  .roster-own-barns {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .roster-pinned .roster-fixture.roster-fixture,
+  .roster-pinned .roster-control.roster-control {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  /* Measured from inside the edge just added. */
+  .roster-fixture::after {
+    inset: calc(-1 * var(--roster-press-reach) - 1px);
+  }
+
+  .roster-control.roster-control::after {
+    inset-block: calc(-1 * var(--roster-control-reach) - 2px);
+  }
+
+  .roster-pinned .roster-fixture.roster-fixture:hover,
+  .roster-pinned .roster-control.roster-control:hover {
+    border-color: Highlight;
+  }
+
+  .roster-pinned .roster-fixture .roster-fixture__count.roster-fixture__count {
+    color: inherit;
+  }
+
+  .roster-pinned .roster-emblem.roster-emblem {
+    background-color: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .roster-pinned .roster-fixture.roster-fixture[aria-selected='true'],
+  .roster-pinned .roster-control.roster-control[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .roster-pinned .roster-fixture[aria-selected='true'] .roster-emblem.roster-emblem {
+    background-color: HighlightText;
+  }
+
+  /* The ring of an open barn sits well inside its Highlight fill, so it shows on
+     both sides; the ring of a picked view sits outside, on the page. !important
+     beats the shared reduced-motion ring. */
+  .roster-pinned .roster-fixture[aria-selected='true']:focus-visible {
+    outline-color: HighlightText !important;
+    outline-offset: -5px !important;
+  }
+
+  .roster-pinned .roster-control[aria-pressed='true']:focus-visible {
+    outline-color: CanvasText !important;
+  }
+
+  .roster-title__count,
+  .roster-utility__sort,
+  .roster-utility__title {
+    color: CanvasText;
+  }
+
+  .roster-bay__canopy,
+  .roster-board-wall::before {
+    border-bottom: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .roster-bay__canopy::before,
+  .roster-bay__canopy::after,
+  .roster-board::before,
+  .roster-board::after {
+    content: none;
+  }
+
+  .roster-bay::before,
+  .roster-bay::after {
+    width: 1px;
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .roster-bay__opening,
+  .roster-bay__sill,
+  .roster-board {
+    background: Canvas;
+  }
+
+  .roster-bay__sill {
+    border-top-color: CanvasText;
+  }
+}

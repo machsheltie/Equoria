@@ -144,6 +144,37 @@ Gradients are listed by their color stops, top to bottom.
 
 ---
 
+## 6. Horse Roster
+
+Defined in `tokens.css` under `HORSE ROSTER` (Equoria-1sx3d.4; wireframes F2,
+F3, F7). The settings block for the barn on the roster page: approved art
+replaces the pieces here, and every size is here. Used only by the CSS in
+`pages/stable-roster/`. Slate, engraved lines and plates come from section 5.
+
+| Token                                                                  | Value                                                    | Applies to                                                 |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
+| `--roster-canopy`                                                      | timber gradient                                          | The beam over each row of bays                             |
+| `--roster-post-left`, `-right`                                         | timber gradient                                          | Half a post at each side of a bay                          |
+| `--roster-brace`                                                       | timber gradient                                          | The corner between post and canopy                         |
+| `--roster-sill`, `--roster-sill-edge`                                  | `#16213a` → `#0e172a`, `#7a5636`                         | Solid slate under a horse, for its words                   |
+| `--roster-bay-wall`, `-unlit`                                          | boarded gradient                                         | Back wall of a bay, lamplit or empty                       |
+| `--roster-board`, `--roster-strap`                                     | `#18233d` → `#0e172a`, leather gradient                  | The hung notice board                                      |
+| `--roster-emblem-*`                                                    | line drawings (masks)                                    | The six barn emblems                                       |
+| `--roster-emblem-size`                                                 | `15px`                                                   | Emblem size                                                |
+| `--roster-fixture-height`                                              | `42px`; `34px`                                           | One barn on the rail; with a mouse from 1024px             |
+| `--roster-control-height`                                              | `34px`; `28px`                                           | Mode switch, search, Refine; the same                      |
+| `--roster-press-reach`, `--roster-control-reach`                       | `1px`, `5px`; `2px` with a mouse                         | How far a press area passes the drawn edge (44px by touch) |
+| `--roster-fixture-gap`, `--roster-gutter`                              | `2px`; `12px`, `18px` from 1024px                        | Rail and row spacing                                       |
+| `--roster-pin-top`                                                     | `calc(4.55rem + 2px)`; `calc(5.125rem + 2px)` from 768px | Height of the top bar, where the rail pins                 |
+| `--roster-pinned-height`                                               | `136px`, `92px`, `72px`                                  | Rail and utility row, for scroll margins                   |
+| `--roster-pinned-shadow`                                               | `0 6px 14px rgba(0, 0, 0, 0.55)`                         | Under the pinned rail after scrolling                      |
+| `--roster-column-min`                                                  | `max(8.5rem, 34%)` and down                              | Bays a row: 2, 3, 4, 5, 6                                  |
+| `--roster-bay-gap`                                                     | `16px`; `24px` from 1024px                               | Between bays                                               |
+| `--roster-canopy-height`, `--roster-post-width`, `--roster-brace-size` | `14px`, `8px`, `12px`; `18px`, `10px`, `16px`            | Timber sizes                                               |
+| `--roster-picture-height`, `--roster-sill-height`                      | `132px`, `8.5rem`; `158px`, `5.5rem`                     | Space kept for a horse and its words                       |
+
+---
+
 ## Changelog
 
 | Date       | Change                                                                                     |
@@ -154,3 +185,4 @@ Gradients are listed by their color stops, top to bottom.
 | 2026-11-03 | Text muted/secondary lifted to pass 4.5:1 on real backdrops (Equoria-oey96.77, q344)       |
 | 2026-11-03 | Danger red lifted to `#f87171` for small warning text (Equoria-oey96.78, q344)             |
 | 2026-12-21 | Horse page tokens (Equoria-mz0at.2)                                                        |
+| 2026-12-22 | Horse Roster tokens (Equoria-1sx3d.4)                                                      |
