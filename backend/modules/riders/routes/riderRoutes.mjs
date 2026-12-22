@@ -18,8 +18,10 @@
  */
 
 import express from 'express';
-import { body, param, validationResult } from 'express-validator';
+import { body, param, query, validationResult } from 'express-validator';
 import logger from '../../../utils/logger.mjs';
+import { staffLevels } from '../../../constants/staffLevels.mjs';
+import { riderPersonalities } from '../config/riderConfig.mjs';
 // Equoria-kyrqo: rate-limit the financial-mutation routes (hire + paid refresh).
 import { mutationRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import {
@@ -110,7 +112,22 @@ router.post(
 
 // ── Riders-for-hire pool (owner ruling 2026-10-28, q177; Equoria-xlw03) ───────
 
-router.get('/free-agents', listFreeAgentRidersHandler);
+// Equoria-cs5sh.6: a filter is one known word; a list or an object is refused too.
+const listFilter = (name, words, message) =>
+  query(name)
+    .optional()
+    .custom(value => words.includes(value))
+    .withMessage(message);
+
+router.get(
+  '/free-agents',
+  [
+    listFilter('level', staffLevels, 'Choose one level, from Rookie to Expert'),
+    listFilter('personality', riderPersonalities, 'Choose one rider personality'),
+    handleValidationErrors,
+  ],
+  listFreeAgentRidersHandler,
+);
 
 router.post(
   '/free-agents/hire',

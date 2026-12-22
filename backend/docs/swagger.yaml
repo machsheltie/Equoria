@@ -1018,6 +1018,37 @@ paths:
       responses:
         '200': { description: 'Marketplace riders' }
 
+  /riders/free-agents:
+    get:
+      tags: [Riders]
+      summary: 'Riders for hire, the same list for every player'
+      description: >-
+        New riders and riders who were let go. Ordered Expert to Rookie, then most recently
+        available, then id. Each row carries the rider's weekly price and only the growth
+        items already revealed.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: level
+          in: query
+          required: false
+          schema: { type: string, enum: [rookie, novice, intermediate, advanced, expert] }
+        - name: personality
+          in: query
+          required: false
+          schema: { type: string, enum: [daring, methodical, intuitive, competitive] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: 'data.riders, data.total (of the filtered list) and data.pagination'
+        '400': { description: 'Unknown level or personality' }
+
   /riders/assignments:
     get:
       tags: [Riders]

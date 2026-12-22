@@ -1,7 +1,8 @@
 /**
  * Riders-for-hire pool: list and hire (owner ruling 2026-10-28, q177; Equoria-xlw03).
  *
- * GET  /api/riders/free-agents        new riders, and riders let go at their current level
+ * GET  /api/riders/free-agents        new riders, and riders let go at their current level;
+ *                                     Expert first; optional level, personality, limit, offset
  * POST /api/riders/free-agents/hire   { riderId } — one week at the rider's level's price
  *
  * The pool predicate and the list projection live in riderFreeAgentPool.mjs. A hire is
@@ -28,7 +29,7 @@ import { getStableLevel } from '../../users/index.mjs';
 import { RosterCapExceededError } from '../../../errors/index.mjs';
 import { staffHireRefusal } from '../../../errors/staffHireRefusalCodes.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
-import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
+import { readKeysetParams } from '../../../utils/paginationHelper.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { listFreeAgentRiders, riderFreeAgentWhere } from '../services/riderFreeAgentPool.mjs';
 import { createNewcomerTx } from '../services/riderPoolNewcomers.mjs';
@@ -48,8 +49,15 @@ class FreeAgentRiderUnavailableError extends Error {
 /** GET /api/riders/free-agents */
 export async function listFreeAgentRidersHandler(req, res) {
   try {
-    const { limit, skip } = parsePaginationParams(req, { defaultLimit: 20, maxLimit: 100 });
-    const { riders, total } = await listFreeAgentRiders(prisma, { limit, skip });
+    // ?limit (20, at most 100) and ?offset (or the older ?page); the route checks the filters.
+    const { limit, skip } = readKeysetParams(req.query);
+    const { level, personality } = req.query;
+    const { riders, total } = await listFreeAgentRiders(prisma, {
+      limit,
+      skip,
+      level,
+      personality,
+    });
     res.status(200).json({
       success: true,
       message: `Retrieved ${riders.length} riders available for hire`,

@@ -20,7 +20,7 @@ import {
   ensureGrowthProfileTx,
   revealedGrowthViews,
 } from '../../../services/staffGrowthService.mjs';
-import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
+import { hiredStaffFee, staffLevels } from '../../../constants/staffLevels.mjs';
 import { publicStaffRow } from '../../../utils/staffPublicView.mjs';
 import { riderNotGivenNoticeWhere } from './riderRetirementScheduleService.mjs';
 
@@ -65,28 +65,60 @@ const poolRiderSelect = Object.freeze({
   personality: true,
   starLevel: true,
   bio: true,
-  freeAgentSince: true,
 });
+
+/** The levels in list order, Expert first (`staffLevels` runs lowest first). */
+const levelsTopDown = Object.freeze([...staffLevels].reverse());
 
 /**
  * List the pool with each rider's price (its current level's) and only its revealed
- * growth items.
+ * growth items. Everyone gets the same list: Expert down to Rookie, then most recently
+ * available, then id, so an experienced rider cannot fall off the first page
+ * (Equoria-cs5sh.6). A level is a stored word, so the database cannot sort by its rank:
+ * the page is read level by level, using how many wait at each.
  *
  * @param {Object} client
- * @param {{ limit?: number, skip?: number }} [options]
+ * @param {{ limit?: number, skip?: number, level?: string, personality?: string }} [options]
+ *   `level` (one of staffLevels) and `personality` (one of riderPersonalities) narrow the
+ *   list; `total` counts the narrowed list.
  * @returns {Promise<{ riders: Array, total: number }>}
  */
-export async function listFreeAgentRiders(client, { limit = 20, skip = 0 } = {}) {
-  const [rows, total] = await Promise.all([
-    client.rider.findMany({
-      where: riderFreeAgentWhere,
-      select: poolRiderSelect,
-      orderBy: [{ freeAgentSince: 'desc' }, { id: 'asc' }],
-      take: limit,
-      skip,
-    }),
-    client.rider.count({ where: riderFreeAgentWhere }),
-  ]);
+export async function listFreeAgentRiders(
+  client,
+  { limit = 20, skip = 0, level, personality } = {},
+) {
+  const where = { ...riderFreeAgentWhere, ...(personality && { personality }) };
+  const levels = level ? [level] : levelsTopDown;
+  const groups = await client.rider.groupBy({
+    by: ['starLevel'],
+    where: { ...where, starLevel: { in: levels } },
+    _count: { _all: true },
+  });
+  const waiting = new Map(groups.map(group => [group.starLevel, group._count._all]));
+
+  const reads = [];
+  let total = 0;
+  let toSkip = skip;
+  let room = limit;
+  for (const starLevel of levels) {
+    const count = waiting.get(starLevel) ?? 0;
+    total += count;
+    const take = Math.min(room, count - toSkip);
+    if (take > 0) {
+      reads.push(
+        client.rider.findMany({
+          where: { ...where, starLevel },
+          select: poolRiderSelect,
+          orderBy: [{ freeAgentSince: 'desc' }, { id: 'asc' }],
+          take,
+          skip: toSkip,
+        }),
+      );
+      room -= take;
+    }
+    toSkip = Math.max(0, toSkip - count);
+  }
+  const rows = (await Promise.all(reads)).flat();
   const views = await revealedGrowthViews(client, 'rider', rows);
   // Allow-listed fields and authored labels only (Equoria-no441), plus the revealed growth.
   const riders = rows.map(row => ({
