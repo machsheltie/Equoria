@@ -1,3 +1,11 @@
+-- Equoria-oc271. Trait du Nord = the breed's own registered horses, purebred (Q-DESK-680 A, Q-DESK-760). Founder weights are game estimates.
+-- One 5-point step from Chestnut into Black (Q-DESK-682 B): the studbook society's stallion directories 2023-2026 list, among the Trait du
+-- Nord-registered stallions (n=12), black base 5 and chestnut base 2. Base coats Bay/Black/Chestnut 60/15/25 -> 60/20/20. Extension e/e 0.25 ->
+-- 0.20, E/e 0.45 -> 0.48, E/E 0.30 -> 0.32; Agouti a/a 0.20 -> 0.25 with the other five weights x 0.9375, so the Seal Brown split of the bay
+-- family is unchanged (Q-DESK-672). The derived bay-to-black tendency mean follows the Agouti weights (542 -> 543).
+-- Grey and Dun come out (Q-DESK-760): the society's directory list has neither and no named purebred was found. Rabicano 0.06 -> 0: no
+-- purebred evidence. Roan stays 30% (stallions admitted from other studbooks are not counted); markings and the shade weights of every coat that
+-- rolls do not move. The Grulla, Bay Dun and Red Dun shade maps go with the Dun allele.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Trait du Nord', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -18,7 +26,6 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "D_Dun": [
-      "D/nd1",
       "nd1/nd1",
       "nd1/nd2",
       "nd2/nd2"
@@ -30,8 +37,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "G_Gray": [
-      "g/g",
-      "G/g"
+      "g/g"
     ],
     "Rn_Roan": [
       "rn/rn",
@@ -74,26 +80,25 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.25,
-      "E/e": 0.45,
-      "E/E": 0.3
+      "e/e": 0.2,
+      "E/e": 0.48,
+      "E/E": 0.32
     },
     "A_Agouti": {
-      "a/a": 0.2,
-      "A/a": 0.4,
-      "A/A": 0.192,
-      "A/At": 0.096,
-      "At/At": 0.012,
-      "At/a": 0.1
+      "a/a": 0.25,
+      "A/a": 0.375,
+      "A/A": 0.18,
+      "A/At": 0.09,
+      "At/At": 0.01125,
+      "At/a": 0.09375
     },
     "Cr_Cream": {
       "n/n": 1
     },
     "D_Dun": {
-      "D/nd1": 0.02,
       "nd1/nd1": 0.1,
       "nd1/nd2": 0.15,
-      "nd2/nd2": 0.73
+      "nd2/nd2": 0.75
     },
     "Z_Silver": {
       "n/n": 1
@@ -102,8 +107,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.97,
-      "G/g": 0.03
+      "g/g": 1
     },
     "Rn_Roan": {
       "rn/rn": 0.7,
@@ -164,11 +168,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.15,
     "flaxen": 0.12,
     "pangare": 0.08,
-    "rabicano": 0.06
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 542, "status": "derived"},
+    "bayBlackDistribution": {"value": 543, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 383, "status": "derived"}
@@ -198,18 +202,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "faded": 0.5
     },
     "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
-    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
-    "Grulla": {"light": 0.2, "standard": 0.2, "mouse": 0.2, "slate": 0.2, "dark": 0.2},
-    "Bay Dun": {
-      "light": 0.3,
-      "standard": 0.4,
-      "dark": 0.3
-    },
-    "Red Dun": {
-      "light": 0.4,
-      "standard": 0.3,
-      "dark": 0.3
-    }
+    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,
