@@ -236,6 +236,26 @@ describe('useAuth Hooks - Cookie-Based Authentication', () => {
       expect(cacheState?.isInvalidated).toBe(true);
     });
 
+    it('makes the roster memory of this tab the new player’s (Equoria-1sx3d.12)', async () => {
+      sessionStorage.setItem('equoria:rosterOwner', 'earlierPlayer');
+      sessionStorage.setItem('equoria:rosterPlace', '[{"search":"search=40","page":1}]');
+      server.use(
+        http.post(`${base}/api/v1/auth/register`, () =>
+          HttpResponse.json({ data: { user: { id: 'newPlayer', username: 'newPlayer' } } })
+        )
+      );
+      const { result } = renderHook(() => useRegister(), { wrapper });
+      result.current.mutate({
+        username: 'newPlayer',
+        email: 'new@example.com',
+        password: 'password123',
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(sessionStorage.getItem('equoria:rosterOwner')).toBe('newPlayer');
+      expect(sessionStorage.getItem('equoria:rosterPlace')).toBeNull();
+      sessionStorage.clear();
+    });
+
     it('should handle registration errors (duplicate email)', async () => {
       server.use(
         http.post(`${base}/api/v1/auth/register`, () =>

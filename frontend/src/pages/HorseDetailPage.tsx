@@ -214,7 +214,7 @@ const HorseDetailPage: React.FC = () => {
           }
           backLink={{
             label: 'Back to Horse List',
-            onClick: () => navigate(rosterReturnPath(), { state: rosterReturnState }),
+            onClick: () => navigate(rosterReturnPath(), { state: rosterReturnState() }),
           }}
           className="w-full"
         />

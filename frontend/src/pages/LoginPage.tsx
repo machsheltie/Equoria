@@ -38,8 +38,11 @@ const LoginPage: React.FC = () => {
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [verificationCode, setVerificationCode] = useState('');
   const [verificationError, setVerificationError] = useState<string | null>(null);
-  // Read before anyone signs in here: whose pages a return path points back to.
-  const [lastPlayerId] = useState(rosterOwner);
+  // Whose pages the return path points back to: the redirect says, or else the
+  // last player here, read before anyone signs in.
+  const [lastPlayerId] = useState(
+    () => (location.state as { fromPlayerId?: string } | null)?.fromPlayerId ?? rosterOwner()
+  );
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -75,7 +78,8 @@ const LoginPage: React.FC = () => {
     const target = safeRedirectTarget(rawFrom, '/');
     // Another player's roster address carries their search and filters.
     const someoneElse = lastPlayerId !== null && lastPlayerId !== result.user.id;
-    navigate(someoneElse && target.startsWith('/stable?') ? '/stable' : target, { replace: true });
+    const isRoster = /^\/stable\/?(?=[?#])/i.test(target);
+    navigate(someoneElse && isRoster ? '/stable' : target, { replace: true });
   };
 
   /**

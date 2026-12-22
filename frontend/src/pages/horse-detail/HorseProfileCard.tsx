@@ -200,7 +200,7 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
             }
             backLink={{
               to: rosterReturnPath(),
-              state: rosterReturnState,
+              state: rosterReturnState(),
               label: 'Back to Horse List',
             }}
             className="py-0"

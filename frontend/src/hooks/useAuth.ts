@@ -189,6 +189,7 @@ export function useRegister() {
     onSuccess: (result) => {
       // Equoria-nqky1: only seed cached profile when registration opened a session.
       if (result.sessionIssued !== false && result.user) {
+        claimRosterPlace(result.user.id);
         queryClient.setQueryData<{ user: User } | undefined>(['profile'], { user: result.user });
       }
       queryClient.setQueryData(['verificationStatus'], undefined);

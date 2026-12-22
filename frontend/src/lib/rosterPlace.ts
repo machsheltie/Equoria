@@ -1,7 +1,7 @@
 /**
  * Where the player left the Horse Roster in this browser tab (Equoria-1sx3d.5):
- * its last address, and for each recent address the page number, scroll place
- * and not yet written search words. "Back to Horse List" returns to the last.
+ * for each recent history entry its address, page number, scroll place and not
+ * yet written search words. "Back to Horse List" returns to the last.
  *
  * Nothing here outlives its player (Equoria-1sx3d.12): the places are forgotten
  * at log out, at the end of a session and when somebody else is signed in.
@@ -12,6 +12,8 @@ const ownerKey = 'equoria:rosterOwner';
 const placesKept = 20;
 
 export interface RosterPlace {
+  /** The history entry it belongs to: two entries may hold the same address. */
+  entry?: string;
   /** The address after `?`, empty for the plain roster. */
   search: string;
   page: number;
@@ -20,76 +22,64 @@ export interface RosterPlace {
   typed?: string;
 }
 
-type SavedPlace = Omit<RosterPlace, 'search'>;
-interface Saved {
-  last: string;
-  places: Record<string, SavedPlace>;
-}
-
 /** Raised by each forget: a roster opened before it saves nothing more. */
 let generation = 0;
 
 const wholeNumber = (value: unknown, least: number) =>
   typeof value === 'number' && Number.isFinite(value) && value >= least ? Math.floor(value) : least;
 
-function read(): Saved | null {
-  try {
-    const saved: unknown = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null');
-    if (typeof saved !== 'object' || saved === null) return null;
-    const { last, places, search, page, scroll } = saved as Record<string, unknown>;
-    // A tab left open across the change to many places still holds one place.
-    if (typeof search === 'string') {
-      return { last: search, places: { [search]: { page, scroll } as SavedPlace } };
-    }
-    if (typeof last !== 'string' || typeof places !== 'object' || places === null) return null;
-    return { last, places: places as Saved['places'] };
-  } catch {
-    // swallowed-catch: storage-guard - storage can throw or hold junk; treat as no saved place.
-    return null;
-  }
+function checked(value: unknown): RosterPlace | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { entry, search, page, scroll, typed } = value as Record<string, unknown>;
+  if (typeof search !== 'string') return null;
+  return {
+    search,
+    page: wholeNumber(page, 1),
+    scroll: wholeNumber(scroll, 0),
+    ...(typeof entry === 'string' ? { entry } : {}),
+    ...(typeof typed === 'string' ? { typed } : {}),
+  };
 }
 
-function write(saved: Saved): void {
+/** The saved places, newest last. */
+function read(): RosterPlace[] {
   try {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(saved));
+    const saved: unknown = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null');
+    // A tab left open across the change to many places still holds one place.
+    return (Array.isArray(saved) ? saved : [saved]).map(checked).filter((place) => place !== null);
   } catch {
-    // swallowed-catch: storage-guard - blocked or full; the roster works, it only forgets its place.
+    // swallowed-catch: storage-guard - storage can throw or hold junk; treat as no saved place.
+    return [];
   }
 }
 
 export const rosterPlaceGeneration = () => generation;
 
-/** The place saved for an address; with none given, for the last one. */
-export function readRosterPlace(address?: string): RosterPlace | null {
-  const saved = read();
-  const search = address ?? saved?.last;
-  if (search === undefined) return null;
-  const found: unknown = saved?.places[search];
-  if (typeof found !== 'object' || found === null) return null;
-  const { page, scroll, typed } = found as Record<string, unknown>;
-  return {
-    search,
-    page: wholeNumber(page, 1),
-    scroll: wholeNumber(scroll, 0),
-    ...(typeof typed === 'string' ? { typed } : {}),
-  };
+/**
+ * The place saved for a history entry at this address. An entry with no name (an
+ * address just typed) gets the newest place at the address; with no address
+ * either, the last place of all.
+ */
+export function readRosterPlace(search?: string, entry?: string): RosterPlace | null {
+  const isIt = (place: RosterPlace) =>
+    (search === undefined || place.search === search) &&
+    (entry === undefined || place.entry === entry);
+  return read().filter(isIt).pop() ?? null;
 }
 
-export function saveRosterPlace({ search, ...place }: RosterPlace, since = generation): void {
+export function saveRosterPlace(place: RosterPlace, since = generation): void {
   if (since !== generation) return;
-  const others = Object.entries(read()?.places ?? {}).filter(([address]) => address !== search);
-  write({
-    last: search,
-    places: Object.fromEntries([...others.slice(1 - placesKept), [search, place]]),
-  });
-}
-
-/** The entry at this address was rewritten: its place went with it. */
-export function dropRosterPlace(search: string): void {
-  const saved = read();
-  if (!saved) return;
-  delete saved.places[search];
-  write(saved);
+  const others = read().filter((other) =>
+    other.entry === undefined ? other.search !== place.search : other.entry !== place.entry
+  );
+  try {
+    window.sessionStorage.setItem(
+      storageKey,
+      JSON.stringify([...others.slice(1 - placesKept), place])
+    );
+  } catch {
+    // swallowed-catch: storage-guard - blocked or full; the roster works, it only forgets its place.
+  }
 }
 
 export function forgetRosterPlace(): void {
@@ -122,8 +112,14 @@ export function claimRosterPlace(userId: string): void {
   }
 }
 
-/** Router state on "Back to Horse List": the roster puts its page and scroll back. */
-export const rosterReturnState = { rosterReturn: true } as const;
+/**
+ * Router state on "Back to Horse List": the roster puts its page and scroll back.
+ * It names the player whose address the link holds, as the link may stay on
+ * screen while somebody else signs in.
+ */
+export function rosterReturnState() {
+  return { rosterReturn: true, rosterOwner: rosterOwner() ?? undefined };
+}
 
 export function isRosterReturn(state: unknown): boolean {
   return (state as { rosterReturn?: unknown } | null)?.rosterReturn === true;
@@ -131,6 +127,6 @@ export function isRosterReturn(state: unknown): boolean {
 
 /** The last roster address, for "Back to Horse List". */
 export function rosterReturnPath(): string {
-  const search = read()?.last;
+  const search = readRosterPlace()?.search;
   return search ? `/stable?${search}` : '/stable';
 }

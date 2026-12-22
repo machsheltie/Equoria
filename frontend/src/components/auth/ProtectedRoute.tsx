@@ -14,6 +14,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useSessionGuard } from '../../hooks/useSessionGuard';
 import { subscribeSessionEnd, type SessionEndReason } from '../../lib/sessionEnd';
 import { safeRedirectTarget } from '../../lib/safeRedirect';
+import { rosterOwner } from '../../lib/rosterPlace';
 import '@/styles/auth.css';
 
 export interface ProtectedRouteProps {
@@ -56,6 +57,7 @@ function useSessionEndRedirect() {
           replace: true,
           state: {
             from: safeRedirectTarget(pathname + search + hash, '/'),
+            fromPlayerId: rosterOwner() ?? undefined,
             message: sessionEndMessages[reason],
           },
         });

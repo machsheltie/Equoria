@@ -2,7 +2,7 @@
  * How the player left the Horse Roster (Equoria-1sx3d.5): barn, mode, both
  * orders, the five filters, search and Refine live in the page link, so refresh,
  * Back and "Back to Horse List" give them back. Page, scroll place and letters
- * still waiting for the address are kept for this browser tab, by address
+ * still waiting for the address are kept for this browser tab, by history entry
  * (lib/rosterPlace.ts).
  *
  * A change replaces the history entry, so Back leaves the page. Opening Refine
@@ -10,11 +10,21 @@
  * name and the Refine entry remembers which one it was opened from, so no other
  * history move writes one entry over another.
  *
+ * Every entry shown is marked with its player, written to or not
+ * (Equoria-1sx3d.12): Back must not show the next player what this one chose.
+ *
  * Every change goes through `write`: two router writes in one handler do not
  * stack, the second would undo the first.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+  type Location,
+  type NavigationType,
+} from 'react-router';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { useRiderAssignments } from '@/hooks/api/useRiders';
 import { useRosterArrival } from '@/hooks/useRosterArrival';
@@ -33,7 +43,6 @@ import {
   type RosterMode,
 } from '@/lib/rosterOrder';
 import {
-  dropRosterPlace,
   isRosterReturn,
   readRosterPlace,
   rosterOwner,
@@ -61,19 +70,65 @@ interface EntryState {
   rosterOwner?: string;
 }
 const entryState = (state: unknown) => (state ?? {}) as EntryState;
-const entryName = (state: unknown, key: string) => entryState(state).rosterEntry ?? key;
+
+/** An address opened from outside the game always has the key `default`. */
+const isOpenedAddress = (key: string) => key === 'default';
+const newEntryName = () => Math.random().toString(36).slice(2, 10);
+
+const ownedBy = (owner: string | null, state: EntryState): EntryState =>
+  owner ? { ...state, rosterOwner: owner } : state;
+
+/** The browser went Back or Forward to load this page: nobody typed its address. */
+const loadedFromHistory = () =>
+  performance
+    .getEntriesByType?.('navigation')
+    .some((entry) => (entry as PerformanceNavigationTiming).type === 'back_forward') ?? false;
 
 /** An entry another player left in this tab's history: its choices are not shown. */
-function isForeign(state: unknown) {
-  const by = entryState(state).rosterOwner;
-  const owner = rosterOwner();
-  return !!by && !!owner && by !== owner;
+function isForeign(location: Location, type: NavigationType, owner: string | null) {
+  if (!owner) return false;
+  const by = entryState(location.state).rosterOwner;
+  if (by) return by !== owner;
+  // No mark, so no roster was ever drawn there. A link just followed and an
+  // address just opened are this player's own; so is one with a saved place, as
+  // those are forgotten when the player changes. Anyone may have left the rest.
+  if (type !== 'POP') return false;
+  if (isOpenedAddress(location.key) && !loadedFromHistory()) return false;
+  return !readRosterPlace(new URLSearchParams(location.search).toString());
 }
 
-const ownedBy = (state: object) => {
-  const owner = rosterOwner();
-  return owner ? { ...state, rosterOwner: owner } : state;
-};
+/** The history entry on screen, as this player may see it. */
+interface ShownEntry {
+  key: string;
+  owner: string | null;
+  name: string;
+  params: URLSearchParams;
+  state: EntryState;
+  /** The forgetting of places it came after; see saveRosterPlace. */
+  since: number;
+}
+
+const plainEntry = (key: string, owner: string | null): ShownEntry => ({
+  key,
+  owner,
+  name: newEntryName(),
+  params: new URLSearchParams(),
+  state: {},
+  since: rosterPlaceGeneration(),
+});
+
+function readEntry(location: Location, type: NavigationType, owner: string | null): ShownEntry {
+  if (isForeign(location, type, owner)) return plainEntry(location.key, owner);
+  const state = entryState(location.state);
+  return {
+    key: location.key,
+    owner,
+    name: state.rosterEntry ?? (isOpenedAddress(location.key) ? newEntryName() : location.key),
+    params: new URLSearchParams(location.search),
+    state,
+    since: rosterPlaceGeneration(),
+  };
+}
 
 /** No answer is coming: the read failed, or there is no connection. */
 const gaveUp = (query: { data?: unknown; isError: boolean; fetchStatus: string }) =>
@@ -87,32 +142,33 @@ interface Arrival {
 
 /** Keeps the page, scroll place and waiting letters; puts the scroll back once. */
 function useKeptPlace(
+  { name: entry, since }: ShownEntry,
   search: string,
   page: number,
   typed: string | undefined,
   ready: boolean,
   arrival: Arrival
 ) {
-  const place = useRef<RosterPlace>({ search, page, scroll: arrival.scroll ?? 0 });
+  const place = useRef<RosterPlace>({ entry, search, page, scroll: arrival.scroll ?? 0 });
   const toRestore = useRef(arrival.scroll);
   const visit = useRef(arrival.visit);
-  const [since] = useState(rosterPlaceGeneration);
 
   useLayoutEffect(() => {
-    // Another address that no write of ours made: the old one keeps its figures.
-    if (place.current.search !== search) {
-      place.current = { search, page, scroll: window.scrollY };
+    // Another entry: the old one keeps its figures.
+    if (place.current.entry !== entry) {
+      place.current = { entry, search, page, scroll: window.scrollY };
     }
     if (visit.current !== arrival.visit) {
       visit.current = arrival.visit;
       toRestore.current = arrival.scroll;
       place.current.scroll = arrival.scroll ?? window.scrollY;
     }
+    place.current.search = search;
     place.current.page = page;
     place.current.typed = typed;
     // Not before the horses are drawn: a refresh would forget the scroll place.
     if (ready) saveRosterPlace(place.current, since);
-  }, [search, page, typed, ready, arrival, since]);
+  }, [entry, search, page, typed, ready, arrival, since]);
 
   useLayoutEffect(() => {
     if (!ready) return undefined;
@@ -151,19 +207,19 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   const location = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [, setParams] = useSearchParams();
   const arrival = useRosterArrival(horses);
   const barns = useCustomBarns();
   const riders = useRiderAssignments();
 
-  const foreign = isForeign(location.state);
-  const address = useMemo(() => (foreign ? new URLSearchParams() : params), [foreign, params]);
-  const state: unknown = foreign ? null : location.state;
+  const owner = rosterOwner();
+  const [shown, setShown] = useState(() => readEntry(location, navigationType, owner));
 
   // Back, refresh and "Back to Horse List" return to a place; the menu does not.
   const [returned] = useState(() => {
-    const returning = navigationType === 'POP' || isRosterReturn(state);
-    return returning ? readRosterPlace(address.toString()) : null;
+    const { params: at, state } = shown;
+    if (navigationType === 'POP') return readRosterPlace(at.toString(), state.rosterEntry);
+    return isRosterReturn(state) ? readRosterPlace(at.toString()) : null;
   });
   const [page, setPage] = useState(returned?.page ?? 1);
   // What is in the search field, ahead of the link; null until it is typed in.
@@ -173,36 +229,47 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     localStorage.getItem(modeKey) === 'list' ? 'ledger' : 'portrait'
   );
 
-  const [shown, setShown] = useState({ key: location.key, params: address, state });
   let current = shown;
-  if (shown.key !== location.key) {
+  if (shown.owner !== null && shown.owner !== owner) {
+    // Somebody else signed in while the roster was open: nothing of it stays.
+    current = plainEntry(location.key, owner);
+    setShown(current);
+    setTyped(null);
+    setPage(1);
+  } else if (shown.key !== location.key) {
+    const next = readEntry(location, navigationType, owner);
     // Back out of Refine lands on the entry from before it opened: keep what was
     // chosen since. The effect below writes that into the entry.
     const closedRefine =
-      !foreign &&
       navigationType === 'POP' &&
       isRefineOpen(shown.params) &&
-      !isRefineOpen(address) &&
-      entryState(shown.state).openedFrom === entryName(state, location.key);
+      !isRefineOpen(next.params) &&
+      shown.state.openedFrom === next.name;
+    const openedRefine = next.state.openedFrom === shown.name;
     current = {
-      key: location.key,
-      params: closedRefine ? changeRosterLink(shown.params, { refine: null }) : address,
-      state,
+      ...next,
+      since: shown.since,
+      params: closedRefine ? changeRosterLink(shown.params, { refine: null }) : next.params,
     };
     setShown(current);
-    // The menu's Stable link, or Back to another roster address: a new visit.
-    if (
-      navigationType !== 'REPLACE' &&
-      exceptRefine(current.params) !== exceptRefine(shown.params)
-    ) {
-      const saved = navigationType === 'POP' ? readRosterPlace(current.params.toString()) : null;
+    // The menu's Stable link, or Back to another roster entry: a new visit.
+    const isBack = navigationType === 'POP';
+    const otherEntry = isBack && next.name !== shown.name && !closedRefine && !openedRefine;
+    const otherAddress = exceptRefine(current.params) !== exceptRefine(shown.params);
+    if (navigationType !== 'REPLACE' && (otherEntry || otherAddress)) {
+      const saved = isBack
+        ? readRosterPlace(current.params.toString(), current.state.rosterEntry)
+        : null;
       setTyped(saved?.typed ?? null);
       setPage(saved?.page ?? 1);
       if (saved) setArrived({ visit: arrived.visit + 1, scroll: saved.scroll });
     }
+  } else if (shown.owner !== owner) {
+    current = { ...shown, owner };
+    setShown(current);
   }
 
-  const latest = useRef({ params: current.params, state, key: location.key });
+  const latest = useRef(current);
 
   const link = useMemo(() => readRosterLink(current.params), [current.params]);
   const search = typed ?? link.search;
@@ -223,6 +290,7 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   const isLoading = arrival.isLoading || awaitingBarn || awaitingRiders;
 
   const place = useKeptPlace(
+    current,
     current.params.toString(),
     page,
     typed !== null && typed !== link.search ? typed : undefined,
@@ -230,26 +298,30 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     arrived
   );
 
-  /** The entry at `from` now holds `to`; its place moves with it. */
-  const rewrite = useCallback(
-    (from: URLSearchParams, to: URLSearchParams) => {
-      dropRosterPlace(from.toString());
-      place.current.search = to.toString();
-    },
-    [place]
-  );
-
   useLayoutEffect(() => {
-    latest.current = { params: current.params, state, key: location.key };
-    if (current.params.toString() === params.toString()) return;
-    rewrite(params, current.params);
-    setParams(current.params, {
-      replace: true,
-      state: foreign
-        ? null
-        : ownedBy({ ...(state as object | null), rosterEntry: entryName(state, location.key) }),
-    });
-  }, [current.params, params, state, foreign, location.key, rewrite, setParams]);
+    latest.current = current;
+  }, [current]);
+
+  // Marks the entry as this player's, and gives it the choices on screen if it
+  // holds others: Refine closed by Back, or another player's. Not a layout effect:
+  // on a first load the router does not listen for changes until those have run.
+  useEffect(() => {
+    const state = ownedBy(current.owner, { ...current.state, rosterEntry: current.name });
+    const link = current.params.toString();
+    const isWritten = link === new URLSearchParams(location.search).toString();
+    const held = entryState(location.state);
+    const isMarked =
+      held.rosterEntry === state.rosterEntry && held.rosterOwner === state.rosterOwner;
+    if (isWritten && isMarked) return;
+    navigate(
+      {
+        pathname: location.pathname,
+        search: isWritten ? location.search : link && `?${link}`,
+        hash: location.hash,
+      },
+      { replace: true, state }
+    );
+  }, [current, location, navigate]);
 
   const write = useCallback(
     (change: RosterLinkChange, opensRefine = false) => {
@@ -259,19 +331,28 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
         ...change,
       });
       if (next.toString() === before.params.toString()) return;
-      const name = entryName(before.state, before.key);
-      const nextState = ownedBy({
-        ...(before.state as object | null),
-        // A new entry takes its name from its own key.
-        ...(opensRefine ? { rosterEntry: undefined, openedFrom: name } : { rosterEntry: name }),
+      const name = opensRefine ? newEntryName() : before.name;
+      const state = ownedBy(before.owner, {
+        ...before.state,
+        rosterEntry: name,
+        ...(opensRefine ? { openedFrom: before.name } : {}),
       });
-      latest.current = { ...before, params: next, state: nextState };
-      if (opensRefine) place.current.search = next.toString();
-      else rewrite(before.params, next);
-      setParams(next, { replace: !opensRefine, state: nextState });
+      latest.current = { ...before, name, params: next, state };
+      // The roster may close before it is drawn at the new address.
+      if (!opensRefine) place.current.search = next.toString();
+      setParams(next, { replace: !opensRefine, state });
     },
-    [typed, setParams, place, rewrite]
+    [typed, setParams, place]
   );
+
+  // A page the browser kept whole while somebody else signed in on another one.
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && rosterOwner() !== owner) navigate(0);
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [owner, navigate]);
 
   useEffect(() => {
     if (typed === null) return undefined;
@@ -335,7 +416,7 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     setRefineOpen: (open: boolean) => {
       if (open) write({ refine: 'open' }, true);
       // Take back the entry that opening it added, or Back would do nothing once.
-      else if (entryState(latest.current.state).openedFrom) navigate(-1);
+      else if (latest.current.state.openedFrom) navigate(-1);
       else write({ refine: null });
     },
 

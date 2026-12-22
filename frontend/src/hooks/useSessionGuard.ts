@@ -25,6 +25,7 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
+import { rosterOwner } from '../lib/rosterPlace';
 
 /**
  * Session guard options
@@ -170,6 +171,7 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
         redirectPath: loginPath,
         redirectState: {
           from: location.pathname + location.search + location.hash,
+          fromPlayerId: rosterOwner() ?? undefined,
           message: sessionMessage || undefined,
         },
       };
@@ -184,6 +186,7 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
         redirectPath: '/verify-email',
         redirectState: {
           from: location.pathname + location.search + location.hash,
+          fromPlayerId: rosterOwner() ?? undefined,
           message: 'Please verify your email to access this page.',
         },
       };

@@ -510,4 +510,196 @@ describe('the Horse Roster remembers its view (Equoria-1sx3d.5)', () => {
     await user.click(screen.getByRole('button', { name: /sign in|log ?in|enter/i }));
     await waitFor(() => expect(address).toBe(expected));
   });
+
+  describe('every way to an entry an earlier player left', () => {
+    const becomes = async (id: string) => {
+      signedInId = id;
+      await act(() => queries.refetchQueries({ queryKey: ['profile'] }));
+      await signedInPlayerIs(id);
+    };
+    const expectPlain = async () => {
+      expect(await searchBox()).toHaveValue('');
+      await waitFor(() => expect(address).toBe('/stable'));
+      expect(await screen.findByText(/40 horses · Page 1 of 4/)).toBeInTheDocument();
+    };
+    const openHorsePage = async () => {
+      await act(async () => void goTo('/horses/1'));
+      await screen.findByText('Back to Horse List');
+    };
+    /** Player A looks at `entry`, writing nothing, and goes on to a horse. */
+    const playerALooksAt = async (entry: InitialEntry) => {
+      open(entry);
+      await screen.findByRole('button', { name: 'View Horse 40' });
+      await signedInPlayerIs('playerA');
+      await openHorsePage();
+    };
+
+    it('a typed or shared address', async () => {
+      await playerALooksAt('/stable?search=40');
+      await becomes('playerB');
+      await back();
+      await expectPlain();
+    });
+
+    it('"Back to Horse List"', async () => {
+      const user = userEvent.setup();
+      await playerALooksAt('/stable?search=40');
+      await user.click(screen.getByRole('link', { name: 'Back to Horse List' }));
+      await screen.findByRole('button', { name: 'View Horse 40' });
+      await openHorsePage();
+      await becomes('playerB');
+      await back();
+      await expectPlain();
+    });
+
+    it('a link inside the game, such as a Stable Rounds line', async () => {
+      open('/');
+      await signedInPlayerIs('playerA');
+      await act(async () => void goTo('/stable?search=40'));
+      await screen.findByRole('button', { name: 'View Horse 40' });
+      await openHorsePage();
+      await becomes('playerB');
+      await back();
+      await expectPlain();
+    });
+
+    it('the return after signing in', async () => {
+      sessionStorage.setItem('equoria:rosterOwner', 'playerA');
+      const user = userEvent.setup();
+      open({ pathname: '/login', state: { from: '/stable?search=40' } });
+      await user.type(screen.getByLabelText(/email/i), 'rider@example.com');
+      await user.type(screen.getByLabelText(/^password/i), 'Password1!pass');
+      await user.click(screen.getByRole('button', { name: /sign in|log ?in|enter/i }));
+      await screen.findByRole('button', { name: 'View Horse 40' });
+      await openHorsePage();
+      await becomes('playerB');
+      await back();
+      await expectPlain();
+    });
+
+    it('a "Back to Horse List" link drawn before the player changed', async () => {
+      const user = userEvent.setup();
+      await playerALooksAt('/stable?search=40');
+      await becomes('playerB');
+      await user.click(screen.getByRole('link', { name: 'Back to Horse List' }));
+      await expectPlain();
+    });
+
+    it('the roster still on screen when the player changes', async () => {
+      const user = userEvent.setup();
+      open('/stable?barn=mares');
+      await screen.findByText('Horse 1');
+      await signedInPlayerIs('playerA');
+      await user.type(await searchBox(), 'horse 1');
+      await becomes('playerB');
+      await expectPlain();
+      expect(tab('View All')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('a page the browser kept whole and shows again', async () => {
+      open('/stable?search=40');
+      await screen.findByRole('button', { name: 'View Horse 40' });
+      await signedInPlayerIs('playerA');
+      sessionStorage.setItem('equoria:rosterOwner', 'playerB'); // signed in on another page
+      const shownAgain = new Event('pageshow');
+      Object.defineProperty(shownAgain, 'persisted', { value: true });
+      await act(async () => void window.dispatchEvent(shownAgain));
+      await expectPlain();
+    });
+
+    it('an entry with no owner, reached by Back', async () => {
+      sessionStorage.setItem('equoria:rosterOwner', 'playerB');
+      signedInId = 'playerB';
+      open('/', '/stable?search=40');
+      await expectPlain();
+    });
+
+    it('an address opened by an earlier player and left undrawn, loaded by Back', async () => {
+      sessionStorage.setItem('equoria:rosterOwner', 'playerB');
+      signedInId = 'playerB';
+      const own = performance.getEntriesByType;
+      performance.getEntriesByType = () => [
+        { type: 'back_forward' } as unknown as PerformanceEntry,
+      ];
+      try {
+        open('/stable?search=40');
+        await expectPlain();
+      } finally {
+        performance.getEntriesByType = own;
+      }
+    });
+
+    it('an old login page whose return path is not the last player’s', async () => {
+      sessionStorage.setItem('equoria:rosterOwner', 'playerB');
+      signedInId = 'playerB';
+      const user = userEvent.setup();
+      open({
+        pathname: '/login',
+        state: { from: '/stable?search=40', fromPlayerId: 'playerA' },
+      });
+      await user.type(screen.getByLabelText(/email/i), 'rider@example.com');
+      await user.type(screen.getByLabelText(/^password/i), 'Password1!pass');
+      await user.click(screen.getByRole('button', { name: /sign in|log ?in|enter/i }));
+      await expectPlain();
+    });
+  });
+
+  it("a player's own typed or shared address works, whoever played here before", async () => {
+    sessionStorage.setItem('equoria:rosterOwner', 'playerA');
+    signedInId = 'playerA';
+    const page = open('/stable?search=horse+1');
+    await screen.findByText('Horse 1');
+    page.unmount();
+
+    sessionStorage.setItem('equoria:rosterOwner', 'playerB');
+    sessionStorage.removeItem('equoria:rosterPlace');
+    signedInId = 'playerB';
+    open('/stable?search=40');
+    expect(await screen.findByRole('button', { name: 'View Horse 40' })).toBeInTheDocument();
+    await signedInPlayerIs('playerB');
+    expect(await searchBox()).toHaveValue('40');
+    expect(address).toBe('/stable?search=40');
+  });
+
+  it('the same player gets an unwritten entry back whole, page included', async () => {
+    const user = userEvent.setup();
+    open('/stable?barn=mares');
+    await screen.findByText(/30 horses · Page 1 of 3/);
+    await signedInPlayerIs('playerA');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await act(async () => void goTo('/horses/1'));
+    await screen.findByText('Back to Horse List');
+    await back();
+    expect(await screen.findByText(/30 horses · Page 2 of 3/)).toBeInTheDocument();
+    expect(address).toBe('/stable?barn=mares');
+  });
+
+  it('two entries with the same address keep their own pages', async () => {
+    const user = userEvent.setup();
+    open('/stable');
+    await screen.findByText(/Page 1 of 4/);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'View Horse 13' }));
+    await screen.findByText('Back to Horse List');
+    await user.click(screen.getByRole('link', { name: 'Menu Stable' }));
+    expect(await screen.findByText(/40 horses · Page 1 of 4/)).toBeInTheDocument();
+    await back();
+    await screen.findByText('Back to Horse List');
+    await back();
+    expect(await screen.findByText(/40 horses · Page 2 of 4/)).toBeInTheDocument();
+  });
+
+  it('neighbouring entries that come to share an address keep their own pages', async () => {
+    const user = userEvent.setup();
+    open('/stable?barn=mares');
+    await screen.findByText(/30 horses · Page 1 of 3/);
+    await user.click(screen.getByRole('link', { name: 'Menu Stable' }));
+    await user.click(tab('Mares'));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText(/30 horses · Page 2 of 3/)).toBeInTheDocument();
+    await back();
+    expect(await screen.findByText(/30 horses · Page 1 of 3/)).toBeInTheDocument();
+    await forward();
+    expect(await screen.findByText(/30 horses · Page 2 of 3/)).toBeInTheDocument();
+  });
 });
