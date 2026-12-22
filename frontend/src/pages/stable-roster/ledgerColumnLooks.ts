@@ -13,7 +13,12 @@ interface LedgerColumnLook {
   kind: 'words' | 'number' | 'earnings';
 }
 
-const stat = (heading: string): LedgerColumnLook => ({ heading, width: 3.75, kind: 'number' });
+const stat = (heading: string): LedgerColumnLook => ({
+  heading,
+  width: 4.25,
+  phoneWidth: 3.75,
+  kind: 'number',
+});
 
 export const ledgerColumnLooks: Record<LedgerColumn, LedgerColumnLook> = {
   horse: { heading: 'Horse', width: 0, kind: 'words' },

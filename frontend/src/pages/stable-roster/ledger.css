@@ -278,6 +278,7 @@
 .roster-ledger__cell--number .roster-ledger__words,
 .roster-ledger__cell--earnings .roster-ledger__words {
   justify-content: flex-end;
+  white-space: nowrap;
   padding-right: calc(var(--roster-ledger-pad) + var(--roster-ledger-mark) + 4px);
 }
 
