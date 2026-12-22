@@ -1,3 +1,8 @@
+-- Equoria-br6eq (Q-DESK-965 A, Stacey 2026-12-21). No starter Ostfriesen is roan: classic Roan Rn/rn 0.03 -> 0, rn/rn 0.97 -> 1.
+-- The 2025 Ostfriesisches / Alt-Oldenburger breeding programme lists only Black, Bay, Chestnut and Grey, and no registered roan was found.
+-- Grey and everything else stay. Rn/rn stays an allowed pair and the Red Roan and Blue Roan shade sets stay, because existing horses keep
+-- their genes: a foal of an existing roan Ostfriesen can still be roan (Roan is inherited as usual, about half the foals of one Rn/rn
+-- parent and one plain parent, about three quarters of the foals of two; a Grey foal shows Grey instead).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Ostfriesen', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -104,8 +109,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G/g": 0.12
     },
     "Rn_Roan": {
-      "rn/rn": 0.97,
-      "Rn/rn": 0.03
+      "rn/rn": 1,
+      "Rn/rn": 0
     },
     "W_DominantWhite": {
       "w/w": 1
