@@ -1,17 +1,16 @@
 /**
  * ConformationScoreCard Component
  *
- * Displays a single conformation region score with:
- * - Region name and description tooltip
- * - Numeric score (XX/100)
- * - Quality rating badge (the six quality words, color-coded)
- * - Progress bar visualization
+ * One conformation region as a ledger row (Equoria-mz0at.7):
+ * - Region name, with its description on hover or keyboard focus
+ * - Quality word, in its rating color
+ * - Numeric score (XX/100) and a meter, since conformation has a real maximum
  * - Breed comparison indicator (optional)
- * - Hover/click interactions
  *
  * Story 3-5: Conformation Scoring UI - Task 2
  */
 
+import { useId } from 'react';
 import { Info } from 'lucide-react';
 import {
   getQualityRating,
@@ -20,6 +19,8 @@ import {
   getRegionDescription,
   getRegionDisplayName,
 } from '@/lib/utils/conformation-utils';
+import '@/styles/horsePage.css';
+import '@/styles/horseBody.css';
 
 export interface ConformationScoreCardProps {
   region: string;
@@ -30,6 +31,11 @@ export interface ConformationScoreCardProps {
   className?: string;
 }
 
+const comparisonTone: Record<string, string> = {
+  'Above Average': 'horse-page-tone--good',
+  'Below Average': 'horse-page-tone--danger',
+};
+
 const ConformationScoreCard = ({
   region,
   score,
@@ -38,7 +44,9 @@ const ConformationScoreCard = ({
   onRegionClick,
   className = '',
 }: ConformationScoreCardProps) => {
+  const tipId = useId();
   const qualityRating = getQualityRating(score);
+  const ratingClass = `horse-body-rating--${qualityRating.label.toLowerCase().replace(' ', '-')}`;
   const displayName = getRegionDisplayName(region);
   const description = getRegionDescription(region);
 
@@ -54,51 +62,62 @@ const ConformationScoreCard = ({
 
   // When interactive, render as a native <button> for correct WCAG semantics and
   // built-in keyboard/focus handling. Fall back to a plain <div> when read-only.
+  // A button may not hold another button or a heading, so those differ too.
   const Tag = onRegionClick ? 'button' : 'div';
+  const Name = onRegionClick ? 'span' : 'h4';
+  const infoIcon = <Info className="horse-body-info__icon" aria-hidden="true" />;
 
   return (
     <Tag
       type={onRegionClick ? 'button' : undefined}
-      className={`border border-[rgba(37,99,235,0.3)] rounded-lg p-4 bg-[rgba(15,35,70,0.5)] transition-all duration-200 hover:shadow-lg hover:scale-[1.02] text-left w-full ${
-        onRegionClick ? 'cursor-pointer' : ''
-      } ${className}`}
+      className={[
+        'horse-page-ledger__row',
+        'horse-body-row',
+        onRegionClick ? 'horse-body-row--interactive' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       onClick={handleClick}
       aria-label={`${displayName} conformation score: ${formatScore(score)}, ${qualityRating.label}`}
       data-testid={`conformation-score-card-${region}`}
     >
-      {/* Header: Region Name + Quality Badge */}
-      <div className="flex justify-between items-start mb-3">
-        <div className="flex items-center gap-2">
-          <h4 className="text-base font-semibold text-[rgb(220,235,255)]">{displayName}</h4>
-          <div className="group relative">
-            <Info
-              className="h-4 w-4 text-slate-400 hover:text-[rgb(220,235,255)]"
-              aria-hidden="true"
-            />
-            <div className="absolute left-0 top-6 w-64 p-3 bg-[rgba(10,22,40,0.95)] text-[rgb(220,235,255)] text-xs rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[var(--z-raised)] border border-[rgba(37,99,235,0.3)]">
-              <p>{description}</p>
-              <div className="absolute -top-1 left-4 w-2 h-2 bg-[rgba(10,22,40,0.95)] transform rotate-45" />
-            </div>
-          </div>
-        </div>
-        <span
-          className={`px-2 py-1 text-xs font-semibold rounded border ${qualityRating.bgColor} ${qualityRating.color}`}
-          data-testid={`quality-badge-${region}`}
-        >
-          {qualityRating.label}
+      <span className="horse-body-name">
+        <Name className="horse-body-name__words">{displayName}</Name>
+        <span className="horse-body-info">
+          {onRegionClick ? (
+            <span className="horse-body-info__button">{infoIcon}</span>
+          ) : (
+            <button
+              type="button"
+              className="horse-body-info__button"
+              aria-label={`About ${displayName}`}
+              aria-describedby={tipId}
+            >
+              {infoIcon}
+            </button>
+          )}
+          <span className="horse-body-tip" role="tooltip" id={tipId}>
+            {description}
+          </span>
         </span>
-      </div>
+      </span>
 
-      {/* Score Display */}
-      <div className="flex items-baseline gap-1 mb-3" data-testid={`score-display-${region}`}>
-        <span className="text-3xl font-bold text-[rgb(220,235,255)]">{Math.round(score)}</span>
-        <span className="text-lg text-slate-400">/100</span>
-      </div>
+      <span className={`horse-body-word ${ratingClass}`} data-testid={`quality-badge-${region}`}>
+        {qualityRating.label}
+      </span>
 
-      {/* Progress Bar */}
-      <div className="relative w-full h-3 bg-[rgba(15,35,70,0.4)] rounded-full overflow-hidden mb-3">
-        <div
-          className={`absolute top-0 left-0 h-full transition-all duration-500 ${qualityRating.fillColor}`}
+      <span
+        className="horse-page-ledger__value horse-body-score"
+        data-testid={`score-display-${region}`}
+      >
+        <span className="horse-body-score__number">{Math.round(score)}</span>
+        <span className="horse-body-score__scale">/100</span>
+      </span>
+
+      <span className="horse-page-ledger__detail horse-page-meter horse-body-meter">
+        <span
+          className={`horse-page-meter__fill horse-body-meter__fill ${ratingClass}`}
           style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
           role="progressbar"
           aria-valuenow={score}
@@ -106,40 +125,31 @@ const ConformationScoreCard = ({
           aria-valuemax={100}
           aria-label={`${displayName} score progress`}
         />
-      </div>
+      </span>
 
       {/* Breed Comparison (Optional) */}
       {shouldShowComparison && comparison && (
-        <div
-          className={`flex items-center gap-2 text-sm ${
-            comparison.label === 'Above Average'
-              ? 'text-emerald-400'
-              : comparison.label === 'Below Average'
-                ? 'text-rose-400'
-                : 'text-slate-400'
-          }`}
+        <span
+          className={`horse-body-compare ${comparisonTone[comparison.label] ?? 'horse-body-compare--level'}`}
           data-testid={`breed-comparison-${region}`}
         >
-          <span className="font-semibold" aria-hidden="true">
-            {comparison.icon}
-          </span>
+          <span aria-hidden="true">{comparison.icon}</span>
           <span>
             {comparison.label}
-            {comparison.difference !== 0 && (
-              <span className="ml-1 font-medium">
-                ({comparison.difference > 0 ? '+' : ''}
-                {comparison.difference.toFixed(1)})
-              </span>
-            )}
+            {comparison.difference !== 0 &&
+              ` (${comparison.difference > 0 ? '+' : ''}${comparison.difference.toFixed(1)})`}
           </span>
-        </div>
+        </span>
       )}
 
       {/* Breed Average Display (when not showing comparison) */}
       {!shouldShowComparison && breedAverage !== undefined && (
-        <div className="text-xs text-slate-400" data-testid={`breed-average-${region}`}>
+        <span
+          className="horse-body-compare horse-body-compare--level"
+          data-testid={`breed-average-${region}`}
+        >
           Breed avg: {formatScore(breedAverage)}
-        </div>
+        </span>
       )}
     </Tag>
   );

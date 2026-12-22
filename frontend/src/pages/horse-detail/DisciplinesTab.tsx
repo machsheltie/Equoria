@@ -1,50 +1,40 @@
 /**
- * DisciplinesTab — per-discipline scores with progress bars.
+ * DisciplinesTab — the horse's trained score in each discipline.
  * Equoria-kdduk: extracted from HorseDetailPage.tsx.
+ * Equoria-mz0at.7: ledger rows. Discipline scores have no cap, so each is a
+ * plain number, with no bar and no maximum.
  */
 
 import React from 'react';
 import type { Horse } from './HorseDetailPageTypes';
-import { getStatColor } from './statHelpers';
+import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
+import '@/styles/horsePage.css';
+import '@/styles/horseBody.css';
 
 const DisciplinesTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   const disciplines = Object.entries(horse.disciplineScores);
 
   if (disciplines.length === 0) {
     return (
-      <div className="text-center py-12">
-        <p className="fantasy-body text-[var(--text-secondary)]">
-          This horse has not trained in any disciplines yet.
-        </p>
+      <div className="horse-body">
+        <p className="horse-page-quiet">This horse has not trained in any disciplines yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <h3 className="type-section-heading mb-4">Discipline Scores</h3>
-      {disciplines.map(([discipline, score]) => (
-        <div key={discipline} className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="fantasy-body text-[var(--text-primary)]">{discipline}</span>
-            <span className={`font-semibold tabular-nums ${getStatColor(score)}`}>{score}</span>
+    <div className="horse-body">
+      <h3 className="horse-page-title">Discipline Scores</h3>
+      <dl className="horse-page-ledger horse-page-ledger--paired">
+        {disciplines.map(([discipline, score]) => (
+          <div key={discipline} className="horse-page-ledger__row">
+            <dt className="horse-page-ledger__label">{competitionDisciplineLabel(discipline)}</dt>
+            <dd className="horse-page-ledger__value horse-body-score">
+              <span className="horse-body-score__number">{score}</span>
+            </dd>
           </div>
-          <div className="h-3 bg-[var(--glass-surface-subtle-bg)] rounded-full overflow-hidden border border-[var(--glass-border)]">
-            <div
-              className={`h-full transition-all ${
-                score >= 90
-                  ? 'bg-[var(--gold-primary)]'
-                  : score >= 75
-                    ? 'bg-[var(--status-success)]'
-                    : score >= 60
-                      ? 'bg-[var(--text-secondary)]'
-                      : 'bg-[var(--text-secondary)]'
-              }`}
-              style={{ width: `${score}%` }}
-            />
-          </div>
-        </div>
-      ))}
+        ))}
+      </dl>
     </div>
   );
 };

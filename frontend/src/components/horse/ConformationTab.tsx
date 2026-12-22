@@ -5,7 +5,7 @@
  * - 8 region score cards (Head, Neck, Shoulders, Back, Hindquarters, Legs, Hooves, Topline)
  *   — no Overall card and no percentile tile (owner request 2026-10-29, Equoria-oxbda)
  * - Breed comparison toggle
- * - Responsive grid layout
+ * - A ledger of rows, two columns from 768 px (Equoria-mz0at.7)
  * - Loading and error states
  *
  * Story 3-5: Conformation Scoring UI - Task 5
@@ -17,6 +17,8 @@ import { AlertCircle, Info } from 'lucide-react';
 import ConformationScoreCard from './ConformationScoreCard';
 import { useHorseConformation, useBreedAverages } from '@/hooks/api/useConformation';
 import { useHorseVisitData } from '@/pages/horse-detail/horseVisitContext';
+import '@/styles/horsePage.css';
+import '@/styles/horseBody.css';
 
 export interface ConformationTabProps {
   horseId: number;
@@ -48,14 +50,10 @@ const ConformationTab = ({ horseId, breedId }: ConformationTabProps) => {
   // Loading state
   if (conformationLoading || (showComparison && breedId && breedLoading)) {
     return (
-      <div
-        className="w-full flex items-center justify-center py-12"
-        data-testid="conformation-loading"
-      >
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4" />
-          <p className="text-sm text-slate-400">Loading conformation scores...</p>
-        </div>
+      <div className="horse-body" data-testid="conformation-loading">
+        <p className="horse-page-loading" role="status">
+          Loading conformation scores...
+        </p>
       </div>
     );
   }
@@ -64,19 +62,18 @@ const ConformationTab = ({ horseId, breedId }: ConformationTabProps) => {
   if (conformationError) {
     return (
       <div
-        className="w-full rounded-lg border border-rose-500/30 bg-[rgba(239,68,68,0.1)] p-6"
+        className="horse-body horse-page-notice horse-page-notice--danger"
         data-testid="conformation-error"
       >
-        <div className="flex items-start gap-3">
-          <AlertCircle className="h-5 w-5 text-rose-400 mt-0.5" aria-hidden="true" />
-          <div className="flex-1">
-            <p className="text-sm font-semibold text-rose-300">Error Loading Conformation Data</p>
-            <p className="text-sm text-rose-400 mt-1">
-              {userMessageFor(conformationError).message}
-            </p>
+        <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+        <div className="horse-page-notice__body">
+          <p className="horse-page-notice__title">Error Loading Conformation Data</p>
+          <p>{userMessageFor(conformationError).message}</p>
+          <div className="horse-page-actions">
             <button
+              type="button"
               onClick={() => refetchConformation()}
-              className="mt-3 rounded-md bg-rose-600 px-4 py-2 text-sm text-[var(--text-primary)] hover:bg-rose-700"
+              className="horse-page-button horse-page-button--quiet"
             >
               Retry
             </button>
@@ -89,11 +86,8 @@ const ConformationTab = ({ horseId, breedId }: ConformationTabProps) => {
   // No data state
   if (!conformation) {
     return (
-      <div
-        className="w-full rounded-lg border border-[rgba(37,99,235,0.3)] bg-[rgba(15,35,70,0.5)] p-6 text-center"
-        data-testid="conformation-no-data"
-      >
-        <p className="text-sm text-slate-400">No conformation data available for this horse.</p>
+      <div className="horse-body" data-testid="conformation-no-data">
+        <p className="horse-page-quiet">No conformation data available for this horse.</p>
       </div>
     );
   }
@@ -112,35 +106,30 @@ const ConformationTab = ({ horseId, breedId }: ConformationTabProps) => {
   const canShowComparison = showComparison && breedId && breedData && !breedError;
 
   return (
-    <div className="w-full space-y-6" data-testid="conformation-tab">
+    <div className="horse-body" data-testid="conformation-tab">
       {/* Header with Comparison Toggle */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-xl font-semibold text-[rgb(220,235,255)]">Conformation Scores</h3>
-          <p className="text-sm text-slate-400 mt-1">Physical assessment across 8 body regions</p>
+      <div className="horse-body-head">
+        <div className="horse-body-head__words">
+          <h3 className="horse-page-title">Conformation Scores</h3>
+          <p className="horse-page-quiet">Physical assessment across 8 body regions</p>
         </div>
 
         {breedId && (
-          <div className="flex items-center gap-2">
-            <label htmlFor="breed-comparison-toggle" className="text-sm text-slate-400">
-              Show breed comparison
-            </label>
+          <div className="horse-body-toggle">
+            <label htmlFor="breed-comparison-toggle">Show breed comparison</label>
             <button
+              type="button"
               id="breed-comparison-toggle"
               onClick={() => setShowComparison(!showComparison)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                showComparison ? 'bg-blue-600' : 'bg-[rgba(37,99,235,0.3)]'
-              }`}
+              className="horse-body-switch"
               role="switch"
               aria-checked={showComparison}
               aria-label="Toggle breed comparison"
               data-testid="breed-comparison-toggle"
             >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-[rgb(220,235,255)] transition-transform ${
-                  showComparison ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
+              <span className="horse-body-switch__track" aria-hidden="true">
+                <span className="horse-body-switch__knob" />
+              </span>
             </button>
           </div>
         )}
@@ -148,58 +137,52 @@ const ConformationTab = ({ horseId, breedId }: ConformationTabProps) => {
 
       {/* Breed Comparison Info Banner */}
       {canShowComparison && (
-        <div
-          className="rounded-lg border border-blue-500/30 bg-[rgba(37,99,235,0.1)] p-4"
-          data-testid="breed-info-banner"
-        >
-          <div className="flex items-start gap-2">
-            <Info className="h-5 w-5 text-blue-400 mt-0.5" aria-hidden="true" />
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-blue-300">
-                Comparing to {breedData.breedName} Breed Average
-              </p>
-              <p className="text-xs text-blue-400 mt-1">
-                Scores are compared to typical {breedData.breedName} horses to show relative
-                strengths and weaknesses.
-              </p>
-            </div>
+        <div className="horse-page-notice horse-body-banner" data-testid="breed-info-banner">
+          <Info className="horse-page-notice__mark" aria-hidden="true" />
+          <div className="horse-page-notice__body">
+            <p className="horse-page-notice__title">
+              Comparing to {breedData.breedName} Breed Average
+            </p>
+            <p className="horse-page-quiet">
+              Scores are compared to typical {breedData.breedName} horses to show relative strengths
+              and weaknesses.
+            </p>
           </div>
         </div>
       )}
 
-      {/* Score Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      {/* The ledger of body regions */}
+      <ul className="horse-page-ledger horse-page-ledger--paired">
         {regions.map((region) => {
           const breedAverage = canShowComparison
             ? breedData.averages[region.key as keyof typeof breedData.averages]
             : undefined;
 
           return (
-            <ConformationScoreCard
-              key={region.key}
-              region={region.key}
-              score={region.score}
-              breedAverage={breedAverage}
-              showComparison={canShowComparison}
-            />
+            <li key={region.key}>
+              <ConformationScoreCard
+                region={region.key}
+                score={region.score}
+                breedAverage={breedAverage}
+                showComparison={canShowComparison}
+              />
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {/* Educational Footer */}
-      <div className="rounded-lg border border-[rgba(37,99,235,0.3)] bg-[rgba(15,35,70,0.4)] p-4">
-        <p className="text-xs font-semibold text-[rgb(220,235,255)] mb-2">
-          About Conformation Scoring:
-        </p>
-        <ul className="space-y-1 text-xs text-slate-400">
+      <div className="horse-page-section horse-body-about">
+        <p className="horse-page-subtitle">About Conformation Scoring:</p>
+        <ul className="horse-body-notes">
           <li>
-            • Conformation scores assess physical structure and balance across 8 key body regions
+            Conformation scores assess physical structure and balance across 8 key body regions
           </li>
-          <li>• Scores range from 0-100, with higher scores indicating better conformation</li>
-          <li>• Good conformation contributes to better movement quality and longevity</li>
+          <li>Scores range from 0-100, with higher scores indicating better conformation</li>
+          <li>Good conformation contributes to better movement quality and longevity</li>
           {canShowComparison && (
             <li>
-              • Breed comparisons help identify strengths relative to breed standards and show
+              Breed comparisons help identify strengths relative to breed standards and show
               prospects
             </li>
           )}

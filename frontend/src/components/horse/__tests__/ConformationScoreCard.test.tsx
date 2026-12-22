@@ -2,7 +2,7 @@
  * Tests for ConformationScoreCard Component
  *
  * Tests cover:
- * - Score display rendering (numeric + progress bar)
+ * - Score display rendering (numeric + progress bar) in a ledger row
  * - Quality rating badges in the rating-ladder colours (Equoria-oxbda)
  * - Breed comparison display and logic
  * - Click/keyboard interactions
@@ -40,12 +40,13 @@ describe('ConformationScoreCard', () => {
       expect(screen.getByText('Neck')).toBeInTheDocument();
     });
 
-    it('should render with default className', () => {
+    // Old contract: a score box (Tailwind 'border rounded-lg p-4' on a navy
+    // fill). Owner ruling Q-DESK-922 (Equoria-mz0at.7): the horse page shows
+    // ledger rows in authored CSS, not score boxes.
+    it('should render as a ledger row', () => {
       const { container } = render(<ConformationScoreCard {...defaultProps} />);
       const card = container.firstChild as HTMLElement;
-      // Component now uses dark-theme arbitrary bg via rgba token, not bg-white
-      expect(card).toHaveClass('border', 'rounded-lg', 'p-4');
-      expect(card.className).toMatch(/bg-\[rgba\(15,35,70/);
+      expect(card).toHaveClass('horse-page-ledger__row', 'horse-body-row');
     });
 
     it('should apply custom className', () => {
@@ -66,7 +67,10 @@ describe('ConformationScoreCard', () => {
   // Fair orange, Poor rose (raw Tailwind palette classes). Owner request
   // 2026-10-29 (Equoria-oxbda): the words read as a hierarchy — Poor red, Fair
   // orange, Average yellow, Good green, Very Good blue, Excellent purple —
-  // through the Celestial Night --conformation-rating-* tokens.
+  // through the Celestial Night --conformation-rating-* tokens. Old class
+  // contract: those tokens through Tailwind arbitrary classes. Q-DESK-922
+  // (Equoria-mz0at.7): one authored class per rating word; horseBody.css gives
+  // each its token.
   describe('Quality Rating Badge', () => {
     it.each([
       [95, 'Excellent', 'excellent'],
@@ -80,11 +84,7 @@ describe('ConformationScoreCard', () => {
       render(<ConformationScoreCard region="head" score={score} />);
       const badge = screen.getByTestId('quality-badge-head');
       expect(badge).toHaveTextContent(word);
-      expect(badge).toHaveClass(
-        'text-[var(--conformation-rating-' + token + ')]',
-        'bg-[var(--conformation-rating-' + token + '-bg)]',
-        'border-[var(--conformation-rating-' + token + '-border)]'
-      );
+      expect(badge).toHaveClass('horse-body-word', 'horse-body-rating--' + token);
     });
   });
 
@@ -119,13 +119,13 @@ describe('ConformationScoreCard', () => {
     it('fills the bar purple for an Excellent score', () => {
       render(<ConformationScoreCard region="head" score={95} />);
       const progressBar = screen.getByRole('progressbar');
-      expect(progressBar).toHaveClass('bg-[var(--conformation-rating-excellent)]');
+      expect(progressBar).toHaveClass('horse-body-rating--excellent');
     });
 
     it('fills the bar red for a Poor score', () => {
       render(<ConformationScoreCard region="head" score={40} />);
       const progressBar = screen.getByRole('progressbar');
-      expect(progressBar).toHaveClass('bg-[var(--conformation-rating-poor)]');
+      expect(progressBar).toHaveClass('horse-body-rating--poor');
     });
   });
 
@@ -166,20 +166,20 @@ describe('ConformationScoreCard', () => {
       expect(screen.getByTestId('breed-comparison-head')).not.toHaveTextContent('(+');
     });
 
-    it('should apply emerald color for Above Average', () => {
+    // Old contract: text-emerald-400 and text-rose-400. Q-DESK-922
+    // (Equoria-mz0at.7): the horse page's authored good and danger tones.
+    it('should apply the good tone for Above Average', () => {
       render(
         <ConformationScoreCard region="head" score={90} breedAverage={80} showComparison={true} />
       );
-      // Dark-theme contrast: emerald-400 (was emerald-700 in light mode)
-      expect(screen.getByTestId('breed-comparison-head')).toHaveClass('text-emerald-400');
+      expect(screen.getByTestId('breed-comparison-head')).toHaveClass('horse-page-tone--good');
     });
 
-    it('should apply rose color for Below Average', () => {
+    it('should apply the danger tone for Below Average', () => {
       render(
         <ConformationScoreCard region="head" score={70} breedAverage={80} showComparison={true} />
       );
-      // Dark-theme contrast: rose-400 (was rose-700 in light mode)
-      expect(screen.getByTestId('breed-comparison-head')).toHaveClass('text-rose-400');
+      expect(screen.getByTestId('breed-comparison-head')).toHaveClass('horse-page-tone--danger');
     });
 
     it('should show breed average when comparison is not enabled', () => {
@@ -212,17 +212,19 @@ describe('ConformationScoreCard', () => {
       expect(card).toBeInTheDocument();
     });
 
-    it('should apply cursor-pointer class when onRegionClick is provided', () => {
+    // Old contract: Tailwind 'cursor-pointer'. Q-DESK-922 (Equoria-mz0at.7):
+    // an authored class on a row that can be clicked.
+    it('should mark the row interactive when onRegionClick is provided', () => {
       const handleClick = vi.fn();
       render(<ConformationScoreCard {...defaultProps} onRegionClick={handleClick} />);
       const card = screen.getByTestId('conformation-score-card-head');
-      expect(card).toHaveClass('cursor-pointer');
+      expect(card).toHaveClass('horse-body-row--interactive');
     });
 
-    it('should not apply cursor-pointer class when onRegionClick is not provided', () => {
+    it('should not mark the row interactive when onRegionClick is not provided', () => {
       render(<ConformationScoreCard {...defaultProps} />);
       const card = screen.getByTestId('conformation-score-card-head');
-      expect(card).not.toHaveClass('cursor-pointer');
+      expect(card).not.toHaveClass('horse-body-row--interactive');
     });
   });
 
@@ -318,6 +320,19 @@ describe('ConformationScoreCard', () => {
       // Info icon should be in the document
       const infoIcon = screen.getByTestId('conformation-score-card-head').querySelector('svg');
       expect(infoIcon).toBeInTheDocument();
+    });
+
+    // The description was hover-only, so a keyboard or phone player could not
+    // open it. It now hangs off a focusable control that names it.
+    it('should reach the region description from the keyboard', async () => {
+      const user = userEvent.setup();
+      render(<ConformationScoreCard {...defaultProps} />);
+
+      await user.tab();
+
+      const about = screen.getByRole('button', { name: 'About Head' });
+      expect(about).toHaveFocus();
+      expect(about).toHaveAccessibleDescription(/facial structure/i);
     });
   });
 

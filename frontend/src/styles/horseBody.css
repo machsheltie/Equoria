@@ -1,0 +1,331 @@
+/**
+ * The horse's body on the horse page (Equoria-mz0at.7; Q-DESK-922): the
+ * Disciplines, Conformation and Gaits sections. Built on horsePage.css, which
+ * supplies the titles, ledger rows, meters, notices and buttons; only what
+ * these three sections add lives here. Import it after '@/styles/horsePage.css'.
+ */
+
+.horse-body {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+:where(.horse-body) p {
+  margin: 0;
+}
+
+/* ── Scores ────────────────────────────────────────────────────────── */
+
+/* A score, engraved in the ledger's right-hand column. */
+.horse-body-score {
+  text-shadow: var(--horse-page-engraved);
+  white-space: nowrap;
+}
+
+.horse-body-score__number {
+  font-size: var(--text-stat);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "/ 100", only where a score has a real maximum. */
+.horse-body-score__scale {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.horse-body-meter,
+.horse-body-meter__fill {
+  display: block;
+}
+
+/* The fill is as wide as the score, so it is not also scaled. */
+.horse-page-meter__fill.horse-body-meter__fill {
+  transform: none;
+}
+
+/* Gait bars follow the color of their number; a strong gait stays brass. */
+.horse-page-meter__fill.horse-body-gait--good {
+  background: var(--status-success);
+}
+
+.horse-page-meter__fill.horse-body-gait--warning {
+  background: var(--status-warning);
+}
+
+.horse-page-meter__fill.horse-body-gait--danger {
+  background: var(--status-danger);
+}
+
+/* ── Conformation ──────────────────────────────────────────────────── */
+
+/* The title on the left, the breed comparison switch on the right. */
+.horse-body-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-3);
+}
+
+.horse-body-head__words {
+  flex: 1 1 18rem;
+}
+
+.horse-body-head__words .horse-page-title {
+  margin-bottom: var(--space-1);
+}
+
+.horse-body-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* A 44 px button around a small brass-knobbed track. */
+.horse-body-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.horse-body-switch__track {
+  display: block;
+  box-sizing: border-box;
+  width: 44px;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid var(--horse-page-field-edge);
+  border-radius: var(--radius-full);
+  background: var(--horse-page-well);
+}
+
+.horse-body-switch__knob {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-circle);
+  background: var(--text-secondary);
+  transition: transform var(--duration-fast) var(--ease-default);
+}
+
+.horse-body-switch[aria-checked='true'] .horse-body-switch__track {
+  border-color: var(--gold-primary);
+}
+
+.horse-body-switch[aria-checked='true'] .horse-body-switch__knob {
+  background: var(--gold-light);
+  transform: translateX(20px);
+}
+
+.horse-body-switch:focus-visible {
+  border-radius: var(--radius-full);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* One body part: its name, its rating word and its score, then the meter and
+   the breed line underneath. */
+.horse-page-ledger__row.horse-body-row {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto minmax(4.75rem, auto);
+  align-items: center;
+  align-content: start;
+  box-sizing: border-box;
+  height: 100%;
+}
+
+.horse-body-row--interactive {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--horse-page-ridge);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.horse-body-row--interactive:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
+.horse-body-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.horse-body-name__words {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.horse-body-info__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  cursor: help;
+}
+
+.horse-body-info__button:hover {
+  color: var(--gold-light);
+}
+
+.horse-body-info__button:focus-visible {
+  border-radius: var(--radius-circle);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -4px;
+}
+
+.horse-body-info__icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* What the body part means, on hover or keyboard focus. It hangs from the row,
+   so it never leaves a phone screen. */
+.horse-body-tip {
+  position: absolute;
+  z-index: var(--z-raised);
+  top: calc(var(--space-2) + var(--touch-target-min));
+  left: 0;
+  width: min(18rem, 100%);
+  padding: var(--space-3);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-md);
+  background: var(--horse-page-ground);
+  box-shadow: var(--shadow-subtle);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: var(--leading-normal);
+  visibility: hidden;
+}
+
+.horse-body-info:hover .horse-body-tip,
+.horse-body-info:focus-within .horse-body-tip,
+.horse-body-row--interactive:focus-visible .horse-body-tip {
+  visibility: visible;
+}
+
+/* The six rating words, Poor red to Excellent purple (Equoria-oxbda). The
+   word says the rating; the color only follows it. */
+.horse-body-rating--excellent {
+  --horse-body-rating: var(--conformation-rating-excellent);
+}
+
+.horse-body-rating--very-good {
+  --horse-body-rating: var(--conformation-rating-very-good);
+}
+
+.horse-body-rating--good {
+  --horse-body-rating: var(--conformation-rating-good);
+}
+
+.horse-body-rating--average {
+  --horse-body-rating: var(--conformation-rating-average);
+}
+
+.horse-body-rating--fair {
+  --horse-body-rating: var(--conformation-rating-fair);
+}
+
+.horse-body-rating--poor {
+  --horse-body-rating: var(--conformation-rating-poor);
+}
+
+.horse-body-word {
+  color: var(--horse-body-rating);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: right;
+}
+
+.horse-page-meter__fill.horse-body-meter__fill[class*='horse-body-rating--'] {
+  background: var(--horse-body-rating);
+}
+
+/* How the part compares with the breed, across the whole row. */
+.horse-body-compare {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.horse-body-compare--level {
+  color: var(--text-secondary);
+}
+
+/* The breed banner and the closing notes. */
+.horse-body-banner {
+  margin-bottom: var(--space-3);
+}
+
+.horse-body-notes {
+  max-width: 65ch;
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  list-style: disc;
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+@media (forced-colors: active) {
+  .horse-body-switch__track {
+    border-color: ButtonText;
+  }
+
+  .horse-body-switch__knob {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .horse-body-switch[aria-checked='true'] .horse-body-switch__knob {
+    background: Highlight;
+  }
+
+  .horse-body-switch:focus-visible,
+  .horse-body-info__button:focus-visible,
+  .horse-body-row--interactive:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .horse-body-score__scale,
+  .horse-body-toggle,
+  .horse-body-compare--level,
+  .horse-body-notes {
+    color: CanvasText;
+  }
+
+  /* The meters are drawn in system colors, whatever the rating. */
+  .horse-page-meter__fill.horse-body-meter__fill[class*='horse-body-'] {
+    background: Highlight;
+  }
+}
+
+.horse-body-about {
+  margin-top: var(--space-6);
+}
