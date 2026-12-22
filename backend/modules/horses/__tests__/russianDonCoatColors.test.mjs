@@ -294,7 +294,7 @@ describe('Russian Don coat colors (Equoria-v5m87)', () => {
     );
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown'].sort());
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.1, flaxen: 0.12, pangare: 0.08, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
   });
 
   it('rolls each Seal Brown shade at one seventh of the family on a forced-loci stream (family under 5% of founders)', () => {

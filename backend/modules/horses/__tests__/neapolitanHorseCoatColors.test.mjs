@@ -291,7 +291,7 @@ describe('Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygp
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.08, pangare: 0.15, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 550, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 549, status: 'derived' });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!['E_Extension', 'A_Agouti', 'G_Gray'].includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);

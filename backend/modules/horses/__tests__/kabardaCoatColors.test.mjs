@@ -274,7 +274,7 @@ describe('Kabarda (Kabardin) coat colors (Equoria-mk5lx)', () => {
     );
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown'].sort());
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.05, pangare: 0.05, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 549, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 547, status: 'derived' });
   });
 
   const genotypeShare = label =>

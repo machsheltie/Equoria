@@ -285,7 +285,7 @@ describe('Uzunyayla coat colors (Equoria-z7dz1, Q-DESK-682 B)', () => {
     });
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.04, pangare: 0.06, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 552, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 551, status: 'derived' });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!['E_Extension', 'A_Agouti', 'G_Gray', 'D_Dun'].includes(locus)) {

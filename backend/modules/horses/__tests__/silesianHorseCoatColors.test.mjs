@@ -276,7 +276,7 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.08, pangare: 0.05, rabicano: 0.04 });
     expect(profile.markingBias.face).toEqual({ none: 0.35, star: 0.24, strip: 0.16, blaze: 0.13, snip: 0.12 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!['E_Extension', 'A_Agouti', 'G_Gray', 'D_Dun'].includes(locus)) {

@@ -59,10 +59,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 500, "status": "derived"},
-    "sooty": {"value": 448, "status": "derived"},
-    "pangare": {"value": 408, "status": "derived"},
-    "flaxen": {"value": 372, "status": "derived"}
+    "bayBlackDistribution": {"value": 800, "status": "derived"},
+    "sooty": {"value": 0, "status": "derived"},
+    "pangare": {"value": 0, "status": "derived"},
+    "flaxen": {"value": 0, "status": "derived"}
   },
   "shadeBias": {
     "Black": {"standard": 0.9784, "faded": 0.0216},

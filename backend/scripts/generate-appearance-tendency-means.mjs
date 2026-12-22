@@ -4,8 +4,11 @@
  * Genetics slice 4 (owner ruling q438): writes each breed's
  * `appearanceTendencyMeans` into its seed file (backend/data/breeds/*.txt) and
  * the matching data migration, ONCE, so the values are reviewed as a diff and
- * never recomputed at runtime. Later edits to a seed file are left alone: a
- * file that already holds the key is reported, never overwritten.
+ * never recomputed at runtime. A file that already holds the key is reported,
+ * never overwritten: an edit to a breed's Agouti weights or shading odds must
+ * also set the means by hand (seed file and migration). The report lists the
+ * breeds whose means are stale, and appearanceTendencyMeansMatchRule.test.mjs
+ * fails on them (Equoria-r9xfn).
  *
  * Conversion rule (Codex, genetics-slice4-means):
  *   - Agouti: normalise the allele shares (A+, A, At, a) of the breed's
@@ -51,6 +54,8 @@ export const migrationPath = resolve(
  *   Castillonnais bayBlackDistribution 692: IFCE programme counts (200 seal
  *     brown, 113 bay; black excluded).
  *   Bardigiano bayBlackDistribution 670: Emilia-Romagna breed standard shares.
+ *   Exmoor pony bayBlackDistribution 650: part of the breed profile the owner
+ *     approved (q443, 2026-12-03); it came in with the breed (75f7de35d).
  *   Fjord horse pangare 664: Norwegian Fjord Horse Registry, 95% expression.
  *   Castillonnais and Bardigiano sooty/pangare, Auvergne bayBlackDistribution/
  *   sooty/pangare: legacy values likely double-count the dark-bay appearance.
@@ -61,10 +66,25 @@ export const breedMeanOverrides = Object.freeze({
   Castillonnais: { bayBlackDistribution: 692, sooty: 'unknown', pangare: 'unknown' },
   Bardigiano: { bayBlackDistribution: 670, sooty: 'unknown', pangare: 'unknown' },
   Auvergne: { bayBlackDistribution: 'unknown', sooty: 'unknown', pangare: 'unknown' },
+  'Exmoor pony': { bayBlackDistribution: 650 },
   'Fjord horse': { pangare: 664 },
   'Rocky Mountain': { flaxen: 'unknown' },
   'Suffolk Punch': { flaxen: 'unknown' },
 });
+
+/**
+ * Breeds whose Agouti weights are all a/a, so no founder can be bay and the rule
+ * gives no bayBlackDistribution. Their seeds hold the neutral midpoint, marked
+ * 'derived'. A listed breed that gains a bay allele gets the rule value again.
+ */
+export const breedsWithoutBay = Object.freeze([
+  'Arabo-Friesian',
+  'Carrossier noir du Cotentin',
+  'Esperia Pony',
+  'Mallorquín horse',
+  'Trait du Maine',
+]);
+const withoutBayMean = 500;
 
 const bayAnchors = { low: 200, mid: 500, high: 800 };
 
@@ -128,6 +148,48 @@ export function ruleComputedMeans(profile) {
   };
 }
 
+/**
+ * The mean one trait of a breed should hold: its override, the rule value, or the
+ * no-bay midpoint. value is null when the mean is unknown.
+ */
+function expectedMean(name, trait, ruleValue) {
+  const override = breedMeanOverrides[name]?.[trait];
+  if (override === 'unknown') {
+    return { value: null, status: 'unknown' };
+  }
+  if (override !== undefined) {
+    return { value: override, status: 'override' };
+  }
+  if (ruleValue !== null) {
+    return { value: ruleValue, status: 'derived' };
+  }
+  if (trait === 'bayBlackDistribution' && breedsWithoutBay.includes(name)) {
+    return { value: withoutBayMean, status: 'derived' };
+  }
+  return { value: null, status: 'unknown' };
+}
+
+/**
+ * The means of one seed profile that differ from the rule and the lists above, one
+ * line each. An unknown mean is checked by status only: its value is a cross-breed
+ * median frozen when it was written, and a fresh median drifts with every breed edit.
+ */
+export function staleAppearanceTendencyMeans(name, profile) {
+  const rule = ruleComputedMeans(profile);
+  const stale = [];
+  for (const trait of appearanceTendencyTraits) {
+    const expected = expectedMean(name, trait, rule[trait]);
+    const actual = profile.appearanceTendencyMeans?.[trait];
+    const sameValue = expected.value === null || actual?.value === expected.value;
+    if (actual?.status !== expected.status || !sameValue) {
+      stale.push(
+        `${name} ${trait}: seed ${actual?.value} ${actual?.status}, rule ${expected.value ?? 'any value'} ${expected.status}`,
+      );
+    }
+  }
+  return stale;
+}
+
 function median(values) {
   const sorted = [...values].sort((x, y) => x - y);
   const middle = Math.floor(sorted.length / 2);
@@ -143,33 +205,21 @@ function median(values) {
  */
 export function computeAppearanceTendencyMeans(breeds) {
   const computed = breeds.map(({ name, profile }) => ({ name, rule: ruleComputedMeans(profile) }));
-  const statusOf = (name, trait, ruleValue) => {
-    const override = breedMeanOverrides[name]?.[trait];
-    if (override === 'unknown' || (override === undefined && ruleValue === null)) {
-      return 'unknown';
-    }
-    return override === undefined ? 'derived' : 'override';
-  };
   const medians = {};
   for (const trait of appearanceTendencyTraits) {
     medians[trait] = median(
       computed
-        .filter(({ name, rule }) => statusOf(name, trait, rule[trait]) !== 'unknown')
-        .map(({ rule }) => rule[trait]),
+        .filter(({ name, rule }) => expectedMean(name, trait, rule[trait]).status !== 'unknown')
+        .map(({ rule }) => rule[trait])
+        .filter(value => value !== null),
     );
   }
   const means = {};
   for (const { name, rule } of computed) {
     const entry = { modelVersion: appearanceTendencyModelVersion };
     for (const trait of appearanceTendencyTraits) {
-      const status = statusOf(name, trait, rule[trait]);
-      const value =
-        status === 'unknown'
-          ? medians[trait]
-          : status === 'override'
-            ? breedMeanOverrides[name][trait]
-            : rule[trait];
-      entry[trait] = { value, status };
+      const { value, status } = expectedMean(name, trait, rule[trait]);
+      entry[trait] = { value: value ?? medians[trait], status };
     }
     means[name] = entry;
   }
@@ -274,6 +324,11 @@ function main() {
   for (const name of Object.keys(breedMeanOverrides)) {
     console.log(`${name}: ${JSON.stringify(means[name])}`);
   }
+  const stale = breeds
+    .filter(({ profile }) => Object.hasOwn(profile, 'appearanceTendencyMeans'))
+    .flatMap(({ name, profile }) => staleAppearanceTendencyMeans(name, profile));
+  console.log(`Stale means: ${stale.length}`);
+  stale.forEach(line => console.log(`  ${line}`));
 
   if (!write) {
     console.log('Report only. Pass --write to update the seed files and write the migration.');

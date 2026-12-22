@@ -371,7 +371,7 @@ describe('Tushetian horse coat colors (Equoria-q0ic2)', () => {
     expect(profile.shadeBias['Fewspot Leopard']).toEqual({ porcelain: 0.6, frosted: 0.4 });
     expect(profile.shadeBias.Snowcap).toEqual({ cream: 0.4, porcelain: 0.4, ivory: 0.2 });
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.06, pangare: 0.08, rabicano: 0.04 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
   });
 
   const genotypeShare = label =>

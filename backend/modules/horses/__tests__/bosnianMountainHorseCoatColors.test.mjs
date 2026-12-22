@@ -516,7 +516,7 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
     near(['Seal Dun'], 0.394825, shadeCap);
   });
 
-  it('moves Agouti one 5-point step (a/a 0.35) and leaves Cream, the modifiers and the derived mean unchanged', () => {
+  it('moves Agouti one 5-point step (a/a 0.35) and the derived mean with it (545 -> 546), and leaves Cream and the modifiers unchanged', () => {
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.35,
@@ -530,6 +530,6 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
     expect(profile.alleleWeights.A_Agouti['a/a'] - 0.3).toBeCloseTo(0.05, 12);
     expect(Object.values(profile.alleleWeights.A_Agouti).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.1, pangare: 0.12, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
   });
 });
