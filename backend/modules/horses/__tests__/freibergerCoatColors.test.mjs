@@ -11,7 +11,8 @@
  * Freibergers at the 2009 association field and station tests: 62.8% brown (bay), 34.7% chestnut, 0.8% black. The game's
  * Chestnut already matches; Black (13%) is too common and Bay (52%) too rare. Per Q-DESK-682 B the move follows the research
  * direction only, one 5-point step of visible Black (13% -> 8%), never to the quoted 0.8%; the freed points go to the Bay
- * family. Chestnut, E_Extension, white markings (Q-DESK-967 pending under Equoria-o2tnd), modifiers and shades do not move.
+ * family. Chestnut, E_Extension, modifiers and shades do not move.
+ * Leg white later moved 0.40 -> 0.45 (Equoria-o2tnd, Q-DESK-967 A); freibergerMarkings.integration.test.mjs rolls it.
  *
  * Colors by name: Chestnut shades, Black shades, Bay shades and seven Seal Brown shades. The profile has no gene for Grey,
  * Roan, Cream, Silver, Champagne, a pattern or white, and Dun is nd only, so none of them rolls; every Seal Brown modifier
@@ -245,13 +246,13 @@ describe('Freiberger coat colors (Equoria-8iuxn)', () => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
-  it('leaves Cream, Grey, Roan, Dun, markings and modifiers unchanged', () => {
+  it('leaves Cream, Grey, Roan, Dun and modifiers unchanged, with the markings the seed states', () => {
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.markingBias.face).toEqual({ none: 0.35, star: 0.24, strip: 0.16, blaze: 0.13, snip: 0.12 });
-    expect(profile.markingBias.legsGeneralProbability).toBe(0.4);
+    expect(profile.markingBias.legsGeneralProbability).toBe(0.45);
     expect(profile.markingBias.legSpecificProbabilities).toEqual({
       coronet: 0.3,
       pastern: 0.28,
