@@ -235,7 +235,7 @@ describe('Pindos Pony coat colors (Equoria-jubgm)', () => {
     expect([...families.Black.counts.keys()].every(name => blackNames.includes(name))).toBe(true);
   });
 
-  it('rolls the six seal brown shades evenly (each 1/7 of the seal brown share)', () => {
+  it('rolls the six seal brown shades evenly (each 1/6 of the seal brown share)', () => {
     const each = (41 * sealShare) / 6;
     for (const name of sealBrownNames) {
       const share = ((families.Bay.counts.get(name) ?? 0) / families.Bay.horses) * 41;

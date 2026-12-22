@@ -19,7 +19,7 @@
  *   rare       900,000 rolls, Gray, White and Silver off, Cream in thirds, True Dun, Roan and Champagne half, Pearl
  *              half none, a quarter one copy, a quarter two (forced loci);
  *   silver     600,000 rolls, the rare stream with every founder carrying one Silver (forced loci);
- *   seal       900,000 rolls, forced Seal Brown loci, so the seven shades roll at one seventh of the family each;
+ *   seal       900,000 rolls, forced Seal Brown loci, so the six shades roll at one sixth of the family each;
  *   shades     4,200 evenly spaced shade rolls of one fixed genotype per shade entry: exact to 0.024 points of the
  *              color, no sampling error, 0.15 allowed.
  * Every expected share is hard-coded in percent of its stream, by exact enumeration of the genotype weights through the

@@ -51,7 +51,7 @@
  *   Light Dapple 1.4901 -> 1.1073; the largest move is White Grey +2.2555).
  *
  * Colors by name (the engine names them; grey hides everything under it): Standard, Golden and Mahogany Bay (0.4/0.3/0.3), Nonfading and
- * Fading Black (0.5/0.5), seven Seal Brown names (1/7 each) and six Grey names chosen by the genotype hash. No Chestnut, Roan, Dun, Cream,
+ * Fading Black (0.5/0.5), six Seal Brown names (1/6 each) and six Grey names that a new horse rolls. No Chestnut, Roan, Dun, Cream,
  * Silver, Champagne, pattern or white coat rolls. The one seal brown modifier name the namer could give this profile (Seal Brown Roan)
  * never rolls now; every other seal brown modifier name (Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom
  * Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check.

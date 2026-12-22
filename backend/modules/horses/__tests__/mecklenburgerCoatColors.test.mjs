@@ -18,7 +18,7 @@
  *   Chestnut      24.5168 % whole breed (1,050,000) 0.15 >= 4.0 (Red 9.8067, Light 7.3550, Dark/Liver 7.3550)
  *   Bay           37.8259 % whole breed (1,050,000) 0.15 >= 4.0 (Standard 15.1304, Golden and Mahogany 11.3478)
  *   Black         18.9130 % whole breed (1,050,000) 0.15 >= 4.0 (each of 2 shades 9.4565)
- *   Seal Brown     6.3043 % forced family (1,000,000) 0.15 >= 4.0 (each of 7 shades 14.2857 of the family)
+ *   Seal Brown     6.3043 % forced family (1,000,000) 0.15 >= 4.0 (each of 6 shades 16.6667 of the family)
  *   Palomino       0.1232 % forced family (1,000,000, ShadeFamilies file) 0.15 >= 4.0 (each of 6 shades)
  *   Buckskin       0.1901 % forced family (1,340,000, ShadeFamilies file) 0.15 >= 4.0 (each of 4 shades)
  *   Smoky Black    0.0950 % forced family (1,780,000, ShadeFamilies file) 0.15 >= 4.0 (its one shade, Q-DESK-808 A)

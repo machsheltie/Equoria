@@ -4,7 +4,7 @@
  * "Abaga horses come only in the colors the real breed has." A new Abaga is:
  *   - Nonfading Black   95.3%  (the breed's signature jet black)
  *   - Fading Black       2.1%  (rusty black with reddish-brown tips)
- *   - Seal Brown         2.6%  (near-black, lighter muzzle; any of the seven
+ *   - Seal Brown         2.6%  (near-black, lighter muzzle; any of the six
  *                               Seal Brown shades, each equally likely)
  * and nothing else: no chestnut, bay, dilution, dun, grey, roan, white or pinto.
  *

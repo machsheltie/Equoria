@@ -13,7 +13,7 @@
  * 20 percent of the A copies and every Seal Brown shade to 0.143, and bayBreedsCarrySealBrown.test.mjs
  * enforces both. Under that rule 25 points can hold at most 5 seal brown (every A copy in A/a, 20
  * bay), so the seed has A/a 0.20 and At/a 0.05: seal brown family 5 (bead 19) and bay family 20 (bead
- * 6). Black keeps 73. The seal brown shades are one seventh each, not the bead's split.
+ * 6). Black keeps 73. The seal brown shades are one sixth each, not the bead's split.
  *
  * COST 2. Roan and dun roll on every base, so the seal brown and bay bases also give Seal Brown Roan,
  * Seal Dun, Bay Roan, Bay Dun, Bay Dun Roan (and Grulla Roan on black). They count inside their family
@@ -32,7 +32,7 @@
  * 38.5 percent, ee none; a small sample, so only the minimum step). No e/e founder, so no starter horse is a
  * visible Chestnut and no visible coat moves; two carriers can foal a Chestnut (about one foal in four). The
  * seed has no cream, no chestnut-base shades and no Seal Buckskin or Seal Perlino coats, so the seal brown
- * coats the profile can produce are the seven shades plus Seal Brown Roan and Seal Dun, each named below.
+ * coats the profile can produce are the six shades plus Seal Brown Roan and Seal Dun, each named below.
  * Proof it fails on the old seed: the carrier-share, carrier-foaling and allowed-alleles checks all failed
  * against the E/E-only seed (3 failed, 9 passed) before the seed changed.
  *
@@ -102,7 +102,7 @@ const leakPercent = {
 
 // Hard-coded shade targets from bead Equoria-tum3c (percentages of all generated horses). The black
 // shades are the bead's own; the bay shades are the bead's shares of its Bay 6 applied to the fitted
-// bay family 20; the seal brown shades are one seventh of the fitted seal brown family (COST 1).
+// bay family 20; the seal brown shades are one sixth of the fitted seal brown family (COST 1).
 const beadBlackShade = { 'Nonfading Black': 56.21, 'Fading Black': 16.79 };
 const beadBayShade = {
   'Standard Bay': 2.9106,

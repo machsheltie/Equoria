@@ -14,7 +14,7 @@
  * keep their coats.
  *
  * Colors by name (the engine names them; Roan shows on the base color): Chestnut shades (Red, Light, Dark, Liver), Bay shades
- * (Standard, Golden, Mahogany), Black shades (Nonfading, Fading), seven Seal Brown shades, Red Roan, Bay Roan, Blue Roan and Seal
+ * (Standard, Golden, Mahogany), Black shades (Nonfading, Fading), six Seal Brown shades, Red Roan, Bay Roan, Blue Roan and Seal
  * Brown Roan (Roan on the seal base is named for the seal base, per the namer). The profile has only nd1 and nd2 at the Dun locus
  * (neither is Dun) and no Cream, Silver, Champagne, Pearl, Mushroom, Grey or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown
  * Dunskin, every other Seal Brown modifier and every Grey, Dun and Cream name have their own never-rolls check.

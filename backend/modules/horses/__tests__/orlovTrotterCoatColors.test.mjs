@@ -22,7 +22,7 @@
  *   Seal Brown   7.3730%         whole breed + forced family    1,250,000 / 1,000,000  0.15
  *   Black        42.5362%        whole breed (names)            1,250,000  0.15
  *   Cream names  0.5% of founders whole breed                   1,250,000  tolerance tight enough that halving fails
- * Seal Brown's seven shades also roll in a forced family stream (1,000,000 rolls, 14.2857% each, cap 0.15).
+ * Seal Brown's six shades also roll in a forced family stream (1,000,000 rolls, 16.6667% each, cap 0.15).
  * Seed robustness (scratch, 1,250,000 rolls each): five other seeds and the committed seed all land within 0.67 of
  * their tolerance at worst (worst name deviation 66% of its tolerance; Cream gene 24%).
  * Real-namer lockstep: 20,000 forced Seal Brown horses, zero shade/name mismatches. Every Seal Brown modifier name

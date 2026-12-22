@@ -87,7 +87,7 @@ const shadeChecks = [
 ].map(check => ({ ...check, tolerance: 0.15 }));
 // family totals (percent of all horses) that each shade key sits in, for the weight-sensitivity test
 const familyPercent = { Bay: bayPlusSeal * bayKept, Chestnut: 22, Black: 15, 'Seal Brown': sealBrownPercent };
-// seal brown coats: seven equal shades (documented default 1/7 each)
+// seal brown coats: six equal shades (documented default 1/6 each)
 const sealShadeChecks = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map((key, index) => ({
   names: [sealBrownNames[index]],
   percent: sealBrownPercent / 6,

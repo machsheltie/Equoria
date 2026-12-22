@@ -14,7 +14,7 @@
  * step each (Q-DESK-783 A): face white 45 -> 40 (star 0.20, strip 0.10, blaze 0.03 to none 0.60; snip stays 0.07); legs by the
  * type mix only, the per-leg chance stays 0.20: stocking 0.12 -> 0.07 given to coronet 0.40 -> 0.45.
  * New whole-breed founder shares (hard-coded from the weights): Black 85 (Nonfading 42.5, Fading 42.5); Bay 12.32 (Golden 3.696,
- * Standard 4.928, Mahogany 3.696); Seal Brown 2.68 (At/At 0.08 + At/a 2.6; seven shades 0.382857 each); Chestnut 0.
+ * Standard 4.928, Mahogany 3.696); Seal Brown 2.68 (At/At 0.08 + At/a 2.6; six shades 0.446667 each); Chestnut 0.
  *
  * Coverage table (every family with a shadeBias entry in the seed, by script; tolerances in points):
  *   family (shadeBias)  founder share  stream (rolls)                                  tolerance

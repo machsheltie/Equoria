@@ -17,7 +17,7 @@
  * -> 0.0093, At/a 0.09 -> 0.0836). Dot's 60% is a genotype count of two recessive Black alleles, not a Black share, so no
  * quoted number is used. Bay is then 55.71% of non-Chestnut non-Dun founders, Black 35%, Seal Brown 9.29%.
  *
- * Colors by name (the engine names them): Chestnut, Bay, Black and seven Seal Brown shades, Bay Dun, Grulla, Red Dun and
+ * Colors by name (the engine names them): Chestnut, Bay, Black and six Seal Brown shades, Bay Dun, Grulla, Red Dun and
  * Seal Dun. Every share below is a hard-coded percent of the whole breed (or of the family on a forced stream), enumerated
  * over all E, A and D genotypes through the real namer (Chestnut 14.25, Bay 44.984325, Black 28.2625, Seal Brown 7.501675, Bay
  * Dun 2.367675, Grulla 1.4875, Seal Dun 0.394825, Red Dun 0.75), with the engine's own shade slots (Chestnut 4-3-3 of 10, Bay 4-3-3,

@@ -12,7 +12,7 @@
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so seal brown is
  * counted INSIDE Bay (At/a 0.06 and At/At 0.0165 over the non-a/a 0.7123 = 10.74% of bay, 5.585 of
- * the whole breed). The seven Seal Brown shades are each 1/7 of the seal coats. The bead's Bay
+ * the whole breed). The six Seal Brown shades are each 1/6 of the seal coats. The bead's Bay
  * shade shares apply to the A/A, A/At and A/a rest (46.415 of the whole breed, so Standard Bay is
  * 25.48 x 0.8926 = 22.74). No roan, dun, cream or other modifier is allowed on At, so there is no
  * Seal Brown Roan, Seal Dun or Seal Buckskin; no coat outside the bead's list is produced.

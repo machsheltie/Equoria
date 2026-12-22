@@ -3,7 +3,7 @@
  * estimates from secondary accounts, never observations, never shown to players), shares of ALL horses:
  *   Bay 55%       Standard 26.95, Golden 4.95, Blood 6.6, Copper 4.95, Mahogany 8.8, Honey 2.75, Wild 0
  *   Brown 20%     ("type unresolved", mapped to Seal Brown by owner ruling Q-DESK-672; no shade targets,
- *                 all seven shades equal)
+ *                 all six shades equal)
  *   Gray 12%      Chestnut 10%  Standard 2.9, Red 3.2, Light 1.1, Golden 0.7, Dark 1.5 + Liver 0.6
  *   Dun 3%        (low-confidence reading of a secondary account)
  *

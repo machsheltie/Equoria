@@ -13,7 +13,7 @@
  *
  * Expected values are hard-coded constants worked out from the breed's loci, not read from the seed:
  *   Grey 3.0 (G/g), Roan 7.76 (0.97 x 0.08 of the horses that are not grey); the rest, 89.24, splits
- *   Bay 43.37 (Golden 30%, Standard 40%, Mahogany 30%), Seal Brown 6.83 (seven shades, 1/7 each),
+ *   Bay 43.37 (Golden 30%, Standard 40%, Mahogany 30%), Seal Brown 6.83 (six shades, 1/6 each),
  *   Chestnut 22.31 (Light 30%, Red 40%, Dark and Liver 30% together), Black 16.73 (Nonfading and Fading
  *   half each). Seal Brown Roan, the only roan on the seal brown base the breed rolls, is 0.594.
  * There is no cream, dun, silver, tobiano or other spotting, so no other modifier on any base exists.

@@ -22,7 +22,7 @@
  * Existing horses keep their coats.
  *
  * Colors by name (the engine names them): Standard Chestnut (no shade map), Standard, Golden and Mahogany Bay, Nonfading and
- * Fading Black, seven Seal Brown shades, Bay Dun, Red Dun, Grulla, Dunskin, Dunalino, Smoky Grulla, Smoky Black, three Buckskin
+ * Fading Black, six Seal Brown shades, Bay Dun, Red Dun, Grulla, Dunskin, Dunalino, Smoky Grulla, Smoky Black, three Buckskin
  * and three Palomino names, and on the seal brown base Seal Dun, Seal Buckskin and Seal Brown Dunskin, each checked by its own
  * name. The breed has no Grey, Roan, Silver, Champagne, Pearl, Mushroom or pattern gene and a single Cream copy only, so no
  * other name rolls; every other seal brown modifier the namer can produce has a never-rolls check.

@@ -32,7 +32,7 @@
  *   Seal Brown (shadeBias)   0.9975        forced g/g, whole breed (170000)        0.0241  0.1012     4.2 sd
  *   Seal Brown 7 names       0.1425 each   forced g/g, whole breed (170000)        0.0091  0.0384     4.2 sd
  *   Black standard 77 / faded 23 of family direct shade roll (1500000)             0.0344  0.1443     4.2 sd
- *   Seal Brown 7 shades 1/7 of family       direct shade roll (1500000)            0.0286  0.1200     4.2 sd
+ *   Seal Brown 6 shades 1/6 of family       direct shade roll (1500000)            0.0286  0.1200     4.2 sd
  *   Genotypes G/G 70, G/g 30                genotype-only stream (1500000)         0.0374  0.1500     4.0 sd
  *   E/E 95, e/e 5                           genotype-only stream (1500000)         0.0178  0.0747     4.2 sd
  *   a/a 94.74, A/a 4.21, At/a 1.05          genotype-only stream (1500000)         0.0182/0.0164/0.0083  0.0766/0.0689/0.0350  4.2 sd

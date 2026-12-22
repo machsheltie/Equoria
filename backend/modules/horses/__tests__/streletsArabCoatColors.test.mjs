@@ -17,7 +17,7 @@
  *
  * Seal brown (owner ruling Q-DESK-672): 20 percent of the A copies are At, so At/At (0.04 of the
  * bay-based horses) shows as Seal Brown: 0.6 of every 100 horses, taken from inside the bead's bay
- * 15 (bay 15 = plain Bay 14.4 + Seal Brown 0.6). The seven seal brown shades are one seventh each.
+ * 15 (bay 15 = plain Bay 14.4 + Seal Brown 0.6). The six seal brown shades are one sixth each.
  *
  * Seeded streams: the family shares (tolerance at most 0.3 points) and the shade shares (tolerance
  * at most 0.15 points, each below the shift a 0.05 change of that shade's own weight causes; the

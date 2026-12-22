@@ -32,7 +32,7 @@
  *              to "absent or one copy" at one half, so every rare family and every combination of them rolls (forced loci);
  *   silver     600,000 rolls, the rare stream with every founder carrying one Silver (forced loci);
  *   seal       900,000 rolls, forced Seal Brown loci (Gray, White and Silver off, E/e or E/E, At/a or At/At, nothing else),
- *              so the seven Seal Brown shades roll at one seventh of the family each;
+ *              so the six Seal Brown shades roll at one sixth of the family each;
  *   shades       4,200 evenly spaced shade rolls of one fixed genotype for each of the 44 shade entries (no sampling error),
  *              checking the shade stored beside the name too, against the hard-coded splits in quarabCoatShades.mjs.
  * Every expected share is hard-coded in percent of its stream, measured by exact enumeration of the genotype weights through
@@ -47,7 +47,7 @@
  *   every coat of 0.01% or more        whole (1.0M)             54   0.0046-0.138     4.20-4.20
  *   every coat the rare stream names   rare (0.8M)              67   0.012-0.114      4.20-4.20
  *   every coat the Silver stream names silver (0.6M)            52   0.018-0.125      4.20-4.20
- *   Seal Brown, each of 7 shades       seal (0.9M), 14.2857     7    0.150-0.150      4.07-4.07
+ *   Seal Brown, each of 6 shades       seal (0.9M), 16.6667     6    0.150-0.150      4.07-4.07
  *   14 families and gray               whole (1.0M)             15   0.0088-0.194     4.20-4.20
  *   every genotype with a weight       whole (1.0M)             39   0.030-0.207      4.20-4.20
  *   each shade of all 44 shade entries shades (4,200 each)     129   0.150            exact; worst off 0.0087

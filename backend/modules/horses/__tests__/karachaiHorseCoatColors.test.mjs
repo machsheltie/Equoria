@@ -16,7 +16,7 @@
  * leg types, the four-leg cap, shade weights and the Dun, Cream, Roan and pattern loci are unchanged. The studbook's karak
  * dark brown, the rare Roan and buckskin-like records are left for Dot's research (no gene is known).
  *
- * Colors by name (the engine names them): Chestnut, Bay, Black, seven Seal Brown shades and six Grey stages. The breed has no
+ * Colors by name (the engine names them): Chestnut, Bay, Black, six Seal Brown shades and six Grey stages. The breed has no
  * Dun (only nd1 and nd2), Cream, Roan or pattern gene, so none of those rolls. Every share is a hard-coded percent of the
  * whole breed, enumerated by script over all E, A, G and D genotypes through the real namer (Chestnut 14.85, Bay 39.4495, Black
  * 37.8675, Seal Brown 6.833, Grey 1), with the engine's own shade slots (Chestnut 3-4-3, Bay 2-4-4, Black 5-5, Seal Brown 7

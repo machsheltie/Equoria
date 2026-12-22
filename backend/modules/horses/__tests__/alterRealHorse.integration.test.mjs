@@ -37,10 +37,14 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.G_Gray = { 'g/g': 0.88, 'G/g': 0.105, 'G/G': 0.015 };
-  previous.alleleWeights.A_Agouti['a/a'] = 0.1;
-  previous.alleleWeights.A_Agouti['A/A'] = 0.3072;
-  previous.alleleWeights.A_Agouti['A/At'] = 0.1536;
-  previous.alleleWeights.A_Agouti['At/At'] = 0.0192;
+  previous.alleleWeights.A_Agouti = {
+    'a/a': 0.1,
+    'A/a': 0.336,
+    'A/A': 0.3072,
+    'A/At': 0.1536,
+    'At/At': 0.0192,
+    'At/a': 0.084,
+  };
   previous.appearanceTendencyMeans.bayBlackDistribution = { value: 535, status: 'derived' };
   return previous;
 };
@@ -51,7 +55,7 @@ const replayed = {
   ...profile,
   alleleWeights: {
     ...profile.alleleWeights,
-    A_Agouti: { ...profile.alleleWeights.A_Agouti, 'A/A': 0.31552 },
+    A_Agouti: { 'a/a': 0.087, 'A/a': 0.336, 'A/A': 0.31552, 'A/At': 0.15776, 'At/At': 0.01972, 'At/a': 0.084 },
   },
   appearanceTendencyMeans: {
     ...profile.appearanceTendencyMeans,

@@ -6,7 +6,7 @@
  *   Bay 100%   Standard 49, Golden 9, Blood 12, Copper 9, Mahogany 16, Honey 5, Wild 0
  * "Bay" here includes seal brown (owner ruling 2026-12-11, Q-DESK-672): the At/At horse, 0.04 of
  * the horses, is the dark bay subgroup beside Mahogany Bay and is counted inside the bay family;
- * the six bay shades therefore total 0.96 of the breed and the seven seal brown shades 0.04.
+ * the six bay shades therefore total 0.96 of the breed and the six seal brown shades 0.04.
  *
  * There is no overlay, no black (no a allele) and no chestnut (E/E only), so no coat outside the
  * bay family can roll even by breeding. Wild Bay has no shade weight (no sourced low black-point

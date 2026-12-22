@@ -13,15 +13,15 @@
  * their coats.
  *
  * Colors by name (the engine names them; Roan shows on the base color unless Grey hides it): Chestnut shades (Red, Light, Dark, Liver),
- * Bay shades (Standard, Golden, Mahogany), Black shades (Nonfading, Fading), seven Seal Brown shades, Red Roan, Bay Roan, Blue Roan, Seal
- * Brown Roan, and six Grey names chosen by the engine's genotype hash. The profile has only nd1 and nd2 at the Dun locus (neither is
+ * Bay shades (Standard, Golden, Mahogany), Black shades (Nonfading, Fading), six Seal Brown shades, Red Roan, Bay Roan, Blue Roan, Seal
+ * Brown Roan, and six Grey names that a new horse rolls. The profile has only nd1 and nd2 at the Dun locus (neither is
  * Dun) and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino
  * and every other Seal Brown modifier, Dun, Cream and Silver name have their own never-rolls check; Seal Brown Roan, the one Seal Brown
  * modifier the profile can roll, has its own named check.
  *
  * Expected shares are hard-coded percents of the whole breed (or of the family on a forced stream), enumerated by script over every E,
  * A, D, G and Rn genotype combination of the real generator, with the shade rolled at each of 1400 equal steps through the real namer
- * (1400 is a multiple of every shade slot count), never read from the seed under test. Seal Brown rolls seven equal slots (14.2857 each
+ * (1400 is a multiple of every shade slot count), never read from the seed under test. Seal Brown rolls six equal slots (16.6667 each
  * of the family); Red Roan 0.45/0.35/0.20 rounds to 9/7/4 of 20 slots (45.4545/36.3636/18.1818). Every tolerance is 4.2 sampling
  * deviations of its own share, capped at 0.15 points for a shade or name and 0.3 for a family; the genotype shares use a fixed 0.3
  * points. The E and A weight maps and the shade maps are also pinned exactly, so a weight moved by 0.05 fails even where slot rounding

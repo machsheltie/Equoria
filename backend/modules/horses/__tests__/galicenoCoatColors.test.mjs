@@ -9,7 +9,7 @@
  * Whole-breed shares (percent), solved by hand (never read from the seed under test). Grey 8 hides everything; the other 92 percent
  * splits Dun D/nd1 0.03, Roan 0.005, Cream 0.005, then E/A (chestnut .32 | bay .3808 | black .238 | seal brown .0612 of the non-chestnut):
  *   plain (no Dun, Cream or Roan) 88.35: Chestnut 28.27 (Light .3, Red .4, Dark+Liver .3) | Bay 33.64 (Standard .4, Golden .3, Mahogany .3)
- *   | Black 21.03 (Nonfading .5, Fading .5) | Seal Brown 5.41 (seven shades, one seventh each)
+ *   | Black 21.03 (Nonfading .5, Fading .5) | Seal Brown 5.41 (six shades, one sixth each)
  *   Dun 2.73: Red Dun .87 | Bay Dun 1.04 | Grulla .65 | Seal Dun .17 | Cream carriers .5 and Roan carriers .5 of all founders
  *   (Cream coats alone .444, Roan coats alone .444; the other .056 of each is a Dun or Cream/Roan mix, or Grey).
  * Coverage table (family, founder share, stream, rolls, tolerance, measured sd multiple):

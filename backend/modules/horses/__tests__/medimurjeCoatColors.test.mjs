@@ -22,7 +22,7 @@
  *   check                                  target                          stream (rolls)             cap    sd multiple
  *   every coat name                        0.1731-15.17568%                whole breed (1,050,000)    0.15   >= 4.0
  *   Chestnut/Bay/Seal Brown/Black/Grey     20.9/41.73312/7.46928/24.8976/5%  whole breed              0.30   >= 4.0
- *   seven Seal Brown shades                14.2857% each                   forced family (1,000,000)    0.15   >= 4.0
+ *   six Seal Brown shades                16.6667% each                   forced family (1,000,000)    0.15   >= 4.0
  * Real-namer lockstep: 20,000 forced Seal Brown horses, zero shade/name mismatches. All 33 possible Seal Brown modifier
  * names have individual zero checks and an exhaustive namer-set lock. Runtime target: about 90 seconds.
  *

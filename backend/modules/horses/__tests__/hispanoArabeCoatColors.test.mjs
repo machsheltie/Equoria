@@ -13,8 +13,7 @@
  * temperaments are unchanged. Existing horses keep their coats (no horses row is touched).
  *
  * Colors by name (the engine names them): four Chestnut names (Light, Red, Dark, Liver), Bay shades (Standard, Golden, Mahogany), Black shades
- * (Nonfading, Fading), seven Seal Brown shades and the six Grey names. Grey names are chosen by the genotype, so each Grey name's share moves
- * a little with the E weights too. The profile has only nd1 and nd2 at the Dun locus (neither is Dun), rn/rn only at Roan and no Cream, Silver,
+ * (Nonfading, Fading), six Seal Brown shades and the six Grey names. A new horse rolls its Grey name, whatever its base color. The profile has only nd1 and nd2 at the Dun locus (neither is Dun), rn/rn only at Roan and no Cream, Silver,
  * Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Brown Roan and every other Seal
  * Brown modifier, Dun, Cream, Silver and Roan name have their own never-rolls check.
  *

@@ -26,7 +26,7 @@
  * the same names.
  *
  * Colors by name (the engine names them): four Chestnut names (Light, Red, Dark, Liver), Bay shades (Standard, Golden, Mahogany), Black
- * shades (Nonfading, Fading), seven Seal Brown shades and the six Grey names. The profile has only nd1 and nd2 at the Dun locus (neither is
+ * shades (Nonfading, Fading), six Seal Brown shades and the six Grey names. The profile has only nd1 and nd2 at the Dun locus (neither is
  * Dun), rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin,
  * Seal Perlino, Seal Brown Roan, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun and every
  * Dun, Cream, Silver and Roan name have their own never-rolls check. The 22 names above were the only names on all eight measuring runs.
@@ -54,7 +54,7 @@
  * the real generator with the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's (zero
  * mismatches). Seeds: whole-breed 20262431, forced Seal Brown 20262432, fixed before any run; the six offset seeds are a scratch sweep, not
  * committed. Largest deviation over all seven seeds and every check: 2.80 sampling deviations (White Grey); no check is within 4.2. Every
- * seal-brown modifier the profile can produce has a named check: the seven plain shades (Standard, Dark, Light, Sealskin, Black, Mahogany,
+ * seal-brown modifier the profile can produce has a named check: the six plain shades (Standard, Dark, Light, Black, Mahogany,
  * Chocolate Seal Brown) roll by name; Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal
  * Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun and Seal Brown Roan cannot roll and each has its own never-rolls check.
  *

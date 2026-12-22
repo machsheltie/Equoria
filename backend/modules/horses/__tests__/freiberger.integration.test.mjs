@@ -36,7 +36,14 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 );
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
-  previous.alleleWeights.A_Agouti = { ...previous.alleleWeights.A_Agouti, 'a/a': 0.2, 'A/a': 0.36, 'At/a': 0.09 };
+  previous.alleleWeights.A_Agouti = {
+    'a/a': 0.2,
+    'A/a': 0.36,
+    'A/A': 0.224,
+    'A/At': 0.112,
+    'At/At': 0.014,
+    'At/a': 0.09,
+  };
   previous.appearanceTendencyMeans.bayBlackDistribution = { value: 541, status: 'derived' };
   return previous;
 };

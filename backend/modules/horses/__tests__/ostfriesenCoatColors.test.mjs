@@ -9,7 +9,7 @@
  * black 0.30, Bay 0.6048, Seal Brown 0.0952; Grey 0.12) and, for the names the engine picks from the genotype (the Grey names over the 54 E x
  * Agouti x Dun combinations at G/g; Dark against Liver Chestnut over the 18 chestnut Agouti x Dun combinations), enumerated by script,
  * never read from the seed under test. Chestnut splits
- * Light 30 / Red 40 / Dark 23.3496 / Liver 6.6504 of the family, Bay Standard 40 / Golden 30 / Mahogany 30, Black 50 / 50, Seal Brown one seventh
+ * Light 30 / Red 40 / Dark 23.3496 / Liver 6.6504 of the family, Bay Standard 40 / Golden 30 / Mahogany 30, Black 50 / 50, Seal Brown one sixth
  * each. Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a shade or name and 0.3 for a family; no
  * check reaches a cap, so every measured multiple is 4.20.
  *

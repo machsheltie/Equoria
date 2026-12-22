@@ -14,7 +14,7 @@
  * Seal brown (owner ruling Q-DESK-672): 20% of the A copies became At (At/At 0.0035, A/At 0.028,
  * At/a 0.02 of the 96 non-gray). A is dominant over At, so only At/At and At/a show as Seal Brown:
  * 2.256 of every 100 horses, taken from inside the bay target. The bay family (Bay plus Seal Brown) is
- * 18; plain Bay keeps 15.744 (kept share 0.87467) and each of the seven seal shades gets 2.256 / 7.
+ * 18; plain Bay keeps 15.744 (kept share 0.87467) and each of the six seal shades gets 2.256 / 6.
  *
  * Two seeded streams: the family shares come from a 100,000-roll stream; the shade shares (tolerance
  * at most 0.15 points) come from their own, larger stream. The expected shade shares below are fixed

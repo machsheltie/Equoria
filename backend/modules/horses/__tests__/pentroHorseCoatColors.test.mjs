@@ -10,17 +10,17 @@
  * Grey is a club standard copy saying grey is rarely tolerated and, if so, only in mares. A standard is a description with no counts, so Roan
  * has no pure-breed evidence (Q-DESK-760) and Grey moves one small step, never to a quoted number (Q-DESK-682 B). Nothing else moves.
  *
- * Colors by name: four Chestnut names, three Bay, two Black, seven Seal Brown and six Grey names. The profile has only nd1 and nd2 at the Dun
+ * Colors by name: four Chestnut names, three Bay, two Black, six Seal Brown and six Grey names. The profile has only nd1 and nd2 at the Dun
  * locus (neither is Dun), rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom, pattern or white gene, so every Dun, Cream,
  * Silver, Roan and seal-brown-modifier name (Seal Brown Roan, Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino, ...) has its own
- * never-rolls check, and the seven plain Seal Brown shades each have a named share check.
+ * never-rolls check, and the six plain Seal Brown shades each have a named share check.
  *
  * Expected shares are hard-coded percents of the whole breed (or of the Grey family on a forced stream), worked by hand from the weights (E
  * 0.20/0.42/0.38, Agouti black 0.30, Bay 0.60, Seal Brown 0.10, Grey 0.02) and, for the Grey names, enumerated by script over the 54 E x Agouti x
  * Dun combinations at G/g (the Grey name is a fixed function of the genotype), never read from the seed under test. Old shares by the same
  * arithmetic: Grey 7, Roan 3, Chestnut 18.6 visible, Bay 44.64, Black 22.32, Seal Brown 7.44 (percent of founders). New shares: see the constants.
  * Chestnut splits Light 30 / Red 40 / Dark 23.15625 / Liver 6.84375 of the family, Bay Standard 40 / Golden 30 / Mahogany 30, Black 50 / 50, Seal Brown
- * one seventh each (the engine's own splits, the same as every other breed's). Every tolerance is 4.2 sampling deviations of its own share, capped
+ * one sixth each (the engine's own splits, the same as every other breed's). Every tolerance is 4.2 sampling deviations of its own share, capped
  * at 0.15 points for a shade or name and 0.3 for a family; the genotype shares use the same rule. The weight maps and shade maps are also
  * pinned exactly, so a weight moved by 0.05 fails.
  *
@@ -52,7 +52,7 @@
  * Rose and Dapple (fix round 1: 0.15 points was only 3.1 to 3.75 sampling deviations there); it is now 1.9M rolls, and every name takes 4.2 sd (White 0.1481, below
  * the 0.15 limit, which is itself 4.26 sd there). Runtime about 210 s the whole file (measured 209 s).
  *
- * Seal Brown is 7.84% of founders, above the 5% line, so its seven shades are checked on the whole-breed stream. Grey (2%) has no shadeBias entry:
+ * Seal Brown is 7.84% of founders, above the 5% line, so its six shades are checked on the whole-breed stream. Grey (2%) has no shadeBias entry:
  * its six names are checked on a forced G/g stream within the family AND on the whole-breed stream, and the Grey family share on the whole stream.
  * Seeds are fixed before any run and never picked until a test passed.
  *

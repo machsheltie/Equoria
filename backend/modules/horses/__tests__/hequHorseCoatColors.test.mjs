@@ -14,7 +14,7 @@
  *   Bay shades        Standard 10.1783, Golden 7.6337, Mahogany 7.6337
  *   Chestnut shades   Red 8.5199, Light 6.3899, Dark + Liver 6.3899
  *   Black shades      Nonfading 9.9399, Fading 9.9399
- *   Seal Brown shades 0.6248 each (seven shades, equal)
+ *   Seal Brown shades 0.7289 each (six shades, equal)
  * Seal brown is only At/At and At/a (A/At shows bay). The dun share is far too small to read the base split from the main stream, so a stream with
  * D/nd2 forced and gray off checks the dun bases within the family (Red Dun 30, Grulla 28,
  * Bay Dun 35.84, Seal Dun 6.16 percent of dun). No cream or roan locus is open, so Seal Buckskin,

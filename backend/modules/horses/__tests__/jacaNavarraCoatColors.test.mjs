@@ -12,7 +12,7 @@
  * their coats (no horses row is touched).
  *
  * Colors by name (the engine names them): Standard Chestnut (no Chestnut shade entry, so one name), Bay shades (Standard, Golden, Mahogany),
- * Black shades (Nonfading, Fading), seven Seal Brown shades. The profile has only nd1 and nd2 at the Dun locus (neither is Dun), g/g only at
+ * Black shades (Nonfading, Fading), six Seal Brown shades. The profile has only nd1 and nd2 at the Dun locus (neither is Dun), g/g only at
  * Grey, rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin,
  * Seal Perlino, Seal Brown Roan and every other Seal Brown modifier, Dun, Cream, Silver, Roan and Grey name have their own never-rolls check.
  *
@@ -22,7 +22,7 @@
  * 15.1827, Golden Bay 7.6063, Mahogany Bay 18.971, Nonfading and Fading Black 20.25 each, Seal Brown shades 1.1057 each. New shares: Standard
  * Chestnut 5.0, Standard Bay 16.0262, Golden Bay 8.0289, Mahogany Bay 20.0249, Nonfading and Fading Black 21.375 each, Seal Brown shades
  * 1.1671 each (the Black-based and Bay-family shares all scale by 0.95/0.90 because the visible Chestnut share fell). Seal Brown rolls
- * seven equal slots (14.2857 each of the family). Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a
+ * six equal slots (16.6667 each of the family). Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a
  * shade or name and 0.3 for a family; the genotype shares use a fixed 0.3 points. The E and A weight maps and the shade maps are also pinned
  * exactly, so a weight moved by 0.05 fails even where slot rounding would roll the same shades.
  *
@@ -46,7 +46,7 @@
  * with the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's (zero mismatches). Seeds:
  * whole-breed 20268601, forced Seal Brown 20268602, fixed before any run; the six offset seeds are a scratch sweep, not committed. Largest
  * deviation over all seven seeds and every check: 2.77 sampling deviations (Seal Brown names). Every seal-brown modifier the profile can
- * produce has a named check: the seven plain shades (Standard, Dark, Light, Sealskin, Black, Mahogany, Chocolate Seal Brown) roll by name;
+ * produce has a named check: the six plain shades (Standard, Dark, Light, Black, Mahogany, Chocolate Seal Brown) roll by name;
  * Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino and Seal Brown Roan cannot roll and each has its own never-rolls check.
  *
  * Documented cost (constants only, Q-DESK-682 B): the sample gives no breed-wide chestnut rate (0 of 56 typed), so no gap to a target

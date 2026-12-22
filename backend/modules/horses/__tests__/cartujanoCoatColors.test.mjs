@@ -15,7 +15,7 @@
  * Hard-coded targets, as shares of all generated horses (Seal Brown counts apart from Bay, Q-DESK-672):
  *   Grey 75   Bay 10.5834   Seal Brown 1.6659   Chestnut 7.5   Black 5.25
  * No Dun, Roan, Cream, Silver, Pinto or other major white.
- * Streams: 400k main rolls, tolerance 0.3 on families and 0.15 on shades; 300k forced-loci rolls check the seven Seal
+ * Streams: 400k main rolls, tolerance 0.3 on families and 0.15 on shades; 300k forced-loci rolls check the six Seal
  * Brown shades inside the Seal Brown family.
  * Every roll uses the real generator and color engine with the real seed profile and its own seeded RNGs.
  *

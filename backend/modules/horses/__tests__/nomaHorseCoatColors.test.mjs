@@ -18,8 +18,8 @@
  *   Seal Brown = 0.895 * 0.77 * 0.100 = 6.8915 (At/At 0.0116 + At/a 0.0884), Bay 43.5545.
  *   Agouti pairs follow the Seal Brown split ruling (Q-DESK-672) exactly: A/A 0.64p, A/At 0.32p, At/At 0.04p with
  *   p = 0.29; A/a 0.8q, At/a 0.2q with q = 0.442 (migration 20261217460000).
- *   Chestnut shades 0.3 / 0.4 / 0.3, Bay shades 0.3 / 0.4 / 0.3, Black shades 0.5 / 0.5 and the seven Seal
- *   Brown shades one seventh each, all unchanged.
+ *   Chestnut shades 0.3 / 0.4 / 0.3, Bay shades 0.3 / 0.4 / 0.3, Black shades 0.5 / 0.5 and the six Seal
+ *   Brown shades one sixth each, all unchanged.
  * Not added: Cream, true Dun, Roan and body spotting. The single older pale horse (kawarage) has no genotype,
  * so it is not evidence of any color in the breed; nothing is admitted at the Q-DESK-752 rare default.
  * Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two G/g parents can

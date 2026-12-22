@@ -12,8 +12,8 @@
  * Dun shade key checks; each asserted the dun assignment this ruling removes. Nothing else was weakened.
  *
  * Hard-coded percents of the whole breed (88 non-roan horses, E/E 0.8235, At/At 0.04 of the bay-based horses):
- *   plain Bay 69.5693 (the bead's six shades 0.49 / 0.09 / 0.12 / 0.09 / 0.16 / 0.05), plain Seal Brown 2.8987 (seven
- *   shades, one seventh each), Chestnut 15.532 (0.29 / 0.32 / 0.11 / 0.07 / Dark + Liver 0.21), Bay Roan 9.4867,
+ *   plain Bay 69.5693 (the bead's six shades 0.49 / 0.09 / 0.12 / 0.09 / 0.16 / 0.05), plain Seal Brown 2.8987 (six
+ *   shades, one sixth each), Chestnut 15.532 (0.29 / 0.32 / 0.11 / 0.07 / Dark + Liver 0.21), Bay Roan 9.4867,
  *   Seal Brown Roan 0.3953, Red Roan 2.118 (roan 12). Old shares: Dun 54 -> 0, Bay family 28 -> 72.468, Chestnut 6 ->
  *   15.532, Roan 12 -> 12.
  *

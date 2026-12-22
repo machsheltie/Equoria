@@ -4,7 +4,7 @@
  * Targets, as shares of the whole generated breed (A_Agouti A/A 0.3392, A/At 0.1696, At/At 0.0212,
  * A/a 0.376, At/a 0.094; At/At and At/a are seal brown, 11.52%):
  *   Bay 88.48%   Golden 20, Standard 40, Mahogany 40 of it (17.70 / 35.39 / 35.39)
- *   Seal Brown 11.52%   seven shades at one seventh each (1.646 apiece)
+ *   Seal Brown 11.52%   six shades at one sixth each (1.92 apiece)
  * No Black or Chestnut horse is rolled at the start. The e and a alleles stay in the breed as
  * carriers (E/e and A/a, At/a founders), so a bred foal may inherit them; the odds are the bead's
  * game estimates, never shown to players.
@@ -60,7 +60,7 @@ describe('Auvergne coat colors (Equoria-euu1q)', () => {
     'Chocolate Seal Brown',
   ];
 
-  it('rolls only the three Bay shades and the six Seal Brown shades: no Black, Chestnut or other base', () => {
+  it('rolls only the seven Bay names and the six Seal Brown shades: no Black, Chestnut or other base', () => {
     expect([...counts.keys()].sort()).toEqual(
       [
         'Golden Bay',

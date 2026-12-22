@@ -15,7 +15,7 @@
  * unchanged; the study's golden sheen (73.3%) is not a Cream or Champagne gene, and "golden copper Chestnut" shade priority
  * and the ten documented chestnut shades are left for Dot's research.
  *
- * Colors by name (the engine names them): Chestnut, Bay, Black, seven Seal Brown shades and six Grey stages. The breed has no
+ * Colors by name (the engine names them): Chestnut, Bay, Black, six Seal Brown shades and six Grey stages. The breed has no
  * Dun (only nd1 and nd2), Cream, Roan or pattern gene, so none of those rolls. Every share is a hard-coded percent of the
  * whole breed, enumerated by script over all E, A, G and D genotypes through the real namer (Chestnut 57, Bay 25.327, Black
  * 8.55, Seal Brown 4.123, Grey 5), with the engine's own shade slots (Chestnut 3-4-3, Bay 3-4-3, Black 5-5, Seal Brown 7

@@ -16,9 +16,9 @@
  * breed already has), Cream (none), the classic Roan share (5%), Grey (10%), the pangare rate (0.10), the dorsal stripe
  * and any Seal Brown genotype for noir pangare. A Dun, Roan or Pangare rate would need Dot's research (Q-DESK-752/684).
  *
- * Colors by name (the engine names them; grey hides everything under it): Chestnut, Bay, Black and seven Seal Brown
+ * Colors by name (the engine names them; grey hides everything under it): Chestnut, Bay, Black and six Seal Brown
  * shades, Bay Dun, Grulla, Red Dun, Seal Dun, the roans (Red Roan, Blue Roan, Bay Roan, Seal Brown Roan) and four dun
- * roans, and six Grey names chosen by genotype hash. Every share below is a hard-coded percent of the whole breed (or of
+ * roans, and six Grey names that a new horse rolls. Every share below is a hard-coded percent of the whole breed (or of
  * the family on a forced stream), enumerated over all 360 E, A, D, G and Rn genotypes through the real namer, with the
  * engine's own shade slots (Chestnut, Bay, Dun families 3-4-3 slots, Black 5-5, Seal Brown 7 equal, Red Roan 5-4-2 of
  * 11, Blue Roan 4-4-2); never read from the seed. Every shade check is capped at 0.15 points, every family check at 0.3,

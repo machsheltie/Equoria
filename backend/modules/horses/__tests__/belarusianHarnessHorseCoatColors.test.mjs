@@ -12,7 +12,7 @@
  * fit: Palomino 0.3060 (target 0.25) and Buckskin 0.4171 (0.4788 with Seal Buckskin; target 0.5). Nothing else moves: the
  * base mix, Dun (D/nd2 0.2234, Q-DESK-716), Seal Brown (20% At) and every white-marking value are unchanged.
  *
- * Colors by name (the engine names them): Standard, Golden, Blood, Copper, Mahogany and Honey Bay; seven Seal Brown shades;
+ * Colors by name (the engine names them): Standard, Golden, Blood, Copper, Mahogany and Honey Bay; six Seal Brown shades;
  * five Chestnut names (Dark and Liver Chestnut share one shade key); Nonfading and Fading Black; Bay Dun, Red Dun, Grulla and
  * Seal Dun; and the Cream coats Classic, Golden, Light, Dark, Chocolate and Isabella Palomino, Classic, Golden, Buttermilk
  * and Copper Buckskin, Seal Buckskin, Smoky Black, Dunalino, Dunskin, Seal Brown Dunskin and Smoky Grulla. The breed carries

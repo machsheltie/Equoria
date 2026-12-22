@@ -322,7 +322,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     }
   });
 
-  it('rolls the six seal brown shades evenly (each 1/7 of the 3.26 percent)', () => {
+  it('rolls the six seal brown shades evenly (each 1/6 of the 3.26 percent)', () => {
     const each = (37.0855 * sealShare) / 6;
     const sealHorses = sealBrownNames.map(name => families.Bay.counts.get(name) ?? 0);
     for (const [index, name] of sealBrownNames.entries()) {

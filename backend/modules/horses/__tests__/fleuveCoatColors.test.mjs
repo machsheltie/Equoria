@@ -21,7 +21,7 @@
  *   every non-Grey coat name               0.675104-12.0089088%                whole breed (1,050,000)    0.15   >= 4.0
  *   Chestnut/Bay/Seal Brown/Black/Grey     23.36/30.022272/4.725728/14.892/27%  whole breed               0.30   >= 4.0
  *   one-copy Grey (G/g) and G/G genotypes  22% and 5%                          whole breed                0.30 / 0.15   >= 4.0
- *   seven Seal Brown shades                14.2857% each                       forced family (1,000,000)    0.15   >= 4.0
+ *   six Seal Brown shades                16.6667% each                       forced family (1,000,000)    0.15   >= 4.0
  * Real-namer lockstep: 20,000 forced Seal Brown horses, zero shade/name mismatches. All 33 possible Seal Brown modifier
  * names have individual zero checks and an exhaustive namer-set lock. Runtime target: about 90 seconds.
  *

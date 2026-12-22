@@ -16,7 +16,7 @@
  * so no white step under Q-DESK-783 A). Visible Bay labels in the studies are not read as typed Bay (no ASIP, STX17 or Seal Brown
  * claim). New enumerated founder shares after Grey: Chestnut 46.75, Bay 17.5048065, Seal Brown 3.10769775, Black 17.63749575, Grey 15.
  *
- * Colors by name (the engine names them): Chestnut, Bay, Black, seven Seal Brown shades and six Grey stages. The breed has no
+ * Colors by name (the engine names them): Chestnut, Bay, Black, six Seal Brown shades and six Grey stages. The breed has no
  * Dun (only nd1 and nd2), Cream, Roan or pattern gene, so none of those rolls. Every share is a hard-coded percent of the whole
  * breed, enumerated by script over all E, A, G and D genotypes through the real namer, with the engine's own shade slots
  * (Chestnut 3-4-3, Bay 3-4-3, Black 5-5, Seal Brown 7 equal) and its genotype-hash Grey stages; never read from the seed. Every

@@ -28,7 +28,7 @@
  *   Bay          21.55 %  W       Coat           600000   0.15  4.14 (Standard Bay; Golden and Mahogany 4.73)
  *   Chestnut     13.53 %  W       Coat           600000   0.15  5.13 (Red Chestnut; Light and Dark 5.89)
  *   Black        9.74 %   W       Coat           600000   0.15  5.40 (each of 2 shades)
- *   Seal Brown   3.51 %   F       ShadeFamilies  900000   0.15  4.07 (each of 7 shades, a seventh)
+ *   Seal Brown   3.51 %   F       ShadeFamilies  900000   0.15  4.07 (each of 6 shades, a sixth)
  *   Bay Dun      1.87 %   F       ShadeFamilies  1720000  0.15  4.02 (Standard, 40 per cent of the family)
  *   Red Dun      1.18 %   F       ShadeFamilies  1720000  0.15  4.02 (Light, 40 per cent)
  *   Grulla       0.85 %   F       ShadeFamilies  1720000  0.15  4.02 (each of 5 shades, a fifth)
@@ -41,7 +41,7 @@
  * Stream W: whole-breed, tolerance in points of all horses. Stream F: forced loci, tolerance in points of the family.
  * "Coat" is this file; "ShadeFamilies" is barbHorseShadeFamilies.test.mjs, split off to keep each file within about 90 s.
  *
- * The seven Seal Brown shades are also read on the whole-breed stream as a cross-check only (0.5 per cent of all
+ * The six Seal Brown shades are also read on the whole-breed stream as a cross-check only (0.5 per cent of all
  * horses each, 16.5 sd at 0.15 points, so that check alone is loose; the coverage is the Seal Brown forced stream).
  * Seal Brown modifiers the profile can produce, each named below: Seal Brown Roan, Seal Dun (one Dun copy, D/nd1 or
  * D/nd2), Seal Buckskin (one Cream copy) and Seal Brown Dunskin (Cream and Dun). Seal Dun (0.305 per cent of founders,

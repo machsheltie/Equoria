@@ -28,7 +28,7 @@
  *   Seal Brown          4.86%          forced-loci within-family, 7 (1.0M)     .1470 of the family's own share each    4.20
  *   Family checks on the whole-breed stream: Chestnut .1766, Black .1213, Bay .1569, Seal Brown .0763, Bay with Seal Brown
  *   .1649 (all 4.20). Genotype shares on the whole stream: e/e .1766, E/e .1714, E/E .0963, a/a .1627 points (4.20).
- *   Seal Brown is 4.86% of founders and its seven shades 0.694% each, so they get a forced-loci stream (E/e and E/E at 0.37:0.08,
+ *   Seal Brown is 4.86% of founders and its six shades 0.81% each, so they get a forced-loci stream (E/e and E/E at 0.37:0.08,
  *   At/a and At/At at 0.10:0.008, every other locus as seeded) checked within the family. Every seal brown modifier the namer
  *   can name is checked by its own name, and none rolls (no Dun, Cream, Pearl, Champagne, Silver or Roan gene).
  * Seeds: whole-breed 20264301, forced seal brown 20264302 (arbitrary, fixed before any run). Five other pairs of seeds were run

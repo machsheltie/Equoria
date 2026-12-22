@@ -11,7 +11,7 @@
  * copies roll as seal brown, a coat the bead does not list. The fit is Bay 13.44 and Seal Brown 0.56
  * (owner question queued). The expected shares below are hard-coded constants from the bead's targets:
  * 22 x 0.6364 = 14.0 of the non-gray pool is bay-brown, of which 96% (13.44) is Bay and 4% (0.56)
- * Seal Brown; each bay shade is 13.44 x (target / 14); the seal brown shades take the ruling's seven
+ * Seal Brown; each bay shade is 13.44 x (target / 14); the seal brown shades take six
  * equal weights (0.56 / 7 = 0.08 each). Gray 78 and Black 8 are the bead's.
  *
  * Representation, solved in order: gray G/g 0.78 first (gray hides the base coat), then the base mix of
@@ -147,7 +147,7 @@ describe('Spanish Norman coat colors (Equoria-dxuby)', () => {
 
   it('rolls every seal brown shade and no coat on the seal brown base other than the six shades', () => {
     // Seal brown is rare (0.56 of all horses, 0.08 per shade), so a 0.15 tolerance would say nothing;
-    // each of the seven shades must appear in the 300000-roll stream instead.
+    // each of the six shades must appear in the 300000-roll stream instead.
     for (const name of sealBrownNames) {
       expect([name, otherShades.has(name)]).toEqual([name, true]);
     }

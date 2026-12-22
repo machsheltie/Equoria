@@ -14,7 +14,7 @@
  * 0.081. Grey stays at 5%: the studbook's 0.7% and 1.5% say it is rare, but a 5-point step would remove Grey entirely, so it
  * is left for Dot and Stacey. White markings stay: Dot's audit draws no marking inference from the color tables.
  *
- * Colors by name (the engine names them): Chestnut, Bay, Black, seven Seal Brown shades and six Grey stages. The breed has no
+ * Colors by name (the engine names them): Chestnut, Bay, Black, six Seal Brown shades and six Grey stages. The breed has no
  * Dun (only nd1 and nd2), Cream, Roan or pattern gene, so none of those rolls. Every share is a hard-coded percent of the
  * whole breed, enumerated by script over all E, A and G genotypes through the real namer (Chestnut 14.25, Bay 43.9926, Black
  * 29.47375, Seal Brown 7.28365, Grey 5), with the engine's own shade slots (Chestnut 3-4-3, Bay 2-4-4, Black 5-5, Seal

@@ -32,7 +32,7 @@
  *   Chestnut plain 27.0048 (stratum)        e/e forced      Light 30, Red 40, Dark+Liver 30 (in family)  140k   0.15  4.24
  *   Bay plain 32.4996 (stratum)             non-seal bay    Golden 30, Standard 40, Mahogany 30          195k   0.15  4.16
  *   Black plain 12.5385 (stratum)           a/a forced      Fading 50, Nonfading 50                       35k   0.15  4.48
- *   Seal Brown plain 5.1153 (stratum)       seal Agouti     each of 7 shades 1/7 of the family             4k   0.15  5.30
+ *   Seal Brown plain 5.1153 (stratum)       seal Agouti     each of 6 shades 1/6 of the family             4k   0.15  5.30
  *   Palomino 2.700   (under 5 per cent)     selectShade     Light 30, Golden 40, Dark 30                 1.8M   0.15  4.11
  *   Buckskin 3.223   (under 5 per cent)     selectShade     Buttermilk 30, Golden 40, Classic 30         1.8M   0.15  4.11
  *   Smoky Black 1.251 (under 5 per cent)    selectShade     standard 100 (one shade)                     1.8M   0.15  n/a
@@ -69,7 +69,7 @@
  * Reduced-sensitivity trade made for runtime (Codex fix 2): the linked name/shade rolls per family are 5,000 (were 20,000),
  * so a very rare stray name is less likely to show there; the never-rolls streams above cover the Seal Brown names.
  * Runtime: measured in jest through the lock, jest wall time 87.6 s and 82.0 s (two runs, whole file, 52 tests, timeouts unchanged at 120 s and 150 s per hook). Before the speed round it measured 125.0 s and 139.4 s (two reviewer runs).
- * Seal Brown shade weights are 0.143 each (sum 1.001); the engine normalises, so the test uses exactly 1/7.
+ * Seal Brown shade weights are 0.167 each (sum 1.002); the engine normalises, so the test uses exactly 1/6.
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color

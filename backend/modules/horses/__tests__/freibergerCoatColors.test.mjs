@@ -14,13 +14,13 @@
  * family. Chestnut, E_Extension, modifiers and shades do not move.
  * Leg white later moved 0.40 -> 0.45 (Equoria-o2tnd, Q-DESK-967 A); freibergerMarkings.integration.test.mjs rolls it.
  *
- * Colors by name: Chestnut shades, Black shades, Bay shades and seven Seal Brown shades. The profile has no gene for Grey,
+ * Colors by name: Chestnut shades, Black shades, Bay shades and six Seal Brown shades. The profile has no gene for Grey,
  * Roan, Cream, Silver, Champagne, a pattern or white, and Dun is nd only, so none of them rolls; every Seal Brown modifier
  * name the namer has (Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable,
  * Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun, Seal Brown Roan) has its own never-rolls check.
  *
  * Every expected share is a hard-coded percent of the whole breed, worked by hand from the weights (E_ 0.65; Chestnut and Bay
- * shades split 0.4/0.3/0.3, Black 0.5/0.5, Seal Brown 1/7) and never read from the seed. A tolerance is 4.2 sampling
+ * shades split 0.4/0.3/0.3, Black 0.5/0.5, Seal Brown 1/6) and never read from the seed. A tolerance is 4.2 sampling
  * deviations of its own share, capped at 0.15 points for a shade and 0.3 for a family, so every check measures 4.20 sampling
  * deviations (by script, limit / deviation). The three genotype shares use a fixed 0.3 points (7.31, 12.85 and 7.04 deviations).
  * The seed's four shade weight maps are also pinned exactly.
@@ -38,7 +38,7 @@
  *                                      whole-breed family (1.35M)            0.0967          4.20
  *   Black                7.9950%       whole-breed shade, 2 shades (1.35M)   0.0708          4.20
  *                                      whole-breed family (1.35M)            0.0980          4.20
- * No family is under 5% of founders (Seal Brown, the smallest, is 7.761% and its seven names are 1.1087% each, checked to
+ * No family is under 5% of founders (Seal Brown, the smallest, is 7.761% and its six names are 1.2935% each, checked to
  * 0.0378 points, so halving or doubling it fails), so no forced-loci stream is needed. A weight of A_Agouti moved by 0.05
  * moves true Black by 3.25 points, more than 100 deviations of the 0.3 point genotype check.
  * Seed: whole-breed stream 20261301 (a fixed arbitrary value, never picked until a test passed; five other seeds were tried

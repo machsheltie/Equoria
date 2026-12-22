@@ -35,7 +35,7 @@
  *   Chestnut Light / Red / Dark+Liver   7.000 / 9.333 / 7.000   whole breed          720k    0.15  5.0 / 4.4 / 5.0   0.045
  *   Bay Golden / Standard / Mahogany    8.049 / 10.732 / 8.049  whole breed          720k    0.15  4.7 / 4.1 / 4.7   0.073
  *   Black Fading / Nonfading            6.067 each whole breed                       720k    0.15  5.3   0.065
- *   Seal Brown, each of 7 shades        14.2857 in family   forced Seal Brown loci   900k    0.15  4.1   0.079
+ *   Seal Brown, each of 6 shades        16.6667 in family   forced Seal Brown loci   900k    0.15  4.1   0.079
  *   Cream split Palomino/Smoky/Buckskin/Seal Buckskin  35/18.2/40.248/6.552  Extension+Agouti  1.75M  0.15  4.2/5.1/4.0/8.0  0.075
  *
  * Halving or doubling the Tobiano or the Cream weight moves its share by at least 0.25 points (at least 0.17 for the Cream

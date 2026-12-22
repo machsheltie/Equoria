@@ -13,14 +13,14 @@
  * bayBlackDistribution mean does not move (E and A weights are untouched).
  *
  * Colors by name (the engine names them; grey hides everything under it): Chestnut shades, Black shades, Bay shades,
- * seven Seal Brown shades and six Grey names chosen by genotype hash. No Cream, Dun (nd only), Roan, Silver, Champagne,
+ * six Seal Brown shades and six Grey names that a new horse rolls. No Cream, Dun (nd only), Roan, Silver, Champagne,
  * pattern or white coat can roll. Every seal brown modifier name the namer has has its own never-rolls check; the
  * profile has no gene for any of them.
  *
  * Shade families (every family with a shadeBias entry in the seed, listed by script: Chestnut, Bay, Seal Brown, Black).
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), derived from
  * the new weights (non-grey 0.65; E 0.32/0.42/0.26; A a/a 0.28, seal brown At/At + At/a 0.1008; shade splits 0.4/0.3/0.3
- * Bay and Chestnut, 0.5/0.5 Black, 1/7 Seal Brown) and, for the six grey names, enumerated over all 324 grey genotypes
+ * Bay and Chestnut, 0.5/0.5 Black, 1/6 Seal Brown) and, for the six grey names, enumerated over all 324 grey genotypes
  * of E, A, D, G and Sabino 1 through the real namer's genotype hash; never read from the seed. Every shade and family
  * tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a shade and 0.3 for a family. The
  * genotype shares use a fixed 0.3 points. The seed's four shade weight maps are also pinned exactly.
@@ -43,7 +43,7 @@
  *   genotypes 19.04% 7.64, Bay family genotypes 48.96% 6.00, Grey carriers 35% 6.29, Sabino 1 carriers 40% 6.12, one
  *   copy 30% 6.55, two copies 10% 10.00; worst other-seed deviation 1.79.
  * Families under 5% of founders: Seal Brown only (4.4554%); it gets the whole-breed checks and a forced stream (E/e with
- * At/a, g/g, rn/rn) that checks the seven names within the family at 0.147 points. Its shades come from the engine's own
+ * At/a, g/g, rn/rn) that checks the six names within the family at 0.147 points. Its shades come from the engine's own
  * selectShade on the seed's weights; a lockstep check of 30,000 horses, each drawn by the real generator with the loci
  * forced and named by the real namer, proves the namer's shade and name equal the direct roll's on the same random
  * numbers (zero mismatches). The seven names roll 1/7 each (14.2857% of the family). Seeds: whole-breed stream 20261251,
@@ -99,7 +99,7 @@ const sealNameOfShade = {
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
-// Seal Brown is 4.4554% of founders (under 5%): its own forced-loci stream checks the seven names within the family.
+// Seal Brown is 4.4554% of founders (under 5%): its own forced-loci stream checks the six names within the family.
 const forcedStream = {
   family: 'Seal Brown',
   seed: 20261252,

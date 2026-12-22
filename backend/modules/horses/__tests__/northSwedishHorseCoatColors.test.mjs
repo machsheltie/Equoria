@@ -33,7 +33,7 @@
  * 4.2 sampling standard deviations of its own share, capped at 0.15 points for a shade and 0.3 for a family, so halving or
  * doubling any weight fails. Streams (every stream has its own seed; none was chosen after a run):
  *   family stream (1M founders), seed 20261222701: family, Grey, Dun and every dun coat; Bay, Chestnut, Black shades.
- *   seal stream (900k, forced seal brown base), seed 20261222702: the seven Seal Brown shades and each seal modifier.
+ *   seal stream (900k, forced seal brown base), seed 20261222702: the six Seal Brown shades and each seal modifier.
  *   palomino stream (400k, forced e/e, n/Cr, no dun), seed 20261222703; buckskin stream (400k, forced E-positive,
  *   non-black, n/Cr, no dun), seed 20261222704: their shades within the family.
  *
@@ -498,7 +498,7 @@ function buildChecks(data) {
       shadeCap,
     ),
   );
-  // Forced seal brown population: each of the seven shades and each modifier by name.
+  // Forced seal brown population: each of the six shades and each modifier by name.
   for (const name of sealBrownNames) {
     checks.push(
       makeCheck(

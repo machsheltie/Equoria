@@ -20,8 +20,8 @@
  * the audit also says registry art does not by itself show that recessive carriers cannot exist (Chestnut 3% stays).
  *
  * Colors by name (enumerated over all 18 E x A genotypes through the real namer; the D weights name nothing because only
- * nd alleles are allowed): Standard Chestnut 3%, Standard Bay 6.5184%, seven Seal Brown shades (Standard, Dark, Light,
- * Sealskin, Black, Mahogany, Chocolate) 1.2416% together, and Nonfading Black and Fading Black 89.24% together split
+ * nd alleles are allowed): Standard Chestnut 3%, Standard Bay 6.5184%, six Seal Brown shades (Standard, Dark, Light,
+ * Black, Mahogany, Chocolate) 1.2416% together, and Nonfading Black and Fading Black 89.24% together split
  * 0.6 / 0.4 by the Black shade weights. No Grey, Cream, Dun, Roan, Silver, Champagne, pattern or white coat can roll.
  * Every share below is a hard-coded percent (of the whole breed, or of the family on a forced stream); never read from the
  * seed. Every shade check is capped at 0.15 points, every family check at 0.3, each at 4.2 sampling deviations of its own

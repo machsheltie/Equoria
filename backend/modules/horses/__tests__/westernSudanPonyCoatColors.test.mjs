@@ -11,7 +11,7 @@
  * roll as seal brown, a coat the bead does not list. The bay family (Bay plus Seal Brown) stays 35:
  * Bay 33.6 and Seal Brown 1.4 (owner question queued). The expected shares below are hard-coded
  * constants from the bead's targets: each bay shade is 0.96 x its bead target (33.6 / 35); the
- * seal brown shades take the ruling's seven equal weights (1.4 / 7 = 0.2 each). Gray 43 and
+ * seal brown shades take six equal weights (1.4 / 6 = 0.2333 each). Gray 43 and
  * Chestnut 22 are the bead's.
  *
  * Representation, solved in order: gray G/g + G/G first (gray hides the base coat), then the base mix
@@ -161,7 +161,7 @@ describe('Western Sudan Pony coat colors (Equoria-v0x9q)', () => {
 
   it('rolls every seal brown shade and no coat on the seal brown base other than the six shades', () => {
     // Seal brown is rare (1.4 of all horses, 0.2 per shade), so a 0.15 tolerance would say little on
-    // each shade; every one of the seven must appear, and the family total is held to 0.3.
+    // each shade; every one of the six must appear, and the family total is held to 0.3.
     for (const name of sealBrownNames) {
       expect([name, sealStream.has(name)]).toEqual([name, true]);
     }

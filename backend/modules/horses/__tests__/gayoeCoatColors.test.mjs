@@ -95,7 +95,7 @@ const familyPercent = {
   Black: blackTotal,
   'Seal Brown': sealBrownPercent,
 };
-// seal brown coats: seven equal shades (documented default 1/7 each). The family is small (about 1.2
+// seal brown coats: six equal shades (documented default 1/6 each). The family is small (about 1.2
 // percent of all horses), so the tolerance is 0.04, below the 0.05 shift a 0.05 weight change causes.
 const sealShadeChecks = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map((key, index) => ({
   names: [sealBrownNames[index]],

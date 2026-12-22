@@ -17,7 +17,7 @@
  * (Equoria-rm07z), so the pinned maps below are the parsed ones; neither roan can roll here anyway.
  *
  * Colors by name (the engine names them; grey hides everything under it): Chestnut shades, Black shades, Bay shades,
- * seven Seal Brown shades and six Grey names chosen by genotype hash. No Roan (Bay Roan, Red Roan, Blue Roan, Seal Brown
+ * six Seal Brown shades and six Grey names that a new horse rolls. No Roan (Bay Roan, Red Roan, Blue Roan, Seal Brown
  * Roan never roll; each has its own never-rolls check), no Dun (nd only), Cream, Silver, Champagne, pattern or white
  * coat can roll. Every seal brown modifier name the namer has (Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal
  * Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its
@@ -27,7 +27,7 @@
  * Red Roan, Blue Roan). Every expected share is a hard-coded percent of the whole breed (or of the family on the forced
  * stream), enumerated by script over every genotype combination of the real generator and namer (shade by slot, Grey
  * names by the real genotype hash), never read from the seed. Shade splits are 0.3/0.4/0.3 Bay and Chestnut, 0.5/0.5
- * Black and 1/7 Seal Brown. Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a
+ * Black and 1/6 Seal Brown. Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a
  * shade and 0.3 for a family; the genotype shares use a fixed 0.3 points. The six shade weight maps are also pinned
  * exactly, so any weight moved by 0.05 fails even where the engine's slot rounding would roll the same shades.
  *
@@ -52,8 +52,8 @@
  * still gets a forced stream: E/e with At/a, g/g, rn/rn, within-family shares at most 0.15 points. Its shades come from
  * the engine's own selectShade on the seed's weights (the call the namer makes for that family); a lockstep check of
  * 30,000 horses, each drawn by the real generator with the loci forced and named by the real namer, proves the namer's
- * shade and color name equal the direct roll's on the same random numbers (zero mismatches). The seven seal brown names
- * roll 1/7 each (14.2857%) on that stream. Standard Bay (19.10%) is capped by the 0.15 point limit at 4.18 deviations.
+ * shade and color name equal the direct roll's on the same random numbers (zero mismatches). The six seal brown names
+ * roll 1/6 each (16.6667%) on that stream. Standard Bay (19.10%) is capped by the 0.15 point limit at 4.18 deviations.
  * Seeds: whole-breed stream 20261240 and forced stream 20261241, fixed before any run and not chosen to pass. Every
  * check passed on all seven seeds; the worst deviation anywhere was 2.38 sampling deviations (Fleabitten Grey).
  *
@@ -107,7 +107,7 @@ const sealNameOfShade = {
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
-// Equoria-cfm2s: the one forced-loci stream (Seal Brown, a family over the 5% line but whose seven shades at 1.02% of the
+// Equoria-cfm2s: the one forced-loci stream (Seal Brown, a family over the 5% line but whose six shades at 1.19% of the
 // breed cannot be pinned to 0.15 points of the family on the whole-breed stream). Every share is a hard-coded percent of
 // the family. The shade roll is the engine's own selectShade on the seed weights, the call calculateBreedPhenotype makes;
 // the lockstep check proves the namer's shade and name equal the direct roll's on the same random numbers.

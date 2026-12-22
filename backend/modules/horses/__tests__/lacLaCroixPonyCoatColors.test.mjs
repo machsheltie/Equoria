@@ -18,8 +18,8 @@
  * 5 points, receiver included:
  *   Dun total 70.0013 -> 70.0000 (Bay Dun 33.3446 -> 33.3440, Seal Dun 4.3329 -> 4.3328, Grulla 21.1936 -> 21.1932, Red Dun 11.1302 -> 11.1300)
  *   Bay family 13.3368 -> 14.2901   Seal Brown family 1.7332 -> 1.8571   Black 8.4769 -> 9.0828   Chestnut 4.4560 -> 4.7700   Grey 2.0000 -> 0
- * Colors by name: Bay Dun, Seal Dun (Seal Brown + dun), Grulla, Red Dun; Standard, Golden, Blood, Copper, Mahogany and Honey Bay; seven Seal
- * Brown names (1/7 each); Nonfading and Fading Black; Standard, Red, Light, Golden and Dark Chestnut (Dark or Liver by genotype, tested together).
+ * Colors by name: Bay Dun, Seal Dun (Seal Brown + dun), Grulla, Red Dun; Standard, Golden, Blood, Copper, Mahogany and Honey Bay; six Seal
+ * Brown names (1/6 each); Nonfading and Fading Black; Standard, Red, Light, Golden and Dark Chestnut (Dark or Liver by genotype, tested together).
  * No Grey, Roan, Cream, Silver, Champagne, pattern or white coat rolls. nd1 and nd2 are not dun; the dun gene here is D (D/nd2 and nd2/nd2).
  * The Seal Brown base can take only Dun here (no Roan, Cream, Pearl, Silver or Grey gene is allowed): Seal Dun is checked by name, and Seal
  * Brown Roan, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal and
@@ -50,7 +50,7 @@
  *                                                                                         0.1348 / 0.1385 / ... 0.1210   4.20   1.63
  *   Seal Brown (<5%)    1.8571%        whole-breed family (600k)                         0.0732                 4.20         1.02
  *                                      whole-breed, seven names 0.2653 each (600k)       0.0279 each            4.20         2.21
- *                                      forced loci E/e At/a nd2/nd2: 14.2857 of family each (2.0M)   0.1039 each   4.20   2.54
+ *                                      forced loci E/e At/a nd2/nd2: 16.6667 of family each (2.0M)   0.1039 each   4.20   2.54
  * Largest deviation over the six seeds and every check: 3.05 sampling deviations (Bay family, offset 55); none reaches 4.2.
  * Seeds: whole-breed stream 20262221, forced Seal Brown stream 20262222, forced Chestnut stream 20262223, fixed before any run; none was
  * chosen to pass.

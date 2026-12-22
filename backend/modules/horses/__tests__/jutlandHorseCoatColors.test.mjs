@@ -20,7 +20,7 @@
  * stay), the nd1/nd2 Dun alleles (not true Dun), white markings, modifiers and shades are checked unchanged below.
  *
  * Colors by name: the enumeration of the real generator and namer gives 26 coat names (six Grey names, Red, Light, Dark
- * and Liver Chestnut, three Bays, two Blacks, seven Seal Brown shade names and Red, Bay, Blue and Seal Brown Roan). Every
+ * and Liver Chestnut, three Bays, two Blacks, six Seal Brown shade names and Red, Bay, Blue and Seal Brown Roan). Every
  * expected share is a hard-coded percent of the whole breed, worked once outside this file by exact enumeration of every
  * genotype the profile can draw (weights multiplied, every Grey name taken from the real namer's genotype hash, every shade
  * split by the engine's own slot counts) and never read from the seed. A tolerance is 4.2 sampling deviations of its own
@@ -289,7 +289,7 @@ describe('Jutland horse coat colors (Equoria-uho65, Q-DESK-682 B)', () => {
       const shadeKey = `${phenotype.colorName}|${phenotype.shade}`;
       shadeCounts.set(shadeKey, (shadeCounts.get(shadeKey) ?? 0) + 1);
     }
-    // Seal Brown is under 5 percent of founders (2.5774): its seven names get a forced-loci stream checked within the
+    // Seal Brown is under 5 percent of founders (2.5774): its six names get a forced-loci stream checked within the
     // family. The shade roll is the engine's own selectShade on the family's seed weights; a lockstep stream of
     // real generator draws (loci forced to a plain seal brown base) proves the namer rolls the same shade.
     const sealRng = seededRng(sealSeed);

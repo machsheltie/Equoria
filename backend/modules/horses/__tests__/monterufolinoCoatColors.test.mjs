@@ -21,7 +21,7 @@
  *
  * Colors by name (enumerated through the real namer; the D weights name nothing because only nd alleles are allowed):
  * Chestnut 20% = Light 6, Red 8, Dark or Liver (together) 6; Bay 40.96% = Golden 8.192, Standard 16.384, Mahogany 16.384;
- * seven Seal Brown shades 7.04% together (1.005714 each); Nonfading Black 16 and Fading Black 16. No Grey, Cream, Dun, Roan,
+ * six Seal Brown shades 7.04% together (1.173333 each); Nonfading Black 16 and Fading Black 16. No Grey, Cream, Dun, Roan,
  * Silver, Champagne, pattern or white coat can roll. Every share is a hard-coded percent of the whole breed; never read from
  * the seed. Every shade check is capped at 0.15 points, every family check at 0.3, each at no less than 4 sampling
  * deviations of its own share (see the meta-test).

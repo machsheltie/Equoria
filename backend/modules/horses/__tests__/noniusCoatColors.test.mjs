@@ -14,14 +14,14 @@
  * Chestnut (checked below by the real inheritance function). Rabicano has no pure-breed evidence and comes out (Q-DESK-650). Sooty,
  * Pangare and Flaxen are ordinary shading and stay (Q-DESK-650 retains ordinary shading; silence is no Q-DESK-682 B direction). Nothing else moves; existing horses keep their coats (no horses row is touched).
  *
- * Colors by name (the engine names them): Standard, Golden and Mahogany Bay (0.4/0.3/0.3), Nonfading and Fading Black (0.5/0.5), seven
- * Seal Brown names (1/7 each). No Chestnut, Grey, Roan, Dun (nd1/nd2 only), Cream, Silver, Champagne, pattern or white can roll. Every
+ * Colors by name (the engine names them): Standard, Golden and Mahogany Bay (0.4/0.3/0.3), Nonfading and Fading Black (0.5/0.5), six
+ * Seal Brown names (1/6 each). No Chestnut, Grey, Roan, Dun (nd1/nd2 only), Cream, Silver, Champagne, pattern or white can roll. Every
  * Seal Brown modifier name the namer has (Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom
  * Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check: the profile has no gene for any.
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked by hand from the weights
  * (a/a 0.6 -> Black 60; A/a 0.28 + A/A 0.032 + A/At 0.016 -> Bay 32.8, split 0.4/0.3/0.3 -> 13.12, 9.84, 9.84; At/At 0.002 + At/a 0.07 ->
- * Seal Brown 7.2, 1/7 each = 1.0286; Black shades 30 each) and never read from the seed. A tolerance is 4.2 sampling deviations of its
+ * Seal Brown 7.2, 1/6 each = 1.2; Black shades 30 each) and never read from the seed. A tolerance is 4.2 sampling deviations of its
  * own share, capped at 0.15 points for a shade and 0.3 for a family (the 30% Black shades bind the cap at 4.14 deviations). The three
  * genotype shares use a fixed 0.3 points (8.76, 7.75 and 7.75 deviations). The seed's shade weight maps, the E and A weights are also
  * pinned exactly, so a weight moved by 0.05 fails.

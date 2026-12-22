@@ -31,7 +31,7 @@
  *
  * Seal brown (owner ruling Q-DESK-672): 20 percent of the A copies are At, so seal brown is 3.0791 of every 100 horses,
  * taken from inside the bay target (bay 31.9108 plain + seal brown 3.0791 = 34.9899), and cream on it is Seal Buckskin
- * (0.4119, inside the buckskin family). The seven seal brown shades are one seventh of the seal share each.
+ * (0.4119, inside the buckskin family). The six seal brown shades are one sixth of the seal share each.
  *
  * KNOWN COST (owner question Q-DESK-740, answered A: accept about 3.2 palomino and 4.7 buckskin): cream rolls
  * independently of base colour, so palomino : buckskin follows chestnut : bay and the bead's palomino 4 / buckskin 4
@@ -48,7 +48,7 @@
  * over the sampling deviation of its own share, measured from the same constants):
  *   family (shadeBias)  whole-breed share   stream (rolls)                 tolerance      sd multiple
  *   Bay                 31.9108%            6 shades (1.0M)                0.0526-0.1500  4.13-4.20
- *   Seal Brown           3.0791%            7 names, one seventh (1.0M)    0.0278         4.20
+ *   Seal Brown           3.0791%            6 names, one sixth (1.0M)    0.0278         4.20
  *   Chestnut            24.1778%            5 shade checks (1.0M)          0.0542-0.1122  4.20
  *   Black                8.7474%            2 shades (1.0M)                0.0590-0.1053  4.20
  *   Palomino             3.2346%            6 shades (1.0M)                0.0169-0.0444  4.20
@@ -202,7 +202,7 @@ const shadeChecks = [
   { names: ['Copper Buckskin'], family: 'Buckskin', key: 'copper', familyPercent: buckskinPlainFamily },
 ].map(check => ({ ...check, percent: beadShare(check.names, check.family) * check.familyPercent }));
 
-// Seal brown's seven shades, one seventh of the seal share each, and the other named coats, all on the whole stream.
+// Seal brown's six shades, one sixth of the seal share each, and the other named coats, all on the whole stream.
 const sealShadeChecks = sealBrownNames.map(name => ({ names: [name], percent: sealBrownShare / 6 }));
 const otherNameChecks = [
   { names: ['Smoky Black'], percent: smokyBlack },

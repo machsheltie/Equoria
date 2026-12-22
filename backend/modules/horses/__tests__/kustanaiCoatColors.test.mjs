@@ -18,15 +18,15 @@
  * account is not a Grey or Roan assay), and no white-marking, modifier, shade or other locus value moves.
  *
  * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay
- * shades, seven Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan and six Grey names
- * chosen by genotype hash. No Dun (nd only), Cream, Silver, Champagne, pattern or white coat can roll. Every Seal Brown
+ * shades, six Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan and six Grey names
+ * that a new horse rolls. No Dun (nd only), Cream, Silver, Champagne, pattern or white coat can roll. Every Seal Brown
  * modifier name the namer has (Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal
  * Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check; Seal Brown
  * Roan, the one modifier the profile can produce, has its own share check.
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked from the
  * weights (non-grey plain 0.9 x 0.92 = 0.828, roan 0.9 x 0.08 = 0.072; Bay and Chestnut shades split 0.4/0.3/0.3, Black
- * 0.5/0.5, Seal Brown 1/7; the six Grey names are the exact weighted enumeration of the Grey founder genotypes through
+ * 0.5/0.5, Seal Brown 1/6; the six Grey names are the exact weighted enumeration of the Grey founder genotypes through
  * the real namer) and never read from the seed. A tolerance is 4.2 sampling deviations of its own share, capped at 0.15
  * points for a shade and 0.3 for a family, so every check measures 4.20 sampling deviations (by script, limit /
  * deviation). The five genotype shares use a fixed 0.3 points (7.22, 9.66, 6.98, 11.62 and 12.85 deviations). The seed's
@@ -65,7 +65,7 @@
  * namer, proves the namer's shade and color name equal the direct roll's on the same random numbers (zero mismatches).
  * The Red Roan and Blue Roan stored shades are slot-rounded by the engine: Red Roan (light 0.45, standard 0.35, dark 0.20)
  * rolls 5, 4, 2 of 11 slots (light 45.4545%, standard 36.3636%, dark 18.1818% of the family) and Blue Roan (0.4, 0.4, 0.2)
- * rolls 4, 4, 2 of 10; the seven Seal Brown names roll 1/7 each.
+ * rolls 4, 4, 2 of 10; the six Seal Brown names roll 1/6 each.
  * Seeds: whole-breed stream 20261291, forced streams 20261292, 20261293 and 20261294 (fixed arbitrary values, never
  * picked until a test passed; five other seeds were tried by scratch script and all checks passed on each).
  * Runtime about 120 s whole file.

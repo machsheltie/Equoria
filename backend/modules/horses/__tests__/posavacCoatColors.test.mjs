@@ -22,15 +22,15 @@
  * kulas have no counted source, and Roan 4% has no counted evidence, so none of them moves. No white-marking, modifier, shade or
  * other locus value moves. Existing horses keep their coats (no horses row is touched).
  *
- * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay shades, seven
- * Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan and six Grey names chosen by genotype hash. No
+ * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay shades, six
+ * Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan and six Grey names that a new horse rolls. No
  * Dun (nd only), Cream, Silver, Champagne, pattern or white coat can roll. Every Seal Brown modifier name the namer has (Seal Dun, Seal
  * Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal
  * Brown Dun) has its own never-rolls check; Seal Brown Roan, the one modifier the profile can produce, has its own share check.
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked by hand from the
  * weights (non-grey plain 0.95 x 0.96 = 0.912, roan 0.95 x 0.04 = 0.038; Black 0.8 x 0.075 x 0.912 = 5.472; Bay family 0.8 x 0.796 x
- * 0.912 = 58.0762, split Bay shades 0.4/0.3/0.3; Seal Brown 0.8 x 0.129 x 0.912 = 9.4118, 1/7 each; the six Grey names are the exact weighted enumeration of the Grey
+ * 0.912 = 58.0762, split Bay shades 0.4/0.3/0.3; Seal Brown 0.8 x 0.129 x 0.912 = 9.4118, 1/6 each; the six Grey names are the exact weighted enumeration of the Grey
  * founder genotypes through the real namer, deterministic over 30 streams, by script) and never read from the seed. A tolerance is 4.2
  * sampling deviations of its own share, capped at 0.15 points for a shade and 0.3 for a family (Standard Bay's cap binds: 4.10
  * deviations, every other check 4.20). The five genotype shares use a fixed 0.3 points (8.71, 14.68, 7.95, 15.99 and 17.79
@@ -67,9 +67,9 @@
  * with the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's on the same random
  * numbers (zero mismatches).
  * The Red Roan and Blue Roan stored shades are slot-rounded by the engine: Red Roan (light 0.45, standard 0.35, dark 0.20 since Equoria-rm07z; was rose, cherry, rust, pinkish, amber, wine)
- * rolls 5, 4, 2 of 11 slots (light 45.4545%, standard 36.3636%, dark 18.1818% of the family; the Red Roan forced stream is 1.8M rolls, up from 1.6M, so the 4 sampling-deviation sizing rule still holds for the wider shares) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10; the seven Seal Brown names
- * roll 1/7 each.
- * Seals and modifiers: the seven plain Seal Brown shades (Standard, Dark, Light, Sealskin, Black, Mahogany, Chocolate Seal Brown) roll by
+ * rolls 5, 4, 2 of 11 slots (light 45.4545%, standard 36.3636%, dark 18.1818% of the family; the Red Roan forced stream is 1.8M rolls, up from 1.6M, so the 4 sampling-deviation sizing rule still holds for the wider shares) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10; the six Seal Brown names
+ * roll 1/6 each.
+ * Seals and modifiers: the six plain Seal Brown shades (Standard, Dark, Light, Black, Mahogany, Chocolate Seal Brown) roll by
  * name; Seal Brown Roan has its own share check; Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal
  * Brown, Sable, Seal Brown Pearl Cream, Silver Seal and Silver Seal Brown Dun cannot roll and each has its own never-rolls check.
  * Seeds: whole-breed stream 20261281, forced streams 20261282, 20261283 and 20261284 (fixed arbitrary values, never picked until a test

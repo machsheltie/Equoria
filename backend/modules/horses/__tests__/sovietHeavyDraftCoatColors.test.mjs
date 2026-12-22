@@ -14,7 +14,7 @@
  * The white markings of Equoria-h24y4 (Q-DESK-853 A) already moved and are checked unchanged below. Nothing else moves.
  *
  * Colors by name: the enumeration of the real generator and namer gives 20 coat names (plain Chestnut, Bay, Black and
- * seven Seal Brown shade names, Red Roan, Bay Roan, Blue Roan and Seal Brown Roan). Every expected share is a hard-coded
+ * six Seal Brown shade names, Red Roan, Bay Roan, Blue Roan and Seal Brown Roan). Every expected share is a hard-coded
  * percent of the whole breed, worked once outside this file by exact enumeration of every genotype the profile can draw
  * (108 combinations of E, A, D and Rn, weights multiplied, every shade split by the engine's own slot counts, on a
  * 770-slot grid so the 7, 10 and 11-slot families are exact) and never read from the seed. A tolerance is 4.2 sampling
@@ -46,7 +46,7 @@
  *   Red Roan              20261230     2,000,000   0.1145-0.1479       4.20
  *   Blue Roan             20261231     2,000,000   0.1188-0.1455       4.20
  *   Seal Brown (above) is the third: 1,000,000 rolls, seed 20261223, 0.1470, 4.20, worst other 2.08.
- * Seal Brown (4.0152%, seven names) additionally has a lockstep check of 30,000 real generator draws (loci forced to a
+ * Seal Brown (4.0152%, six names) additionally has a lockstep check of 30,000 real generator draws (loci forced to a
  * plain seal brown base) named by the real namer against a twin direct roll (zero mismatches).
  * Name lists (Roan) list every name the profile can roll on any seed (the breed has no Silver, Grey, Cream or Dun gene,
  * so those lists are empty and checked empty); a test fails when a rolled name with Roan, Silver or Grey in it is

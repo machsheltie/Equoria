@@ -25,8 +25,8 @@
  *   whole    1,150,000 rolls, the seed as it is;
  *   dun        600,000 rolls, Gray fixed off, True Dun forced to D/nd1 at 0.1 and nd2/nd2 at 0.9 (forced loci), so the Dun family (2.76
  *              percent of founders) rolls at 10 percent and its four coats are checked at 0.7 to 4.5 percent each;
- *   seal       1,013,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the seven Seal Brown
- *              shades roll at one seventh of the family each.
+ *   seal       1,013,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the six Seal Brown
+ *              shades roll at one sixth of the family each.
  * Every expected share is hard-coded in percent of its stream, measured by exact enumeration of the genotype weights through the
  * real namer and the real shade slots (never read from the seed under test). Every check's tolerance is the smaller of its cap (0.15
  * points for a coat, 0.3 for a family, a gray share or a genotype) and 4.2 sampling deviations of its own share; a meta-test fails
@@ -38,13 +38,13 @@
  *   check                              streams (rolls)        count  tolerance        sd multiple
  *   every coat of the whole breed     whole (1.0M)           20     0.0186-0.1500    4.07-4.20
  *   the four Dun coats                dun (0.6M)             4      0.0457-0.1128    4.20-4.20
- *   Seal Brown, each of 7 shades      seal (0.9M), 14.2857   7      0.1500-0.1500    4.07-4.07
+ *   Seal Brown, each of 6 shades      seal (0.9M), 16.6667   6      0.1500-0.1500    4.07-4.07
  *   5 families and gray               whole (1.0M)           6      0.0688-0.2062    4.20-4.20
  *   Dun family                        dun (0.6M), 10.0       1      0.1627-0.1627    4.20-4.20
  *   genotypes                         whole (1.0M)           15     0.0457-0.2089    4.20-4.20
  * Families under 5 percent of founders (Dun 2.76) are checked by name on the whole stream and again inside the forced Dun stream, where
  * the rarest Dun coat (Seal Dun, 0.714 percent) rolls about 4,300 times; Seal Brown (6.37) is checked on the whole stream and inside
- * its forced stream, where each checked shade (14.2857 percent) rolls about 128,000 times. The big non-Dun coats of the Dun stream are
+ * its forced stream, where each checked shade (16.6667 percent) rolls about 169,000 times. The big non-Dun coats of the Dun stream are
  * not checked there (their shares leave the cap under 4 deviations at 0.6M rolls); the whole stream checks them. Every Seal Brown
  * modifier the namer can produce here has its own named check (Seal Dun); this breed allows no Cream, Pearl, Roan or Silver, so Seal
  * Buckskin, Seal Brown Roan, Seal Brown Dunskin and Seal Brown Pearl Cream cannot roll, and a meta-test names every Seal Brown coat the

@@ -67,7 +67,7 @@
  * nd2/nd2, its shade the engine's own selectShade roll on the seed's weights (the call the namer makes for that
  * family), 1.0M rolls, seed 20261214790. A lockstep of 30,000 horses, each drawn by the real generator with those
  * loci forced and named by the real namer, proves the namer's shade and name equal the direct roll's on the same
- * random numbers (zero mismatches; the seven seal brown names are the only names it rolls). Bay Dun, Red Dun and
+ * random numbers (zero mismatches; the six seal brown names are the only names it rolls). Bay Dun, Red Dun and
  * Grulla have the single shade standard (weight 1), so they have no shade split to read within the family;
  * their founder shares are the name checks on the whole-breed dun stream, and a profile check pins each map.
  * Streams and seeds: whole breed 20261214782 (genotypes), 20261214783 (dun names), 20261214784 (roan names),
@@ -94,7 +94,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Newfoundland pony.txt');
 const rolls = 100000;
 const familyRolls = 2000000;
-// Equoria-ntarr round 1: Seal Brown is 4.97 percent of founders (under 5), so its seven shades also get a
+// Equoria-ntarr round 1: Seal Brown is 4.97 percent of founders (under 5), so its six shades also get a
 // forced-loci stream (E non-e, At/At or At/a, g/g, rn/rn, nd2/nd2) read within the family.
 const forcedRolls = 1000000;
 const lockstepRolls = 30000;
@@ -132,7 +132,7 @@ const sealBrownNames = [
 ];
 const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const sealNameOfShade = Object.fromEntries(sealKeys.map((key, index) => [key, sealBrownNames[index]]));
-// Every shade of the seven seal brown shades is one seventh of the family (14.2857 percent), hard-coded.
+// Every shade of the six seal brown shades is one sixth of the family (16.6667 percent), hard-coded.
 const sealForcedPercent = 16.6667;
 // Loci that make every horse a seal brown plain horse: E non-e, A At/At or At/a, g/g, rn/rn, nd2/nd2.
 const sealForcedLoci = index => ({

@@ -36,7 +36,14 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 );
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
-  previous.alleleWeights.A_Agouti = { ...previous.alleleWeights.A_Agouti, 'a/a': 0.4, 'A/a': 0.32, 'At/a': 0.08 };
+  previous.alleleWeights.A_Agouti = {
+    'a/a': 0.4,
+    'A/a': 0.32,
+    'A/A': 0.128,
+    'A/At': 0.064,
+    'At/At': 0.008,
+    'At/a': 0.08,
+  };
   return previous;
 };
 

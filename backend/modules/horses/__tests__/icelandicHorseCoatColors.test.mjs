@@ -16,7 +16,7 @@
  * white markings, modifiers and shades are checked unchanged below.
  *
  * Colors by name: the enumeration of the real generator and namer gives 69 coat names (six Grey names, plain Chestnut,
- * Bay, Black and seven Seal Brown shade names, Palomino, Buckskin, Dun, Grulla, Cream, Silver and Roan names). Every
+ * Bay, Black and six Seal Brown shade names, Palomino, Buckskin, Dun, Grulla, Cream, Silver and Roan names). Every
  * expected share is a hard-coded percent of the whole breed, worked once outside this file by exact enumeration of every
  * genotype the profile can draw (weights multiplied, every Grey name taken from the real namer's genotype hash, every shade
  * split by the engine's own slot counts) and never read from the seed. A tolerance is 4.2 sampling deviations of its own
@@ -77,7 +77,7 @@
  * are also 4.20 sampling deviations at the 0.3 cap.
  * Families under 5% of founders: all but Chestnut, Bay and Black. Each also has a within-family stream (table above), checked
  * within the family at 0.15 points or less, so a halved, doubled or 0.05-shifted shade weight fails there. Seal Brown (3.129%,
- * seven names) additionally has a lockstep check of 30,000 real generator draws (loci forced to a plain seal brown base)
+ * six names) additionally has a lockstep check of 30,000 real generator draws (loci forced to a plain seal brown base)
  * named by the real namer against a twin direct roll (zero mismatches). The whole-breed stream still checks every shade through
  * the real generator and namer.
  * Name lists (Roan, Silver, Grey) list every name the profile can roll on any seed; a test fails when a rolled name with
@@ -452,7 +452,7 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
       const shadeKey = `${phenotype.colorName}|${phenotype.shade}`;
       shadeCounts.set(shadeKey, (shadeCounts.get(shadeKey) ?? 0) + 1);
     }
-    // Seal Brown is under 5 percent of founders (3.129): its seven names get a forced-loci stream checked within the
+    // Seal Brown is under 5 percent of founders (3.129): its six names get a forced-loci stream checked within the
     // family. The shade roll is the engine's own selectShade on the family's seed weights; a lockstep stream of
     // real generator draws (loci forced to a plain seal brown base) proves the namer rolls the same shade.
     const sealRng = seededRng(sealSeed);

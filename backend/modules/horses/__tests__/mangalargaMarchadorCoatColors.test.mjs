@@ -17,7 +17,7 @@
  * selectShade stream per shadeBias family (seed 20262409, one shared generator):
  *   whole           1,000,000 rolls, the seed as it is;
  *   rare              800,000 rolls, Grey off and Roan, Cream and Pearl each forced to "absent or one copy" at one half;
- *   seal              900,000 rolls, forced Seal Brown loci (Grey off, E/e or E/E, At/a or At/At, nothing else): each shade at 1/7;
+ *   seal              900,000 rolls, forced Seal Brown loci (Grey off, E/e or E/E, At/a or At/At, nothing else): each shade at 1/6;
  *   sealModifiers     900,000 rolls, forced Seal Brown loci with Roan 14, Cream 15 and Pearl 15 percent, so every Seal Brown
  *                     modifier (Seal Brown Roan, Seal Brown Pearl Cream, Seal Buckskin) rolls in its own named check.
  * Every expected share is hard-coded in percent of its stream, measured by exact enumeration of the genotype weights (including the
@@ -49,7 +49,7 @@
  *   Seal Brown modifiers       Roan 13.685%     sealModifiers                   900,000   0.0764 (2.37 sd)      0.0753 (2.33 sd)
  *   every coat, whole breed    35 coats         whole                         1,000,000   0.0610 (2.55 sd)      0.0854 (3.53 sd)
  *   every coat, rare stream    34 coats         rare                            800,000   0.0383 (2.07 sd)      0.0169 (3.11 sd)
- *   Seal Brown, each of 7      14.2857% each    seal                            900,000   0.0466 (1.26 sd)      0.0822 (2.23 sd)
+ *   Seal Brown, each of 6      16.6667% each    seal                            900,000   0.0466 (1.26 sd)      0.0822 (2.23 sd)
  *   genotypes (25 pairs)       as seeded        whole                         1,000,000   0.1106 (2.41 sd)      0.0648 (2.34 sd)
  * Palomino, Buckskin and Smoky Black Pearl roll on a founder only through Cream plus Pearl; Bay, Chestnut and Black Pearl need two
  * Pearl copies, which are not allowed, so their tables are checked by selectShade alone. Seal Buckskin has no shadeBias entry

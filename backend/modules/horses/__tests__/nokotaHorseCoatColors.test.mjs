@@ -39,16 +39,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nokota horse.t
 const rolls = 400000;
 
 // The old contract's constants (the seed before Equoria-0j9ot).
-const old = {
-  'a/a': 0.4,
-  'A/a': 0.3168,
-  'A/A': 0.1267,
-  'A/At': 0.064,
-  'At/At': 0.008,
-  'At/a': 0.08,
-  'A+/A': 0.0013,
-  'A+/a': 0.0032,
-};
+const old = { 'a/a': 0.4, 'A/a': 0.32, 'A/A': 0.128, 'A/At': 0.064, 'At/At': 0.008, 'At/a': 0.08 };
 const extensionDominant = 0.9; // E/E 0.5 + E/e 0.4, unchanged
 const sealShare = old['At/At'] + old['At/a']; // of all Agouti weight, old
 const oldBlackBase = extensionDominant * old['a/a'];

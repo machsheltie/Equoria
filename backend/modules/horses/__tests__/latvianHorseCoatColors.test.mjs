@@ -20,7 +20,7 @@
  *   every other coat name                  0.0194-13.5818%     whole breed (1,050,000)        0.15     >= 4.0
  *   Chestnut/Bay/Seal Brown/Black/Grey     21.89/43.21/7.23/27.16/0.5% whole breed            0.30     >= 4.0
  *   G/g genotype and Grey phenotype        0.5%                whole breed                    0.05     4.2
- *   seven Seal Brown shades                14.2857% each       forced family (1,000,000)        0.15     >= 4.0
+ *   six Seal Brown shades                16.6667% each       forced family (1,000,000)        0.15     >= 4.0
  *   viable G/G foals from G/g x G/g        25%                 inheritance (60,000)           0.80     >= 4.0
  * Bay shades roll 3:4:4 (Golden:Standard:Mahogany) because the 0.25/0.4/0.35 weights are all multiples of 0.05 and the
  * shade picker rounds them to 10 slots (coatShade.mjs, Equoria-n67nc); the seed weights themselves are unchanged.

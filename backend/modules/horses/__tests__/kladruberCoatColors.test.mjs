@@ -21,8 +21,8 @@
  *   1.8116 -> 1.5097, Light Dapple 0.6599 -> 0.5616). The Bay family (Bay + Seal Brown) moves 14.70 -> 12.25.
  *
  * Colors by name (the engine names them; grey hides everything under it): Standard Bay (no Bay shade map, one name), Standard Chestnut
- * (e/e 0.02 of founders; no Chestnut shade map), Nonfading and Fading Black (0.6/0.4), seven Seal Brown names (1/7 each) and six Grey names
- * chosen by the genotype hash. No Roan, Dun, Cream, Silver, Champagne, pattern or white coat rolls. Every seal brown modifier name the
+ * (e/e 0.02 of founders; no Chestnut shade map), Nonfading and Fading Black (0.6/0.4), six Seal Brown names (1/6 each) and six Grey names
+ * that a new horse rolls. No Roan, Dun, Cream, Silver, Champagne, pattern or white coat rolls. Every seal brown modifier name the
  * namer could give (Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable,
  * Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check.
  *

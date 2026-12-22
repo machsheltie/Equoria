@@ -43,16 +43,7 @@ const rolls = 410000;
 
 // The old contract's constants (the seed before Equoria-bpvad).
 const old = {
-  A_Agouti: {
-    'a/a': 0.3,
-    'A/a': 0.3326,
-    'A/A': 0.1774,
-    'A/At': 0.0896,
-    'At/At': 0.0112,
-    'At/a': 0.084,
-    'A+/A': 0.0018,
-    'A+/a': 0.0034,
-  },
+  A_Agouti: { 'a/a': 0.3, 'A/a': 0.336, 'A/A': 0.1792, 'A/At': 0.0896, 'At/At': 0.0112, 'At/a': 0.084 },
   blackVisible: 0.78 * 0.7 * 0.3,
   bayFamilyVisible: 0.78 * 0.7 * 0.7,
   chestnutVisible: 0.78 * 0.3,

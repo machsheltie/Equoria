@@ -16,8 +16,8 @@
  * Grey and Light Dapple Grey are pinned by hard-coded constants, and a wrong Sabino 1 weight fails them.
  *
  * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay
- * shades, seven Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan (a roan on the seal
- * brown base gets its own name, never counted as Bay Roan) and six Grey names chosen by genotype hash. No Dun (nd only),
+ * shades, six Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan (a roan on the seal
+ * brown base gets its own name, never counted as Bay Roan) and six Grey names that a new horse rolls. No Dun (nd only),
  * Cream, Silver, Champagne, pattern or white coat can roll. Every seal brown modifier name the namer has (Seal Dun, Seal
  * Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal,
  * Silver Seal Brown Dun) has its own never-rolls check; Seal Brown Roan, the one modifier the profile can produce, has
@@ -26,7 +26,7 @@
  * Shade families (every family with a shadeBias entry in the seed, listed by script from the seed: Bay, Seal Brown,
  * Black, Chestnut, Red Roan and Blue Roan). Every expected share in this file is a hard-coded percent of the whole breed
  * (or of the family on a forced stream), enumerated by script over every genotype combination of the real generator and
- * namer and never read from the seed. Shade splits are 0.4/0.3/0.3 Bay and Chestnut, 0.5/0.5 Black and 1/7 Seal Brown.
+ * namer and never read from the seed. Shade splits are 0.4/0.3/0.3 Bay and Chestnut, 0.5/0.5 Black and 1/6 Seal Brown.
  * Every shade and family tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a shade and
  * 0.3 for a family; the check is limited by the cap only for the two Black shades (17.28% each: 4.16 deviations) and
  * the forced shares of Chestnut medium (4.11), Red Roan light (4.04) and Red Roan standard (4.18). The six genotype shares use a fixed 0.3 points (at least 6.3 deviations;
@@ -68,7 +68,7 @@
  * random numbers (zero mismatches). Chestnut rolls Light Chestnut 30%, Red Chestnut 40% and Dark or Liver Chestnut 30% of
  * the family; the Red Roan and Blue Roan stored shades are slot-rounded by the engine (Red Roan light 0.45, standard
  * 0.35, dark 0.20 rolls 5, 4, 2 of 11 slots: 45.4545, 36.3636, 18.1818% of the family; Blue Roan 0.4, 0.4, 0.2 rolls 4, 4,
- * 2 of 10); the seven seal brown names roll 1/7 each (14.2857%).
+ * 2 of 10); the six seal brown names roll 1/6 each (16.6667%).
  * Seeds: whole-breed stream 20261230, forced streams 20261231 (Red Roan), 20261232 (Blue Roan), 20261233 (Seal Brown)
  * and 20261234 (Chestnut), fixed before any run and not chosen to pass. Every check passed on the committed seeds and on
  * the six other seeds; the worst deviation anywhere was 3.30 sampling deviations (Black Seal Brown shade, offset 66),

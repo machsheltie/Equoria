@@ -224,16 +224,7 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
     expect(families.roan[1]).toBeLessThan(families.roan[0]);
     expect(families.roan[1]).toBeGreaterThan(0.01);
     // Every genotype weight moves at most 5 points.
-    const oldA = {
-      'a/a': 0.25,
-      'A/a': 0.3564,
-      'A/A': 0.1901,
-      'A/At': 0.096,
-      'At/At': 0.012,
-      'At/a': 0.09,
-      'A+/A': 0.0019,
-      'A+/a': 0.0036,
-    };
+    const oldA = { 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 };
     for (const [genotype, before] of Object.entries(oldA)) {
       expect(Math.abs(profile.alleleWeights.A_Agouti[genotype] - before)).toBeLessThanOrEqual(cap);
     }

@@ -49,7 +49,7 @@
  *   Seal base Seal Buckskin           0.325 of At/At      forced At/At      2M     0.0169          4.20     1.37
  *   Seal base Seal Brown Dunskin      0.175 of At/At      forced At/At      2M     0.0124          4.20     0.93
  *   Seal base plain (no Dun/Cream)    64.675 of At/At     forced At/At      2M     0.1420          4.20     1.51
- *     Seal shades (within plain)      14.2857 of family   forced At/At      2M     0.1292          4.20     2.79
+ *     Seal shades (within plain)      16.6667 of family   forced At/At      2M     0.1292          4.20     2.79
  *   Black shades (within family)      23-77 of family     forced Black      1.5M   0.1443          4.20     0.69
  *   Palomino shades (within family)   16.67 of family     forced Palomino   1.5M   0.1278          4.20     2.25
  *   Buckskin shades (within family)   25 of family        forced Buckskin   1.5M   0.1485          4.20     2.50

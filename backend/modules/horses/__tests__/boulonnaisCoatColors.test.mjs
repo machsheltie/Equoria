@@ -20,7 +20,7 @@
  *   Red Roan       1.0500          0.3003
  *   Black (plain)  12.1275         13.0896  (Nonfading 0.5, Fading 0.5 of it)
  *   Bay (plain)    8.4672          9.1389
- *   Seal Brown     1.4553          1.5708   (seven shades, one seventh each)
+ *   Seal Brown     1.4553          1.5708   (six shades, one sixth each)
  *   Chestnut       9.4500          10.1997  (light 0.3, Red 0.4, dark 0.3; dark is Dark and Liver Chestnut)
  *
  * Streams (every size is a hard-coded constant sized to the 4 sampling deviation need of its rarest check, and the last

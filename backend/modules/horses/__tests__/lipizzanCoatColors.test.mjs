@@ -13,7 +13,7 @@
  *   check                               target     stream (rolls)              cap    sd multiple
  *   n/Cr, W20/w, SB1/n, SW2/n founders  0.5% each  whole breed genotypes (1,000,000)  0.05   7.1
  *   Grey family (phenotype)             88%        whole breed (300,000)       0.30   4.2
- *   seven Seal Brown shades             14.2857%   forced family (1,000,000)     0.15   >= 4.0
+ *   six Seal Brown shades             16.6667%   forced family (1,000,000)     0.15   >= 4.0
  *   Seal Buckskin (Seal Brown + Cream)  100% of forced n/Cr At/a E/e g/g horses (named check)
  * Halving or doubling any rare weight moves its share by 0.25 points, five times the tolerance, so it fails.
  *

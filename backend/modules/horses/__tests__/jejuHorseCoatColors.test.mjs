@@ -14,9 +14,9 @@
  * carries Tobiano, and breeding keeps any listed genotype.
  *
  * Colors by name (the engine names them; Grey hides everything under it, Tobiano is a pattern flag that does not change
- * the base name): plain Chestnut, Bay and Black shades, seven Seal Brown shades, Palomino, Buckskin, Smoky Black, Dun
+ * the base name): plain Chestnut, Bay and Black shades, six Seal Brown shades, Palomino, Buckskin, Smoky Black, Dun
  * names (Red Dun, Bay Dun, Grulla, Dunskin, Dunalino, Smoky Grulla, Seal Dun, Seal Buckskin, Seal Brown Dunskin), the
- * Roan names (Bay, Red, Blue, Seal Brown, and the dun and cream roans) and six Grey names chosen by genotype hash. All 33
+ * Roan names (Bay, Red, Blue, Seal Brown, and the dun and cream roans) and six Grey names that a new horse rolls. All 33
  * seal brown modifier names the real namer can produce (a test enumerates its output and fails if one is added or
  * dropped): the 29 the profile cannot produce (no Silver, Champagne, Pearl or Mushroom gene) each have their own
  * never-rolls check; Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin, the four the profile
@@ -40,7 +40,7 @@
  *   Grey carriers, Tobiano carriers   17%, 10%, 10%         whole breed (665,000), fixed 0.3  0.3000       6.51, 8.15, 8.15
  *     and Tobiano phenotype
  *   G/G and TO/TO two-copy            0.5% each             whole breed (665,000)           0.0363           4.20
- *   Seal Brown within family          14.2857% x 7          forced, seed 20261241 (880,000)    0.1500        4.021
+ *   Seal Brown within family          16.6667% x 6          forced, seed 20261241 (880,000)    0.1500        4.021
  *   Palomino, Buckskin, Bay Dun       30/40/30              forced, seeds 20261242-20261243   0.1463-0.1500  4.027-4.20
  *     Bay Dun (one shared selectShade stream, 1,730,000 rolls each; Bay Dun seed 20261246)
  *   Grulla within family              20 x 5                forced, seed 20261244             0.1500

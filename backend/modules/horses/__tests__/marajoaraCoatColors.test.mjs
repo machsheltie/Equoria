@@ -20,7 +20,7 @@
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so seal brown is
  * counted INSIDE Bay (At/a 0.07 and At/At 0.019 over the non-a/a 0.825 = 10.79%). Cream on that
- * base is named Seal Buckskin and counted with Buckskin; the seven Seal Brown shades are each 1/7
+ * base is named Seal Buckskin and counted with Buckskin; the six Seal Brown shades are each 1/6
  * of the seal coats. The bead's Bay and Buckskin shade shares apply to the A/A, A/At and A/a rest
  * (bayKept 89.21%). No roan, dun or other modifier is allowed on At, so there is no Seal Brown Roan
  * or Seal Dun; cream on seal is the only modifier and it is named and counted here.

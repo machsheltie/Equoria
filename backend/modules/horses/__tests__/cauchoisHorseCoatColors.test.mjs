@@ -11,7 +11,7 @@
  * chestnut):
  *   Blue Roan 42.6688 (light 0.4 / standard 0.4 / dark 0.2), Bay Roan 17.4144, Seal Brown Roan 3.9168 (roan 64),
  *   plain Black 24.0012 (Nonfading 0.77, Fading 0.23), plain Bay 9.7956 (the bead's six shades 0.49 / 0.09 / 0.12 / 0.09
- *   / 0.16 / 0.05), plain Seal Brown 2.2032 (seven shades, one seventh each). Black bases 66.67, Bay family 33.33.
+ *   / 0.16 / 0.05), plain Seal Brown 2.2032 (six shades, one sixth each). Black bases 66.67, Bay family 33.33.
  *
  * Streams (Equoria-bllre; every size is a hard-coded constant sized to the 4 sampling deviation need of its rarest
  * check, and the last test reads those same constants and fails below a literal 4):

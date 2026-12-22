@@ -19,15 +19,15 @@
  * other locus do not move (Dot's audit finds no Dun assay and no representative marking data for this cohort).
  *
  * Colors by name (the engine names them; grey hides everything under it): Chestnut shades, Black shades, Bay shades,
- * seven Seal Brown shades, Red Dun (chestnut with Dun), Bay Dun, Grulla (black with Dun), Seal Dun (seal brown with Dun)
- * and six Grey names chosen by genotype hash. No Roan, Cream, Silver, Champagne, pattern or white coat can roll. The other
+ * six Seal Brown shades, Red Dun (chestnut with Dun), Bay Dun, Grulla (black with Dun), Seal Dun (seal brown with Dun)
+ * and six Grey names that a new horse rolls. No Roan, Cream, Silver, Champagne, pattern or white coat can roll. The other
  * Seal Brown modifier names the namer has (Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal
  * Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun, Seal Brown Roan) each have their own
  * never-rolls check; Seal Dun, the one modifier the profile can produce on the seal brown base, has its own share check.
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked from the
  * weights (non-grey 0.93, Dun carrier 0.03 of those, Bay and Black shades by slot: Bay 0.3/0.4/0.3, Chestnut 0.3/0.4/0.3,
- * Black 0.5/0.5, Seal Brown 1/7; the six Grey names are the exact weighted enumeration of the 72 Grey founder genotypes
+ * Black 0.5/0.5, Seal Brown 1/6; the six Grey names are the exact weighted enumeration of the 72 Grey founder genotypes
  * through the real namer) and never read from the seed. A tolerance is 4.2 sampling deviations of its own share, capped
  * at 0.15 points for a shade and 0.3 for a family, so every check measures 4.20 sampling deviations (by script, limit /
  * deviation). The five genotype shares use a fixed 0.3 points. The seed's seven shade weight maps are also pinned
@@ -71,7 +71,7 @@
  * within the family at most 0.15 points; a lockstep check of 30,000 horses per family, each drawn by the real generator
  * with the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's on
  * the same random numbers (zero mismatches). The stored shades are exact slot shares: Red Dun 40/30/30, Bay Dun
- * 30/40/30, Grulla 20 each of five, the seven Seal Brown names 1/7 each.
+ * 30/40/30, Grulla 20 each of five, the six Seal Brown names 1/6 each.
  * Seeds: whole-breed stream 20261301, forced streams 20261302 to 20261305 (fixed arbitrary values, never picked until a
  * test passed; five other seeds were tried by scratch script and all checks passed on each).
  * Runtime about 110 s whole file.

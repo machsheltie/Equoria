@@ -14,7 +14,7 @@
  *
  * Colors by name (enumerated over all 36 E x A x G genotypes through the real namer; Gray hides everything under it and its
  * six names come from the genotype hash): Chestnut 28.6046% (shades Standard 0.29, Red 0.32, Light 0.11, Golden 0.07, Dark and
- * Liver together 0.21), Bay 47.5251% (Standard 0.49, Golden 0.09, Blood 0.12, Copper 0.09, Mahogany 0.16, Honey 0.05), seven
+ * Liver together 0.21), Bay 47.5251% (Standard 0.49, Golden 0.09, Blood 0.12, Copper 0.09, Mahogany 0.16, Honey 0.05), six
  * Seal Brown shades 6.5106% together (equal), Black 6.3596% (Nonfading 0.77, Fading 0.23), and Gray 11.0000%. No Dun, Cream,
  * Silver, Roan, Champagne, pattern or white coat can roll: those loci hold one allele pair. Dark Chestnut and Liver Chestnut
  * share one shade key, so they are checked together. Every share below is a hard-coded percent (of the whole breed, or of
@@ -347,12 +347,10 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
       true,
     ]);
 
-  it('rolls only the named coats and every named coat appears (Dark Chestnut is named Liver Chestnut by the engine)', () => {
+  it('rolls only the named coats and every named coat appears', () => {
     expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
     for (const name of knownNames) {
-      if (name !== 'Dark Chestnut') {
-        expect([name, shadeCounts.has(name)]).toEqual([name, true]);
-      }
+      expect([name, shadeCounts.has(name)]).toEqual([name, true]);
     }
   });
 

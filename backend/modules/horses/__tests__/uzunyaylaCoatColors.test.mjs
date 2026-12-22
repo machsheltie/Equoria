@@ -17,9 +17,9 @@
  * Brown of 49.87; Q-DESK-682 B caps one correction at 5 points per family and forbids moving to a quoted number, so any
  * remaining gap is left for a later step.
  *
- * Colors by name (the engine names them): Bay (three shades), Seal Brown (seven shades, equal), Black (two), Chestnut (three
+ * Colors by name (the engine names them): Bay (three shades), Seal Brown (six shades, equal), Black (two), Chestnut (three
  * shade slots; Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together)
- * and six Grey stages picked by genotype hash. Every share below is a hard-coded percent of the whole breed, enumerated by
+ * and six Grey stages that a new horse rolls. Every share below is a hard-coded percent of the whole breed, enumerated by
  * script (family x shade weight; Grey stages by the real namer), never read from the seed. Every shade check is capped at 0.15
  * points, every family check at 0.3, each at 4 sampling deviations or more of its own share (tolerance = min(cap, 4.2
  * deviations)).
@@ -36,7 +36,7 @@
  *   Chestnut shades on the whole-breed stream: Light/Dark+Liver .0437, Red .0503 (4.20 each); family checks on that stream: Bay
  *   .1813, Seal Brown .1038, Black .1807, Chestnut .0784, Bay with Seal Brown .1842 (all 4.20).
  *   Chestnut is under 5% of founders, so it gets its own forced-loci stream (E_Extension e/e only, g/g, A and D as seeded) checked
- *   within the family; its family share on the whole stream is checked too. Seal Brown is 8.69% of founders and its seven
+ *   within the family; its family share on the whole stream is checked too. Seal Brown is 8.69% of founders and its six
  *   shades 1.2416% each, so they sit on the whole-breed stream at 4.2 deviations.
  *   Every seal brown modifier the namer can name is checked by its own name, and none rolls (no true Dun, Cream, Pearl,
  *   Champagne, Silver or Roan gene).

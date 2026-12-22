@@ -16,7 +16,7 @@
  *   Black 94.08 -> 99.00 (+4.92: Nonfading and Fading 47.04 -> 49.50 each)
  *   Bay family 3.2928 -> 0.84 (-2.4528: Standard 1.31712 -> 0.336, Golden and Mahogany 0.98784 -> 0.252)
  *   Seal Brown 0.6272 -> 0.16 (-0.4672: each of seven names 0.0896 -> 0.022857)      Chestnut 2.00 -> 0 (-2.00)
- * Colors by name: Nonfading and Fading Black (0.5/0.5), Standard, Golden and Mahogany Bay (0.4/0.3/0.3), seven Seal Brown names (1/7 each).
+ * Colors by name: Nonfading and Fading Black (0.5/0.5), Standard, Golden and Mahogany Bay (0.4/0.3/0.3), six Seal Brown names (1/6 each).
  * No Chestnut, Grey, Roan, Dun, Cream, Silver, Champagne, pattern or white coat rolls. nd1 and nd2 are not dun. The Seal Brown base can
  * take no modifier here (no Roan, Dun, Cream, Pearl or Silver gene is allowed): Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown
  * Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal and Silver Seal Brown Dun each have
@@ -37,7 +37,7 @@
  *                                      forced loci, Golden, Mahogany 30 (2.0M) 0.1361 / 0.1361     4.20         0.77, 1.47           1.35, 1.47
  *   Seal Brown          0.1600%        whole-breed, 7 names at 0.022857 (2.0M) 0.0045 each         4.20         0.24-1.77            1.04-1.86
  *   (under 5%)                         whole-breed family (2.0M)               0.0119              4.20         1.59                 1.72
- *                                      forced loci E/e At/a, 7 names 14.2857   0.1038 each         4.20         0.30-1.57            1.18-2.57
+ *                                      forced loci E/e At/a, 6 names 16.6667   0.1038 each         4.20         0.30-1.57            1.18-2.57
  *   Chestnut            0.0000%        out: exact weight maps, e/e never rolls, never-rolls checks (Chestnut names)
  * Largest deviation over the six seeds and every check: 2.57 sampling deviations (forced Seal Brown, Standard Seal Brown); none is within 4.2.
  * Seeds: whole-breed stream 20262311, forced Seal Brown stream 20262312, forced Bay stream 20262313, fixed before any run; none was

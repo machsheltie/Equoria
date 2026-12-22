@@ -9,7 +9,7 @@
  * starter mix (Q-DESK-680) and the one-copy Sabino 1 flag (Q-DESK-683) stay as they were and wait on Dot's research.
  *
  * Colors by name (the engine names them; no Grey, Roan, Dun, Tobiano or white-pattern gene rolls): Gold, Classic, Amber and
- * Sable Champagne, four Chestnut names, Bay and Black names, seven Seal Brown shades, the one-Cream names (Gold, Classic,
+ * Sable Champagne, four Chestnut names, Bay and Black names, six Seal Brown shades, the one-Cream names (Gold, Classic,
  * Amber and Sable Cream Champagne, Classic Palomino, Classic Buckskin, Smoky Black, Seal Buckskin). Every share below is a
  * hard-coded percent of the whole breed (or of the family on a forced stream), enumerated over all 648 genotypes through
  * the real namer with the engine's own shade slots (Gold Champagne 3-5-3 of 11, Amber and Classic Champagne 3-4-3 of 10);

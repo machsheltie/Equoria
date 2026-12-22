@@ -16,7 +16,7 @@
  * a Dun), and the single-pair loci.
  *
  * Colors by name (the engine names them): Chestnut (Light, Red, Dark, Liver), Bay (Standard, Golden, Mahogany), Black (Nonfading,
- * Fading) and seven Seal Brown shades. Every share is a hard-coded percent of the whole breed, never read from the seed:
+ * Fading) and six Seal Brown shades. Every share is a hard-coded percent of the whole breed, never read from the seed:
  *   Black 72.2 (E/e or E/E 0.95 x a/a 0.76), Bay 19.152 (0.95 x 0.2016), Seal Brown 3.648 (0.95 x 0.0384), Chestnut 5.
  * Shades are read from one forced-loci stream per family (the family's loci fixed, the engine's own selectShade), and a
  * lockstep of real horses (real generator and namer against a twin of the same seed) proves every rolled shade names the horse

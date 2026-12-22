@@ -13,7 +13,7 @@
  * markings, modifiers, shade maps, ratings and temperaments are unchanged. Existing horses keep their coats.
  *
  * Colors by name (the engine names them; Grey hides everything under it, Roan shows unless Grey hides it): Chestnut shades
- * (Red, Light, Dark, Liver), Bay shades (Standard, Golden, Mahogany), Black shades, seven Seal Brown shades, six Grey names by
+ * (Red, Light, Dark, Liver), Bay shades (Standard, Golden, Mahogany), Black shades, six Seal Brown shades, six Grey names by
  * genotype hash, Bay Roan, Red Roan, Blue Roan, Seal Brown Roan (Roan on the seal base is named for the seal base, per the
  * namer), Bay Dun, Red Dun, Grulla, Seal Dun and the Dun-Roan names Bay Dun Roan, Red Dun Roan and Grulla Roan. Seal Buckskin,
  * Seal Brown Dunskin and every other Cream, Silver, Pearl, Mushroom and pattern modifier of the seal brown base have their own

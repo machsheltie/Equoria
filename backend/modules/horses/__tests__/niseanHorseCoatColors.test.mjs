@@ -93,7 +93,7 @@ const familyPercent = {
   Black: blackTotal,
   'Seal Brown': sealBrownPercent,
 };
-// seal brown coats: seven equal shades (documented default 1/7 each), about 1.05 percent of all horses each;
+// seal brown coats: six equal shades (documented default 1/6 each), about 1.23 percent of all horses each;
 // a 0.05 weight change shifts one by about 0.3 points, so the cap tolerance of 0.15 is below that.
 const sealShadeChecks = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map((key, index) => ({
   names: [sealBrownNames[index]],

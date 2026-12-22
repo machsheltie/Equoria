@@ -34,7 +34,7 @@
  * tested together. Wild Bay has no shade weight.
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies are At, so 11.717% of the
- * bay pattern rolls as one of seven Seal Brown shades, counted INSIDE the bay family; the plain bay
+ * bay pattern rolls as one of six Seal Brown shades, counted INSIDE the bay family; the plain bay
  * shades keep bayKept = 0.88283 of each target. Modifiers on the seal brown base have their own
  * names and are counted in their own category: Seal Dun and Seal Brown Dunskin (dun; a roan-flagged Seal Brown Dunskin counts as roan), Seal Brown
  * Roan (roan), Seal Buckskin (inside the buckskin family, 11.717% of it).

@@ -13,9 +13,9 @@
  * Chestnut 15.003, Bay 37.6185, Seal Brown 7.3797 (Bay with Seal Brown 44.998), Black 29.9988, Grey 10.0000. Black and Grey are
  * unchanged; the shade weights are unchanged. No roan, dun, cream or pinto: the breed has no gene for them.
  *
- * Colors by name (the engine names them): Bay (six shades), Seal Brown (seven shades, equal), Black (two), Chestnut (five shade
+ * Colors by name (the engine names them): Bay (six shades), Seal Brown (six shades, equal), Black (two), Chestnut (five shade
  * slots; Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together) and six
- * Grey stages picked by genotype hash. Every share below is a hard-coded percent of the whole breed, enumerated by script
+ * Grey stages that a new horse rolls. Every share below is a hard-coded percent of the whole breed, enumerated by script
  * (family x shade weight; Grey stages by the real namer), never read from the seed. Every shade check is capped at 0.15 points,
  * every family check at 0.3, each at 4 sampling deviations or more of its own share (tolerance = min(cap, 4.2 deviations)).
  *
@@ -32,7 +32,7 @@
  *   stream (Dapple .0617, Steel .0268, Rose .0352, White .0828, Fleabitten .0153, Light Dapple .0145; 4.20 each).
  *   Family checks on the whole-breed stream: Bay .1784, Seal Brown .0963, Black .1688, Chestnut .1315, Bay with Seal Brown
  *   .1833 (all 4.20). No tolerance is above 0.15 for a shade; no family check is above 0.3.
- *   Seal Brown is about 7.4% of founders and its seven shades about 1.05% each, so they get a forced-loci stream (E/e and E/E at
+ *   Seal Brown is about 7.4% of founders and its six shades about 1.23% each, so they get a forced-loci stream (E/e and E/E at
  *   0.4:0.4333, At/a and At/At at 0.093:0.0054, g/g) checked within the family. Every seal brown modifier the namer can name is
  *   checked by its own name, and none rolls (no Dun, Cream, Pearl, Champagne, Silver or Roan gene).
  *   Genotype shares on the whole stream, fixed 0.3 points: e/e 16.67, E/e 40, E/E 43.33, a/a 40, Grey carriers 10.

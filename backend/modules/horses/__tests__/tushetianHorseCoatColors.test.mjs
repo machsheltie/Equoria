@@ -15,7 +15,7 @@
  * New enumerated founder shares after Grey and the Leopard overlay: Chestnut 17.1, Bay 39.7226901, Seal Brown 6.8273346,
  * Black 12.3499753, Grey 20, non-grey Appaloosa 4.
  *
- * Colors by name (the engine names them): Chestnut, Bay, Black and seven Seal Brown shades; six Grey stages; the Appaloosa
+ * Colors by name (the engine names them): Chestnut, Bay, Black and six Seal Brown shades; six Grey stages; the Appaloosa
  * names of the Leopard complex (Snowcap, Fewspot Leopard, Varnish Roan, Blanket, Leopard, three Snowflake and three Frost names),
  * which replace the base coat on a horse with an LP copy (grey stages when it is also Grey). The breed has no Dun (only nd1 and
  * nd2), Cream, Roan or Splash gene, so none of those rolls. Every share is a hard-coded percent, enumerated by script over all

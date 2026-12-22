@@ -15,7 +15,7 @@
  * family (4.132 -> 3.710 percent of founders), a side effect of keeping the split. Grey stays at 38 percent, markings and shade
  * weights are unchanged; Golden Chestnut is not a Cream gene (Dot), and marking and exotic pattern rates stay unverified.
  *
- * Colors by name (the engine names them): Chestnut, Bay, Black, seven Seal Brown shades and six Grey stages. The breed has no
+ * Colors by name (the engine names them): Chestnut, Bay, Black, six Seal Brown shades and six Grey stages. The breed has no
  * Dun (only nd1 and nd2), Cream, Roan or pattern gene, so none of those rolls. Every share is a hard-coded percent of the whole
  * breed, enumerated by script over all E, A, G and D genotypes through the real namer (Chestnut 21.7, Bay 23.5699, Black 13.02,
  * Seal Brown 3.7101, Grey 38), with the engine's own shade slots (Chestnut 3-4-3, Bay 3-4-3, Black 5-5, Seal Brown 7 equal) and

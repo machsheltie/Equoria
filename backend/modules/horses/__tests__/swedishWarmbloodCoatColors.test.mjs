@@ -28,7 +28,7 @@
  * family 0.3), so halving or doubling any weight fails. Streams (each has its own seed; none was chosen after a run):
  *   family  1,000,000 founders of the real profile, seed 20261222901: Bay, Chestnut, Black, Seal Brown shades, Grey,
  *           Silver colors together, carriers, and the small families' shares.
- *   seal      400,000 forced seal brown base (E-positive, At/At or At/a, no Grey), seed 20261222902: seven shades, Seal Buckskin.
+ *   seal      400,000 forced seal brown base (E-positive, At/At or At/a, no Grey), seed 20261222902: six shades, Seal Buckskin.
  *   buckskin  300,000 forced E-positive, non-black, n/Cr, no Grey, seed 20261222903: three shades and Seal Buckskin.
  *   palomino  300,000 forced e/e, n/Cr, no Grey, seed 20261222904: three shades.
  *   smoky      20,000 forced E-positive, a/a, n/Cr, no Grey, seed 20261222905: every one is a Smoky Black.

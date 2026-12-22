@@ -40,7 +40,7 @@
  *
  * Seal brown names: all 33 modifier names the real namer can produce besides plain Seal Brown are listed, one
  * never-rolls check each (the breed has no Dun, Roan, Cream, Silver, Champagne, Pearl, Snowdrop, Sunshine or Mushroom
- * gene); the seven rolling shades are the Seal Brown shadeBias names. Lockstep: a test enumerates the real namer's
+ * gene); the six rolling shades are the Seal Brown shadeBias names. Lockstep: a test enumerates the real namer's
  * output over the loci and fails both ways if a name is added to or dropped from the list.
  *
  * Drives the real generator and color engine with the breed's real seed file profile.

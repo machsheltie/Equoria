@@ -26,8 +26,8 @@
  *   whole    1,000,000 rolls, the seed as it is;
  *   rare       800,000 rolls, Gray fixed off, and Cream, True Dun, Roan and Pearl each forced to "absent or one copy" at one half, so every
  *              rare family and every combination of them rolls (forced loci);
- *   seal       1,013,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the seven Seal Brown shades
- *              roll at one seventh of the family each.
+ *   seal       1,013,000 rolls, forced Seal Brown loci (Gray off, E/e or E/E, At/a or At/At, nothing else), so the six Seal Brown shades
+ *              roll at one sixth of the family each.
  * Every expected share is hard-coded in percent of its stream, measured by exact enumeration of the genotype weights through the real
  * generator, the real namer and the real shade slots (never read from the seed under test). Every check's tolerance is the smaller of
  * its cap (0.15 points for a coat, 0.3 for a family, a gray share or a genotype) and 4.2 sampling deviations of its own share; a
@@ -39,7 +39,7 @@
  *   check                              streams (rolls)        count  tolerance        sd multiple
  *   every coat of the whole breed     whole (1.0M)           46     0.003-0.150      4.20-4.20
  *   every coat the rare stream names  rare (0.8M)            45     0.016-0.138      4.20-4.20
- *   Seal Brown, each of 7 shades      seal (0.9M), 14.2857   7      0.150-0.150      4.07-4.07
+ *   Seal Brown, each of 6 shades      seal (0.9M), 16.6667   6      0.150-0.150      4.07-4.07
  *   11 families and gray              whole (1.0M)           12     0.010-0.189      4.20-4.20
  *   rare-stream families              rare (0.8M)            11     0.029-0.227      4.20-4.20
  *   genotypes and flags               whole (1.0M)           28     0.042-0.205      4.20-4.20

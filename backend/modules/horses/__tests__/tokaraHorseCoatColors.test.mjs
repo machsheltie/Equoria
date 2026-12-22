@@ -13,7 +13,7 @@
  * maps, ratings and temperaments are unchanged. Existing horses keep their coats.
  *
  * Colors by name (the engine names them; Roan shows on the base color): Chestnut shades (Red, Light, Dark, Liver), Bay shades (Standard,
- * Golden, Mahogany), Black shades (Nonfading, Fading), seven Seal Brown shades, Red Roan, Bay Roan, Blue Roan, Seal Brown Roan. The profile
+ * Golden, Mahogany), Black shades (Nonfading, Fading), six Seal Brown shades, Red Roan, Bay Roan, Blue Roan, Seal Brown Roan. The profile
  * has only nd1 and nd2 at the Dun locus (neither is Dun), g/g only at Grey and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene,
  * so Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino and every other Seal Brown modifier, Dun, Cream, Silver and Grey name have
  * their own never-rolls check; Seal Brown Roan, the one Seal Brown modifier the profile can roll, has its own named check.
@@ -22,7 +22,7 @@
  * and Rn genotype combination of the real generator, with the shade rolled at each of 1400 equal steps through the real namer (1400 is a
  * multiple of every shade slot count), never read from the seed under test. Old shares by the same script: Standard Bay 15.0389, Golden and
  * Mahogany Bay 11.2792 each, Nonfading and Fading Black 18.5512 each, Seal Brown shades 1.1072 each, Bay Roan 1.1628, Blue Roan 1.1475, Seal
- * Brown Roan 0.2397, Chestnut names unchanged in total (14.55). Seal Brown rolls seven equal slots (14.2857 each of the family); Red Roan
+ * Brown Roan 0.2397, Chestnut names unchanged in total (14.55). Seal Brown rolls six equal slots (16.6667 each of the family); Red Roan
  * 0.45/0.35/0.20 rounds to 9/7/4 of 20 slots (45.4545/36.3636/18.1818). Every tolerance is 4.2 sampling deviations of its own share, capped at
  * 0.15 points for a shade or name and 0.3 for a family; the genotype shares use a fixed 0.3 points. The E and A weight maps and the shade maps
  * are also pinned exactly, so a weight moved by 0.05 fails even where slot rounding would roll the same shades.

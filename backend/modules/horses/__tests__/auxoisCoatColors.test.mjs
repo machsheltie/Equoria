@@ -15,8 +15,8 @@
  * rises a little too; that side move is accepted. A/At is Bay, At is recessive to A.
  *
  * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay
- * shades, seven Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan (a roan on the seal
- * brown base gets its own name, never counted as Bay Roan) and six Grey names chosen by genotype hash. No Dun (nd only),
+ * shades, six Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan (a roan on the seal
+ * brown base gets its own name, never counted as Bay Roan) and six Grey names that a new horse rolls. No Dun (nd only),
  * Cream, Silver, Champagne, pattern or white coat can roll. Every seal brown modifier name the namer has (Seal Dun, Seal
  * Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal,
  * Silver Seal Brown Dun) has its own never-rolls check; Seal Brown Roan, the one modifier the profile can produce, has
@@ -26,7 +26,7 @@
  * Bay, Seal Brown, Black, Red Roan and Blue Roan). Every expected share in this file is a hard-coded percent of the
  * whole breed (or of the family on a forced stream), derived by hand from the Q-DESK-682 B weights (non-grey non-roan
  * 0.70 x 0.95 = 0.6935, roan 0.27 x 0.95 = 0.2565, grey 0.05; shade splits 0.4/0.3/0.3 Bay and Chestnut, 0.5/0.5
- * Black, 1/7 Seal Brown; the grey split enumerated over the real genotype hash) and never read from the seed. Every
+ * Black, 1/6 Seal Brown; the grey split enumerated over the real genotype hash) and never read from the seed. Every
  * shade and family tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a shade and 0.3 for
  * a family; only Standard Bay reaches the shade cap (4.16 deviations), every other check measures 4.20 (by script,
  * limit / deviation). The five genotype shares use a fixed 0.3 points, 6.24 or more deviations. The seed's six shade
@@ -69,7 +69,7 @@
  * map of multiples of 0.05 uses 10 slots, each weight rounded half up): Red Roan (0.45, 0.35, 0.20)
  * rolls 5, 4, 2 of 11 slots (light 45.4545%, standard 36.3636%, dark 18.1818% of the family; Equoria-rm07z renamed the
  * six placeholder shades to these three) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10 (light 40%, standard 40%, dark
- * 20%); E/E rolls the same Blue Roan family and shades. The seven seal brown names roll 1/7 each (14.2857%).
+ * 20%); E/E rolls the same Blue Roan family and shades. The six seal brown names roll 1/6 each (16.6667%).
  * Seeds: whole-breed stream 20261219, forced streams 20261220, 20261221 and 20261222 (the earlier reviewed seeds where
  * they existed; none was chosen to pass). All checks passed on the six other seeds; the worst deviation anywhere was
  * 3.30 sampling deviations (Bay family share of genotypes, against a limit of 6.24).

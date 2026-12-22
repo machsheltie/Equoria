@@ -12,10 +12,10 @@
  * keep their coats (no horses row is touched).
  *
  * Colors by name (the engine names them; Grey covers the base): Chestnut shades (Red, Light, Dark, Liver), Bay shades (Standard, Golden,
- * Mahogany), Black shades (Nonfading, Fading), seven Seal Brown shades and six Grey names. The profile has only nd1 and nd2 at the Dun
+ * Mahogany), Black shades (Nonfading, Fading), six Seal Brown shades and six Grey names. The profile has only nd1 and nd2 at the Dun
  * locus (neither is Dun), rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin,
  * Seal Brown Dunskin, Seal Perlino, Seal Brown Roan and every other Seal Brown modifier, plus every Dun, Cream, Silver, Roan, Smoky,
- * Champagne and Brindle name, have their own never-rolls check; the seven plain Seal Brown shades each roll by their own name.
+ * Champagne and Brindle name, have their own never-rolls check; the six plain Seal Brown shades each roll by their own name.
  *
  * Expected shares are hard-coded percents of the whole breed (or of the family on a forced stream), enumerated by script over every E, A, D
  * and G genotype combination of the real generator, with the shade rolled at each of 1400 equal steps through the real namer (1400 is a
@@ -23,7 +23,7 @@
  * 17.9052 each, Golden Bay 13.4377, Red Chestnut 7.6, Light Chestnut 5.7, Dark Chestnut 4.4072, Liver Chestnut 1.2928, Nonfading and Fading
  * Black 9.5 each, Seal Brown shades 1.1074 each, Grey names 5.0 in all (Dapple 0.9208, Steel 0.45, Rose 1.2323, White 1.8138, Fleabitten
  * 0.243, Light Dapple 0.3402). New shares: as the constants below (every non-grey family scales by 0.90/0.95; Grey doubles). Seal Brown rolls
- * seven equal slots (14.2857 each of the family). Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a
+ * six equal slots (16.6667 each of the family). Every tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a
  * shade or name and 0.3 for a family; the genotype shares use a fixed 0.3 points. The G weight map (and every other map) and the shade maps
  * are also pinned exactly, so a weight moved by 0.05 fails even where slot rounding would roll the same shades.
  *

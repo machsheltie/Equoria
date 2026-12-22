@@ -239,8 +239,8 @@ describe('Narym Pony coat colors (Equoria-5xth0)', () => {
   });
 
   describe('the six Seal Brown shades within the family (forced seal brown loci, their own seeded stream, tolerance 0.15 points)', () => {
-    // Owner ruling Q-DESK-672: seven shades at 0.143 each, normalised by the namer to one in seven,
-    // 14.29 percent of the Seal Brown family each. Hard-coded here, never read from the seed.
+    // Owner ruling Q-DESK-672: equal shades, six since 2026-12-22, normalised by the namer to one in six,
+    // 16.67 percent of the Seal Brown family each. Hard-coded here, never read from the seed.
     const sealShadeTarget = 16.6667;
     const sealShadeSeed = 20261219;
     const sealShadeRolls = 400000;
@@ -267,7 +267,7 @@ describe('Narym Pony coat colors (Equoria-5xth0)', () => {
       expect([...sealStream.flags]).toEqual([]);
     });
 
-    it.each(sealBrownNames)('rolls %s at one in seven of the Seal Brown family', name => {
+    it.each(sealBrownNames)('rolls %s at one in six of the Seal Brown family', name => {
       expectNear(sealStream, [name], sealShadeTarget, shadeTolerance);
     });
 

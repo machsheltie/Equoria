@@ -95,7 +95,7 @@ const familyPercent = {
   Black: blackPercent,
   'Seal Brown': sealBrownPercent,
 };
-// seal brown coats: seven equal shades (documented default 1/7 each)
+// seal brown coats: six equal shades (documented default 1/6 each)
 const sealShadeChecks = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map((key, index) => ({
   names: [sealBrownNames[index]],
   percent: sealBrownPercent / 6,

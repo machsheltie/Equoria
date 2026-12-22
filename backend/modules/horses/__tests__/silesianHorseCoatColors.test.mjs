@@ -18,9 +18,9 @@
  * stud-book analysis reports, and Black at 14.08 against 17-23. Q-DESK-682 B caps one correction at 5 points per family and
  * forbids moving to a quoted number, so the rest of the gap is left for a later step.
  *
- * Colors by name (the engine names them): Bay (three shades), Seal Brown (seven shades, equal), Black (two), Chestnut (three shade
+ * Colors by name (the engine names them): Bay (three shades), Seal Brown (six shades, equal), Black (two), Chestnut (three shade
  * slots; Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together) and six
- * Grey stages picked by genotype hash. Every share below is a hard-coded percent of the whole breed, enumerated by script
+ * Grey stages that a new horse rolls. Every share below is a hard-coded percent of the whole breed, enumerated by script
  * (family x shade weight; Grey stages by the real namer), never read from the seed. Every shade check is capped at 0.15 points,
  * every family check at 0.3, each at 4 sampling deviations or more of its own share (tolerance = min(cap, 4.2 deviations)).
  *
@@ -36,7 +36,7 @@
  *   Family checks on the whole-breed stream: Bay .1840, Seal Brown .1028, Black .1281, Chestnut .1247, Bay with Seal Brown
  *   .1799 (all 4.20). No tolerance is above 0.15 for a shade; no family check is above 0.3. No family is under 5% of founders;
  *   Seal Brown is the smallest at 8.5% and still gets its own forced-loci stream (E/e and E/E at 0.42:0.43, At/a and At/At at
- *   0.1015:0.0122, g/g) checked within the family, its seven shades about 1.21% of founders each.
+ *   0.1015:0.0122, g/g) checked within the family, its six shades about 1.41% of founders each.
  *   Every seal brown modifier the namer can name is checked by its own name, and none rolls (no true Dun, Cream, Pearl,
  *   Champagne, Silver or Roan gene).
  *   Genotype shares on the whole stream, fixed 0.3 points: e/e 15, E/e 42, E/E 43, a/a 18.82, Grey carriers 12.
@@ -224,7 +224,7 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
     // Forced loci: only the horses that are Seal Brown (At/a or At/At with an E-positive pair), at the seed's own relative
-    // weights, no Grey; checked within the family so its seven shades get a tight check.
+    // weights, no Grey; checked within the family so its six shades get a tight check.
     const forced = JSON.parse(JSON.stringify(profile));
     forced.alleleWeights.E_Extension = { 'E/e': 0.42, 'E/E': 0.43 };
     forced.alleleWeights.A_Agouti = { 'At/a': 0.1015, 'At/At': 0.0122 };

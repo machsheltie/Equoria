@@ -38,7 +38,14 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 // The old contract the migration starts from (the seed on master before this step).
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
-  previous.alleleWeights.A_Agouti = { ...previous.alleleWeights.A_Agouti, 'a/a': 0.1375, 'A/a': 0.41, 'At/a': 0.1025 };
+  previous.alleleWeights.A_Agouti = {
+    'a/a': 0.1375,
+    'A/a': 0.41,
+    'A/A': 0.224,
+    'A/At': 0.112,
+    'At/At': 0.014,
+    'At/a': 0.1025,
+  };
   previous.appearanceTendencyMeans.bayBlackDistribution = { value: 539, status: 'derived' };
   return previous;
 };

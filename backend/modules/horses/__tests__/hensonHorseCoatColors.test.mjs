@@ -21,7 +21,7 @@
  * the two it can make (Seal Dun, Seal Buckskin, Seal Brown Dunskin) have a named share check.
  *
  * Every expected share is a hard-coded percent of its stream, worked by hand from the weights (above; Bay shades 0.3/0.4/0.3,
- * Buckskin 0.3/0.4/0.3, Palomino 0.3/0.4/0.3, Seal Brown 1/7 each) and never read from the seed. A tolerance is 4.2 sampling
+ * Buckskin 0.3/0.4/0.3, Palomino 0.3/0.4/0.3, Seal Brown 1/6 each) and never read from the seed. A tolerance is 4.2 sampling
  * deviations of its own share, capped at 0.15 points for a shade or a rare colour and 0.3 for a family or a single-name colour above
  * about 7%. The Dun-carrier, D/D and nd2/nd2 genotype shares use a fixed 0.3 points (5.48, 5.48 and 8.37 deviations).
  *

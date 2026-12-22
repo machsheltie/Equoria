@@ -11,7 +11,7 @@
  * Whole-breed shares (percent), solved by hand from the seed weights (never read from the seed under test):
  *   Gray 10 | the other 90 percent splits E then A:
  *   Chestnut 25.2 (Light .3, Red .4, Dark+Liver .3) | Bay 44.79 (Standard .4, Golden .3, Mahogany .3) |
- *   Seal Brown 7.05 (seven shades, one seventh each) | Black 12.96 (Nonfading .5, Fading .5) | splash carriers 0.5 of all founders.
+ *   Seal Brown 7.05 (six shades, one sixth each) | Black 12.96 (Nonfading .5, Fading .5) | splash carriers 0.5 of all founders.
  * Coverage table (family, founder share, stream, rolls, tolerance, measured sd multiple at the measured stream):
  *   Gray 10 whole 1,000,000 0.25 (sd 0.030, 8.3) | Chestnut 25.2 whole 1,000,000 0.25 (sd 0.044, 5.7)
  *   Bay 44.79 whole 1,000,000 0.25 (sd 0.050, 5.0) | Seal Brown 7.05 whole 1,000,000 0.25 (sd 0.026, 9.6)

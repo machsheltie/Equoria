@@ -138,6 +138,7 @@ const priorProfile = () => {
   previous.allowedAlleles = JSON.parse(JSON.stringify(oldAllowedAlleles));
   previous.alleleWeights = JSON.parse(JSON.stringify(oldAlleleWeights));
   previous.disallowedCombinations = JSON.parse(JSON.stringify(oldDisallowedCombinations));
+  previous.shadeBias = { ...replayedShades };
   for (const family of addedShadeFamilies) {
     delete previous.shadeBias[family];
   }

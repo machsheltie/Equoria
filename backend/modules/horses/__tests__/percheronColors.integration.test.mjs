@@ -62,16 +62,7 @@ const stepMigrationSql = existsSync(stepMigrationPath)
       .replace(/^COMMIT;$/m, '')
   : 'SELECT 1;';
 // Agouti as it was after round 1 (before the round-2 step).
-const round1Agouti = {
-  'a/a': 0.55,
-  'A/a': 0.2376,
-  'A/A': 0.095,
-  'A/At': 0.048,
-  'At/At': 0.006,
-  'At/a': 0.06,
-  'A+/A': 0.001,
-  'A+/a': 0.0024,
-};
+const round1Agouti = { 'a/a': 0.55, 'A/a': 0.24, 'A/A': 0.096, 'A/At': 0.048, 'At/At': 0.006, 'At/a': 0.06 };
 
 // The weight map the migration writes, as it was before it (old contract).
 const oldWeights = {

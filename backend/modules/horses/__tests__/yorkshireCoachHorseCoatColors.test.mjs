@@ -7,7 +7,7 @@
  * The two add to 100: no unknown share, no chestnut, no black (E/E only, no a/a). Seal Brown is At/At and At/a
  * under the 20% At split (At/At 0.04 of the A/A copies, At/a 0.2 of the A/a copies); with original A/A 0.375 and
  * A/a 0.625 the rule reaches exactly 14, so no owner question is needed. The bead has no Seal Brown shade
- * targets: all seven are 1/7 of 14 = 2 (ruling, 0.143 each). No roan, dun, cream or other modifier is
+ * targets: all six are 1/6 of 14 = 2.3333 (ruling, 0.167 each). No roan, dun, cream or other modifier is
  * allowed, so no modifier coat on the seal brown base exists.
  *
  * Expected shares are hard-coded constants from the bead, never computed from the seed. Each

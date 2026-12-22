@@ -12,7 +12,7 @@
  * (the audit has no better evidence for exact white, shade or modifier frequencies).
  *
  * Colors by name (the engine names them; grey hides everything under it, and a Leopard Complex horse shows an appaloosa
- * pattern name unless grey): Chestnut, Bay, Black and seven Seal Brown shades, six Grey names, and the appaloosa names
+ * pattern name unless grey): Chestnut, Bay, Black and six Seal Brown shades, six Grey names, and the appaloosa names
  * (Varnish Roan, Fewspot Leopard, Snowcap with LP alone; Blanket, Leopard, snowflake and frost names with Pattern-1 too).
  * Every share below is a hard-coded percent of the whole breed, enumerated over all 648 E, A, D, G, LP and PATN1
  * genotypes through the real namer, with the engine's own shade slots (Chestnut, Bay 3-4-3 of 10, Black 5-5, Seal Brown 7

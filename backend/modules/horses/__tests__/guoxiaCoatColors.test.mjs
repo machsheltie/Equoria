@@ -19,9 +19,8 @@
  * direction shown.
  *
  * Colors by name (the engine names them; grey hides roan and dun): Bay (six shades), Chestnut (Standard, Red, Light, Golden,
- * and Dark or Liver by genotype), Black (two shades), Seal Brown (seven shades), Bay Roan, Red Roan, Blue Roan, Seal Brown
- * Roan, Bay Dun, Red Dun, Grulla, Seal Dun, Bay Dun Roan, Red Dun Roan, Grulla Roan and six Grey names chosen by genotype
- * hash (the six are the whole of the weighted enumeration of every Grey genotype through the real namer). A dun on the seal
+ * and Dark or Liver by genotype), Black (two shades), Seal Brown (six shades), Bay Roan, Red Roan, Blue Roan, Seal Brown
+ * Roan, Bay Dun, Red Dun, Grulla, Seal Dun, Bay Dun Roan, Red Dun Roan, Grulla Roan and six Grey names that a new horse rolls (the six are the whole of the weighted enumeration of every Grey genotype through the real namer). A dun on the seal
  * brown base is Seal Dun, and a roan dun on it is Seal Brown Roan (the roan hides the dun). Seal Dun and Seal Brown Roan, the
  * two seal brown modifiers the profile can produce, have their own share checks; the ten the profile has no gene for
  * (Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver
@@ -30,7 +29,7 @@
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked by hand from
  * the weights (E_Extension, A_Agouti, D_Dun, G_Gray and Rn_Roan are independent; Bay shades 0.51/0.09/0.13/0.08/0.14/0.05,
- * Chestnut 0.24/0.26/0.19/0.07/0.24, Black 0.7507/0.2493, Seal Brown 1/7 each; the six Grey names are the exact enumeration of every Grey genotype, with and without tobiano, through the real namer)
+ * Chestnut 0.24/0.26/0.19/0.07/0.24, Black 0.7507/0.2493, Seal Brown 1/6 each; the six Grey names are the exact enumeration of every Grey genotype, with and without tobiano, through the real namer)
  * and never read from the seed. A tolerance is 4.2 sampling deviations of its own share, capped at 0.15 points for a shade
  * and 0.3 for a family or genotype, so every check measures 4.20 deviations unless a cap binds (then more). The seed's shade
  * weight maps and every changed or kept weight are also pinned exactly.
@@ -64,7 +63,7 @@
  * A forced stream rolls the engine's own selectShade on the seed's weights and checks shares within the family at most 0.15
  * points; a lockstep check of 30000 horses per family, each drawn by the real generator with the loci forced and named
  * by the real namer, proves the namer's shade and color name equal the direct roll's on the same random numbers (zero
- * mismatches). The seven Seal Brown names roll 1/7 each.
+ * mismatches). The six Seal Brown names roll 1/6 each.
  * Seeds: whole-breed stream 20261301, forced stream 20261302, lockstep 20261303 (fixed arbitrary values, never picked until a
  * test passed; five other seeds were tried by scratch script and all checks passed on each).
  * Runtime about 145-175 s whole file (beforeAll timeout 300 s, about 2x the measured time).

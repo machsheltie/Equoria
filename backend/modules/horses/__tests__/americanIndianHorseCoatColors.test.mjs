@@ -15,7 +15,7 @@
  *   rare       600,000 rolls, Gray, White, Silver and Leopard off, Cream in thirds, True Dun, Roan and Champagne half
  *              (forced loci);
  *   silver     400,000 rolls, the rare stream with every founder carrying one Silver (forced loci);
- *   seal       900,000 rolls, forced Seal Brown loci, so the seven shades roll at one seventh of the family each;
+ *   seal       900,000 rolls, forced Seal Brown loci, so the six shades roll at one sixth of the family each;
  *   leopard    900,000 rolls, every founder one Leopard copy, no Gray or White, PATN1 on 0.727 of them (forced loci);
  *   markings   100,000 starting horses through generateMarkings;
  *   shades     4,200 evenly spaced shade rolls of one fixed genotype per shade entry: exact to 0.024 points of the
