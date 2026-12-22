@@ -11,6 +11,7 @@
 
 import logger from '../../../utils/logger.mjs';
 import { ClubShowRefusal, createClubShow } from './clubShowService.mjs';
+import { toCreatedShow } from '../services/playerShowView.mjs';
 
 const refusalStatus = {
   clubNotFound: 404,
@@ -46,7 +47,7 @@ export async function createClubShowRoute(req, res) {
       showType,
       description,
     });
-    return res.status(201).json({ success: true, data: { show } });
+    return res.status(201).json({ success: true, data: { show: toCreatedShow(show) } });
   } catch (error) {
     if (error instanceof ClubShowRefusal) {
       return res

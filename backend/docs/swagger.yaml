@@ -816,10 +816,14 @@ paths:
   /shows:
     get:
       tags: [Shows]
-      summary: 'Browse open shows (paginated)'
+      summary: 'Browse shows (paginated); a show still being settled reads as closed'
       security: [{ bearerAuth: [] }]
       parameters:
-        - { name: status, in: query, schema: { type: string, default: open } }
+        - {
+            name: status,
+            in: query,
+            schema: { type: string, enum: [open, closed, completed], default: open },
+          }
         - { name: discipline, in: query, schema: { type: string } }
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 50 } }
@@ -835,8 +839,27 @@ paths:
                   data:
                     type: object
                     properties:
-                      shows: { type: array, items: { type: object } }
+                      shows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            name: { type: string }
+                            description: { type: string, nullable: true }
+                            discipline: { type: string }
+                            showType: { type: string }
+                            status: { type: string, enum: [open, closed, completed] }
+                            levelMin: { type: integer }
+                            levelMax: { type: integer }
+                            entryFee: { type: integer }
+                            prize: { type: integer }
+                            runDate: { type: string, format: date-time }
+                            openDate: { type: string, format: date-time, nullable: true }
+                            closeDate: { type: string, format: date-time, nullable: true }
+                            entryCount: { type: integer }
                       pagination: { type: object }
+        '400': { description: 'Unknown status, or a discipline that is not one value' }
 
   /shows/create:
     post:

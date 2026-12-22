@@ -1,0 +1,112 @@
+/**
+ * What GET /api/v1/shows and the two create answers send a player about a show
+ * (Equoria-54vp8). Every field is named here, in the select and in the answer, so a
+ * column added to Show later stays private until it is added to this file.
+ */
+
+import { Prisma } from '../../../../packages/database/prismaClient.mjs';
+
+/** The statuses a player may ask the list for. */
+export const browsableShowStatuses = Object.freeze(['open', 'closed', 'completed']);
+
+/** The columns the list reads. No settlement column is among them. */
+export const browseShowSelect = Object.freeze({
+  id: true,
+  name: true,
+  description: true,
+  discipline: true,
+  showType: true,
+  status: true,
+  levelMin: true,
+  levelMax: true,
+  entryFee: true,
+  prize: true,
+  runDate: true,
+  openDate: true,
+  closeDate: true,
+  _count: { select: { entries: true } },
+});
+
+/**
+ * The shows a player means by one status. A show counts as completed once every
+ * placement is paid (completed, with no stagedOrdering left: the same rule as
+ * getSettledShowIds). Until then it is closed, and so is a show that is running or
+ * held back for the owner.
+ */
+const showsByStatus = Object.freeze({
+  open: { status: 'open' },
+  completed: { status: 'completed', stagedOrdering: { equals: Prisma.DbNull } },
+  closed: {
+    OR: [
+      { status: { in: ['closed', 'executing', 'quarantined'] } },
+      { status: 'completed', stagedOrdering: { not: Prisma.DbNull } },
+    ],
+  },
+});
+
+/**
+ * The list's filter. A cancelled show vanishes from every player list, whatever the
+ * query asks (P-25m). An empty status means every other show.
+ *
+ * @param {{ status: string, discipline?: string }} filters status is one of
+ *   browsableShowStatuses, or empty
+ * @returns {object} a Prisma where
+ */
+export function browseShowsWhere({ status, discipline }) {
+  return {
+    AND: [{ status: { not: 'cancelled' } }, ...(status ? [showsByStatus[status]] : [])],
+    ...(discipline ? { discipline } : {}),
+  };
+}
+
+function toPlayerShow(show, status) {
+  return {
+    id: show.id,
+    name: show.name,
+    description: show.description,
+    discipline: show.discipline,
+    showType: show.showType,
+    status,
+    levelMin: show.levelMin,
+    levelMax: show.levelMax,
+    entryFee: show.entryFee,
+    prize: show.prize,
+    runDate: show.runDate,
+    openDate: show.openDate,
+    closeDate: show.closeDate,
+  };
+}
+
+/** Closed, unless the show is open for entries or fully settled. */
+function browseStatus(show, settledIds) {
+  if (show.status === 'open') {
+    return 'open';
+  }
+  return settledIds.has(show.id) ? 'completed' : 'closed';
+}
+
+/**
+ * One show in the list.
+ *
+ * @param {object} show a row read with browseShowSelect
+ * @param {Set<number>} settledIds the listed shows getSettledShowIds calls settled
+ * @returns {object}
+ */
+export function toBrowseShow(show, settledIds) {
+  return { ...toPlayerShow(show, browseStatus(show, settledIds)), entryCount: show._count.entries };
+}
+
+/**
+ * The show a host or a club officer has just created, as the create answers send it:
+ * the list's fields and who holds the show.
+ *
+ * @param {object} show the created Show row
+ * @returns {object}
+ */
+export function toCreatedShow(show) {
+  return {
+    ...toPlayerShow(show, show.status),
+    createdByUserId: show.createdByUserId,
+    createdByClubId: show.createdByClubId,
+  };
+}

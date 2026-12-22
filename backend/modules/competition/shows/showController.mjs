@@ -28,6 +28,15 @@ import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
 // Equoria-whfj4: a player hosts at most weeklyShowCreationLimit shows per game-time week.
 import { startOfShowWeek, weeklyShowCreationLimit } from '../rules/showHostingLimits.mjs';
+// Equoria-54vp8: the only fields a player is sent about a show.
+import {
+  browsableShowStatuses,
+  browseShowSelect,
+  browseShowsWhere,
+  toBrowseShow,
+  toCreatedShow,
+} from '../services/playerShowView.mjs';
+import { getSettledShowIds } from './showSettlementRecovery.mjs';
 
 // ── BA-2 / Equoria-nx8t1: Create a 7-day deferred-window show ──────────────────
 //
@@ -202,7 +211,7 @@ export async function createShow(req, res) {
     logger.info(
       `Show created: ${show.name} (id=${show.id}) by user ${userId} — prize ${prize} debited, executes ${closeDate.toISOString()}`,
     );
-    return res.status(201).json({ success: true, data: { show } });
+    return res.status(201).json({ success: true, data: { show: toCreatedShow(show) } });
   } catch (error) {
     // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
     if (error?.status === 503) {
@@ -265,14 +274,24 @@ export async function getShows(req, res) {
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const skip = (pageNum - 1) * limitNum;
 
-    // P-25m: a cancelled show vanishes from every player list, whatever the query asks.
-    const where = { AND: [{ status: { not: 'cancelled' } }] };
-    if (status) {
-      where.status = status;
+    if (status !== '' && status !== 'cancelled' && !browsableShowStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        code: 'invalidShowStatus',
+        message: `Status must be one of: ${browsableShowStatuses.join(', ')}`,
+      });
     }
-    if (discipline) {
-      where.discipline = discipline;
+    if (discipline !== undefined && typeof discipline !== 'string') {
+      return res.status(400).json({
+        success: false,
+        code: 'invalidShowDiscipline',
+        message: 'Discipline must be a single value',
+      });
     }
+
+    // P-25m: a player never sees a cancelled show, so asking for them lists nothing.
+    const where =
+      status === 'cancelled' ? { id: { in: [] } } : browseShowsWhere({ status, discipline });
 
     const [shows, total] = await Promise.all([
       prisma.show.findMany({
@@ -280,20 +299,18 @@ export async function getShows(req, res) {
         orderBy: { closeDate: 'asc' },
         skip,
         take: limitNum,
-        include: {
-          _count: { select: { entries: true } },
-        },
+        select: browseShowSelect,
       }),
       prisma.show.count({ where }),
     ]);
+    const settledIds = new Set(
+      await getSettledShowIds(shows.filter(s => s.status === 'completed').map(s => s.id)),
+    );
 
     return res.status(200).json({
       success: true,
       data: {
-        shows: shows.map(s => ({
-          ...s,
-          entryCount: s._count.entries,
-        })),
+        shows: shows.map(s => toBrowseShow(s, settledIds)),
         pagination: {
           page: pageNum,
           limit: limitNum,
