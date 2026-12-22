@@ -15,13 +15,14 @@ import React, { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useStudRequests } from '@/hooks/api/useStuds';
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
-import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import type { HorseVisit } from '@/lib/api/studs';
 import BreedToStallion from './BreedToStallion';
 import RequestAnswer from './RequestAnswer';
 import { StarMark } from './StarMark';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 import '@/styles/studBreeding.css';
 
 const StudPlaque: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
@@ -57,7 +58,7 @@ const StudPlaque: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
           </div>
         )}
       </dl>
-      <p className="stud-quiet">
+      <p className="horse-page-quiet tack-room__words">
         {isPublic
           ? 'Public Stud: the breeding happens at once.'
           : 'Private Stud: the owner is sent your request and replies.'}
@@ -88,7 +89,7 @@ const RequestFromLink: React.FC<{ horse: HorseVisit; requestId: number }> = ({
   if (!request || !(pending || answeredHere)) return null;
   return (
     <section className="stud-request-link" aria-label="Breeding request">
-      <p className="stud-quiet">
+      <p className="horse-page-quiet">
         {request.counterparty.username} asks to breed {horse.name} to {request.sire.name} for{' '}
         {request.fee.toLocaleString()} EQ.
       </p>
@@ -113,17 +114,22 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   const buy = useBuyAtShownPrice(listedPrice);
   const price = buy.price;
   return (
-    <div className="space-y-2">
-      <Button
+    <div>
+      <button
         type="button"
+        className="horse-page-button horse-page-button--primary"
         onClick={() => buy.mutate(horse.id)}
         disabled={buy.isPending}
         aria-busy={buy.isPending}
       >
         {buy.isPending ? 'Buying…' : `Buy ${horse.name} (${price.toLocaleString()} EQ)`}
-      </Button>
+      </button>
       {buy.isError && (
-        <InlineError message={actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)} />
+        <div className="tack-room__refusal">
+          <InlineError
+            message={actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}
+          />
+        </div>
       )}
     </div>
   );

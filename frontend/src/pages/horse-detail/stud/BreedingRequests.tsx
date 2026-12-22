@@ -18,13 +18,15 @@
 
 import React, { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { Button } from '@/components/ui/button';
-import { InlineError, SectionLoading } from '@/components/ui/state';
+import { InlineError } from '@/components/ui/state';
 import { useAnswerStudRequest, useStudRequests } from '@/hooks/api/useStuds';
 import type { StudRequest, StudRequestStatus } from '@/lib/api/studs';
 import { userMessageFor } from '@/lib/http/userMessage';
 import RequestAnswer from './RequestAnswer';
+import SlateLoading from './SlateLoading';
 import { requestAnswerRefusal } from './studBreeding';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 
 type Side = 'stallion' | 'mare';
 
@@ -68,20 +70,24 @@ const Withdraw: React.FC<{ requestId: number; open: boolean; onWithdraw: () => v
   return (
     <div className="stud-answer">
       {open && (
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="sm"
+          className="horse-page-button horse-page-button--quiet"
           disabled={answer.isPending}
+          aria-busy={answer.isPending || undefined}
           onClick={() => {
             onWithdraw();
             answer.mutate({ requestId, answer: 'cancel' });
           }}
         >
           {answer.isPending ? 'Withdrawing…' : 'Withdraw request'}
-        </Button>
+        </button>
       )}
-      {answer.isError && <InlineError message={requestAnswerRefusal(answer.error)} />}
+      {answer.isError && (
+        <div className="tack-room__refusal">
+          <InlineError message={requestAnswerRefusal(answer.error)} />
+        </div>
+      )}
     </div>
   );
 };
@@ -98,14 +104,17 @@ const RequestEntry: React.FC<{ side: Side; request: StudRequest }> = ({ side, re
         <>
           <h4 className="stud-request__name">
             {request.dam.id ? (
-              <Link to={`/horses/${request.dam.id}?request=${request.id}`} className="stud-link">
+              <Link
+                to={`/horses/${request.dam.id}?request=${request.id}`}
+                className="horse-page-link horse-page-link--standalone"
+              >
                 {request.dam.name}
               </Link>
             ) : (
               request.dam.name
             )}
           </h4>
-          <p className="stud-quiet">
+          <p className="horse-page-quiet">
             Owned by {request.counterparty.username} · fee {fee}
           </p>
         </>
@@ -114,7 +123,7 @@ const RequestEntry: React.FC<{ side: Side; request: StudRequest }> = ({ side, re
           <h4 className="stud-request__name">
             {request.dam.name} to {request.sire.name}
           </h4>
-          <p className="stud-quiet">
+          <p className="horse-page-quiet">
             {request.counterparty.username} · fee {fee}
           </p>
         </>
@@ -123,7 +132,9 @@ const RequestEntry: React.FC<{ side: Side; request: StudRequest }> = ({ side, re
       {(pending || answeredHere) && side === 'stallion' && (
         <>
           {pending && (
-            <p className="stud-quiet">Open {request.dam.name} to see her before you answer.</p>
+            <p className="horse-page-quiet">
+              Open {request.dam.name} to see her before you answer.
+            </p>
           )}
           <RequestAnswer
             requestId={request.id}
@@ -153,21 +164,24 @@ const RequestList: React.FC<{ side: Side; horseId: number; horseName: string }> 
       ? { role: 'incoming', sireId: horseId }
       : { role: 'outgoing', damId: horseId }
   );
-  if (requests.isPending)
-    return <SectionLoading label="Fetching breeding requests" minHeight="80px" />;
+  if (requests.isPending) return <SlateLoading label="Fetching breeding requests" />;
   if (requests.isError) {
     return (
       <div className="stud-breed__picker-error">
         <InlineError message={userMessageFor(requests.error).message} />
-        <Button type="button" variant="secondary" size="sm" onClick={() => requests.refetch()}>
+        <button
+          type="button"
+          className="horse-page-button horse-page-button--quiet"
+          onClick={() => requests.refetch()}
+        >
           Try again
-        </Button>
+        </button>
       </div>
     );
   }
   if (requests.data.requests.length === 0) {
     return (
-      <p className="stud-quiet">
+      <p className="horse-page-quiet">
         {side === 'stallion'
           ? `No mares have asked for ${horseName} yet.`
           : `${horseName} has not been sent to a private stud.`}
@@ -194,15 +208,15 @@ const BreedingRequests: React.FC<BreedingRequestsProps> = ({ side, horseId, hors
   const listId = useId();
   return (
     <section className="stud-requests-area">
-      <Button
+      <button
         type="button"
-        variant="secondary"
+        className="horse-page-button"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((was) => !was)}
       >
         Breeding requests
-      </Button>
+      </button>
       {open && (
         <div id={listId} className="stud-requests-area__list">
           <RequestList side={side} horseId={horseId} horseName={horseName} />

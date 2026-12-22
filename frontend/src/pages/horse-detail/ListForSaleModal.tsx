@@ -6,12 +6,12 @@
  * Design-system migration (Equoria-o5hub.20 / DECISIONS.md §8): the
  * page-local `fixed inset-0` overlay is replaced by the canonical
  * GameDialog (Radix-backed focus trap / Escape / scroll-lock). The price
- * field uses FormField + canonical Input; close is prevented while the
- * list mutation is pending (pending-close rule, handoff §6.6).
+ * field and buttons take the horse page's shared look (Equoria-mz0at.10);
+ * close is prevented while the list mutation is pending (pending-close
+ * rule, handoff §6.6).
  */
 
-import React, { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import React, { useId, useState } from 'react';
 import { InlineError } from '@/components/ui/state';
 import { actionMessageFor, listHorseRefused } from '@/lib/http/actionMessage';
 import {
@@ -21,8 +21,9 @@ import {
   GameDialogTitle,
   GameDialogDescription,
 } from '@/components/ui/game';
-import { FormField, Input } from '@/components/ui/form';
 import { useListHorse } from '@/hooks/api/useMarketplace';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 
 interface ListForSaleModalProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
   horseName,
   onSuccess,
 }) => {
+  const priceId = useId();
   const [listPrice, setListPrice] = useState('');
   const listHorseMutation = useListHorse();
 
@@ -59,43 +61,43 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
         if (!open && !listHorseMutation.isPending) handleClose();
       }}
     >
-      <GameDialogContent size="sm" data-testid="list-for-sale-modal">
-        <GameDialogHeader>
-          <GameDialogTitle>List for Sale</GameDialogTitle>
-          <GameDialogDescription>
-            Set a price for <span className="text-role-secondary font-medium">{horseName}</span>.
-            Other players will be able to purchase this horse.
+      <GameDialogContent size="sm" className="tack-dialog" data-testid="list-for-sale-modal">
+        <GameDialogHeader className="tack-dialog__header">
+          <GameDialogTitle className="tack-dialog__title">List for Sale</GameDialogTitle>
+          <GameDialogDescription className="tack-dialog__description">
+            Set a price for <span className="tack-dialog__name">{horseName}</span>. Other players
+            will be able to purchase this horse.
           </GameDialogDescription>
         </GameDialogHeader>
 
-        <div className="pt-4">
-          <FormField label="Price (EQ)" className="mb-5">
-            {(fieldProps) => (
-              <Input
-                {...fieldProps}
-                type="number"
-                min={100}
-                max={9999999}
-                value={listPrice}
-                onChange={(e) => setListPrice(e.target.value)}
-                placeholder="Min 100 — Max 9,999,999"
-              />
-            )}
-          </FormField>
-          <div className="flex gap-3">
-            <Button
+        <div className="tack-dialog__body">
+          <label htmlFor={priceId} className="horse-page-label">
+            Price (EQ)
+          </label>
+          <input
+            id={priceId}
+            className="horse-page-field"
+            type="number"
+            min={100}
+            max={9999999}
+            value={listPrice}
+            onChange={(e) => setListPrice(e.target.value)}
+            placeholder="Min 100 — Max 9,999,999"
+          />
+          <div className="horse-page-actions tack-dialog__actions">
+            <button
               type="button"
-              variant="secondary"
-              className="flex-1"
+              className="horse-page-button horse-page-button--quiet"
               onClick={handleClose}
               disabled={listHorseMutation.isPending}
             >
               Cancel
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              className="flex-1"
+              className="horse-page-button horse-page-button--primary"
               disabled={listHorseMutation.isPending || !listPrice || Number(listPrice) < 100}
+              aria-busy={listHorseMutation.isPending || undefined}
               onClick={() => {
                 listHorseMutation.mutate(
                   { horseId, price: Number(listPrice) },
@@ -110,14 +112,13 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
               }}
             >
               {listHorseMutation.isPending ? 'Listing…' : 'Confirm'}
-            </Button>
+            </button>
           </div>
           {/* A refused listing says why at the button (owner ruling 2026-10-28, q161). */}
           {listHorseMutation.isError && (
-            <InlineError
-              className="mt-3"
-              message={actionMessageFor(listHorseMutation.error, listHorseRefused)}
-            />
+            <div className="tack-room__refusal">
+              <InlineError message={actionMessageFor(listHorseMutation.error, listHorseRefused)} />
+            </div>
           )}
         </div>
       </GameDialogContent>

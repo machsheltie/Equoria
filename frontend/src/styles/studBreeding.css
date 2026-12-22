@@ -1,6 +1,7 @@
 /**
  * Stud breeding on the one horse page (Equoria-q4uem.9; owner rulings
- * q89-q95, q104-q110). Authored CSS over the Celestial Night tokens, after the
+ * q89-q95, q104-q110). Authored CSS over the Celestial Night tokens and the
+ * horse page's shared look (horsePage.css, Equoria-mz0at.10), after the
  * approved mockup views a, b and d: a horse-led visitor page, an engraved
  * "Standing at stud" plaque, a three-way standing choice, and the breeding
  * requests as a quiet ledger of entries. No cards, no tiles.
@@ -8,22 +9,7 @@
 
 /* ── Shared ─────────────────────────────────────────────────────────── */
 
-.stud-quiet {
-  margin: var(--space-1) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  max-width: 62ch;
-}
-
-.stud-link {
-  color: var(--gold-primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.stud-link:hover {
-  color: var(--gold-light);
-}
+/* Lines, links, buttons and fields come from horsePage.css. */
 
 .stud-star {
   display: inline-block;
@@ -31,40 +17,19 @@
   color: var(--gold-primary);
 }
 
-.stud-field {
-  min-height: 48px;
-  width: 100%;
-  max-width: 28rem;
-  padding: 0 var(--space-3);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  border-radius: var(--radius-md);
-  background: var(--bg-midnight);
-  color: var(--text-primary);
-  font: inherit;
-}
-
-.stud-field:focus-visible {
-  outline: 2px solid var(--gold-bright);
-  outline-offset: 2px;
-}
-
-.stud-field--fee {
-  width: 9rem;
-  font-family: var(--font-mono);
-}
-
 /* ── The plaque ─────────────────────────────────────────────────────── */
 
 .stud-plaque {
-  margin: var(--space-6) 0 var(--space-4);
+  margin: 0;
   padding: var(--space-4) var(--space-5) var(--space-5);
   border: 1px solid var(--gold-dim);
   border-radius: 6px 6px 22px 22px;
-  background: linear-gradient(180deg, #14213f, #0c1630);
+  background-color: var(--horse-page-ground);
+  background-image: var(--horse-page-slate);
   box-shadow:
-    inset 0 0 0 4px #0c1630,
-    inset 0 0 0 5px rgba(139, 118, 53, 0.4),
-    0 6px 18px rgba(0, 0, 0, 0.35);
+    inset 0 0 0 4px var(--horse-page-ground),
+    inset 0 0 0 5px var(--shell-gilt-border-subtle),
+    var(--shadow-subtle);
 }
 
 .stud-plaque__title {
@@ -105,8 +70,8 @@
 }
 
 .stud-plaque__fee {
-  font-family: var(--font-mono);
   font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
   color: var(--gold-bright) !important;
 }
 
@@ -121,31 +86,24 @@
 }
 
 .stud-mode--public {
-  color: #9be8b6;
-  border-color: rgba(34, 197, 94, 0.45);
+  color: var(--status-success);
+  border-color: currentColor;
 }
 
 .stud-mode--private {
   color: var(--gold-light);
-  border-color: rgba(200, 168, 78, 0.55);
+  border-color: var(--gold-dim);
 }
 
 /* ── Breed to <stallion> ────────────────────────────────────────────── */
 
 .stud-breed {
-  margin-top: var(--space-4);
+  margin-top: var(--space-5);
 }
 
 .stud-breed__picker {
   margin-top: var(--space-3);
   animation: stud-rise var(--duration-normal) ease-out;
-}
-
-.stud-breed__label {
-  display: block;
-  margin-bottom: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
 }
 
 .stud-breed__picker-error {
@@ -158,7 +116,7 @@
 .stud-breed__done {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 1px solid rgba(139, 118, 53, 0.4);
+  border-top: 1px solid var(--gold-dim);
   animation: stud-rise var(--duration-slow) ease-out;
 }
 
@@ -204,7 +162,7 @@
   min-height: 48px;
   padding: 0 var(--space-2);
   border: 0;
-  border-right: 1px solid rgba(139, 118, 53, 0.35);
+  border-right: 1px solid var(--shell-gilt-border-subtle);
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
@@ -219,7 +177,7 @@
 }
 
 .stud-three button[aria-checked='true'] {
-  background: rgba(200, 168, 78, 0.15);
+  background: var(--shell-slate-link-active);
   color: var(--gold-bright);
   font-weight: 600;
   box-shadow: inset 0 -3px 0 var(--gold-primary);
@@ -233,6 +191,14 @@
 .stud-three button:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
+}
+
+/* index.css moves every focus ring outside its control under reduced motion;
+   the rounded frame here would cut that ring off. */
+@media (prefers-reduced-motion: reduce) {
+  .stud-three button:focus-visible {
+    outline-offset: -2px !important;
+  }
 }
 
 .stud-explain {
@@ -254,6 +220,10 @@
   color: var(--text-secondary);
 }
 
+.horse-page-field.stud-feeset__field {
+  width: 9rem;
+}
+
 .stud-saved {
   margin: var(--space-3) 0 0;
   color: var(--gold-light);
@@ -269,6 +239,11 @@
   margin-top: var(--space-3);
 }
 
+/* In the Stud / Sale column the column's own gap already spaces it. */
+.tack-room > .stud-requests-area {
+  margin-top: 0;
+}
+
 .stud-requests {
   margin: 0;
   padding: 0;
@@ -277,7 +252,7 @@
 
 .stud-request {
   padding: var(--space-4) 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+  border-bottom: 1px solid var(--horse-page-ridge);
 }
 
 .stud-request__name {
@@ -305,7 +280,7 @@
 
 .stud-request[data-status='declined'] .stud-request__status,
 .stud-request[data-status='cancelled'] .stud-request__status {
-  color: #f3b0b0;
+  color: var(--status-danger);
 }
 
 .stud-answer {
@@ -321,7 +296,38 @@
 /* ── A breeding request opened from its link (visitor Stud / Sale) ───── */
 
 .stud-request-link {
-  margin-top: var(--space-5);
   padding-top: var(--space-4);
-  border-top: 1px solid rgba(139, 118, 53, 0.4);
+  border-top: 1px solid var(--gold-dim);
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+/* The picked standing is a fill and an inset bar, which the browser drops.
+   tokens.css turns the secondary color into the gray that means "disabled"
+   here, so words that are not disabled take the text color. */
+@media (forced-colors: active) {
+  .stud-explain,
+  .stud-feeset__label,
+  .stud-plaque__terms dt {
+    color: CanvasText;
+  }
+
+  .stud-three button {
+    color: ButtonText;
+  }
+
+  .stud-three button[aria-checked='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .stud-three button:disabled {
+    color: GrayText;
+    opacity: 1;
+  }
+
+  .stud-three button[aria-checked='true']:focus-visible {
+    outline-color: HighlightText !important;
+  }
 }

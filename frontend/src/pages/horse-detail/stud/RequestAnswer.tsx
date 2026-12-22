@@ -12,10 +12,12 @@
  */
 
 import React, { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { useAnswerStudRequest } from '@/hooks/api/useStuds';
 import { requestAnswerRefusal } from './studBreeding';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
+import '@/styles/studBreeding.css';
 
 export interface RequestAnswerProps {
   requestId: number;
@@ -68,25 +70,36 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
     <div className="stud-answer">
       {open && (
         <div className="stud-answer__buttons">
-          <Button type="button" disabled={answer.isPending} onClick={() => reply('approve')}>
-            Accept {mareName} ({fee.toLocaleString()} EQ)
-          </Button>
-          <Button
+          <button
             type="button"
-            variant="outline"
+            className="horse-page-button horse-page-button--primary"
             disabled={answer.isPending}
+            aria-busy={(answer.isPending && answer.variables?.answer === 'approve') || undefined}
+            onClick={() => reply('approve')}
+          >
+            Accept {mareName} ({fee.toLocaleString()} EQ)
+          </button>
+          <button
+            type="button"
+            className="horse-page-button horse-page-button--quiet"
+            disabled={answer.isPending}
+            aria-busy={(answer.isPending && answer.variables?.answer === 'reject') || undefined}
             onClick={() => reply('reject')}
           >
             Reject
-          </Button>
+          </button>
         </div>
       )}
       {answer.isPending && (
-        <p className="stud-quiet" role="status">
+        <p className="horse-page-quiet tack-room__words" role="status">
           Sending your answer…
         </p>
       )}
-      {answer.isError && <InlineError message={requestAnswerRefusal(answer.error)} />}
+      {answer.isError && (
+        <div className="tack-room__refusal">
+          <InlineError message={requestAnswerRefusal(answer.error)} />
+        </div>
+      )}
     </div>
   );
 };

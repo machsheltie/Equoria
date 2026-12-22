@@ -13,14 +13,16 @@
 
 import React, { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { Button } from '@/components/ui/button';
-import { InlineError, SectionLoading } from '@/components/ui/state';
+import { InlineError } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
 import { useBreedToStallion, type BreedingKind } from '@/hooks/api/useStuds';
 import { toBreedingHorses } from '@/lib/api/breedingHorse';
 import { userMessageFor } from '@/lib/http/userMessage';
+import SlateLoading from './SlateLoading';
 import { breedButtonLabel, breedingDoneLine, breedingRefusal, mareChoices } from './studBreeding';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 
 export interface BreedToStallionProps {
   stallion: { id: number; name: string; breed: string | null };
@@ -38,29 +40,33 @@ const MarePicker: React.FC<{
   onChoose: (damId: number) => void;
 }> = ({ selectId, stallion, value, disabled, onChoose }) => {
   const horses = useHorses();
-  if (horses.isPending) return <SectionLoading label="Fetching your mares" minHeight="64px" />;
+  if (horses.isPending) return <SlateLoading label="Fetching your mares" />;
   if (horses.isError) {
     return (
       <div className="stud-breed__picker-error">
         <InlineError message={userMessageFor(horses.error).message} />
-        <Button type="button" variant="secondary" size="sm" onClick={() => horses.refetch()}>
+        <button
+          type="button"
+          className="horse-page-button horse-page-button--quiet"
+          onClick={() => horses.refetch()}
+        >
           Try again
-        </Button>
+        </button>
       </div>
     );
   }
   const choices = mareChoices(toBreedingHorses(horses.data), stallion.breed);
   if (choices.length === 0) {
-    return <p className="stud-quiet">You have no mares in your stable yet.</p>;
+    return <p className="horse-page-quiet">You have no mares in your stable yet.</p>;
   }
   return (
     <>
-      <label htmlFor={selectId} className="stud-breed__label">
+      <label htmlFor={selectId} className="horse-page-label">
         Choose one of your mares
       </label>
       <select
         id={selectId}
-        className="stud-field"
+        className="horse-page-field"
         value={value}
         disabled={disabled}
         onChange={(event) => {
@@ -110,11 +116,13 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
 
   return (
     <div className="stud-breed">
-      <Button
+      <button
         type="button"
+        className="horse-page-button horse-page-button--primary"
         aria-expanded={open}
         aria-controls={pickerId}
         disabled={cannotAfford || breed.isPending}
+        aria-busy={breed.isPending || undefined}
         onClick={() => {
           setOpen((was) => !was);
           setDone(null);
@@ -122,9 +130,9 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
         }}
       >
         {breedButtonLabel(stallion.name, kind, fee)}
-      </Button>
+      </button>
       {cannotAfford && (
-        <p className="stud-quiet">
+        <p className="horse-page-quiet tack-room__words">
           You need {fee.toLocaleString()} EQ to {kind === 'private' ? 'ask for' : 'breed to'}{' '}
           {stallion.name}.
         </p>
@@ -140,11 +148,15 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
             onChoose={choose}
           />
           {breed.isPending && (
-            <p className="stud-quiet" role="status">
+            <p className="horse-page-quiet tack-room__words" role="status">
               {kind === 'private' ? 'Sending your request…' : 'Breeding…'}
             </p>
           )}
-          {breed.isError && <InlineError message={breedingRefusal(breed.error, stallion.name)} />}
+          {breed.isError && (
+            <div className="tack-room__refusal">
+              <InlineError message={breedingRefusal(breed.error, stallion.name)} />
+            </div>
+          )}
         </div>
       )}
 
@@ -153,7 +165,10 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
           <p className="stud-breed__done-line">
             {breedingDoneLine(kind, done.mareName, stallion.name, ownerName ?? null)}
           </p>
-          <Link to={`/horses/${done.damId}`} className="stud-link">
+          <Link
+            to={`/horses/${done.damId}`}
+            className="horse-page-link horse-page-link--standalone"
+          >
             Open {done.mareName}
           </Link>
         </div>

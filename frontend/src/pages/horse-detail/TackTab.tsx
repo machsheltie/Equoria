@@ -12,8 +12,9 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { ShoppingCart } from 'lucide-react';
-import { Surface } from '@/components/ui/Surface';
 import type { Horse } from './HorseDetailPageTypes';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 
 const tackDisplayCategories = [
   { key: 'saddle', label: 'Saddle' },
@@ -42,16 +43,11 @@ const TackTab: React.FC<{ horse: Horse }> = ({ horse }) => {
 
   if (!tack || equippedItems.length === 0) {
     return (
-      <div className="text-center py-12">
-        <ShoppingCart className="w-10 h-10 text-[var(--alpha-text-secondary-40)] mx-auto mb-4" />
-        <p className="fantasy-body text-[var(--text-secondary)] mb-2">No tack equipped</p>
-        <p className="text-sm text-[var(--text-secondary)] mb-4">
-          Visit the Tack Shop to equip saddles, bridles, and more.
-        </p>
-        <Link
-          to="/tack-shop"
-          className="text-sm text-[var(--gold-primary)] hover:text-[var(--text-primary)] underline transition-colors"
-        >
+      <div className="tack-room__empty">
+        <ShoppingCart className="tack-room__empty-mark" aria-hidden="true" />
+        <p className="horse-page-text">No tack equipped</p>
+        <p className="horse-page-quiet">Visit the Tack Shop to equip saddles, bridles, and more.</p>
+        <Link to="/tack-shop" className="horse-page-link horse-page-link--standalone">
           Go to Tack Shop →
         </Link>
       </div>
@@ -59,35 +55,22 @@ const TackTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   }
 
   return (
-    <div className="space-y-4">
-      <h3 className="type-section-heading mb-4">Equipped Tack</h3>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {equippedItems.map(({ key, label }) => {
-          const itemName = wornItemName(horse, key, label);
-          return (
-            <Surface
-              key={key}
-              variant="subtle"
-              className="p-4"
-              data-testid={`tack-equipped-${key}`}
-            >
-              <span className="fantasy-caption text-[var(--text-secondary)] capitalize block mb-1">
-                {label}
-              </span>
-              <p className="fantasy-body text-[var(--text-primary)] text-sm truncate">{itemName}</p>
-            </Surface>
-          );
-        })}
-      </div>
+    <div>
+      <h3 className="horse-page-title">Equipped Tack</h3>
+      <dl className="horse-page-ledger horse-page-ledger--paired">
+        {equippedItems.map(({ key, label }) => (
+          <div key={key} className="horse-page-ledger__row" data-testid={`tack-equipped-${key}`}>
+            <dt className="horse-page-ledger__label">{label}</dt>
+            <dd className="horse-page-ledger__value">{wornItemName(horse, key, label)}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="mt-4 text-right">
-        <Link
-          to="/tack-shop"
-          className="text-sm text-[var(--gold-primary)] hover:text-[var(--text-primary)] underline transition-colors"
-        >
+      <p className="tack-room__shop-line">
+        <Link to="/tack-shop" className="horse-page-link horse-page-link--standalone">
           Manage tack in Tack Shop →
         </Link>
-      </div>
+      </p>
     </div>
   );
 };

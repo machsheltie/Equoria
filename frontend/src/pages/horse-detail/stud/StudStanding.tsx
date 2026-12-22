@@ -9,10 +9,12 @@
  */
 
 import React, { useId, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { useSetStudStanding, type StudStanding as Standing } from '@/hooks/api/useStuds';
 import { maxBreedingAge, minBreedingAge, standingRefusal } from './studBreeding';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
+import '@/styles/studBreeding.css';
 
 const standingOptions: { value: Standing; label: string }[] = [
   { value: 'none', label: 'Not at stud' },
@@ -116,23 +118,35 @@ const StudStanding: React.FC<StudStandingProps> = ({
           </label>
           <input
             id={feeId}
-            className="stud-field stud-field--fee"
+            className="horse-page-field stud-feeset__field"
             type="number"
             min={0}
             step={1}
             inputMode="numeric"
             value={feeInput}
+            aria-invalid={feeProblem ? true : undefined}
             onChange={(event) => setFeeInput(event.target.value)}
           />
-          <Button type="submit" variant="secondary" disabled={setStanding.isPending}>
+          <button
+            type="submit"
+            className="horse-page-button"
+            disabled={setStanding.isPending}
+            aria-busy={setStanding.isPending || undefined}
+          >
             {setStanding.isPending ? 'Saving…' : 'Save'}
-          </Button>
+          </button>
         </form>
       )}
 
-      {feeProblem && <InlineError message={feeProblem} />}
+      {feeProblem && (
+        <div className="tack-room__refusal">
+          <InlineError message={feeProblem} />
+        </div>
+      )}
       {setStanding.isError && (
-        <InlineError message={standingRefusal(setStanding.error, horseName)} />
+        <div className="tack-room__refusal">
+          <InlineError message={standingRefusal(setStanding.error, horseName)} />
+        </div>
       )}
       {setStanding.isSuccess && (
         <p className="stud-saved" role="status">

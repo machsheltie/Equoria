@@ -18,6 +18,8 @@ import { maxBreedingAge, minBreedingAge } from './stud/studBreeding';
 import VisitorStudSale from './stud/VisitorStudSale';
 import { InlineError } from '@/components/ui/state';
 import { useHorseVisitData } from './horseVisitContext';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 import '@/styles/studBreeding.css';
 
 interface StudSaleTabProps {
@@ -49,76 +51,60 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
   const canBreed = ageYears === null || (ageYears >= minBreedingAge && ageYears <= maxBreedingAge);
 
   return (
-    <div className="space-y-6" data-testid="stud-sale-tab">
+    <div className="tack-room" data-testid="stud-sale-tab">
       <div>
-        <h3 className="type-section-heading mb-2">Stud &amp; Sale</h3>
-        <p className="fantasy-body text-[var(--text-secondary)] text-sm">
-          {horse.name}'s place at stud and on the sale list.
-        </p>
+        <h3 className="horse-page-title">Stud &amp; Sale</h3>
+        <p className="horse-page-quiet">{horse.name}&apos;s place at stud and on the sale list.</p>
       </div>
 
       {/* Current Listing Status */}
-      <div className="p-4 bg-[var(--bg-midnight)] rounded-lg border border-[var(--glass-border)]">
-        <p className="fantasy-caption text-[var(--text-secondary)] text-xs uppercase tracking-wider mb-1">
-          Current Status
-        </p>
-        <p className="font-semibold text-lg text-[var(--text-primary)]">
-          {horse.forSale
-            ? typeof horse.salePrice === 'number'
-              ? `Listed for ${horse.salePrice.toLocaleString()} EQ`
-              : 'Listed for sale'
-            : 'Not Listed'}
-        </p>
-      </div>
+      <dl className="horse-page-ledger">
+        <div className="horse-page-ledger__row">
+          <dt className="horse-page-ledger__label">Current Status</dt>
+          <dd className="horse-page-ledger__value tack-room__status">
+            {horse.forSale
+              ? typeof horse.salePrice === 'number'
+                ? `Listed for ${horse.salePrice.toLocaleString()} EQ`
+                : 'Listed for sale'
+              : 'Not Listed'}
+          </dd>
+        </div>
+      </dl>
 
       {/* Equoria-8xfo (31F-FE-2) — Conformation Titles block. Hidden when
           horse has never been entered in a conformation show
           (titlePoints === 0 && currentTitle == null). */}
       {((horse.titlePoints ?? 0) > 0 || horse.currentTitle) && (
-        <div
-          className="p-4 bg-[var(--bg-midnight)] rounded-lg border border-[var(--gold-dim)]"
-          data-testid="conformation-titles-block"
-        >
-          <p className="fantasy-caption text-[var(--text-secondary)] text-xs uppercase tracking-wider mb-2">
-            Conformation Titles
-          </p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <div>
-              <p className="fantasy-caption text-[var(--text-secondary)] text-2xs uppercase">
-                Current Title
-              </p>
-              <p
-                className="font-semibold text-lg text-[var(--gold-light)]"
+        <div data-testid="conformation-titles-block">
+          <p className="horse-page-subtitle">Conformation Titles</p>
+          <dl className="horse-page-ledger">
+            <div className="horse-page-ledger__row">
+              <dt className="horse-page-ledger__label">Current Title</dt>
+              <dd
+                className="horse-page-ledger__value horse-page-tone--gold"
                 data-testid="conformation-current-title"
               >
                 {horse.currentTitle ?? '—'}
-              </p>
+              </dd>
             </div>
-            <div>
-              <p className="fantasy-caption text-[var(--text-secondary)] text-2xs uppercase">
-                Title Points
-              </p>
-              <p
-                className="font-semibold text-lg tabular-nums text-[var(--text-primary)]"
-                data-testid="conformation-title-points"
-              >
+            <div className="horse-page-ledger__row">
+              <dt className="horse-page-ledger__label">Title Points</dt>
+              <dd className="horse-page-ledger__value" data-testid="conformation-title-points">
                 {(horse.titlePoints ?? 0).toLocaleString()}
-              </p>
+              </dd>
             </div>
             {horse.breedingValueBoost && horse.breedingValueBoost > 0 ? (
-              <div>
-                <p className="fantasy-caption text-[var(--text-secondary)] text-2xs uppercase">
-                  Breeding Value Boost
-                </p>
-                <p
-                  className="font-semibold text-lg tabular-nums text-[var(--status-success)]"
+              <div className="horse-page-ledger__row">
+                <dt className="horse-page-ledger__label">Breeding Value Boost</dt>
+                <dd
+                  className="horse-page-ledger__value horse-page-tone--good"
                   data-testid="conformation-breeding-boost"
                 >
                   +{(horse.breedingValueBoost * 100).toFixed(0)}%
-                </p>
+                </dd>
               </div>
             ) : null}
-          </div>
+          </dl>
         </div>
       )}
 
@@ -140,7 +126,7 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
               fee={0}
             />
           ) : (
-            <p className="stud-quiet">
+            <p className="horse-page-quiet tack-room__age-note">
               {horse.name} can breed from age {minBreedingAge} to {maxBreedingAge}.
             </p>
           )}
@@ -154,38 +140,41 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
 
       {/* Listing Type Buttons */}
       {!visit && (
-        <div className="space-y-3">
+        <div>
           {!isFemale && !isMale && (
-            <div className="p-4 bg-[var(--glass-surface-subtle-bg)] rounded-lg border border-[var(--glass-border)]">
-              <p className="fantasy-body text-[var(--text-secondary)] text-sm italic">
-                Stud listing is only available for stallions.
-              </p>
-            </div>
+            <p className="horse-page-quiet tack-room__words">
+              Stud listing is only available for stallions.
+            </p>
           )}
 
           <button
             type="button"
             onClick={horse.forSale ? onDelist : onListForSale}
             disabled={isDelisting}
-            className="w-full flex items-center justify-between p-4 bg-[var(--glass-surface-subtle-bg)] rounded-lg border border-[var(--glass-border)] text-left hover:border-[var(--glass-hover)] transition-colors"
+            aria-busy={isDelisting || undefined}
+            className="horse-page-button horse-page-button--wide tack-room__listing"
             title={horse.forSale ? 'Remove marketplace listing' : 'List horse for sale'}
             data-testid="sale-listing-btn"
           >
-            <div>
-              <p className="font-semibold text-[var(--text-primary)] text-sm">
+            <span className="tack-room__listing-words">
+              <span className="tack-room__listing-name">
                 {horse.forSale ? 'Remove Sale Listing' : 'List for Sale'}
-              </p>
-              <p className="fantasy-body text-[var(--text-secondary)] text-xs mt-0.5">
+              </span>
+              <span className="tack-room__listing-note">
                 {horse.forSale
                   ? 'Take this horse off the Marketplace'
                   : `Place ${horse.name} on the Marketplace for other players to purchase`}
-              </p>
-            </div>
-            <span className="text-xs fantasy-caption text-[var(--text-secondary)]">
+              </span>
+            </span>
+            <span className="tack-room__listing-action">
               {isDelisting ? 'Saving...' : horse.forSale ? 'Delist' : 'Set Price'}
             </span>
           </button>
-          {delistError && <InlineError message={delistError} />}
+          {delistError && (
+            <div className="tack-room__refusal">
+              <InlineError message={delistError} />
+            </div>
+          )}
         </div>
       )}
     </div>

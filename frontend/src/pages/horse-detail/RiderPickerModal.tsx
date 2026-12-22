@@ -5,8 +5,8 @@
  *
  * Design-system migration (Equoria-o5hub.20 / DECISIONS.md §8): the
  * page-local `fixed inset-0` overlay (with nested backdrop-blur) is
- * replaced by the canonical GameDialog. Rider rows render through
- * Surface(interactive); close is prevented while the assign mutation
+ * replaced by the canonical GameDialog. Riders are the horse page's ruled
+ * choices (Equoria-mz0at.10); close is prevented while the assign mutation
  * is pending (pending-close rule, handoff §6.6).
  *
  * Feedback (owner ruling q173): success is the dialog closing and the horse's
@@ -16,8 +16,6 @@
 
 import React from 'react';
 import { Link } from 'react-router';
-import { Button } from '@/components/ui/button';
-import { Surface } from '@/components/ui/Surface';
 import { InlineError } from '@/components/ui/state';
 import {
   GameDialog,
@@ -29,6 +27,8 @@ import { useAssignRider, type Rider } from '@/hooks/api/useRiders';
 import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
 import { personalityLabel } from '@/lib/staffLabels';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 
 interface RiderPickerModalProps {
   isOpen: boolean;
@@ -67,65 +67,72 @@ const RiderPickerModal: React.FC<RiderPickerModalProps> = ({
         if (!open && !assignRiderMutation.isPending) onClose();
       }}
     >
-      <GameDialogContent size="sm" data-testid="rider-picker-modal">
-        <GameDialogHeader>
-          <GameDialogTitle className="text-lg">Assign Rider to {horseName}</GameDialogTitle>
+      <GameDialogContent size="sm" className="tack-dialog" data-testid="rider-picker-modal">
+        <GameDialogHeader className="tack-dialog__header">
+          <GameDialogTitle className="tack-dialog__title">
+            Assign Rider to {horseName}
+          </GameDialogTitle>
         </GameDialogHeader>
-        {isLoading && (
-          <p className="text-sm text-role-secondary text-center py-4">Loading riders…</p>
-        )}
+        {isLoading && <p className="horse-page-loading">Loading riders…</p>}
         {!isLoading && (!riders || riders.length === 0) && (
-          <div className="text-center py-4">
-            <p className="text-sm text-role-secondary mb-3">No riders hired yet.</p>
-            <Button asChild>
-              <Link to="/riders" onClick={onClose}>
-                Browse Rider Marketplace
-              </Link>
-            </Button>
+          <div className="tack-dialog__empty">
+            <p className="horse-page-quiet">No riders hired yet.</p>
+            <Link
+              to="/riders"
+              onClick={onClose}
+              className="horse-page-button horse-page-button--primary"
+            >
+              Browse Rider Marketplace
+            </Link>
           </div>
         )}
-        <div className="space-y-2 max-h-60 overflow-y-auto pt-4">
-          {riders?.map((rider: Rider) => (
-            /* Surface(interactive) — clickable repeated item (D-05). */
-            <Surface
-              key={rider.id}
-              variant="interactive"
-              as="button"
-              type="button"
-              disabled={assignRiderMutation.isPending}
-              onClick={() => {
-                assignRiderMutation.mutate(
-                  { riderId: rider.id, horseId },
-                  { onSuccess: () => onClose() }
-                );
-              }}
-              className="w-full text-left disabled:opacity-50"
-            >
-              <p className="font-bold text-role-primary text-sm">
-                {rider.firstName} {rider.lastName}
-              </p>
-              <p className="text-xs text-role-secondary">
-                <StaffLevelStars level={rider.starLevel} /> · {personalityLabel(rider.personality)}
-              </p>
-            </Surface>
-          ))}
-        </div>
+        {riders && riders.length > 0 && (
+          <ul className="horse-page-choices tack-dialog__list">
+            {riders.map((rider: Rider) => (
+              <li key={rider.id}>
+                <button
+                  type="button"
+                  className="horse-page-choice"
+                  disabled={assignRiderMutation.isPending}
+                  aria-busy={
+                    (assignRiderMutation.isPending &&
+                      assignRiderMutation.variables?.riderId === rider.id) ||
+                    undefined
+                  }
+                  onClick={() => {
+                    assignRiderMutation.mutate(
+                      { riderId: rider.id, horseId },
+                      { onSuccess: () => onClose() }
+                    );
+                  }}
+                >
+                  <span className="tack-dialog__rider">
+                    {rider.firstName} {rider.lastName}
+                  </span>
+                  <span className="horse-page-choice__note">
+                    <StaffLevelStars level={rider.starLevel} /> ·{' '}
+                    {personalityLabel(rider.personality)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {assignRiderMutation.isError && (
-          <div className="mt-3">
+          <div className="tack-room__refusal">
             <InlineError
               message={`Failed to assign rider. ${actionMessageFor(assignRiderMutation.error, {}, assignStaffRefusalCodes)}`}
             />
           </div>
         )}
-        <Button
+        <button
           type="button"
-          variant="secondary"
-          className="mt-4 w-full"
+          className="horse-page-button horse-page-button--quiet horse-page-button--wide tack-dialog__cancel"
           onClick={onClose}
           disabled={assignRiderMutation.isPending}
         >
           Cancel
-        </Button>
+        </button>
       </GameDialogContent>
     </GameDialog>
   );

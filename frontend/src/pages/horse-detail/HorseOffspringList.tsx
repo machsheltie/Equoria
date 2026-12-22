@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router';
-import { GitBranch } from 'lucide-react';
-import { SectionLoading, ErrorState } from '@/components/ui/state';
+import { AlertTriangle, GitBranch } from 'lucide-react';
 import { useHorseOffspring } from '@/hooks/api/useHorses';
 import { userMessageFor } from '@/lib/http/userMessage';
 import type { Horse } from './HorseDetailPageTypes';
 import { useHorseVisitData } from './horseVisitContext';
+import SlateLoading from './stud/SlateLoading';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 
 /** The Offspring section's four states: loading, error with retry, empty, list. */
 const HorseOffspringList: React.FC<{ horse: Horse }> = ({ horse }) => {
@@ -23,34 +25,40 @@ const HorseOffspringList: React.FC<{ horse: Horse }> = ({ horse }) => {
     : own;
 
   if (offspring.isPending) {
-    return <SectionLoading label={`Loading ${horse.name}'s offspring`} minHeight="64px" />;
+    return <SlateLoading label={`Loading ${horse.name}'s offspring`} />;
   }
   if (offspring.isError) {
     return (
-      <ErrorState
-        title="Couldn't load the offspring"
-        message={userMessageFor(offspring.error).message}
-        retry={{ label: 'Try Again', onClick: () => void offspring.refetch() }}
-        focusOnMount={false}
-      />
+      <div className="horse-page-notice horse-page-notice--danger" role="alert">
+        <AlertTriangle className="horse-page-notice__mark" aria-hidden="true" />
+        <div className="horse-page-notice__body">
+          <h3 className="horse-page-notice__title">Couldn&apos;t load the offspring</h3>
+          <p className="tack-room__words">{userMessageFor(offspring.error).message}</p>
+          <div className="horse-page-actions">
+            <button
+              type="button"
+              className="horse-page-button horse-page-button--quiet"
+              onClick={() => void offspring.refetch()}
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
   if (offspring.data.length === 0) {
-    return (
-      <p className="fantasy-body text-[var(--text-secondary)] text-sm italic">
-        {horse.name} has no foals yet.
-      </p>
-    );
+    return <p className="horse-page-quiet">{horse.name} has no foals yet.</p>;
   }
   return (
-    <ul className="flex flex-wrap gap-x-6 gap-y-2" aria-label={`${horse.name}'s offspring`}>
+    <ul className="tack-room__foals" aria-label={`${horse.name}'s offspring`}>
       {offspring.data.map((foal) => (
         <li key={foal.id}>
           <Link
             to={`/horses/${foal.id}`}
-            className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-[var(--gold-primary)] hover:text-[var(--text-primary)] transition-colors"
+            className="horse-page-link horse-page-link--standalone tack-room__foal"
           >
-            <GitBranch className="w-4 h-4" aria-hidden="true" />
+            <GitBranch aria-hidden="true" />
             {foal.name}
           </Link>
         </li>
