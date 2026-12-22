@@ -109,6 +109,41 @@ tint on the conformation card's night-sky ground.
 
 ---
 
+## 5. Horse Page
+
+Defined in `tokens.css` under `HORSE PAGE` (Equoria-mz0at.2; Q-DESK-922). Slate
+boards, brass plates and lamplight for everything below the stall. Used only by
+`horsePage.css` and the horse page's section files. Text on
+`--horse-page-slate` is measured at its lightest point, with both lights on.
+Gradients are listed by their color stops, top to bottom.
+
+| Token                                | Value                             | Applies to                             |
+| ------------------------------------ | --------------------------------- | -------------------------------------- |
+| `--horse-page-ground`                | `#0b1322`                         | The quiet slate behind an open section |
+| `--horse-page-slate`                 | `#141e34` → `#101a2d` → `#0c1425` | The slate strip under the stall        |
+| `--horse-page-lamplight`             | `rgba(255, 170, 72, 0.08)`        | Warm light from the lantern side       |
+| `--horse-page-moonlight`             | `rgba(96, 145, 230, 0.08)`        | Cool light from the window side        |
+| `--horse-page-well`                  | `#060b16`                         | Cut into the slate: meter tracks       |
+| `--horse-page-groove`                | `rgba(3, 6, 14, 0.9)`             | Dark side of an engraved line          |
+| `--horse-page-ridge`                 | `rgba(196, 214, 245, 0.14)`       | Lit side of an engraved line           |
+| `--horse-page-engraved`              | `0 1px 0 rgba(0, 0, 0, 0.85)`     | `text-shadow` for cut lettering        |
+| `--horse-page-field-edge`            | `#6b7f9e`                         | Edge of a field you can type in        |
+| `--horse-page-plate`                 | `#233150` → `#151f37`             | Slate plate (ordinary button)          |
+| `--horse-page-plate-hover`           | `#2d3e64` → `#1b2745`             | Slate plate, hover                     |
+| `--horse-page-plate-pressed`         | `#111a2e` → `#18233d`             | Slate plate, pressed                   |
+| `--horse-page-plate-off`             | `#151f37`                         | Disabled plate; hovered choice         |
+| `--horse-page-brass`                 | `#f0dc98` → `#d2b25a` → `#b8963f` | Brass plate (the one main action)      |
+| `--horse-page-brass-hover`           | `#f8eab6` → `#e2c56f` → `#c8a84e` | Brass plate, hover                     |
+| `--horse-page-brass-pressed`         | `#b8963f` → `#d2b25a`             | Brass plate, pressed                   |
+| `--horse-page-brass-edge`            | `#6f5a22`                         | Rim of a brass plate                   |
+| `--horse-page-brass-ink`             | `var(--bg-deep-space)`            | Lettering on brass                     |
+| `--horse-page-measure`               | `1200px`                          | Widest the slate's contents run        |
+| `--horse-page-focus-radius`          | `3px`                             | Focus ring on links and choices        |
+| `--horse-page-turn-duration`         | `800ms`                           | One turn of a spinner                  |
+| `--horse-page-turn-duration-reduced` | `1600ms`                          | The same, under reduced motion         |
+
+---
+
 ## Changelog
 
 | Date       | Change                                                                                     |
@@ -118,3 +153,4 @@ tint on the conformation card's night-sky ground.
 | 2026-10-29 | Conformation rating ladder tokens (Equoria-oxbda)                                          |
 | 2026-11-03 | Text muted/secondary lifted to pass 4.5:1 on real backdrops (Equoria-oey96.77, q344)       |
 | 2026-11-03 | Danger red lifted to `#f87171` for small warning text (Equoria-oey96.78, q344)             |
+| 2026-12-21 | Horse page tokens (Equoria-mz0at.2)                                                        |

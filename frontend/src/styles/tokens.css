@@ -962,4 +962,10 @@
   --horse-page-brass-pressed: linear-gradient(180deg, #b8963f 0%, #d2b25a 100%);
   --horse-page-brass-edge: #6f5a22;
   --horse-page-brass-ink: var(--bg-deep-space);
+
+  /* Shape and timing */
+  --horse-page-measure: 1200px; /* widest the slate's contents run */
+  --horse-page-focus-radius: 3px; /* focus ring on links and choices */
+  --horse-page-turn-duration: 800ms; /* one turn of a spinner */
+  --horse-page-turn-duration-reduced: 1600ms; /* the same, under reduced motion */
 }

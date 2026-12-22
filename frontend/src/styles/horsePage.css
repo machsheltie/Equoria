@@ -28,7 +28,8 @@
  */
 .horse-page-strip {
   position: relative;
-  padding: calc(var(--space-2) + 6px) max(var(--space-4), calc((100% - 1200px) / 2)) var(--space-2);
+  padding: calc(var(--space-2) + 6px)
+    max(var(--space-4), calc((100% - var(--horse-page-measure)) / 2)) var(--space-2);
   border-bottom: 1px solid var(--shell-gilt-border-subtle);
   background:
     radial-gradient(ellipse 45% 120% at 12% 0%, var(--horse-page-lamplight), transparent 75%),
@@ -64,7 +65,8 @@
 
 /* The quiet dark slate behind the open section, below the four signs. */
 .horse-page-panel {
-  padding: var(--space-5) max(var(--space-4), calc((100% - 1200px) / 2)) var(--space-7);
+  padding: var(--space-5) max(var(--space-4), calc((100% - var(--horse-page-measure)) / 2))
+    var(--space-7);
   background: var(--horse-page-ground);
   color: var(--text-primary);
   font-family: var(--font-body);
@@ -349,7 +351,7 @@
   border-top-color: transparent;
   border-radius: var(--radius-circle);
   content: '';
-  animation: horse-page-turn 800ms linear infinite;
+  animation: horse-page-turn var(--horse-page-turn-duration) linear infinite;
 }
 
 /* A row of buttons. Wraps; never scrolls sideways. */
@@ -396,7 +398,7 @@
 }
 
 .horse-page-link:focus-visible {
-  border-radius: 3px;
+  border-radius: var(--horse-page-focus-radius);
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
@@ -653,7 +655,7 @@ button.horse-page-choice {
 
 .horse-page-choice.horse-page-choice:focus-visible {
   z-index: 1;
-  border-radius: 3px;
+  border-radius: var(--horse-page-focus-radius);
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
 }
@@ -675,7 +677,7 @@ button.horse-page-choice {
 .horse-page-field {
   width: 100%;
   max-width: 28rem;
-  min-height: 48px;
+  min-height: var(--space-7);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--horse-page-field-edge);
   border-radius: var(--radius-md);
@@ -776,7 +778,7 @@ button.horse-page-choice {
   border-top-color: transparent;
   border-radius: var(--radius-circle);
   content: '';
-  animation: horse-page-turn 800ms linear infinite;
+  animation: horse-page-turn var(--horse-page-turn-duration) linear infinite;
 }
 
 @keyframes horse-page-turn {
@@ -799,7 +801,13 @@ button.horse-page-choice {
 
   .horse-page-button[aria-busy='true']::after,
   .horse-page-loading::before {
-    animation-duration: 1600ms;
+    animation-duration: var(--horse-page-turn-duration-reduced);
+  }
+
+  /* index.css moves every focus ring outside its control; a choice fills its
+     list, so a scrolling list would cut that ring off. */
+  .horse-page-choice.horse-page-choice:focus-visible {
+    outline-offset: -2px !important;
   }
 }
 
@@ -811,7 +819,11 @@ button.horse-page-choice {
 
 :root[data-reduced-motion='true'] .horse-page-button[aria-busy='true']::after,
 :root[data-reduced-motion='true'] .horse-page-loading::before {
-  animation: horse-page-turn 1600ms linear infinite !important;
+  animation: horse-page-turn var(--horse-page-turn-duration-reduced) linear infinite !important;
+}
+
+:root[data-reduced-motion='true'] .horse-page-choice.horse-page-choice:focus-visible {
+  outline-offset: -2px !important;
 }
 
 /* ── Forced colors (Windows contrast themes) ───────────────────────── */
@@ -831,6 +843,12 @@ button.horse-page-choice {
 
   a.horse-page-button.horse-page-button {
     border-color: LinkText;
+    color: LinkText;
+  }
+
+  /* The words stay link-colored while pointed at or pressed. */
+  a.horse-page-button.horse-page-button:hover,
+  a.horse-page-button.horse-page-button:active {
     color: LinkText;
   }
 
@@ -870,34 +888,46 @@ button.horse-page-choice {
     color: CanvasText;
   }
 
-  .horse-page-button:focus-visible,
+  .horse-page-button.horse-page-button:focus-visible,
   .horse-page-link:focus-visible,
-  .horse-page-choice:focus-visible,
+  .horse-page-choice.horse-page-choice:focus-visible,
   .horse-page-field:focus-visible {
     outline-color: Highlight;
   }
 
+  /* A picked and disabled choice keeps the gray of the disabled rule above,
+     so it takes no Highlight fill. */
   .horse-page-choice.horse-page-choice:is(
       [aria-pressed='true'],
       [aria-checked='true'],
       [aria-selected='true']
-    ) {
+    ):not(:disabled:not([aria-busy='true'])) {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
   }
 
-  .horse-page-choice:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])
+  .horse-page-choice:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true']):not(
+      :disabled:not([aria-busy='true'])
+    )
     .horse-page-choice__note {
     color: HighlightText;
   }
 
-  .horse-page-choice:is(
+  .horse-page-choice:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true']):not(
+      :disabled:not([aria-busy='true'])
+    )::after {
+    border-color: HighlightText;
+  }
+
+  /* The ring of a picked choice sits on the Highlight fill. !important beats
+     the reduced-motion focus color, which this fill would otherwise show. */
+  .horse-page-choice.horse-page-choice:is(
       [aria-pressed='true'],
       [aria-checked='true'],
       [aria-selected='true']
-    )::after {
-    border-color: HighlightText;
+    ):focus-visible {
+    outline-color: HighlightText !important;
   }
 
   .horse-page-field[aria-invalid='true'] {
