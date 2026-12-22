@@ -5,7 +5,7 @@
  *
  *   Yard      stable-yard (__view), yard-backdrop, yard-front, yard-scene
  *   Door      yard-door (__glow, __sparks, __step, __words)
- *   Stalls    yard-honors (__stall, __opening, __horse, __crest, __frame, __sill)
+ *   Stalls    yard-honors (__stall, __opening, __horse, __frame, __sill, __note)
  *   Rounds    yard-post, yard-rounds (__title, __lines, __line, __note)
  *   Below     yard-strip
  */
@@ -16,16 +16,6 @@
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 1rem;
-}
-
-.yard-spoken {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* ── The painting ──────────────────────────────────────────────────── */
@@ -332,33 +322,6 @@
   object-position: center bottom;
 }
 
-.yard-honors__horse--stand-in {
-  opacity: 0.35;
-}
-
-.yard-honors__crest {
-  --crest: calc(min(var(--w), var(--h)) * 0.6 * var(--yard-px));
-
-  display: grid;
-  grid-area: 1 / 1;
-  place-items: center;
-  width: var(--crest);
-  height: var(--crest);
-  border: 2px solid var(--gold-primary);
-  border-radius: 50%;
-  background: var(--yard-slate);
-  box-shadow:
-    inset 0 0 0 3px var(--horse-page-groove),
-    inset 0 0 0 4px var(--gold-dim),
-    0 4px 14px rgba(0, 0, 0, 0.6);
-  color: var(--gold-light);
-  font-family: var(--font-entity);
-  font-size: calc(var(--crest) * 0.45);
-  font-synthesis: none;
-  line-height: 1;
-  text-shadow: var(--horse-page-engraved);
-}
-
 /* ── Rank frames: they differ in shape and width, not only in metal ── */
 
 .yard-honors__frame {
@@ -491,6 +454,14 @@
   line-height: 1.25;
 }
 
+/* Why the stall is empty, or whose picture this is. */
+.yard-honors__note {
+  margin-top: 1px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
 .yard-honors__tonight {
   color: var(--gold-light);
   font-size: 0.8125rem;
@@ -509,13 +480,64 @@
 }
 
 @media (max-width: 639.98px) {
-  .yard-honors:not(.yard-place--first) .yard-honors__breed,
+  .yard-honors:not(.yard-place--first) .yard-honors__breed {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
   .yard-honors__name--long ~ .yard-honors__facts .yard-honors__breed {
     display: none;
   }
 }
 
+/*
+ * On a small phone a sill with a line about its picture is taller than its
+ * place. The slate then hangs lower on longer chains, clear of the first sill,
+ * and the yard gets more ground under the last one. The rem numbers are the
+ * tallest sill each needs, with room to spare; wider phones need no change.
+ */
+@media (max-width: 639.98px) {
+  .stable-yard__view:has(.yard-honors__note) {
+    --first-sill: 6rem;
+    --third-sill: 9.2rem;
+    --yard-foot: max(
+      32px,
+      calc(var(--third-sill) - (var(--art-h) - var(--third-sill-y)) * var(--yard-px))
+    );
+  }
+
+  .stable-yard__view:has(.yard-honors__name--long ~ .yard-honors__note) {
+    --first-sill: 6.9rem;
+    --third-sill: 11.8rem;
+  }
+
+  .stable-yard__view:has(.yard-place--first .yard-honors__note) {
+    --slate-from: calc(var(--first-sill-y) * var(--yard-px) + var(--first-sill));
+  }
+}
+
+/* The smallest phones: with Try Again under its lines too, a tighter slate
+   keeps off the horse in the second stall. */
+@media (max-width: 349.98px) {
+  .stable-yard__view:has(.yard-place--first .yard-honors__note)
+    .yard-rounds:has(.yard-rounds__retry) {
+    padding-block: 6px;
+  }
+
+  .stable-yard__view:has(.yard-place--first .yard-honors__note)
+    .yard-rounds:has(.yard-rounds__retry)
+    .yard-rounds__title {
+    padding-bottom: 2px;
+    line-height: 1.1;
+  }
+}
+
 @media (min-width: 1280px) {
+  .yard-honors__note {
+    font-size: 0.8125rem;
+  }
+
   .yard-honors__name {
     font-size: 1.0625rem;
   }
@@ -546,6 +568,10 @@
 
   .yard-honors__facts {
     font-size: max(0.9375rem, calc(15 * var(--yard-px)));
+  }
+
+  .yard-honors__note {
+    font-size: max(0.875rem, calc(14 * var(--yard-px)));
   }
 }
 
@@ -580,7 +606,7 @@
   top: calc((var(--hook-y) - var(--y)) * var(--yard-px));
   left: calc(50% - 86 * var(--yard-px));
   width: calc(172 * var(--yard-px));
-  height: calc(110 * var(--yard-px));
+  height: max(110 * var(--yard-px), var(--slate-from, 0px) - var(--hook-y) * var(--yard-px) + 10px);
   background:
     repeating-linear-gradient(180deg, var(--yard-chain) 0 4px, #3d3114 4px 6px) 0 0,
     repeating-linear-gradient(180deg, var(--yard-chain) 0 4px, #3d3114 4px 6px) 100% 0;
@@ -593,7 +619,7 @@
   --slate-w: max(200px, calc(var(--w) * var(--yard-px)));
 
   position: absolute;
-  top: calc(var(--y) * var(--yard-px));
+  top: max(var(--y) * var(--yard-px), var(--slate-from, 0px));
   left: calc((var(--x) + var(--w) / 2) * var(--yard-px) - var(--slate-w) / 2);
   display: flex;
   flex-direction: column;
@@ -784,11 +810,17 @@
     max-width: 40rem;
     height: auto;
     margin: 0 auto;
-    padding: calc((var(--door-foot) + 40) * var(--yard-px)) 1rem 2rem;
+    padding: calc((var(--door-foot) + 40) * var(--yard-px) + 2.25rem) 1rem 2rem;
   }
 
+  /* The step grows down, so the words never cover the lit doorway. */
   .yard-door {
     left: calc((100% - 100cqi) / 2 + var(--x) * var(--yard-px));
+    align-items: flex-start;
+  }
+
+  .yard-door__step {
+    margin-top: calc((var(--h) - var(--step-h)) * var(--yard-px));
   }
 
   .yard-honors,
@@ -850,6 +882,11 @@
     border: 2px solid LinkText;
   }
 
+  /* The edge goes outside, so the opening and its rank frame stay in place. */
+  a.yard-honors__stall {
+    margin: calc(var(--frame-over) * -1 - 2px) -2px -2px;
+  }
+
   .yard-rounds__line--link {
     border: 2px solid LinkText;
     color: LinkText;
@@ -864,6 +901,7 @@
   .yard-door__words,
   .yard-honors__name,
   .yard-honors__facts,
+  .yard-honors__note,
   .yard-honors__tonight,
   .yard-rounds__count {
     color: CanvasText;

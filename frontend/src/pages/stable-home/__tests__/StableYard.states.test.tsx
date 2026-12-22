@@ -15,6 +15,7 @@ import {
   opening,
   renderYard,
   residents,
+  roster,
   roundsLabels,
   serveYard,
   slate,
@@ -28,6 +29,8 @@ const reads: ReadName[] = ['stableHome', 'horses', 'training'];
 const never = () => new Promise<Response>(() => {});
 const door = () => screen.getByRole('link', { name: 'View Horses' });
 const serverWords = /breedProfiles/;
+const notPaintedNote = "This horse's portrait is still being painted.";
+const standInNote = "This picture stands in until this horse's own portrait is painted.";
 
 /** All three counts as they are when everything loaded. */
 async function expectAllKnown() {
@@ -105,8 +108,9 @@ describe('when a read fails', () => {
 
     serveYard();
     await user.click(tryAgain()[0]);
-    // The button goes; the player stays at the stall it was in.
+    // The button goes; the player stays at the stall it was in, which has a name.
     expect(stall(1)).toHaveFocus();
+    expect(screen.getByRole('group', { name: 'First stall' })).toBe(stall(1));
     await expectAllKnown();
     expect(stall(1)).toHaveFocus();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -242,6 +246,19 @@ describe('who looks out', () => {
     expect(tryAgain()).toHaveLength(0);
   });
 
+  it('a new first horse beats an older answer that there were none', async () => {
+    serveYard({ openings: [], horses: [], canTrain: [], breedable: [] });
+    const { client } = renderYard();
+    await screen.findByText('Your stalls are ready');
+
+    serveYard({ horses: roster.slice(0, 1), canTrain: [1] });
+    answer('stableHome', failing);
+    await act(() => client.refetchQueries());
+    await waitFor(() => expect(line('Requires Care', '1')).toBeInTheDocument());
+    expect(line('Can Train', '1')).toBeInTheDocument();
+    expect(slate()).not.toHaveTextContent('Your stalls are ready');
+  });
+
   it('a count of zero is not a link; the others are', async () => {
     serveYard({ canTrain: [] });
     renderYard();
@@ -292,23 +309,60 @@ describe('who looks out', () => {
     expect(stall(2)).not.toHaveTextContent('In the stable tonight');
   });
 
-  it('no picture, or one that will not load: the crest, never a broken picture', async () => {
-    serveYard({
-      openings: [standouts[0], opening(12, "'quill", { breed: 'Zorse', rank: 2, points: 41 })],
-    });
-    renderYard();
-    await screen.findByRole('link', { name: /^Emberdawn/ });
-    expect(stall(2).querySelector('img')).toBeNull();
-    expect(stall(2).querySelector('.yard-honors__crest')).toHaveTextContent('Q');
+  // Old contract (never on master): a horse with no picture showed a crest with
+  // her initial. Stacey's ruling Q-DESK-984 C: an empty stall, the nameplate and
+  // a line saying the portrait is still being painted. The Anglo-Arabian is here
+  // because a partial name match would show an Arabian.
+  it.each(['Shire', 'Anglo-Arabian', null])(
+    'a breed that is not painted (%j): an empty lamplit stall, nameplate and line',
+    async (breed) => {
+      serveYard({ openings: [opening(11, 'Emberdawn', { breed, rank: 1, points: 1058 })] });
+      renderYard();
+      const link = await screen.findByRole('link', {
+        name: 'Emberdawn, first last night, 1,058 points',
+      });
+      expect(stall(1).querySelector('img')).toBeNull();
+      expect(stall(1).querySelector('.yard-honors__opening')).toHaveTextContent('');
+      expect(isLit(1)).toBe(true);
+      expect(stall(1)).toHaveTextContent('1st · 1,058 points');
+      expect(within(stall(1)).getByText(notPaintedNote)).toBeInTheDocument();
+      expect(link).toHaveAccessibleDescription(notPaintedNote);
+    }
+  );
 
-    const picture = stall(1).querySelector('img') as HTMLImageElement;
-    expect(picture.getAttribute('src')).toBe('/images/breeds/cutout/friesian.webp');
-    expect(stall(1).querySelector('.yard-honors__crest')).toBeNull();
-    fireEvent.error(picture);
+  it("the breed's picture, for a horse with none of her own: a line says it stands in", async () => {
+    serveYard({ openings: [standouts[0]] });
+    renderYard();
+    const link = await screen.findByRole('link', { name: /^Emberdawn/ });
+    expect(stall(1).querySelector('img')).toHaveAttribute(
+      'src',
+      '/images/breeds/cutout/friesian.webp'
+    );
+    expect(link).toHaveAccessibleDescription(standInNote);
+  });
+
+  it('her own portrait: no line', async () => {
+    const imageUrl = '/images/breeds/american_saddlebred/goldenbay1.webp';
+    serveYard({ openings: [opening(11, 'Emberdawn', { breed: 'American Saddlebred', imageUrl })] });
+    renderYard();
+    const link = await screen.findByRole('link', { name: /^Emberdawn/ });
+    expect(stall(1).querySelector('img')).toHaveAttribute(
+      'src',
+      '/images/breeds/coatCutOuts/american_saddlebred/goldenbay1.webp'
+    );
+    expect(stall(1).querySelector('.yard-honors__note')).toBeNull();
+    expect(link).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('a picture that will not load: an empty stall that says so, never a broken picture', async () => {
+    serveYard({ openings: [standouts[0]] });
+    renderYard();
+    const link = await screen.findByRole('link', { name: /^Emberdawn/ });
+    fireEvent.error(stall(1).querySelector('img') as HTMLImageElement);
     expect(stall(1).querySelector('img')).toBeNull();
-    expect(stall(1).querySelector('.yard-honors__crest')).toHaveTextContent('E');
-    expect(stall(1)).toHaveTextContent('Emberdawn');
-    expect(stall(1)).toHaveTextContent('1st · 1,058 points');
+    expect(isLit(1)).toBe(true);
+    expect(stall(1)).toHaveTextContent('Emberdawn1st · 1,058 points');
+    expect(link).toHaveAccessibleDescription("This horse's picture did not load.");
   });
 
   it('an unnamed horse is shown as unnamed, dimmed', async () => {

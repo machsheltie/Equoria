@@ -4,12 +4,14 @@
  *
  * With a horse, the opening and sill are one link to it. Without one the stall
  * is lamplit while loading and dark otherwise, and there is nothing to press.
+ * A horse with no picture leaves its stall lamplit and empty, and a line on the
+ * sill says why, as on the horse page (Q-DESK-984 C, Q-DESK-1051 A).
  */
 import React from 'react';
 import { Link } from 'react-router';
+import { useHorseStallPicture } from '@/hooks/useHorseStallPicture';
 import type { StableHomeOpening } from '@/lib/api/stableHome';
 import { isUnnamed } from '@/lib/horseNamePolicy';
-import { getHorseStallImage, getStallStandIn } from '@/lib/horseStallImage';
 
 export interface HonorsOpeningProps {
   /** Where it stands in the yard: first is the nearest and largest. */
@@ -23,6 +25,7 @@ export interface HonorsOpeningProps {
 }
 
 const places = { 1: 'first', 2: 'second', 3: 'third' } as const;
+const stallNames = { 1: 'First stall', 2: 'Second stall', 3: 'Third stall' } as const;
 const ranks: Record<number, { short: string; spoken: 'first' | 'second' | 'third' } | undefined> = {
   1: { short: '1st', spoken: 'first' },
   2: { short: '2nd', spoken: 'second' },
@@ -32,51 +35,8 @@ const ranks: Record<number, { short: string; spoken: 'first' | 'second' | 'third
 /** A longer name is set smaller, and on a phone takes the breed's room. */
 const longName = 22;
 
-/** The first letter or number of the name, for the crest. */
-function crestInitial(name: string): string {
-  return (
-    name
-      .normalize('NFC')
-      .match(/[\p{L}\p{N}]/u)?.[0]
-      .toLocaleUpperCase() ?? ''
-  );
-}
-
 function pointsWords(points: number): string {
   return `${points.toLocaleString('en-US')} ${points === 1 ? 'point' : 'points'}`;
-}
-
-/** The whole horse, then its body shape, then a crest: never a broken picture. */
-function StallPicture({ opening }: { opening: StableHomeOpening }) {
-  const [failed, setFailed] = React.useState<string[]>([]);
-  const chosen = getHorseStallImage(opening.imageUrl, opening.breed);
-  const shown = chosen.src && failed.includes(chosen.src) ? getStallStandIn(opening.breed) : chosen;
-  const src = shown.src && !failed.includes(shown.src) ? shown.src : null;
-
-  return (
-    <>
-      {src && (
-        <img
-          key={src}
-          className={
-            shown.kind === 'cutOut'
-              ? 'yard-honors__horse'
-              : 'yard-honors__horse yard-honors__horse--stand-in'
-          }
-          src={src}
-          alt=""
-          decoding="async"
-          draggable={false}
-          onError={() => setFailed((earlier) => [...earlier, src])}
-        />
-      )}
-      {!(src && shown.kind === 'cutOut') && (
-        <span className="yard-honors__crest" aria-hidden="true">
-          {crestInitial(opening.name)}
-        </span>
-      )}
-    </>
-  );
 }
 
 function HorseInStall({
@@ -87,6 +47,8 @@ function HorseInStall({
   tonightLabel: boolean;
 }) {
   const { id, name, sex, age, breed, points } = opening;
+  const picture = useHorseStallPicture(opening.imageUrl, breed);
+  const noteId = React.useId();
   const rank = opening.rank === null ? undefined : ranks[opening.rank];
 
   const spoken = rank
@@ -107,9 +69,20 @@ function HorseInStall({
         rank ? `yard-honors__stall yard-honors__stall--${rank.spoken}` : 'yard-honors__stall'
       }
       aria-label={spoken.filter(Boolean).join(', ')}
+      aria-describedby={picture.note ? noteId : undefined}
     >
       <span className="yard-honors__opening yard-honors__opening--lit">
-        <StallPicture key={id} opening={opening} />
+        {picture.src && (
+          <img
+            key={picture.src}
+            className="yard-honors__horse"
+            src={picture.src}
+            alt=""
+            decoding="async"
+            draggable={false}
+            onError={picture.onError}
+          />
+        )}
         {rank && <span className="yard-honors__frame" aria-hidden="true" />}
       </span>
       <span className="yard-honors__sill">
@@ -128,6 +101,11 @@ function HorseInStall({
           <span className="yard-honors__facts">
             {[sex, `${age}\u00a0${age === 1 ? 'yr' : 'yrs'}`].filter(Boolean).join(' · ')}
             {breed && <span className="yard-honors__breed"> · {breed}</span>}
+          </span>
+        )}
+        {picture.note && (
+          <span className="yard-honors__note" id={noteId}>
+            {picture.note}
           </span>
         )}
       </span>
@@ -155,6 +133,8 @@ export function HonorsOpening({
       ref={boxRef}
       className={`yard-honors yard-place--${places[place]}`}
       data-testid={`yard-opening-${place}`}
+      role="group"
+      aria-label={stallNames[place]}
       tabIndex={-1}
     >
       {opening ? (

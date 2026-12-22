@@ -91,6 +91,8 @@
     --art-w: 900;
     --art-h: 1800;
     --door-foot: 596;
+    --first-sill-y: 460; /* where these two sills start */
+    --third-sill-y: 1555;
     --yard-height: 200cqi;
     --pic-x: -1966;
     --pic-y: -393;

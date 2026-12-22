@@ -119,4 +119,10 @@ describe('yardPlaces.css', () => {
       expect(slate.x * scale + (slate.w * scale) / 2 + halfSlate).toBeLessThan(door.x * scale);
     }
   });
+
+  it('phone: knows where the first and third sills start', () => {
+    const { first, third, 'stable-yard__view': view } = rules(screenCss[0].text);
+    expect(view['first-sill-y']).toBe(first.y + first.h);
+    expect(view['third-sill-y']).toBe(third.y + third.h);
+  });
 });

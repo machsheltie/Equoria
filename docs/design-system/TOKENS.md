@@ -198,6 +198,29 @@ replaces the pieces here, and every size is here. Used only by the CSS in
 
 ---
 
+## 8. Stable Home
+
+Defined in `tokens.css` under `STABLE HOME` (Equoria-7ho8q.5; Q-DESK-922). The
+yard's materials, drawn until the approved paintings arrive (Equoria-7ho8q.7).
+Used only by the CSS in `pages/stable-home/`. Words sit only on the timber or the
+slate, never on the painting: 6.4:1 or better. Where each piece stands is in
+`pages/stable-home/yardPlaces.css`. Engraved lines and link styles come from
+section 5.
+
+| Token                                                              | Value                                     | Applies to                                                    |
+| ------------------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------- |
+| `--stable-home-top-bar`                                            | `calc(3.45rem + 1px)`                     | Height of the top bar on Home; the wide yard fits below it    |
+| `--yard-ground`, `--yard-flower`                                   | `#122d3c`, `rgba(94, 138, 255, 0.75)`     | Grass at night, and the blue flowers in it                    |
+| `--yard-boards`, `--yard-roof`                                     | boarded gradients on `#46617c`, `#1a404f` | The stall fronts, drawn until they are painted                |
+| `--yard-stall`, `--yard-stall-lit`                                 | boarded gradients                         | Inside a stall, dark or lamplit                               |
+| `--yard-timber`, `--yard-timber-edge`                              | `#3a2a1c` → `#2a2018`, `#5d4630`          | Sills, the door's step, the first-visit strip; their worn lip |
+| `--yard-post`, `--yard-chain`                                      | timber gradient, `#8b7635`                | What the Stable Rounds slate hangs from                       |
+| `--yard-slate`                                                     | `#141e34` → `#101a2d`                     | The Stable Rounds slate                                       |
+| `--yard-gilt`, `--yard-silver`, `--yard-bronze` (`-lit`, `-shade`) | `#c8a84e`, `#8f9aa8`, `#a5623a`           | Rank frames: first, second, third                             |
+| `--yard-door-glow`, `--yard-spark`                                 | lamplight ellipse, `#f5e6a3`              | The lit door, and the sparks over it                          |
+
+---
+
 ## Changelog
 
 | Date       | Change                                                                                     |
@@ -210,3 +233,4 @@ replaces the pieces here, and every size is here. Used only by the CSS in
 | 2026-12-21 | Horse page tokens (Equoria-mz0at.2)                                                        |
 | 2026-12-22 | Horse Roster tokens (Equoria-1sx3d.4)                                                      |
 | 2026-12-22 | Horse Stall tokens (Equoria-mz0at.12)                                                      |
+| 2026-12-22 | Stable Home tokens (Equoria-7ho8q.5)                                                       |

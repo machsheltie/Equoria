@@ -88,7 +88,7 @@ export function StableRounds({
           </ul>
         )}
         {countsFailed && !failure && (
-          <p className="yard-spoken" role="alert">
+          <p className="horse-page-spoken" role="alert">
             Some of your Stable Rounds did not load.
           </p>
         )}

@@ -81,9 +81,13 @@ export function StableYard({ yard, visit, onVisitDone }: StableYardProps) {
 
   return (
     <div className="stable-yard">
-      <h1 className="yard-spoken">My Stable</h1>
+      <h1 className="horse-page-spoken">My Stable</h1>
       {yard.loading && (
-        <LoadingRegion label="Loading your stable" announceText={false} className="yard-spoken">
+        <LoadingRegion
+          label="Loading your stable"
+          announceText={false}
+          className="horse-page-spoken"
+        >
           Loading your stable
         </LoadingRegion>
       )}
@@ -91,7 +95,7 @@ export function StableYard({ yard, visit, onVisitDone }: StableYardProps) {
         <YardBackdrop />
         <div className="yard-scene">
           <YardDoorway />
-          <h2 className="yard-spoken">
+          <h2 className="horse-page-spoken">
             {residentsOnly ? 'In the stable tonight' : "Last Night's Standouts"}
           </h2>
           {stall(1)}

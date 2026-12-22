@@ -46,7 +46,9 @@ export function useStableYard(): YardState {
 
   const openings = stableHome.data?.openings ?? null;
   const trainableHorses = Array.isArray(trainable.data) ? trainable.data : null;
-  const hasNoHorses = openings ? openings.length === 0 : horses.data?.length === 0;
+  // Either answer can be older than the other: a horse in one of them counts.
+  const known = [openings, horses.data].filter((list) => list != null);
+  const hasNoHorses = known.length > 0 && known.every((list) => list.length === 0);
 
   const stableHomeFailed = hasFailed(stableHome, openings !== null);
   const horsesFailed = hasFailed(horses, horses.data !== undefined);
