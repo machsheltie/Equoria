@@ -153,6 +153,9 @@
 }
 
 .stable-banner__caption {
+  /* Chromium sizes these lines with kerning off and on differently: a run of one letter
+   * then spills past the banner (seen with forty W). */
+  font-kerning: none;
   margin: var(--space-2) 0 0;
   text-align: center;
   font-family: var(--font-entity);
