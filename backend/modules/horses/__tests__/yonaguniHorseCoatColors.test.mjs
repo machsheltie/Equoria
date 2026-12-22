@@ -83,7 +83,7 @@ const chestnutNames = [
 const bayNames = ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic): Chestnut 55 x 0.3, 0.4, 0.3; Black 13.5 / 2;
-// Bay 26.64 x 0.3, 0.4, 0.3. Dark Chestnut and Liver Chestnut are one shade (the genotype picks the name), so only their sum
+// Bay 26.64 x 0.3, 0.4, 0.3. Dark Chestnut and Liver Chestnut split one shade weight, so only their sum
 // is a target.
 const shadeTargets = [
   { names: ['Light Chestnut'], percent: 6.05, family: 55, own: 0.3, total: 1 },

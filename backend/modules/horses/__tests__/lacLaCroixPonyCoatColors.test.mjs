@@ -19,7 +19,7 @@
  *   Dun total 70.0013 -> 70.0000 (Bay Dun 33.3446 -> 33.3440, Seal Dun 4.3329 -> 4.3328, Grulla 21.1936 -> 21.1932, Red Dun 11.1302 -> 11.1300)
  *   Bay family 13.3368 -> 14.2901   Seal Brown family 1.7332 -> 1.8571   Black 8.4769 -> 9.0828   Chestnut 4.4560 -> 4.7700   Grey 2.0000 -> 0
  * Colors by name: Bay Dun, Seal Dun (Seal Brown + dun), Grulla, Red Dun; Standard, Golden, Blood, Copper, Mahogany and Honey Bay; six Seal
- * Brown names (1/6 each); Nonfading and Fading Black; Standard, Red, Light, Golden and Dark Chestnut (Dark or Liver by genotype, tested together).
+ * Brown names (1/6 each); Nonfading and Fading Black; Standard, Red, Light, Golden and Dark Chestnut (Dark and Liver split one weight, tested together).
  * No Grey, Roan, Cream, Silver, Champagne, pattern or white coat rolls. nd1 and nd2 are not dun; the dun gene here is D (D/nd2 and nd2/nd2).
  * The Seal Brown base can take only Dun here (no Roan, Cream, Pearl, Silver or Grey gene is allowed): Seal Dun is checked by name, and Seal
  * Brown Roan, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal and
@@ -49,8 +49,8 @@
  *                                      forced loci e/e A/a nd2/nd2: Standard 29, Red 32, Light 11, Golden 7, Dark 21 of family (2.0M)
  *                                                                                         0.1348 / 0.1385 / ... 0.1210   4.20   1.63
  *   Seal Brown (<5%)    1.8571%        whole-breed family (600k)                         0.0732                 4.20         1.02
- *                                      whole-breed, seven names 0.2653 each (600k)       0.0279 each            4.20         2.21
- *                                      forced loci E/e At/a nd2/nd2: 16.6667 of family each (2.0M)   0.1039 each   4.20   2.54
+ *                                      whole-breed, six names 0.3095 each (600k)         0.0301 each            4.20
+ *                                      forced loci E/e At/a nd2/nd2: 16.6667 of family each (2.0M)   0.1107 each   4.20
  * Largest deviation over the six seeds and every check: 3.05 sampling deviations (Bay family, offset 55); none reaches 4.2.
  * Seeds: whole-breed stream 20262221, forced Seal Brown stream 20262222, forced Chestnut stream 20262223, fixed before any run; none was
  * chosen to pass.
@@ -109,7 +109,7 @@ const sealNameOfShade = {
 };
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-// The engine names the dark chestnut shade Dark or Liver by genotype: both count as the one dark shade.
+// Dark and Liver Chestnut split one shade weight: both count as the one dark shade.
 const darkChestnut = ['Dark Chestnut', 'Liver Chestnut'];
 const chestnutNames = ['Standard Chestnut', 'Red Chestnut', 'Light Chestnut', 'Golden Chestnut', ...darkChestnut];
 const chestnutNameOfShade = {
@@ -179,19 +179,21 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: blackNames, percent: 9.0828 },
   { label: 'Chestnut (plain)', names: chestnutNames, percent: 4.77 },
 ];
+// The old Seal Brown had a seventh shade, Sealskin; it needs cream since 2026-12-22 (Equoria-j6cg4).
+const oldSealNames = [...sealNames, 'Sealskin'];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
 const oldShares = {
   'Bay Dun': 33.3446,
   'Seal Dun': 4.3329,
   Grulla: 21.1936,
   'Red Dun': 11.1302,
-  'Standard Bay': 6.4822,
-  'Golden Bay': 1.1906,
-  'Blood Bay': 1.5875,
-  'Copper Bay': 1.1906,
-  'Mahogany Bay': 2.1166,
-  'Honey Bay': 0.6615,
-  ...Object.fromEntries(sealNames.map(name => [name, 0.2476])),
+  'Standard Bay': 6.5351,
+  'Golden Bay': 1.2003,
+  'Blood Bay': 1.6004,
+  'Copper Bay': 1.2003,
+  'Mahogany Bay': 2.1339,
+  'Honey Bay': 0.6668,
+  ...Object.fromEntries(oldSealNames.map(name => [name, 0.2476])),
   'Nonfading Black': 6.5272,
   'Fading Black': 1.9497,
   'Standard Chestnut': 1.291,
@@ -202,6 +204,7 @@ const oldShares = {
   'Grey (any)': 2,
 };
 const newShares = {
+  Sealskin: 0,
   ...Object.fromEntries(nameTargets.filter(t => t.names.length === 1).map(t => [t.names[0], t.percent])),
   'Dark Chestnut + Liver Chestnut': 1.0017,
   'Grey (any)': 0,

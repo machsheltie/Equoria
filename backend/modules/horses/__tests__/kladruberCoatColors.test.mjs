@@ -20,8 +20,8 @@
  *   genotype hash: Dapple 10.7274 -> 11.1645, Steel 1.1642 -> 0.9702, Rose 16.4335 -> 16.7413, White 19.2032 -> 19.0527, Fleabitten
  *   1.8116 -> 1.5097, Light Dapple 0.6599 -> 0.5616). The Bay family (Bay + Seal Brown) moves 14.70 -> 12.25.
  *
- * Colors by name (the engine names them; grey hides everything under it): Standard Bay (no Bay shade map, one name), Standard Chestnut
- * (e/e 0.02 of founders; no Chestnut shade map), Nonfading and Fading Black (0.6/0.4), six Seal Brown names (1/6 each) and six Grey names
+ * Colors by name (the engine names them; grey hides everything under it): every Bay shade and Wild Bay, every Chestnut shade
+ * (e/e 0.02 of founders), Nonfading and Fading Black (0.6/0.4), six Seal Brown names (1/6 each) and six Grey names
  * that a new horse rolls. No Roan, Dun, Cream, Silver, Champagne, pattern or white coat rolls. Every seal brown modifier name the
  * namer could give (Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable,
  * Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check.
@@ -55,6 +55,8 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
+ * contract: a new horse rolls them.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -101,7 +103,7 @@ const sealNameOfShade = {
 };
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Every name the namer gives that this profile cannot roll: no Roan (rn/rn only), Dun (nd1/nd2 only), Cream, Silver, Champagne,
-// Mushroom, Pearl, pattern or white gene, and no shade map for Bay or Chestnut beyond the single standard name.
+// Mushroom, Pearl, pattern or white gene.
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const chestnutNames = [
   'Standard Chestnut',
@@ -167,21 +169,25 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 36.75 },
   { label: 'Grey (all names)', names: greyNames, percent: 50 },
 ];
+// The old Seal Brown had a seventh shade, Sealskin; it needs cream since 2026-12-22 (Equoria-j6cg4).
+const oldSealNames = [...sealNames, 'Sealskin'];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
 const oldShares = {
-  // Every old bay was named Standard Bay and every old chestnut Standard Chestnut: the whole color is compared.
   'Standard Bay': 12.544,
   'Standard Chestnut': 1,
   'Nonfading Black': 20.58,
   'Fading Black': 13.72,
-  ...Object.fromEntries(sealNames.map(name => [name, 0.308])),
-  'Dapple Grey': 11.1111,
-  'Steel Grey': 5.5555,
-  'Rose Grey': 16.6666,
-  'White Grey': 5.5555,
-  'Fleabitten Grey': 5.5555,
-  'Light Dapple Grey': 5.5555,
+  ...Object.fromEntries(oldSealNames.map(name => [name, 0.308])),
+  'Dapple Grey': 10.7274,
+  'Steel Grey': 1.1642,
+  'Rose Grey': 16.4335,
+  'White Grey': 19.2032,
+  'Fleabitten Grey': 1.8116,
+  'Light Dapple Grey': 0.6599,
 };
+// The old total of a whole color: its names today plus, for Seal Brown, the old seventh shade.
+const oldTotal = (shares, names) =>
+  (names === sealNames ? oldSealNames : names).reduce((sum, name) => sum + (shares[name] ?? 0), 0);
 // Forced-loci stream for Seal Brown (under 5% of founders): every share is a hard-coded percent of the family.
 const forcedStream = {
   family: 'Seal Brown',
@@ -325,12 +331,18 @@ describe('Kladruber coat colors (Equoria-ifax2)', () => {
     ]);
 
   it('moves no visible colour 5 points or more from the old contract, and moves Bay down and Black up by the one step', () => {
-    for (const [name, before] of Object.entries(oldShares)) {
-      const wholeColor = { 'Standard Bay': bayNames, 'Standard Chestnut': chestnutNames };
-      expect([name, Math.abs(shareOf(wholeColor[name] ?? [name]) * 100 - before) < 5]).toEqual([name, true]);
+    // Bay, Chestnut and Grey are compared as whole colors. The owner's rulings of 2026-12-17 and 2026-12-22 give every
+    // carrier all of a color's names and let a new horse roll its Grey name, so single names inside a color do move
+    // further than 5 points (White Grey most of all); the shade targets above pin each of them.
+    const wholeColors = [bayNames, chestnutNames, greyNames];
+    for (const names of wholeColors) {
+      expect([names, Math.abs(shareOf(names) * 100 - oldTotal(oldShares, names)) < 5]).toEqual([names, true]);
+    }
+    for (const [name, before] of Object.entries(oldShares).filter(([name]) => !wholeColors.flat().includes(name))) {
+      expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
     }
     for (const { label, names, percent } of familyShareTargets) {
-      const before = names.reduce((sum, name) => sum + (oldShares[name] ?? 0), 0);
+      const before = oldTotal(oldShares, names);
       expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
     }
     // The Bay family (Bay + Seal Brown) 14.70 -> 12.25 and Black 34.30 -> 36.75: about 2.45 points of the whole breed each.

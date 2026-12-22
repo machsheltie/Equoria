@@ -58,6 +58,7 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -253,7 +254,7 @@ const absentSealModifierNames = [
 ];
 // Red, Light and Dark Chestnut are 32.8562, 24.6422 and 18.8948% of the breed: at 1.0M rolls a 0.15 point cap is under 4
 // sampling deviations for them, so their shade split is checked within the Chestnut family on its own forced stream
-// (shade shares in percent of the family: Dark and Liver share the 'dark' slot by genotype hash).
+// (shade shares in percent of the family: Dark and Liver split the 'dark' slot).
 const chestnutNames = [
   'Red Chestnut',
   'Light Chestnut',
@@ -359,7 +360,7 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
       const shade = selectShade('Chestnut', profile.shadeBias, 0, twinRng);
       chestnut.colorNames.add(phenotype.colorName);
       // The engine turns a Chestnut shade into its owner name: light is Light Chestnut, medium Red Chestnut, dark Dark or
-      // Liver Chestnut (by genotype hash).
+      // Liver Chestnut (they split one weight).
       if (!chestnutNameOfShade[shade].includes(phenotype.colorName)) {
         chestnut.mismatches++;
       }

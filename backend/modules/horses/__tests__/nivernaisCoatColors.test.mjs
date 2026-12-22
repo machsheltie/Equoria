@@ -50,6 +50,7 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -157,18 +158,20 @@ const familyShareTargets = [
   { label: 'Bay (plain)', names: bayNames, percent: 0.84 },
   { label: 'Seal Brown (plain)', names: sealNames, percent: 0.16 },
 ];
+// The old Seal Brown had a seventh shade, Sealskin; it needs cream since 2026-12-22 (Equoria-j6cg4).
+const oldSealNames = [...sealNames, 'Sealskin'];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
 const oldShares = {
   'Nonfading Black': 47.04,
   'Fading Black': 47.04,
-  'Standard Bay': 1.5989,
-  'Golden Bay': 0.2937,
-  'Mahogany Bay': 0.5221,
-  'Blood Bay': 0.3916,
-  'Copper Bay': 0.2937,
-  'Honey Bay': 0.1632,
-  ...Object.fromEntries(sealNames.map(name => [name, 0.0896])),
+  'Standard Bay': 1.31712,
+  'Golden Bay': 0.98784,
+  'Mahogany Bay': 0.98784,
+  ...Object.fromEntries(oldSealNames.map(name => [name, 0.0896])),
 };
+// The old total of a whole color: its names today plus, for Seal Brown, the old seventh shade.
+const oldTotal = (shares, names) =>
+  (names === sealNames ? oldSealNames : names).reduce((sum, name) => sum + (shares[name] ?? 0), 0);
 // Forced-loci streams for the two families under 5% of founders: every share is a hard-coded percent of the family.
 const forcedStreams = [
   {
@@ -347,7 +350,7 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
       expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
     }
     for (const { label, names, percent } of familyShareTargets) {
-      const before = names.reduce((sum, name) => sum + (oldShares[name] ?? 0), 0);
+      const before = oldTotal(oldShares, names);
       expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
     }
     expect(Math.abs(0 - 2)).toBeLessThan(5); // Chestnut 2% -> 0

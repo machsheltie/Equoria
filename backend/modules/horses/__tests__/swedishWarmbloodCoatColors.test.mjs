@@ -68,6 +68,7 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -652,7 +653,7 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect([...run.smoky.keys()]).toEqual(['Smoky Black']);
   });
 
-  it('names Grey from the genotype and rolls no spotting, dun, roan or white', () => {
+  it('rolls the Grey names and rolls no spotting, dun, roan or white', () => {
     expect(run.greyMismatch).toBe(0);
     expect([...run.flags]).toEqual([]);
   });

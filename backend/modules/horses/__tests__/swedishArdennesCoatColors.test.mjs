@@ -32,6 +32,7 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin, and only some shades of each color. New contract: six even plain seal browns,
  * because Sealskin needs cream, and every shade of each color rolls.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

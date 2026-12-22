@@ -155,7 +155,7 @@ const nameTargets = {
   Sealskin: 0.00315,
   'Wild Buckskin': 0.000576,
 };
-// Dark Chestnut and Liver Chestnut are one shade; the genotype picks the name, so they are checked together.
+// Dark Chestnut and Liver Chestnut split one shade weight, so they are checked together.
 const darkChestnut = { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 1.671642 };
 const familyTargets = [
   { label: 'Gray', names: greyNames, percent: 60 },

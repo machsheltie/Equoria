@@ -86,6 +86,9 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
+ * contract: a new horse rolls them.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -191,6 +194,8 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 24 },
   { label: 'Grey (all names)', names: greyNames, percent: 60 },
 ];
+// The old Seal Brown had a seventh shade, Sealskin; it needs cream since 2026-12-22 (Equoria-j6cg4).
+const oldSealNames = [...sealNames, 'Sealskin'];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
 const oldShares = {
   'Standard Bay': 5.66168,
@@ -198,7 +203,7 @@ const oldShares = {
   'Mahogany Bay': 4.24626,
   'Nonfading Black': 10.1365,
   'Fading Black': 10.1365,
-  ...Object.fromEntries(sealNames.map(name => [name, 0.347543])),
+  ...Object.fromEntries(oldSealNames.map(name => [name, 0.347543])),
   'Dapple Grey': 10.9017,
   'Steel Grey': 3.048,
   'Rose Grey': 16.6598,
@@ -215,7 +220,7 @@ const round1Shares = {
   'Mahogany Bay': 4.608,
   'Nonfading Black': 11,
   'Fading Black': 11,
-  ...Object.fromEntries(sealNames.map(name => [name, 0.377143])),
+  ...Object.fromEntries(oldSealNames.map(name => [name, 0.377143])),
   'Dapple Grey': 9.3111,
   'Steel Grey': 2.4216,
   'Rose Grey': 17.0343,
@@ -223,6 +228,9 @@ const round1Shares = {
   'Fleabitten Grey': 2.1903,
   'Light Dapple Grey': 1.1073,
 };
+// The old total of a whole color: its names today plus, for Seal Brown, the old seventh shade.
+const oldTotal = (shares, names) =>
+  (names === sealNames ? oldSealNames : names).reduce((sum, name) => sum + (shares[name] ?? 0), 0);
 // Forced-loci stream for Seal Brown (under 5% of founders): every share is a hard-coded percent of the family.
 const forcedStream = {
   family: 'Seal Brown',
@@ -371,7 +379,7 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
     // The rule limits how far a color moves. The owner's shade and Grey rulings re-split the names inside a color, so each
     // color is compared whole.
     for (const { label, names, percent } of familyShareTargets) {
-      const before = names.reduce((sum, name) => sum + (round1Shares[name] ?? 0), 0);
+      const before = oldTotal(round1Shares, names);
       expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
       expect([label, Math.abs(shareOf(names) * 100 - before) < 5]).toEqual([label, true]);
     }
@@ -409,7 +417,7 @@ describe('Percheron coat colors (Equoria-ans1c)', () => {
 
   it('moves no visible colour 5 points or more from the old contract (measured on the rolls against the old exact shares)', () => {
     for (const { label, names, percent } of familyShareTargets) {
-      const before = names.reduce((sum, name) => sum + (oldShares[name] ?? 0), 0);
+      const before = oldTotal(oldShares, names);
       // Black, Bay and Seal Brown rose by under 2 points each; the grey names re-split but the family stays 60.
       expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
       expect([label, Math.abs(shareOf(names) * 100 - before) < 5]).toEqual([label, true]);

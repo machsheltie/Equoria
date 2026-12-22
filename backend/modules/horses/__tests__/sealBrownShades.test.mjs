@@ -9,8 +9,9 @@
  *
  *   1. The live naming table names all seven, and the four old names are unchanged.
  *   2. Each breed that can be seal brown (American Saddlebred, Morgan) rolls
- *      every one of its shades from its real seed file: the Saddlebred all six of
- *      its shades equally (q270/q296), the Morgan all seven.
+ *      every one of its shades from its real seed file: the Saddlebred all six
+ *      plain shades equally (q270/q296), the Morgan all six too. The seventh name,
+ *      Sealskin, needs cream since 2026-12-22 (Equoria-j6cg4).
  *   3. The dark appearance pipeline (Q-GEN-CUTOVER: still dark) names all seven
  *      consistently with the live table: continuous axes reach each name, a
  *      legacy name seeds pigment the dark classifier reads back as that name, and
@@ -109,8 +110,8 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
   }
 
   // Owner ruling 2026-12-10 (chat, Equoria-ra3gs): "Saddlebreds should roll
-  // every shade of seal brown." The breed had six shades without Standard; it
-  // now rolls all seven, each equally likely (q270/q296).
+  // every shade of seal brown." The breed had six shades without Standard, which
+  // was added; it rolls every plain shade, each equally likely (q270/q296).
   describe('American Saddlebred (all six plain shades, each equally likely, q270/q296, Equoria-ra3gs)', () => {
     let result;
     beforeAll(() => {

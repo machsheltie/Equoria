@@ -272,7 +272,7 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
     }
   });
 
-  it('never rolls a dominant white or cream-diluted white coat (grays only; the engine names the gray shade by genotype)', () => {
+  it('never rolls a dominant white or cream-diluted white coat (grays only; a new horse rolls its gray shade)', () => {
     // The engine picks the gray's name from a nine-slot genotype list that includes "White Grey";
     // the seed cannot steer it, so only the seed-controlled white coats are ruled out here.
     expect([...counts.keys()].filter(name => /cremello|perlino|dominant white|^white$/i.test(name))).toEqual([]);

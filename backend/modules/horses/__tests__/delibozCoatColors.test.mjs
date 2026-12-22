@@ -8,8 +8,8 @@
  * list chestnut among Deliboz appearances): a Deliboz may be born chestnut as a very rare roll, about 1 in 200 starter
  * horses, so E_Extension is E/E 0.988 and e/e 0.012 (carved proportionally from the rest). Gray (G/g 0.58) hides the base
  * coat, so a chestnut horse shows chestnut only when it is not gray: 0.42 x 0.012 = 0.504 of ALL horses SHOW chestnut,
- * about 1 in 198 (the first draft, e/e 0.005, showed only 0.21, about 1 in 476; review 1 of l0o4v). No chestnut shade weights (no shade evidence), so it
- * rolls the standard shade. Hard-coded percents of ALL horses, from the exact enumeration of the loci through the real namer
+ * about 1 in 198 (the first draft, e/e 0.005, showed only 0.21, about 1 in 476; review 1 of l0o4v). It rolls
+ * every chestnut shade. Hard-coded percents of ALL horses, from the exact enumeration of the loci through the real namer
  * (gray 0.58, E/E 0.988, a/a 0.381, At/At + At/a 0.0808, the rest of the A weights bay):
  *   Gray 58   Black 15.81   Seal Brown 3.3529   Bay 22.3331   Chestnut 0.504   (the genotype e/e is 1.2 of ALL horses)
  * Gaited since Q-DESK-671 B (2026-12-14); the coat loci are unaffected. Wild Bay has no shade weight (no sourced evidence).
@@ -27,12 +27,12 @@
  *   Bay (plain)                22.3331   whole              450,000    0.30
  *   Black                      15.81     whole              450,000    0.30
  *   Seal Brown (plain)         3.3529    whole              450,000    0.30
- *   Chestnut (Standard)        0.504     whole              450,000    4.2 sd, about 0.044
+ *   Chestnut (all shades)      0.504     whole              450,000    4.2 sd, about 0.044
  *   Genotype e/e               1.2       whole              450,000    4.2 sd, about 0.069
  *   Bay shades (6)             1.12-10.94  forced Bay       300,000    0.15 or 4.2 sd
  *   Black shades (2)           3.64-12.17  forced Black     200,000    0.15 or 4.2 sd
  *   Seal Brown shades (7)      0.4790 each forced Seal Brown 40,000    4.2 sd, about 0.03
- *   Chestnut                   standard only (no shadeBias entry): the lockstep names every forced horse
+ *   Chestnut                   every shade: the lockstep names every forced horse
  * Seeds (arbitrary, fixed before any run): 20261221-20261226. Measured by scratch script on five other seeds (11, 222, 3333, 44444, 555555): worst deviation 2.74
  * sampling deviations (whole stream) and 2.30 (forced streams), inside the 4.2 deviation tolerances.
  *
@@ -41,6 +41,7 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -98,7 +99,7 @@ const familyChecks = [
   { label: 'bay (plain)', names: bayNames, percent: exact.bay, cap: familyCap },
   { label: 'black', names: blackNames, percent: exact.black, cap: familyCap },
   { label: 'seal brown (plain)', names: sealBrownNames, percent: exact.sealBrown, cap: familyCap },
-  { label: 'chestnut (Standard)', names: chestnutNames, percent: exact.chestnut, cap: familyCap },
+  { label: 'chestnut', names: chestnutNames, percent: exact.chestnut, cap: familyCap },
 ];
 
 // One forced-loci stream per shade family: the loci that make every horse of the family (gray off), the family's share
@@ -210,7 +211,7 @@ function rollForced(profile, stream) {
   return { tallies, mismatches };
 }
 
-// Chestnut has no shade table: every forced chestnut horse (gray off, e/e, any A) is Standard Chestnut.
+// Forced chestnut horses (gray off, e/e, any A): every Chestnut shade rolls.
 function nameForcedChestnut(profile) {
   const rng = seededRng(wholeSeed + 7);
   const genotypeRng = seededRng(wholeSeed + 8);

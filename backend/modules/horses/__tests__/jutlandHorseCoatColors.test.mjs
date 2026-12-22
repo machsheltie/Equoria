@@ -71,6 +71,9 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
+ * contract: a new horse rolls them.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -425,8 +428,8 @@ describe('Jutland horse coat colors (Equoria-uho65, Q-DESK-682 B)', () => {
     const rollsPercent = shareOf(familyShareTargets[0].names) * 100;
     expect(Math.abs(rollsPercent - 63.175)).toBeLessThan(shareTolerance(63.175, wholeRolls, familyCap));
     expect(Math.abs(rollsPercent - 58.6625)).toBeGreaterThan(3);
-    // At the old weight Standard Bay would be 9.2805 percent (seven sixths of the new 7.9547).
-    expect(Math.abs(shareOf(['Standard Bay']) * 100 - 9.2805)).toBeGreaterThan(0.8);
+    // Plain Bay was 19.104 percent at the old weight; the whole color is compared, since its shades were split again.
+    expect(Math.abs(shareOf(familyShareTargets[1].names) * 100 - 19.104)).toBeGreaterThan(2);
   });
 
   it('pins white patterns to what the breed carries: none appear (no Tobiano, Splash, Sabino, leopard, frame, white or brindle)', () => {

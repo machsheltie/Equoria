@@ -54,6 +54,7 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -358,7 +359,7 @@ describe('Black Forest Horse phenotypes: shades, Silver and seal brown modifiers
     expect([...rolled.black.names.keys()].sort()).toEqual([...blackNames].sort());
   });
 
-  it('rolls each of the 7 Seal Brown shades at one sixth of the Seal Brown family', () => {
+  it('rolls each of the six Seal Brown shades at one sixth of the Seal Brown family', () => {
     expect(failuresIn(measured, 'seal')).toEqual([]);
     expect([...rolled.seal.names.keys()].sort()).toEqual([...sealNames].sort());
   });

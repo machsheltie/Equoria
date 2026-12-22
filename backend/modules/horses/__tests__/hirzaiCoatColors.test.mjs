@@ -46,7 +46,7 @@
  * At/a, g/g, rn/rn) that checks the six names within the family at 0.147 points. Its shades come from the engine's own
  * selectShade on the seed's weights; a lockstep check of 30,000 horses, each drawn by the real generator with the loci
  * forced and named by the real namer, proves the namer's shade and name equal the direct roll's on the same random
- * numbers (zero mismatches). The seven names roll 1/7 each (14.2857% of the family). Seeds: whole-breed stream 20261251,
+ * numbers (zero mismatches). The six names roll 1/6 each (16.6667% of the family). Seeds: whole-breed stream 20261251,
  * forced stream 20261252 (arbitrary, fixed before any run; none was chosen to pass). All seven seed offsets passed; the
  * worst deviation anywhere was 2.80 sampling deviations (a shade share) against its limit of 4.20.
  *
@@ -56,6 +56,9 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
+ * contract: a new horse rolls them.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

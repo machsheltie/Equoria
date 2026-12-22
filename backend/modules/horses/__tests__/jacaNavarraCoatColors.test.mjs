@@ -11,7 +11,7 @@
  * pairs, markings (Equoria-epngi, already stepped), modifiers, shade maps, ratings and temperaments are unchanged. Existing horses keep
  * their coats (no horses row is touched).
  *
- * Colors by name (the engine names them): Standard Chestnut (no Chestnut shade entry, so one name), Bay shades (Standard, Golden, Mahogany),
+ * Colors by name (the engine names them): every Chestnut shade, every Bay shade and Wild Bay,
  * Black shades (Nonfading, Fading), six Seal Brown shades. The profile has only nd1 and nd2 at the Dun locus (neither is Dun), g/g only at
  * Grey, rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin,
  * Seal Perlino, Seal Brown Roan and every other Seal Brown modifier, Dun, Cream, Silver, Roan and Grey name have their own never-rolls check.
@@ -26,7 +26,7 @@
  * shade or name and 0.3 for a family; the genotype shares use a fixed 0.3 points. The E and A weight maps and the shade maps are also pinned
  * exactly, so a weight moved by 0.05 fails even where slot rounding would roll the same shades.
  *
- * Coverage table (every family with a shadeBias entry in the seed, plus the unlisted Chestnut; shares of the whole breed; rolls and tolerances in
+ * Coverage table (every family with a shadeBias entry in the seed, with Chestnut; shares of the whole breed; rolls and tolerances in
  * points; "worst" is the largest deviation in sampling deviations over the committed seeds and six more, offsets 11, 22, 33, 44, 55 and 66 added
  * to every seed, against a limit of 4.2; every number measured by script):
  *   family (shadeBias)  founder share  stream (rolls)                          tolerance       sd multiple  worst

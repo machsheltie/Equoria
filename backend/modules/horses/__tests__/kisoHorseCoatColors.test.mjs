@@ -21,7 +21,7 @@
  * shade maps, ratings and temperaments are unchanged: neither study tested TBX3, so routine Dun is left for Dot's research.
  * Existing horses keep their coats.
  *
- * Colors by name (the engine names them): Standard Chestnut (no shade map), Standard, Golden and Mahogany Bay, Nonfading and
+ * Colors by name (the engine names them): every Chestnut shade, every Bay shade and Wild Bay, Nonfading and
  * Fading Black, six Seal Brown shades, Bay Dun, Red Dun, Grulla, Dunskin, Dunalino, Smoky Grulla, Smoky Black, three Buckskin
  * and three Palomino names, and on the seal brown base Seal Dun, Seal Buckskin and Seal Brown Dunskin, each checked by its own
  * name. The breed has no Grey, Roan, Silver, Champagne, Pearl, Mushroom or pattern gene and a single Cream copy only, so no
@@ -80,6 +80,7 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -527,23 +528,29 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
     // Old shares (seed on master 7b20a0582), enumerated by script over every genotype and shade slot of the real engine; the new
     // shares are the rolled shares from the whole-breed stream, so a weight moved by more than a step fails here.
     const oldPercent = {
-      'Standard Bay': 26.6046,
-      'Golden Bay': 4.8866,
-      'Mahogany Bay': 8.6872,
-      'Blood Bay': 6.5154,
-      'Copper Bay': 4.8866,
-      'Honey Bay': 2.7148,
-      // Chestnut is compared as one color below: its 7.68 percent is now spread over six shade names.
+      'Standard Bay': 21.89722,
+      'Golden Bay': 16.42291,
+      'Mahogany Bay': 16.42291,
+      'Standard Chestnut': 7.68,
       'Nonfading Black': 3.456,
       'Fading Black': 3.456,
       'Bay Dun': 13.68576,
       'Red Dun': 1.92,
     };
-    for (const [name, before] of Object.entries(oldPercent)) {
-      const after = (shadeCounts.get(name) / wholeRolls) * 100;
-      expect([name, Math.abs(after - before) < 5]).toEqual([name, true]);
-    }
     const family = names => (names.reduce((sum, name) => sum + shadeCounts.get(name), 0) / wholeRolls) * 100;
+    // Bay and Chestnut are compared as whole colors: the owner's rulings of 2026-12-17 and 2026-12-22 spread each over
+    // all of its names, so a single name (Golden Bay) can move further; the shade targets above pin each of them.
+    const wholeColors = [
+      ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+      ['Standard Chestnut', 'Red Chestnut', 'Light Chestnut', 'Golden Chestnut', 'Dark Chestnut', 'Liver Chestnut'],
+    ];
+    for (const names of wholeColors) {
+      const before = names.reduce((sum, name) => sum + (oldPercent[name] ?? 0), 0);
+      expect([names, Math.abs(family(names) - before) < 5]).toEqual([names, true]);
+    }
+    for (const [name, before] of Object.entries(oldPercent).filter(([name]) => !wholeColors.flat().includes(name))) {
+      expect([name, Math.abs(family([name]) - before) < 5]).toEqual([name, true]);
+    }
     // Bay family (E_ with A_) was 81 and rises by one step; Black was 9 and falls by one step; Chestnut is unchanged at 10.
     const bayFamilyAfter = (genotypeCounts.bayFamily / wholeRolls) * 100;
     const blackAfter = (genotypeCounts.black / wholeRolls) * 100;

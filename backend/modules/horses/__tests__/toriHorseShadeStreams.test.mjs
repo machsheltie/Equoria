@@ -1,5 +1,5 @@
 /**
- * Tori horse coat colors on forced streams (Equoria-3i8kk): the Cream coats, the seven seal brown shades and the shade
+ * Tori horse coat colors on forced streams (Equoria-3i8kk): the Cream coats, the six seal brown shades and the shade
  * split inside Palomino and inside Buckskin. The whole-breed shares, the seed weights and the ruling history are in
  * toriHorseCoatColors.test.mjs. Each stream forces only the named loci (cream n/Cr; seal E/E At/a n/n; palomino e/e
  * n/Cr; buckskin E/E A/A n/Cr) and keeps every other weight the seed's.
@@ -19,13 +19,12 @@
  *   cream    | buckskin classic      |    7.68 | 1350000 | 0.15 |  6.5 | 0.0684
  *   cream    | Seal Buckskin         |     4.4 | 1350000 | 0.15 |  8.5 | 0.0299
  *   cream    | Smoky Black           |      10 | 1350000 | 0.15 |  5.8 | 0.0181
- *   seal     | Standard Seal Brown   | 14.2857 |  900000 | 0.15 |  4.1 | 0.0606
- *   seal     | Dark Seal Brown       | 14.2857 |  900000 | 0.15 |  4.1 | 0.0834
- *   seal     | Light Seal Brown      | 14.2857 |  900000 | 0.15 |  4.1 | 0.0672
- *   seal     | Sealskin              | 14.2857 |  900000 | 0.15 |  4.1 | 0.0567
- *   seal     | Black Seal Brown      | 14.2857 |  900000 | 0.15 |  4.1 | 0.0540
- *   seal     | Mahogany Seal Brown   | 14.2857 |  900000 | 0.15 |  4.1 | 0.0782
- *   seal     | Chocolate Seal Brown  | 14.2857 |  900000 | 0.15 |  4.1 | 0.0784
+ *   seal     | Standard Seal Brown   | 16.6667 | 1000000 | 0.15 |  4.0 |
+ *   seal     | Dark Seal Brown       | 16.6667 | 1000000 | 0.15 |  4.0 |
+ *   seal     | Light Seal Brown      | 16.6667 | 1000000 | 0.15 |  4.0 |
+ *   seal     | Black Seal Brown      | 16.6667 | 1000000 | 0.15 |  4.0 |
+ *   seal     | Mahogany Seal Brown   | 16.6667 | 1000000 | 0.15 |  4.0 |
+ *   seal     | Chocolate Seal Brown  | 16.6667 | 1000000 | 0.15 |  4.0 |
  *   palomino | light (of Palomino)   |      30 | 1800000 | 0.15 |  4.4 | 0.0270
  *   palomino | golden (of Palomino)  |      40 | 1800000 | 0.15 |  4.1 | 0.0577
  *   palomino | dark (of Palomino)    |      30 | 1800000 | 0.15 |  4.4 | 0.0635

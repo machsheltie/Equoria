@@ -177,7 +177,7 @@ describe('Canadian Warmblood coat colors (Equoria-bvi6j)', () => {
     }
   });
 
-  it('never rolls a dominant white or cream-diluted white coat (grays only; the engine names the gray shade by genotype)', () => {
+  it('never rolls a dominant white or cream-diluted white coat (grays only; a new horse rolls its gray shade)', () => {
     expect([...counts.keys()].filter(name => /cremello|perlino|dominant white|^white$/i.test(name))).toEqual([]);
     expect(flags.has('isWhite')).toBe(false);
   });

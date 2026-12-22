@@ -338,7 +338,7 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     for (const [name, percent] of Object.entries(expected)) {
       near(name, nameShare(name), percent, 0.15);
     }
-    // The engine names the dark chestnut shade Dark or Liver by genotype: one 0.21 weight, so they are counted together.
+    // Dark and Liver Chestnut split one 0.21 weight, so they are counted together.
     near('Dark or Liver Chestnut', nameShare('Dark Chestnut') + nameShare('Liver Chestnut'), chestnut * 0.21, 0.15);
   });
 

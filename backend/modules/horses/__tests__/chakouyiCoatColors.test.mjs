@@ -6,7 +6,7 @@
  * The gazetteer is direction evidence only; no figure from it is used.
  *
  * Hard-coded targets, as shares of all generated horses (Seal Brown counts apart from Bay, Q-DESK-672):
- *   Grey 15   Bay 46.9268   Seal Brown 7.012 (each of its 7 shades 1.0017)   Chestnut 17.5015   Black 13.4847
+ *   Grey 15   Bay 46.9268   Seal Brown 7.012 (each of its six shades 1.1687)   Chestnut 17.5015   Black 13.4847
  * No true Dun, Cream, Silver, Roan, Pinto or other major white; no pattern flags.
  * Documented cost (constants only, Q-DESK-682 B): after one step Chestnut (17.5) still sits above Grey (15) and Black (13.5), which is
  * not the gazetteer's order (Bay, Grey, Black, Chestnut); that is expected and not chased further in this correction.

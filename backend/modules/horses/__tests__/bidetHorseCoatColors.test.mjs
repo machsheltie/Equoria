@@ -24,6 +24,8 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
+ * contract: a new horse rolls them.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
