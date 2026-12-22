@@ -32,7 +32,9 @@
  *              to "absent or one copy" at one half, so every rare family and every combination of them rolls (forced loci);
  *   silver     600,000 rolls, the rare stream with every founder carrying one Silver (forced loci);
  *   seal       900,000 rolls, forced Seal Brown loci (Gray, White and Silver off, E/e or E/E, At/a or At/At, nothing else),
- *              so the seven Seal Brown shades roll at one seventh of the family each.
+ *              so the seven Seal Brown shades roll at one seventh of the family each;
+ *   shades       4,200 evenly spaced shade rolls of one fixed genotype for each of the 44 shade entries (no sampling error),
+ *              checking the shade stored beside the name too, against the hard-coded splits in quarabCoatShades.mjs.
  * Every expected share is hard-coded in percent of its stream, measured by exact enumeration of the genotype weights through
  * the real namer and the real shade slots (never read from the seed under test). Every check's tolerance is the smaller of its
  * cap (0.15 points for a coat, 0.3 for a family, a gray share, a flag or a genotype) and 4.2 sampling deviations of its own
@@ -48,6 +50,7 @@
  *   Seal Brown, each of 7 shades       seal (0.9M), 14.2857     7    0.150-0.150      4.07-4.07
  *   14 families and gray               whole (1.0M)             15   0.0088-0.194     4.20-4.20
  *   every genotype with a weight       whole (1.0M)             39   0.030-0.207      4.20-4.20
+ *   each shade of all 44 shade entries shades (4,200 each)     129   0.150            exact; worst off 0.0087
  * Families under 5 percent of founders (Dun 1.55, White 1.50, Roan 2.40, Champagne 0.40, Pearl 0.04, Palomino 2.51, Smoky Black
  * 1.46, Buckskin 3.77, Silver 0.28, Seal Brown 4.83, Seal Buckskin 0.60) are checked by name on the whole stream and again inside
  * a forced-loci stream, where the rarest checked coat (Chocolate Seal Brown, 0.06375%) still rolls 500 or more times.
@@ -64,7 +67,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { isLethalCombination } from '../services/allelePairRules.mjs';
@@ -82,6 +85,7 @@ import {
   sealZero,
   allRollingNames,
 } from './quarabCoatShares.mjs';
+import { shadeTable } from './quarabCoatShades.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedsDir = join(here, '..', '..', '..', 'data', 'breeds');
@@ -89,6 +93,8 @@ const readBreed = file => parseBreedSourceFile(readFileSync(join(breedsDir, file
 const sigmas = 4.2;
 const shadeCap = 0.15;
 const familyCap = 0.3;
+// Evenly spaced shade rolls: the split is exact to 1/4200 of the color (0.024 points), with no sampling error.
+const shadeSteps = 4200;
 const sampleDeviation = (percent, count) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / count) * 100;
 const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
 const deviationsInTolerance = (percent, count, cap) =>
@@ -345,6 +351,31 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
     }
     expect([...seal.names.keys()].filter(name => !sealShades.some(([shade]) => shade === name))).toEqual([]);
   });
+
+  it('has a shade check for every shade entry of the seed', () => {
+    expect(shadeTable).toHaveLength(44);
+    expect(shadeTable.map(([color]) => color).sort()).toEqual(Object.keys(profile.shadeBias).sort());
+  });
+
+  it.each(shadeTable)(
+    'rolls the %s shades at their weights (within 0.15 points of the color)',
+    (color, loci, expected) => {
+      const genotype = { ...genericDefaults, ...loci };
+      const counts = new Map();
+      for (let i = 0; i < shadeSteps; i++) {
+        const phenotype = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / shadeSteps);
+        // Dark Chestnut has two owner names; the genotype, not the shade roll, picks between them.
+        const name = phenotype.colorName === 'Liver Chestnut' ? 'Dark Chestnut' : phenotype.colorName;
+        const key = phenotype.shade === 'standard' ? name : `${name} / ${phenotype.shade}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      expect([...counts.keys()].sort()).toEqual(Object.keys(expected).sort());
+      for (const [key, percent] of Object.entries(expected)) {
+        const share = (counts.get(key) / shadeSteps) * 100;
+        expect([color, key, Math.abs(share - percent) < shadeCap]).toEqual([color, key, true]);
+      }
+    },
+  );
 
   it('keeps every tolerance at or under its cap and at 4 sampling deviations or more', () => {
     const multiples = [

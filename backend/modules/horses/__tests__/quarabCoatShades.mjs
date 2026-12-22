@@ -1,0 +1,305 @@
+// Shade splits for quarabCoatColors.test.mjs (Equoria-0r2eu, review 1). Hard-coded; never read from the seed or from the
+// Quarter Horse's table, so a wrong Quarab shade weight fails even when the seed and its migration agree.
+// Every shade entry of the Quarab: [color, the loci that make it over a plain base, expected percent of each coat name, or
+// of "name / shade" where the shade is stored beside the name]. Dun is D/nd1, the pair a Quarab founder carries. Red
+// Roan's 0.45 / 0.35 / 0.2 weights round to 5 / 4 / 2 of 11 slots in the shared shade roll (coatShade.mjs).
+export const shadeTable = [
+  [
+    'Chestnut',
+    { E_Extension: 'e/e' },
+    { 'Light Chestnut': 30, 'Red Chestnut': 40, 'Dark Chestnut': 30 },
+  ],
+  [
+    'Bay',
+    { E_Extension: 'E/e', A_Agouti: 'A/a' },
+    { 'Golden Bay': 30, 'Standard Bay': 40, 'Mahogany Bay': 30 },
+  ],
+  [
+    'Seal Brown',
+    { E_Extension: 'E/e', A_Agouti: 'At/a' },
+    {
+      'Standard Seal Brown': 14.28571,
+      'Dark Seal Brown': 14.28571,
+      'Light Seal Brown': 14.28571,
+      Sealskin: 14.28571,
+      'Black Seal Brown': 14.28571,
+      'Mahogany Seal Brown': 14.28571,
+      'Chocolate Seal Brown': 14.28571,
+    },
+  ],
+  ['Black', { E_Extension: 'E/e', A_Agouti: 'a/a' }, { 'Nonfading Black': 50, 'Fading Black': 50 }],
+  [
+    'Palomino',
+    { E_Extension: 'e/e', Cr_Cream: 'n/Cr' },
+    { 'Light Palomino': 30, 'Golden Palomino': 40, 'Dark Palomino': 30 },
+  ],
+  [
+    'Buckskin',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' },
+    { 'Buttermilk Buckskin': 30, 'Golden Buckskin': 40, 'Classic Buckskin': 30 },
+  ],
+  [
+    'Smoky Black',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' },
+    { 'Smoky Black': 100 },
+  ],
+  [
+    'Grulla',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', D_Dun: 'D/nd1' },
+    {
+      'Grulla / light': 20,
+      Grulla: 20,
+      'Grulla / mouse': 20,
+      'Grulla / slate': 20,
+      'Grulla / dark': 20,
+    },
+  ],
+  [
+    'Red Dun',
+    { E_Extension: 'e/e', D_Dun: 'D/nd1' },
+    { 'Red Dun / light': 40, 'Red Dun': 30, 'Red Dun / dark': 30 },
+  ],
+  [
+    'Bay Dun',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', D_Dun: 'D/nd1' },
+    { 'Bay Dun / light': 30, 'Bay Dun': 40, 'Bay Dun / dark': 30 },
+  ],
+  [
+    'Cremello',
+    { E_Extension: 'e/e', Cr_Cream: 'Cr/Cr' },
+    { 'Cremello / light': 30, Cremello: 40, 'Cremello / dark': 30 },
+  ],
+  [
+    'Perlino',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr' },
+    { 'Perlino / light': 30, Perlino: 40, 'Perlino / dark': 30 },
+  ],
+  [
+    'Smoky Cream',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'Cr/Cr' },
+    { 'Smoky Cream': 50, 'Smoky Cream / dark': 50 },
+  ],
+  [
+    'Gold Champagne',
+    { E_Extension: 'e/e', Ch_Champagne: 'Ch/n' },
+    { 'Gold Champagne / light': 30, 'Gold Champagne': 40, 'Gold Champagne / dark': 30 },
+  ],
+  [
+    'Amber Champagne',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Ch_Champagne: 'Ch/n' },
+    { 'Amber Champagne / light': 30, 'Amber Champagne': 70 },
+  ],
+  [
+    'Classic Champagne',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Ch_Champagne: 'Ch/n' },
+    { 'Classic Champagne / light': 30, 'Classic Champagne': 40, 'Classic Champagne / dark': 30 },
+  ],
+  [
+    'Gold Cream Champagne',
+    { E_Extension: 'e/e', Cr_Cream: 'n/Cr', Ch_Champagne: 'Ch/n' },
+    {
+      'Gold Cream Champagne / light': 30,
+      'Gold Cream Champagne': 40,
+      'Gold Cream Champagne / dark': 30,
+    },
+  ],
+  [
+    'Amber Cream Champagne',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', Ch_Champagne: 'Ch/n' },
+    {
+      'Amber Cream Champagne / light': 30,
+      'Amber Cream Champagne': 40,
+      'Amber Cream Champagne / dark': 30,
+    },
+  ],
+  [
+    'Classic Cream Champagne',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr', Ch_Champagne: 'Ch/n' },
+    {
+      'Classic Cream Champagne / light': 30,
+      'Classic Cream Champagne': 40,
+      'Classic Cream Champagne / dark': 30,
+    },
+  ],
+  [
+    'Gold Champagne Dun',
+    { E_Extension: 'e/e', Ch_Champagne: 'Ch/n', D_Dun: 'D/nd1' },
+    { 'Gold Champagne Dun / light': 30, 'Gold Champagne Dun': 40, 'Gold Champagne Dun / dark': 30 },
+  ],
+  [
+    'Amber Champagne Dun',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', D_Dun: 'D/nd1' },
+    {
+      'Amber Champagne Dun / light': 30,
+      'Amber Champagne Dun': 40,
+      'Amber Champagne Dun / dark': 30,
+    },
+  ],
+  [
+    'Classic Champagne Dun',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Ch_Champagne: 'Ch/n', D_Dun: 'D/nd1' },
+    {
+      'Classic Champagne Dun / light': 30,
+      'Classic Champagne Dun': 40,
+      'Classic Champagne Dun / dark': 30,
+    },
+  ],
+  [
+    'Blue Roan',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Rn_Roan: 'Rn/rn' },
+    { 'Blue Roan / light': 40, 'Blue Roan': 40, 'Blue Roan / dark': 20 },
+  ],
+  [
+    'Red Roan',
+    { E_Extension: 'e/e', Rn_Roan: 'Rn/rn' },
+    { 'Red Roan / light': 45.45455, 'Red Roan': 36.36364, 'Red Roan / dark': 18.18182 },
+  ],
+  [
+    'Bay Pearl',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Prl_Pearl: 'prl/prl' },
+    { 'Bay Pearl / light': 30, 'Bay Pearl': 40, 'Bay Pearl / dark': 30 },
+  ],
+  [
+    'Chestnut Pearl',
+    { E_Extension: 'e/e', Prl_Pearl: 'prl/prl' },
+    { 'Chestnut Pearl / light': 30, 'Chestnut Pearl': 40, 'Chestnut Pearl / dark': 30 },
+  ],
+  [
+    'Black Pearl',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Prl_Pearl: 'prl/prl' },
+    { 'Black Pearl / light': 30, 'Black Pearl': 40, 'Black Pearl / dark': 30 },
+  ],
+  [
+    'Buckskin Pearl',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl' },
+    { 'Buckskin Pearl / light': 30, 'Buckskin Pearl': 40, 'Buckskin Pearl / dark': 30 },
+  ],
+  [
+    'Palomino Pearl',
+    { E_Extension: 'e/e', Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl' },
+    { 'Palomino Pearl / light': 30, 'Palomino Pearl': 40, 'Palomino Pearl / dark': 30 },
+  ],
+  [
+    'Smoky Black Pearl',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl' },
+    { 'Smoky Black Pearl / light': 30, 'Smoky Black Pearl': 40, 'Smoky Black Pearl / dark': 30 },
+  ],
+  [
+    'Silver Bay',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Z_Silver: 'Z/n' },
+    { 'Silver Bay / light': 30, 'Silver Bay': 40, 'Silver Bay / dark': 30 },
+  ],
+  [
+    'Silver Black',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Z_Silver: 'Z/n' },
+    { 'Silver Black / light': 30, 'Silver Black': 40, 'Silver Black / dark': 30 },
+  ],
+  [
+    'Silver Buckskin',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' },
+    { 'Silver Buckskin / light': 30, 'Silver Buckskin': 40, 'Silver Buckskin / dark': 30 },
+  ],
+  [
+    'Silver Seal',
+    { E_Extension: 'E/e', A_Agouti: 'At/a', Z_Silver: 'Z/n' },
+    {
+      'Silver Seal / light': 33.33333,
+      'Silver Seal / brushed bronze': 33.33333,
+      'Silver Seal / burnished': 33.33333,
+    },
+  ],
+  [
+    'Silver Smoky Black',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' },
+    { 'Silver Smoky Black / steel': 50, 'Silver Smoky Black / rich black': 50 },
+  ],
+  [
+    'Silver Grulla',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', D_Dun: 'D/nd1', Z_Silver: 'Z/n' },
+    { 'Silver Grulla / light': 30, 'Silver Grulla': 40, 'Silver Grulla / dark': 30 },
+  ],
+  [
+    'Silver Amber Champagne',
+    { E_Extension: 'E/e', A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' },
+    {
+      'Silver Amber Champagne / light': 33.33333,
+      'Silver Amber Champagne / medium': 33.33333,
+      'Silver Amber Champagne / deep': 33.33333,
+    },
+  ],
+  [
+    'Silver Classic Champagne',
+    { E_Extension: 'E/e', A_Agouti: 'a/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' },
+    {
+      'Silver Classic Champagne / faded': 33.33333,
+      'Silver Classic Champagne': 33.33333,
+      'Silver Classic Champagne / rich': 33.33333,
+    },
+  ],
+  [
+    'Silver Sable Champagne',
+    { E_Extension: 'E/e', A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' },
+    {
+      'Silver Sable Champagne / faded': 33.33333,
+      'Silver Sable Champagne': 33.33333,
+      'Silver Sable Champagne / rich': 33.33333,
+    },
+  ],
+  [
+    'Silver Amber Cream Champagne',
+    {
+      E_Extension: 'E/e',
+      A_Agouti: 'A/a',
+      Cr_Cream: 'n/Cr',
+      Ch_Champagne: 'Ch/n',
+      Z_Silver: 'Z/n',
+    },
+    {
+      'Silver Amber Cream Champagne / light': 33.33333,
+      'Silver Amber Cream Champagne / rich': 33.33333,
+      'Silver Amber Cream Champagne / dark': 33.33333,
+    },
+  ],
+  [
+    'Silver Classic Cream Champagne',
+    {
+      E_Extension: 'E/e',
+      A_Agouti: 'a/a',
+      Cr_Cream: 'n/Cr',
+      Ch_Champagne: 'Ch/n',
+      Z_Silver: 'Z/n',
+    },
+    {
+      'Silver Classic Cream Champagne / light': 33.33333,
+      'Silver Classic Cream Champagne / silver': 33.33333,
+      'Silver Classic Cream Champagne / charcoal': 33.33333,
+    },
+  ],
+  [
+    'Silver Sable Cream Champagne',
+    {
+      E_Extension: 'E/e',
+      A_Agouti: 'At/a',
+      Cr_Cream: 'n/Cr',
+      Ch_Champagne: 'Ch/n',
+      Z_Silver: 'Z/n',
+    },
+    {
+      'Silver Sable Cream Champagne / light': 33.33333,
+      'Silver Sable Cream Champagne / rich': 33.33333,
+      'Silver Sable Cream Champagne / dark': 33.33333,
+    },
+  ],
+  [
+    'Silver Ivory Champagne',
+    {
+      E_Extension: 'E/e',
+      A_Agouti: 'A/a',
+      Cr_Cream: 'Cr/Cr',
+      Ch_Champagne: 'Ch/n',
+      Z_Silver: 'Z/n',
+    },
+    { 'Silver Ivory Champagne / ice': 50, 'Silver Ivory Champagne / peachy': 50 },
+  ],
+  ['Dominant White', { W_DominantWhite: 'W3/w' }, { 'Dominant White / white': 100 }],
+];
