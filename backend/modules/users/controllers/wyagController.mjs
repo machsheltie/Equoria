@@ -350,7 +350,7 @@ export async function getWhileYouWereGone(req, res) {
         items.push({
           type: 'market-sale',
           priority: 6,
-          title: `${s.horseName ?? 'Your horse'} sold for $${s.salePrice ?? 0}`,
+          title: `${s.horseName ?? 'Your horse'} sold for ${(s.salePrice ?? 0).toLocaleString('en-US')} EQ`,
           description: `Purchased by ${s.buyer?.username ?? 'a buyer'}`,
           timestamp: s.soldAt.toISOString(),
           actionUrl: '/marketplace',

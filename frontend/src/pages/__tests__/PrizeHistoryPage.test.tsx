@@ -266,10 +266,11 @@ describe('PrizeHistoryPage', () => {
 
       const prizeCard = await screen.findByTestId('stat-total-prize-money');
       // Total: 2500 + 1500 + 1000 + 2000 = 7000 — rendered by the canonical
-      // Currency component (coin icon + grouped digits; game currency is
-      // coins, not USD — DECISIONS.md §9).
+      // Currency component (grouped digits + "EQ", Q-DESK-919 B).
       expect(within(prizeCard).getByText('7,000 EQ')).toBeInTheDocument();
       expect(within(prizeCard).getByLabelText('7,000 EQ')).toBeInTheDocument();
+      expect(prizeCard.querySelector('svg.lucide-wallet')).not.toBeNull();
+      expect(prizeCard.querySelector('svg.lucide-trophy')).toBeNull();
     });
 
     it('total competitions count is correct', async () => {
@@ -431,7 +432,7 @@ describe('PrizeHistoryPage', () => {
 
       renderPage();
 
-      // Stats should show zeros (Currency renders "0" with the coin icon).
+      // Stats should show zeros (Currency renders "0 EQ").
       const prizeCard = await screen.findByTestId('stat-total-prize-money');
       expect(within(prizeCard).getByText('0 EQ')).toBeInTheDocument();
       expect(within(prizeCard).getByLabelText('0 EQ')).toBeInTheDocument();

@@ -92,12 +92,15 @@ describe('PrizeNotificationModal', () => {
       expect(screen.getByTestId('competition-date')).toBeInTheDocument();
     });
 
-    it('should show prize money as coins (X,XXX — no USD)', () => {
+    it('should show prize money in EQ (no USD)', () => {
       renderModal();
 
       const prizeMoney = screen.getByTestId('prize-money');
       expect(prizeMoney).toHaveTextContent('5,000');
       expect(prizeMoney).not.toHaveTextContent('$');
+      const row = prizeMoney.parentElement as HTMLElement;
+      expect(row.querySelector('svg.lucide-wallet')).not.toBeNull();
+      expect(row.querySelector('svg.lucide-trophy')).toBeNull();
     });
 
     // Owner ruling R7 (2026-10-15, Equoria-q4uem.10): the XP figure was

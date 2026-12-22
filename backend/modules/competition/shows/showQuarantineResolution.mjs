@@ -338,7 +338,7 @@ async function settleQuarantinedInTx(
   const conservation = checkConservation(coinsBefore, await countCoins(tx, userIds, live));
   if (!conservation.balanced) {
     const error = new Error(
-      `Coin count mismatch: ${conservation.coinsIn} coins left escrow (${conservation.showEscrowOut} from this show) but ${conservation.coinsOut} reached players or the burn account`,
+      `Money count mismatch: ${conservation.coinsIn.toLocaleString('en-US')} EQ left escrow (${conservation.showEscrowOut.toLocaleString('en-US')} EQ from this show) but ${conservation.coinsOut.toLocaleString('en-US')} EQ reached players or the burn account`,
     );
     error.code = 'conservationMismatch';
     throw error;

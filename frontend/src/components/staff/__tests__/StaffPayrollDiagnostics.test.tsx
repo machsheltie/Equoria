@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
-import StaffPayrollDiagnostics from '../StaffPayrollDiagnostics';
+import StaffPayrollDiagnostics, { outcomeWords } from '../StaffPayrollDiagnostics';
 import StaffServerHealth from '../StaffServerHealth';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -46,6 +46,17 @@ function renderWithClient(ui: React.ReactElement) {
   });
   return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
 }
+
+describe('payroll outcome words', () => {
+  it('writes money as EQ', () => {
+    expect(outcomeWords('paid', 'Hazel', 1200)).toBe(
+      "Hazel's week is paid: 1,200 EQ from the player."
+    );
+    expect(outcomeWords('notEnoughCoins', 'Hazel', 0)).toMatch(
+      /^The player does not have enough EQ for that week\./
+    );
+  });
+});
 
 describe('StaffPayrollDiagnostics', () => {
   let searches: string[];

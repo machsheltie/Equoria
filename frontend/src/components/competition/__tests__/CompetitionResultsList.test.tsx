@@ -379,6 +379,9 @@ describe('CompetitionResultsList', () => {
       // Check formatted currency display
       expect(screen.getByText(/5,000/)).toBeInTheDocument();
       expect(screen.getByText(/2,500/)).toBeInTheDocument();
+      const money = screen.getByText(/5,000/).closest('.flex') as HTMLElement;
+      expect(money.querySelector('svg.lucide-wallet')).not.toBeNull();
+      expect(money.querySelector('svg.lucide-trophy')).toBeNull();
     });
 
     it('click handler called with competition ID', async () => {

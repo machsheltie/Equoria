@@ -13,7 +13,7 @@
  */
 
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { Trophy, Medal, Star, ChevronDown, ChevronUp, Calendar } from 'lucide-react';
+import { Trophy, Medal, Star, ChevronDown, ChevronUp, Calendar, Wallet } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
 import { sumHorsePoints } from '@/lib/api/competitionResults';
 
@@ -115,7 +115,7 @@ const HorsePrizeEntry = memo(({ prize }: { prize: HorsePrize }) => {
       {/* Right side: Prize */}
       <div className="flex items-center gap-4 text-sm">
         <div className="flex items-center gap-1">
-          <Trophy className="h-3 w-3 text-green-500" aria-hidden="true" />
+          <Wallet className="h-3 w-3 text-green-500" aria-hidden="true" />
           <span className="font-medium text-[rgb(220,235,255)]">
             <Currency amount={prize.prizeMoney} />
           </span>
@@ -237,7 +237,7 @@ const PrizeSummaryCard: React.FC<PrizeSummaryCardProps> = ({
           {/* Total Prize Money */}
           <div className="text-center p-2 rounded-lg bg-[rgba(15,35,70,0.4)]">
             <div className="flex items-center justify-center gap-1 mb-1">
-              <Trophy className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <Wallet className="h-4 w-4 text-emerald-400" aria-hidden="true" />
               <span className="text-xs text-slate-400">Prize</span>
             </div>
             <p

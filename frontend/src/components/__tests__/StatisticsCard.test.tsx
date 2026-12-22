@@ -76,7 +76,7 @@ describe('StatisticsCard', () => {
       expect(icon).toHaveAttribute('data-icon', 'heart');
     });
 
-    it('should display coin icon for TOTAL_EARNINGS type', () => {
+    it('should display the money icon for TOTAL_EARNINGS type', () => {
       render(
         <StatisticsCard value={5000} label="Total Earnings" type={StatisticType.totalEarnings} />
       );

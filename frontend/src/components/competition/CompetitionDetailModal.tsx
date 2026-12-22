@@ -84,11 +84,11 @@ export interface CompetitionDetailModalProps {
 }
 
 /**
- * Coin amount renderer — game currency uses the canonical Currency component
+ * Money amount renderer — game currency uses the canonical Currency component
  * (DECISIONS.md §9; no USD formatting). Zero renders as "Free" via Currency's
  * zeroLabel prop (Equoria-o5hub ratchet — replaces the local ternary wrapper).
  */
-const CoinAmount = ({ amount }: { amount: number }) => (
+const MoneyAmount = ({ amount }: { amount: number }) => (
   <Currency amount={amount} zeroLabel="Free" />
 );
 
@@ -300,7 +300,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       Total Prize Pool
                     </p>
                     <p className="text-[var(--text-primary)] font-bold text-lg">
-                      <CoinAmount amount={competition.prizePool} />
+                      <MoneyAmount amount={competition.prizePool} />
                     </p>
                   </div>
                 </div>
@@ -316,7 +316,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       Entry Fee
                     </p>
                     <p className="text-[var(--text-primary)] font-bold text-lg">
-                      <CoinAmount amount={competition.entryFee} />
+                      <MoneyAmount amount={competition.entryFee} />
                     </p>
                   </div>
                 </div>
@@ -336,21 +336,21 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                     <div className="text-center" data-testid="prize-1st">
                       <div className="text-2xl mb-1">1st</div>
                       <div className="text-[var(--gold-light)] font-bold">
-                        <CoinAmount amount={prizeDistribution.first} />
+                        <MoneyAmount amount={prizeDistribution.first} />
                       </div>
                       <div className="text-xs text-[var(--text-secondary)]">50%</div>
                     </div>
                     <div className="text-center" data-testid="prize-2nd">
                       <div className="text-2xl mb-1">2nd</div>
                       <div className="text-[var(--text-secondary)] font-bold">
-                        <CoinAmount amount={prizeDistribution.second} />
+                        <MoneyAmount amount={prizeDistribution.second} />
                       </div>
                       <div className="text-xs text-[var(--text-secondary)]">30%</div>
                     </div>
                     <div className="text-center" data-testid="prize-3rd">
                       <div className="text-2xl mb-1">3rd</div>
                       <div className="text-orange-600 font-bold">
-                        <CoinAmount amount={prizeDistribution.third} />
+                        <MoneyAmount amount={prizeDistribution.third} />
                       </div>
                       <div className="text-xs text-[var(--text-secondary)]">20%</div>
                     </div>

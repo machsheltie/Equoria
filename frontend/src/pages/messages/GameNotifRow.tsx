@@ -464,7 +464,7 @@ function studSentence(notif: GameNotification): string {
     typeof value === 'string' && value.length > 0 ? value : fallback;
   const dam = text(p.damName, 'a mare');
   const sire = text(p.sireName, 'your stallion');
-  const fee = typeof p.fee === 'number' ? p.fee.toLocaleString() : null;
+  const fee = typeof p.fee === 'number' ? p.fee.toLocaleString('en-US') : null;
   switch (notif.type) {
     case 'studBooked':
       return `${text(p.mareOwnerName, 'A player')} bred ${dam} to ${sire}.${fee ? ` You earned ${fee} EQ.` : ''}`;

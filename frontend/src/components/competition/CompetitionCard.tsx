@@ -118,7 +118,7 @@ const CompetitionCard = ({
           <span className="text-role-primary">{formatDate(date)}</span>
         </div>
 
-        {/* Prize Pool — coin rendering via canonical Currency (DECISIONS §9) */}
+        {/* Prize Pool — rendered by the canonical Currency (DECISIONS §9) */}
         <div className="flex items-center" data-testid="competition-prize">
           <Trophy className="h-4 w-4 text-[var(--gold-light)] mr-2" aria-hidden="true" />
           <span className="text-[var(--text-primary)]">

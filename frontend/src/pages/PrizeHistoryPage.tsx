@@ -20,14 +20,14 @@
  * Design-system migration (Equoria-o5hub, marketplace family): PageHeader
  * replaces PageHero; PageContainer(wide, as=main) replaces the page-local
  * max-w-7xl px-* wrapper; stat cards are Surface(panel) + IconBox semantic
- * tints; prize money renders through the canonical Currency component (game
- * coins — the previous USD Intl format was a doctrine violation); error state
+ * tints; prize money renders through the canonical Currency component ("N EQ"
+ * — the previous USD Intl format was a doctrine violation); error state
  * via ErrorState with a real retry; skeletons via Skeleton primitives.
  */
 
 import React, { type JSX, memo, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Trophy, TrendingUp, ChevronRight, Home } from 'lucide-react';
+import { Trophy, TrendingUp, ChevronRight, Home, Wallet } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
@@ -278,7 +278,7 @@ const PrizeHistoryPage = (): JSX.Element => {
                 <StatCard
                   title="Total Prize Money"
                   value={<Currency amount={stats.totalPrizeMoney} />}
-                  icon={Trophy}
+                  icon={Wallet}
                   iconVariant="success"
                   testId="stat-total-prize-money"
                 />

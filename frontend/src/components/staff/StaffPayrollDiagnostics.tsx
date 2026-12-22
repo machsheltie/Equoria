@@ -80,11 +80,11 @@ function rerunErrorMessage(error: unknown): string {
 export function outcomeWords(outcome: PayrollOutcome, name: string, amount: number): string {
   switch (outcome) {
     case 'paid':
-      return `${name}'s week is paid: ${amount.toLocaleString()} coins from the player.`;
+      return `${name}'s week is paid: ${amount.toLocaleString('en-US')} EQ from the player.`;
     case 'alreadyPaid':
       return 'That week is already paid. Nothing to do.';
     case 'notEnoughCoins':
-      return 'The player does not have enough coins for that week. Nothing changes; the Sunday settlement deals with an unpaid week.';
+      return 'The player does not have enough EQ for that week. Nothing changes; the Sunday settlement deals with an unpaid week.';
     case 'weekEnded':
       return 'That pay week has ended, so the Sunday settlement has dealt with it. Nothing to do.';
     case 'alreadySettled':

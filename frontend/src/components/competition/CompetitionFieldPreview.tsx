@@ -213,7 +213,7 @@ export function CompetitionFieldPreview({
         <div className="text-xs text-[var(--text-muted)] font-[var(--font-body)] border-t border-[rgba(100,130,165,0.15)] pt-3">
           Entry fee:{' '}
           <span className="text-[var(--gold-primary)] font-semibold">
-            {/* Canonical coin rendering — DECISIONS.md §9 ("coins", never "gold"/USD) */}
+            {/* Canonical money rendering — "N EQ" (Q-DESK-919 B), never "gold"/USD */}
             <Currency amount={show.entryFee} />
           </span>
         </div>

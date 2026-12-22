@@ -17,6 +17,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { getTraitDefinition } from '../../traits/index.mjs';
 import { staffItemRevealedType, staffStarGainedType } from '../index.mjs';
+import { staffNewsLine } from '../services/staffGrowthNews.mjs';
 
 const RUN = randomBytes(5).toString('hex');
 const longAgo = new Date(Date.now() - 48 * 3_600_000).toISOString();
@@ -154,7 +155,7 @@ describe.each([
     const star = rows.find(r => r.type === staffStarGainedType);
     expect(titles).toContain(
       `${staffName()} earned a star and is now ${star.payload.levelLabel} (${star.payload.stars} stars). ` +
-        `The weekly price rises to ${star.payload.weeklyPrice} coins from the next payday.`,
+        `The weekly price rises to ${star.payload.weeklyPrice.toLocaleString('en-US')} EQ from the next payday.`,
     );
     expect(titles.some(t => t.includes('has come to light'))).toBe(true);
   });
@@ -168,6 +169,14 @@ describe.each([
       }),
     ).rejects.toThrow('roll back');
     expect((await newsOf(staffType)).length).toBe(before);
+  });
+});
+
+describe('staff growth news: the weekly price', () => {
+  it('reads with thousands separators and EQ', () => {
+    expect(staffNewsLine(staffStarGainedType, { weeklyPrice: 1200 })).toContain(
+      'The weekly price rises to 1,200 EQ from the next payday.',
+    );
   });
 });
 

@@ -235,7 +235,7 @@ export async function sendWelcomeEmail(email, user = {}) {
       <li>🐴 Browse and purchase your first horses</li>
       <li>🏇 Start breeding champions</li>
       <li>🎯 Compete in shows and events</li>
-      <li>💰 Build your stable empire</li>
+      <li>🏡 Build your stable empire</li>
     </ul>
     <p>We're excited to have you as part of the Equoria community!</p>
   `;

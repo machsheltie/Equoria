@@ -72,7 +72,7 @@ export function feeChanged(studFee) {
   return new BookingRefusal(409, {
     success: false,
     code: 'studFeeChanged',
-    message: `This stallion's stud fee is now ${studFee}. Confirm the new fee to book.`,
+    message: `This stallion's stud fee is now ${studFee.toLocaleString('en-US')} EQ. Confirm the new fee to book.`,
     data: { studFee },
   });
 }

@@ -257,13 +257,14 @@ describe('CompetitionResultsPage', () => {
       const winRateCard = screen.getByTestId('stat-win-rate');
       expect(within(winRateCard).getByText(/35\.7%/)).toBeInTheDocument();
 
-      // Total Prize Money — game currency renders as coins (DECISIONS §9):
-      // numeric text without a USD "$" prefix; the canonical Currency
-      // component carries the "coins" terminology in its aria-label.
+      // Total Prize Money — numeric text without a USD "$" prefix; the canonical
+      // Currency component says "EQ" (Q-DESK-919 B).
       const prizeCard = screen.getByTestId('stat-total-prize-money');
       expect(within(prizeCard).getByText(/125,000/)).toBeInTheDocument();
       expect(within(prizeCard).queryByText(/\$/)).not.toBeInTheDocument();
       expect(within(prizeCard).getByLabelText('125,000 EQ')).toBeInTheDocument();
+      expect(prizeCard.querySelector('svg.lucide-wallet')).not.toBeNull();
+      expect(prizeCard.querySelector('svg.lucide-trophy')).toBeNull();
     });
 
     it('queries the boundary for the authenticated user stats', async () => {

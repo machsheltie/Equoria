@@ -243,6 +243,9 @@ describe('PrizeSummaryCard', () => {
       // Total: 5000 + 2500 + 1000 + 0 = 8500
       expect(screen.getByTestId('total-prize-money')).toHaveTextContent('8,500');
       expect(screen.getByTestId('total-prize-money')).not.toHaveTextContent('$');
+      const tile = screen.getByTestId('total-prize-money').parentElement as HTMLElement;
+      expect(tile.querySelector('svg.lucide-wallet')).not.toBeNull();
+      expect(tile.querySelector('svg.lucide-trophy')).toBeNull();
     });
 
     // Owner ruling R7 (2026-10-15, Equoria-q4uem.10): the "XP" here was

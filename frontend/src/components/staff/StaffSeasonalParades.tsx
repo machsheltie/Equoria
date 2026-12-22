@@ -132,7 +132,7 @@ export function StaffSeasonalParades({
         )}
       </FormField>
       <FormField
-        label="Entry fee (coins)"
+        label="Entry fee (EQ)"
         description="A whole number from 0 to 100,000."
         error={entryFee !== '' && !feeValid ? 'Enter a whole number from 0 to 100,000.' : null}
       >

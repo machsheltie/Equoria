@@ -43,6 +43,11 @@ describe('GameNotifRow — staff news', () => {
     expect(r).not.toHaveTextContent('New notification');
   });
 
+  it('writes a large weekly price with thousands separators', () => {
+    const r = row('staffStarGained', { staffName: 'Ada Fox', weeklyPrice: 1200 });
+    expect(r).toHaveTextContent('The weekly price rises to 1,200 EQ from the next payday.');
+  });
+
   it('names a revealed strength and links a groom to the grooms page', () => {
     const r = row('staffItemRevealed', {
       staffType: 'groom',

@@ -8,9 +8,9 @@
  * - Screen reader announcements via ARIA live region
  *
  * Currency rendering (Equoria-o5hub.21 / DECISIONS.md §9): game currency is
- * coins — the canonical `Currency` component renders the coin icon +
- * locale-formatted number. The legacy `prefix`/`decimals` USD props were
- * removed with the USD formatter; coins are integer-valued.
+ * EQ — the canonical `Currency` component renders the locale-formatted number
+ * and "EQ". The legacy `prefix`/`decimals` USD props were removed with the USD
+ * formatter; amounts are integer-valued.
  *
  * Features:
  * - Configurable animation duration
@@ -46,7 +46,7 @@ export interface BalanceUpdateIndicatorProps {
   onAnimationComplete?: () => void;
 }
 
-/** Full-digit coin formatter for screen-reader announcements (mirrors Currency). */
+/** Full-digit money formatter for screen-reader announcements (mirrors Currency). */
 const announceFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 /**
@@ -210,7 +210,7 @@ const BalanceUpdateIndicator = memo(function BalanceUpdateIndicator({
 
   return (
     <div className={containerClasses}>
-      {/* Main balance display — canonical coin rendering */}
+      {/* Main balance display — canonical money rendering */}
       <div
         data-testid="balance-display"
         className={`

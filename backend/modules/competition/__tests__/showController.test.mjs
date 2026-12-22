@@ -316,6 +316,7 @@ describe('POST /api/v1/shows/create', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
+    expect(res.body.message).toBe('Entry fee must be 0–100,000 EQ');
     expect(res.body.message).toMatch(/entry fee/i);
   });
 

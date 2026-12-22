@@ -67,8 +67,8 @@ const dateRangeOptions: readonly { value: DateRangeFilter; label: string }[] = [
   { value: 'month', label: 'This Month' },
 ] as const;
 
-// Entry fees are in coins, the game's currency (Equoria-oey96.12). The visible
-// label stays short for the narrow control; `title` and the aria-label say coins.
+// Entry fees are in EQ, the game's currency (Equoria-oey96.12). The visible
+// label stays short for the narrow control; `title` and the aria-label say EQ.
 const entryFeeOptions: readonly {
   value: EntryFeeFilter;
   label: string;

@@ -79,7 +79,7 @@ export async function createShow(req, res) {
       entryFee < 0 ||
       entryFee > 100_000
     ) {
-      return res.status(400).json({ success: false, message: 'Entry fee must be 0–100,000' });
+      return res.status(400).json({ success: false, message: 'Entry fee must be 0–100,000 EQ' });
     }
     // Owner ruling 2026-10-23: the prize is exactly 10x the entry fee. entryFee is
     // capped at 100,000 above, so the prize is at most 1,000,000, an Int.

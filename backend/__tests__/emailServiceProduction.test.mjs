@@ -113,6 +113,8 @@ describe('Email service — production SMTP wiring', () => {
     const result = await sendWelcomeEmail('user@example.com', { firstName: 'Ada' });
 
     expect(sendMailMock).toHaveBeenCalledTimes(1);
+    // No money mark in the welcome mail (Q-DESK-919 B).
+    expect(sendMailMock.mock.calls[0][0].html).not.toMatch(/💰|🪙|💵/u);
     expect(result.success).toBe(true);
     expect(result.messageId).toBe('smtp-test-msg-id-123');
   });

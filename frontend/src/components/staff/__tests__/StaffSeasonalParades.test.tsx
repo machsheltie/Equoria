@@ -124,6 +124,11 @@ describe('StaffSeasonalParades', () => {
     expect(onCheckinRequired).toHaveBeenCalled();
   });
 
+  it('names the fee in EQ', () => {
+    renderForm();
+    expect(screen.getByLabelText('Entry fee (EQ)')).toBeInTheDocument();
+  });
+
   it('will not send a fee over 100,000', async () => {
     const { user } = renderForm();
     await fill(user, '100001');

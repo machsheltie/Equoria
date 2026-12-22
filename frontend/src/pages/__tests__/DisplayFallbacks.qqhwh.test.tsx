@@ -2,8 +2,8 @@
  * Missing numbers are not zeros (Equoria-qqhwh)
  *
  * Display-path `?? 0` fallbacks rendered an ABSENT value as a real zero:
- *   - a listed horse without a price read "For Sale — 0 coins"
- *     (HorseProfileCard) / "Listed for 0 coins" and "Fee: 0 coins"
+ *   - a listed horse without a price read "For Sale — 0 EQ"
+ *     (HorseProfileCard) / "Listed for 0 EQ" and "Fee: 0 EQ"
  *     (StudSaleTab);
  *   - a hub horse card showed an absent stat identically to a real zero stat.
  * Doctrine §4: unknown is "—" or omitted; legitimate zeroes stay zero.
@@ -76,7 +76,7 @@ function renderTab(extra: Record<string, unknown>) {
 }
 
 describe('HorseProfileCard sale badge (Equoria-qqhwh)', () => {
-  it('does not claim "0 coins" when a listed horse has no price', () => {
+  it('does not claim "0 EQ" when a listed horse has no price', () => {
     renderCard({ forSale: true });
     expect(screen.getByText(/for sale/i)).toBeInTheDocument();
     expect(screen.queryByText(/0 EQ/i)).not.toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('HorseProfileCard sale badge (Equoria-qqhwh)', () => {
 });
 
 describe('StudSaleTab status (Equoria-qqhwh)', () => {
-  it('does not claim "0 coins" when a listed horse has no price', () => {
+  it('does not claim "0 EQ" when a listed horse has no price', () => {
     renderTab({ forSale: true });
     expect(screen.queryByText(/listed for 0 EQ/i)).not.toBeInTheDocument();
     expect(screen.getByText(/^Listed for sale$/i)).toBeInTheDocument();

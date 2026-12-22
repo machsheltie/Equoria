@@ -128,7 +128,7 @@ export async function refreshTrainerMarketplace(req, res) {
     if (refreshCost > 0 && !force) {
       return res.status(400).json({
         success: false,
-        message: `Marketplace refresh costs $${refreshCost}. Set force=true to pay for refresh.`,
+        message: `Marketplace refresh costs ${refreshCost.toLocaleString('en-US')} EQ. Set force=true to pay for refresh.`,
         data: { cost: refreshCost },
       });
     }
@@ -141,7 +141,7 @@ export async function refreshTrainerMarketplace(req, res) {
       if (user.money < refreshCost) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient funds. Refresh costs $${refreshCost}`,
+          message: `Insufficient funds. Refresh costs ${refreshCost.toLocaleString('en-US')} EQ`,
           data: { required: refreshCost, available: user.money },
         });
       }
@@ -184,7 +184,7 @@ export async function refreshTrainerMarketplace(req, res) {
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({
           success: false,
-          message: `Insufficient funds. Refresh costs $${refreshCost}`,
+          message: `Insufficient funds. Refresh costs ${refreshCost.toLocaleString('en-US')} EQ`,
           data: { required: refreshCost },
         });
       }

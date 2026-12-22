@@ -29,6 +29,7 @@ import React, { type JSX, memo, useCallback, useState, useEffect, useMemo, useRe
 import { Link, useParams } from 'react-router';
 import {
   Trophy,
+  Wallet,
   Medal,
   TrendingUp,
   ChevronRight,
@@ -430,7 +431,7 @@ const CompetitionResultsPage = (): JSX.Element => {
               <StatCard
                 title="Total Prize Money"
                 value={<Currency amount={userStats.totalPrizeMoney} />}
-                icon={Trophy}
+                icon={Wallet}
                 iconBgColor="bg-[var(--btn-gold-bg)]"
                 iconColor="text-[var(--gold-light)]"
                 testId="stat-total-prize-money"

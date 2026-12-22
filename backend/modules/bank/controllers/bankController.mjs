@@ -194,7 +194,7 @@ export async function claimWeeklyReward(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: `Claimed ${amount} EQ!`,
+      message: `Claimed ${amount.toLocaleString('en-US')} EQ!`,
       data: {
         amount,
         newBalance,

@@ -92,7 +92,7 @@ describe('StaffQuarantinedShows', () => {
     expect(await screen.findByText(/Autumn Classic/)).toBeInTheDocument();
     expect(screen.getByText(/3 failed tries/)).toBeInTheDocument();
     expect(
-      screen.getByText(/Holding 1,000 coins of prize and 50 coins of entry fees/)
+      screen.getByText(/Holding 1,000 EQ of prize and 50 EQ of entry fees/)
     ).toBeInTheDocument();
   });
 
@@ -158,9 +158,12 @@ describe('StaffQuarantinedShows', () => {
 
     expect(await screen.findByText(/The test run passed and was undone/)).toBeInTheDocument();
     expect(screen.getByText(/Ember Glow/)).toBeInTheDocument();
-    expect(screen.getByText('500 coins')).toBeInTheDocument();
+    expect(screen.getByText('500 EQ')).toBeInTheDocument();
     expect(
-      screen.getByText(/The host receives 50 coins in entry fees and 500 coins of unpaid prize/)
+      screen.getByText(/The host receives 50 EQ in entry fees and 500 EQ of unpaid prize/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Money out of the show: 1,050 EQ; money paid: 1,050 EQ/)
     ).toBeInTheDocument();
     expect(ran).toBe(false);
 

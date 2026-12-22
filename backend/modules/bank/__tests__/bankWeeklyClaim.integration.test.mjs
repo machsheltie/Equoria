@@ -98,6 +98,7 @@ describe('Bank + transactions API — real-DB integration (Equoria-qfky)', () =>
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.amount).toBe(weeklyReward);
+    expect(res.body.message).toBe(`Claimed ${weeklyReward.toLocaleString('en-US')} EQ!`);
     expect(res.body.data.newBalance).toBe(before.money + weeklyReward);
 
     // Persisted: re-read straight from the DB (not the response body).

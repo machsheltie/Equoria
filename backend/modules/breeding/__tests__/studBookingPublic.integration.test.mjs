@@ -291,6 +291,7 @@ describe('public stud booking moves the stud fee atomically with the pregnancy (
 
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ success: false, code: 'studFeeChanged', data: { studFee: FEE } });
+    expect(res.body.message).toBe("This stallion's stud fee is now 1,234 EQ. Confirm the new fee to book.");
     expect(await moneyOf(mareOwner.user.id)).toBe(5000);
     expect((await prisma.horse.findUnique({ where: { id: mare.id } })).inFoalSinceDate).toBeNull();
   });

@@ -51,7 +51,7 @@ export function mareChoices(
     .sort((a, b) => Number(a.unavailable !== null) - Number(b.unavailable !== null));
 }
 
-/** The button: "Breed to Moonrise Sonata (500)", or no fee for her own stallion. */
+/** The button: "Breed to Moonrise Sonata (500 EQ)", or no fee for her own stallion. */
 export function breedButtonLabel(stallionName: string, kind: BreedingKind, fee: number): string {
   if (kind === 'own') return `Breed to ${stallionName}`;
   return `Breed to ${stallionName} (${fee.toLocaleString()} EQ)`;

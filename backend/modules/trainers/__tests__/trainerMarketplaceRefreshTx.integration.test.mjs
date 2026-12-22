@@ -165,6 +165,7 @@ describe('refreshTrainerMarketplace — $transaction wrap (Equoria-t65fh)', () =
 
     expect(h.res.statusValue).toBe(400);
     expect(h.res.jsonValue.success).toBe(false);
+    expect(h.res.jsonValue.message).toBe(`Insufficient funds. Refresh costs ${refreshCost.toLocaleString('en-US')} EQ`);
 
     // Money UNCHANGED.
     const after = await prisma.user.findUnique({
@@ -190,6 +191,8 @@ describe('refreshTrainerMarketplace — $transaction wrap (Equoria-t65fh)', () =
 
     expect(h.res.statusValue).toBe(400);
     expect(h.res.jsonValue.data.cost).toBe(trainerMarketplaceConfig.premiumRefreshCost);
+    const shown = trainerMarketplaceConfig.premiumRefreshCost.toLocaleString('en-US');
+    expect(h.res.jsonValue.message).toBe(`Marketplace refresh costs ${shown} EQ. Set force=true to pay for refresh.`);
 
     const after = await prisma.user.findUnique({
       where: { id: user.id },

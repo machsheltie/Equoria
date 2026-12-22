@@ -148,7 +148,7 @@ describe('WhileYouWereGone', () => {
       {
         type: 'market-sale' as const,
         priority: 6,
-        title: 'Star sold for $1200',
+        title: 'Star sold for 1,200 EQ',
         description: 'Purchased by buyerBob',
         timestamp: new Date().toISOString(),
         actionUrl: '/marketplace',
@@ -159,7 +159,7 @@ describe('WhileYouWereGone', () => {
     expect(await screen.findByText('RiderJane joined Dressage Masters')).toBeInTheDocument();
     expect(screen.getByText('Thunder is ready to train again')).toBeInTheDocument();
     // market-sale specifically (plan step 4).
-    expect(screen.getByText('Star sold for $1200')).toBeInTheDocument();
+    expect(screen.getByText('Star sold for 1,200 EQ')).toBeInTheDocument();
   });
 
   // Owner ruling 2026-10-23 (Equoria-wbt8l) changed this contract. Old: a

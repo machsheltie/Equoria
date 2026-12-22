@@ -347,7 +347,7 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     return res.body.data.items;
   }
 
-  it('competition-result: reports the persisted prizeWon in coins (Equoria-oey96.70)', async () => {
+  it('competition-result: reports the persisted prizeWon in EQ (Equoria-oey96.70)', async () => {
     const items = await fetchItems();
     const result = items.find(i => i.type === 'competition-result' && i.title.includes(show.name));
     expect(result).toBeDefined();
@@ -409,7 +409,7 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     const inWindow = saleItems.find(i => i.metadata && i.metadata.saleId === inWindowSaleId);
     expect(inWindow).toBeDefined();
     expect(inWindow.priority).toBe(6);
-    expect(inWindow.title).toContain('1200');
+    expect(inWindow.title).toMatch(/ sold for 1,200 EQ$/);
   });
 
   it('window-exclusion: a market-sale sold BEFORE `since` is excluded', async () => {

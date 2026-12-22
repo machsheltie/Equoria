@@ -57,8 +57,8 @@ function runErrorMessage(error: unknown): string {
   return staffErrorMessage(error, toolMessages);
 }
 
-function coins(amount: number) {
-  return `${amount.toLocaleString()} coins`;
+function eq(amount: number) {
+  return `${amount.toLocaleString('en-US')} EQ`;
 }
 
 function TestRunPanel({ testRun }: { testRun: QuarantinedShowTestRun }) {
@@ -89,17 +89,17 @@ function TestRunPanel({ testRun }: { testRun: QuarantinedShowTestRun }) {
                   <span className="text-sm text-role-secondary"> — {row.ownerName}</span>
                 ) : null}
               </span>
-              <span className="text-[var(--text-primary)]">{coins(row.prize)}</span>
+              <span className="text-[var(--text-primary)]">{eq(row.prize)}</span>
             </li>
           ))}
         </ol>
       )}
       <p className="mt-2 text-sm text-role-secondary">
-        The host receives {coins(testRun.entryFeesToHost)} in entry fees
+        The host receives {eq(testRun.entryFeesToHost)} in entry fees
         {testRun.unpaidPrizeShareToHost > 0
-          ? ` and ${coins(testRun.unpaidPrizeShareToHost)} of unpaid prize`
+          ? ` and ${eq(testRun.unpaidPrizeShareToHost)} of unpaid prize`
           : ''}
-        . Coins out of the show: {coins(testRun.coinsIn)}; coins paid: {coins(testRun.coinsOut)}.
+        . Money out of the show: {eq(testRun.coinsIn)}; money paid: {eq(testRun.coinsOut)}.
       </p>
     </div>
   );
@@ -194,7 +194,7 @@ function ShowRow({ show }: { show: QuarantinedShow }) {
         </span>
       </div>
       <p className="mt-1 text-sm text-role-secondary">
-        Holding {coins(show.prizeEscrow)} of prize and {coins(show.feeEscrow)} of entry fees.
+        Holding {eq(show.prizeEscrow)} of prize and {eq(show.feeEscrow)} of entry fees.
         {show.runShowReady
           ? ' The test run passed: Run show is unlocked.'
           : ` ${runLockedReason(show)}`}

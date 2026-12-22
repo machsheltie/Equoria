@@ -51,7 +51,7 @@ export interface RankSummaryCardProps {
 
 /**
  * Formats the primary stat value based on the category type.
- * - prize-money: coin icon + "125,340" (canonical Currency, DECISIONS.md §9)
+ * - prize-money: "125,340 EQ" (canonical Currency, DECISIONS.md §9)
  * - win-rate: "82.5%"
  * - default: "Level 15"
  */

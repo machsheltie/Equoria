@@ -525,7 +525,7 @@ describe('Run Show', () => {
     const failures = await failureRows(showId);
     expect(failures).toHaveLength(1);
     expect(failures[0].summary).toMatchObject({ source: 'runShow' });
-    expect(failures[0].errorMessage).toMatch(/Coin count mismatch/);
+    expect(failures[0].errorMessage).toMatch(/Money count mismatch: [0-9,]+ EQ left escrow/);
     // The failed run locks Run Show again until a new test run passes.
     expect((await post(`${api}/${showId}/run`, owner, {}, ownerDevice)).body.code).toBe('testRunRequired');
     // The same defect fails a test run too.
@@ -534,7 +534,7 @@ describe('Run Show', () => {
       afterSettle: mintCoins,
     });
     expect(testRun).toMatchObject({ passed: false });
-    expect(testRun.error).toMatch(/Coin count mismatch/);
+    expect(testRun.error).toMatch(/Money count mismatch: [0-9,]+ EQ left escrow/);
     expect(await gameSnapshot(showId)).toEqual(before);
   }, 90_000);
 
