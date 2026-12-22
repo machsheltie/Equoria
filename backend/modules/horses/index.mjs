@@ -28,6 +28,7 @@ export {
   pregnancyClaimData,
   pendingRequestMessage,
   damBreedingCooldownEndsAt,
+  mareBreedingRefusal,
   minBreedingAgeYears,
   maxBreedingAgeYears,
 } from './services/breedingPairRules.mjs';
@@ -77,7 +78,8 @@ export {
 export { generateGaitScores } from './services/gaitService.mjs';
 // Equoria-tl5l8: the birth discipline (+5 trained value) store and starter horses are born with.
 export { breedBirthDisciplineScores } from './services/birthDiscipline.mjs';
-export { getHorseById } from './services/horseRouteQueries.mjs';
+// Equoria-7ho8q.3: Stable Home's breedable mares are the ones no pending stud request holds.
+export { getHorseById, getPendingStudRequestsForDams } from './services/horseRouteQueries.mjs';
 // The horse-name rule (Equoria-zalyb): auth's onboarding writes a player-typed horse name and
 // meets the same rule; WS4 S4 took the routes out of this barrel, so the former module-root
 // publishing file is gone and the rule is reached here like every other capability.

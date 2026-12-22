@@ -156,6 +156,8 @@ import horseQueryRoutes from './queries/horseQueryRoutes.mjs';
 // no competing pattern in horseQueryRoutes or horseRoutes.
 import horseVisitRoutes from './queries/horseVisitRoutes.mjs';
 import crestBadgeRoutes from './queries/crestBadgeRoutes.mjs';
+// Equoria-7ho8q.3 (Q-DESK-848 A): GET /stable-home, the player's own Stable Home.
+import stableHomeRoutes from './queries/stableHomeRoutes.mjs';
 // Equoria-a0fim: GET /horses/:id/discipline-scores, the owner's Discipline Scores
 // (the show scorer's flat score and its level). Its one two-segment path has no
 // competing pattern in the routers around it.
@@ -264,6 +266,7 @@ export function buildRouters() {
   authRouter.use('/crest', crestRoutes);
   // Equoria-e31ko.2 (Q-DESK-566): crests beside names on other players' screens.
   authRouter.use('/crest-badges', crestBadgeRoutes);
+  authRouter.use('/stable-home', stableHomeRoutes);
   // Equoria-rgyv (ADR-011): GET /api/v1/events/stream — per-user SSE stream.
   authRouter.use('/events', eventRoutes);
   authRouter.use('/account', gdprAccountRoutes);

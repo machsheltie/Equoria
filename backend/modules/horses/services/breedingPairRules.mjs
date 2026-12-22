@@ -63,58 +63,24 @@ function refuse(status, message, kind) {
   return { ok: false, status, message, kind };
 }
 
-/**
- * Check a sire/dam pair against every breeding rule, in the order createFoal
- * always applied them. Reads only (the breed row).
- *
- * @param {{ sire: object, dam: object, client?: object }} params
- *   `client` may be a transaction client so the breed read joins the caller's tx.
- * @returns {Promise<{ ok: true }
- *   | { ok: false, status: 400 | 500, message: string, kind: 'sire' | 'mare' | 'pair' | 'server' }>}
+/*
+ * The mare's own half of the rules (Equoria-7ho8q.3). validateBreedingPair applies
+ * each in its place among the pair's checks; mareBreedingRefusal applies them all.
+ * Each returns a refusal, or null when the mare passes.
  */
-export async function validateBreedingPair({ sire, dam, client = prisma }) {
-  // Health gate (Equoria-2e7e, Equoria-u0jop): both horses Fair or better.
-  if (hasBadHealth(sire)) {
-    logger.info(`[breedingPairRules] Rejected: sire ${sire.id} is in Bad health`);
-    return refuse(400, badHealthMessage(sire.name, 'breed'), 'sire');
-  }
-  if (hasBadHealth(dam)) {
-    logger.info(`[breedingPairRules] Rejected: dam ${dam.id} is in Bad health`);
-    return refuse(400, badHealthMessage(dam.name, 'breed'), 'mare');
-  }
 
-  // Guard 1: self-cross (CONTRIBUTING.md s4 pattern)
-  if (Number(sire.id) === Number(dam.id)) {
-    return refuse(400, 'Sire and dam cannot be the same horse', 'pair');
-  }
+function mareHealthRefusal(dam, now) {
+  return hasBadHealth(dam, now) ? refuse(400, badHealthMessage(dam.name, 'breed'), 'mare') : null;
+}
 
-  // Guard 2: sex validation
-  if (sire.sex !== 'Stallion') {
-    return refuse(400, `Sire must be a Stallion (${sire.name} is ${sire.sex})`, 'sire');
-  }
-  if (dam.sex !== 'Mare') {
-    return refuse(400, `Dam must be a Mare (${dam.name} is ${dam.sex})`, 'mare');
-  }
+function mareSexRefusal(dam) {
+  return dam.sex === 'Mare'
+    ? null
+    : refuse(400, `Dam must be a Mare (${dam.name} is ${dam.sex})`, 'mare');
+}
 
-  // Guard 3: breeding age window, 3-20 game-years inclusive (3 game-years = 21
-  // real days; owner ruling 2026-10-23 closes the top at 20 for both sexes).
-  // Uses horseAge.mjs date-only, Eastern game clock arithmetic (Equoria-vdw5) — never inline math.
-  const sireAgeYears = getHorseAgeYears(sire.dateOfBirth);
-  if (sireAgeYears < minBreedingAgeYears) {
-    return refuse(
-      400,
-      `${sire.name} is too young to breed (${sireAgeYears} game-year(s); minimum is ${minBreedingAgeYears})`,
-      'sire',
-    );
-  }
-  if (sireAgeYears > maxBreedingAgeYears) {
-    return refuse(
-      400,
-      `${sire.name} is retired and can no longer breed (${sireAgeYears} game-years; horses breed until ${maxBreedingAgeYears})`,
-      'sire',
-    );
-  }
-  const damAgeYears = getHorseAgeYears(dam.dateOfBirth);
+function mareAgeRefusal(dam, now) {
+  const damAgeYears = getHorseAgeYears(dam.dateOfBirth, now);
   if (damAgeYears < minBreedingAgeYears) {
     return refuse(
       400,
@@ -129,21 +95,24 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
       'mare',
     );
   }
+  return null;
+}
 
-  // Guard 4a: already in foal (advisory 400 on the common path; the race is
-  // closed by the caller's guarded claim WHERE inFoalSinceDate IS NULL).
-  // Checked before post-foaling cooldown and breed so a pregnant mare always
-  // reports "already in foal" (matching frontend studBreeding.ts).
+function mareInFoalOrRestingRefusal(dam, now) {
+  // Already in foal (advisory 400 on the common path; the race is closed by the
+  // caller's guarded claim WHERE inFoalSinceDate IS NULL). Checked before
+  // post-foaling cooldown and breed so a pregnant mare always reports "already
+  // in foal" (matching frontend studBreeding.ts).
   if (dam.inFoalSinceDate) {
     return refuse(400, `${dam.name} is already in foal.`, 'mare');
   }
 
-  // Guard 4b: dam post-foaling cooldown (1 game year = 7 real days after
-  // foaling; owner ruling 2026-12-04 BF-06 / Equoria-kvire). Stallions are
-  // unrestricted. Null-check FIRST — getHorseAgeDays(null) returns 0 which
-  // would be < damBreedingCooldownDays and block every first breeding (trap).
+  // Post-foaling cooldown (1 game year = 7 real days after foaling; owner ruling
+  // 2026-12-04 BF-06 / Equoria-kvire). Stallions are unrestricted. Null-check
+  // FIRST — getHorseAgeDays(null) returns 0 which would be <
+  // damBreedingCooldownDays and block every first breeding (trap).
   if (dam.lastBredDate) {
-    const daysSinceLastBred = getHorseAgeDays(dam.lastBredDate, new Date());
+    const daysSinceLastBred = getHorseAgeDays(dam.lastBredDate, now);
     if (daysSinceLastBred < damBreedingCooldownDays) {
       const daysRemaining = damBreedingCooldownDays - daysSinceLastBred;
       return refuse(
@@ -152,6 +121,143 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
         'mare',
       );
     }
+  }
+  return null;
+}
+
+function mareBreedOnRecordRefusal(dam) {
+  if (Number.isInteger(dam.breedId) && dam.breedId > 0) {
+    return null;
+  }
+  // COPY EDITORS — this message is REACHABLE and its wording is load-bearing
+  // (Equoria-m9lz1 fix round 3, finding 5): it says only what is true — the
+  // missing fact is on the mare's record — and promises no control the
+  // breeding surface does not have.
+  return refuse(
+    400,
+    `${dam.name} has no breed on record, so there is no telling what her foal would be. Her breed needs to be on her record before she can be bred.`,
+    'mare',
+  );
+}
+
+/** The foal's breed exists and foaling can build it, or the refusal saying why not. */
+function foalBreedRefusal(breedId, breedName) {
+  if (!breedName) {
+    return refuse(400, `No breed found for id ${breedId}`, 'pair');
+  }
+
+  // The breed's NAME must have a usable profile: foaling calls the same loader
+  // and throws on a missing profile. `getBreedProfile` throws rather than
+  // returning null, so this asks "would foaling succeed?" with the very
+  // function foaling will call.
+  try {
+    getBreedProfile(breedName);
+  } catch (profileError) {
+    // Only the loader's load-failure arms (breedProfileLoader.mjs) attach
+    // `{ cause: JSON_LOAD_ERROR }`; genuine absence throws without a cause. A
+    // broken profile SOURCE is a server outage (500), never the mare's fault.
+    if (profileError.cause) {
+      logger.error(
+        `[breedingPairRules] Breed profile source unavailable while checking breed ${breedId} ("${breedName}") — ${profileError.message}`,
+      );
+      return refuse(
+        500,
+        'Breed data is unavailable right now, so breeding cannot start. Try again later.',
+        'server',
+      );
+    }
+
+    logger.error(
+      `[breedingPairRules] Rejected: breed ${breedId} ("${breedName}") has no usable breed profile — ${profileError.message}`,
+    );
+    return refuse(
+      400,
+      `${breedName} has no breed profile on file, so a foal of that breed cannot be born yet.`,
+      'pair',
+    );
+  }
+  return null;
+}
+
+/**
+ * Every check a mare must pass whichever stallion she goes to, for a read that
+ * lists breedable mares with no sire in hand (Equoria-7ho8q.3). A pending stud
+ * request (S-Q4) is not a pair rule and is the caller's to check, as it is on
+ * every breeding path. Reads nothing.
+ *
+ * @param {object} dam - the horse row with `breed: { name }` loaded
+ * @param {Date} [now]
+ * @returns {null | { ok: false, status: 400 | 500, message: string, kind: 'mare' | 'pair' | 'server' }}
+ */
+export function mareBreedingRefusal(dam, now = new Date()) {
+  return (
+    mareHealthRefusal(dam, now) ??
+    mareSexRefusal(dam) ??
+    mareAgeRefusal(dam, now) ??
+    mareInFoalOrRestingRefusal(dam, now) ??
+    mareBreedOnRecordRefusal(dam) ??
+    foalBreedRefusal(dam.breedId, dam.breed?.name)
+  );
+}
+
+/**
+ * Check a sire/dam pair against every breeding rule, in the order createFoal
+ * always applied them. Reads only (the breed row).
+ *
+ * @param {{ sire: object, dam: object, client?: object }} params
+ *   `client` may be a transaction client so the breed read joins the caller's tx.
+ * @returns {Promise<{ ok: true }
+ *   | { ok: false, status: 400 | 500, message: string, kind: 'sire' | 'mare' | 'pair' | 'server' }>}
+ */
+export async function validateBreedingPair({ sire, dam, client = prisma }) {
+  const now = new Date();
+  // Health gate (Equoria-2e7e, Equoria-u0jop): both horses Fair or better.
+  if (hasBadHealth(sire)) {
+    logger.info(`[breedingPairRules] Rejected: sire ${sire.id} is in Bad health`);
+    return refuse(400, badHealthMessage(sire.name, 'breed'), 'sire');
+  }
+  const healthRefusal = mareHealthRefusal(dam, now);
+  if (healthRefusal) {
+    logger.info(`[breedingPairRules] Rejected: dam ${dam.id} is in Bad health`);
+    return healthRefusal;
+  }
+
+  // Guard 1: self-cross (CONTRIBUTING.md s4 pattern)
+  if (Number(sire.id) === Number(dam.id)) {
+    return refuse(400, 'Sire and dam cannot be the same horse', 'pair');
+  }
+
+  // Guard 2: sex validation
+  if (sire.sex !== 'Stallion') {
+    return refuse(400, `Sire must be a Stallion (${sire.name} is ${sire.sex})`, 'sire');
+  }
+  const sexRefusal = mareSexRefusal(dam);
+  if (sexRefusal) {
+    return sexRefusal;
+  }
+
+  // Guard 3: breeding age window, 3-20 game-years inclusive (3 game-years = 21
+  // real days; owner ruling 2026-10-23 closes the top at 20 for both sexes).
+  // Uses horseAge.mjs date-only, Eastern game clock arithmetic (Equoria-vdw5) — never inline math.
+  const sireAgeYears = getHorseAgeYears(sire.dateOfBirth, now);
+  if (sireAgeYears < minBreedingAgeYears) {
+    return refuse(
+      400,
+      `${sire.name} is too young to breed (${sireAgeYears} game-year(s); minimum is ${minBreedingAgeYears})`,
+      'sire',
+    );
+  }
+  if (sireAgeYears > maxBreedingAgeYears) {
+    return refuse(
+      400,
+      `${sire.name} is retired and can no longer breed (${sireAgeYears} game-years; horses breed until ${maxBreedingAgeYears})`,
+      'sire',
+    );
+  }
+  // Guard 4: the mare's age, then already in foal, then resting after a foal.
+  const ageOrRestRefusal = mareAgeRefusal(dam, now) ?? mareInFoalOrRestingRefusal(dam, now);
+  if (ageOrRestRefusal) {
+    return ageOrRestRefusal;
   }
 
   // ── SAME BREED, AND THE FOAL'S BREED (Equoria-5nwwf; Equoria-6w3ur) ──────
@@ -164,20 +270,13 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
   // profile-less breed would make the foaling job throw SEVEN DAYS LATER and
   // retry forever (a permanently stuck pregnancy), so it is refused here,
   // BEFORE any claim stamps the cooldown.
-  const foalBreedId = dam.breedId ?? null;
-  if (!Number.isInteger(foalBreedId) || foalBreedId <= 0) {
+  const noBreedRefusal = mareBreedOnRecordRefusal(dam);
+  if (noBreedRefusal) {
     logger.info(`[breedingPairRules] Rejected: dam ${dam.id} has no breed on record`);
-    // COPY EDITORS — this message is REACHABLE and its wording is load-bearing
-    // (Equoria-m9lz1 fix round 3, finding 5): it says only what is true — the
-    // missing fact is on the mare's record — and promises no control the
-    // breeding surface does not have.
-    return refuse(
-      400,
-      `${dam.name} has no breed on record, so there is no telling what her foal would be. Her breed needs to be on her record before she can be bred.`,
-      'mare',
-    );
+    return noBreedRefusal;
   }
 
+  const foalBreedId = dam.breedId;
   if (sire.breedId !== foalBreedId) {
     logger.info(
       `[breedingPairRules] Rejected: sire ${sire.id} (breed ${sire.breedId ?? 'none'}) and dam ${dam.id} (breed ${foalBreedId}) are different breeds`,
@@ -193,42 +292,7 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
     where: { id: foalBreedId },
     select: { name: true },
   });
-  if (!breedRecord?.name) {
-    return refuse(400, `No breed found for id ${foalBreedId}`, 'pair');
-  }
-
-  // The breed's NAME must have a usable profile: foaling calls the same loader
-  // and throws on a missing profile. `getBreedProfile` throws rather than
-  // returning null, so this asks "would foaling succeed?" with the very
-  // function foaling will call.
-  try {
-    getBreedProfile(breedRecord.name);
-  } catch (profileError) {
-    // Only the loader's load-failure arms (breedProfileLoader.mjs) attach
-    // `{ cause: JSON_LOAD_ERROR }`; genuine absence throws without a cause. A
-    // broken profile SOURCE is a server outage (500), never the mare's fault.
-    if (profileError.cause) {
-      logger.error(
-        `[breedingPairRules] Breed profile source unavailable while checking breed ${foalBreedId} ("${breedRecord.name}") — ${profileError.message}`,
-      );
-      return refuse(
-        500,
-        'Breed data is unavailable right now, so breeding cannot start. Try again later.',
-        'server',
-      );
-    }
-
-    logger.error(
-      `[breedingPairRules] Rejected: breed ${foalBreedId} ("${breedRecord.name}") has no usable breed profile — ${profileError.message}`,
-    );
-    return refuse(
-      400,
-      `${breedRecord.name} has no breed profile on file, so a foal of that breed cannot be born yet.`,
-      'pair',
-    );
-  }
-
-  return { ok: true };
+  return foalBreedRefusal(foalBreedId, breedRecord?.name) ?? { ok: true };
 }
 
 /**
