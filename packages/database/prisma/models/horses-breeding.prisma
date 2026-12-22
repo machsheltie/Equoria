@@ -144,6 +144,8 @@ model Horse {
   updatedAt               DateTime?             @updatedAt
   competitionResults      CompetitionResult[]
   prestigeEvents          HorsePrestigeEvent[]
+  prestigeRanks           HorsePrestigeRank[]
+  prestigeAwards          HorsePrestigeAward[]
   foalActivities          FoalActivity[]
   foalDevelopment         FoalDevelopment?      @relation("FoalDevelopmentFoal")
   groomAssignments        GroomAssignment[]

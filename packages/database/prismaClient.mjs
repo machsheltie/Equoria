@@ -121,9 +121,14 @@ function applyHorseSexExtension(client) {
 //
 // Equoria-f9wan: Show.weeklyConformationSlot is the weekly job's own key. GET /shows and the
 // player's results send whole show rows, so it is left out here; the job filters on it.
+//
+// Equoria-jyf8c.2: a show's Prestige event class and occurrence key are the game's own
+// bookkeeping, and whole show rows are sent to players. Equoria-o9d15: who owned the horse at
+// the run, and when it ran, are never sent to a player. Code that needs one names it in a select.
 export const sharedClientOmit = {
   horse: { trait: true },
-  show: { weeklyConformationSlot: true },
+  show: { weeklyConformationSlot: true, prestigeEventClass: true, prestigeOccurrenceKey: true },
+  horsePrestigeEvent: { runOwnerId: true, ranAt: true },
 };
 
 // Connection pool configuration for Prisma

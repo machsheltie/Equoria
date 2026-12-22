@@ -124,6 +124,13 @@ export const neverMovedFields = Object.freeze([
   // Equoria-jyf8c ledger: settledAt only orders a horse's prestige events (streaks); a record, never a game clock.
   'HorsePrestigeEvent.settledAt',
   'HorsePrestigeEvent.createdAt',
+  // Equoria-jyf8c.2, Equoria-jyf8c.7, Equoria-o9d15: when a show ran, and when a rank or an award
+  // was reached, are permanent records, never game clocks.
+  'HorsePrestigeEvent.ranAt',
+  'HorsePrestigeRank.reachedAt',
+  'HorsePrestigeRank.createdAt',
+  'HorsePrestigeAward.awardedAt',
+  'HorsePrestigeAward.createdAt',
   // Equoria-c72yq/tszxl: when a player dismissed a foal's birth card is a record, never a game clock.
   'HorseBirthCardSeen.seenAt',
   'GroomSalaryPayment.paymentDate',
