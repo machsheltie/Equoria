@@ -19,6 +19,7 @@ import { authRateLimiter } from '../../../middleware/authRateLimiter.mjs';
 import { profileRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { allowOnlyBodyFields } from '../../../middleware/bodyFieldAllowList.mjs';
 import * as authController from '../controllers/authController.mjs';
+import { updatePlayerLoginCodeSetting } from '../controllers/playerLoginCodeController.mjs';
 import { strongPasswordChain } from '../validators/strongPasswordChain.mjs';
 
 const router = express.Router();
@@ -152,5 +153,22 @@ router.post(
 
 // PATCH /auth/profile/preferences
 router.patch('/profile/preferences', profileRateLimiter, authController.updateUserPreferences);
+
+// PATCH /auth/security/email-login-code — authenticated + CSRF through the
+// router mount; only the explicit boolean field is accepted.
+router.patch(
+  '/security/email-login-code',
+  profileRateLimiter,
+  allowOnlyBodyFields(['enabled']),
+  body('enabled').custom(value => {
+    if (typeof value !== 'boolean') {
+      throw new Error('enabled must be a boolean');
+    }
+    return true;
+  }),
+  handleValidationErrors,
+  sanitizeRequestData,
+  updatePlayerLoginCodeSetting,
+);
 
 export default router;

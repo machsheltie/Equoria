@@ -124,6 +124,7 @@ export const getProfile = async (req, res, next) => {
         xp: true,
         role: true,
         emailVerified: true,
+        emailLoginCodeEnabled: true,
         createdAt: true,
         updatedAt: true,
         settings: true,
@@ -187,6 +188,7 @@ export const getProfile = async (req, res, next) => {
           role: user.role,
           // Equoria-voasj: the client sends an unconfirmed player to /verify-email.
           emailVerified: user.emailVerified === true,
+          emailLoginCodeEnabled: user.emailLoginCodeEnabled === true,
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
           completedOnboarding,

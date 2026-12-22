@@ -38,9 +38,11 @@ import {
   recordLoginSighting,
   refuseSignIn,
   standingRefusal,
+  isStaffRole,
 } from '../../staff/index.mjs';
 import { createTokenPair, rotateRefreshToken } from '../../../utils/tokenRotationService.mjs';
 import { startSession, endSession } from '../../../utils/sessionFamilies.mjs';
+import { requestPlayerLoginCode } from '../services/playerLoginCodeService.mjs';
 // Equoria-vhv3i: starter-horse creation extracted into
 // services/onboardingService.mjs (AC item 2). register() now calls
 // createStarterHorseForNewUser() instead of inlining the breed lookup +
@@ -317,6 +319,7 @@ export const login = async (req, res, next) => {
         xp: true,
         role: true,
         emailVerified: true,
+        emailLoginCodeEnabled: true,
         settings: true,
       },
     });
@@ -342,6 +345,18 @@ export const login = async (req, res, next) => {
     }
 
     await recordLoginSighting(req, res, user.id);
+
+    // Equoria-7gsqq: ordinary players who opted in must prove possession of
+    // their verified email before a session is opened. Staff continue through
+    // their existing Steward's Office flow and never use this field.
+    if (user.emailLoginCodeEnabled === true && !isStaffRole(user.role)) {
+      const { challengeToken } = await requestPlayerLoginCode(user.id);
+      return res.status(202).json({
+        success: true,
+        message: 'A sign-in code was sent to your email address.',
+        data: { codeRequired: true, challengeToken },
+      });
+    }
 
     // Equoria-wj4bc (owner ruling q180): a new session of its own — a new
     // refresh-token family, never an earlier session id (CWE-384). It replaces
@@ -386,6 +401,7 @@ export const login = async (req, res, next) => {
           xp: user.xp,
           role: user.role,
           emailVerified: user.emailVerified === true,
+          emailLoginCodeEnabled: user.emailLoginCodeEnabled === true,
           completedOnboarding: loginCompletedOnboarding,
           onboardingStep: loginOnboardingStep,
         },
@@ -483,6 +499,10 @@ export const refreshToken = async (req, res, next) => {
 // unchanged.
 // ─────────────────────────────────────────────────────────────────────────
 export { getProfile, updateProfile, updateUserPreferences } from './profileController.mjs';
+export {
+  verifyPlayerLoginCode,
+  updatePlayerLoginCodeSetting,
+} from './playerLoginCodeController.mjs';
 
 export const logout = async (req, res, next) => {
   try {

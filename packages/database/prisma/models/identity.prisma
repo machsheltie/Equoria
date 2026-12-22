@@ -37,6 +37,10 @@ model User {
   /// Email verification status
   emailVerified    Boolean           @default(false)
   emailVerifiedAt  DateTime?
+  /// Player opt-in for an emailed code after a correct password login. Staff
+  /// accounts use their separate Steward's Office check-in flow and do not use
+  /// this setting.
+  emailLoginCodeEnabled Boolean       @default(false)
   /// Timestamps
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -91,6 +95,7 @@ model User {
   monthlyTotals             PlayerMonthlyTotal[]
   staffCheckinCodes         StaffCheckinCode[]
   staffTrustedDevices       StaffTrustedDevice[]
+  playerLoginCodes          PlayerLoginCode[]
   staffTicketsFiled         StaffTicket[]          @relation("StaffTicketFiler")
   staffTicketReplies        StaffTicketReply[]     @relation("StaffTicketReplyAuthor")
   emailOutbox               EmailOutbox[]

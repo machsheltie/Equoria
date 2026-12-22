@@ -251,6 +251,28 @@ model StaffCheckinCode {
   @@map("staff_checkin_codes")
 }
 
+/// One emailed sign-in challenge for a player. Raw codes and challenge tokens
+/// are never persisted; only their bcrypt/SHA-256 hashes are stored. A fresh
+/// issuance retires the previous row, while attempts and usedAt enforce the
+/// five-guess and single-use limits under the account row lock.
+model PlayerLoginCode {
+  id            Int       @id @default(autoincrement())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challengeHash String    @unique @db.VarChar(64)
+  codeHash      String
+  attempts      Int       @default(0)
+  expiresAt     DateTime
+  usedAt        DateTime?
+  retiredAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@index([usedAt])
+  @@map("player_login_codes")
+}
+
 model StaffTrustedDevice {
   id        Int       @id @default(autoincrement())
   userId    String

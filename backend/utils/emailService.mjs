@@ -95,7 +95,7 @@ export function _resetTransporter() {
  * Deliver a single message via the configured provider (Gmail API or SMTP).
  * Throws on send failure so callers can surface the error.
  */
-async function sendViaProvider({ to, subject, html, text }) {
+export async function sendViaProvider({ to, subject, html, text }) {
   const transporter = getTransporter();
   if (!transporter) {
     // Non-production path with nothing configured — should never reach here
@@ -114,7 +114,7 @@ async function sendViaProvider({ to, subject, html, text }) {
  * the same send*Email service path and receive the same preview URL that the
  * development email adapter would log.
  */
-function captureEmailPreview(kind, payload) {
+export function captureEmailPreview(kind, payload) {
   const captureFile = process.env.EMAIL_CAPTURE_FILE;
   if (!captureFile || process.env.NODE_ENV === 'production') {
     return;

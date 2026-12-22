@@ -20,6 +20,7 @@ import { authRateLimiter } from '../../../middleware/authRateLimiter.mjs';
 import * as authController from '../controllers/authController.mjs';
 import { getCsrfToken } from '../../../middleware/csrf.mjs';
 import { strongPasswordChain } from '../validators/strongPasswordChain.mjs';
+import { verifyPlayerLoginCode } from '../controllers/playerLoginCodeController.mjs';
 
 const router = express.Router();
 
@@ -81,6 +82,10 @@ router.post(
   ],
   authController.login,
 );
+
+// POST /auth/login/verify-code — public because the password step intentionally
+// opens no session. All invalid challenges share one response from the controller.
+router.post('/login/verify-code', authRateLimiter, verifyPlayerLoginCode);
 
 // POST /auth/refresh
 router.post(

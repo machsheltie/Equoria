@@ -84,6 +84,9 @@ const emailGateAllowed = new Set([
   // confirmation link mailed to the new address marks it verified.
   'GET /api/v1/auth/email-change/status',
   'POST /api/v1/auth/email-change/request',
+  // An unverified player must reach the setting controller so it can return
+  // the explicit 409 policy response rather than the generic email gate 403.
+  'PATCH /api/v1/auth/security/email-login-code',
 ]);
 
 const emailGateAllows = req => {
