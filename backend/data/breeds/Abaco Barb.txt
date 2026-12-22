@@ -33,11 +33,23 @@
 -- to the breed, so two roans can foal a Rn/Rn (an ordinary coat; this seed file does not rule it out).
 -- No gray, dun, cream, silver, champagne, sabino, tobiano, frame overo, leopard complex or splash. Not gaited (no extra gait). Default discipline
 -- Gymkhana. appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
+-- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- above that says otherwise.
+-- Black (Equoria-vwqcr, Stacey 2026-12-22: "The Abaco Barb comes in all shades of black, chestnut,
+-- seal, bay, and their corresponding shades of roan"): the a allele joins A_Agouti, so Fading Black,
+-- Nonfading Black and Blue Roan can appear. She gave no odds; these are game estimates. One Agouti
+-- copy in five is a (a/a 0.04, one copy 0.32, none 0.64), each non-black part keeps the breed's own
+-- A : At split (0.64 / 0.32 / 0.04 and 0.8 / 0.2), and 1 percent of A/A and of A/a is Wild Bay.
+-- E and roan weights are unchanged, so chestnut and roan keep their shares; black comes out of bay.
+-- Shares of all horses, about: Bay 68.1 (Wild Bay 0.5 of it) / Chestnut 5.0 / Seal Brown 7.1 / Black 3.2 /
+-- Roan 16.2 (Bay Roan 13.2, Seal Brown Roan 1.4, Red Roan 1.0, Blue Roan 0.6).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Abaco Barb', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["A/A", "A/At", "At/At"],
+    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -59,7 +71,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.06, "E/e": 0.30, "E/E": 0.64},
-    "A_Agouti": {"A/A": 0.64, "A/At": 0.32, "At/At": 0.04},
+    "A_Agouti": {"a/a": 0.04, "A/a": 0.2534, "At/a": 0.064, "A/A": 0.4055, "A/At": 0.2048, "At/At": 0.0256, "A+/A": 0.0041, "A+/a": 0.0026},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
@@ -94,17 +106,20 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 512, "status": "derived"},
+    "bayBlackDistribution": {"value": 526, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 396, "status": "derived"},
     "flaxen": {"value": 359, "status": "derived"}
   },
   "shadeBias": {
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
-    "Chestnut": {"light": 0.3, "medium": 0.4, "dark": 0.3},
-    "Seal Brown": {"standard": 0.143, "dark": 0.143, "light": 0.143, "sealskin": 0.143, "black": 0.143, "mahogany": 0.143, "chocolate": 0.143},
+    "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
+    "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
-    "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2}
+    "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
+    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Black": {"standard": 0.5, "faded": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

@@ -33,8 +33,9 @@ const sealShadeWeight = 0.143;
 const ownResearch = new Set(['American Saddlebred', 'Morgan', 'Abaga']);
 // Owner rulings 2026-12-22 (Equoria-j6cg4.1; authorise these changes to an existing test): the Hackneys
 // carry wild bay (A+), and have no Sealskin because they carry no cream. Old contract: no A+, seven shades.
-const wildBayFromPlainBay = new Set(['Hackney Horse', 'Hackney Pony']);
-const withoutSealskin = new Set(['Hackney Horse', 'Hackney Pony']);
+// The Abaco Barb too (Equoria-vwqcr, owner 2026-12-22: every shade of black, chestnut, seal, bay and roan).
+const wildBayFromPlainBay = new Set(['Abaco Barb', 'Hackney Horse', 'Hackney Pony']);
+const withoutSealskin = new Set(['Abaco Barb', 'Hackney Horse', 'Hackney Pony']);
 const sixShadeWeight = 0.167;
 const shadesOf = name => (withoutSealskin.has(name) ? sealShades.filter(shade => shade !== 'sealskin') : sealShades);
 // The seeds round each weight to 4 decimals (error e <= 0.00005 per term). The test recovers

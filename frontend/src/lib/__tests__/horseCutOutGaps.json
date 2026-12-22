@@ -31,9 +31,15 @@
     [838, 68],
     [577, 141]
   ],
-  "abacoBarb/goldenbay1.webp": [
-    [583, 128],
-    [578, 128]
+  "abacoBarb/goldenchestnut1.webp": [
+    [846, 77],
+    [504, 195],
+    [506, 195],
+    [504, 199],
+    [661, 78],
+    [859, 86],
+    [660, 79],
+    [503, 200]
   ],
   "abacoBarb/honeybay1.webp": [
     [643, 87],
@@ -43,8 +49,11 @@
     [803, 33]
   ],
   "abacoBarb/lightchestnut1.webp": [
-    [618, 107],
-    [449, 232]
+    [604, 113],
+    [842, 70],
+    [611, 109],
+    [851, 80],
+    [615, 108]
   ],
   "abacoBarb/lightsealbrown1.webp": [
     [850, 87],
@@ -75,6 +84,12 @@
     [468, 214],
     [451, 228]
   ],
+  "abacoBarb/nonfadingblack1.webp": [
+    [526, 180],
+    [445, 231],
+    [736, 49],
+    [758, 41]
+  ],
   "abacoBarb/redchestnut1.webp": [
     [610, 115],
     [588, 131]
@@ -90,16 +105,9 @@
     [656, 82],
     [520, 183]
   ],
-  "abacoBarb/sealskin1.webp": [
-    [659, 77],
-    [605, 112],
-    [544, 165],
-    [511, 194],
-    [480, 209],
-    [478, 210],
-    [819, 48]
-  ],
   "abacoBarb/standardbay1.webp": [[531, 173]],
+  "abacoBarb/standardchestnut1.webp": [[568, 143]],
+  "abacoBarb/wildbay1.webp": [[447, 232]],
   "abaga/blacksealbrown1.webp": [
     [671, 37],
     [667, 38],

@@ -220,6 +220,7 @@ export const correctingMigrations = {
   // Names its breeds only to give their horses pictures; it changes no breed.
   '20261222790000_finished_breed_portraits': ['Abaco Barb'],
   '20261222860000_hackney_wild_bay_no_sealskin': ['Hackney Pony'],
+  '20261222890000_abaco_barb_every_shade': ['Abaco Barb'],
 };
 
 /**

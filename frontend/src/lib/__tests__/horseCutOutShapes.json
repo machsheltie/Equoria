@@ -8,6 +8,9 @@
   "coatCutOuts/abacoBarb/bloodbay1.webp": [
     4869, 18706, 28165, 42428, 44530, 43503, 23557, 18681, 12963, 10596
   ],
+  "coatCutOuts/abacoBarb/blueroan1.webp": [
+    4865, 18674, 27913, 42427, 44477, 43461, 23620, 18963, 13070, 10553
+  ],
   "coatCutOuts/abacoBarb/chocolatesealbrown1.webp": [
     4642, 18261, 28501, 43147, 44683, 44423, 23467, 19093, 12900, 10712
   ],
@@ -20,14 +23,20 @@
   "coatCutOuts/abacoBarb/darksealbrown1.webp": [
     4703, 18293, 27780, 43100, 44691, 44125, 24325, 18960, 13453, 10729
   ],
+  "coatCutOuts/abacoBarb/fadingblack1.webp": [
+    4722, 18506, 28163, 42497, 44474, 44265, 23140, 18663, 12907, 10778
+  ],
   "coatCutOuts/abacoBarb/goldenbay1.webp": [
-    4835, 18640, 27773, 42262, 44430, 44183, 23239, 18299, 12263, 10505
+    4755, 18263, 27842, 43115, 44764, 43913, 24140, 19202, 13081, 10654
+  ],
+  "coatCutOuts/abacoBarb/goldenchestnut1.webp": [
+    4851, 18498, 27935, 42487, 44759, 44445, 23447, 18734, 12942, 10563
   ],
   "coatCutOuts/abacoBarb/honeybay1.webp": [
     5028, 18681, 28092, 43157, 45049, 44671, 23650, 18820, 13319, 10869
   ],
   "coatCutOuts/abacoBarb/lightchestnut1.webp": [
-    4793, 18804, 27982, 42290, 44578, 44509, 23398, 19094, 13427, 10749
+    4902, 18577, 27810, 42618, 44500, 43920, 23887, 18899, 13355, 10541
   ],
   "coatCutOuts/abacoBarb/lightsealbrown1.webp": [
     4872, 18644, 28004, 42428, 44598, 43955, 23467, 18635, 13084, 10752
@@ -41,6 +50,9 @@
   "coatCutOuts/abacoBarb/mahoganysealbrown1.webp": [
     4940, 18744, 27922, 42178, 44595, 43860, 23344, 18503, 12588, 10327
   ],
+  "coatCutOuts/abacoBarb/nonfadingblack1.webp": [
+    4871, 18678, 28340, 42583, 44709, 44532, 24063, 19513, 13929, 11107
+  ],
   "coatCutOuts/abacoBarb/redchestnut1.webp": [
     4594, 18112, 27904, 43172, 44638, 43844, 24299, 19079, 13026, 10637
   ],
@@ -50,14 +62,17 @@
   "coatCutOuts/abacoBarb/sealbrownroan1.webp": [
     4848, 18535, 27781, 43046, 44579, 43685, 23959, 18197, 12493, 10291
   ],
-  "coatCutOuts/abacoBarb/sealskin1.webp": [
-    4977, 18877, 28026, 42322, 44517, 44210, 23468, 18820, 13094, 10684
-  ],
   "coatCutOuts/abacoBarb/standardbay1.webp": [
     4780, 18448, 27791, 42349, 44443, 44026, 22977, 18242, 12459, 10526
   ],
+  "coatCutOuts/abacoBarb/standardchestnut1.webp": [
+    4581, 18089, 27559, 42655, 44441, 43794, 23831, 18630, 12491, 10166
+  ],
   "coatCutOuts/abacoBarb/standardsealbrown1.webp": [
     4994, 18665, 27994, 42407, 44595, 43619, 23461, 18705, 13116, 11082
+  ],
+  "coatCutOuts/abacoBarb/wildbay1.webp": [
+    4548, 18296, 28182, 42411, 44287, 44404, 23682, 19034, 12446, 10115
   ],
   "coatCutOuts/abaga/blacksealbrown1.webp": [
     5774, 16870, 25020, 40405, 42013, 43771, 29974, 19007, 14113, 11701

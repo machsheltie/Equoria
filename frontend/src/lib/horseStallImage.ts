@@ -175,8 +175,9 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     '/images/breeds/abacoBarb',
     coatPortraits(`
     bloodbay copperbay goldenbay honeybay mahoganybay
-    standardbay darkchestnut lightchestnut liverchestnut redchestnut
-    sealskin bayroan redroan sealbrownroan blacksealbrown
+    standardbay wildbay fadingblack nonfadingblack darkchestnut
+    goldenchestnut lightchestnut liverchestnut redchestnut standardchestnut
+    bayroan blueroan redroan sealbrownroan blacksealbrown
     chocolatesealbrown darksealbrown lightsealbrown mahoganysealbrown standardsealbrown
     `),
   ],

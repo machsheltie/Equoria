@@ -28,7 +28,7 @@ const paintedBreeds: [folder: string, paintings: number][] = [
   ['/images/breeds/morgan', 91],
   ['/images/breeds/adaev', 67],
   ['/images/breeds/abyssinian', 46],
-  ['/images/breeds/abacoBarb', 20],
+  ['/images/breeds/abacoBarb', 25],
   ['/images/breeds/abaga', 9],
 ];
 const coatFolders = paintedBreeds.map(([folder]) => folder.slice(breeds.length + 1));

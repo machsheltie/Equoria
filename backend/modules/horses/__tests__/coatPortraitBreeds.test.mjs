@@ -35,7 +35,8 @@ const breeds = [
   },
   { breed: 'Adaev', paintings: 67, several: {}, notRolledYet: [] },
   { breed: 'Abyssinian', paintings: 46, several: {}, notRolledYet: [] },
-  { breed: 'Abaco Barb', paintings: 20, several: {}, notRolledYet: ['Liver Chestnut'] },
+  // Equoria-vwqcr, owner 2026-12-22. Old: 20 paintings, Liver Chestnut never rolled. New: 25, and every one rolls.
+  { breed: 'Abaco Barb', paintings: 25, several: {}, notRolledYet: [] },
   { breed: 'Abaga', paintings: 9, several: {}, notRolledYet: [] },
 ];
 

@@ -403,7 +403,9 @@ describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315;
   //  - Adaev, American Saddlebred, Morgan A+ (Wild bay): Equoria-rm07z, owner ruling Q-DESK-941 A (2026-12-18),
   //    commit 173110c1c.
   //  - Hackney Horse, Hackney Pony A+ (wild bay): Equoria-j6cg4.1, owner ruling 2026-12-22 (chat).
+  //  - Abaco Barb A+ (wild bay): Equoria-vwqcr, owner ruling 2026-12-22 (chat, her wildbay painting).
   const admittedNewAlleles = {
+    'Abaco Barb': { A_Agouti: ['A+'] },
     'American Miniature Horse': { W_DominantWhite: ['W13'] },
     Abyssinian: { A_Agouti: ['A+'] },
     Adaev: { A_Agouti: ['A+'] },

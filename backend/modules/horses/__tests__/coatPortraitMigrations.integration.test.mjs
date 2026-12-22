@@ -12,6 +12,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
 import { coatImageVariants, defaultHorseImageUrl } from '../services/coatImageService.mjs';
+import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const saddlebredFolder = '/images/breeds/american_saddlebred';
@@ -122,6 +123,95 @@ describe('portrait migrations', () => {
     expect(otherColor).toBe(`${saddlebredFolder}/classicchampagne1.webp`);
     for (const picture of [none, byDefault, removed, borrowed, misspelled, kept, otherColor]) {
       expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
+    }
+  }, 120000);
+
+  it('Abaco Barbs get her new colors, and none stays Sealskin (Equoria-vwqcr)', async () => {
+    const folder = '/images/breeds/abacoBarb';
+    const chosen = '/images/breeds/arabian.png';
+    const pictures = await migrate('20261222890000_abaco_barb_every_shade', 'Abaco Barb', [
+      ['Wild Bay', null],
+      ['Blue Roan', defaultHorseImageUrl],
+      ['Standard Chestnut', chosen],
+      ['Sealskin', `${folder}/sealskin1.webp`],
+      ['Sealskin', null],
+      ['Golden Bay', `${folder}/goldenbay1.webp`],
+    ]);
+    expect(pictures).toEqual([
+      `${folder}/wildbay1.webp`,
+      `${folder}/blueroan1.webp`,
+      chosen,
+      `${folder}/standardsealbrown1.webp`,
+      `${folder}/standardsealbrown1.webp`,
+      `${folder}/goldenbay1.webp`,
+    ]);
+    for (const picture of pictures.filter(url => url !== chosen)) {
+      expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
+    }
+  }, 120000);
+
+  it('the Abaco Barb migration ends at the same colors from any earlier state, and renames Sealskin', async () => {
+    const file = new URL('../../../data/breeds/Abaco Barb.txt', import.meta.url);
+    const { profile: seed } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Abaco Barb.txt');
+    const sealShades = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
+    const olderAgouti = { 'A/A': 0.64, 'A/At': 0.32, 'At/At': 0.04 };
+    const everyShadeAgouti = { 'A/A': 0.6336, 'A/At': 0.32, 'At/At': 0.04, 'A+/A': 0.0064 };
+    const without = (...colors) =>
+      Object.fromEntries(Object.entries(seed.shadeBias).filter(([color]) => !colors.includes(color)));
+    const states = [
+      // as it stands before this migration
+      {
+        agouti: olderAgouti,
+        shadeBias: {
+          ...without('Black', 'Bay Roan', 'Seal Brown Roan'),
+          Chestnut: { light: 0.3, medium: 0.4, dark: 0.3 },
+          'Seal Brown': Object.fromEntries([...sealShades, 'sealskin'].map(shade => [shade, 0.143])),
+        },
+      },
+      // after 20261222880000 (Equoria-j6cg4) ran first: every shade, but no black
+      {
+        agouti: everyShadeAgouti,
+        shadeBias: without('Black'),
+      },
+    ];
+    const breed = await prisma.breed.findUniqueOrThrow({ where: { name: 'Abaco Barb' }, select: { id: true } });
+    const horse = await createHorse({
+      name: `Vwqcr ${tag}`,
+      age: 4,
+      dateOfBirth: birthDateForAge(4),
+      sex: 'Mare',
+      breedId: breed.id,
+      userId: user.id,
+    });
+    for (const { agouti, shadeBias } of states) {
+      let after;
+      let coat;
+      await expect(
+        prisma.$transaction(
+          async tx => {
+            const earlier = {
+              ...seed,
+              allowedAlleles: { ...seed.allowedAlleles, A_Agouti: Object.keys(agouti) },
+              alleleWeights: { ...seed.alleleWeights, A_Agouti: agouti },
+              shadeBias,
+            };
+            await tx.breed.update({ where: { id: breed.id }, data: { breedGeneticProfile: earlier } });
+            await tx.horse.update({
+              where: { id: horse.id },
+              data: { phenotype: { ...horse.phenotype, colorName: 'Sealskin', shade: 'standard' } },
+            });
+            for (const statement of statementsOf('20261222890000_abaco_barb_every_shade')) {
+              await tx.$executeRawUnsafe(statement);
+            }
+            after = (await tx.breed.findUniqueOrThrow({ where: { id: breed.id } })).breedGeneticProfile;
+            coat = (await tx.horse.findUniqueOrThrow({ where: { id: horse.id } })).phenotype;
+            throw keepsNothing;
+          },
+          { timeout: 60000 },
+        ),
+      ).rejects.toBe(keepsNothing);
+      expect(after).toEqual(seed);
+      expect(coat).toEqual({ ...horse.phenotype, colorName: 'Standard Seal Brown', shade: 'standard' });
     }
   }, 120000);
 
