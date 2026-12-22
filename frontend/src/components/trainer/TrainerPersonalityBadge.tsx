@@ -29,7 +29,7 @@ export const trainerPersonalities: Record<
   technical: {
     icon: '⚙️',
     label: 'Technical',
-    badgeClass: 'bg-[var(--role-info-bg)] text-[var(--role-info-text)]',
+    badgeClass: 'bg-[var(--role-info-bg)] text-[var(--electric-blue-300)]',
     description: 'Data-driven approach. Optimizes specific skill progression.',
   },
   competitive: {
