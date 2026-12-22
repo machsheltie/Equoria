@@ -1036,7 +1036,7 @@
     {
       "name": "openWeeklyConformationShows",
       "files": ["backend/modules/competition/shows/weeklyConformationShowService.mjs"],
-      "reason": "Equoria-f9wan: inserts at most the two game-held Conformation Shows of the week that holds its clock, found by their exact names; it updates and deletes no row, a player's or its own."
+      "reason": "Equoria-f9wan: inserts at most the two game-held Conformation Shows of the week that holds its clock, found by their unique slot. Its only update writes that slot on one such show, by id, that an older server opened without it; it never updates a player's show and deletes nothing."
     }
   ],
   "routesReachingAllRowJob": [

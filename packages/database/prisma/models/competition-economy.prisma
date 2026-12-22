@@ -46,6 +46,12 @@ model Show {
   /// created: regular (1,000-coin prize), showcase (5,000) or championship
   /// (10,000). Null for every show a club did not create.
   clubShowKind       String?
+  /// Equoria-f9wan (Q-DESK-976): which of the game's two weekly Conformation Shows
+  /// this is, as 'week start/number' ('2026-12-21/1'). Null for every other show.
+  /// Set when the show opens and never changed, so a renamed show is still
+  /// recognised; unique, so a week cannot get the same show twice. Never read out
+  /// by the shared client (sharedClientOmit in prismaClient.mjs).
+  weeklyConformationSlot String?         @unique
   /// Optional description (BA-2)
   description        String?
   /// Show type: 'ridden' (default discipline scoring), 'conformation', or 'parade' (presentation scoring)

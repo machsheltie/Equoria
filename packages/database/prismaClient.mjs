@@ -118,8 +118,12 @@ function applyHorseSexExtension(client) {
 // INSERT column list. The database columns are dropped too (Equoria-f96c0, migration
 // 20261211120000_staff_drop_retired_experience_and_rates). (The groom keeps its own experience
 // and sessionRate columns.)
+//
+// Equoria-f9wan: Show.weeklyConformationSlot is the weekly job's own key. GET /shows and the
+// player's results send whole show rows, so it is left out here; the job filters on it.
 export const sharedClientOmit = {
   horse: { trait: true },
+  show: { weeklyConformationSlot: true },
 };
 
 // Connection pool configuration for Prisma

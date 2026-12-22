@@ -4,7 +4,8 @@
  *
  * Real app, JWT, CSRF and database, no mocks. The scheduling cases run in weeks
  * of 2035, which belong to this file; the entry case uses the current week,
- * because the entry route reads the real clock.
+ * because the entry route reads the real clock. A run that was killed leaves its
+ * shows behind, so the file clears them before it starts, not only when it ends.
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from '@jest/globals';
@@ -18,6 +19,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { runWeeklyConformationShows } from '../../../services/jobs/weeklyConformationShowsJob.mjs';
 import { settleDueConformationShows } from '../services/conformationShowService.mjs';
+import { getResultsByUser } from '../services/resultModelService.mjs';
 
 const fixturePrefix = 'TestFixture-f9wan';
 const origin = 'http://localhost:3000';
@@ -34,12 +36,51 @@ const showsOfWeek = weekOf =>
 const namesOf = shows => shows.map(show => show.name);
 const pairNames = weekOf => [`Conformation Show One, week of ${weekOf}`, `Conformation Show Two, week of ${weekOf}`];
 
+const gameHeld = { showType: 'conformation', hostUserId: null, createdByUserId: null, createdByClubId: null };
+
+/** Every show the game holds that opened in the week of June 4, 2035, whatever its name now. */
+const gameShowsOfJune4 = () =>
+  prisma.show.findMany({
+    where: {
+      ...gameHeld,
+      openDate: { gte: new Date('2035-06-04T04:00:00.000Z'), lt: new Date('2035-06-11T04:00:00.000Z') },
+    },
+    orderBy: { id: 'asc' },
+  });
+const rename = (show, name) => prisma.show.update({ where: { id: show.id }, data: { name } });
+const hourly = hour => new Date(mondayRun.getTime() + hour * 60 * 60 * 1000);
+
 async function deleteWeeks(weeks) {
   await prisma.show.deleteMany({
-    where: { OR: weeks.map(weekOf => ({ name: { contains: `, week of ${weekOf}` } })) },
+    where: {
+      OR: [
+        ...weeks.map(weekOf => ({ name: { contains: `, week of ${weekOf}` } })),
+        // Renamed ones: this file's shows are the only game-held ones that open in 2035.
+        {
+          ...gameHeld,
+          openDate: { gte: new Date('2035-01-01T05:00:00.000Z'), lt: new Date('2036-01-01T05:00:00.000Z') },
+        },
+      ],
+    },
   });
 }
 
+/** Weekly shows a killed run opened on the real clock. Their entries and results go with them. */
+async function deleteLeftoverRealWeeks() {
+  await prisma.show.deleteMany({
+    where: {
+      ...gameHeld,
+      openDate: { lte: new Date() },
+      OR: [
+        { name: { startsWith: 'Conformation Show One, week of ' } },
+        { name: { startsWith: 'Conformation Show Two, week of ' } },
+        { weeklyConformationSlot: { not: null } },
+      ],
+    },
+  });
+}
+
+beforeAll(deleteLeftoverRealWeeks);
 beforeEach(() => deleteWeeks(testWeeks));
 
 afterAll(async () => {
@@ -149,6 +190,136 @@ describe('the weekly pair', () => {
 
     expect(namesOf((await run(mondayRun)).opened)).toEqual([`${firstName} (2)`, secondName]);
     expect((await run(mondayRun)).opened).toEqual([]);
+  });
+
+  it("runs at the same moment open two shows between them while a player's show holds the name", async () => {
+    const { user } = await createTestUser({
+      username: `${fixturePrefix}-race-${tag}`,
+      email: `${fixturePrefix}-race-${tag}@example.com`,
+    });
+    const [firstName, secondName] = pairNames('June 4, 2035');
+    const playerShow = await prisma.show.create({
+      data: {
+        name: firstName,
+        discipline: 'Dressage',
+        levelMin: 1,
+        levelMax: 1,
+        entryFee: 10,
+        prize: 100,
+        runDate: new Date('2035-06-08T04:00:00.000Z'),
+        createdByUserId: user.id,
+        hostUserId: user.id,
+      },
+    });
+
+    const results = await Promise.all(Array.from({ length: 6 }, () => run(mondayRun)));
+
+    expect(results.flatMap(result => result.opened)).toHaveLength(2);
+    expect(namesOf(await gameShowsOfJune4()).sort()).toEqual([`${firstName} (2)`, secondName]);
+    expect(await prisma.show.findUnique({ where: { id: playerShow.id } })).toEqual(playerShow);
+  });
+});
+
+describe('a show staff renamed is still one of the two', () => {
+  it('one renamed: later runs open nothing', async () => {
+    const { opened } = await run(mondayRun);
+    await rename(opened[0], `${fixturePrefix}-Spring Classic-${tag}`);
+    const before = await gameShowsOfJune4();
+
+    expect((await run(hourly(1))).opened).toEqual([]);
+    expect((await run(hourly(2))).opened).toEqual([]);
+    expect(await gameShowsOfJune4()).toEqual(before);
+    expect(before).toHaveLength(2);
+  });
+
+  it('both renamed: runs at the same moment open nothing, and the next week still gets its two', async () => {
+    const { opened } = await run(mondayRun);
+    await rename(opened[0], `${fixturePrefix}-Spring Classic-${tag}`);
+    await rename(opened[1], `${fixturePrefix}-Summer Classic-${tag}`);
+
+    const results = await Promise.all(Array.from({ length: 6 }, () => run(hourly(1))));
+
+    expect(results.flatMap(result => result.opened)).toEqual([]);
+    expect(await gameShowsOfJune4()).toHaveLength(2);
+    expect((await run(new Date('2035-06-11T04:12:00.000Z'))).opened).toHaveLength(2);
+  });
+
+  it('one cancelled and renamed, the other renamed: neither is opened again', async () => {
+    const { opened } = await run(mondayRun);
+    await prisma.show.update({
+      where: { id: opened[0].id },
+      data: { status: 'cancelled', name: `${fixturePrefix}-Called Off-${tag}` },
+    });
+    await rename(opened[1], `${fixturePrefix}-Summer Classic-${tag}`);
+
+    expect((await run(hourly(1))).opened).toEqual([]);
+    expect(await gameShowsOfJune4()).toHaveLength(2);
+  });
+
+  it("one renamed to the other's name does not stand in for it", async () => {
+    const [firstName, secondName] = pairNames('June 4, 2035');
+    const { opened } = await run(mondayRun);
+    await prisma.show.delete({ where: { id: opened[1].id } });
+    await rename(opened[0], secondName);
+
+    expect(namesOf((await run(hourly(1))).opened)).toEqual([`${secondName} (2)`]);
+    expect((await run(hourly(2))).opened).toEqual([]);
+    expect(await prisma.show.findUnique({ where: { name: firstName } })).toBeNull();
+  });
+});
+
+describe("the show's place in the week", () => {
+  it('is set when the show opens, and the database refuses a second show for it', async () => {
+    const { opened } = await run(mondayRun);
+
+    const places = await prisma.show.findMany({
+      where: { id: { in: opened.map(({ id }) => id) } },
+      select: { name: true, weeklyConformationSlot: true },
+      orderBy: { name: 'asc' },
+    });
+    expect(places.map(show => show.weeklyConformationSlot)).toEqual(['2035-06-04/1', '2035-06-04/2']);
+    await expect(
+      prisma.show.create({
+        data: {
+          ...gameHeld,
+          name: `${fixturePrefix}-double-${tag}`,
+          discipline: 'Conformation',
+          levelMin: 1,
+          levelMax: 999,
+          entryFee: 0,
+          prize: 0,
+          runDate: mondayRun,
+          openDate: mondayRun,
+          weeklyConformationSlot: '2035-06-04/1',
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('is filled in for a show the server before this column opened during the deploy', async () => {
+    const [firstName] = pairNames('June 4, 2035');
+    const closeDate = new Date('2035-06-11T04:12:00.000Z');
+    const earlier = await prisma.show.create({
+      data: {
+        ...gameHeld,
+        name: firstName,
+        discipline: 'Conformation',
+        levelMin: 1,
+        levelMax: 999,
+        entryFee: 0,
+        prize: 0,
+        runDate: closeDate,
+        openDate: mondayRun,
+        closeDate,
+      },
+    });
+
+    const results = await Promise.all(Array.from({ length: 6 }, () => run(hourly(1))));
+    expect(results.flatMap(result => result.opened)).toHaveLength(1);
+    await rename(earlier, `${fixturePrefix}-Spring Classic-${tag}`);
+
+    expect((await run(hourly(2))).opened).toEqual([]);
+    expect(await gameShowsOfJune4()).toHaveLength(2);
   });
 });
 
@@ -264,4 +435,24 @@ describe('a horse enters a weekly show', () => {
     expect(result).not.toBeNull();
     expect((await prisma.show.findUnique({ where: { id: show.id } })).status).toBe('completed');
   }, 60000);
+
+  it('never sends its place in the week to a player', async () => {
+    const listed = [];
+    for (let page = 1, totalPages = 1; page <= totalPages; page += 1) {
+      const res = await request(app)
+        .get(`/api/v1/shows?discipline=Conformation&status=completed&limit=50&page=${page}`)
+        .set('Authorization', `Bearer ${entrant.token}`)
+        .set('Origin', origin);
+      expect(res.status).toBe(200);
+      listed.push(...res.body.data.shows);
+      ({ totalPages } = res.body.data.pagination);
+    }
+    expect(listed.map(({ id }) => id)).toContain(show.id);
+    const results = await getResultsByUser(entrant.user.id);
+    expect(results.map(result => result.show.id)).toEqual([show.id]);
+
+    expect(JSON.stringify([listed, results])).not.toContain('weeklyConformationSlot');
+    // The show really has one: it is left out, not missing.
+    expect(await prisma.show.count({ where: { id: show.id, weeklyConformationSlot: { not: null } } })).toBe(1);
+  });
 });
