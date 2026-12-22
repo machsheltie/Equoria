@@ -189,6 +189,17 @@ const singleShadeCoats = [
   ['Seal Brown Dunskin', { ...sealBase, Cr_Cream: 'n/Cr', D_Dun: 'D/nd2' }],
 ];
 
+// The check that guards each shade table: shade count, the family's percent of that check's stream, and the stream's
+// size (Bay and Chestnut on the whole-breed stream, the others within the family).
+const shadeGuards = [
+  ['Bay', 6, 12.416865, wholeRolls],
+  ['Chestnut', 5, 7.960199, wholeRolls],
+  ['Black', 2, 100, shadeRolls],
+  ['Seal Brown', 7, 100, sealRolls * (plainSealPercent / 100)],
+  ['Palomino', 6, 100, shadeRolls],
+  ['Buckskin', 4, 100, shadeRolls],
+];
+
 const flagNames = [
   'isAppaloosa',
   'isWhite',
@@ -386,6 +397,26 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
     for (let i = 0; i < 20; i++) {
       expect(calculateBreedPhenotype(genotype, profile, rng).colorName).toBe(name);
     }
+  });
+
+  it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {
+    let checked = 0;
+    for (const [family, count, familyPercent, rolls] of shadeGuards) {
+      const weights = profile.shadeBias[family];
+      const sum = Object.values(weights).reduce((all, value) => all + value, 0);
+      expect([family, Object.keys(weights).length]).toEqual([family, count]);
+      for (const [shade, weight] of Object.entries(weights)) {
+        const base = (weight / sum) * familyPercent;
+        const tolerance = shareTolerance(base, rolls, shadeCap);
+        for (const delta of [0.05, -0.05]) {
+          const changed = Math.max(0, weight + delta);
+          const shift = Math.abs((changed / (sum - weight + changed)) * familyPercent - base);
+          expect([family, shade, tolerance < shift]).toEqual([family, shade, true]);
+        }
+        checked++;
+      }
+    }
+    expect(checked).toBe(30);
   });
 
   it('lets two Cream carriers foal a horse with two Cream copies', () => {
