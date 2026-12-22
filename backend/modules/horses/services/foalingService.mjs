@@ -507,9 +507,15 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
  * @param {Function} [opts.rng] - test seam for the bonus rolls; defaults to
  *   Math.random. Each mare uses the same rng instance.
  * @param {Function} [opts.traitRng] - test seam for the birth trait rolls (options.traitRng).
+ * @param {Function} [opts.conformationRng] - test seam for the conformation rolls (options.conformationRng).
  * @returns {Promise<{foalsBorn:number, errors:Array<{damId:number,error:string}>}>}
  */
-export async function runFoalingJob({ now = new Date(), rng = Math.random, traitRng } = {}) {
+export async function runFoalingJob({
+  now = new Date(),
+  rng = Math.random,
+  traitRng,
+  conformationRng,
+} = {}) {
   // Bred before 00:00 Eastern on (today - 6) means bred on day <= today - 7.
   const cutoff = startOfGameDayIndex(gameDayIndex(now) - gestationDays + 1);
   logger.info(
@@ -532,6 +538,7 @@ export async function runFoalingJob({ now = new Date(), rng = Math.random, trait
       lastFedDate: true,
       hungerSince: true,
       conformationScores: true,
+      breedingValueBoost: true, // her half of the parents' show-earned boost (Equoria-pnm9s)
       gaitScores: true,
       colorGenotype: true,
       phenotype: true,
@@ -564,6 +571,7 @@ export async function runFoalingJob({ now = new Date(), rng = Math.random, trait
           now,
           rng,
           traitRng,
+          conformationRng,
           name: snapshot.pendingFoalName ?? undefined,
         },
       });
