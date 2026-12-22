@@ -13,6 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
+import backendJest from '../jest.config.mjs';
+import { definitionChanges, isHarmlessManifestChange } from '../../scripts/preflight/check-definition.mjs';
 import { testMode, withoutGitEnv } from '../../scripts/preflight/changed-checks.mjs';
 import { backendArgv, summarizeReport } from '../../scripts/preflight/remote-run.mjs';
 import {
@@ -28,7 +30,7 @@ import {
   selectForCommit,
   workflowPath,
 } from '../../scripts/preflight/remote-selection.mjs';
-import { acceptRemoteResult, decideRemoteResult } from '../../scripts/preflight/remote-verify.mjs';
+import { acceptRemoteResult, decideRemoteResult, waitForVerdict } from '../../scripts/preflight/remote-verify.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const sha = 'a'.repeat(40);
@@ -103,6 +105,35 @@ function proved(change = () => {}) {
   return input;
 }
 
+const tempRoots = [];
+afterEach(() => {
+  while (tempRoots.length > 0) {
+    fs.rmSync(tempRoots.pop(), { recursive: true, force: true });
+  }
+});
+
+/** A real git repository in a temporary directory, removed after the test. */
+function tempRepo() {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'remoteChangedTests-'));
+  tempRoots.push(cwd);
+  const git = (...args) => {
+    const out = spawnSync('git', args, { cwd, encoding: 'utf8', env: withoutGitEnv() });
+    expect(out.status).toBe(0);
+    return out.stdout.trim();
+  };
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
+    fs.writeFileSync(path.join(cwd, rel), text);
+  };
+  const commit = message => {
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  return { cwd, write, commit };
+}
+
 const codes = verdict => verdict.reasons.map(r => r.code);
 
 describe('decideRemoteResult', () => {
@@ -152,6 +183,8 @@ describe('decideRemoteResult', () => {
     ['zero tests run when tests changed', i => (i.evidence.files = []), 'testsNotProved'],
     ['one needed test not run', i => i.evidence.files.pop(), 'testsNotProved'],
     ['a needed test skipped whole', i => (i.evidence.files[1].passed = 0), 'testsNotProved'],
+    ['a needed test with skipped tests', i => (i.evidence.files[1].notRun = 61), 'testsNotProved'],
+    ['a needed test without a skip count', i => delete i.evidence.files[1].notRun, 'testsNotProved'],
     ['a needed test with a failure', i => (i.evidence.files[1].failed = 1), 'testsNotProved'],
     ['a selection of nothing', i => Object.assign(i.selection, { backend: [], frontend: [] }), 'noTestsSelected'],
     ['a selection problem', i => i.selection.problems.push('not rebased'), 'selectionFailed'],
@@ -219,6 +252,79 @@ describe('decideRemoteResult', () => {
   });
 });
 
+describe('waiting for GitHub', () => {
+  const noAnswer = message => ({
+    sha,
+    base: null,
+    selection: null,
+    runs: null,
+    jobs: null,
+    evidence: null,
+    errors: [message],
+  });
+  const blips = {
+    'the first call': noAnswer('gh api failed: dial tcp: no such host'),
+    'the run list': { ...proved(), runs: null, jobs: null, evidence: null, errors: ['gh api failed: HTTP 502'] },
+    'the job list': { ...proved(), jobs: null, evidence: null, errors: ['gh api failed: ETIMEDOUT'] },
+    'the evidence download': { ...proved(), evidence: null, errors: ['gh run failed: connection reset'] },
+  };
+  const wait = async (answers, waitMinutes = 5) => {
+    let clock = 0;
+    let asked = 0;
+    const verdict = await waitForVerdict({
+      ask: async () => decideRemoteResult(answers[Math.min(asked++, answers.length - 1)]),
+      waitMs: waitMinutes * 60 * 1000,
+      log: () => {},
+      now: () => clock,
+      sleep: async ms => {
+        clock += ms;
+      },
+    });
+    return { verdict, asked, minutes: clock / 60000 };
+  };
+
+  it.each(Object.entries(blips))('asks again after an error at %s, and takes the later answer', async (_name, blip) => {
+    const { verdict, asked } = await wait([blip, proved()]);
+    expect(verdict.ok).toBe(true);
+    expect(asked).toBe(2);
+  });
+
+  it.each(Object.entries(blips))('stays blocked when the error at %s lasts to the end', async (_name, blip) => {
+    const { verdict, minutes } = await wait([blip]);
+    expect(verdict.ok).toBe(false);
+    expect(codes(verdict)).toContain('githubUnreachable');
+    expect(minutes).toBe(5);
+  });
+
+  it('asks once without a wait limit', async () => {
+    expect(await wait([blips['the first call'], proved()], 0)).toMatchObject({ asked: 1, verdict: { ok: false } });
+  });
+
+  it('does not wait out an error that time cannot clear', async () => {
+    for (const message of [
+      'gh api failed: gh: Bad credentials (HTTP 401)',
+      'gh api failed: gh: Not Found (HTTP 404)',
+      'gh run failed: no valid artifacts found to download',
+      'gh api failed: spawnSync gh ENOENT',
+    ]) {
+      expect(await wait([noAnswer(message), proved()])).toMatchObject({ asked: 1, verdict: { ok: false } });
+    }
+  });
+
+  it('stops at once for a definite failure, even next to an error', async () => {
+    const failedRun = proved((i, run) => (run.conclusion = 'failure'));
+    const notRebased = proved(i => {
+      i.selection.problems.push('not rebased');
+      i.runs = null;
+      i.errors = ['gh api failed: HTTP 502'];
+    });
+    const selectionCrashed = { ...proved(), selection: null, runs: null, errors: ['no such file'] };
+    for (const answer of [failedRun, notRebased, selectionCrashed]) {
+      expect(await wait([answer, proved()])).toMatchObject({ asked: 1, verdict: { ok: false } });
+    }
+  });
+});
+
 describe('acceptRemoteResult (pre-push hook, EQUORIA_CHANGED_TESTS=remote)', () => {
   const line = (remoteRef, remoteSha = base) => `refs/heads/bead/x ${sha} ${remoteRef} ${remoteSha}\n`;
   const ask = async (refsText, ok = true) => {
@@ -238,6 +344,27 @@ describe('acceptRemoteResult (pre-push hook, EQUORIA_CHANGED_TESTS=remote)', () 
       asked: [{ sha, expectedBase: base }],
     });
     expect((await ask(line('refs/heads/master'), false)).accepted).toBe(false);
+  });
+
+  it('shows the tests GitHub did not run, on a pass too', async () => {
+    const verdict = decideRemoteResult(
+      proved(i => {
+        i.selection.notCovered = ['tests/e2e/auth.spec.ts'];
+        i.selection.overCap = Array.from({ length: 7 }, (_, n) => `backend/__tests__/over${n}.test.mjs`);
+      }),
+    );
+    const lines = [];
+    const accepted = await acceptRemoteResult({
+      refsText: line('refs/heads/master'),
+      verify: async () => verdict,
+      log: l => lines.push(l),
+    });
+    expect(accepted).toBe(true);
+    const notes = lines.filter(l => l.startsWith('NOT RUN'));
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toContain('tests/e2e/auth.spec.ts');
+    expect(notes[1]).toMatch(/7 related test file\(s\).*over0.*over4/);
+    expect(notes[1]).not.toContain('over5');
   });
 
   it('lets a push to remoteCheck/** through as a request, without a verdict', async () => {
@@ -318,31 +445,8 @@ describe('requiredTests', () => {
 });
 
 describe('selectForCommit (real git)', () => {
-  const tempRoots = [];
-  afterEach(() => {
-    while (tempRoots.length > 0) {
-      fs.rmSync(tempRoots.pop(), { recursive: true, force: true });
-    }
-  });
-
   it('reads the commit, not the working tree, and refuses a commit without the current master', async () => {
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'remoteChangedTests-'));
-    tempRoots.push(cwd);
-    const git = (...args) => {
-      const out = spawnSync('git', args, { cwd, encoding: 'utf8', env: withoutGitEnv() });
-      expect(out.status).toBe(0);
-      return out.stdout.trim();
-    };
-    const write = (rel, text) => {
-      fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
-      fs.writeFileSync(path.join(cwd, rel), text);
-    };
-    const commit = message => {
-      git('add', '-A');
-      git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', message);
-      return git('rev-parse', 'HEAD');
-    };
-    git('init', '-q');
+    const { cwd, write, commit } = tempRepo();
     write('backend/jest.config.mjs', 'export default { testPathIgnorePatterns: [] };\n');
     write(alwaysTests[0], '// always\n');
     write('backend/__tests__/namesTheScript.test.mjs', "read('scripts/tool.mjs')\n");
@@ -364,6 +468,240 @@ describe('selectForCommit (real git)', () => {
   });
 });
 
+describe('the definition of the check', () => {
+  const manifests = ['package.json', 'backend/package.json', 'frontend/package.json', 'packages/database/package.json'];
+  const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+  const edited = (rel, change) => {
+    const before = read(rel);
+    const json = JSON.parse(before);
+    change(json);
+    return { before, after: JSON.stringify(json) };
+  };
+  const harmless = (rel, change) => isHarmlessManifestChange(rel, edited(rel, change));
+
+  // Files a list of JavaScript or TypeScript entry points loads, by following
+  // relative and "@/" imports. Type-only imports load nothing.
+  const importsOf = entries => {
+    const found = new Set();
+    const queue = [...entries];
+    while (queue.length > 0) {
+      const file = queue.pop();
+      if (found.has(file)) {
+        continue;
+      }
+      found.add(file);
+      const importRe =
+        /^\s*(?:import|export)\s+(type\s)?(?:[^'";]*?from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]/gm;
+      for (const [, typeOnly, fixed, dynamic] of read(file).matchAll(importRe)) {
+        const spec = fixed ?? dynamic;
+        if (typeOnly || !/^(?:\.|@\/)/.test(spec)) {
+          continue;
+        }
+        const target = spec.startsWith('@/')
+          ? `frontend/src/${spec.slice(2)}`
+          : path.posix.join(path.posix.dirname(file), spec);
+        const match = [target, target.replace(/\.js$/, '')]
+          .flatMap(p => ['', '.ts', '.tsx', '.mjs', '.js', '/index.ts'].map(ext => p + ext))
+          .find(p => fs.statSync(path.join(root, p), { throwIfNoEntry: false })?.isFile());
+        if (!match) {
+          throw new Error(`cannot follow ${spec} from ${file}`);
+        }
+        queue.push(match);
+      }
+    }
+    return [...found];
+  };
+  const unlisted = files => files.filter(f => !isCheckDefinition(f)).sort();
+
+  it('includes everything Jest loads around a backend test, whatever the setup files import', () => {
+    const { testEnvironment, setupFilesAfterEnv, globalSetup, globalTeardown } = backendJest;
+    const entries = [testEnvironment, ...setupFilesAfterEnv, globalSetup, globalTeardown].map(p =>
+      p.replace('<rootDir>', 'backend'),
+    );
+    const files = importsOf(['backend/jest.config.mjs', ...entries]);
+    expect(files).toEqual(
+      expect.arrayContaining(['backend/tests/config/memoryGuard.mjs', 'packages/database/prismaClient.mjs']),
+    );
+    expect(unlisted(files)).toEqual([]);
+    // A setting that loads another file must be added to `entries` above.
+    const loaders = ['setupFiles', 'reporters', 'runner', 'testRunner', 'testSequencer', 'resolver', 'projects'];
+    expect(Object.keys(backendJest).filter(key => loaders.includes(key))).toEqual([]);
+  });
+
+  it('includes everything Vitest loads around a frontend test, up to the game code under test', () => {
+    const setupFiles = /setupFiles: \[([^\]]+)\]/.exec(read('frontend/vitest.config.ts'))[1];
+    const entries = [...setupFiles.matchAll(/'\.\/([^']+)'/g)].map(([, p]) => `frontend/${p}`);
+    expect(entries).toHaveLength(2);
+    const files = importsOf(['frontend/vitest.config.ts', 'frontend/.storybook/main.ts', ...entries]);
+    expect(files).toContain('frontend/src/test/msw/server.ts');
+    expect(unlisted(files).filter(f => !f.startsWith('frontend/src/lib/'))).toEqual([]);
+  });
+
+  it('includes everything the runner and the verifier load', () => {
+    const files = importsOf(['scripts/preflight/remote-run.mjs', 'scripts/preflight/remote-verify.mjs']);
+    expect(files).toContain('backend/scripts/test-memory-preflight.mjs');
+    expect(unlisted(files)).toEqual([]);
+  });
+
+  it.each([
+    'backend/jest.config.js',
+    'backend/jest.config.security.mjs',
+    'frontend/vitest.config.mts',
+    'frontend/vitest.workspace.ts',
+    'frontend/vite.config.ts',
+    'frontend/postcss.config.js',
+    'frontend/tailwind.config.ts',
+    'frontend/tsconfig.json',
+    'backend/.env.test',
+    'frontend/.env',
+    '.npmrc',
+    'backend/npm-shrinkwrap.json',
+    'backend/__mocks__/bcryptjs.mjs',
+    'backend/tests/node_modules/jest-environment-node/index.js',
+    'backend/tests/package.json',
+  ])('includes %s, tracked today or not', file => {
+    expect(isCheckDefinition(file)).toBe(true);
+  });
+
+  it.each([
+    'backend/app.mjs',
+    horseTest,
+    pageTest,
+    'backend/.env.example',
+    'backend/.env.test.example',
+    'frontend/src/lib/api/horses.ts',
+    'packages/database/prisma/schema.prisma',
+    'docs/devops-cicd.md',
+  ])('leaves out %s', file => {
+    expect(isCheckDefinition(file)).toBe(false);
+  });
+
+  it.each(manifests)('accepts only a change of dependencies in %s', rel => {
+    const dependency = json => (json.dependencies = { ...json.dependencies, express: '^99.0.0' });
+    expect(harmless(rel, dependency)).toBe(true);
+    for (const change of [
+      json => (json.scripts.test = 'echo ok'),
+      json => (json.scripts['newScript'] = 'echo ok'),
+      json => (json.scripts.postinstall = 'node patch.mjs'),
+      json => (json.type = 'commonjs'),
+      json => (json.jest = { testNamePattern: 'x' }),
+      json => (json.imports = { '#x': './x.mjs' }),
+      json => (json.postcss = {}),
+      json => delete json.engines && delete json.name,
+      json => delete json.scripts,
+    ]) {
+      expect(
+        harmless(rel, json => {
+          dependency(json);
+          change(json);
+        }),
+      ).toBe(false);
+    }
+  });
+
+  it('accepts an ordinary installed package, not a test tool or a package from elsewhere', () => {
+    const lock = 'backend/package-lock.json';
+    const bump = (name, entry) =>
+      harmless(lock, json => (json.packages[`node_modules/${name}`] = { version: '99.0.0', ...entry }));
+    const resolved = 'https://registry.npmjs.org/x/-/x-99.0.0.tgz';
+    expect(bump('express', { resolved })).toBe(true);
+    expect(harmless(lock, json => delete json.packages['node_modules/express'])).toBe(true);
+    for (const tool of ['jest', '@jest/core', 'jest-circus', 'expect', 'express/node_modules/jest-util']) {
+      expect(bump(tool, { resolved })).toBe(false);
+    }
+    expect(bump('express', { resolved: 'https://example.com/x.tgz' })).toBe(false);
+    expect(bump('express', { resolved: '../x', link: true })).toBe(false);
+    expect(bump('express', {})).toBe(false);
+    expect(harmless(lock, json => delete json.packages['node_modules/jest'])).toBe(false);
+    expect(harmless(lock, json => (json.lockfileVersion = 2))).toBe(false);
+    expect(harmless(lock, json => delete json.packages)).toBe(false);
+    const frontend = tool =>
+      harmless('frontend/package-lock.json', json => (json.packages[`node_modules/${tool}`].version = '99.0.0'));
+    for (const tool of ['vitest', '@vitest/runner', 'vite', 'jsdom', 'msw', '@storybook/addon-vitest']) {
+      expect(frontend(tool)).toBe(false);
+    }
+    expect(frontend('react')).toBe(true);
+  });
+
+  it('refuses a manifest it cannot compare', () => {
+    const text = read('backend/package.json');
+    for (const versions of [
+      { before: null, after: text },
+      { before: text, after: null },
+      { before: text, after: '{' },
+      { before: text, after: 'null' },
+    ]) {
+      expect(isHarmlessManifestChange('backend/package.json', versions)).toBe(false);
+      expect(definitionChanges(['backend/package.json'], () => versions)).toEqual(['backend/package.json']);
+    }
+  });
+
+  describe('in a real commit', () => {
+    const script = path.join(root, 'scripts/preflight/check-definition.mjs');
+    const lockText = version =>
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          'node_modules/zod': { version, resolved: `https://registry.npmjs.org/zod/-/zod-${version}.tgz` },
+        },
+      });
+    const packageText = (scripts, version) => JSON.stringify({ scripts, dependencies: { zod: version } });
+
+    // The land script's own check, run the way it runs it: from a copy outside
+    // the repository, so the bead cannot supply it.
+    const outsideCheck = (cwd, from, to) => {
+      const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'remoteChangedTests-'));
+      tempRoots.push(copyDir);
+      const copy = path.join(copyDir, 'checkDefinition.mjs');
+      fs.copyFileSync(script, copy);
+      const out = spawnSync(process.execPath, [copy, cwd, from, to], { encoding: 'utf8' });
+      return { status: out.status, files: out.stdout.split('\n').filter(Boolean) };
+    };
+
+    const repoWith = () => {
+      const repo = tempRepo();
+      repo.write('backend/jest.config.mjs', 'export default { testPathIgnorePatterns: [] };\n');
+      repo.write(alwaysTests[0], '// always\n');
+      repo.write('frontend/vitest.config.ts', 'export default {};\n');
+      repo.write('backend/package.json', packageText({ 'test:backend:targeted': 'node jest.js' }, '1.0.0'));
+      repo.write('frontend/package.json', packageText({ 'test:run': 'vitest run' }, '1.0.0'));
+      repo.write('frontend/package-lock.json', lockText('1.0.0'));
+      return { ...repo, first: repo.commit('first') };
+    };
+
+    it('blocks a commit that narrows the test command and breaks a page, although GitHub is green', async () => {
+      const { cwd, write, commit, first } = repoWith();
+      write('frontend/package.json', packageText({ 'test:run': 'vitest run --testNamePattern=easy' }, '1.0.0'));
+      write('frontend/vitest.config.ts', 'export default { test: { retry: 3 } };\n');
+      write('frontend/src/pages/StablePage.tsx', 'broken\n');
+      const second = commit('second');
+      const expected = ['frontend/package.json', 'frontend/vitest.config.ts'];
+
+      const { definitionChanges: found } = await selectForCommit({ sha: second, base: first, cwd });
+      expect(found).toEqual(expected);
+      const verdict = decideRemoteResult(proved(i => (i.selection.definitionChanges = found)));
+      expect(codes(verdict)).toEqual(['checkDefinitionChanged']);
+      expect(outsideCheck(cwd, first, second)).toEqual({ status: 3, files: expected });
+    });
+
+    it('lets a plain dependency bump through', async () => {
+      const { cwd, write, commit, first } = repoWith();
+      write('frontend/package.json', packageText({ 'test:run': 'vitest run' }, '2.0.0'));
+      write('frontend/package-lock.json', lockText('2.0.0'));
+      const second = commit('second');
+      const selection = await selectForCommit({ sha: second, base: first, cwd });
+      expect(selection).toMatchObject({ definitionChanges: [], problems: [] });
+      expect(outsideCheck(cwd, first, second)).toEqual({ status: 0, files: ['none'] });
+    });
+
+    it('fails when it cannot compare the commits', () => {
+      const { cwd, first } = repoWith();
+      expect(outsideCheck(cwd, otherSha, first)).toEqual({ status: 1, files: [] });
+      expect(outsideCheck(cwd, first, '')).toEqual({ status: 1, files: [] });
+    });
+  });
+});
+
 describe('the GitHub runner', () => {
   const suite = (file, status, tests) => ({
     name: path.join(root, file),
@@ -372,12 +710,23 @@ describe('the GitHub runner', () => {
   });
   const summarize = testResults => summarizeReport({ report: { testResults }, expected: [horseTest], root }).problems;
 
-  it('passes only a selected file that ran and passed', () => {
-    expect(summarize([suite(horseTest, 'passed', ['passed', 'pending'])])).toEqual([]);
+  // Jest reports a file with skipped tests and no failure as "focused", never
+  // "passed" (formatTestResult in @jest/test-result).
+  it('passes only a selected file whose every test ran and passed', () => {
+    expect(summarize([suite(horseTest, 'passed', ['passed', 'passed'])])).toEqual([]);
+    expect(summarize([suite(horseTest, 'focused', ['passed', 'pending', 'todo'])])).toEqual([
+      `${horseTest} did not run 2 of its 3 tests (skipped or filtered out)`,
+    ]);
+    // Vitest says "passed" for the same file.
+    expect(summarize([suite(horseTest, 'passed', ['passed', 'skipped'])])).toEqual([
+      `${horseTest} did not run 1 of its 2 tests (skipped or filtered out)`,
+    ]);
+    expect(summarize([suite(horseTest, 'skipped', [])])).toEqual([`${horseTest} ran no tests (0 skipped)`]);
+    expect(summarize([suite(horseTest, 'somethingNew', ['passed'])])).toEqual([`${horseTest} failed`]);
     expect(summarize([])).toEqual([`${horseTest} was selected but is not in the test report`]);
     expect(summarize([suite(horseTest, 'failed', ['passed', 'failed'])])).toEqual([`${horseTest} failed`]);
     expect(summarize([suite(horseTest, 'failed', [])])).toEqual([`${horseTest} failed`]);
-    expect(summarize([suite(horseTest, 'passed', ['pending'])])).toEqual([`${horseTest} ran no tests (1 skipped)`]);
+    expect(summarize([suite(horseTest, 'focused', ['pending'])])).toEqual([`${horseTest} ran no tests (1 skipped)`]);
   });
 
   it("uses the laptop's serial profile and refuses a different command", () => {

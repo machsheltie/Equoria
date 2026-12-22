@@ -15,7 +15,9 @@
  * is a completed, successful push run in this repository, its test step really
  * ran, and its evidence shows every test this commit needs (selected again
  * here, against the master tip GitHub reports now) passed. Everything else
- * blocks, including any error while asking. A green run alone is not proof:
+ * blocks, including any error while asking; with --wait-minutes a passing
+ * network or GitHub error is asked again until then. A green run alone is not
+ * proof:
  * see "Changed tests on GitHub before landing" in docs/devops-cicd.md.
  *
  * NOT covered: evidence is written by the run itself, so a commit written to
@@ -52,6 +54,9 @@ const ghTimeoutMs = 60 * 1000;
 const maxEvidenceBytes = 5 * 1024 * 1024;
 // Reasons that time alone can clear.
 const waitable = new Set(['runMissing', 'runNotFinished', 'githubUnreachable']);
+// Errors from gh that asking again cannot clear: no access, nothing there, no gh.
+const permanentErrorRe = /HTTP 40[14]\b|no (?:valid )?artifacts? |gh auth login|ENOENT/;
+const overCapShown = 5;
 
 /** The newest changed-tests run for exactly `sha`, or the reason there is none. */
 export function chooseRun(runsResponse, sha, newerThan = 0) {
@@ -123,7 +128,13 @@ function evidenceReasons({ evidence, run, sha, base, selection }) {
   const rows = new Map(evidence.files.map((row) => [row?.file, row]));
   const missing = [...selection.backend, ...selection.frontend].filter((file) => {
     const row = rows.get(file);
-    return !(row && Number.isInteger(row.passed) && row.passed > 0 && row.failed === 0);
+    return !(
+      row &&
+      Number.isInteger(row.passed) &&
+      row.passed > 0 &&
+      row.failed === 0 &&
+      row.notRun === 0
+    );
   });
   if (missing.length > 0) {
     reasons.push([
@@ -132,6 +143,21 @@ function evidenceReasons({ evidence, run, sha, base, selection }) {
     ]);
   }
   return reasons;
+}
+
+function uncoveredNotes(selection) {
+  const { notCovered = [], overCap = [] } = selection ?? {};
+  const notes = [];
+  if (notCovered.length > 0) {
+    notes.push(`changed test file(s) this check never runs: ${notCovered.join(', ')}`);
+  }
+  if (overCap.length > 0) {
+    const more = overCap.length > overCapShown ? ', ...' : '';
+    notes.push(
+      `${overCap.length} related test file(s) over the cap: ${overCap.slice(0, overCapShown).join(', ')}${more}`
+    );
+  }
+  return notes;
 }
 
 /**
@@ -147,7 +173,8 @@ function evidenceReasons({ evidence, run, sha, base, selection }) {
  * @param {object|null} input.evidence      parsed evidence.json of that run attempt
  * @param {string[]} [input.errors]         anything that went wrong while asking
  * @param {number} [input.newerThan]        ignore runs up to this run number
- * @returns {{ ok: boolean, waitable: boolean, reasons: {code: string, message: string}[], run: object|null }}
+ * @returns {{ ok: boolean, waitable: boolean, reasons: {code: string, message: string}[], notes: string[], run: object|null }}
+ *   notes name tests this verdict does not cover.
  */
 export function decideRemoteResult({
   sha,
@@ -214,14 +241,27 @@ export function decideRemoteResult({
     }
   }
   const blocking = reasons.map(([code, message]) => ({ code, message }));
+  // After an error, an answer that was never received says nothing by itself.
+  const unanswered = new Set(
+    errors.length === 0
+      ? []
+      : [
+          base === null && 'masterUnknown',
+          jobs === null && 'jobNotProved',
+          evidence === null && 'evidenceMissing',
+        ]
+  );
+  const mayClear = ({ code }) => waitable.has(code) || unanswered.has(code);
   return {
     ok: blocking.length === 0,
     // Waiting helps only when nothing but time is missing. A changed check
     // definition never clears, but a trial of it still wants the run's result.
     waitable:
-      blocking.some((r) => waitable.has(r.code)) &&
-      blocking.every((r) => waitable.has(r.code) || r.code === 'checkDefinitionChanged'),
+      blocking.some(mayClear) &&
+      blocking.every((r) => mayClear(r) || r.code === 'checkDefinitionChanged') &&
+      !errors.some((message) => permanentErrorRe.test(message)),
     reasons: blocking,
+    notes: uncoveredNotes(selection),
     run,
   };
 }
@@ -294,11 +334,14 @@ function report(verdict, sha, log) {
   if (verdict.run) {
     log(`run ${verdict.run.html_url ?? verdict.run.id} (attempt ${verdict.run.run_attempt})`);
   }
+  for (const note of verdict.notes ?? []) {
+    log(`NOT RUN, left to the full gate on master: ${note}`);
+  }
   for (const { code, message } of verdict.reasons) {
     log(`BLOCKED (${code}): ${message}`);
   }
   if (verdict.ok) {
-    log(`ok: GitHub ran and passed every changed test for ${sha}`);
+    log(`ok: GitHub ran and passed every required test for ${sha}`);
   }
   return verdict.ok;
 }
@@ -348,6 +391,33 @@ function parseArgs(argv) {
   return options;
 }
 
+/**
+ * Asks until the answer is final or `waitMs` is over, and returns the last
+ * verdict. It never turns a blocked verdict into a pass.
+ */
+export async function waitForVerdict({
+  ask,
+  waitMs,
+  log,
+  now = Date.now,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
+  const deadline = now() + waitMs;
+  let lastSeen = '';
+  for (;;) {
+    const verdict = await ask();
+    if (verdict.ok || !verdict.waitable || now() >= deadline) {
+      return verdict;
+    }
+    const seen = verdict.reasons.map((r) => r.message).join('; ');
+    if (seen !== lastSeen) {
+      log(`waiting: ${seen}`);
+      lastSeen = seen;
+    }
+    await sleep(pollMs);
+  }
+}
+
 async function main() {
   const log = (msg) => console.error(`[remote-verify] ${msg}`);
   const options = parseArgs(process.argv.slice(2));
@@ -366,20 +436,12 @@ async function main() {
     );
     return 1;
   }
-  const deadline = Date.now() + options.waitMinutes * 60 * 1000;
-  let lastSeen = '';
-  for (;;) {
-    const verdict = await verifyRemote({ sha, newerThan: options.newerThan });
-    if (verdict.ok || !verdict.waitable || Date.now() >= deadline) {
-      return report(verdict, sha, log) ? 0 : 1;
-    }
-    const seen = verdict.reasons.map((r) => r.message).join('; ');
-    if (seen !== lastSeen) {
-      log(`waiting: ${seen}`);
-      lastSeen = seen;
-    }
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
-  }
+  const verdict = await waitForVerdict({
+    ask: () => verifyRemote({ sha, newerThan: options.newerThan }),
+    waitMs: options.waitMinutes * 60 * 1000,
+    log,
+  });
+  return report(verdict, sha, log) ? 0 : 1;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

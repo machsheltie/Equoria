@@ -363,8 +363,9 @@ jobs:
 
     strategy:
       fail-fast: false
-      # The account allows 20 concurrent jobs. Up to 12 other jobs (this
-      # workflow and the other push workflows) run as the shards start.
+      # The account allows 20 concurrent jobs. Up to 13 other jobs (this
+      # workflow and the other push workflows) run as the shards start, so at
+      # worst one of 21 waits briefly in the queue.
       max-parallel: 8
       matrix:
         include:

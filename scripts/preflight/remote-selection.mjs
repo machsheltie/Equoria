@@ -14,10 +14,12 @@
  * or untracked file on one side cannot change the answer.
  */
 
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isBackendTest, isFrontendTest, selectTests, withoutGitEnv } from './changed-checks.mjs';
+import { isBackendTest, isFrontendTest, selectTests } from './changed-checks.mjs';
+import { definitionChanges, git, splitZ, versionReader } from './check-definition.mjs';
+
+export { isCheckDefinition } from './check-definition.mjs';
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -38,34 +40,7 @@ export const migrationTests = [
 ];
 const migrationTriggerRe = /prisma\/migrations\/|backend\/data\/breeds\/|breedMigrationCorrections/;
 
-// Files that decide what "the tests ran and passed" means. A commit that edits
-// one would be judged by its own edited copy, so its remote result is refused
-// and it lands with local tests.
-const definitionPaths = [
-  '.github/workflows/changed-tests.yml',
-  '.husky/pre-push',
-  'backend/jest.config.mjs',
-];
-const definitionRoots = ['scripts/preflight/'];
 const anyTestRe = /\.(?:test|spec)\.[^./]+$/;
-
-export function isCheckDefinition(rel) {
-  return definitionPaths.includes(rel) || definitionRoots.some((root) => rel.startsWith(root));
-}
-
-function git(args, cwd, input) {
-  const result = spawnSync('git', args, {
-    cwd,
-    input,
-    env: withoutGitEnv(),
-    maxBuffer: 1024 * 1024 * 1024,
-  });
-  return {
-    status: result.status ?? 1,
-    stdout: result.stdout ?? Buffer.alloc(0),
-    stderr: result.error ? result.error.message : String(result.stderr ?? '').trim(),
-  };
-}
 
 /** Parses `git cat-file --batch` output for `names`, in order. Throws on any surprise. */
 export function parseCatFileBatch(buffer, names) {
@@ -89,8 +64,14 @@ export function parseCatFileBatch(buffer, names) {
   return texts;
 }
 
-/** Pure part: the test files `changed` requires. */
-export function requiredTests({ changed, repoFiles, readText, backendIgnore = [] }) {
+/** Pure part: the test files `changed` requires. Without `readVersions`, any changed manifest counts as a changed check. */
+export function requiredTests({
+  changed,
+  repoFiles,
+  readText,
+  backendIgnore = [],
+  readVersions = () => ({ before: null, after: null }),
+}) {
   const inCommit = new Set(repoFiles);
   const exists = (rel) => inCommit.has(rel);
   const related = selectTests({ changed, repoFiles, exists, readText, backendIgnore });
@@ -117,7 +98,7 @@ export function requiredTests({ changed, repoFiles, readText, backendIgnore = []
     // Changed tests neither package runs (Playwright, *.perf.test.mjs): not run
     // by the laptop hook either.
     notCovered: present.filter((p) => anyTestRe.test(p) && !selected.has(p)),
-    definitionChanges: changed.filter(isCheckDefinition),
+    definitionChanges: definitionChanges(changed, readVersions),
     problems: extras
       .filter((p) => !exists(p))
       .map((p) => `${p} must always run but is not in the commit; update remote-selection.mjs`),
@@ -151,7 +132,6 @@ export async function selectForCommit({ sha, base, cwd = repoRoot }) {
   if (diff.status !== 0 || tree.status !== 0) {
     return failed(`cannot list the commit's files: ${diff.stderr || tree.stderr}`);
   }
-  const splitZ = (buffer) => buffer.toString('utf8').split('\0').filter(Boolean);
   const changed = splitZ(diff.stdout);
   const repoFiles = splitZ(tree.stdout);
 
@@ -176,5 +156,6 @@ export async function selectForCommit({ sha, base, cwd = repoRoot }) {
     repoFiles,
     readText: (rel) => texts.get(rel) ?? '',
     backendIgnore,
+    readVersions: versionReader({ base, sha, cwd }),
   });
 }

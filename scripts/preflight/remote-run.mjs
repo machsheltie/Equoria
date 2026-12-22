@@ -10,8 +10,10 @@
  *     the evidence remote-verify.mjs demands before a landing.
  *
  * A Jest or Vitest exit code of 0 is not enough: each selected file must appear
- * in the runner's JSON report as passed, with at least one passed test, so a
- * file that was filtered out, or skipped whole, fails the run.
+ * in the runner's JSON report and every test in it must have run and passed, so
+ * a file or a test that was filtered out or skipped fails the run. (The
+ * repository has no skipped backend or frontend tests; one that appears lands
+ * with local tests.)
  *
  * Exit: 0 ok · 1 failed · 2 bad invocation.
  */
@@ -64,8 +66,10 @@ export function summarizeReport({ report, expected, root }) {
         counts.notRun += 1;
       }
     }
-    // A suite that could not load has status "failed" and no test results.
-    if (suite.status !== 'passed' && counts.failed === 0) {
+    // Jest: "focused" is a file with skipped tests and no failure, "skipped" a
+    // file that did not run. A suite that could not load is "failed" with no
+    // test results. Any status not known here counts as a failure.
+    if (!['passed', 'focused', 'skipped'].includes(suite.status) && counts.failed === 0) {
       counts.failed = 1;
     }
     byFile.set(rel, counts);
@@ -82,6 +86,10 @@ export function summarizeReport({ report, expected, root }) {
       problems.push(`${file} failed`);
     } else if (counts.passed === 0) {
       problems.push(`${file} ran no tests (${counts.notRun} skipped)`);
+    } else if (counts.notRun > 0) {
+      problems.push(
+        `${file} did not run ${counts.notRun} of its ${counts.passed + counts.notRun} tests (skipped or filtered out)`
+      );
     }
   }
   return { rows, problems };

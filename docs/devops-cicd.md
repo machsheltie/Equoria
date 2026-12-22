@@ -131,24 +131,39 @@ the changed files still run. Any other value of the variable refuses the push.
    cap), the related tests `changed-checks.mjs` picks (its caps), the bay-breed
    test, and the migration parity and replay tests when breed data or a
    migration changed. Backend files run one at a time. Only when every selected
-   file is reported passed, with at least one passed test, does it upload an
-   evidence file naming the commit, the master tip and each test file.
+   file is reported and every test in it ran and passed does it upload an
+   evidence file naming the commit, the master tip and each test file. A skipped
+   or filtered-out test fails the run.
 3. **Verify.** `node scripts/preflight/remote-verify.mjs --wait-minutes 110`
    waits and decides; the hook asks the same question again, once, when master
    is pushed. It selects the tests again on the laptop, from the commit, and
-   requires evidence for each.
+   requires evidence for each. While waiting, a network or GitHub error is asked
+   again; one that is still there at the end of the wait blocks. Lines starting
+   `NOT RUN` name changed tests this check does not cover.
 
 **What blocks:** no run for this exact commit and workflow file; a run that is
 queued, running, cancelled, skipped, timed out or failed; a newer run that is not
 green; a pull-request or fork run; a skipped or missing test step; missing or
 expired evidence (kept 7 days), or evidence from another commit, run or attempt;
-a master that moved since the tests ran; a needed test that did not run or was
-skipped whole; and any error while asking GitHub.
+a master that moved since the tests ran; a needed test file that did not run, or
+in which any test was skipped; and any error while asking GitHub.
 
-**A commit that changes the check itself** (`changed-tests.yml`,
-`scripts/preflight/`, `.husky/pre-push`, `backend/jest.config.mjs`) is always
-blocked in remote mode, because its own edited copy would be judging it. Land it
-with local tests.
+**A commit that changes the check itself** must land with local tests, because
+its own edited copy would be judging it. The one list of such files is
+`scripts/preflight/check-definition.mjs`: the workflow, the hook,
+`scripts/preflight/`, every Jest, Vitest, Vite, PostCSS, Tailwind and TypeScript
+configuration, the test setup files and what they import, `.npmrc` and `.env`
+files. A `package.json` or lock file counts too, unless the change is only
+ordinary dependencies: scripts, any other field, a test tool (Jest, Vitest,
+Vite, jsdom, MSW, Storybook, Testing Library) or a package from outside the npm
+registry blocks. Two places check it, and they are not equally strong:
+
+- The landing script (`land-bead-remote.sh`, on the laptop, not in Git) runs
+  master's copy of the list from outside the branch, so a branch cannot edit its
+  way past it.
+- The hook and `remote-verify.mjs` run the branch's own copy. They stop an
+  ordinary edit, but on a push by hand a commit that also edits the list or the
+  verifier could remove the block. Land through the script.
 
 **Security.** The repository is public. The workflow starts only on a push to
 `remoteCheck/**`, which needs write access; it has a read-only token, no
@@ -362,9 +377,11 @@ sit at the first prefix of each range, so a new breed lands in the range its fir
 letters fall in; shards 14, 15 and 18 have the most room. Eighteen shards run eight at a
 time (Equoria-2rtli; two before). The repository is public and the plan allows 20
 concurrent jobs. A push to `master` starts other jobs in this and other workflows: up to
-11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus one
-from the path-filtered cookie authentication workflow. About three minutes later four
-were left. Each shard repeats about 1.4 minutes of setup.
+11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus two
+from the path-filtered cookie authentication workflow, which runs its four jobs in two
+pairs. The worst case is therefore 21 jobs, or 22 with a changed-tests run
+(Equoria-0frao): GitHub queues the ones over 20 until a job ends. About three minutes
+later four were left. Each shard repeats about 1.4 minutes of setup.
 
 To rebalance, change the range starts in the shard patterns of `test.yml`
 (each range ends one prefix before the next one starts), keep shard 18 as the
