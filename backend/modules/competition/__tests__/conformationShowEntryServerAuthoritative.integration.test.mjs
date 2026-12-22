@@ -262,11 +262,13 @@ describe('conformation entry is server-authoritative (Equoria-mwjst Finding 2)',
   // Owner ruling R9 (2026-10-15; Equoria-576c0 B9): entering a show has nothing
   // to do with XP. Old contract (ruling 2026-10-05 with Equoria-g8qg0): a horse
   // whose XP level fell outside the show's bracket was refused 400. The level
-  // returns with B8, from the score, never from XP.
-  it('accepts a horse whatever its XP, even outside the old XP-level bracket (R9)', async () => {
-    // horseXp 0 was level 1 under the old mapping; the show is labelled 5–10.
-    const entrant = await makeEntrant('bracket', { horseXp: 0 });
-    const show = await makeShow({ levelMin: 5, levelMax: 10 });
+  // came back with Equoria-eb13w from the conformation score, never from XP, so
+  // this case now uses an open show (a 5-10 Conformation Show is out of reach for
+  // every horse); showEntryLevel.integration.test.mjs covers the limit.
+  it('accepts a horse whatever its XP (R9)', async () => {
+    // horseXp 50000 was far above any bracket under the old mapping.
+    const entrant = await makeEntrant('bracket', { horseXp: 50_000 });
+    const show = await makeShow({ levelMin: 1, levelMax: 999 });
 
     const res = await enter(entrant, show);
 

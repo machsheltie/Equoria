@@ -6,15 +6,15 @@
  * horseLevel = floor(horseXp / 100) + 1, and refused a horse outside
  * levelMin..levelMax with 400.
  *
- * NEW RULING: R9 (Stacey, 2026-10-15): "Entering shows has nothing to do with
- * XP/points." The owner's entry rules keep "meet the show's level/range", but
- * the level comes from the score (C8, B8, blocked on O6), never from XP. Until
- * B8 lands no level refuses an entry, and XP never does.
+ * THEN (R9, Stacey 2026-10-15): "Entering shows has nothing to do with
+ * XP/points." No level refused an entry until the level could come from the score.
  *
- * This sentinel keeps the old boundary set (below-min, at-min, at-max,
- * above-max under the old mapping) and pins that every one of them is now
- * accepted on BOTH real HTTP paths, for an otherwise eligible horse (age 3-20,
- * an eligible rider). Free shows, so nothing touches the shared escrow account.
+ * NOW (Equoria-eb13w): the show's level range is checked again, from the horse's
+ * score in the show's discipline (rulings 2026-10-19 O6, 2026-10-23 q59), never
+ * from XP. R9 still holds, and this file still pins it: the same XP boundary set
+ * (below, at and above the old mapping) is accepted for a horse whose score level
+ * is inside the range. showEntryLevel.integration.test.mjs covers the refusals.
+ * Free shows, so nothing touches the shared escrow account.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -41,7 +41,9 @@ const horseIds = [];
 const riderIds = [];
 const cleanup = createCleanupTracker();
 
-// The old bracket [3, 6]; the XP values sat below, at and above it.
+// The bracket [3, 6]; the XP values sat below, at and above it under the old mapping.
+// A Dressage score of 150 (precision, flexibility, obedience) is Level 4.
+const inRangeStats = { precision: 150, flexibility: 150, obedience: 150 };
 const oldBracket = { levelMin: 3, levelMax: 6 };
 const xpCases = [
   ['below the old minimum (old L1)', 0],
@@ -81,6 +83,7 @@ async function makeHorse(horseXp) {
       healthStatus: 'Excellent',
       lastFedDate: new Date(), // fed today: not in bad health (Equoria-0d4wa)
       horseXp,
+      ...inRangeStats,
     }),
   });
   horseIds.push(h.id);

@@ -14,7 +14,12 @@
  *     employed by the horse's owner;
  *   - C12: a Gaited show needs gaitScores.gaiting present (a non-empty list);
  *   - no double entry in one show; no general competition cooldown;
- *   - R9: XP and points never gate entry (the level/range returns with B8).
+ *   - R9: XP and points never gate entry; the level comes from the score.
+ *   - the show's level range (Equoria-eb13w, competition bible): the horse's level
+ *     in the show's discipline (Conformation: its conformation score) must sit
+ *     inside levelMin..levelMax. Parades are open to every horse (Q-DESK-1065).
+ *     This layer cannot import competition, so the caller passes the level
+ *     (competition rules/competitionLevels horseLevelForShow).
  * Health: any horse whose displayed health is Bad is refused, including the
  * stored legacy finding 'Injured' — a horse must be Fair or better to enter (owner rulings
  * 2026-10-22 Equoria-0d4wa, 2026-10-23 Equoria-u0jop).
@@ -32,6 +37,10 @@ export const minEntryAgeYears = minActiveAgeYears;
 export const maxEntryAgeYears = maxActiveAgeYears;
 /** At most this many discipline types active at once (owner entry rules; B10). */
 export const maxActiveDisciplineTypes = 3;
+/** The highest horse level a ridden show can ask for. */
+export const maxRiddenHorseLevel = 20;
+/** Conformation scores run 0-100, so no horse passes Level 3 there. */
+export const maxConformationHorseLevel = 3;
 
 /** Stable refusal codes with their HTTP status and player-facing message. */
 export const entryRefusals = Object.freeze({
@@ -85,6 +94,10 @@ export const entryRefusals = Object.freeze({
     status: 400,
     message: 'Gaited shows require a horse with gaiting ability',
   }),
+  showLevelRequired: Object.freeze({
+    status: 400,
+    message: "This horse is not at this show's level",
+  }),
   alreadyEntered: Object.freeze({ status: 409, message: 'Horse is already entered in this show' }),
   showUndated: Object.freeze({
     status: 409,
@@ -109,13 +122,28 @@ export const entryRefusals = Object.freeze({
   }),
 });
 
+/** "Level 4 horses", "Level 6 to 10 horses" or "horses at Level 5 and up". */
+function levelRangeWords({ showType, levelMin, levelMax }) {
+  const top = showType === 'conformation' ? maxConformationHorseLevel : maxRiddenHorseLevel;
+  if (levelMin === levelMax) {
+    return `Level ${levelMin} horses`;
+  }
+  return levelMax >= top
+    ? `horses at Level ${levelMin} and up`
+    : `Level ${Math.max(1, levelMin)} to ${levelMax} horses`;
+}
+
 /**
  * The player-facing message for a refusal. disciplineTypeLimit names the
- * horse's active types when they are known.
+ * horse's active types when they are known; showLevelRequired names the show's
+ * levels and the horse's when both are passed.
  * @param {keyof entryRefusals} code
- * @param {{ activeTypes?: string[] }} [context]
+ * @param {{ activeTypes?: string[], show?: object, horseLevel?: number|null }} [context]
  */
-export function entryRefusalMessage(code, { activeTypes } = {}) {
+export function entryRefusalMessage(code, { activeTypes, show, horseLevel } = {}) {
+  if (code === 'showLevelRequired' && show && Number.isInteger(horseLevel)) {
+    return `This show is for ${levelRangeWords(show)} in ${disciplineTypeOf(show)}. This horse is Level ${horseLevel}.`;
+  }
   if (code === 'disciplineTypeLimit' && activeTypes?.length) {
     return `This horse already has shows in ${activeTypes.length} discipline types (${activeTypes.join(', ')}). A new type can be entered once every show of one of them has run.`;
   }
@@ -284,6 +312,43 @@ export function paradeGroomRefusal(show, groomReady) {
 }
 
 /**
+ * Whether a show turns any horse away on level. Parades never do (Q-DESK-1065).
+ * A show read without its levels is an error, never "open to every level".
+ *
+ * @param {{ showType?: string|null, levelMin?: number, levelMax?: number }} show
+ * @returns {boolean}
+ */
+export function isLevelLimited(show) {
+  if (show.showType === 'parade') {
+    return false;
+  }
+  const { levelMin, levelMax } = show;
+  if (!Number.isInteger(levelMin) || !Number.isInteger(levelMax)) {
+    throw new Error('A show must be read with levelMin and levelMax to judge a level');
+  }
+  const top = show.showType === 'conformation' ? maxConformationHorseLevel : maxRiddenHorseLevel;
+  return levelMin > 1 || levelMax < top;
+}
+
+/**
+ * The show's level range (Equoria-eb13w): a refusal code or null. A horse that
+ * entered and then outgrew the range stays in: only entry asks.
+ *
+ * @param {object} show - the show's showType, levelMin and levelMax
+ * @param {number|null|undefined} horseLevel - its level in the show's
+ *   discipline; needed only for a limited show
+ */
+export function levelRefusal(show, horseLevel) {
+  if (!isLevelLimited(show)) {
+    return null;
+  }
+  if (!Number.isInteger(horseLevel)) {
+    throw new Error("A limited show is judged on the horse's level, and none was passed");
+  }
+  return horseLevel < show.levelMin || horseLevel > show.levelMax ? 'showLevelRequired' : null;
+}
+
+/**
  * The 3-type limit: a show of an active type is always fine; a new type only
  * while fewer than 3 types are active. A refusal code or null.
  */
@@ -316,8 +381,12 @@ export function gaitingRefusal(discipline, gaitScores, breed) {
  * next-action suggestions and the eligibility summary.
  *
  * @param {object} input
- * @param {{ showType?: string, discipline?: string }} input.show - a show, or for
- *   a show-less check (the eligibility summary) just `{ discipline }`.
+ * @param {{ showType?: string, discipline?: string, levelMin?: number,
+ *   levelMax?: number }} input.show - a show, or for a show-less check (the
+ *   eligibility summary) just `{ discipline }` with judgeLevel false.
+ * @param {number|null} [input.horseLevel] - the horse's level for this show
+ *   (competition horseLevelForShow); null for a show that limits no one
+ * @param {boolean} [input.judgeLevel] - false only when there is no show
  * @param {{ dateOfBirth?: Date|string|null, healthStatus?: string|null,
  *   gaitScores?: object|null, age?: number|null, lastFedDate?: Date|string|null,
  *   lastVettedDate?: Date|string|null }} input.horse - entryRuleHorseSelect fields
@@ -340,8 +409,11 @@ export function evaluateEntryRules({
   activeTypes = [],
   userId,
   groomReady = false,
+  horseLevel = null,
+  judgeLevel = true,
   now = new Date(),
 }) {
+  const level = () => (judgeLevel ? levelRefusal(show, horseLevel) : null);
   if (alreadyEntered) {
     return 'alreadyEntered';
   }
@@ -354,7 +426,7 @@ export function evaluateEntryRules({
   if (show.showType === 'conformation') {
     // C11: conformation's own age 0+ / groom rules live in its controller; it
     // still counts as one discipline type (C13).
-    return disciplineTypeRefusal(show, activeTypes);
+    return level() ?? disciplineTypeRefusal(show, activeTypes);
   }
   return (
     ageRefusal(horse?.dateOfBirth, now) ??
@@ -362,6 +434,7 @@ export function evaluateEntryRules({
     riderRefusal(assignment, userId) ??
     paradeGroomRefusal(show, groomReady) ??
     gaitingRefusal(show.discipline, horse?.gaitScores, horse?.breed) ??
+    level() ??
     disciplineTypeRefusal(show, activeTypes)
   );
 }

@@ -123,6 +123,13 @@ function readCreateInput({
   let levelMin = 1;
   let levelMax = 999;
   if (level !== undefined && level !== null) {
+    // Q-DESK-1065 (Equoria-eb13w): a Parade is open to every horse.
+    if (showType === 'parade') {
+      throw new ClubShowRefusal(
+        'invalidClubShow',
+        'A Parade is open to every horse; it has no level',
+      );
+    }
     if (!Number.isInteger(level) || level < 1 || level > maxHorseLevel) {
       throw new ClubShowRefusal(
         'invalidClubShow',

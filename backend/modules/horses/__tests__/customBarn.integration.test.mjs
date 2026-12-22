@@ -311,7 +311,9 @@ describe('Active barn fairness boundary', () => {
     await expect(
       prisma.$transaction(tx =>
         checkEntryEligibility(tx, {
-          show: { showType: 'ridden', discipline: 'Dressage' },
+          // Equoria-eb13w: entry also judges the show's levels, so the show is
+          // passed with them, as every real entry reads it.
+          show: { showType: 'ridden', discipline: 'Dressage', levelMin: 1, levelMax: 1 },
           showId: show.id,
           horseId: horse.id,
           userId: other.id,

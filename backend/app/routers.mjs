@@ -48,7 +48,7 @@ import breedRoutes from '../modules/horses/routes/breedRoutes.mjs';
 import breedPublicRoutes from '../modules/horses/routes/breedPublicRoutes.mjs';
 import userRoutes from '../modules/users/routes/userRoutes.mjs';
 import gdprAccountRoutes from '../modules/users/routes/gdprAccountRoutes.mjs';
-import nextActionsRoutes from '../modules/users/routes/nextActionsRoutes.mjs';
+import { createNextActionsRoutes } from '../modules/users/routes/nextActionsRoutes.mjs';
 import wyagRoutes from '../modules/users/routes/wyagRoutes.mjs';
 import avatarRoutes from '../modules/users/routes/avatarRoutes.mjs';
 import crestRoutes from '../modules/users/routes/crestRoutes.mjs';
@@ -135,6 +135,8 @@ import {
   runQuarantinedShow,
   isKnownDiscipline,
   openThemeParades,
+  horseLevelForShow,
+  horseLevelSelect,
 } from '../modules/competition/index.mjs';
 // Equoria-szhht: the Inventory and Equip pages read a crafted item's effect text
 // from its recipe through an economy port (crafting imports economy, so not the
@@ -310,7 +312,7 @@ export function buildRouters() {
   authRouter.use('/clubs', clubRoutes);
   authRouter.use('/hall-of-fame', hallOfFameRoutes);
   authRouter.use('/marketplace', marketplaceRoutes);
-  authRouter.use('/next-actions', nextActionsRoutes);
+  authRouter.use('/next-actions', createNextActionsRoutes({ horseLevelForShow, horseLevelSelect }));
   authRouter.use('/while-you-were-gone', wyagRoutes);
   authRouter.use('/shows', showRoutes);
   authRouter.use('/bank', bankRoutes);

@@ -14,6 +14,9 @@
 // (app layer, Equoria-a0fim).
 export { disciplineStandingScore } from './services/competitionScoring.mjs';
 export { levelForScore } from './rules/competitionLevels.mjs';
+// Equoria-eb13w: the level a show judges a horse on. The app layer hands these to
+// the users module's Home suggestions, which cannot import competition.
+export { horseLevelForShow, horseLevelSelect } from './rules/competitionLevels.mjs';
 // The competition discipline stat map (Equoria-576c0 B3): the bible's 24-discipline table.
 export {
   disciplineStats,

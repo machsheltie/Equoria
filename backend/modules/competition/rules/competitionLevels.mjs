@@ -1,8 +1,27 @@
 import logger from '../../../utils/logger.mjs';
+import { isLevelLimited, maxRiddenHorseLevel } from '../../../utils/competitionEntryRules.mjs';
 import { disciplineStandingScore } from '../services/competitionScoring.mjs';
+import { overallConformationOrNull } from './conformationShowRules.mjs';
+import { disciplineStats } from './disciplineRules.mjs';
 
 /** The top horse level (owner ruling 2026-10-23, Equoria-v89t8). */
-export const maxHorseLevel = 20;
+export const maxHorseLevel = maxRiddenHorseLevel;
+
+/** Everything a ridden level is read from: the ten competition stats, training and tack. */
+export const horseLevelSelect = Object.freeze({
+  speed: true,
+  stamina: true,
+  agility: true,
+  balance: true,
+  precision: true,
+  intelligence: true,
+  strength: true,
+  flexibility: true,
+  obedience: true,
+  focus: true,
+  disciplineScores: true,
+  tack: true,
+});
 
 /**
  * The one level table. Up to a weighted stat score of 500 each level spans 50
@@ -37,4 +56,39 @@ export function calculateHorseLevel(horse, discipline) {
     logger.error('[competitionLevels.calculateHorseLevel] Error:', error.message);
     return 1;
   }
+}
+
+/**
+ * The level a show judges a horse on at entry (Equoria-eb13w), or null for a
+ * show that limits no one (nothing is calculated then). Strict, unlike
+ * calculateHorseLevel: a value that was not read or cannot be computed throws,
+ * so an incomplete row can never pass as Level 1.
+ *
+ * @param {object} show - showType, discipline, levelMin, levelMax
+ * @param {object} horse - ridden: horseLevelSelect; conformation: conformationScores
+ * @returns {number|null}
+ */
+export function horseLevelForShow(show, horse) {
+  if (!isLevelLimited(show)) {
+    return null;
+  }
+  if (show.showType === 'conformation') {
+    const score = overallConformationOrNull(horse.conformationScores);
+    if (score === null) {
+      throw new Error('Cannot judge a Conformation level without complete conformation scores');
+    }
+    return levelForScore(score);
+  }
+  const stats = disciplineStats[show.discipline];
+  if (!stats) {
+    throw new Error(`Cannot judge a level in unknown discipline "${show.discipline}"`);
+  }
+  const unread = [
+    ...stats.filter(stat => !Number.isFinite(horse[stat])),
+    ...['disciplineScores', 'tack'].filter(field => horse[field] === undefined),
+  ];
+  if (unread.length > 0) {
+    throw new Error(`Cannot judge a level: the horse was read without ${unread.join(', ')}`);
+  }
+  return levelForScore(disciplineStandingScore(horse, show.discipline));
 }

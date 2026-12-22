@@ -69,14 +69,16 @@ async function makeUser(userIds) {
   return user;
 }
 
-async function makeOpenShow(level, showIds) {
+// A Level 1 show: these fixtures carry no stats, so their Dressage level is 1
+// whatever their XP (Equoria-eb13w; old contract: any level, never checked).
+async function makeOpenShow(showIds) {
   const now = new Date();
   const show = await prisma.show.create({
     data: {
       name: `TestFixture-nextact-show-${rand()}`,
       discipline: 'Dressage',
-      levelMin: level,
-      levelMax: level,
+      levelMin: 1,
+      levelMax: 1,
       entryFee: 100,
       prize: 1000,
       // Closes in two minutes: the soonest-closing open show (B9 isolation).
@@ -171,7 +173,7 @@ describe('GET /api/v1/next-actions — priority ordering + metadata (Equoria-oey
 
   beforeAll(async () => {
     user = await makeUser(userIds);
-    show = await makeOpenShow(1500, showIds);
+    show = await makeOpenShow(showIds);
 
     // Trainable + breedable Stallion, entry-eligible (game age 5, a rider).
     const stallion = await createTestHorse(
@@ -366,7 +368,7 @@ describe('GET /api/v1/next-actions — compete gated on open shows (Equoria-oey9
   beforeAll(async () => {
     // POSITIVE: entry-eligible horse (game age 5, a rider) + a fixture open show.
     posUser = await makeUser(userIds);
-    posShow = await makeOpenShow(1600, showIds);
+    posShow = await makeOpenShow(showIds);
     await createTestHorse(
       prisma,
       {

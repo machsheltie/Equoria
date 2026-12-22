@@ -14,11 +14,13 @@ import {
   entryRuleHorseSelect,
   entryRefusalMessage,
   evaluateEntryRules,
+  isLevelLimited,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
   paradeGroomRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
 import { holdReadyGroomTx, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
+import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 
 export { entryRefusals } from '../../../utils/competitionEntryRules.mjs';
 
@@ -40,7 +42,8 @@ export class EntryRefusalError extends Error {
  *
  * @param {object} tx - the entry transaction's Prisma client
  * @param {object} input
- * @param {{ showType?: string, discipline?: string }} input.show
+ * @param {{ showType?: string, discipline?: string, levelMin: number,
+ *   levelMax: number }} input.show
  * @param {number} input.showId
  * @param {number} input.horseId
  * @param {string} input.userId - the entrant, who must own the horse (checked
@@ -81,9 +84,16 @@ export async function checkEntryEligibility(
     select: { id: true },
   });
   const ridden = show.showType !== 'conformation';
-  const horse = ridden
-    ? await tx.horse.findUnique({ where: { id: horseId }, select: entryRuleHorseSelect })
-    : null;
+  // The level (Equoria-eb13w) is read here, inside the transaction. No extra lock:
+  // whichever of a training and an entry commits first, the result is allowed
+  // (a horse that outgrows a show it entered stays in).
+  const select = ridden
+    ? { ...entryRuleHorseSelect, ...horseLevelSelect }
+    : isLevelLimited(show)
+      ? { conformationScores: true }
+      : null;
+  const horse = select ? await tx.horse.findUnique({ where: { id: horseId }, select }) : null;
+  const horseLevel = horse ? horseLevelForShow(show, horse) : null;
   const assignment = ridden ? (await loadActiveAssignments(tx, [horseId])).get(horseId) : null;
   const activeTypes = (await loadActiveDisciplineTypes(tx, [horseId])).get(horseId);
   const groomReady =
@@ -97,10 +107,11 @@ export async function checkEntryEligibility(
     activeTypes,
     userId,
     groomReady,
+    horseLevel,
     now,
   });
   if (code) {
-    throw new EntryRefusalError(code, entryRefusalMessage(code, { activeTypes }));
+    throw new EntryRefusalError(code, entryRefusalMessage(code, { activeTypes, show, horseLevel }));
   }
 }
 

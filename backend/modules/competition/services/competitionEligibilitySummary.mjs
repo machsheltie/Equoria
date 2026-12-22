@@ -44,6 +44,7 @@ export async function getCompetitionEligibilitySummary(
       assignment,
       activeTypes,
       userId,
+      judgeLevel: false,
       now,
     });
     const disciplineStats = [...getDisciplineStats(discipline)];

@@ -19,6 +19,8 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { findOwnedResource } from '../../../middleware/ownership.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
+import { entryRefusalMessage, levelRefusal } from '../../../utils/competitionEntryRules.mjs';
+import { horseLevelForShow } from '../rules/competitionLevels.mjs';
 import { conformationClassMoveAge } from '../rules/conformationClassRules.mjs';
 import { sendEntryRefusal } from '../services/entryEligibility.mjs';
 import {
@@ -326,7 +328,7 @@ export async function checkConformationEligibility(req, res) {
     if (req.query?.showId !== undefined) {
       show = await prisma.show.findUnique({
         where: { id: parseInt(req.query.showId, 10) },
-        select: { showType: true, closeDate: true },
+        select: { showType: true, closeDate: true, levelMin: true, levelMax: true },
       });
       if (!show) {
         return res.status(400).json({ success: false, message: 'Show not found' });
@@ -353,6 +355,15 @@ export async function checkConformationEligibility(req, res) {
     if (hasBadHealth(horse)) {
       result.valid = false;
       result.errors.push(badHealthMessage(horse.name, 'enter competitions'));
+    }
+    // The named show's level (Equoria-eb13w), as the entry transaction judges it.
+    if (show) {
+      const horseLevel = horseLevelForShow(show, horse);
+      const code = levelRefusal(show, horseLevel);
+      if (code) {
+        result.valid = false;
+        result.errors.push(entryRefusalMessage(code, { show, horseLevel }));
+      }
     }
 
     logger.info(

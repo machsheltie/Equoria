@@ -97,13 +97,15 @@ function competeActions(user) {
 
 beforeAll(async () => {
   const now = Date.now();
-  // Labelled level 999: the old XP bracket hid every horse below level 999 from it.
+  // A Level 1 show (Equoria-eb13w: the level is the horse's Dressage score, so
+  // these unschooled fixtures are Level 1). Old contract: labelled 999, which no
+  // level check read; R9 is now pinned by the high-XP horse below.
   show = await prisma.show.create({
     data: {
       name: `TestFixture-b9na-show-${rand()}`,
       discipline: 'Dressage',
-      levelMin: 999,
-      levelMax: 999,
+      levelMin: 1,
+      levelMax: 1,
       entryFee: 0,
       prize: 0,
       runDate: new Date(now + 2 * 60 * 1000),
@@ -121,7 +123,7 @@ beforeAll(async () => {
   await makeHorse(riderlessUser, { rider: false });
 
   xpUser = await makeUser();
-  xpHorse = await makeHorse(xpUser, { horseXp: 0 }); // old XP level 1
+  xpHorse = await makeHorse(xpUser, { horseXp: 50_000 }); // old XP level 501
 
   // B10: a horse already active in 3 other discipline types; the fixture show
   // above (Dressage) would be its 4th type.

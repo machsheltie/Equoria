@@ -125,8 +125,14 @@ const isTrainable = (h, now) =>
 /**
  * GET /api/v1/next-actions
  * Auth required (req.user set by authenticate middleware)
+ *
+ * @param {object} req
+ * @param {object} res
+ * @param {{ horseLevelForShow: Function, horseLevelSelect: object }} levels - the
+ *   competition module's level read (Equoria-eb13w), handed in by the app layer
+ *   because this module cannot import it.
  */
-export async function getNextActions(req, res) {
+export async function getNextActions(req, res, { horseLevelForShow, horseLevelSelect }) {
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -154,6 +160,9 @@ export async function getNextActions(req, res) {
         lastVettedDate: true,
         // The entry rules (Equoria-576c0 B9): dateOfBirth, healthStatus, gaitScores.
         ...entryRuleHorseSelect,
+        // The show's level range (Equoria-eb13w).
+        ...horseLevelSelect,
+        conformationScores: true,
       },
     });
 
@@ -210,6 +219,8 @@ export async function getNextActions(req, res) {
           discipline: true,
           showType: true,
           closeDate: true,
+          levelMin: true,
+          levelMax: true,
         },
         orderBy: { closeDate: 'asc' },
       });
@@ -299,7 +310,8 @@ export async function getNextActions(req, res) {
     // ── compete (priority 4) — the most-urgent open show the user can enter ───
     // The entry transaction's own rules (utils/competitionEntryRules,
     // Equoria-576c0 B9): age 3-20 from dateOfBirth, an eligible rider, Gaited
-    // needs gaiting, not already entered, Fair or better health. XP never gates entry (R9).
+    // needs gaiting, the show's level range, not already entered, Fair or better
+    // health. XP never gates entry (R9).
     if (horses.length > 0 && openShows.length > 0) {
       const horseIds = horses.map(h => h.id);
       const [assignments, activeTypes, groomReady, entries] = await Promise.all([
@@ -325,6 +337,7 @@ export async function getNextActions(req, res) {
               activeTypes: activeTypes.get(h.id),
               userId,
               groomReady: groomReady.has(h.id),
+              horseLevel: horseLevelForShow(show, h),
               now,
             }) === null,
         );

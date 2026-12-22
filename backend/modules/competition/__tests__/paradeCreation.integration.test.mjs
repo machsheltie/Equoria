@@ -209,7 +209,6 @@ async function makeClubParade(club, officer, entryFee) {
     userId: officer.id,
     name: `${prefix}-parade-${uid()}`,
     discipline: 'Dressage',
-    level: 1,
     entryFee,
     showType: 'parade',
   });
@@ -309,7 +308,6 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
             name: `${prefix}-w-${uid()}`,
             discipline: 'Dressage',
             showType: 'parade',
-            level: 1,
           })
         ).id,
       );
@@ -323,6 +321,28 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
         showType: 'parade',
       }),
     ).rejects.toMatchObject({ code: 'clubWeeklyShowLimitReached' });
+  });
+
+  // Q-DESK-1065 (2026-12-22, Equoria-eb13w). Old contract: a club Parade could be
+  // opened for one level (Q-DESK-526 left the level choice). New: a Parade is open to
+  // every horse, so a level is refused and nothing is charged.
+  it('takes no level: a Parade is open to every horse', async () => {
+    const { club, officer } = await makeClub();
+    const name = `${prefix}-levelled-${uid()}`;
+    await expect(
+      createClubShow({
+        clubId: club.id,
+        userId: officer.id,
+        name,
+        discipline: 'Dressage',
+        level: 3,
+        showType: 'parade',
+      }),
+    ).rejects.toMatchObject({ code: 'invalidClubShow' });
+    expect(await prisma.show.count({ where: { name } })).toBe(0);
+    expect(await treasuryOf(club.id)).toBe(100_000);
+    const open = await makeClubParade(club, officer, 0);
+    expect(open).toMatchObject({ levelMin: 1, levelMax: 999 });
   });
 
   it('an officer creates one over HTTP, ignoring a prize or host the client sends; edit and cancel doors do not exist', async () => {
@@ -343,7 +363,6 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
       clubId: club.id,
       name: `${prefix}-http-${uid()}`,
       discipline: 'Dressage',
-      level: 1,
       entryFee: 25,
       showType: 'parade',
       prize: 999_999,

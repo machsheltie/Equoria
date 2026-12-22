@@ -327,7 +327,6 @@ describe('the create answers send a named list of fields only', () => {
       clubId: club.id,
       name: `${prefix}-parade`,
       discipline: 'Dressage',
-      level: 1,
       entryFee: 0,
       showType: 'parade',
     });

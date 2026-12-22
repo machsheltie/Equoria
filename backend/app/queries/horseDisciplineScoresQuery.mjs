@@ -17,25 +17,10 @@
 import {
   competitionDisciplines,
   disciplineStandingScore,
+  horseLevelSelect,
   levelForScore,
 } from '../../modules/competition/index.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
-
-/** Everything the flat score reads: the ten competition stats, training and tack. */
-const scoreInputs = Object.freeze({
-  speed: true,
-  stamina: true,
-  agility: true,
-  balance: true,
-  precision: true,
-  intelligence: true,
-  strength: true,
-  flexibility: true,
-  obedience: true,
-  focus: true,
-  disciplineScores: true,
-  tack: true,
-});
 
 /**
  * @param {number} horseId
@@ -43,7 +28,7 @@ const scoreInputs = Object.freeze({
  *   null when the horse does not exist.
  */
 export async function getHorseDisciplineScores(horseId) {
-  const horse = await prisma.horse.findUnique({ where: { id: horseId }, select: scoreInputs });
+  const horse = await prisma.horse.findUnique({ where: { id: horseId }, select: horseLevelSelect });
   if (!horse) {
     return null;
   }

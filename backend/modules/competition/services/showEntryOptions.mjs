@@ -36,6 +36,7 @@ import {
   paradeItemPlaces,
 } from '../../economy/index.mjs';
 import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
+import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { isGameRunParade } from '../rules/competitionRewards.mjs';
 
@@ -150,7 +151,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   const horses = await db.horse.findMany({
     where: { userId },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    select: { id: true, name: true, tack: true, ...entryRuleHorseSelect },
+    select: { id: true, name: true, ...horseLevelSelect, ...entryRuleHorseSelect },
   });
   const horseIds = horses.map(h => h.id);
   const [assignments, activeTypesByHorse, entered, riders, grooms, groomsReady] = await Promise.all(
@@ -175,6 +176,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   const options = horses.map(horse => {
     const activeTypes = activeTypesByHorse.get(horse.id) ?? [];
     const alreadyEntered = enteredIds.has(horse.id);
+    const horseLevel = horseLevelForShow(show, horse);
     const code = evaluateEntryRules({
       show,
       horse,
@@ -183,6 +185,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       activeTypes,
       userId,
       groomReady: groomsReady.has(horse.id),
+      horseLevel,
       now,
     });
     const option = {
@@ -191,7 +194,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       alreadyEntered,
       eligible: code === null,
       code,
-      reason: code ? entryRefusalMessage(code, { activeTypes }) : null,
+      reason: code ? entryRefusalMessage(code, { activeTypes, show, horseLevel }) : null,
       rider: riders.get(horse.id) ?? null,
       groom: grooms.get(horse.id) ?? null,
     };
@@ -212,6 +215,8 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       showType: show.showType,
       discipline: show.discipline,
       entryFee: show.entryFee,
+      levelMin: show.levelMin,
+      levelMax: show.levelMax,
       closeDate: show.closeDate,
       status: show.status,
       entryOpen,
