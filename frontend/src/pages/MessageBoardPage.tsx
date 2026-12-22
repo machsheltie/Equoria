@@ -48,6 +48,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { useThreads, useCreateThread } from '@/hooks/api/useForum';
 import { forumSections } from '@/lib/api-client';
 import type { ForumThread, ForumSection } from '@/lib/api-client';
+import '@/styles/messageBoard.css';
 
 const threadsPerPage = 20;
 
@@ -194,7 +195,7 @@ const MessageBoardPage: React.FC = () => {
           </TabsList>
 
           {/* Section Description */}
-          <div className="flex items-center justify-between mt-5">
+          <div className="message-board__about" data-testid="board-about">
             <p className="text-sm text-role-muted">{sectionConfig[activeSection].description}</p>
             <p className="text-sm text-role-muted">No politics or religion on any board.</p>
           </div>

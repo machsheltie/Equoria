@@ -51,6 +51,16 @@ describe('MessageBoardPage — section tab switching (Equoria-o5hub.30)', () => 
     expect(screen.getByText('No politics or religion on any board.')).toBeInTheDocument();
   });
 
+  it('keeps clear space between the board description and that rule (Equoria-11r88)', () => {
+    renderPage();
+    // jsdom has no layout: the space itself comes from this authored class
+    // (styles/messageBoard.css) and was measured in a browser at 360, 390 and 768 px.
+    const about = screen.getByTestId('board-about');
+    expect(about).toHaveClass('message-board__about');
+    expect(about.children).toHaveLength(2);
+    expect(about).toContainElement(screen.getByText('No politics or religion on any board.'));
+  });
+
   it('switching to the Sales section shows sales threads and hides general threads', async () => {
     const user = userEvent.setup();
     renderPage();

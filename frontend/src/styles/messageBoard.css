@@ -1,0 +1,13 @@
+/**
+ * The Message Board (Equoria-11r88). Authored CSS over the Celestial Night tokens.
+ */
+
+/* What the open board is for, and the rule for every board: side by side when both fit
+   on one line, otherwise one below the other with clear space between them. */
+.message-board__about {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-5);
+}
