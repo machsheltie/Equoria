@@ -46,7 +46,7 @@ import {
   noRosterFilters,
   rosterFiltersActive,
 } from '@/components/horse/RosterFilters';
-import { rosterViewNames, useRosterArrival } from '@/hooks/useRosterArrival';
+import { rosterViewNames, rosterViewSpent, useRosterArrival } from '@/hooks/useRosterArrival';
 import { RosterArrivalNote } from './stable-roster/RosterArrivalNote';
 import { RosterPagination } from './stable-roster/RosterPagination';
 
@@ -61,11 +61,10 @@ function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
  * Determine horse category from age + sex.
  *
  * Equoria-gxcxs: the canonical sex vocabulary is Stallion/Mare/Colt/Filly
- * (backend/constants/schema.mjs HORSE_SEX) — a horse born via foaling is
- * never relabeled from Colt/Filly as it ages, so an exact 'stallion'/'mare'
- * match silently dropped every naturally-bred adult into 'unknown' (invisible
- * on every tab). Match the sex GROUP instead — a filly is a young mare and a
- * colt a young stallion.
+ * (backend/constants/schema.mjs HORSE_SEX). A colt becomes a stallion and a
+ * filly a mare at 3 (Equoria-wa1ze). Match the sex GROUP, not the exact word,
+ * and let age pick the tab, so no horse drops into 'unknown' (invisible on
+ * every tab) — a filly is a young mare and a colt a young stallion.
  */
 function getHorseCategory(horse: HorseCardData): string {
   const age = horse.ageYears;
@@ -265,6 +264,17 @@ const StableView = () => {
         );
       }
 
+      // A Stable Rounds list with nothing left: search and filters emptied nothing.
+      const spentView = !stableIsEmpty && arrival.horses?.length === 0 ? arrival.view : null;
+      const searched = !spentView && !!searchTerm;
+      const narrowed = !spentView && filtersOn;
+      // The list still has horses, so it is only this tab that has none of them.
+      const onList = arrival.view && !stableIsEmpty ? (arrival.horses?.length ?? 0) : 0;
+      const elsewhere =
+        onList === 1
+          ? 'The one horse on this list is waiting under View All.'
+          : `All ${onList} horses on this list are waiting under View All.`;
+
       // On a Stable Rounds list an empty tab does not mean the stable has none.
       const onThisList =
         activeCategory === 'all'
@@ -280,23 +290,27 @@ const StableView = () => {
           variant="filtered"
           icon={<Star className="w-8 h-8" />}
           title={
-            searchTerm
+            searched
               ? 'No horses match your search'
-              : filtersOn
+              : narrowed
                 ? 'No horses match these filters'
                 : arrival.view
                   ? `No ${onThisList} on this list`
                   : `No ${activeCategory} yet`
           }
           description={
-            searchTerm || filtersOn || arrival.view
-              ? undefined
-              : 'You have no horses in this category yet.'
+            spentView
+              ? rosterViewSpent[spentView]
+              : searched || narrowed
+                ? undefined
+                : onList
+                  ? elsewhere
+                  : 'You have no horses in this category yet.'
           }
           secondaryAction={
-            searchTerm
+            searched
               ? { label: 'Clear search', onClick: handleClearSearch }
-              : filtersOn
+              : narrowed
                 ? { label: 'Clear filters', onClick: () => handleFiltersChange(noRosterFilters) }
                 : undefined
           }

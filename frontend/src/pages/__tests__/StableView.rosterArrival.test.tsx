@@ -224,3 +224,77 @@ describe('StableView opened from a Stable Rounds line (Equoria-7ho8q.4)', () => 
     expect(shown()).toEqual([]);
   });
 });
+
+const filterSentence = /Your current filters returned nothing/;
+const caredFor = roster.map((h) => ({ ...h, lastFedDate: now, lastShod: now }));
+const spent = [
+  { show: 'needs-care', sentence: 'Everyone is looked after for now.' },
+  { show: 'can-train', sentence: 'No horse is ready to train right now.' },
+  { show: 'breedable-mares', sentence: 'No mare is ready to breed right now.' },
+];
+
+describe('an empty Stable Rounds list speaks truly (Equoria-7ho8q.4)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it.each(spent)(
+    '$show with nothing left says so, even on a tab or under a search',
+    async ({ show, sentence }) => {
+      const user = userEvent.setup();
+      serve({ horses: caredFor, canTrain: [], breedable: [] });
+      renderAt(`/stable?show=${show}`);
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(filterSentence)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('tab', { name: 'Mares' }));
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(filterSentence)).not.toBeInTheDocument();
+
+      await user.type(screen.getByRole('searchbox'), 'as');
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(filterSentence)).not.toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    { canTrain: [1, 4], sentence: 'All 2 horses on this list are waiting under View All.' },
+    { canTrain: [1], sentence: 'The one horse on this list is waiting under View All.' },
+  ])(
+    'an empty tab inside a list of $canTrain.length says where it is',
+    async ({ canTrain, sentence }) => {
+      const user = userEvent.setup();
+      serve({ canTrain });
+      renderAt('/stable?show=can-train');
+      await screen.findByText('Aster');
+
+      await user.click(screen.getByRole('tab', { name: 'Colts' }));
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(filterSentence)).not.toBeInTheDocument();
+    }
+  );
+
+  it('keeps the filter sentence when a filter is what emptied the list', async () => {
+    const user = userEvent.setup();
+    serve({ canTrain: [1] });
+    renderAt('/stable?show=can-train');
+    await screen.findByText('Aster');
+
+    await user.click(screen.getByText('Refine roster'));
+    await user.selectOptions(screen.getByLabelText('Health and care'), 'Needs care');
+    expect(screen.getByText('No horses match these filters')).toBeInTheDocument();
+    expect(screen.getByText(filterSentence)).toBeInTheDocument();
+  });
+
+  it('does not claim the work is done for a stable with no horses', async () => {
+    const user = userEvent.setup();
+    serve({ horses: [], canTrain: [], breedable: [] });
+    renderAt('/stable?show=needs-care');
+    await screen.findByText('Your stable is empty');
+
+    await user.click(screen.getByRole('tab', { name: 'Mares' }));
+    expect(screen.getByText('You have no horses in this category yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Everyone is looked after for now.')).not.toBeInTheDocument();
+  });
+});

@@ -105,7 +105,7 @@ export function HorseCard({
       aria-describedby={badHealth ? badHealthId : undefined}
       data-testid={dataTestId}
       className={cn(
-        'w-full text-left bg-[var(--glass-bg)] border rounded-[var(--radius-lg)] overflow-hidden',
+        'horse-card w-full text-left bg-[var(--glass-bg)] border rounded-[var(--radius-lg)] overflow-hidden',
         'transition-all duration-[250ms]',
         'shadow-[var(--shadow-card)]',
         /* Equoria-o5hub.20 (D-05): hover lift/glow + focus-visible ring route

@@ -26,6 +26,13 @@ export const rosterViewNames: Record<RosterView, string> = {
   'breedable-mares': 'Breedable Mares',
 };
 
+/** What an empty view says: nothing is left for the slate line to count. */
+export const rosterViewSpent: Record<RosterView, string> = {
+  'needs-care': 'Everyone is looked after for now.',
+  'can-train': 'No horse is ready to train right now.',
+  'breedable-mares': 'No mare is ready to breed right now.',
+};
+
 export function useRosterArrival(horses: HorseListItemDto[] | undefined) {
   const [params, setParams] = useSearchParams();
   const view = rosterViews.find((v) => v === params.get('show')) ?? null;
