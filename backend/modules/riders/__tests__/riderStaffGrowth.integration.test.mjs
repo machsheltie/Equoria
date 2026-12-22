@@ -12,6 +12,11 @@
  *     level with its reveals intact, and another player can hire it there.
  *   - Players only ever see revealed items, as authored labels.
  *
+ * Contract change (Equoria-cs5sh.7, owner ruling Q-DESK-873): hiring a rider another stable
+ * hired moments ago used to answer 404 here, like any rider not for hire. It now answers 409
+ * and says so. Every other unavailable rider still answers 404, which
+ * riderHiredAwayRefusal.integration.test.mjs proves.
+ *
  * Real app, real DB, real show settlement; id-scoped fail-loud cleanup.
  */
 
@@ -428,11 +433,16 @@ describe('rider growth (Equoria-xlw03)', () => {
     const view = (await send('get', `/api/v1/riders/${rider.id}/discovery`, other.token)).body.data;
     expect(shownLabels(view)).toEqual(shownLabels(ownerView));
 
-    // Gone from the pool once hired.
+    // Gone from the pool once hired, and the slower player is told why.
     const again = await send('post', '/api/v1/riders/free-agents/hire', token, {
       riderId: rider.id,
     });
-    expect(again.status).toBe(404);
+    expect(again.status).toBe(409);
+    expect(again.body).toEqual({
+      success: false,
+      message: 'That rider was hired by someone else a moment ago.',
+      data: null,
+    });
   }, 60000);
 
   it('a rider hired before growth existed gets a profile revealed to match its level', async () => {
