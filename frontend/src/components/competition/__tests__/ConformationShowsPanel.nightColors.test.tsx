@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
@@ -27,9 +27,13 @@ const show = {
   showType: 'conformation',
 };
 
-const renderPanel = (shows: unknown[]) => {
+const renderPanel = (shows: unknown[] | 'fails' | 'waits') => {
   server.use(
-    http.get(`${base}/api/v1/competition`, () => HttpResponse.json({ success: true, data: shows }))
+    http.get(`${base}/api/v1/competition`, async () => {
+      if (shows === 'waits') await delay('infinite');
+      if (shows === 'fails') return HttpResponse.json({ success: false }, { status: 500 });
+      return HttpResponse.json({ success: true, data: shows });
+    })
   );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -56,6 +60,18 @@ describe('Conformation tab colors on the night page (Equoria-cao7n)', () => {
   it('uses no light-page color with no show open', async () => {
     const { container } = renderPanel([]);
     await screen.findByTestId('conformation-empty-state');
+    expect(lightColored(container)).toEqual([]);
+  });
+
+  it('uses no light-page color when the shows did not load', async () => {
+    const { container } = renderPanel('fails');
+    await screen.findByRole('alert');
+    expect(lightColored(container)).toEqual([]);
+  });
+
+  it('uses no light-page color while the shows load', () => {
+    const { container } = renderPanel('waits');
+    screen.getByRole('status', { name: 'Loading conformation shows' });
     expect(lightColored(container)).toEqual([]);
   });
 });

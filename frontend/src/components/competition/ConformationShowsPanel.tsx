@@ -39,7 +39,7 @@ const ConformationShowsPanel = (): JSX.Element => {
     refetch: refetchCompetitions,
     isFetching,
   } = useCompetitions();
-  const { data: horses = [] } = useHorses();
+  const { data: horses = [], isLoading: horsesLoading, error: horsesError } = useHorses();
   const { data: customBarnRoster, isError: customBarnRosterFailed } = useCustomBarns();
   const entryHorses = useMemo(
     () => horsesForActiveBarn(horses, customBarnRoster, customBarnRosterFailed),
@@ -54,10 +54,37 @@ const ConformationShowsPanel = (): JSX.Element => {
     [competitions]
   );
 
+  // What the two pickers hold now: a choice that has left its list is no longer a choice.
+  const show = conformationShows.find((s) => s.id === selectedShowId);
+  const horse = entryHorses.find((h) => h.id === selectedHorseId);
+
+  // Why there is nothing to pick, if so (Equoria-wj2no).
+  const noHorseReason = (): string | null => {
+    if (entryHorses.length > 0) return null;
+    if (horsesError) return 'Your horses did not load.';
+    if (horsesLoading) return 'Your horses are still loading.';
+    if (horses.length === 0) return 'You have no horses to enter.';
+    const activeBarn = customBarnRoster?.barns.find((barn) => barn.isActive);
+    return activeBarn
+      ? `Your Active barn, ${activeBarn.name}, has no horses to enter.`
+      : 'Your horses are still loading.';
+  };
+  const noShowReason = (): string | null => {
+    if (conformationShows.length > 0) return null;
+    if (isLoading) return 'The shows are still loading.';
+    return error ? 'The shows did not load.' : 'There is no open show to enter.';
+  };
+  // With nothing to pick from, say only that; otherwise name what is still to be chosen.
+  const stillMissing = (): string | null => {
+    if (show && horse) return null;
+    const gaps = [noHorseReason(), noShowReason()].filter(Boolean);
+    if (gaps.length > 0) return gaps.join(' ');
+    if (!horse && !show) return 'Choose a horse and a show to enter.';
+    return horse ? 'Choose a show to enter.' : 'Choose a horse to enter.';
+  };
+  const enterReason = stillMissing();
+
   const openEntryModal = () => {
-    if (typeof selectedShowId !== 'number' || typeof selectedHorseId !== 'number') return;
-    const show = conformationShows.find((s) => s.id === selectedShowId);
-    const horse = entryHorses.find((h) => h.id === selectedHorseId);
     if (!show || !horse) return;
     setEntry({
       show: { id: show.id, name: show.name, entryFee: show.entryFee },
@@ -129,15 +156,25 @@ const ConformationShowsPanel = (): JSX.Element => {
         </div>
       )}
 
-      <div>
+      <div className="conformation-tab__enter">
         <Button
           type="button"
           onClick={openEntryModal}
-          disabled={typeof selectedShowId !== 'number' || typeof selectedHorseId !== 'number'}
+          disabled={!show || !horse}
+          aria-describedby={enterReason ? 'conformation-enter-reason' : undefined}
           data-testid="conformation-open-entry"
         >
           Enter Show
         </Button>
+        {enterReason && (
+          <p
+            id="conformation-enter-reason"
+            className="conformation-tab__quiet conformation-tab__reason"
+            data-testid="conformation-enter-reason"
+          >
+            {enterReason}
+          </p>
+        )}
       </div>
 
       <section aria-label="Open conformation shows">

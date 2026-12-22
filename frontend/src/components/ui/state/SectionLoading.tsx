@@ -69,10 +69,11 @@ export function SectionLoading({
       {/* Visually-hidden announcement text */}
       <span className="sr-only">{label}</span>
 
-      {/* Visible muted label for sighted users */}
+      {/* Visible label for sighted users. Steady and in the supporting color (Equoria-wj2no):
+          muted text fading in and out fell under 4.5:1 on the lighter parts of the page. */}
       <p
-        className="text-sm animate-pulse"
-        style={{ color: 'var(--text-muted)', letterSpacing: 'var(--tracking-wide)' }}
+        className="text-sm"
+        style={{ color: 'var(--text-secondary)', letterSpacing: 'var(--tracking-wide)' }}
         aria-hidden="true"
       >
         Loading…

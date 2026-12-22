@@ -60,3 +60,12 @@ describe('SectionLoading', () => {
     expect(spinner).toBeInTheDocument();
   });
 });
+
+describe('SectionLoading visible line (Equoria-wj2no)', () => {
+  it('stays steady in the readable supporting color, never fading', () => {
+    render(<SectionLoading />);
+    const line = screen.getByText('Loading…');
+    expect(line).toHaveStyle({ color: 'var(--text-secondary)' });
+    expect(line).not.toHaveClass('animate-pulse');
+  });
+});
