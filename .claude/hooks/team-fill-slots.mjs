@@ -13,26 +13,32 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 // Stacey 2026-12-21 (chat-1221-boost): six agents through 2027-01-03 Eastern
 // (the two extra run no tests, builds or installs), then four again.
 const BOOST_LAST_DAY = '2027-01-03';
-const easternDay = new Intl.DateTimeFormat('en-CA', {
+const easternParts = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York',
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
 });
 
+// Built from parts: a locale's whole-date layout can change between ICU versions.
+function easternDay(date) {
+  const parts = Object.fromEntries(easternParts.formatToParts(date).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 export function teamSlots(now = new Date()) {
-  const boosted = easternDay.format(now) <= BOOST_LAST_DAY;
+  const boosted = easternDay(now) <= BOOST_LAST_DAY;
   return { max: boosted ? 6 : 4, maxTesting: 4 };
 }
 
 const teamDir = join(process.env.TEMP || tmpdir(), 'equoria-team');
-const projectDir = process.env.CLAUDE_PROJECT_DIR || 'C:/Users/heirr/Desktop/Equoria';
+const projectDir = process.env.CLAUDE_PROJECT_DIR || join(homedir(), 'Desktop', 'Equoria');
 const wtRoot = join(projectDir, '..', 'Equoria-wt');
 
 function allowStop() {
@@ -42,7 +48,7 @@ function allowStop() {
 async function main() {
   let input = {};
   try {
-    input = JSON.parse(readFileSync(0, 'utf8') || '{}');
+    input = JSON.parse(readFileSync(0, 'utf8') || '{}') ?? {};
   } catch {
     allowStop();
   }
@@ -57,7 +63,7 @@ async function main() {
   // Stacey (2026-12-14): answers she submits on the Questions page get applied
   // without her having to say so. A submitted-but-unapplied note holds the stop.
   try {
-    const qDir = 'C:/Users/heirr/Desktop/Equoria-Vault/02_Projects/Owner_Questions';
+    const qDir = join(homedir(), 'Desktop', 'Equoria-Vault', '02_Projects', 'Owner_Questions');
     const waiting = [];
     for (const dir of [qDir, join(qDir, 'Answered')]) {
       if (!existsSync(dir)) continue;
@@ -178,7 +184,8 @@ async function main() {
   const reason = [
     `Agent team: ${inUse} of ${max} slots in use, ${dispatchable.length} ready bead(s). Stacey (2026-12-11): ready beads get worked; owner questions never hold them back.`,
     ...(max > maxTesting
-      ? [`At most ${maxTesting} agents may run tests, builds or installs; the other ${max - maxTesting} do only proposals, designs and research (Stacey 2026-12-21).`]
+      ? [`At most ${maxTesting} agents may run tests, builds or installs; the other ${max - maxTesting} do only proposals, designs and research (Stacey 2026-12-21).`,
+         `Of the ${maxTesting} test-running agents, three build player-visible features and one does breed colors (Stacey 2026-12-21).`]
       : []),
     `Dispatch up to ${free} fresh agent(s) now, one bead each, in priority order, model and effort chosen for each task (no default model, reviews included), at most one schema-changing bead at a time. If a bead truly needs a decision only Stacey can make, have the agent make the reasonable default, queue the question with owner-q.mjs, and keep working.`,
     `A bead that cannot be worked by any agent (needs Stacey's own hands) goes in ${join(teamDir, 'team-skip.json')} with its reason AND an until date (only A: needs Stacey, or B: blocked by another bead; Stacey 2026-12-18). Prefer bd defer --until.`,
