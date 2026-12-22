@@ -80,7 +80,10 @@ account, its show and its groom, so the two never deadlock
 the order every payment between two players takes them, and the Owner's own
 account (locked for her emailed-code check) takes its place in that pass, so a
 payment between her and an owed player cannot deadlock with apply or undo
-(Equoria-puj1e.5.4).
+(Equoria-puj1e.5.4). Apply's pass also takes the mares' owners it will tell that
+a stud request was declined. A request sent after that pass, by a player it did
+not lock, makes apply roll back and start again; after three starts it is
+refused (409 `timeBackStudRequestsChanged`) and nothing changes (Equoria-wa1ze).
 
 | Rule                   | Applies to                                          | New value                                                                |
 | ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -151,7 +154,9 @@ time back too, the same as every other game clock.**
 `Horse.age` is recomputed from the shifted birth date in the same transaction.
 A horse under 3 again is stored as a Filly or Colt again, and his stud listing
 ends as if his owner had withdrawn it: the pending requests are declined and the
-mares' owners told (Equoria-wa1ze).
+mares' owners told (Equoria-wa1ze). The nightly aging pass does the same for any
+horse under 3 still stored as listed, so an old listing or request never comes
+back to life when he turns 3.
 Foal ages follow the shifted birth date on the Eastern calendar. Undo reports
 changes recorded by older runs for retired foal fields as skipped.
 
@@ -314,8 +319,9 @@ minutes. A hold must therefore be durable:
    refuses a repeated time without it (`timeBackTimeAmbiguous`) and ignores it
    on any other time (Codex r2 #4, 2026-11-19).
 3. **Preview** — a dry run with no writes: counts per field, horses that
-   un-retire, worked examples, and every job run inside the window with its
-   irreversible effects.
+   un-retire, how many stud listings end because the horse is under 3 again, how
+   many waiting stud requests are declined for good, worked examples, and every
+   job run inside the window with its irreversible effects.
 4. **Give back** — the Owner asks for an emailed code and types it; the
    operation recomputes everything inside the apply transaction. No confirm
    page and no receipt (owner ruling 2026-10-26): the list of time-backs
@@ -331,13 +337,16 @@ stud listing go back together or not at all (`restoreBirthDatesTx`,
 Equoria-wa1ze): if the birth date changed since, all four stay as they are; if it
 goes back, the sex is the word for the age that results. The listing comes back
 only if he is 3 or older again, still off stud and not sold since; declined
-requests stay declined. It needs its own fresh emailed code, is recorded and linked to the
-original, and runs once.
+requests stay declined. A listing the undo does not bring back stays ended, also
+where the horse's stored age was still a day behind his 3rd birthday when the
+time was given back: his owner lists him again. It needs its own fresh emailed
+code, is recorded and linked to the original, and runs once.
 
 **Irreversible effects** (named in the preview, never silently undone): shows
 already completed and paid, elections already closed, foals already born,
 grooms already released for unpaid fees, hoof condition already lowered,
-traits already revealed, payroll already charged.
+traits already revealed, payroll already charged, stud requests declined because
+the stallion is under 3 again.
 
 ## Related controls in the same project
 

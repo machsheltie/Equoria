@@ -17,6 +17,7 @@
  * - Age calculated as days since dateOfBirth (1 year = 7 days)
  * - Birthday triggers age increment and milestone checks
  * - A filly becomes a mare and a colt a stallion at age 3 (21 days); one under 3 is a filly or colt
+ *   and does not stand at stud
  * - Horses retire at age 21 (147 days)
  * - Age affects training/competition eligibility
  * - Process runs daily via cron job integration
@@ -28,7 +29,11 @@
 import prisma from '../../packages/database/prismaClient.mjs';
 import logger from './logger.mjs';
 import { getHorseAgeDays } from './horseAge.mjs';
-import { writeBirthdayTx, writeGrownHorseSexes } from '../modules/horses/index.mjs';
+import {
+  endYoungStudListings,
+  writeBirthdayTx,
+  writeGrownHorseSexes,
+} from '../modules/horses/index.mjs';
 
 /**
  * GAME-DESIGN UNIT CONTRACT (Equoria-son6 / Equoria-j9ip):
@@ -408,11 +413,10 @@ export async function processHorseBirthdays(options = {}) {
   const results = resultSlots.filter(Boolean);
 
   // Equoria-wa1ze: from 3 a horse is stored as a mare or stallion, before that as a filly or colt.
+  const correctedHorseIds = whereConditions.id ? horses.map(horse => horse.id) : null;
   if (!dryRun) {
     try {
-      const corrected = await writeGrownHorseSexes({
-        horseIds: whereConditions.id ? horses.map(horse => horse.id) : null,
-      });
+      const corrected = await writeGrownHorseSexes({ horseIds: correctedHorseIds });
       logger.info(
         `[horseAgingSystem.processHorseBirthdays] ${corrected} horses' sex brought into line with their age`,
       );
@@ -420,6 +424,18 @@ export async function processHorseBirthdays(options = {}) {
       errors++;
       logger.error(
         `[horseAgingSystem.processHorseBirthdays] Error storing horses' sex by age: ${error.message}`,
+      );
+    }
+    try {
+      const { ended, failed } = await endYoungStudListings({ horseIds: correctedHorseIds });
+      errors += failed;
+      logger.info(
+        `[horseAgingSystem.processHorseBirthdays] ${ended} stud listings of horses under 3 ended`,
+      );
+    } catch (error) {
+      errors++;
+      logger.error(
+        `[horseAgingSystem.processHorseBirthdays] Error ending stud listings of horses under 3: ${error.message}`,
       );
     }
   }

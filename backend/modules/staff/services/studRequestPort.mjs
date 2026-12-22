@@ -11,7 +11,7 @@
 let declineForSire = null;
 
 /**
- * @param {(tx: object, params: { sireId: number, reason: string }) => Promise<object[]>} declinePendingRequestsForSire
+ * @param {(tx: object, params: { sireId: number, reason: string, lockedOwnerIds?: Set<string> }) => Promise<object[]>} declinePendingRequestsForSire
  */
 export function registerStudRequestDecline(declinePendingRequestsForSire) {
   declineForSire = declinePendingRequestsForSire;

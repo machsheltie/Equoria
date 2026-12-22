@@ -40,17 +40,32 @@ const fieldWords: Record<string, string> = {
   'Trainer.careerWeeks': 'trainers’ years',
   'Horse.age': 'horse ages',
   'Horse.sex': 'horses that are fillies or colts again',
-  'Horse.studStatus': 'stud listings ended because the horse is under 3 again',
   'FoalDevelopment.currentDay': 'foal development days',
   'User.owedWeeklyClaims': 'weekly bank claims owed to players',
   'WeeklyRewardOwed.rows': 'weekly task rewards owed to players',
 };
 
+/** Counts that end something rather than move it: studLine says them in full. */
+const endedKeys = ['Horse.studStatus', 'BreedingRecord.declined'];
+
+/**
+ * The stud listings a time-back ends, and the requests it declines for good. The same words
+ * serve the preview (what would happen) and the given-back entry (what did).
+ */
+export function studLine(fields: Record<string, number> | undefined): string | null {
+  const [listings, requests] = endedKeys.map((key) => fields?.[key] ?? 0);
+  if (listings === 0) return null;
+  const ended = `Stud listings ended because the horse is under 3 again: ${listings.toLocaleString()}.`;
+  return requests === 0
+    ? ended
+    : `${ended} Waiting stud requests declined for good, even if you undo this: ${requests.toLocaleString()}.`;
+}
+
 /** "3 groomings" lines for every field with a non-zero count, in a stable order. */
 export function movedLines(fields: Record<string, number> | undefined): string[] {
   if (!fields) return [];
   return Object.entries(fields)
-    .filter(([, count]) => count > 0)
+    .filter(([key, count]) => count > 0 && !endedKeys.includes(key))
     .map(([key, count]) => `${count.toLocaleString()} ${fieldWords[key] ?? 'other dates'}`);
 }
 
@@ -96,6 +111,8 @@ const byCode: Record<string, string> = {
   staffFreshCodePurposeInvalid: 'That code could not be sent. Try again.',
   timeBackJobsNotHeld: 'Hold the nightly jobs first.',
   timeBackOverlaps: 'Part of this outage has already been given back.',
+  timeBackStudRequestsChanged:
+    'Players kept sending stud requests while this ran. Nothing changed; try again.',
   timeBackEndInFuture: 'The outage end cannot be in the future.',
   timeBackWindowTooLong: 'An outage longer than 30 days cannot be given back.',
   timeBackWindowInvalid: 'Enter when the outage began and ended; it must end after it began.',

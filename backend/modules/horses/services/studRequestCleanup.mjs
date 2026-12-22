@@ -15,20 +15,43 @@
  * with its own guarded `updateMany` (status still PENDING), so a request an
  * approval completed concurrently is never declined and never notified.
  */
+import AppError from '../../../errors/AppError.mjs';
 import { createNotificationTx } from '../../../utils/notificationService.mjs';
+
+/**
+ * A pending request belongs to a player whose account the caller had not locked before the
+ * stallion (Equoria-wa1ze). Thrown before anything is written; the caller rolls back.
+ */
+export class StudRequestOwnersChangedError extends AppError {
+  constructor() {
+    super('Someone just asked for this stallion. Try again.', 409);
+    this.code = 'studRequestOwnersChanged';
+  }
+}
 
 /**
  * Decline every PENDING request on a stallion.
  *
+ * Telling a mare's owner needs that player's account row, and accounts are locked before
+ * horses. A caller that locks the owners first passes their ids as `lockedOwnerIds`: a
+ * request from anyone else throws StudRequestOwnersChangedError. No request can be added
+ * once the caller holds the stallion, because sending one updates his row.
+ *
  * @param {object} tx - the caller's interactive transaction client
- * @param {{ sireId: number, reason: string }} params
+ * @param {{ sireId: number, reason: string, lockedOwnerIds?: Set<string>|null }} params
  * @returns {Promise<Array<{ userId: string, type: string, payload: object }>>}
  */
-export async function declinePendingRequestsForSire(tx, { sireId, reason }) {
+export async function declinePendingRequestsForSire(tx, { sireId, reason, lockedOwnerIds = null }) {
   const pending = await tx.breedingRecord.findMany({
     where: { sireId, status: 'PENDING' },
     select: { id: true, mareOwnerId: true, sireName: true, damName: true, fee: true },
   });
+  if (
+    lockedOwnerIds &&
+    pending.some(({ mareOwnerId }) => mareOwnerId && !lockedOwnerIds.has(mareOwnerId))
+  ) {
+    throw new StudRequestOwnersChangedError();
+  }
   const notifications = [];
   const now = new Date();
   for (const request of pending) {

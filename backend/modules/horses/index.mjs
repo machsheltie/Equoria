@@ -47,6 +47,8 @@ export { storedMarkingsOf } from './services/storedMarkings.mjs';
 export { writeBirthdayTx, assertHorseTakesNewStaffTx } from './services/horseRetirementStaff.mjs';
 // Equoria-wa1ze: the same pass stores the sex word that goes with each horse's age.
 export { writeGrownHorseSexes } from './services/grownHorseSexes.mjs';
+// Equoria-wa1ze: and it ends the stud listing of a horse under 3.
+export { endYoungStudListings } from './services/youngStudListings.mjs';
 export { genericDefaults, generateGenotype } from './services/genotypeGenerationService.mjs';
 export { isDefaultSignature } from './services/defaultGenotypeSignature.mjs';
 export { withoutHiddenGenotype } from './services/publicGenotypeView.mjs';

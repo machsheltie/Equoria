@@ -295,6 +295,14 @@ function fieldExpressions(rule, w) {
   return { newValue, condition };
 }
 
+/** The birth-date rule as SQL (`newValue`, `condition`) over horses alias t, for what follows from it. */
+export function birthDateExpressions(w) {
+  return fieldExpressions(
+    movedFieldRules.find(rule => rule.key === birthDateKey),
+    w,
+  );
+}
+
 /** Whether a moved field's rule does nothing for this pause (e.g. under a week). */
 export function ruleIsIdle(rule, w) {
   return Boolean(rule.weekly) && w.weeks === 0;

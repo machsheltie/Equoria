@@ -102,28 +102,42 @@ function owedCondition(week) {
  * @param {object} tx
  * @param {string} ownerId
  * @param {object} players SQL condition on alias u choosing the players
+ * @returns {Promise<Set<string>>} the accounts locked
  */
 async function lockAccountsInIdOrderTx(tx, ownerId, players) {
   const side = cmp => Prisma.sql`
     SELECT u."id" FROM "User" u
     WHERE (${players}) AND u."id" COLLATE "C" ${Prisma.raw(cmp)} ${ownerId}
     ${lockOrder} FOR NO KEY UPDATE OF u`;
-  await tx.$queryRaw(side('<'));
+  const before = await tx.$queryRaw(side('<'));
   await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId} FOR UPDATE`;
-  await tx.$queryRaw(side('>'));
+  const after = await tx.$queryRaw(side('>'));
+  return new Set([ownerId, ...before.map(row => row.id), ...after.map(row => row.id)]);
 }
 
 /**
- * Apply: the Owner, every player owed a claim for a week inside `window`, and every
+ * Apply: the Owner, every player owed a claim for a week inside `window`, every
  * player owed a weekly task reward (`weeklyRewardPlayers`, a condition on alias u from
- * timeBackWeeklyRewards, or null): one ascending-id pass for all of them.
+ * timeBackWeeklyRewards, or null), and every player told that a stud request was declined
+ * (`studRequestPlayers`, the same from timeBackBirthDates): one ascending-id pass for all
+ * of them. The first two can only shrink while this waits; the third can grow, so the
+ * decline checks each player against the accounts returned here (Equoria-wa1ze).
+ * @returns {Promise<Set<string>>} the accounts locked
  */
-export function lockApplyAccountsTx(tx, ownerId, window, weeklyRewardPlayers = null) {
+export function lockApplyAccountsTx(
+  tx,
+  ownerId,
+  window,
+  weeklyRewardPlayers = null,
+  studRequestPlayers = null,
+) {
   const conditions = bankWeeksInside(window.start, window.end).map(
     week => Prisma.sql`(${owedCondition(week)})`,
   );
-  if (weeklyRewardPlayers) {
-    conditions.push(Prisma.sql`(${weeklyRewardPlayers})`);
+  for (const players of [weeklyRewardPlayers, studRequestPlayers]) {
+    if (players) {
+      conditions.push(Prisma.sql`(${players})`);
+    }
   }
   const players = conditions.length === 0 ? Prisma.sql`FALSE` : Prisma.join(conditions, ' OR ');
   return lockAccountsInIdOrderTx(tx, ownerId, players);

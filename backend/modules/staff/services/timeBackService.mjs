@@ -45,7 +45,12 @@ import {
   owedRewardsSummaryKey,
   removeOwedWeeklyRewardsTx,
 } from './timeBackWeeklyRewards.mjs';
-import { applyDerivedRulesTx, restoreBirthDatesTx } from './timeBackBirthDates.mjs';
+import {
+  applyDerivedRulesTx,
+  countStudEndings,
+  restoreBirthDatesTx,
+  studRequestPlayers,
+} from './timeBackBirthDates.mjs';
 import {
   applyCounterRuleTx,
   applyFieldRuleTx,
@@ -65,6 +70,8 @@ const msPerDay = 86_400_000;
 export const maxWindowMs = 30 * msPerDay;
 const minWindowMs = 60_000;
 const applyTimeoutMs = 120_000;
+/** How often apply starts, each time locking the accounts afresh (studRequestOwnersChanged). */
+const maxApplyStarts = 3;
 
 /** A refused time-back; `code` is for the API, the message for a person. */
 export class TimeBackError extends AppError {
@@ -251,6 +258,7 @@ export async function previewTimeBack(input, now = new Date()) {
   }
   fields[owedClaimsSummaryKey] = await countOwedWeeklyClaims(prisma, window);
   fields[owedRewardsSummaryKey] = await countOwedWeeklyRewards(prisma, window);
+  Object.assign(fields, await countStudEndings(prisma, w));
   const overlap = await findOverlap(prisma, window);
   return {
     windowStart: window.start,
@@ -266,12 +274,8 @@ export async function previewTimeBack(input, now = new Date()) {
   };
 }
 
-/**
- * Apply a time-back. `proof` is the checked fresh code (requireFreshStaffProof);
- * it is consumed here, inside the same transaction as every change.
- * @param {{ actor: { id: string, role: string }, input: { start: string, end: string }, proof: object }} params
- */
-export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
+/** One start of applyTimeBack: one transaction, all or nothing. */
+async function applyOnce({ actor, input, proof }, now) {
   const window = parseWindow(input, now);
   const w = windowParams(window);
   let studNotifications = [];
@@ -294,8 +298,15 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
         );
       }
       // Every account it writes, the Owner's (code check) included, in one
-      // ascending-id pass before any other row (Equoria-puj1e.5.4).
-      await lockApplyAccountsTx(tx, actor.id, window, await owedWeeklyRewardPlayers(tx, window));
+      // ascending-id pass before any other row (Equoria-puj1e.5.4), with the players
+      // it will tell that a stud request was declined (Equoria-wa1ze).
+      const lockedAccounts = await lockApplyAccountsTx(
+        tx,
+        actor.id,
+        window,
+        await owedWeeklyRewardPlayers(tx, window),
+        studRequestPlayers(w),
+      );
       const owner = await consumeFreshCodeTx(tx, actor, proof);
       const horsesUnretired = await countHorsesUnretired(tx, w);
       const runs = await jobRunsInWindow(tx, window);
@@ -326,7 +337,7 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
           ? 0
           : (await applyCounterRuleTx(tx, record.id, rule, w)).changed;
       }
-      const derived = await applyDerivedRulesTx(tx, record.id, w);
+      const derived = await applyDerivedRulesTx(tx, record.id, w, lockedAccounts);
       for (const { key, changed } of derived.changes) {
         fields[key] = changed;
       }
@@ -366,6 +377,33 @@ export async function applyTimeBack({ actor, input, proof }, now = new Date()) {
     finalizeNotificationAfterCommit(note.userId, note.type, note.payload);
   }
   return applied;
+}
+
+/**
+ * Apply a time-back. `proof` is the checked fresh code (requireFreshStaffProof);
+ * it is consumed here, inside the same transaction as every change.
+ *
+ * Starts again when a player sent a stud request it must decline after it had locked
+ * the accounts (Equoria-wa1ze). That account cannot be locked while the horses are held
+ * (accounts come first), so the whole transaction rolled back, the use of the code
+ * included, and the next start locks that account too.
+ * @param {{ actor: { id: string, role: string }, input: { start: string, end: string }, proof: object }} params
+ */
+export async function applyTimeBack(params, now = new Date()) {
+  for (let start = 1; start <= maxApplyStarts; start += 1) {
+    try {
+      return await applyOnce(params, now);
+    } catch (error) {
+      if (error?.code !== 'studRequestOwnersChanged') {
+        throw error;
+      }
+    }
+  }
+  throw new TimeBackError(
+    'Players kept sending stud requests while this ran. Nothing changed; try again.',
+    409,
+    'timeBackStudRequestsChanged',
+  );
 }
 
 /**

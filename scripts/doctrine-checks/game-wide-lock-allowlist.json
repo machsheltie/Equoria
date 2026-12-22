@@ -346,6 +346,11 @@
       "reason": "writeBirthdayTx(tx, { horseId, ... }): acts on the one horse it is handed; every query is keyed by that horse."
     },
     {
+      "name": "declinePendingRequestsForSire",
+      "files": ["backend/modules/horses/services/studRequestCleanup.mjs"],
+      "reason": "declinePendingRequestsForSire(tx, { sireId, ... }): declines the requests on the one stallion it is handed; every query is keyed by him or by one of those requests."
+    },
+    {
       "name": "finishHorseAge",
       "files": ["backend/utils/horseAgingSystem.mjs"],
       "reason": "finishHorseAge(horse, plan): acts on the one horse it is handed; every query is keyed by that horse."

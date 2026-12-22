@@ -10,7 +10,7 @@ import { gameDateKey } from '../../../utils/gameTime.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { listedStudStatuses, studStatuses } from '../../../constants/schema.mjs';
 import { declineStudRequestsTx } from './studRequestPort.mjs';
-import { updateAndRecordTx } from './timeBackRules.mjs';
+import { birthDateExpressions, updateAndRecordTx } from './timeBackRules.mjs';
 
 /**
  * Values that follow a moved birth date, recorded like every other change. Undo
@@ -26,6 +26,43 @@ const studStatusRule = Object.freeze({
   column: 'studStatus',
 });
 
+/** The summary key for the stud requests an apply declines, which no undo reopens. */
+const declinedRequestsKey = 'BreedingRecord.declined';
+
+/** The game-years a horse born on `born` (SQL) is today, as the apply stores them. */
+const ageOn = (w, born) =>
+  Prisma.sql`GREATEST(FLOOR((${w.todayDate}::date - ${born}) / 7.0), 0)::int`;
+
+/** A horse (alias t) listed at stud whose given age (SQL) is under 3. */
+const listedUnder3 = age => Prisma.sql`
+  t."studStatus" IN (${Prisma.join([...listedStudStatuses])}) AND ${age} < ${minActiveAgeYears}::int`;
+
+/** A horse (alias t) an apply would take off stud: listed, and under 3 once its birth date moves. */
+function willLeaveStud(w) {
+  const { newValue, condition } = birthDateExpressions(w);
+  return Prisma.sql`${condition} AND ${listedUnder3(ageOn(w, Prisma.sql`(${newValue})`))}`;
+}
+
+/**
+ * The players (alias u) an apply would tell that their stud request was declined, for its
+ * one ascending-id account pass (lockApplyAccountsTx), before it takes any horse.
+ */
+export function studRequestPlayers(w) {
+  return Prisma.sql`u."id" IN (
+    SELECT r."mareOwnerId" FROM "breeding_records" r JOIN "horses" t ON t."id" = r."sireId"
+    WHERE r."status" = 'PENDING' AND ${willLeaveStud(w)})`;
+}
+
+/** The stud listings an apply would end and the requests it would decline (preview; reads only). */
+export async function countStudEndings(client, w) {
+  const [{ listings, requests }] = await client.$queryRaw`
+    SELECT count(*)::int AS "listings", COALESCE(sum((
+      SELECT count(*) FROM "breeding_records" r
+      WHERE r."sireId" = t."id" AND r."status" = 'PENDING')), 0)::int AS "requests"
+    FROM "horses" t WHERE ${willLeaveStud(w)}`;
+  return { [studStatusRule.key]: listings, [declinedRequestsKey]: requests };
+}
+
 /**
  * Recompute Horse.age for each birth date moved by this time-back, and for a horse
  * that is under 3 again (Equoria-wa1ze): call it a filly or colt again (the nightly
@@ -33,15 +70,16 @@ const studStatusRule = Object.freeze({
  * listing as its owner would, declining the pending requests (owner ruling S-Q2).
  * The horses are already locked, by the birth-date rule.
  *
+ * @param {Set<string>} lockedAccounts the accounts locked before the horses: a request from
+ *   anyone else (sent in between) throws `studRequestOwnersChanged`, and apply starts again
  * @returns {Promise<{ changes: Array<{ key: string, changed: number }>,
  *   notifications: object[] }>} `notifications`: to finalize after the commit
  */
-export async function applyDerivedRulesTx(tx, timeBackId, w) {
-  const today = Prisma.sql`${w.todayDate}::date`;
+export async function applyDerivedRulesTx(tx, timeBackId, w, lockedAccounts) {
   const moved = Prisma.sql`
     SELECT ("rowId")::int FROM "time_back_changes"
     WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses' AND "field" = 'dateOfBirth'`;
-  const ageExpr = Prisma.sql`GREATEST(FLOOR((${today} - t."dateOfBirth") / 7.0), 0)::int`;
+  const ageExpr = ageOn(w, Prisma.sql`t."dateOfBirth"`);
   const age = await updateAndRecordTx(
     tx,
     timeBackId,
@@ -63,9 +101,7 @@ export async function applyDerivedRulesTx(tx, timeBackId, w) {
         AND ${ageExpr} < ${minActiveAgeYears}::int
       FOR NO KEY UPDATE OF t`,
   );
-  const leavingStud = Prisma.sql`
-    t."id" IN (${moved}) AND t."studStatus" IN (${Prisma.join([...listedStudStatuses])})
-      AND ${ageExpr} < ${minActiveAgeYears}::int`;
+  const leavingStud = Prisma.sql`t."id" IN (${moved}) AND ${listedUnder3(ageExpr)}`;
   // The fee first, while the status still says which horses are listed.
   await updateAndRecordTx(
     tx,
@@ -91,11 +127,18 @@ export async function applyDerivedRulesTx(tx, timeBackId, w) {
       ORDER BY 1`;
     for (const { sireId } of left) {
       notifications.push(
-        ...(await declineStudRequestsTx(tx, { sireId, reason: 'listingChanged' })),
+        ...(await declineStudRequestsTx(tx, {
+          sireId,
+          reason: 'listingChanged',
+          lockedOwnerIds: lockedAccounts,
+        })),
       );
     }
   }
-  return { changes: [age, sex, stud], notifications };
+  return {
+    changes: [age, sex, stud, { key: declinedRequestsKey, changed: notifications.length }],
+    notifications,
+  };
 }
 
 /**

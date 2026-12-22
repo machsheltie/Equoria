@@ -35,6 +35,7 @@ import StaffSection from './StaffSection';
 import {
   movedLines,
   pauseWords,
+  studLine,
   skippedTimeWords,
   timeBackError,
   unprovableLine,
@@ -117,6 +118,7 @@ function Preview({ outage }: { outage: TimeBackWindow | null }) {
   if (!preview.data) return null;
   const { data } = preview;
   const lines = movedLines(data.fields);
+  const stud = studLine(data.fields);
   const unruled = unruledLine(data.unruledFields);
   const unprovable = unprovableLine(data.unprovableCounters);
   return (
@@ -135,6 +137,7 @@ function Preview({ outage }: { outage: TimeBackWindow | null }) {
             : `${data.horsesUnretired} horses that turned 21 during the outage go back to 20.`}
         </p>
       )}
+      {stud && <p>{stud}</p>}
       {data.jobRuns.length > 0 && (
         <div>
           <p>These ran during the outage and stay as they are:</p>
@@ -298,6 +301,7 @@ function TimeBackEntry({ record }: { record: TimeBackRecord }) {
   const sendCode = useSendTimeBackCode();
   const undo = useUndoTimeBack();
   const moved = movedLines(record.summary?.fields);
+  const stud = studLine(record.summary?.fields);
   const unprovable = unprovableLine(record.summary?.unprovableCounters);
   return (
     <li className="flex flex-col gap-2 border-t border-[var(--border-muted)] pt-3">
@@ -306,6 +310,7 @@ function TimeBackEntry({ record }: { record: TimeBackRecord }) {
         given back on {when(record.appliedAt)}.
         {moved.length > 0 ? ` Moved ${moved.join(', ')}.` : ''}
       </p>
+      {stud && <p className="text-sm text-role-secondary">{stud}</p>}
       {unprovable && <p className="text-sm text-role-secondary">{unprovable}</p>}
       {record.reversedAt ? (
         <p className="text-sm text-role-secondary">Undone on {when(record.reversedAt)}.</p>

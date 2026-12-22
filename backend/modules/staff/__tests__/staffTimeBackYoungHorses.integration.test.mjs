@@ -8,6 +8,10 @@
  * The staff change and the sale that race the undo are forced, not timed: both are held
  * uncommitted on another connection until the undo is seen queued behind their rows.
  *
+ * So are the two races with the apply (accounts before horses): another connection holds a
+ * mare owner's account, as moving a horse to a barn does, and takes the mare's row only once
+ * the apply is seen queued behind that account.
+ *
  * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
  * database, so each time-back is undone (the afterEach undoes one a failed test left).
  *
@@ -18,6 +22,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import { URLSearchParams } from 'node:url';
 import '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -35,6 +40,7 @@ import { undoTimeBack } from '../services/timeBackService.mjs';
 import {
   checkIn,
   createUserFactory,
+  get,
   post,
   preparePost,
   staffApi,
@@ -66,6 +72,7 @@ let holdBefore;
 let owner;
 let device;
 let barrierClient;
+let accountClient;
 let player;
 let mareOwner;
 
@@ -93,9 +100,53 @@ async function horse(sex, days, extra = {}) {
 
 const listedStallion = (days, mode = 'At Public Stud') => horse('Stallion', days, { studStatus: mode, studFee: fee });
 
-async function applyWindow() {
+/** A pending request for `sire`, as `mareOwnerId`'s own mare asked for it. */
+const requestData = (sire, mare) => ({
+  kind: 'privateStud',
+  status: 'PENDING',
+  fee,
+  sireId: sire.id,
+  damId: mare.id,
+  mareOwnerId: mare.userId,
+  stallionOwnerId: player.id,
+  sireName: sire.name,
+  damName: mare.name,
+  mareOwnerName: 'mare owner',
+  stallionOwnerName: 'stud owner',
+});
+
+const requestStates = sireId =>
+  prisma.breedingRecord.findMany({ where: { sireId }, select: { status: true }, orderBy: { id: 'asc' } });
+
+const toldCount = userId => prisma.notification.count({ where: { userId, type: 'studRequestDeclined' } });
+
+/** What moving a horse to a barn locks: the player's account, then (`takeHorse`) the horse. */
+async function holdAccount(userId, horseId) {
+  let held;
+  const barrier = await holdLock(accountClient, async tx => {
+    held = tx;
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+  });
+  return {
+    ...barrier,
+    takeHorse: () => held.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR UPDATE`,
+  };
+}
+
+async function previewFields() {
+  const query = new URLSearchParams(windowBody).toString();
+  const res = await get(`${staffApi}/time-back/preview?${query}`, owner, device);
+  expect(res.status).toBe(200);
+  return res.body.data.fields;
+}
+
+async function prepareApply() {
   const code = await freshCode(owner, device, 'timeBackApply');
-  const res = await post(`${staffApi}/time-back/apply`, owner, { ...windowBody, code }, device);
+  return preparePost(`${staffApi}/time-back/apply`, owner, { ...windowBody, code }, device);
+}
+
+async function applyWindow() {
+  const res = await (await prepareApply())();
   expect([res.status, res.body.message]).toEqual([200, undefined]);
   return res.body.data;
 }
@@ -114,8 +165,10 @@ async function undo(timeBackId) {
 beforeAll(async () => {
   holdBefore = await snapshotHold();
   barrierClient = createBarrierClient();
+  accountClient = createBarrierClient();
   const scope = () => ({ in: createdUserIds });
   cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
+  cleanup.add(() => accountClient.$disconnect(), 'account barrier client');
   cleanup.add(() => restoreHold(holdBefore), 'job hold');
   cleanup.add(async () => {
     const ids = (
@@ -214,6 +267,89 @@ describe('a time-back that takes horses below 3 (Equoria-wa1ze)', () => {
     await undo(applied.id);
     expect(await Promise.all([young.id, still.id].map(reload))).toEqual(before);
     expect(await prisma.breedingRecord.findUnique({ where: { id: request.id } })).toMatchObject(declined);
+  }, 120_000);
+
+  it('the preview counts the listings that end and the requests declined, and the apply does the same', async () => {
+    const counts = fields => [fields['Horse.studStatus'], fields['BreedingRecord.declined']];
+    const before = counts(await previewFields());
+    const young = await listedStallion(35, 'At Private Stud');
+    const still = await listedStallion(70, 'At Private Stud'); // 6 after the time-back
+    await listedStallion(28); // no request
+    for (const sire of [young, young, still]) {
+      const mare = await horse('Mare', 70, { userId: mareOwner.id });
+      await prisma.breedingRecord.create({ data: requestData(sire, mare) });
+    }
+
+    const after = counts(await previewFields());
+
+    expect(after).toEqual([before[0] + 2, before[1] + 2]);
+    expect(await reload(young.id)).toMatchObject({ studStatus: 'At Private Stud', studFee: fee }); // reads only
+    expect(await requestStates(young.id)).toEqual([{ status: 'PENDING' }, { status: 'PENDING' }]);
+    const applied = await applyWindow();
+    expect(counts(applied.summary.fields)).toEqual(after);
+    expect(await requestStates(young.id)).toEqual([{ status: 'DECLINED' }, { status: 'DECLINED' }]);
+    expect(await requestStates(still.id)).toEqual([{ status: 'PENDING' }]);
+    await undo(applied.id);
+  }, 120_000);
+
+  it('apply waits for a mare owner’s account before it takes any horse, so both finish', async () => {
+    const young = await listedStallion(35, 'At Private Stud');
+    const mare = await horse('Mare', 70, { userId: mareOwner.id });
+    await prisma.breedingRecord.create({ data: requestData(young, mare) });
+    const sendApply = await prepareApply();
+    const ownPids = await appPoolSessionPids(prisma);
+    const account = await holdAccount(mareOwner.id, mare.id);
+    let applying;
+    try {
+      applying = Promise.resolve(sendApply());
+      await waitForBlockedSessions(barrierClient, account.pid, 1, 15_000, { among: ownPids });
+      await account.takeHorse();
+    } finally {
+      await account.release();
+    }
+    const res = await applying;
+    expect([res.status, res.body.message]).toEqual([200, undefined]);
+    expect(await requestStates(young.id)).toEqual([{ status: 'DECLINED' }]);
+    expect(await toldCount(mareOwner.id)).toBe(1);
+  }, 120_000);
+
+  it('a request sent after the accounts were locked makes apply start again, account first', async () => {
+    const lateOwner = await makeUser('user');
+    const young = await listedStallion(35, 'At Private Stud');
+    const mare = await horse('Mare', 70, { userId: mareOwner.id });
+    // Stored at the age she has after the time-back, so apply writes her row only once: a second
+    // write of a row makes Postgres check its owner's account, a wait this test is not about.
+    const lateMare = await horse('Mare', 70, { userId: lateOwner.id, age: 6 });
+    await prisma.breedingRecord.create({ data: requestData(young, mare) });
+    const sendApply = await prepareApply();
+    const ownPids = await appPoolSessionPids(prisma);
+    // What sending a request does: pin the stallion, then write the request.
+    const sending = await holdLock(barrierClient, async tx => {
+      await tx.horse.update({ where: { id: young.id }, data: { studFee: fee } });
+      await tx.breedingRecord.create({ data: requestData(young, lateMare) });
+    });
+    let account;
+    let applying;
+    try {
+      applying = Promise.resolve(sendApply());
+      await waitForBlockedSessions(barrierClient, sending.pid, 1, 15_000, { among: ownPids });
+      // Queued behind the request, which references that account, so it has it as soon as
+      // the request commits.
+      const taking = holdAccount(lateOwner.id, lateMare.id);
+      await waitForBlockedSessions(barrierClient, sending.pid, 2);
+      await sending.release();
+      account = await taking;
+      await waitForBlockedSessions(barrierClient, account.pid, 1, 15_000, { among: ownPids });
+      await account.takeHorse();
+    } finally {
+      await sending.release();
+      await account?.release();
+    }
+    const res = await applying;
+    expect([res.status, res.body.message]).toEqual([200, undefined]);
+    expect(await requestStates(young.id)).toEqual([{ status: 'DECLINED' }, { status: 'DECLINED' }]);
+    expect(await Promise.all([mareOwner.id, lateOwner.id].map(toldCount))).toEqual([1, 1]);
+    expect(await prisma.timeBack.count({ where: { appliedById: owner.id } })).toBe(1);
   }, 120_000);
 
   it('undo leaves sex and age alone where staff set the age since', async () => {

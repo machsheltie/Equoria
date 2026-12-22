@@ -212,6 +212,48 @@ describe('StaffOutage', () => {
     expect(document.body.textContent).not.toMatch(/careerWeeks|Groom\.|Rider\.|Trainer\./);
   });
 
+  // Equoria-wa1ze: a listing that ends and a request declined for good are not "moved".
+  it('says which stud listings end and which requests are declined for good, on the preview and the entry', async () => {
+    const fields = {
+      'Horse.dateOfBirth': 2,
+      'Horse.studStatus': 1,
+      'BreedingRecord.declined': 3,
+    };
+    const words =
+      'Stud listings ended because the horse is under 3 again: 1. Waiting stud requests declined for good, even if you undo this: 3.';
+    list = [
+      { ...record(8), summary: { fields, horsesUnretired: 0 } } as unknown as ReturnType<
+        typeof record
+      >,
+    ];
+    server.use(
+      http.get(`${STAFF}/time-back/preview`, () =>
+        ok({
+          windowStart: '2026-11-15T14:00:00.000Z',
+          windowEnd: '2026-11-17T14:00:00.000Z',
+          pauseSeconds: 172_800,
+          pauseDays: 2,
+          fields,
+          horsesUnretired: 0,
+          jobRuns: [],
+          unruledFields: [],
+          unprovableCounters: [],
+          overlapsTimeBackId: null,
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderWithClient(<StaffOutage onCheckinRequired={() => undefined} />);
+
+    enterOutage();
+    await user.click(screen.getByRole('button', { name: 'Show what moves' }));
+    const preview = await screen.findByLabelText('What would move');
+    expect(within(preview).getByText(words)).toBeInTheDocument();
+    expect(within(preview).getByText(/Moves 2 birth dates\.$/)).toBeInTheDocument();
+    expect(await screen.findAllByText(words)).toHaveLength(2);
+    expect(document.body.textContent).not.toMatch(/studStatus|BreedingRecord|other dates/);
+  });
+
   // Codex r2 #4: Eastern time has a 1:xx a.m. that happens twice (the night the
   // clocks go back, 1 Nov 2026) and a 2:xx a.m. that never happens (8 Mar 2026).
   const enterTimes = (began: string, ended: string) => {

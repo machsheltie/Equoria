@@ -20,11 +20,18 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from './helpers/rowLockBarrier.mjs';
+import {
   ORIGIN,
   bookStud,
   breedOwnPair,
   makeHorse,
   makePlayer,
+  seedPendingRequest,
   sharedBreed,
 } from '../modules/breeding/__tests__/helpers/studBookingFixtures.mjs';
 import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../utils/gameTime.mjs';
@@ -275,6 +282,84 @@ describe('the nightly aging pass', () => {
 
     expect(await writeGrownHorseSexes({ horseIds: ids })).toBe(0);
     expect(await Promise.all(ids.map(storedRow))).toEqual(after);
+  }, 60_000);
+
+  /** A listed stallion `days` old with a pending request from the visitor's own mare. */
+  async function askedFor(days) {
+    const stallion = await newHorse(player, 'Stallion', {
+      dateOfBirth: gameCalendarDate(new Date(), -days),
+      age: Math.floor(days / 7),
+      studStatus: 'At Private Stud',
+      studFee: 250,
+    });
+    const mare = await newHorse(visitor, 'Mare');
+    const asked = await seedPendingRequest({
+      sire: stallion,
+      dam: mare,
+      mareOwner: visitor.user,
+      stallionOwner: player.user,
+      fee: 250,
+    });
+    return { id: stallion.id, mareId: mare.id, requestId: asked.id };
+  }
+  const requestNow = id => prisma.breedingRecord.findUnique({ where: { id } });
+  const toldOf = async requestId =>
+    (await prisma.notification.findMany({ where: { userId: visitor.user.id, type: 'studRequestDeclined' } })).filter(
+      note => note.payload.requestId === requestId,
+    ).length;
+
+  it('ends the stud listing of a horse under 3 and declines his requests, once; a 3-year-old keeps his', async () => {
+    const young = await askedFor(20);
+    const grown = await askedFor(21);
+    const outside = await askedFor(20); // not one of the pass's horses
+    const horseIdsOfPass = [young.id, grown.id];
+    const listing = async id => {
+      const { sex, studStatus, studFee } = await storedRow(id);
+      return { sex, studStatus, studFee };
+    };
+    const listed = { sex: 'Stallion', studStatus: 'At Private Stud', studFee: 250 };
+
+    await processHorseBirthdays({ horseIds: horseIdsOfPass, dryRun: true });
+    expect(await listing(young.id)).toEqual(listed);
+
+    expect(await processHorseBirthdays({ horseIds: horseIdsOfPass })).toMatchObject({ errors: 0 });
+    expect(await listing(young.id)).toEqual({ sex: 'Colt', studStatus: 'Not at Stud', studFee: 0 });
+    expect(await requestNow(young.requestId)).toMatchObject({ status: 'DECLINED', declineReason: 'listingChanged' });
+    for (const other of [grown, outside]) {
+      expect(await listing(other.id)).toEqual(listed);
+      expect((await requestNow(other.requestId)).status).toBe('PENDING');
+    }
+
+    await processHorseBirthdays({ horseIds: horseIdsOfPass });
+    expect(await Promise.all([young, grown, outside].map(row => toldOf(row.requestId)))).toEqual([1, 0, 0]);
+  }, 60_000);
+
+  it('waits for the mare owner’s account before it takes the stallion, so both finish', async () => {
+    const young = await askedFor(20);
+    const accountClient = createBarrierClient();
+    try {
+      const ownPids = await appPoolSessionPids(prisma);
+      let held;
+      // What a player's own action locks: their account, then a horse.
+      const account = await holdLock(accountClient, async tx => {
+        held = tx;
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${visitor.user.id} FOR UPDATE`;
+      });
+      let passing;
+      try {
+        passing = processHorseBirthdays({ horseIds: [young.id] });
+        await waitForBlockedSessions(accountClient, account.pid, 1, 15_000, { among: ownPids });
+        // Taken at once: the pass must not hold him yet.
+        await held.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${young.id} FOR UPDATE NOWAIT`;
+      } finally {
+        await account.release();
+      }
+      expect(await passing).toMatchObject({ errors: 0 });
+      expect((await storedRow(young.id)).studStatus).toBe('Not at Stud');
+      expect((await requestNow(young.requestId)).status).toBe('DECLINED');
+    } finally {
+      await accountClient.$disconnect();
+    }
   }, 60_000);
 });
 

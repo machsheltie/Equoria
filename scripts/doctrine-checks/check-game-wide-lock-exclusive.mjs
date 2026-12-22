@@ -252,6 +252,8 @@ export const scopableEntryPoints = {
   processHorseBirthdays: /\b(horseIds|specificHorseId)\b/,
   // Equoria-wa1ze: stores Mare or Stallion for every filly and colt that has turned 3.
   writeGrownHorseSexes: /\bhorseIds\b/,
+  // Equoria-wa1ze: ends the stud listing of every horse under 3.
+  endYoungStudListings: /\bhorseIds\b/,
   processHorseAging: /\bhorseIds\b/,
   manualHorseAging: /\bhorseIds\b/,
   runNightlyTraitReveal: /\bhorseIds\b/,
