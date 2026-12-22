@@ -81,34 +81,81 @@ function measureMargins({ width, height, alpha }: AlphaPicture) {
   return found;
 }
 
-/** Horse pixels that do not touch the horse itself: bits of ground or paper. */
-function countLoosePixels({ width, height, alpha }: AlphaPicture): number {
-  const seen = new Uint8Array(alpha.length);
-  let all = 0;
-  let largest = 0;
-  for (let start = 0; start < alpha.length; start++) {
-    if (seen[start] || !isHorse(alpha[start])) continue;
-    const waiting = [start];
+/** Groups of touching pixels: every pixel `belongs` says yes to, split into its separate pieces. */
+function findPieces(
+  { width, height }: AlphaPicture,
+  belongs: (at: number) => boolean,
+  cornersTouch: boolean
+): number[][] {
+  const seen = new Uint8Array(width * height);
+  const pieces: number[][] = [];
+  for (let start = 0; start < seen.length; start++) {
+    if (seen[start] || !belongs(start)) continue;
+    const piece = [start];
     seen[start] = 1;
-    let size = 0;
-    while (waiting.length) {
-      const at = waiting.pop() as number;
-      size++;
-      const x = at % width;
-      const y = Math.floor(at / width);
+    for (let done = 0; done < piece.length; done++) {
+      const x = piece[done] % width;
+      const y = Math.floor(piece[done] / width);
       for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++) {
         for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
           const next = ny * width + nx;
-          if (seen[next] || !isHorse(alpha[next])) continue;
+          if (seen[next] || !belongs(next)) continue;
+          if (!cornersTouch && nx !== x && ny !== y) continue;
           seen[next] = 1;
-          waiting.push(next);
+          piece.push(next);
         }
       }
     }
-    all += size;
-    largest = Math.max(largest, size);
+    pieces.push(piece);
   }
-  return all - largest;
+  return pieces;
+}
+
+const total = (sizes: number[]) => sizes.reduce((sum, size) => sum + size, 0);
+
+/** Horse pixels that do not touch the horse itself: bits of ground or paper. */
+function countLoosePixels(picture: AlphaPicture): number {
+  const sizes = findPieces(picture, (at) => isHorse(picture.alpha[at]), true).map((p) => p.length);
+  return total(sizes) - Math.max(0, ...sizes);
+}
+
+/**
+ * See-through pixels shut in by horse on all sides, in the front of a Saddlebred
+ * above the knees. The paintings have no gap there: the tail and the legs, which
+ * do have gaps, are left out.
+ */
+function countHolesInFront(picture: AlphaPicture): number {
+  const { width, height, alpha } = picture;
+  const holes = findPieces(picture, (at) => !isHorse(alpha[at]), false).slice(1); // the first is the surroundings
+  const inFront = (at: number) => at % width > width * 0.36 && at < width * height * 0.7;
+  return total(holes.map((hole) => hole.filter(inFront).length));
+}
+
+/**
+ * Bites out of the ears, in pixels, largest first: narrow see-through places that
+ * a round brush 9 pixels wide cannot reach from outside, holes included.
+ */
+function measureEarBites(picture: AlphaPicture): number[] {
+  const { width, height, alpha } = picture;
+  const ears = Math.floor(height * 0.07);
+  const brush: number[][] = [];
+  for (let y = -4; y <= 4; y++)
+    for (let x = -4; x <= 4; x++) if (x * x + y * y <= 20) brush.push([x, y]);
+  const horseAt = (x: number, y: number) =>
+    x >= 0 && x < width && y >= 0 && isHorse(alpha[y * width + x]);
+  const reached = new Uint8Array(width * height);
+  for (let y = -4; y < ears + 4; y++) {
+    for (let x = -4; x < width + 4; x++) {
+      if (brush.some(([bx, by]) => horseAt(x + bx, y + by))) continue;
+      for (const [bx, by] of brush) {
+        if (x + bx >= 0 && x + bx < width && y + by >= 0) reached[(y + by) * width + x + bx] = 1;
+      }
+    }
+  }
+  const missed = (at: number) => at < ears * width && !reached[at] && !isHorse(alpha[at]);
+  return findPieces(picture, missed, true)
+    .map((piece) => piece.length)
+    .sort((a, b) => b - a);
 }
 
 /**
@@ -135,6 +182,27 @@ describe('every cut-out holds the whole horse and nothing else', () => {
     expect(changed.filter((difference) => Math.abs(difference) > slack)).toEqual([]);
     expect(measureMargins(picture)).toEqual({ top: 6, bottom: 6, left: 6, right: 6 });
     expect(countLoosePixels(picture)).toBeLessThan(20);
+  });
+});
+
+/**
+ * The approved shapes above were measured from the cut-outs, so they cannot see
+ * damage that was already there. This rule does not depend on them: all 94
+ * Saddlebreds are painted in one pose, with solid ears, head, neck and body.
+ * White ears once lost the fur inside their outline (14 to 17 pixels a bite);
+ * whole ones show no more than 8, plus the real notch between the two ears.
+ */
+describe('no Saddlebred has a hole in its front half or a bite out of its ears', () => {
+  const limit = 12;
+
+  it.each(coatPortraits)('%s', (file) => {
+    const picture = readWebpAlpha(
+      readFileSync(join(publicFolder, `${saddlebreds}/cutout/${file}`))
+    );
+    expect.soft(countHolesInFront(picture)).toBeLessThan(limit);
+    const [notchBetweenEars, largestBite = 0] = measureEarBites(picture);
+    expect.soft(notchBetweenEars).toBeGreaterThan(20);
+    expect.soft(largestBite).toBeLessThan(limit);
   });
 });
 
