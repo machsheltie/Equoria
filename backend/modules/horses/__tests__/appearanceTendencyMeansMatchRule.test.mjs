@@ -86,7 +86,7 @@ describe('breed seed appearance-tendency means match the rule (Equoria-r9xfn)', 
     for (const name of breedsWithoutBay) {
       expect([name, ruleComputedMeans(seeds.get(name)).bayBlackDistribution]).toEqual([name, null]);
       const profile = copyOf(name);
-      profile.alleleWeights.A_Agouti = { 'a/a': 0.5, 'A/a': 0.5 };
+      profile.alleleWeights.A_Agouti = { 'a/a': 0.5, 'At/a': 0.5 };
       expect(staleAppearanceTendencyMeans(name, profile)).toHaveLength(1);
     }
   });
