@@ -22,7 +22,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import LiveTraitDetailModal from '../../components/traits/LiveTraitDetailModal';
 import { useHorseTraits, useMarkTraitsSeen, type HorseTrait } from '../../hooks/useHorseTraits';
 import type { Horse } from './HorseDetailPageTypes';
@@ -32,6 +32,8 @@ import ColorGeneticsSection from './genetics/ColorGeneticsSection';
 import { visitTraitDiscovery } from './genetics/visitTraitDiscovery';
 import { useHorseVisitData } from './horseVisitContext';
 import type { HorseVisit } from '@/lib/api/studs';
+import '@/styles/horsePage.css';
+import '@/styles/horseGenetics.css';
 
 /** Normalize a trait name/key to a comparable token. */
 function normalizeTraitToken(value: string): string {
@@ -73,27 +75,28 @@ const OwnerGeneticsTab: React.FC<{ horse: Horse }> = ({ horse }) => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-8 h-8 animate-spin text-[var(--gold-primary)]" />
-        <span className="ml-3 text-[rgb(160,175,200)]">Loading genetics data...</span>
+      <div className="horse-genetics">
+        <div className="horse-page-loading">
+          <span>Loading genetics data...</span>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="glass-panel p-6 border border-[var(--role-danger-border)] rounded-lg">
-        <div className="flex items-center text-[var(--status-danger)] mb-2">
-          <AlertCircle className="w-5 h-5 mr-2" />
-          <h4 className="font-semibold">Error Loading Genetics Data</h4>
+      <div className="horse-page-notice horse-page-notice--danger">
+        <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+        <div className="horse-page-notice__body">
+          <h4 className="horse-page-notice__title">Error Loading Genetics Data</h4>
+          <p className="horse-page-text">{userMessageFor(error).message}</p>
         </div>
-        <p className="text-[var(--status-danger)] text-sm">{userMessageFor(error).message}</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="horse-genetics">
       {classification && (
         <TraitDiscovery
           revealed={traits}
@@ -129,7 +132,7 @@ const VisitorGeneticsTab: React.FC<{ visit: HorseVisit }> = ({ visit }) => {
   const discovery = visitTraitDiscovery(visit);
   const [selectedTrait, setSelectedTrait] = useState<HorseTrait | null>(null);
   return (
-    <div className="space-y-8">
+    <div className="horse-genetics">
       <TraitDiscovery
         revealed={discovery.revealed}
         dormant={discovery.dormant}

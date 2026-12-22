@@ -9,9 +9,10 @@
 
 import React from 'react';
 import { Link } from 'react-router';
-import { Loader2 } from 'lucide-react';
 import { ErrorState } from '@/components/ui/state';
 import { useHorseCoatGenetics } from '@/hooks/useHorseCoatGenetics';
+import '@/styles/horsePage.css';
+import '@/styles/horseGenetics.css';
 
 /** Authored name and meaning for each locus, keyed by the stored locus id. */
 const LOCI: Record<string, { label: string; meaning: string }> = {
@@ -81,58 +82,48 @@ const ColorGeneticsSection: React.FC<{ horseId: number | string }> = ({ horseId 
 
   return (
     <section data-testid="color-genetics-section">
-      <h3 className="type-section-heading mb-3">Color Genetics</h3>
+      <h3 className="horse-page-title">Color Genetics</h3>
       {query.isLoading && (
-        <div role="status" className="flex items-center gap-2 py-4 text-[var(--text-secondary)]">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        <div role="status" className="horse-page-loading">
           <span>Loading color genetics...</span>
         </div>
       )}
       {query.isError && (
-        <ErrorState
-          message="Could not load color genetics."
-          retry={{ label: 'Try Again', onClick: () => query.refetch() }}
-        />
+        <div className="horse-genetics__error">
+          <ErrorState
+            message="Could not load color genetics."
+            retry={{ label: 'Try Again', onClick: () => query.refetch() }}
+          />
+        </div>
       )}
       {query.isSuccess && query.data === null && (
-        <p className="text-[var(--text-secondary)]">
-          No color genetics are recorded for this horse.
-        </p>
+        <p className="horse-page-quiet">No color genetics are recorded for this horse.</p>
       )}
       {query.isSuccess && query.data && !genotype && (
-        <p data-testid="color-genetics-untested" className="text-[var(--text-secondary)]">
+        <p data-testid="color-genetics-untested" className="horse-page-text">
           This horse&apos;s color genetics are a secret until they are tested. The Veterinarian
           offers Genetic Testing.{' '}
-          <Link to="/vet" className="text-[var(--gold-primary)] underline">
+          <Link to="/vet" className="horse-page-link">
             Visit the Vet Clinic
           </Link>
         </p>
       )}
       {query.isSuccess && genotype && (
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm" data-testid="color-genotype-table">
+        <div className="horse-genetics__table-scroll">
+          <table className="horse-page-table" data-testid="color-genotype-table">
             <thead>
-              <tr className="text-left text-[var(--text-secondary)]">
-                <th className="px-3 py-2">Gene</th>
-                <th className="px-3 py-2">Alleles</th>
-                <th className="px-3 py-2">What it does</th>
+              <tr>
+                <th>Gene</th>
+                <th>Alleles</th>
+                <th>What it does</th>
               </tr>
             </thead>
             <tbody>
               {Object.entries(genotype).map(([locus, alleles]) => (
-                <tr key={locus} className="border-t border-[var(--frosted-border)]">
-                  <th
-                    scope="row"
-                    className="px-3 py-2 text-left font-medium text-[var(--text-primary)]"
-                  >
-                    {locusLabel(locus)}
-                  </th>
-                  <td className="px-3 py-2 font-mono text-[var(--gold-primary)]">
-                    {String(alleles)}
-                  </td>
-                  <td className="px-3 py-2 text-[var(--text-secondary)]">
-                    {LOCI[locus]?.meaning ?? ''}
-                  </td>
+                <tr key={locus}>
+                  <th scope="row">{locusLabel(locus)}</th>
+                  <td className="horse-page-notation horse-genetics__alleles">{String(alleles)}</td>
+                  <td className="horse-genetics__meaning">{LOCI[locus]?.meaning ?? ''}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,0 +1,173 @@
+/**
+ * The Genetics section on the horse page (Equoria-mz0at.8; Q-DESK-922): trait
+ * chips and the color genotype, lettered on dark slate. Built on horsePage.css,
+ * which supplies the titles, table, links, notices and the loading ring; only
+ * what this section adds lives here. Import it after '@/styles/horsePage.css'.
+ * The trait chips themselves are styled in traitDiscovery.css.
+ */
+
+.horse-genetics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+:where(.horse-genetics) p {
+  margin: 0;
+}
+
+/* Trait Discovery's heading takes the page's section title look. */
+.horse-genetics .trait-discovery__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-3);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+.horse-genetics .trait-discovery__heading::after {
+  flex: 1 1 var(--space-6);
+  height: 1px;
+  background: linear-gradient(90deg, var(--gold-dim), transparent);
+  content: '';
+}
+
+/* ── Genotype ──────────────────────────────────────────────────────── */
+
+/* Cells wrap; the scroll is only for very large text. */
+.horse-genetics__table-scroll {
+  overflow-x: auto;
+}
+
+/* The empty trait list's explanation reads as a quiet sentence, not capitals. */
+.horse-genetics .trait-discovery__empty .trait-discovery__quiet {
+  max-width: 65ch;
+  font-size: var(--text-sm);
+  letter-spacing: normal;
+  line-height: var(--leading-normal);
+  text-transform: none;
+}
+
+.horse-genetics__alleles {
+  white-space: nowrap;
+}
+
+.horse-genetics__meaning {
+  color: var(--text-secondary);
+}
+
+/*
+ * On a phone three columns leave the description a few words wide, so each gene
+ * reads as name and alleles with the description on its own line below.
+ */
+@media (max-width: 559px) {
+  .horse-genetics .horse-page-table,
+  .horse-genetics .horse-page-table :is(thead, tbody) {
+    display: block;
+  }
+
+  .horse-genetics .horse-page-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--horse-page-ridge);
+  }
+
+  .horse-genetics .horse-page-table thead tr {
+    border-bottom-color: var(--gold-dim);
+  }
+
+  .horse-genetics .horse-page-table :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .horse-genetics .horse-page-table :is(th, td):last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Leave the title its words; the gilt rule takes only what is left. */
+  .horse-genetics :is(.horse-page-title, .trait-discovery__heading) {
+    gap: var(--space-2);
+  }
+
+  .horse-genetics :is(.horse-page-title, .trait-discovery__heading)::after {
+    flex-basis: 0;
+  }
+}
+
+/* ── Failed color read ─────────────────────────────────────────────── */
+
+/*
+ * The shared ErrorState keeps its alert, heading, focus and retry button; here
+ * its centered card becomes the page's two-hairline notice.
+ */
+.horse-genetics__error > div,
+.horse-genetics__error > div > div {
+  justify-content: flex-start;
+  padding: 0;
+}
+
+/* Mark on the left; title, words and button beside it. */
+.horse-genetics__error [role='alert'].glass-panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  justify-items: start;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--status-warning);
+  border-bottom: 1px solid var(--status-warning);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-align: left;
+}
+
+.horse-genetics__error [role='alert'] > * {
+  grid-column: 2;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.horse-genetics__error [role='alert'] > :first-child {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 0;
+  background: none;
+}
+
+.horse-genetics__error [role='alert'] > :first-child svg {
+  width: 20px;
+  height: 20px;
+}
+
+.horse-genetics__error [role='alert'] p {
+  color: var(--text-primary);
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+@media (forced-colors: active) {
+  .horse-genetics__meaning {
+    color: CanvasText;
+  }
+}
