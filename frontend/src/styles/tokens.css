@@ -1186,3 +1186,81 @@
     --roster-column-min: max(8.5rem, 14.5%); /* six */
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/*  STABLE HOME (Equoria-7ho8q.5)                                              */
+/*                                                                             */
+/*  The yard's materials, drawn until the approved paintings arrive            */
+/*  (Equoria-7ho8q.7). Words sit only on the timber or the slate: 6.4:1 or     */
+/*  better. Positions are in pages/stable-home/yardPlaces.css.                 */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* The top bar on /, which has no trail of links under it; the wide yard fits below it */
+  --stable-home-top-bar: calc(3.45rem + 1px);
+
+  --yard-ground: #122d3c; /* grass at night */
+  --yard-flower: rgba(94, 138, 255, 0.75);
+  --yard-boards:
+    linear-gradient(180deg, rgba(8, 14, 32, 0.45) 0%, transparent 35%, rgba(8, 14, 32, 0.25) 100%),
+    linear-gradient(90deg, rgba(228, 172, 104, 0.2) 0%, transparent 45%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(20, 32, 56, 0.6) 0 1px,
+      rgba(214, 230, 250, 0.16) 1px 2px,
+      transparent 2px 12px
+    ),
+    #46617c;
+  --yard-roof:
+    linear-gradient(
+      180deg,
+      rgba(150, 214, 205, 0.16) 0%,
+      transparent 40%,
+      rgba(3, 10, 18, 0.5) 100%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(4, 14, 22, 0.5) 0 1px,
+      rgba(140, 205, 200, 0.1) 1px 2px,
+      transparent 2px 11px
+    ),
+    #1a404f;
+  --yard-stall:
+    radial-gradient(ellipse 75% 80% at 50% 45%, transparent 30%, rgba(3, 5, 12, 0.7) 100%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 17px),
+    linear-gradient(180deg, #11131f 0%, #1a1718 78%, #0d0c12 100%);
+  --yard-stall-lit:
+    radial-gradient(
+      ellipse 85% 95% at 12% 22%,
+      rgba(255, 183, 92, 0.5),
+      rgba(228, 150, 70, 0.16) 55%,
+      transparent 80%
+    ),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 17px),
+    linear-gradient(180deg, #33231a 0%, #2a1d18 78%, #150f10 100%);
+  --yard-timber:
+    repeating-linear-gradient(180deg, transparent 0 13px, rgba(10, 6, 4, 0.16) 13px 14px),
+    linear-gradient(180deg, #3a2a1c 0%, #2a2018 100%);
+  --yard-timber-edge: #5d4630; /* the worn lip along the top of a sill */
+  --yard-post: linear-gradient(90deg, #3a2a1c 0%, #2f2319 45%, #1a130e 100%);
+  --yard-chain: #8b7635;
+  --yard-slate: linear-gradient(180deg, #141e34 0%, #101a2d 100%);
+
+  --yard-gilt: #c8a84e;
+  --yard-gilt-lit: #ecd893;
+  --yard-gilt-shade: #6f5a22;
+  --yard-silver: #8f9aa8;
+  --yard-silver-lit: #c4ccd6;
+  --yard-silver-shade: #454e5c;
+  --yard-bronze: #a5623a;
+  --yard-bronze-lit: #cd7f4a;
+  --yard-bronze-shade: #57301a;
+
+  --yard-door-glow: radial-gradient(
+    ellipse 50% 50% at 50% 52%,
+    rgba(228, 172, 104, 0.42),
+    rgba(201, 162, 39, 0.16) 55%,
+    transparent 100%
+  );
+  --yard-spark: #f5e6a3;
+}

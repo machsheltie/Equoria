@@ -1,0 +1,239 @@
+/**
+ * Where everything stands in the stable yard (Equoria-7ho8q.5).
+ *
+ * Numbers are pixels on the painting, from the art brief; --yard-px is the size
+ * of one of them on screen. A sill hangs straight under its opening, so it has
+ * no --y. When the real paintings arrive (Equoria-7ho8q.7) only this file, the
+ * list in yardPaintings.ts and the STABLE HOME tokens change.
+ *
+ * yardPlaces.test.ts reads these numbers: keep one rule per piece, and the same
+ * screen questions as yardPaintings.ts.
+ */
+
+/* ── Tablet, and anything the other two do not take ────────────────── */
+
+.stable-yard__view {
+  --art-w: 1200;
+  --art-h: 1200;
+  --door-foot: 685; /* where the step ends */
+  --yard-foot: 32px; /* plain ground under the painting, so a sill can grow */
+  --yard-height: 100cqi;
+  --yard-scene-w: 100cqi;
+  --yard-px: calc(var(--yard-scene-w) / var(--art-w));
+
+  /* The stand-in picture, and where its foot fades into the grass */
+  --pic-x: -1371;
+  --pic-y: -223;
+  --pic-w: 3168;
+  --pic-turn: 1;
+  --fade-from: 860;
+  --fade-to: 1110;
+}
+
+.yard-place--door {
+  --x: 464;
+  --y: 440;
+  --w: 250;
+  --h: 245;
+  --step-h: 60;
+}
+
+.yard-place--first {
+  --x: 758;
+  --y: 230;
+  --w: 334;
+  --h: 280;
+  --sill-x: 734;
+  --sill-w: 382;
+  --sill-h: 140;
+}
+
+.yard-place--second {
+  --x: 490;
+  --y: 740;
+  --w: 260;
+  --h: 200;
+  --sill-x: 470;
+  --sill-w: 300;
+  --sill-h: 140;
+}
+
+.yard-place--third {
+  --x: 858;
+  --y: 760;
+  --w: 210;
+  --h: 155;
+  --sill-x: 842;
+  --sill-w: 242;
+  --sill-h: 135;
+}
+
+.yard-place--slate {
+  --x: 84;
+  --y: 330;
+  --w: 360;
+  --h: 540;
+}
+
+.yard-place--post {
+  --x: 204;
+  --y: 240;
+  --w: 120;
+  --h: 670;
+  --hook-x: 264;
+  --hook-y: 270;
+}
+
+/* ── Phone ─────────────────────────────────────────────────────────── */
+
+@media (max-width: 639.98px) {
+  .stable-yard__view {
+    --art-w: 900;
+    --art-h: 1800;
+    --door-foot: 596;
+    --yard-height: 200cqi;
+    --pic-x: -1966;
+    --pic-y: -393;
+    --pic-w: 3485;
+    --fade-from: 760;
+    --fade-to: 1075;
+  }
+
+  .yard-place--door {
+    --x: 30;
+    --y: 350;
+    --w: 320;
+    --h: 246;
+    --step-h: 56;
+  }
+
+  .yard-place--first {
+    --x: 400;
+    --y: 100;
+    --w: 440;
+    --h: 360;
+    --sill-x: 370;
+    --sill-w: 500;
+    --sill-h: 150;
+  }
+
+  .yard-place--second {
+    --x: 54;
+    --y: 1380;
+    --w: 320;
+    --h: 220;
+    --sill-x: 30;
+    --sill-w: 368;
+    --sill-h: 150;
+  }
+
+  .yard-place--third {
+    --x: 540;
+    --y: 1385;
+    --w: 240;
+    --h: 170;
+    --sill-x: 520;
+    --sill-w: 280;
+    --sill-h: 150;
+  }
+
+  .yard-place--slate {
+    --x: 225;
+    --y: 690;
+    --w: 600;
+    --h: 660;
+  }
+
+  .yard-place--post {
+    --x: 465;
+    --y: 615;
+    --w: 120;
+    --h: 695;
+    --hook-x: 525;
+    --hook-y: 645;
+  }
+}
+
+/* ── Wide ──────────────────────────────────────────────────────────── */
+
+@media (min-width: 1024px) and (min-aspect-ratio: 1 / 1), (min-width: 1376px) {
+  .stable-yard__view {
+    --art-w: 1920;
+    --art-h: 1080;
+    --door-foot: 823;
+    --yard-foot: 0px;
+
+    /*
+     * The yard fills the screen between the bars. Never squarer than 1.6:1, so
+     * the sides cut nothing off, nor flatter than 2.66:1, so the top and bottom
+     * do not either.
+     */
+    --yard-room: calc(
+      100svh - var(--stable-home-top-bar) - var(--bottom-nav-height) - var(--safe-area-bottom)
+    );
+    --yard-height: max(37.5cqi, min(62.5cqi, clamp(480px, var(--yard-room), 860px)));
+    --yard-scene-w: max(100cqi, var(--yard-height) * 16 / 9);
+
+    /* Turned round, so the door is to the left of the stalls */
+    --pic-x: -441;
+    --pic-y: 0;
+    --pic-w: 2851;
+    --pic-turn: -1;
+    --fade-from: 1080;
+    --fade-to: 1200;
+  }
+
+  .yard-place--door {
+    --x: 536;
+    --y: 600;
+    --w: 220;
+    --h: 223;
+    --step-h: 60;
+  }
+
+  .yard-place--first {
+    --x: 866;
+    --y: 330;
+    --w: 390;
+    --h: 328;
+    --sill-x: 842;
+    --sill-w: 438;
+    --sill-h: 130;
+  }
+
+  .yard-place--second {
+    --x: 1306;
+    --y: 423;
+    --w: 250;
+    --h: 200;
+    --sill-x: 1288;
+    --sill-w: 286;
+    --sill-h: 120;
+  }
+
+  .yard-place--third {
+    --x: 1596;
+    --y: 437;
+    --w: 214;
+    --h: 160;
+    --sill-x: 1582;
+    --sill-w: 242;
+    --sill-h: 116;
+  }
+
+  .yard-place--slate {
+    --x: 96;
+    --y: 380;
+    --w: 340;
+    --h: 520;
+  }
+
+  .yard-place--post {
+    --x: 206;
+    --y: 270;
+    --w: 120;
+    --h: 630;
+    --hook-x: 266;
+    --hook-y: 300;
+  }
+}
