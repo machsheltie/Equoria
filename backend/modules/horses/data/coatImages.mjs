@@ -181,7 +181,6 @@ const morgan = paintedBreed(
     'Rose Grey',
     'Steel Grey',
     'White Grey',
-    'Classic Palomino',
     'Bay Dun Roan',
     'Bay Roan',
     'Blue Roan',
@@ -214,6 +213,8 @@ const morgan = paintedBreed(
   {
     'Dapple Grey': 2,
     'Chocolate Palomino': 2,
+    // Owner ruling 2026-12-22: a painting she named Standard Palomino is the regular palomino.
+    'Classic Palomino': 3,
     'Dark Palomino': 2,
     'Golden Palomino': 2,
     'Isabella Palomino': 2,

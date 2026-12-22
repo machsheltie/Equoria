@@ -19,10 +19,11 @@ const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.me
 const breeds = [
   {
     breed: 'Morgan',
-    paintings: 89,
+    paintings: 91,
     several: {
       'Dapple Grey': 2,
       'Chocolate Palomino': 2,
+      'Classic Palomino': 3,
       'Dark Palomino': 2,
       'Golden Palomino': 2,
       'Isabella Palomino': 2,

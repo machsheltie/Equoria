@@ -55,7 +55,7 @@ WITH portraits(breed_name, folder, color_name, image_name, paintings) AS (
     ('Morgan', '/images/breeds/morgan', 'Rose Grey', 'rosegrey', 1),
     ('Morgan', '/images/breeds/morgan', 'Steel Grey', 'steelgrey', 1),
     ('Morgan', '/images/breeds/morgan', 'White Grey', 'whitegrey', 1),
-    ('Morgan', '/images/breeds/morgan', 'Classic Palomino', 'classicpalomino', 1),
+    ('Morgan', '/images/breeds/morgan', 'Classic Palomino', 'classicpalomino', 3),
     ('Morgan', '/images/breeds/morgan', 'Bay Dun Roan', 'baydunroan', 1),
     ('Morgan', '/images/breeds/morgan', 'Bay Roan', 'bayroan', 1),
     ('Morgan', '/images/breeds/morgan', 'Blue Roan', 'blueroan', 1),

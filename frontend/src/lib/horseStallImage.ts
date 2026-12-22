@@ -112,7 +112,7 @@ const coatCutOuts = new Map<string, CoatPortraits>([
     smokyblack smokycream wildperlino baydun cremellodun
     dunalino dunskin grulla perlinodun reddun
     sealbrowndunskin sealdun smokycreamdun smokygrulla fleabittengrey
-    lightdapplegrey rosegrey steelgrey whitegrey classicpalomino
+    lightdapplegrey rosegrey steelgrey whitegrey
     baydunroan bayroan blueroan buckskinroan grullaroan
     palominoroan perlinoroan reddunroan redroan sealbrownroan
     blacksealbrown chocolatesealbrown darksealbrown lightsealbrown mahoganysealbrown
@@ -123,6 +123,7 @@ const coatCutOuts = new Map<string, CoatPortraits>([
       {
         dapplegrey: 2,
         chocolatepalomino: 2,
+        classicpalomino: 3,
         darkpalomino: 2,
         goldenpalomino: 2,
         isabellapalomino: 2,

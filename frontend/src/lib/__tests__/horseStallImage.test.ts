@@ -25,7 +25,7 @@ const withoutEnding = (file: string) => file.replace(/\.[a-z]+$/, '');
 /** The breeds with a painting for each coat color: folder, how many paintings. */
 const paintedBreeds: [folder: string, paintings: number][] = [
   ['/images/breeds/american_saddlebred', 92],
-  ['/images/breeds/morgan', 89],
+  ['/images/breeds/morgan', 91],
   ['/images/breeds/adaev', 67],
   ['/images/breeds/abyssinian', 46],
   ['/images/breeds/abacoBarb', 20],
