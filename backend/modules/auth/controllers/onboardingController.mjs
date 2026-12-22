@@ -312,29 +312,25 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
       let breedGeneticProfile = null;
       // Equoria-41k97: the breed's name decides the sparse mane and tail roll.
       let starterBreedName = null;
-      try {
-        const breedRows = await prisma.$queryRaw`
-          SELECT name, "breedGeneticProfile"
-          FROM breeds
-          WHERE id = ${normalizedBreedId}
-        `;
-        starterBreedName = breedRows?.[0]?.name ?? null;
-        const profile = breedRows?.[0]?.breedGeneticProfile ?? null;
-        // JSONB guard (CONTRIBUTING.md): a JsonValue may be null, primitive,
-        // array, or object — only treat a plain object as a usable profile.
-        if (
-          profile !== null &&
-          profile !== undefined &&
-          typeof profile === 'object' &&
-          !Array.isArray(profile)
-        ) {
-          breedGeneticProfile = profile;
-        }
-      } catch (lookupErr) {
-        logger.warn(
-          `[onboardingController.advanceOnboarding] Failed to load breedGeneticProfile for breed ${normalizedBreedId}: ${lookupErr.message}. Falling back to generic defaults.`,
-        );
-        breedGeneticProfile = null;
+      // Equoria-it6qe: a failed read fails the request before anything is written,
+      // so the player presses again. A coat rolled without the breed's rules could
+      // be one the breed cannot have, and this step can only be done once.
+      const breedRows = await prisma.$queryRaw`
+        SELECT name, "breedGeneticProfile"
+        FROM breeds
+        WHERE id = ${normalizedBreedId}
+      `;
+      starterBreedName = breedRows?.[0]?.name ?? null;
+      const profile = breedRows?.[0]?.breedGeneticProfile ?? null;
+      // JSONB guard (CONTRIBUTING.md): a JsonValue may be null, primitive,
+      // array, or object — only treat a plain object as a usable profile.
+      if (
+        profile !== null &&
+        profile !== undefined &&
+        typeof profile === 'object' &&
+        !Array.isArray(profile)
+      ) {
+        breedGeneticProfile = profile;
       }
 
       starterColorGenotype = generateGenotype(breedGeneticProfile);
