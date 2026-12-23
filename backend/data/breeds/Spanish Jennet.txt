@@ -1,3 +1,7 @@
+-- Colors (Equoria-r1hmx, 2026-12-23): dun D/nd2 starts at 0.005, about 1 horse in 200, from registered horses
+-- (Q-DESK-681 A), with every dun shade. Frame and sabino take one small step down each: no typed horse is known
+-- with either gene (Q-DESK-684, 760, 682 B). Rabicano stays as it was until the owner answers Q-DESK-1091.
+-- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -15,11 +19,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n",
       "n/Cr"
     ],
-    "D_Dun": [
-      "nd1/nd1",
-      "nd1/nd2",
-      "nd2/nd2"
-    ],
+    "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2", "D/nd2"],
     "Z_Silver": [
       "n/n"
     ],
@@ -86,11 +86,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 0.88,
       "n/Cr": 0.12
     },
-    "D_Dun": {
-      "nd1/nd1": 0.1,
-      "nd1/nd2": 0.15,
-      "nd2/nd2": 0.75
-    },
+    "D_Dun": {"nd1/nd1": 0.1, "nd1/nd2": 0.15, "nd2/nd2": 0.745, "D/nd2": 0.005},
     "Z_Silver": {
       "n/n": 1
     },
@@ -111,14 +107,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "TO/to": 0.32,
       "TO/TO": 0.03
     },
-    "O_FrameOvero": {
-      "n/n": 0.88,
-      "O/n": 0.12
-    },
-    "SB1_Sabino1": {
-      "n/n": 0.85,
-      "SB1/n": 0.15
-    },
+    "O_FrameOvero": {"n/n": 0.93, "O/n": 0.07},
+    "SB1_Sabino1": {"n/n": 0.9, "SB1/n": 0.1},
     "SW_SplashWhite": {
       "n/n": 1
     },
@@ -200,7 +190,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Grulla": {"light": 0.2, "standard": 0.2, "mouse": 0.2, "slate": 0.2, "dark": 0.2},
+    "Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Red Dun": {"light": 0.4, "standard": 0.3, "dark": 0.3},
+    "Seal Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Dunalino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Cremello Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Grulla": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Cream Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

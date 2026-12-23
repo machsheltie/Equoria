@@ -1,3 +1,6 @@
+-- Colors (Equoria-718a9, 2026-12-23): chestnut takes one small step down (Q-DESK-682 B) and face white one
+-- small step down (Q-DESK-783 A). Rabicano is 0: no pure-breed evidence (Q-DESK-760). Dun stays as it was;
+-- piebald waits for gene proof (Q-DESK-684). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -69,11 +72,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {
-      "e/e": 0.2,
-      "E/e": 0.45,
-      "E/E": 0.35
-    },
+    "E_Extension": {"e/e": 0.15, "E/e": 0.5, "E/E": 0.35},
     "A_Agouti": {"a/a": 0.3, "A/a": 0.3564, "A/A": 0.1584, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09, "A+/A": 0.0016, "A+/a": 0.0036},
     "Cr_Cream": {
       "n/n": 1
@@ -133,10 +132,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.55,
-      "star": 0.22,
-      "strip": 0.12,
-      "blaze": 0.04,
+      "none": 0.6,
+      "star": 0.2,
+      "strip": 0.1,
+      "blaze": 0.03,
       "snip": 0.07
     },
     "legsGeneralProbability": 0.2,
@@ -152,7 +151,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.18,
     "flaxen": 0.06,
     "pangare": 0.1,
-    "rabicano": 0.04
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
