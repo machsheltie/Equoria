@@ -1,7 +1,10 @@
 /**
- * Roster card Bad health line (Equoria-7ho8q.4; owner ruling q28): her sentence
- * moves to the horse's card, with "and fed" when hunger is Fair or Bad, and the
- * card's button is described by it.
+ * The Roster card does not spell out Bad health (Equoria-bp06u).
+ *
+ * Old contract (Equoria-7ho8q.4, q28): the card said "<name> is in bad health and
+ * needs to be vetted (and fed)." and its button was described by that sentence.
+ * New contract (Stacey, 2026-12-23): the sentence is off the card, because the
+ * Fed, Shod, Groomed, Vetted and Can Train marks at its foot already show it.
  */
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
@@ -22,39 +25,22 @@ function card(extra: Partial<HorseCardData>) {
   return render(<HorseCard horse={horse} onClick={() => {}} />);
 }
 
-describe('HorseCard Bad health line (Equoria-7ho8q.4, q28)', () => {
-  it('says the horse needs the vet and describes the card button with it', () => {
-    card({});
-    expect(screen.getByRole('button', { name: 'View Blaze' })).toHaveAccessibleDescription(
-      'Blaze is in bad health and needs to be vetted.'
-    );
-  });
+describe('HorseCard in Bad health (Equoria-bp06u)', () => {
+  it.each(['Good', 'Fair', 'Bad'] as const)(
+    'neither shows nor announces the sentence when hunger is %s',
+    (feedHealth) => {
+      card({ feedHealth });
+      expect(screen.queryByText(/bad health/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'View Blaze' })).not.toHaveAttribute(
+        'aria-describedby'
+      );
+    }
+  );
 
-  it.each(['Fair', 'Bad'] as const)('adds "and fed" when hunger is %s', (feedHealth) => {
-    card({ feedHealth });
-    expect(
-      screen.getByText('Blaze is in bad health and needs to be vetted and fed.')
-    ).toBeInTheDocument();
-  });
-
-  it('says "This horse" for an unnamed one', () => {
-    card({ name: 'unnamed' });
-    expect(
-      screen.getByText('This horse is in bad health and needs to be vetted.')
-    ).toBeInTheDocument();
-  });
-
-  it.each(['Fair', 'retired'] as const)('says nothing when health is %s', (displayedHealth) => {
-    card({ displayedHealth, feedHealth: 'Bad' });
-    expect(screen.queryByText(/bad health/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View Blaze' })).not.toHaveAttribute(
-      'aria-describedby'
-    );
-  });
-
-  it('pairs the red words with a warning mark, not color alone (Equoria-f1gh2)', () => {
-    card({});
-    const mark = screen.getByText(/bad health/).parentElement?.querySelector('svg');
-    expect(mark).toHaveAttribute('aria-hidden', 'true');
+  it('keeps every care mark at the foot of the card', () => {
+    card({ feedHealth: 'Bad' });
+    for (const label of ['Fed', 'Shod', 'Groomed', 'Vetted', 'Can Train']) {
+      expect(screen.getByRole('button', { name: 'View Blaze' })).toHaveTextContent(label);
+    }
   });
 });

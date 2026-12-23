@@ -1,6 +1,6 @@
 /**
- * The Roster's Bad health line (owner ruling q28), the same on a horse's card
- * and in its list row (Equoria-7ho8q.4, Equoria-f1gh2).
+ * The Bad health line (owner ruling q28) of the Roster's list rows. The horse
+ * cards do not say it: Stacey, 2026-12-23, their care marks already show it.
  */
 
 import { AlertTriangle } from 'lucide-react';

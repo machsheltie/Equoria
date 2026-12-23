@@ -5,7 +5,7 @@
  *   roster-gallery            the collection; skips drawing bays off screen
  *   roster-portrait           the link that fills a bay
  *     __horse (--stand-in), __crest, __winner       in the opening
- *     __name (--unnamed), __facts, __states, __state, __mark, __warning     on the sill
+ *     __name (--unnamed), __facts, __states, __state, __mark                on the sill
  */
 
 /* Pieces and sizes that approved art replaces (Equoria-1sx3d.10). */
@@ -220,17 +220,6 @@
   --roster-mark: var(--roster-mark-breeding);
 }
 
-.roster-portrait__warning {
-  margin-top: 2px;
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--horse-page-ridge);
-  color: var(--status-danger);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
 @media (min-width: 1024px) {
   .roster-gallery {
     --roster-crest-size: 100px;
@@ -268,8 +257,7 @@
   .roster-portrait .roster-portrait__crest,
   .roster-portrait .roster-portrait__name,
   .roster-portrait .roster-portrait__facts,
-  .roster-portrait .roster-portrait__states,
-  .roster-portrait .roster-portrait__warning {
+  .roster-portrait .roster-portrait__states {
     color: CanvasText;
   }
 

@@ -5,7 +5,3 @@
   flex-direction: column;
   justify-content: flex-start;
 }
-
-.horse-card__bad-health {
-  margin: var(--space-2) var(--space-3) 0;
-}

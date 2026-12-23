@@ -171,7 +171,7 @@ describe('a stand-in shape for a breed not painted yet (Q-DESK-984)', () => {
   });
 });
 
-describe('winners and bad health', () => {
+describe('winners', () => {
   it('frames only a horse that has won, and says so', () => {
     renderHorses([
       makeHorse({ id: 1, hasChampionship: true }),
@@ -189,21 +189,18 @@ describe('winners and bad health', () => {
     expect(screen.getAllByText('Show winner')).toHaveLength(1);
   });
 
-  it('says who is in bad health in the approved words, and only then', () => {
+  // Old contract (q28): a bay said "<name> is in bad health and needs to be vetted
+  // (and fed)." New contract (Stacey, 2026-12-23, Equoria-bp06u): no horse card
+  // on the stable page says it; what the horse needs is told in its Care words.
+  it('does not spell out bad health, and still says what care is needed', () => {
     renderHorses([
       makeHorse({ id: 1, name: 'Moonflower', displayedHealth: 'Bad' }),
       makeHorse({ id: 2, name: 'Iron Vale', displayedHealth: 'Bad', feedHealth: 'Bad' }),
-      makeHorse({ id: 3, name: 'unnamed', displayedHealth: 'Bad' }),
-      makeHorse({ id: 4, displayedHealth: 'Fair' }),
-      makeHorse({ id: 5, displayedHealth: undefined }),
-      makeHorse({ id: 6, displayedHealth: 'retired', ageYears: 22 }),
     ]);
-    const warnings = [...document.querySelectorAll('.roster-portrait__warning')];
-    expect(warnings.map((warning) => warning.textContent)).toEqual([
-      'Moonflower is in bad health and needs to be vetted.',
-      'Iron Vale is in bad health and needs to be vetted and fed.',
-      'This horse is in bad health and needs to be vetted.',
-    ]);
+    expect(screen.queryByText(/bad health/i)).not.toBeInTheDocument();
+    for (const bay of screen.getAllByTestId('horse-card')) {
+      expect(bay).toHaveTextContent(`Care: ${wellStates.care}`);
+    }
   });
 });
 

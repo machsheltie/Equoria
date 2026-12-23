@@ -12,12 +12,10 @@
  *   chips    → text-2xs
  */
 
-import { useId } from 'react';
 import { cn, getBreedName } from '@/lib/utils';
 import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-utils';
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
 import { CareChip } from '@/components/common/CareChip';
-import { BadHealthLine, badHealthSentence } from './BadHealthLine';
 import { HorsePicture } from './HorsePicture';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import type { HorseCardData } from '@/lib/api-client';
@@ -86,17 +84,12 @@ export function HorseCard({
   // hardcoded "featured" flag. Cards for non-champion horses render bare.
   const isChampion = horse.hasChampionship === true;
 
-  // Her Bad health sentence (ruling q28), as the Home card says it.
-  const badHealth = badHealthSentence(horse);
-  const badHealthId = useId();
-
   const card = (
     <button
       type="button"
       onClick={onClick}
       disabled={!onClick}
       aria-label={`View ${horse.name}`}
-      aria-describedby={badHealth ? badHealthId : undefined}
       data-testid={dataTestId}
       className={cn(
         'horse-card w-full text-left bg-[var(--glass-bg)] border rounded-[var(--radius-lg)] overflow-hidden',
@@ -192,12 +185,6 @@ export function HorseCard({
           </div>
         </div>
       </div>
-
-      {badHealth && (
-        <div className="horse-card__bad-health">
-          <BadHealthLine id={badHealthId} sentence={badHealth} />
-        </div>
-      )}
 
       {/* Stats — compact 5×2 grid, the ten stats */}
       {!hideStats && (

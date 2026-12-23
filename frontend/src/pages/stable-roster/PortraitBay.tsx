@@ -8,7 +8,6 @@
  */
 import { Link } from 'react-router';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
-import { deriveHorseChip } from '@/components/hub/NarrativeChip';
 import { isUnnamed } from '@/lib/horseNamePolicy';
 import type { HorseListItemDto } from '@/lib/api-client';
 import { RosterBay } from './RosterFrame';
@@ -17,15 +16,7 @@ import { crestInitial, useStallPicture } from './stallPicture';
 /** The fields of a `GET /horses` row a bay reads. */
 export type PortraitHorse = Pick<
   HorseListItemDto,
-  | 'id'
-  | 'name'
-  | 'sex'
-  | 'ageYears'
-  | 'breed'
-  | 'imageUrl'
-  | 'displayedHealth'
-  | 'feedHealth'
-  | 'hasChampionship'
+  'id' | 'name' | 'sex' | 'ageYears' | 'breed' | 'imageUrl' | 'hasChampionship'
 >;
 
 /** The words under a horse. Null while loading or when it could not be read. */
@@ -75,12 +66,6 @@ function BayPicture({ horse }: { horse: PortraitHorse }) {
 export function PortraitBay({ horse, states }: { horse: PortraitHorse; states: PortraitStates }) {
   const unnamed = isUnnamed(horse.name);
   const breed = horse.breed?.name ?? 'breed not recorded';
-  // Only the Bad health line is asked for; every other chip needs a field not passed here.
-  const badHealth = deriveHorseChip({
-    name: unnamed ? null : horse.name,
-    health: horse.displayedHealth,
-    feedHealth: horse.feedHealth,
-  });
 
   return (
     <RosterBay>
@@ -137,7 +122,6 @@ export function PortraitBay({ horse, states }: { horse: PortraitHorse; states: P
               </div>
             ))}
           </div>
-          {badHealth && <div className="roster-portrait__warning">{badHealth.text}</div>}
         </div>
       </Link>
     </RosterBay>
