@@ -58,8 +58,7 @@ const worldLocations: LocationCardProps[] = sortWorldPlaces<LocationCardProps>([
   {
     id: 'training-center',
     name: 'Training Center',
-    description:
-      'Sharpen skills and improve discipline stats through structured training sessions.',
+    description: "One session a week builds your horse's score in the discipline you choose.",
     icon: '🏋️',
     href: '/training',
     paintingGradient: 'var(--world-gradient-training)',

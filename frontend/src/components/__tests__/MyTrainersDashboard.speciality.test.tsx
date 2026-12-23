@@ -67,7 +67,7 @@ describe('MyTrainersDashboard — speciality', () => {
     renderWith([trainer(11, 'novice', 'dressage')]);
 
     const grid = await screen.findByTestId('trainer-grid');
-    expect(within(grid).getByText('Not yet known')).toBeInTheDocument();
+    expect(within(grid).getByText('Not shown')).toBeInTheDocument();
     expect(within(grid).queryByText(/dressage/i)).not.toBeInTheDocument();
   });
 

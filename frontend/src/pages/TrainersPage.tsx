@@ -77,7 +77,7 @@ const TrainersPage: React.FC = () => {
       <Surface variant="panel" as="aside" className="mt-10 text-sm text-[var(--text-muted)]">
         <h3 className="font-semibold text-[var(--text-primary)] mb-2">About Trainers</h3>
         <ul className="space-y-1 list-disc list-inside">
-          <li>Trainers are assigned to horses and boost training session effectiveness</li>
+          <li>A horse needs an assigned trainer before it can train</li>
           <li>Each trainer has hidden specialties</li>
           <li>Only an Expert trainer&apos;s specialization is shown</li>
           <li>

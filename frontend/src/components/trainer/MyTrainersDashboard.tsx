@@ -174,7 +174,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
           No Trainers Hired
         </h2>
         <p className="text-sm mb-4 max-w-sm" style={{ color: 'var(--text-muted)' }}>
-          Hire a specialist trainer to accelerate your horses' progress in their chosen discipline.
+          Every horse needs a trainer before it can train. Hiring one is free.
         </p>
         <Button asChild>
           <Link to="/trainers">Browse Trainer Marketplace</Link>
@@ -315,7 +315,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
                   <dd className="text-role-primary">
                     {trainer.starLevel === 'expert' && (trainer.speciality ?? '').trim().length > 0
                       ? disciplineLabel(trainer.speciality ?? '')
-                      : 'Not yet known'}
+                      : 'Not shown'}
                   </dd>
                 </div>
                 <div>

@@ -249,7 +249,7 @@ const TrainerPage: React.FC = () => {
                 <div className="flex justify-between gap-4">
                   <dt className="text-[var(--text-muted)]">Specialty</dt>
                   <dd className="text-[var(--text-primary)]" data-testid="trainer-speciality">
-                    {specialityKnown ? disciplineLabel(trainer.speciality ?? '') : 'Not yet known'}
+                    {specialityKnown ? disciplineLabel(trainer.speciality ?? '') : 'Not shown'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">

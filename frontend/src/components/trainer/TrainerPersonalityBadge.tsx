@@ -18,31 +18,31 @@ export const trainerPersonalities: Record<
     icon: '🎯',
     label: 'Focused',
     badgeClass: 'bg-[var(--badge-rare-bg)] text-[var(--status-rare)]',
-    description: 'Methodical and precise. Excels with technically demanding disciplines.',
+    description: 'Methodical and precise, down to the last buckle.',
   },
   encouraging: {
     icon: '💪',
     label: 'Encouraging',
     badgeClass: 'bg-[var(--role-success-bg)] text-[var(--role-success-text)]',
-    description: 'Builds confidence. Best with nervous or young horses.',
+    description: 'Warm, with a kind word at every turn.',
   },
   technical: {
     icon: '⚙️',
     label: 'Technical',
     badgeClass: 'bg-[var(--role-info-bg)] text-[var(--electric-blue-300)]',
-    description: 'Data-driven approach. Optimizes specific skill progression.',
+    description: 'A thinker who loves the fine points of horsemanship.',
   },
   competitive: {
     icon: '🏆',
     label: 'Competitive',
     badgeClass: 'bg-[var(--role-warning-bg)] text-[var(--role-warning-text)]',
-    description: 'High-pressure style. Works best with bold, driven horses.',
+    description: 'Lives for show day and keeps the energy high.',
   },
   patient: {
     icon: '🌿',
     label: 'Patient',
     badgeClass: 'bg-teal-900/50 text-teal-300',
-    description: 'Slow and steady. Excellent with difficult or sensitive horses.',
+    description: 'Slow, steady and never in a hurry.',
   },
 };
 

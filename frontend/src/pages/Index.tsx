@@ -231,7 +231,7 @@ const starterActions = [
   {
     icon: <Dumbbell className="w-5 h-5" />,
     title: 'Train Your Horse',
-    description: 'Improve stats in a discipline of your choice',
+    description: "Build your horse's score in a discipline of your choice",
     href: '/training',
   },
   {
