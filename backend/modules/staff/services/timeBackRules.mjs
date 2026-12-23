@@ -42,6 +42,17 @@ const daysUntilRetirement = 21 * 7; // a horse retires at 21 game-years; 7 days 
  * undo.
  */
 const fieldRules = Object.freeze([
+  // Equoria-0p4lt: first, so apply locks a player's membership and job before any horse. Undo
+  // locks horses first, so no other transaction may lock both a horse and one of these rows.
+  {
+    key: 'PremiumMembership.endsAt',
+    table: 'premium_memberships',
+    column: 'endsAt',
+    id: 'userId',
+    // Not one given after the outage began, nor one the Owner ended.
+    extra: w => Prisma.sql`t."startsAt" < ${w.s} AND t."endedAt" IS NULL`,
+  },
+  { key: 'PlayerJob.pickedAt', table: 'player_jobs', column: 'pickedAt', id: 'userId' },
   // Rule 1: past events.
   {
     key: 'Horse.dateOfBirth',

@@ -50,6 +50,9 @@ export const pastEventFields = Object.freeze([
   'GroomRetirementSchedule.noticeSentAt',
   'RiderRetirementSchedule.noticeSentAt',
   'Horse.traitRevealCompletedAt',
+  // Equoria-0p4lt (for Equoria-1q1bz.1): when a player took a premium job; the wait to change it
+  // runs from here.
+  'PlayerJob.pickedAt',
 ]);
 
 export const pendingDeadlineFields = Object.freeze([
@@ -67,6 +70,9 @@ export const pendingDeadlineFields = Object.freeze([
   // lost time added to its claim deadline. Each fully covered week is also owed once to
   // the accounts that existed before it ended and had not claimed (a later bead).
   'WeeklyTaskSet.claimClosesAt',
+  // Equoria-0p4lt (for Equoria-hoawb.1): a membership running when the outage began gets the lost
+  // time added to its end.
+  'PremiumMembership.endsAt',
 ]);
 
 export const unruledFields = Object.freeze([]);
@@ -120,6 +126,16 @@ export const neverMovedFields = Object.freeze([
   'UserTransaction.createdAt',
   // Equoria-e31ko.1: when a wardrobe piece was granted is a record, never a game clock.
   'AttireEntry.createdAt',
+  // Equoria-0p4lt: token and material ledger rows, a membership's start and the moment the Owner
+  // ended it, and when a shelf was made or a piece listed are records, never game clocks.
+  'PremiumTokenEntry.createdAt',
+  'PremiumMembership.startsAt',
+  'PremiumMembership.endedAt',
+  'PremiumMembership.createdAt',
+  'PremiumMembership.updatedAt',
+  'ShopShelf.createdAt',
+  'ShopShelfPiece.listedAt',
+  'CraftingMaterialEntry.createdAt',
   'HorseXpEvent.timestamp',
   // Equoria-jyf8c ledger: settledAt only orders a horse's prestige events (streaks); a record, never a game clock.
   'HorsePrestigeEvent.settledAt',

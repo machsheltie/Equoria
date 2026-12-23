@@ -74,7 +74,8 @@ raw `Date` binds — Equoria-7uphu).
 Apply and reverse lock the rows they change `FOR NO KEY UPDATE` (no moved
 column is a key), so a player write that only references a row — a show entry
 naming the horse — is not held up by it. They take player accounts first (owed
-bank claims), then horses, shows, then grooms: the order a show entry takes its
+bank claims), then Premium memberships and jobs (reverse
+takes those after the horses), then horses, shows, then grooms: the order a show entry takes its
 account, its show and its groom, so the two never deadlock
 (Equoria-puj1e.5.2). The accounts are locked in one pass in ascending id order,
 the order every payment between two players takes them, and the Owner's own
@@ -119,12 +120,15 @@ horse that turned 21 inside the window returns to 20), `Horse.lastBredDate`,
 `timestamp` and `createdAt` for interactions inside the trailing care windows
 (daily gates, 7/14/30/60-day windows, and DOB-relative developmental windows —
 interactions must move with the birth date or a foal's care history shifts
-earlier in its life), `StaffMarketplaceState.lastRefresh`.
+earlier in its life), `StaffMarketplaceState.lastRefresh`, `PlayerJob.pickedAt`
+(when a player took a premium job; the wait to change it runs from there).
 
 **Rule 2 — pending deadlines:** `Horse.trainingCooldown`, `Show.closeDate` and
 `Show.runDate` (status `open` only), `ClubElection.startsAt` / `endsAt` (status
 not `closed`), `Groom.feeUnpaidSince` (bucketed by pay week — a pause under 7 days changes
-nothing). `Show.openDate` is always the creation time, so it is never pending.
+nothing), `PremiumMembership.endsAt` (only a membership that started before `S`
+and that the Owner has not ended). `Show.openDate` is always the creation time,
+so it is never pending.
 
 **Owner ruling q383 (2026-11-18): the clocks added after the survey get the
 time back too, the same as every other game clock.**

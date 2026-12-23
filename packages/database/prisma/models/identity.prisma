@@ -112,6 +112,12 @@ model User {
   avatar                         Json?
   /// Equoria-e31ko.1: attire this player owns. Cosmetic files in the users module only name this relation.
   attireEntries                  AttireEntry[]
+  /// Equoria-0p4lt: Premium, the premium job, the player shop and crafting materials.
+  premiumTokenEntries            PremiumTokenEntry[]
+  premiumMembership              PremiumMembership?
+  playerJob                      PlayerJob?
+  shopShelfPiecesListed          ShopShelfPiece[]  @relation("ShopShelfPiecesListed")
+  craftingMaterialEntries        CraftingMaterialEntry[]
   /// Equoria-e31ko.2: the stable crest document (opaque catalog ids, at most 1 KB), or null for none.
   stableCrest                    Json?
 
@@ -144,6 +150,112 @@ model AttireEntry {
 
   @@index([userId])
   @@map("attire_entries")
+}
+
+/// Equoria-li9s4.1: the Premium Token ledger, one row per change; the latest row holds the balance.
+/// CHECKs: a grant adds, a spend takes, a takeBack takes or changes nothing and names the entry it
+/// takes back; the balance is never below 0; entry 1 starts from nothing.
+model PremiumTokenEntry {
+  id               Int                @id @default(autoincrement())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3 ... for each player
+  entryNumber      Int
+  /// grant, spend or takeBack
+  type             String
+  source           String
+  change           Int
+  balanceAfter     Int
+  /// Names the one action behind the entry, so a repeat cannot pay or charge twice
+  operationKey     String
+  details          Json               @default("{}")
+  takesBackEntryId Int?               @unique
+  takesBack        PremiumTokenEntry? @relation("PremiumTokenTakeBack", fields: [takesBackEntryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  takenBackBy      PremiumTokenEntry? @relation("PremiumTokenTakeBack")
+  createdAt        DateTime           @default(now())
+
+  @@unique([userId, entryNumber])
+  @@unique([userId, operationKey])
+}
+
+/// Equoria-hoawb.1: a player's current or last run of Premium membership. CHECKs: level 1 to 3,
+/// the end not before the start, at least one month given.
+model PremiumMembership {
+  userId            String    @id
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level             Int
+  startsAt          DateTime
+  /// An outage's lost time is added while it is still ahead
+  endsAt            DateTime
+  /// When the Owner ended this run, or null. An ended run gets no lost time back
+  endedAt           DateTime?
+  monthsGiven       Int
+  tokenPaymentsMade Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([endsAt])
+  @@map("premium_memberships")
+}
+
+/// Equoria-1q1bz.1: the one premium job a player holds, and since when.
+model PlayerJob {
+  userId   String   @id
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job      String
+  pickedAt DateTime
+
+  @@index([job])
+  @@map("player_jobs")
+}
+
+/// Equoria-8o83w.1: one row per crafted good players have put up for sale in the World shops. It
+/// keeps the good in view when no piece is left (Q-DESK-957).
+model ShopShelf {
+  goodId    String           @id
+  createdAt DateTime         @default(now())
+  pieces    ShopShelfPiece[]
+
+  @@map("shop_shelves")
+}
+
+/// Equoria-8o83w.1: one piece a player has put on a shelf. Price above 0 (CHECK).
+model ShopShelfPiece {
+  id       String    @id @default(uuid())
+  goodId   String
+  shelf    ShopShelf @relation(fields: [goodId], references: [goodId], onDelete: Restrict)
+  sellerId String
+  seller   User      @relation("ShopShelfPiecesListed", fields: [sellerId], references: [id], onDelete: Cascade)
+  price    Int
+  /// The inventory record's own origin, given back when the seller takes the piece back
+  origin   String?
+  listedAt DateTime  @default(now())
+
+  @@index([goodId, price, listedAt, id])
+  @@index([sellerId, goodId])
+  @@map("shop_shelf_pieces")
+}
+
+/// Equoria-hmm14.1: crafting materials earned (above 0) and used (below 0); a player's stock is
+/// the sum. Known materials and sources only, and never 0 (CHECKs).
+model CraftingMaterialEntry {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material  String
+  quantity  Int
+  /// themeShow, prestigeRank or craft
+  source    String
+  /// Names the one event behind the entry, so a repeat cannot award twice
+  sourceKey String   @unique
+  /// What earned it. No foreign keys on purpose: the entry outlives the show and the horse
+  showId    Int?
+  horseId   Int?
+  placement Int?
+  createdAt DateTime @default(now())
+
+  @@index([userId, material])
+  @@map("crafting_material_entries")
 }
 
 model Notification {
