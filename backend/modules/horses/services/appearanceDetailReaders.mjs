@@ -7,6 +7,8 @@
 
 export const irisBackgroundVersion = 1;
 export const coatStructureVersion = 1;
+export const facialFurnishingsVersion = 1;
+export const longHairDetailVersion = 1;
 
 // Existing pigment owns iris depth. This sibling carries background hue only.
 export const irisBackgroundTraits = Object.freeze(['hue']);
@@ -15,6 +17,27 @@ export const irisBackgroundTraits = Object.freeze(['hue']);
 // belongs to the existing hair block, and molecular curl overrides remain in
 // the existing hair phenotype resolver.
 export const coatStructureTraits = Object.freeze(['bodyLength', 'bodyFineness', 'bodyDensity']);
+
+// Upper-lip and chin fullness may eventually carry weak family resemblance.
+// Fine whisker dimensions remain individual detail, never an invented allele.
+export const facialFurnishingInheritedTraits = Object.freeze(['upperLipFullness', 'chinFullness']);
+export const facialFurnishingResidualTraits = Object.freeze([
+  ...facialFurnishingInheritedTraits,
+  'whiskerLength',
+  'whiskerThickness',
+  'whiskerDensity',
+]);
+
+// The existing hair block continues to own mane/tail length and density,
+// forelock density and feathering. This sibling adds only the missing forelock
+// length and one shared inherited feel with permanent regional deviations.
+export const longHairDetailInheritedTraits = Object.freeze(['forelockLength', 'longHairFineness']);
+export const longHairDetailResidualTraits = Object.freeze([
+  'forelockLength',
+  'maneFineness',
+  'tailFineness',
+  'forelockFineness',
+]);
 
 const statuses = new Set(['current', 'quarantined']);
 const kinds = new Set(['breedSeed', 'inherited']);
@@ -78,7 +101,10 @@ function provenanceProblems(provenance, status, traits) {
   return valid ? [] : [{ code: 'invalidProvenance' }];
 }
 
-function blockProblems(block, { versionKey, version, wrongVersionCode, traits }) {
+function blockProblems(
+  block,
+  { versionKey, version, wrongVersionCode, breedingTraits, residualTraits },
+) {
   if (!isPlainObject(block)) {
     return [{ code: 'notAnObject' }];
   }
@@ -103,10 +129,10 @@ function blockProblems(block, { versionKey, version, wrongVersionCode, traits })
   if (!Array.isArray(block.problems)) {
     problems.push({ code: 'notAList', field: 'problems' });
   }
-  problems.push(...provenanceProblems(block.provenance, block.status, traits));
+  problems.push(...provenanceProblems(block.provenance, block.status, breedingTraits));
   if (block.status === 'current') {
-    problems.push(...traitMapProblems(block.breedingValues, 'breedingValues', traits));
-    problems.push(...traitMapProblems(block.residuals, 'residuals', traits));
+    problems.push(...traitMapProblems(block.breedingValues, 'breedingValues', breedingTraits));
+    problems.push(...traitMapProblems(block.residuals, 'residuals', residualTraits));
   } else if (block.breedingValues !== null || block.residuals !== null) {
     problems.push({ code: 'quarantinedWithValues' });
   }
@@ -128,17 +154,39 @@ const irisConfig = {
   versionKey: 'irisBackgroundVersion',
   version: irisBackgroundVersion,
   wrongVersionCode: 'wrongIrisBackgroundVersion',
-  traits: irisBackgroundTraits,
+  breedingTraits: irisBackgroundTraits,
+  residualTraits: irisBackgroundTraits,
 };
 
 const coatConfig = {
   versionKey: 'coatStructureVersion',
   version: coatStructureVersion,
   wrongVersionCode: 'wrongCoatStructureVersion',
-  traits: coatStructureTraits,
+  breedingTraits: coatStructureTraits,
+  residualTraits: coatStructureTraits,
+};
+
+const facialConfig = {
+  versionKey: 'facialFurnishingsVersion',
+  version: facialFurnishingsVersion,
+  wrongVersionCode: 'wrongFacialFurnishingsVersion',
+  breedingTraits: facialFurnishingInheritedTraits,
+  residualTraits: facialFurnishingResidualTraits,
+};
+
+const longHairConfig = {
+  versionKey: 'longHairDetailVersion',
+  version: longHairDetailVersion,
+  wrongVersionCode: 'wrongLongHairDetailVersion',
+  breedingTraits: longHairDetailInheritedTraits,
+  residualTraits: longHairDetailResidualTraits,
 };
 
 export const irisBackgroundBlockProblems = block => blockProblems(block, irisConfig);
 export const coatStructureBlockProblems = block => blockProblems(block, coatConfig);
+export const facialFurnishingsBlockProblems = block => blockProblems(block, facialConfig);
+export const longHairDetailBlockProblems = block => blockProblems(block, longHairConfig);
 export const readIrisBackgroundBlock = block => readBlock(block, irisConfig);
 export const readCoatStructureBlock = block => readBlock(block, coatConfig);
+export const readFacialFurnishingsBlock = block => readBlock(block, facialConfig);
+export const readLongHairDetailBlock = block => readBlock(block, longHairConfig);

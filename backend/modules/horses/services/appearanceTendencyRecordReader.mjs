@@ -24,7 +24,12 @@ import { readPigmentBlock } from './appearancePigmentRecord.mjs';
 import { ordinaryWhitePairProblems } from './appearanceMarkingRecord.mjs';
 import { validRegionalWhorls } from './appearanceRegionalWhorls.mjs';
 import { readHairBlock } from './appearanceHairModel.mjs';
-import { readCoatStructureBlock, readIrisBackgroundBlock } from './appearanceDetailReaders.mjs';
+import {
+  readCoatStructureBlock,
+  readFacialFurnishingsBlock,
+  readIrisBackgroundBlock,
+  readLongHairDetailBlock,
+} from './appearanceDetailReaders.mjs';
 
 export const appearanceTendencyRecordVersion = 1;
 
@@ -44,6 +49,8 @@ const recordKeys = [
   'regionalWhorls',
   'irisBackground',
   'coatStructure',
+  'facialFurnishings',
+  'longHairDetail',
 ];
 
 function isPlainObject(value) {
@@ -129,6 +136,12 @@ export function appearanceTendencyRecordProblems(stored) {
   if (Object.hasOwn(stored, 'coatStructure') && stored.status !== 'current') {
     problems.push({ code: 'coatStructureOnQuarantinedRecord' });
   }
+  if (Object.hasOwn(stored, 'facialFurnishings') && stored.status !== 'current') {
+    problems.push({ code: 'facialFurnishingsOnQuarantinedRecord' });
+  }
+  if (Object.hasOwn(stored, 'longHairDetail') && stored.status !== 'current') {
+    problems.push({ code: 'longHairDetailOnQuarantinedRecord' });
+  }
   return problems;
 }
 
@@ -198,7 +211,8 @@ function optionalBlockIgnoredProblems(stored, key, reader) {
  * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null,
  *   problems: object[], ignoredPigment?: object[], ignoredOrdinaryWhite?: object[],
  *   ignoredHair?: object[], ignoredRegionalWhorls?: object[],
- *   ignoredIrisBackground?: object[], ignoredCoatStructure?: object[] }}
+ *   ignoredIrisBackground?: object[], ignoredCoatStructure?: object[],
+ *   ignoredFacialFurnishings?: object[], ignoredLongHairDetail?: object[] }}
  */
 export function readAppearanceTendencyRecord(stored) {
   if (stored === null || stored === undefined) {
@@ -221,6 +235,16 @@ export function readAppearanceTendencyRecord(stored) {
     'coatStructure',
     readCoatStructureBlock,
   );
+  const ignoredFacialFurnishings = optionalBlockIgnoredProblems(
+    stored,
+    'facialFurnishings',
+    readFacialFurnishingsBlock,
+  );
+  const ignoredLongHairDetail = optionalBlockIgnoredProblems(
+    stored,
+    'longHairDetail',
+    readLongHairDetailBlock,
+  );
   const ignoredRegionalWhorls =
     Object.hasOwn(stored, 'regionalWhorls') &&
     (stored.status !== 'current' || !validRegionalWhorls(stored.regionalWhorls))
@@ -232,7 +256,9 @@ export function readAppearanceTendencyRecord(stored) {
     ignoredHair.length === 0 &&
     ignoredRegionalWhorls.length === 0 &&
     ignoredIrisBackground.length === 0 &&
-    ignoredCoatStructure.length === 0
+    ignoredCoatStructure.length === 0 &&
+    ignoredFacialFurnishings.length === 0 &&
+    ignoredLongHairDetail.length === 0
   ) {
     return { state: stored.status, record: stored, problems: [] };
   }
@@ -249,6 +275,13 @@ export function readAppearanceTendencyRecord(stored) {
     ['regional whorls', ignoredRegionalWhorls, ['regionalWhorls'], 'ignoredRegionalWhorls'],
     ['iris background', ignoredIrisBackground, ['irisBackground'], 'ignoredIrisBackground'],
     ['coat structure', ignoredCoatStructure, ['coatStructure'], 'ignoredCoatStructure'],
+    [
+      'facial furnishings',
+      ignoredFacialFurnishings,
+      ['facialFurnishings'],
+      'ignoredFacialFurnishings',
+    ],
+    ['long-hair detail', ignoredLongHairDetail, ['longHairDetail'], 'ignoredLongHairDetail'],
     ['hair block', ignoredHair, ['hair'], 'ignoredHair'],
   ]) {
     if (ignored.length === 0) {
