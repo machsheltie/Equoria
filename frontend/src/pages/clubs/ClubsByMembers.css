@@ -1,0 +1,14 @@
+/* The way from the clubs by members to the clubs by wins: a 44px target. */
+.clubs-by-wins-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  color: var(--gold-primary);
+  text-decoration: underline;
+}
+
+.clubs-by-wins-link:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}

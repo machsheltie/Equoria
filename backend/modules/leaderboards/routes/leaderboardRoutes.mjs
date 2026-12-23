@@ -11,9 +11,9 @@ const router = express.Router();
 
 /**
  * The page boards (Equoria-y3nia): playerXp, playerEarnings, playerWins,
- * playerWinPercentage, horsePoints, horseEarnings, horseWins, horseWinPercentage
- * and discipline, each with ?period=overall|monthly. They answer
- * { entries, currentPage, totalPages, totalEntries }.
+ * playerWinPercentage, horsePoints, horseEarnings, horseWins, horseWinPercentage,
+ * discipline and clubWins, each with ?period=overall|monthly. They answer
+ * { entries, currentPage, totalPages, totalEntries }; clubWins adds yourClubs.
  *
  * The older ranked lists (/players/xp, /players/horse-earnings, /horses/earnings,
  * /horses/performance, /recent-winners, /stats, /competition) copied what these

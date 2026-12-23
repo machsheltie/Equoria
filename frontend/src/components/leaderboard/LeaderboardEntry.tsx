@@ -22,6 +22,7 @@ import Currency from '@/components/ui/Currency';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import RankBadge from './RankBadge';
 import type { LeaderboardCategory } from './LeaderboardCategorySelector';
+import './ClubStandings.css';
 
 /**
  * Data shape for a single leaderboard entry, matching the backend API response.
@@ -30,8 +31,14 @@ export interface LeaderboardEntryData {
   rank: number;
   horseId?: number;
   horseName?: string;
-  ownerId: string;
-  ownerName: string;
+  /** null on a club row, which names no player. */
+  ownerId: string | null;
+  ownerName: string | null;
+  /** Club rows only. */
+  clubId?: number;
+  clubName?: string;
+  clubCategory?: string;
+  memberCount?: number;
   primaryStat: number;
   secondaryStats: {
     level?: number;
@@ -163,6 +170,17 @@ const SecondaryStats = ({
   }
 };
 
+/** A club's name, what it is for, its size, and whether the viewer belongs to it. */
+const ClubName = ({ entry }: { entry: LeaderboardEntryData }) => (
+  <div className="club-standing">
+    <div className="club-standing__name">{entry.clubName}</div>
+    <div className="club-standing__about">
+      {entry.clubCategory} · {entry.memberCount} {entry.memberCount === 1 ? 'member' : 'members'}
+    </div>
+    {entry.isCurrentUser && <div className="club-standing__yours">Your club</div>}
+  </div>
+);
+
 /**
  * LeaderboardEntry displays a single row in the leaderboard table.
  * It includes a rank badge, horse/owner information, stats, rank change
@@ -215,16 +233,20 @@ const LeaderboardEntryComponent = ({
         <RankChangeIndicator rankChange={entry.rankChange} />
       </div>
 
-      {/* Horse/Owner Name */}
-      <div className="flex-1 min-w-0">
-        {entry.horseName && (
-          <div className="truncate font-medium text-[rgb(220,235,255)]">{entry.horseName}</div>
-        )}
-        <div className="truncate text-sm text-slate-400">
-          <CrestBadge catalog={crestCatalog} crest={crest} />
-          {entry.ownerName}
+      {category === 'club-wins' ? (
+        <ClubName entry={entry} />
+      ) : (
+        /* Horse/Owner Name */
+        <div className="flex-1 min-w-0">
+          {entry.horseName && (
+            <div className="truncate font-medium text-[rgb(220,235,255)]">{entry.horseName}</div>
+          )}
+          <div className="truncate text-sm text-slate-400">
+            <CrestBadge catalog={crestCatalog} crest={crest} />
+            {entry.ownerName}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Primary Stat */}
       <div className="flex-shrink-0 text-right" data-testid="primary-stat">

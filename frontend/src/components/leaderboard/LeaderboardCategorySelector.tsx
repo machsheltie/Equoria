@@ -20,7 +20,8 @@ import { Select } from '@/components/ui/form';
 
 /**
  * The boards of the leaderboard redesign (Equoria-y3nia, owner rulings q10, q11,
- * q40): four player boards, four horse boards and one board per discipline.
+ * q40): four player boards, four horse boards and one board per discipline. The
+ * club board ranks clubs by their members' wins (Q-DESK-883 B, Equoria-1dhvv).
  */
 export type LeaderboardCategory =
   | 'player-xp'
@@ -31,7 +32,8 @@ export type LeaderboardCategory =
   | 'horse-earnings'
   | 'horse-wins'
   | 'horse-win-rate'
-  | 'discipline';
+  | 'discipline'
+  | 'club-wins';
 
 /**
  * The two periods every board has: counted over the whole game, or over the
@@ -66,6 +68,7 @@ const categoryLabels: Record<LeaderboardCategory, string> = {
   'horse-wins': 'Horse Wins',
   'horse-win-rate': 'Horse Win %',
   discipline: 'By Discipline',
+  'club-wins': 'Club Wins',
 };
 
 /**
@@ -81,6 +84,7 @@ const CATEGORIES: LeaderboardCategory[] = [
   'horse-wins',
   'horse-win-rate',
   'discipline',
+  'club-wins',
 ];
 
 /**
@@ -101,7 +105,7 @@ const PERIODS: TimePeriod[] = ['overall', 'monthly'];
  * and a conditional discipline dropdown when the discipline category is selected.
  *
  * Features:
- * - Nine category tabs (CanonicalTabs underline variant, controlled)
+ * - Ten category tabs (CanonicalTabs underline variant, controlled)
  * - Overall and Monthly period buttons
  * - Discipline dropdown (visible only for discipline category)
  * - Loading state that disables all controls

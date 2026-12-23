@@ -44,6 +44,10 @@ function toBackendEntry(entry: LeaderboardEntryData, category: LeaderboardCatego
     case 'horse-wins':
     case 'discipline':
       return { ...horse, secondaryStats: { wins: primaryStat, totalCompetitions: shows } };
+    case 'club-wins': {
+      const { clubId, clubName, clubCategory, memberCount } = entry;
+      return { ...owner, clubId, clubName, clubCategory, memberCount, secondaryStats: {} };
+    }
   }
 }
 
@@ -114,7 +118,22 @@ export const leaderboardHandlers = [
     // The real envelope: { entries, currentPage, totalPages, totalEntries }.
     return HttpResponse.json({
       success: true,
-      data: { entries, currentPage: page, totalPages, totalEntries },
+      data: {
+        entries,
+        currentPage: page,
+        totalPages,
+        totalEntries,
+        ...(category === 'club-wins' && {
+          yourClubs: allEntries
+            .filter((entry) => entry.isCurrentUser)
+            .map(({ clubId, clubName, rank, primaryStat }) => ({
+              clubId,
+              clubName,
+              rank,
+              wins: primaryStat,
+            })),
+        }),
+      },
     });
   }),
 

@@ -128,10 +128,10 @@ const LeaderboardTable = ({
           <div>
             {entries.map((entry) => (
               <LeaderboardEntryComponent
-                key={`${entry.rank}-${entry.ownerId}`}
+                key={entry.clubId ?? `${entry.rank}-${entry.ownerId}`}
                 entry={entry}
                 category={category}
-                crest={crests?.[entry.ownerId]}
+                crest={entry.ownerId ? crests?.[entry.ownerId] : undefined}
                 crestCatalog={crestCatalog}
                 isClickable={isClickable}
                 onClick={onEntryClick ? () => onEntryClick(entry) : undefined}

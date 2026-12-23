@@ -2,8 +2,9 @@
  * MyClubTab (extracted from ClubsPage — ClubsPage split under Equoria-m0ye2)
  *
  * The "My Club" tab: the player's memberships, active elections per joined
- * club, a create-club form, the global club leaderboard, and the
- * transfer-leadership modal (president only).
+ * club, a create-club form, the largest clubs by members (the club board ranked
+ * by wins is on the Leaderboards page), and the transfer-leadership modal
+ * (president only).
  *
  * Migrated to canonical primitives (Equoria-o5hub community lane):
  * Surface panels, canonical form controls + FormField, EmptyState,
@@ -12,6 +13,7 @@
  */
 
 import React, { useState } from 'react';
+import { Link } from 'react-router';
 import { Crown, Vote, BarChart3, Trophy, PlusCircle, ArrowRightLeft, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
@@ -28,6 +30,7 @@ import { createClubRefused } from './clubMessages';
 import { ClubElectionsSection } from './ClubElectionsSection';
 import { TransferLeadershipModal } from './TransferLeadershipModal';
 import { ClubParadeForm } from './ClubParadeForm';
+import './ClubsByMembers.css';
 
 /** A failed club query: class-mapped copy, with a retry only where retrying can help. */
 const MyClubsError: React.FC<{ error: unknown; onRetry: () => void }> = ({ error, onRetry }) => {
@@ -282,14 +285,17 @@ export const MyClubTab: React.FC = () => {
         )}
       </div>
 
-      {/* Global Leaderboard */}
+      {/* The largest clubs. */}
       <div>
         <h2 className="text-sm font-semibold text-role-secondary uppercase tracking-wide mb-4 flex items-center gap-2">
           <BarChart3 className="w-4 h-4" aria-hidden="true" />
-          Club Leaderboard
+          Clubs by members
         </h2>
+        <Link className="clubs-by-wins-link" to="/leaderboards?category=club-wins">
+          See clubs ranked by wins
+        </Link>
         {allClubsQuery.isPending ? (
-          <SectionLoading label="Loading the club leaderboard" minHeight="96px" />
+          <SectionLoading label="Loading clubs by members" minHeight="96px" />
         ) : allClubsQuery.isError ? (
           <MyClubsError error={allClubsQuery.error} onRetry={() => allClubsQuery.refetch()} />
         ) : allClubs.length === 0 ? (
@@ -297,7 +303,7 @@ export const MyClubTab: React.FC = () => {
             variant="first-use"
             icon={<BarChart3 className="h-8 w-8 text-[var(--gold-400)]" aria-hidden="true" />}
             title="No clubs yet"
-            description="The leaderboard fills in as clubs are founded and members join."
+            description="This list fills in as clubs are founded and members join."
           />
         ) : (
           <div className="space-y-2">

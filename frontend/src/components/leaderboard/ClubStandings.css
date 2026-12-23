@@ -1,0 +1,34 @@
+/*
+ * The club standings (Equoria-1dhvv): club rows in the leaderboard list and the
+ * viewer's own places above it. Long club names wrap, so a phone never scrolls
+ * sideways.
+ */
+
+.club-standing {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.club-standing__name {
+  color: var(--text-primary);
+}
+
+.club-standing__about {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.club-standing__yours {
+  color: var(--gold-primary);
+  font-size: 0.875rem;
+}
+
+.your-club-places {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}

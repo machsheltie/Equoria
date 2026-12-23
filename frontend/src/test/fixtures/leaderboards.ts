@@ -37,6 +37,7 @@ export const validCategories: LeaderboardCategory[] = [
   'horse-wins',
   'horse-win-rate',
   'discipline',
+  'club-wins',
 ];
 
 /** The boards whose rows are players, not horses. */
@@ -92,6 +93,9 @@ export function calculatePrimaryStatForCategory(
     case 'discipline':
       // Wins in the discipline, decreasing by 1 per rank, minimum 1
       return Math.max(1, 100 - (rank - 1));
+    case 'club-wins':
+      // A club's members' wins added together, decreasing by 3 per rank, minimum 1
+      return Math.max(1, 600 - (rank - 1) * 3);
     default:
       return rank;
   }
@@ -175,6 +179,22 @@ export function generateLeaderboardEntry(
   discipline?: string
 ): LeaderboardEntryData {
   const isCurrentUser = rank === currentUserRank;
+
+  // A club row names no player or horse.
+  if (category === 'club-wins') {
+    return {
+      rank,
+      clubId: rank,
+      clubName: isCurrentUser ? 'My Club' : `Club ${rank}`,
+      clubCategory: 'Dressage',
+      memberCount: 12,
+      ownerId: null,
+      ownerName: null,
+      primaryStat: calculatePrimaryStatForCategory(rank, category),
+      secondaryStats: {},
+      isCurrentUser,
+    };
+  }
 
   const isPlayerBoard = playerCategories.has(category);
   const horseName = isPlayerBoard

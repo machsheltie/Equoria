@@ -84,7 +84,7 @@ export const leaderboardQueryKeys = {
  * Query Options:
  * - queryKey: ['leaderboards', category, period, discipline, page, limit]
  * - enabled: Controlled by params.enabled (default true)
- * - staleTime: 5 minutes - leaderboards do not change frequently
+ * - staleTime: 5 minutes - leaderboards do not change frequently (none for club-wins)
  * - gcTime: 10 minutes - cache retained after unmount
  */
 export function useLeaderboard(params: UseLeaderboardParams) {
@@ -100,7 +100,9 @@ export function useLeaderboard(params: UseLeaderboardParams) {
         page,
         limit,
       }),
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    // The club board's reply also says which clubs the viewer is in today, so it is
+    // read again each time the board is opened: a club just joined or left shows.
+    staleTime: category === 'club-wins' ? 0 : 5 * 60 * 1000, // 5 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes
     refetchOnWindowFocus: false,
     enabled,

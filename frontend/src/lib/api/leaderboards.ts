@@ -18,6 +18,15 @@ import type {
 import type { LeaderboardEntryData } from '@/components/leaderboard/LeaderboardEntry';
 import type { CategoryRanking, BestRanking } from '@/components/leaderboard/UserRankDashboard';
 
+/** One of the viewer's own clubs and its place on the whole club board. */
+export interface YourClubStanding {
+  clubId: number;
+  clubName: string;
+  /** null while the club has no win in the period. */
+  rank: number | null;
+  wins: number;
+}
+
 /**
  * API response for a leaderboard query.
  * Matches the actual backend response shape.
@@ -27,6 +36,8 @@ export interface LeaderboardResponse {
   currentPage: number;
   totalPages: number;
   totalEntries?: number;
+  /** The club board only: the viewer's clubs, those with a win first. */
+  yourClubs?: YourClubStanding[];
   /** Legacy shape — kept for backwards compatibility */
   leaderboard?: LeaderboardEntryData[];
   pagination?: {
@@ -111,6 +122,7 @@ export const boardNames: Record<LeaderboardCategory, string> = {
   'horse-wins': 'horseWins',
   'horse-win-rate': 'horseWinPercentage',
   discipline: 'discipline',
+  'club-wins': 'clubWins',
 };
 
 /**

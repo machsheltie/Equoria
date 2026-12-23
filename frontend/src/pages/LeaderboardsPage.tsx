@@ -33,6 +33,7 @@ import LeaderboardTable from '@/components/leaderboard/LeaderboardTable';
 import { usePlayerCrests } from '@/hooks/api/useCrestBadges';
 import UserRankDashboard from '@/components/leaderboard/UserRankDashboard';
 import LeaderboardHorseDetailModal from '@/components/leaderboard/LeaderboardHorseDetailModal';
+import YourClubPlaces from '@/components/leaderboard/YourClubPlaces';
 
 import type {
   LeaderboardCategory,
@@ -115,12 +116,13 @@ function useLeaderboardUrlState() {
   };
 }
 
-// Boards whose rows are players, not horses: there is no horse to open.
-const playerBoards: ReadonlySet<LeaderboardCategory> = new Set([
+// Boards whose rows are players or clubs, not horses: there is no horse to open.
+const boardsWithoutHorses: ReadonlySet<LeaderboardCategory> = new Set([
   'player-xp',
   'player-earnings',
   'player-wins',
   'player-win-rate',
+  'club-wins',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -150,6 +152,12 @@ const emptyBoardCopy: Partial<Record<LeaderboardCategory, { title: string; descr
       description: 'Every horse that wins a show in the discipline joins this board.',
     },
   };
+
+/** The club board's empty words name the period it is empty for. */
+const clubEmptyCopy = (period: TimePeriod) => ({
+  title: period === 'monthly' ? 'No club has a win this month' : 'No club has a win yet',
+  description: 'A club joins this board when one of its members wins a show.',
+});
 
 // ---------------------------------------------------------------------------
 // Helper: Build minimal HorseDetailData from a LeaderboardEntryData
@@ -302,6 +310,7 @@ const LeaderboardsPage = () => {
   // Derived values
   const entries = leaderboardData?.entries ?? [];
   const ownerCrests = usePlayerCrests(entries.map((entry) => entry.ownerId));
+  const emptyCopy = category === 'club-wins' ? clubEmptyCopy(period) : emptyBoardCopy[category];
   const currentPage = leaderboardData?.currentPage ?? page;
   const totalPages = leaderboardData?.totalPages ?? 1;
 
@@ -328,7 +337,7 @@ const LeaderboardsPage = () => {
     <PageContainer variant="wide" padded={false} className="pb-12" data-testid="leaderboards-page">
       <PageHeader
         title="Leaderboards"
-        subtitle="Players and horses, over the whole game and over this month."
+        subtitle="Players, horses and clubs, over the whole game and over this month."
         icon={<Trophy className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
       />
 
@@ -380,6 +389,9 @@ const LeaderboardsPage = () => {
         --------------------------------------------------------------- */}
         {!isLeaderboardError && (
           <section aria-label="Leaderboard table">
+            {category === 'club-wins' && (
+              <YourClubPlaces clubs={leaderboardData?.yourClubs ?? []} period={period} />
+            )}
             <LeaderboardTable
               entries={entries}
               category={category}
@@ -389,9 +401,9 @@ const LeaderboardsPage = () => {
               currentPage={currentPage}
               totalPages={totalPages}
               onPageChange={updatePage}
-              onEntryClick={playerBoards.has(category) ? undefined : handleEntryClick}
-              emptyTitle={emptyBoardCopy[category]?.title}
-              emptyDescription={emptyBoardCopy[category]?.description}
+              onEntryClick={boardsWithoutHorses.has(category) ? undefined : handleEntryClick}
+              emptyTitle={emptyCopy?.title}
+              emptyDescription={emptyCopy?.description}
             />
           </section>
         )}

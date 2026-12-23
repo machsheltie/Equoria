@@ -85,8 +85,8 @@ export interface HorseDetailData {
     recentCompetitions: CompetitionEntry[];
   };
   owner: {
-    ownerId: string;
-    ownerName: string;
+    ownerId: string | null;
+    ownerName: string | null;
     /** Owner's stable size; omitted when unknown (no source provides it today). */
     stableSize?: number;
   };

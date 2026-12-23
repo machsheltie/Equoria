@@ -1,10 +1,16 @@
 /**
  * The leaderboards (Equoria-y3nia, owner rulings q10, q11, q40, q42).
  *
- * Nine boards, each in two periods:
+ * Ten boards, each in two periods:
  *   players     playerXp, playerEarnings, playerWins, playerWinPercentage
  *   horses      horsePoints, horseEarnings, horseWins, horseWinPercentage
  *   discipline  horses ranked by wins in ONE discipline (q40: wins only)
+ *   clubs       clubWins, the Player Wins of a club's members added together
+ *               (owner ruling Q-DESK-883 B, Equoria-1dhvv)
+ *
+ * A club's wins are those of the players in it now, from before they joined too, so
+ * its figure equals the sum of its members' Player Wins rows. A player in several
+ * clubs counts in each. A club with no win is not listed.
  *
  * `overall` is counted live from the tables the game already keeps (indexed);
  * `monthly` reads player_monthly_totals / horse_monthly_totals, which the
@@ -199,6 +205,15 @@ const winsOf = records => Prisma.sql`
   SELECT "subjectId", "wins" AS "value", "wins", "shows" FROM (${records}) AS "record"
   WHERE "wins" >= 1`;
 
+// The wins of each club's members added up, over the same records playerWins ranks, so
+// there is one definition of a win.
+const clubWinsOf = records => Prisma.sql`
+  SELECT m."clubId" AS "subjectId", SUM(w."wins")::int AS "value",
+         SUM(w."wins")::int AS "wins", SUM(w."shows")::int AS "shows"
+  FROM (${winsOf(records)}) AS w
+  JOIN "ClubMembership" m ON m."userId" = w."subjectId"
+  GROUP BY m."clubId"`;
+
 const winPercentageOf = records => Prisma.sql`
   SELECT "subjectId", "wins"::float8 / "shows" AS "value", "wins", "shows"
   FROM (${records}) AS "record"
@@ -289,9 +304,15 @@ const boards = {
             ),
           ),
   },
+  clubWins: {
+    kind: 'club',
+    stat: 'wins',
+    records: (period, { month }) => clubWinsOf(recordsOf('player', period, month)),
+  },
 };
 
-export const boardNames = Object.keys(boards);
+/** The boards that rank a player or a horse. The club board ranks groups of players. */
+export const boardNames = Object.keys(boards).filter(name => boards[name].kind !== 'club');
 
 /**
  * The player boards, the categories of "Your rankings" (Equoria-3kfne, owner
@@ -361,10 +382,44 @@ export async function loadPlayerStandings(userId, { client = prisma } = {}) {
 
 export const isBoardName = name => Object.hasOwn(boards, name);
 
+export const isClubBoard = name => boards[name]?.kind === 'club';
+
+/**
+ * The viewer's clubs with their places on the whole club board, however far down, in one
+ * read: clubs with a win first, then by club id. A club with no win has rank null. This
+ * is one player's answer, so it is never put in the shared page cache.
+ *
+ * @param {string} userId - the viewer.
+ * @param {'overall'|'monthly'} period
+ * @param {{ now?: Date, client?: object }} [options]
+ * @returns {Promise<Array<{ clubId: number, clubName: string, rank: number | null, wins: number }>>}
+ */
+export async function loadYourClubs(userId, period, options = {}) {
+  const month = gameMonthKey(options.now ?? new Date());
+  const client = options.client ?? prisma;
+  return client.$queryRaw(Prisma.sql`
+    WITH "ranked" AS (
+      SELECT "subjectId", "value",
+             (ROW_NUMBER() OVER (ORDER BY "value" DESC, "subjectId" ASC))::int AS "rank"
+      FROM (${boards.clubWins.records(period, { month })}) AS "board"
+    )
+    SELECT c."id" AS "clubId", c."name" AS "clubName", r."rank",
+           COALESCE(r."value", 0)::int AS "wins"
+    FROM "ClubMembership" mine
+    JOIN "Club" c ON c."id" = mine."clubId"
+    LEFT JOIN "ranked" r ON r."subjectId" = c."id"
+    WHERE mine."userId" = ${userId}
+    ORDER BY (r."rank" IS NULL), c."id"`);
+}
+
 /** Win percentage to one decimal place, for display only (ranking uses the exact ratio). */
 const toPercent = ratio => Math.round(ratio * 1000) / 10;
 
-/** Names for a page of subjects: player usernames, or horse names with their owners. */
+/**
+ * Names for a page of subjects: player usernames, horse names with their owners, or club
+ * names with what each club is for and how many players it has. A club names no player,
+ * and nothing about its leader or its coins is read.
+ */
 async function readSubjects(db, kind, ids) {
   const people = new Map();
   if (ids.length === 0) {
@@ -377,6 +432,20 @@ async function readSubjects(db, kind, ids) {
     });
     for (const user of users) {
       people.set(user.id, { ownerId: user.id, ownerName: user.username });
+    }
+    return people;
+  }
+  if (kind === 'club') {
+    const clubs = await db.club.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, category: true, _count: { select: { members: true } } },
+    });
+    for (const club of clubs) {
+      people.set(club.id, {
+        clubName: club.name,
+        clubCategory: club.category,
+        memberCount: club._count.members,
+      });
     }
     return people;
   }
@@ -396,6 +465,9 @@ async function readSubjects(db, kind, ids) {
 
 /** The secondary figures an entry shows beside its primary stat. */
 function secondaryStatsOf(board, period, row, percent) {
+  if (board.kind === 'club') {
+    return {};
+  }
   if (board.stat === 'winPercentage') {
     return { wins: row.wins, totalCompetitions: row.shows, winRate: percent };
   }
@@ -454,6 +526,12 @@ export async function loadBoard(boardName, period, { take, skip }, options = {})
     if (board.kind === 'horse') {
       entry.horseId = row.subjectId;
       entry.horseName = subject?.horseName ?? null;
+    }
+    if (board.kind === 'club') {
+      entry.clubId = row.subjectId;
+      entry.clubName = subject?.clubName ?? null;
+      entry.clubCategory = subject?.clubCategory ?? null;
+      entry.memberCount = subject?.memberCount ?? 0;
     }
     return entry;
   });
