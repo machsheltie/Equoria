@@ -59,7 +59,7 @@ function BankPage() {
       <button type="button" onClick={logout}>
         Log out
       </button>
-      <button type="button" onClick={() => navigate('/bank?view=pay')}>
+      <button type="button" onClick={() => navigate('/bank/pay')}>
         Pay
       </button>
     </>
@@ -75,7 +75,7 @@ async function openBank() {
           <Routes>
             <Route path="/login" element={<p>Log In</p>} />
             <Route
-              path="/bank"
+              path="/bank/*"
               element={
                 <ProtectedRoute>
                   <BankPage />
