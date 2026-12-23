@@ -354,7 +354,7 @@ export function StableTools({
               <p className="stable-summary__words">{words}</p>
               <button
                 type="button"
-                className="stable-summary__clear stable-pill--press"
+                className="stable-summary__clear"
                 onClick={() => {
                   // This button leaves with the line: hand focus to Refine.
                   refineButton.current?.focus({ preventScroll: true });

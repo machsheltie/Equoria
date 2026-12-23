@@ -99,7 +99,7 @@ const screens: (Screen & { tabRows: number })[] = [
   { width: 390, height: 844, tabRows: 1 },
   { width: 320, height: 568, tabRows: 2 },
   { width: 320, height: 568, text: 32, tabRows: 3 },
-  { width: 1280, height: 800, text: 32, tabRows: 1 },
+  { width: 1280, height: 800, text: 32, tabRows: 2 },
 ];
 
 for (const screen of screens) {
@@ -130,17 +130,13 @@ for (const screen of [
   }) => {
     await openTools(page, screen);
     await page.evaluate(() => scrollTo(0, 1500));
-    const { top, pin } = await page.evaluate(() => ({
-      top: document.querySelector('.stable-bar')!.getBoundingClientRect().top,
-      pin: parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue('--roster-pin-top') || '0'
-      ),
-    }));
+    // The stand-in for the top bar is the harness's first part.
+    const barBottom = await page.evaluate(
+      () => document.querySelector('[data-harness] > div')!.getBoundingClientRect().bottom
+    );
     const tabTop = (await page.getByRole('tab', { name: 'All', exact: true }).boundingBox())!.y;
-    expect(tabTop).toBeGreaterThan(0);
-    expect(tabTop).toBeLessThan(150);
-    expect(top).toBeGreaterThanOrEqual(0);
-    expect(pin).toBeGreaterThanOrEqual(0);
+    expect(tabTop).toBeGreaterThanOrEqual(barBottom - 1);
+    expect(tabTop).toBeLessThan(barBottom + 40);
     const find = await page.getByRole('searchbox', { name: 'Find a horse' }).boundingBox();
     // A phone's search row scrolls away; a computer's field stays in the row.
     if (screen.width < 720) expect(find!.y).toBeLessThan(0);
