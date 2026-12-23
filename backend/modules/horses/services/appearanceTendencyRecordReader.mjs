@@ -22,6 +22,7 @@ import {
 import logger from '../../../utils/logger.mjs';
 import { readPigmentBlock } from './appearancePigmentRecord.mjs';
 import { ordinaryWhitePairProblems } from './appearanceMarkingRecord.mjs';
+import { validRegionalWhorls } from './appearanceRegionalWhorls.mjs';
 import { readHairBlock } from './appearanceHairModel.mjs';
 
 export const appearanceTendencyRecordVersion = 1;
@@ -39,6 +40,7 @@ const recordKeys = [
   'ordinaryWhite',
   'development',
   'hair',
+  'regionalWhorls',
 ];
 
 function isPlainObject(value) {
@@ -175,7 +177,7 @@ function hairBlockIgnoredProblems(stored) {
  * @param {unknown} stored - the horse's stored tendency record
  * @returns {{ state: 'missing'|'unreadable'|'quarantined'|'current', record: object|null,
  *   problems: object[], ignoredPigment?: object[], ignoredOrdinaryWhite?: object[],
- *   ignoredHair?: object[] }}
+ *   ignoredHair?: object[], ignoredRegionalWhorls?: object[] }}
  */
 export function readAppearanceTendencyRecord(stored) {
   if (stored === null || stored === undefined) {
@@ -188,10 +190,16 @@ export function readAppearanceTendencyRecord(stored) {
   const ignoredPigment = pigmentBlockIgnoredProblems(stored);
   const ignoredOrdinaryWhite = stored.status === 'current' ? ordinaryWhitePairProblems(stored) : [];
   const ignoredHair = hairBlockIgnoredProblems(stored);
+  const ignoredRegionalWhorls =
+    Object.hasOwn(stored, 'regionalWhorls') &&
+    (stored.status !== 'current' || !validRegionalWhorls(stored.regionalWhorls))
+      ? [{ code: 'invalidRegionalWhorls' }]
+      : [];
   if (
     ignoredPigment.length === 0 &&
     ignoredOrdinaryWhite.length === 0 &&
-    ignoredHair.length === 0
+    ignoredHair.length === 0 &&
+    ignoredRegionalWhorls.length === 0
   ) {
     return { state: stored.status, record: stored, problems: [] };
   }
@@ -205,6 +213,7 @@ export function readAppearanceTendencyRecord(stored) {
       ['ordinaryWhite', 'development'],
       'ignoredOrdinaryWhite',
     ],
+    ['regional whorls', ignoredRegionalWhorls, ['regionalWhorls'], 'ignoredRegionalWhorls'],
     ['hair block', ignoredHair, ['hair'], 'ignoredHair'],
   ]) {
     if (ignored.length === 0) {
