@@ -340,6 +340,10 @@ describe('Can Train without a connection (Equoria-f1gh2)', () => {
     const first = renderAt('/stable', qc);
     await screen.findByText('Aster');
     first.unmount();
+    // Setup (Equoria-k219j): the Stable page now reads the training answer on
+    // every visit, for its cards' marks (old: only for the Can Train view). Drop
+    // that answer, so the training read is new again.
+    qc.removeQueries({ queryKey: ['training'] });
 
     onlineManager.setOnline(false);
     server.use(
