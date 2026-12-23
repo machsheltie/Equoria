@@ -11,7 +11,7 @@
  *
  * The Feed button calls POST /api/v1/horses/:id/feed via the
  * useFeedHorse mutation. Disabled when no feed equipped, already-fed-
- * today (Eastern game-day boundary), or horse is retired. Feed-system redesign
+ * today (Eastern game-day boundary), or horse is retired and not in foal. Feed-system redesign
  * 2026-04-29 (A16).
  *
  * Owner ruling 2026-10-28 (Equoria-7dje4): once a groom is assigned, the
@@ -83,7 +83,7 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
     ? 'No feed selected. Click Equip first.'
     : isAlreadyFedToday
       ? 'Fed today. Available again at midnight Eastern time.'
-      : horse.feedHealth === 'retired'
+      : horse.feedHealth === 'retired' && !horse.inFoalSinceDate
         ? 'Retired.'
         : null;
 

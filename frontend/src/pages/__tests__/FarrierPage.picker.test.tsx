@@ -51,13 +51,13 @@ function stub(opts: { servicesBody?: unknown; horsesBody?: unknown } = {}) {
   );
 }
 
-function renderPage() {
+function renderPage(entry = '/farrier') {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <FarrierPage />
       </MemoryRouter>
     </QueryClientProvider>
@@ -146,4 +146,37 @@ describe('FarrierPage (Equoria-zz14s)', () => {
     renderPage();
     expect(await screen.findByText('No horses to shoe')).toBeInTheDocument();
   });
+});
+
+describe('FarrierPage opens with the horse chosen (Equoria-7ho8q.6.3)', () => {
+  beforeEach(() => stub());
+
+  const picker = async () =>
+    within(await screen.findByTestId('service-box-basic-shoes')).getByRole(
+      'combobox'
+    ) as HTMLSelectElement;
+
+  it('selects the horse named in the address and shoes nothing by itself', async () => {
+    let posts = 0;
+    server.use(
+      http.post(SHOE, () => {
+        posts += 1;
+        return HttpResponse.json({ success: true, data: null });
+      })
+    );
+    renderPage('/farrier?horseId=1');
+    expect((await picker()).value).toBe('1');
+    expect(screen.getByRole('button', { name: /shoe horse/i })).toBeEnabled();
+    expect(posts).toBe(0);
+  });
+
+  it.each(['999', '2', 'abc', ''])(
+    'selects nothing for horseId=%s (not listed, or nothing left to do)',
+    async (id) => {
+      renderPage(`/farrier?horseId=${id}`);
+      expect((await picker()).value).toBe('');
+      expect(screen.getByRole('button', { name: /shoe horse/i })).toBeDisabled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    }
+  );
 });

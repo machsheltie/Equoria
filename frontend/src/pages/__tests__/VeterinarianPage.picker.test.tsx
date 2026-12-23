@@ -92,7 +92,7 @@ function stub(
   );
 }
 
-function renderPage() {
+function renderPage(entry = '/vet') {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -101,7 +101,7 @@ function renderPage() {
     ...render(
       <QueryClientProvider client={qc}>
         <MockAuthProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[entry]}>
             <VeterinarianPage />
           </MemoryRouter>
         </MockAuthProvider>
@@ -341,5 +341,42 @@ describe('VeterinarianPage honest async states', () => {
     renderPage();
     expect(await screen.findByText('No horses to see')).toBeInTheDocument();
     expect(screen.queryByTestId('service-box-health-check')).not.toBeInTheDocument();
+  });
+});
+
+describe('VeterinarianPage opens with the horse chosen (Equoria-7ho8q.6.3)', () => {
+  beforeEach(() => stub());
+
+  const picker = async (serviceId: string) =>
+    within(await screen.findByTestId(`service-box-${serviceId}`)).getByRole(
+      'combobox'
+    ) as HTMLSelectElement;
+
+  it('selects the horse named in the address in both boxes and books nothing', async () => {
+    let posts = 0;
+    server.use(
+      http.post(BOOK, () => {
+        posts += 1;
+        return HttpResponse.json({ success: true, data: null });
+      })
+    );
+    renderPage('/vet?horseId=1');
+    expect((await picker('health-check')).value).toBe('1');
+    expect((await picker('genetic-testing')).value).toBe('1');
+    expect(screen.getByRole('button', { name: /vet horse/i })).toBeEnabled();
+    expect(posts).toBe(0);
+  });
+
+  it('leaves a box empty when the service has nothing left to do for that horse', async () => {
+    renderPage('/vet?horseId=2');
+    expect((await picker('health-check')).value).toBe('');
+    expect((await picker('genetic-testing')).value).toBe('2');
+  });
+
+  it('selects nothing for a horse that is not listed', async () => {
+    renderPage('/vet?horseId=999');
+    expect((await picker('health-check')).value).toBe('');
+    expect((await picker('genetic-testing')).value).toBe('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

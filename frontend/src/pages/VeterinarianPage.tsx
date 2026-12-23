@@ -21,7 +21,7 @@
  */
 
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Activity, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -62,6 +62,9 @@ interface Outcome {
 
 const VeterinarianPage: React.FC = () => {
   const navigate = useNavigate();
+  // A link may name the horse (?horseId=): each box starts with it chosen.
+  const [searchParams] = useSearchParams();
+  const linkedHorseId = Number(searchParams.get('horseId'));
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const services = useVetServices();
@@ -187,6 +190,7 @@ const VeterinarianPage: React.FC = () => {
               costNote={service.costNote}
               actionLabel={service.actionLabel}
               horses={options}
+              initialHorseId={linkedHorseId}
               pending={bookingServiceId === service.id}
               onConfirm={(horseId) => handleBook(service, horseId)}
               confirmation={mine?.confirmation}

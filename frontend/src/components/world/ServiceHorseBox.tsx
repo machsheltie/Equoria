@@ -38,6 +38,8 @@ interface ServiceHorseBoxProps {
   costNote?: string;
   actionLabel: string;
   horses: ServiceHorseOption[];
+  /** Horse to start with, from a link; ignored unless it is listed and available. */
+  initialHorseId?: number;
   pending: boolean;
   onConfirm: (_horseId: number) => void;
   /** Confirmation for the last purchase, shown under the button. */
@@ -55,6 +57,7 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
   costNote,
   actionLabel,
   horses,
+  initialHorseId,
   pending,
   onConfirm,
   confirmation,
@@ -62,7 +65,12 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
   onboardingTarget,
 }) => {
   const selectId = useId();
-  const [selected, setSelected] = useState('');
+  // Read once: after that the dropdown is the player's.
+  const [selected, setSelected] = useState(() =>
+    horses.some((h) => h.id === initialHorseId && !h.unavailableReason)
+      ? String(initialHorseId)
+      : ''
+  );
 
   // A horse that has just taken the service becomes unavailable: clear the pick.
   const selectedHorse = horses.find((h) => String(h.id) === selected);

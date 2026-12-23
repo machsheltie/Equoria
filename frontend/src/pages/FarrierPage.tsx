@@ -18,7 +18,7 @@
  */
 
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Wrench, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -41,6 +41,9 @@ interface Outcome {
 
 const FarrierPage: React.FC = () => {
   const navigate = useNavigate();
+  // A link may name the horse (?horseId=): each box starts with it chosen.
+  const [searchParams] = useSearchParams();
+  const linkedHorseId = Number(searchParams.get('horseId'));
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const services = useFarrierServices();
@@ -151,6 +154,7 @@ const FarrierPage: React.FC = () => {
                 name: horse.name,
                 unavailableReason: horse.shod ? 'already shod this week' : undefined,
               }))}
+              initialHorseId={linkedHorseId}
               pending={shoeingServiceId === service.id}
               onConfirm={(horseId) => handleShoe(service, horseId)}
               confirmation={mine?.confirmation}
