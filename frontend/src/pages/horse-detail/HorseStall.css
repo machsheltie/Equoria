@@ -8,6 +8,10 @@
  *   stall-nameplate    __heading, __name, __pencil, __facts; --editing > __form
  *   stall-rosettes     __peg (--large) > stall-rosette (--gold, --blue, --red, --yellow)
  *
+ * From 1024 px the window's height limits the room's width, so the painting and
+ * the buttons on it end above the menu ribbon (Q-DESK-982 A); timber wall fills
+ * the sides. Places inside the room are shares of the room (cqw).
+ *
  * What keeps the horse uncovered: up to 1023 px the plate, tags and buttons are
  * under the painting. From 1024 px the plate, the horse and the rosettes each
  * have their own part of the width, so a plate that grows only moves up its own.
@@ -70,7 +74,7 @@
   inset: auto 0 0;
   height: 27%;
   background: var(--horse-stall-floor);
-  box-shadow: 0 -10px 24px rgba(3, 6, 14, 0.6);
+  box-shadow: 0 -10px 24px var(--horse-stall-cast);
   content: '';
 }
 
@@ -80,15 +84,15 @@
   left: 12%;
   width: 30%;
   aspect-ratio: 4 / 5;
-  border: 5px solid #2b1a0f;
+  border: 5px solid var(--horse-stall-frame);
   border-radius: 50% 50% 0 0 / 38% 38% 0 0;
   background:
-    linear-gradient(#2b1a0f, #2b1a0f) 50% / 4px 100% no-repeat,
-    linear-gradient(#2b1a0f, #2b1a0f) 0 52% / 100% 4px no-repeat,
+    linear-gradient(var(--horse-stall-frame), var(--horse-stall-frame)) 50% / 4px 100% no-repeat,
+    linear-gradient(var(--horse-stall-frame), var(--horse-stall-frame)) 0 52% / 100% 4px no-repeat,
     var(--horse-stall-night);
   box-shadow:
-    0 0 0 2px #5a3d26,
-    0 0 40px rgba(96, 145, 230, 0.35);
+    0 0 0 2px var(--horse-stall-frame-lit),
+    0 0 40px var(--horse-stall-night-glow);
 }
 
 .horse-stall__gate {
@@ -103,7 +107,7 @@
   width: 8%;
   aspect-ratio: 40 / 56;
   background: var(--horse-stall-lantern) center / contain no-repeat;
-  filter: drop-shadow(0 0 14px rgba(255, 170, 72, 0.75));
+  filter: drop-shadow(0 0 14px var(--horse-stall-lantern-glow));
 }
 
 .horse-stall__straw {
@@ -218,7 +222,7 @@
   height: 86%;
   min-height: 0;
   overflow: visible;
-  filter: drop-shadow(0 3px 3px rgba(3, 6, 14, 0.6));
+  filter: drop-shadow(0 3px 3px var(--horse-stall-cast));
 }
 
 .stall-rosettes__peg--large .stall-rosette {
@@ -346,7 +350,7 @@
   box-shadow:
     inset 0 0 0 2px var(--gold-bright),
     inset 0 0 0 3px var(--horse-page-brass-edge),
-    0 4px 10px rgba(3, 6, 14, 0.6);
+    0 4px 10px var(--horse-stall-cast);
   color: var(--horse-page-brass-ink);
   text-align: center;
 }
@@ -359,7 +363,14 @@
   width: 8px;
   height: 8px;
   border-radius: var(--radius-circle);
-  background: linear-gradient(135deg, transparent 43%, #2c220a 43% 57%, transparent 57%), #8f7530;
+  background:
+    linear-gradient(
+      135deg,
+      transparent 43%,
+      var(--horse-stall-screw-slot) 43% 57%,
+      transparent 57%
+    ),
+    var(--horse-stall-screw);
   box-shadow: 0 0 0 1px var(--horse-page-brass-edge);
   content: '';
 }
@@ -386,7 +397,7 @@
   font-synthesis: none;
   line-height: 1.1;
   overflow-wrap: anywhere;
-  text-shadow: 0 1px 0 rgba(255, 250, 225, 0.6);
+  text-shadow: 0 1px 0 var(--horse-stall-brass-shine);
   text-wrap: balance;
 }
 
@@ -408,7 +419,7 @@
 
 .stall-nameplate .stall-nameplate__pencil.horse-page-button:hover {
   border-color: var(--horse-page-brass-edge);
-  background: rgba(255, 250, 225, 0.35);
+  background: var(--horse-stall-brass-wash);
 }
 
 /* Gold disappears on brass, so the ring here is ink. The shared reduced-motion
@@ -437,7 +448,7 @@
   padding: var(--space-4);
   border-color: var(--gold-primary);
   background: var(--horse-page-ground);
-  box-shadow: 0 4px 10px rgba(3, 6, 14, 0.6);
+  box-shadow: 0 4px 10px var(--horse-stall-cast);
   color: var(--text-secondary);
 }
 
@@ -505,13 +516,24 @@
 }
 
 @media (min-width: 1024px) {
+  .horse-stall {
+    background: var(--horse-stall-side-wall);
+  }
+
   /*
    * On a short laptop screen the room is a little lower than the painting, and
-   * the painting keeps its bottom edge: at most 12% of the rafters is cut off,
-   * and the horse's ears start at 18%.
+   * the painting keeps its bottom edge: at most 12% of the rafters is cut off
+   * (so the room is at least 0.495 of its width), and the horse's ears start at
+   * 18%. A room no wider than the height above the ribbon allows ends there.
    */
   .horse-stall__room {
-    height: clamp(49.5cqw, 100svh - var(--horse-stall-bars), 56.25cqw);
+    --room-fit-height: max(var(--horse-stall-smallest-height), 100svh - var(--horse-stall-bars));
+    --room-width: min(100cqw, var(--room-fit-height) / 0.495);
+
+    container-type: inline-size;
+    width: var(--room-width);
+    height: clamp(var(--room-width) * 0.495, var(--room-fit-height), var(--room-width) * 0.5625);
+    margin-inline: auto;
     overflow: hidden;
   }
 
@@ -528,11 +550,11 @@
     display: block;
     width: 32%;
     height: 41%;
-    border: solid #2b1a0f;
+    border: solid var(--horse-stall-frame);
     border-width: 6px 8px;
     border-radius: 4px;
     background: var(--horse-stall-gate);
-    box-shadow: 0 10px 22px rgba(3, 6, 14, 0.6);
+    box-shadow: 0 10px 22px var(--horse-stall-cast);
   }
 
   .horse-stall__window {
@@ -577,7 +599,12 @@
   }
 
   .stall-nameplate__name--long {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
+  }
+
+  /* A long name needs the plate's width: the padding stops at the screws. */
+  .stall-nameplate:has(.stall-nameplate__name--long) {
+    padding-inline: 1.25rem;
   }
 
   .horse-stall__actions {

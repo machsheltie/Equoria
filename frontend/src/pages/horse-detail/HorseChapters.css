@@ -1,0 +1,115 @@
+/**
+ * The four signs and their tabs (Equoria-mz0at.13). One column of signs with
+ * tabs in threes on a phone, two by two from 640 px, side by side from 1024 px.
+ * The carved wood is drawn until the painted sign arrives. Colors come from the
+ * HORSE PAGE and HORSE STALL blocks in tokens.css.
+ */
+
+.horse-chapters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-3);
+  padding: var(--space-4) max(var(--space-3), calc((100% - var(--horse-page-measure)) / 2));
+  background: var(--horse-page-slate);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.horse-chapters__sign {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The board, with its lettering cut into it. */
+.horse-chapters__name {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--horse-stall-frame);
+  border-radius: var(--horse-page-focus-radius);
+  background: var(--horse-stall-timber);
+  box-shadow:
+    inset 0 0 0 1px var(--shell-gilt-border-subtle),
+    0 3px 8px var(--horse-stall-cast);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-shadow: var(--horse-page-engraved);
+}
+
+.horse-chapters__tabs {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.horse-chapters__tab {
+  min-width: 0;
+  min-height: var(--touch-target-min);
+  padding: var(--space-1) 2px;
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--horse-page-focus-radius);
+  background: var(--horse-page-plate);
+  box-shadow: inset 0 0 0 2px var(--horse-page-groove);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: var(--transition-hover);
+}
+
+.horse-chapters__tab:hover {
+  border-color: var(--gold-primary);
+  background: var(--horse-page-plate-hover);
+}
+
+/* The open section: brass, and pressed into its board. */
+.horse-chapters__tab[data-state='active'] {
+  border-color: var(--horse-page-brass-edge);
+  background: var(--horse-page-brass);
+  box-shadow: inset 0 0 0 2px var(--gold-bright);
+  color: var(--horse-page-brass-ink);
+}
+
+/* A dark ring between the plate and the gold one, so it shows on brass too.
+   The shared reduced-motion rules set their own outline; !important keeps this. */
+.horse-chapters__tab:focus-visible {
+  outline: 2px solid var(--gold-primary) !important;
+  outline-offset: 2px !important;
+}
+
+@media (min-width: 640px) {
+  .horse-chapters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  /* The Horse has five names, so its board is the widest. */
+  .horse-chapters {
+    grid-auto-columns: minmax(0, 2fr);
+    grid-auto-flow: column;
+    grid-template-columns: minmax(0, 3fr);
+  }
+
+  .horse-chapters__tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .horse-chapters__tab[data-state='active'] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

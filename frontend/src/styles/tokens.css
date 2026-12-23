@@ -988,7 +988,8 @@
 /*  The stall at the top of the horse page. Places are shares of the painting, */
 /*  so they are the numbers to set when the painted stalls arrive              */
 /*  (Equoria-uoww); the "room" pieces go then. Slate and brass come from the   */
-/*  HORSE PAGE block. Used only by pages/horse-detail/HorseStall.css.          */
+/*  HORSE PAGE block. Used by pages/horse-detail/HorseStall.css; the signs in  */
+/*  HorseChapters.css borrow the timber, frame and cast shadow.                */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
 :root {
@@ -1032,6 +1033,22 @@
   --horse-stall-yellow-shade: #a8820f;
   --horse-stall-yellow-light: #fff3b0;
   --horse-stall-rosette-middle: #fbf4df;
+
+  /* Woodwork edges, cast shadow, lights, and the nameplate's screws and shine */
+  --horse-stall-frame: #2b1a0f;
+  --horse-stall-frame-lit: #5a3d26;
+  --horse-stall-cast: rgba(3, 6, 14, 0.6);
+  --horse-stall-night-glow: rgba(96, 145, 230, 0.35);
+  --horse-stall-lantern-glow: rgba(255, 170, 72, 0.75);
+  --horse-stall-brass-shine: rgba(255, 250, 225, 0.6);
+  --horse-stall-brass-wash: rgba(255, 250, 225, 0.35);
+  --horse-stall-screw: #8f7530;
+  --horse-stall-screw-slot: #2c220a;
+
+  /* The plain timber wall beside the room, where a wide window leaves some */
+  --horse-stall-side-wall:
+    repeating-linear-gradient(90deg, rgba(3, 6, 14, 0.6) 0 2px, transparent 2px 46px),
+    linear-gradient(180deg, #1a1315 0%, #2b1e18 60%, #171013 100%);
 
   /* The room, drawn until it is painted */
   --horse-stall-wall:
@@ -1089,6 +1106,7 @@
 
     /* The top bar and the menu ribbon, which stay on screen with the stall */
     --horse-stall-bars: calc(5.125rem + 2px + var(--bottom-nav-height) + var(--safe-area-bottom));
+    --horse-stall-smallest-height: 460px;
   }
 }
 

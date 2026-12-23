@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { useHorseStallPicture } from '@/hooks/useHorseStallPicture';
 import { HorseStall, StallPictureNote } from '../HorseStall';
@@ -140,5 +140,26 @@ describe('HorseStall', () => {
     const { container } = render(<StallProbe name="unnamed" unnamed young />);
     expect(container.querySelector('.horse-stall__horse--young')).not.toBeNull();
     expect(screen.getByRole('img')).toHaveAccessibleName('A horse who has not been named yet');
+  });
+
+  it('sends the return state along when the back link is followed', () => {
+    function Landing() {
+      return <p>{JSON.stringify(useLocation().state)}</p>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/horses/1']}>
+        <Routes>
+          <Route
+            path="/horses/1"
+            element={
+              <HorseStall horse={null} backLink={{ ...backLink, state: { rosterPlace: 'kept' } }} />
+            }
+          />
+          <Route path="/stable" element={<Landing />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Horse List' }));
+    expect(screen.getByText('{"rosterPlace":"kept"}')).toBeInTheDocument();
   });
 });

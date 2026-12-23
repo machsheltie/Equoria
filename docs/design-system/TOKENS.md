@@ -149,8 +149,9 @@ Gradients are listed by their color stops, top to bottom.
 Defined in `tokens.css` under `HORSE STALL` (Equoria-mz0at.12; Q-DESK-922). The
 stall at the top of the horse page. Every place is a share of the painting, so
 these are the numbers to set when the painted stalls arrive (Equoria-uoww); the
-drawn room goes then. Used only by `pages/horse-detail/HorseStall.css`. Slate and
-brass come from section 5.
+drawn room goes then. Used by `pages/horse-detail/HorseStall.css`; the four signs
+(`HorseChapters.css`, Equoria-mz0at.13) borrow the timber, frame and cast shadow.
+Slate and brass come from section 5.
 
 | Token                                                                                       | Value                                             | Applies to                                    |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------- |
@@ -164,6 +165,11 @@ brass come from section 5.
 | `--horse-stall-gold`, `-blue`, `-red`, `-yellow` (`-shade`, `-light`)                       | ribbon colors                                     | Title, first, second, third                   |
 | `--horse-stall-rosette-middle`                                                              | `#fbf4df`                                         | Behind the count                              |
 | `--horse-stall-wall`, `-timber`, `-post`, `-floor`, `-straw`, `-night`, `-gate`, `-lantern` | gradients, one line drawing                       | The room, drawn until it is painted           |
+| `--horse-stall-smallest-height`                                                             | `460px` from 1024px                               | The room is never lower than this             |
+| `--horse-stall-side-wall`                                                                   | gradients                                         | Plain timber beside a width-limited room      |
+| `--horse-stall-frame`, `-frame-lit`, `-cast`                                                | woodwork colors                                   | Edges and cast shadow                         |
+| `--horse-stall-night-glow`, `-lantern-glow`                                                 | soft colors                                       | Light from the window and lantern             |
+| `--horse-stall-brass-shine`, `-brass-wash`, `-screw`, `-screw-slot`                         | brass colors                                      | Nameplate lettering, pencil hover and screws  |
 
 ---
 
@@ -234,3 +240,4 @@ section 5.
 | 2026-12-22 | Horse Roster tokens (Equoria-1sx3d.4)                                                      |
 | 2026-12-22 | Horse Stall tokens (Equoria-mz0at.12)                                                      |
 | 2026-12-22 | Stable Home tokens (Equoria-7ho8q.5)                                                       |
+| 2026-12-23 | Stall fits the window height; raw stall colors became tokens (Equoria-mz0at.13)            |

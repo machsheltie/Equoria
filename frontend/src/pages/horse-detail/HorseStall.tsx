@@ -28,7 +28,8 @@ interface HorseStallProps {
     /** The id of the StallPictureNote on the page, when the picture has a note. */
     noteId?: string;
   } | null;
-  backLink: { to: string; label: string };
+  /** `state` is what the roster reads to return the player to the same place. */
+  backLink: { to: string; label: string; state?: unknown };
   rosettes?: React.ReactNode;
   /** The nameplate and tags. */
   door?: React.ReactNode;
@@ -50,7 +51,11 @@ export function HorseStall({
   return (
     <div className="horse-stall">
       <div className="horse-stall__room">
-        <Link to={backLink.to} className="horse-page-button horse-stall__back">
+        <Link
+          to={backLink.to}
+          state={backLink.state}
+          className="horse-page-button horse-stall__back"
+        >
           {backLink.label}
         </Link>
         <div className="horse-stall__scene">
