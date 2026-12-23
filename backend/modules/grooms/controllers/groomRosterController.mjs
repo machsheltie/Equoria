@@ -28,7 +28,7 @@ import {
   revealedGrowthMatchesForHorse,
   revealedGrowthView,
 } from '../../../services/staffGrowthService.mjs';
-import { engagementEndReasons, releaseGroomTx } from '../services/groomEngagementService.mjs';
+import { letGroomGoTx } from '../services/groomLetGoPay.mjs';
 
 const groomListSelect = {
   id: true,
@@ -236,33 +236,30 @@ export async function getGroomProfile(req, res) {
  * grooms with one click, with no confirmation page and no receipt. The groom goes back
  * to the grooms-for-hire pool like every other leaver: at its current level with its
  * reveals intact (q177), its open engagement closed and its active assignments ended
- * (releaseGroomTx). Only a working groom on the caller's own staff can be released;
- * anything else is 404, so another stable's groom is never confirmed to exist.
+ * (releaseGroomTx). A week that just ended unpaid is settled first, so letting go does
+ * not cancel it (letGroomGoTx, Q-DESK-1049). Only a working groom on the caller's own
+ * staff can be released; anything else is 404, so another stable's groom is never
+ * confirmed to exist.
  */
 export async function releaseGroom(req, res) {
   const userId = req.user.id;
   const groomId = Number.parseInt(req.params.id, 10);
   try {
-    await withRetryableTxMapping(
-      prisma.$transaction(async tx => {
-        const groom = await tx.groom.findFirst({
-          where: { id: groomId, userId, retired: false },
-          select: { id: true },
-        });
-        if (!groom) {
-          const notFound = new Error('Groom not found');
-          notFound.status = 404;
-          throw notFound;
-        }
-        await releaseGroomTx(tx, {
-          groomId,
-          userId,
-          reason: engagementEndReasons.RELEASED,
-          notify: false,
-        });
-      }),
-      { message: 'Grooms are busy right now, please retry in a moment.' },
-    );
+    const groom = await prisma.groom.findFirst({
+      where: { id: groomId, userId, retired: false },
+      select: { id: true },
+    });
+    // Looked up first, so another stable's groom is refused before anything is locked; decided
+    // again under the locks.
+    const gone =
+      groom !== null &&
+      (await withRetryableTxMapping(
+        prisma.$transaction(tx => letGroomGoTx(tx, { groomId, userId })),
+        { message: 'Grooms are busy right now, please retry in a moment.' },
+      ));
+    if (!gone) {
+      return res.status(404).json({ success: false, message: 'Groom not found', data: null });
+    }
     logger.info(`[groomController.releaseGroom] Groom ${groomId} released by user ${userId}`);
     res.status(200).json({ success: true, message: 'Groom released', data: { groomId } });
   } catch (error) {

@@ -934,6 +934,31 @@
       "reason": "acquirePayWeekLockTx(tx, userId, payWeekStart): takes one player's advisory lock; changes no rows."
     },
     {
+      "name": "lockGroomsForPayTx",
+      "files": ["backend/modules/grooms/services/groomEngagementService.mjs"],
+      "reason": "lockGroomsForPayTx(tx, { userId, groomIds, ... }): locks one player's advisory key, User row and the grooms named; changes no rows."
+    },
+    {
+      "name": "lockSystemAccountTx",
+      "files": ["backend/modules/economy/services/financialLedgerService.mjs"],
+      "reason": "lockSystemAccountTx(tx, name): locks one system account's row; changes no rows."
+    },
+    {
+      "name": "settleGroomWeekTx",
+      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
+      "reason": "settleGroomWeekTx(tx, { groom, userId, payWeekStart }): settles one pay week of the one groom handed."
+    },
+    {
+      "name": "recordUnpaidWeekTx",
+      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
+      "reason": "recordUnpaidWeekTx(tx, { groom, userId, payWeekStart }): writes one groom's missed week."
+    },
+    {
+      "name": "readOwedWeeks",
+      "files": ["backend/modules/grooms/services/groomFeeCollection.mjs"],
+      "reason": "readOwedWeeks(client, { userId, groomIds, payWeekStart }): reads what one player's grooms still owe; changes no rows."
+    },
+    {
       "name": "groomPayrollFailureRecorder",
       "files": ["backend/modules/grooms/services/groomPayrollFailures.mjs"],
       "reason": "groomPayrollFailureRecorder(source, payWeekStart): returns a recorder that inserts one failure row per call."
@@ -1210,9 +1235,9 @@
       "backend/modules/grooms/services/groomEngagementService.mjs",
       "backend/modules/grooms/services/groomFeeBasisService.mjs",
       "backend/modules/grooms/services/groomLegacyService.mjs",
+      "backend/modules/grooms/services/groomPayWeek.mjs",
       "backend/modules/grooms/services/groomRetirementNoticeService.mjs",
       "backend/modules/grooms/services/groomRetirementScheduleService.mjs",
-      "backend/modules/grooms/services/groomSalaryService.mjs",
       "backend/modules/horses/data/breedProfileCache.mjs",
       "backend/modules/horses/data/breedProfileLoader.mjs",
       "backend/modules/horses/services/allelePairRules.mjs",

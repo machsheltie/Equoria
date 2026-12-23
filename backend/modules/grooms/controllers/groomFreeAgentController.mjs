@@ -48,6 +48,7 @@ import {
   listFreeAgents,
   openEngagementTx,
 } from '../services/groomEngagementService.mjs';
+import { groomDebtOnHireTx } from '../services/groomLetGoPay.mjs';
 // Fix round 3: the interleaving seam that makes the guarded claim's 409 refusal provable
 // without racing. No-op unless a test has armed it, and arming throws outside
 // NODE_ENV === 'test'. See groomHireRaceBarrier.mjs for why the pause sits OUTSIDE the
@@ -148,7 +149,13 @@ export async function listFreeAgentGrooms(req, res) {
  *   3. The authoritative roster-cap re-count, mirroring `hireGroom` and
  *      `hireFromMarketplace` (Equoria-n4m5j / hduc5). The claim ran first, so the
  *      count INCLUDES this hire.
- *   4. The engagement row, and the ledger row.
+ *   4. The engagement row, what this player still owes the groom from an earlier time on
+ *      their staff (Equoria-c7zy5, Q-DESK-1049: hiring back brings a missed week back), and
+ *      the ledger row.
+ *
+ * ONE HIRE INSTANT, `hiredAt`: `hiredDate`, the engagement's start and the pay week the fee
+ * covers all come from it. It is taken after the debit, which can wait for a payday across
+ * Sunday midnight, and before the claim.
  */
 export async function hireFreeAgent(req, res) {
   try {
@@ -224,18 +231,19 @@ export async function hireFreeAgent(req, res) {
             metadata: { groomId, freeAgent: true },
           });
 
+          const hiredAt = new Date();
           const claimed = await tx.groom.updateMany({
             // The SAME predicate the pool lists with, spread from the same frozen
             // object (F1). Do not restate it here.
             where: { id: groomId, ...freeAgentWhere },
             data: {
               userId,
-              // A fresh engagement starts paid up, whatever the last one ended as.
+              // Paid up, unless groomDebtOnHireTx below finds a week this player owes.
               feeUnpaidSince: null,
               // `hiredDate` means the start of the CURRENT engagement. The previous
               // engagement's start survives on its own closed GroomEngagement row,
               // so nothing is lost by moving it.
-              hiredDate: new Date(),
+              hiredDate: hiredAt,
             },
           });
           if (claimed.count !== 1) {
@@ -252,7 +260,20 @@ export async function hireFreeAgent(req, res) {
             );
           }
 
-          await openEngagementTx(tx, groomId, userId);
+          await openEngagementTx(tx, groomId, userId, hiredAt);
+
+          const { starLevel } = await tx.groom.findUnique({
+            where: { id: groomId },
+            select: { starLevel: true },
+          });
+          const owedSince = await groomDebtOnHireTx(tx, {
+            groom: { id: groomId, starLevel },
+            userId,
+            hiredAt,
+          });
+          if (owedSince) {
+            await tx.groom.update({ where: { id: groomId }, data: { feeUnpaidSince: owedSince } });
+          }
 
           await recordTransactionTx(tx, {
             userId,

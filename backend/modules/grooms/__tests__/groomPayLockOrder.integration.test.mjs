@@ -242,7 +242,7 @@ describe('the locks themselves', () => {
         tx =>
           collectGroomFeesTx(tx, {
             userId: player.id,
-            username: 'lock order',
+            username: 'payer',
             entries: [higher, lower].map(groom => ({ groom, salary: weekPrice })),
             payWeekStart,
             payWeekEnd: getPayWeekEnd(payWeekStart),
