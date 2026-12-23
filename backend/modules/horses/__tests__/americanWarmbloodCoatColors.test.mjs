@@ -14,11 +14,16 @@
  * PATN1/patn1 0.005 (1 in 200, matching LP). A carrier shows one of the 11 Leopard-complex names.
  * Camarillo White W4 and W22 (Q-DESK-612) and every other locus or weight are not changed.
  *
+ * Later change (Equoria-7ffk9): old contract, founders rolled W4/w at 0.004 and the seed listed W4/w. New contract: no W4.
+ * It is known only from one family of another breed and no registered horse of this breed is known to carry it
+ * (Q-DESK-760). Its share goes to w/w (0.988 -> 0.992); W20 and W22 stay. With W4 gone no founder is named plain
+ * "Dominant White"; the seed keeps that shade table for horses that already carry W4.
+ *
  * Measured coverage (400000 rolls each; shares in per cent of founders; sd 0.011; tolerance 0.06 = 5.4 sd):
  *   family               founder share  stream             rolls   measured (this seed)  worst over seeds 1-5
- *   Champagne Ch/n       0.5            one shared stream  400000  0.502                 0.511 (+0.011, 1.0 sd)
- *   Leopard LP/lp        0.5            one shared stream  400000  0.498                 0.490 (-0.010, 0.9 sd)
- *   Pattern 1 PATN1/patn1 0.5           one shared stream  400000  0.508                 0.509 (+0.009, 0.8 sd)
+ *   Champagne Ch/n       0.5            one shared stream  400000  0.498                 0.523 (+0.023, 2.1 sd)
+ *   Leopard LP/lp        0.5            one shared stream  400000  0.487                 0.489 (-0.011, 1.0 sd)
+ *   Pattern 1 PATN1/patn1 0.5           one shared stream  400000  0.502                 0.511 (+0.011, 1.0 sd)
  * The double copies (Ch/Ch, LP/LP, PATN1/PATN1) measured 0 on every seed.
  *
  * Each tolerance is at least 5 standard deviations of the sampling error of its stream (400000 rolls, sd 0.011 points
@@ -61,6 +66,8 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
   let leopardCarrierShown = 0;
   let leopardCarrierBadName = 0;
   let leopardNameNotCarrier = 0;
+  let w4Founders = 0;
+  let plainDominantWhite = 0;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Warmblood.txt'));
@@ -77,6 +84,12 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
       bump(`champagne:${genotype.Ch_Champagne}`);
       bump(`lp:${genotype.LP_LeopardComplex}`);
       bump(`patn1:${genotype.PATN1_Pattern1}`);
+      if (genotype.W_DominantWhite.includes('W4')) {
+        w4Founders++;
+      }
+      if (phenotype.colorName === 'Dominant White') {
+        plainDominantWhite++;
+      }
       const lpCarrier = genotype.LP_LeopardComplex === 'LP/lp';
       if (leopardNames.includes(phenotype.colorName) && !lpCarrier) {
         leopardNameNotCarrier++;
@@ -160,14 +173,18 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
     expect(leopardCarrierBadName).toBe(0);
   });
 
+  it('rolls no W4 founder, and no founder named plain Dominant White (Equoria-7ffk9)', () => {
+    expect(w4Founders).toBe(0);
+    expect(plainDominantWhite).toBe(0);
+  });
+
   it('adds no other new locus and leaves coat weights, white genes and markings alone', () => {
     for (const locus of ['Prl_Pearl', 'EDXW', 'BR1_Brindle1', 'MFSD12_Mushroom']) {
       expect(profile.allowedAlleles[locus]).toHaveLength(1);
     }
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W4/w', 'W20/w', 'W20/W20', 'W22/w']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20', 'W22/w']);
     expect(profile.alleleWeights.W_DominantWhite).toEqual({
-      'w/w': 0.988,
-      'W4/w': 0.004,
+      'w/w': 0.992,
       'W20/w': 0.004,
       'W22/w': 0.004,
     });
