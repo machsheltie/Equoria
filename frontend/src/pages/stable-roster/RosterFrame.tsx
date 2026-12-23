@@ -52,22 +52,37 @@ const noHorseCounts: RosterCounts = {
 /** True once the title has gone under the top bar. */
 function useTitleScrolledAway(
   titleRef: React.RefObject<HTMLElement | null>,
-  pinnedRef: React.RefObject<HTMLElement | null>
+  pinTopRef: React.RefObject<HTMLElement | null>
 ): boolean {
   const [away, setAway] = React.useState(false);
 
   React.useEffect(() => {
     const title = titleRef.current;
-    if (!title || !pinnedRef.current || typeof IntersectionObserver === 'undefined') return;
-    // The rail pins at the bottom of the top bar, so its `top` is the bar's height.
-    const topBar = Math.ceil(parseFloat(getComputedStyle(pinnedRef.current).top) || 0);
-    const observer = new IntersectionObserver(
-      (entries) => setAway(!entries[entries.length - 1].isIntersecting),
-      { rootMargin: `-${topBar}px 0px 0px 0px` }
-    );
-    observer.observe(title);
-    return () => observer.disconnect();
-  }, [titleRef, pinnedRef]);
+    const pinTop = pinTopRef.current;
+    if (!title || !pinTop || typeof IntersectionObserver === 'undefined') return;
+    let observer: IntersectionObserver | undefined;
+    let watched: number | undefined;
+    // The probe is as tall as --roster-pin-top, the top bar's height, which can
+    // change while the page is open. An observer's margin cannot: make another.
+    const watch = () => {
+      const topBar = Math.ceil(pinTop.getBoundingClientRect().height);
+      if (topBar === watched) return;
+      watched = topBar;
+      observer?.disconnect();
+      observer = new IntersectionObserver(
+        (entries) => setAway(!entries[entries.length - 1].isIntersecting),
+        { rootMargin: `-${topBar}px 0px 0px 0px` }
+      );
+      observer.observe(title);
+    };
+    watch();
+    const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(watch);
+    sizes?.observe(pinTop);
+    return () => {
+      sizes?.disconnect();
+      observer?.disconnect();
+    };
+  }, [titleRef, pinTopRef]);
 
   return away;
 }
@@ -175,7 +190,8 @@ export function RosterFrame({
   const titleRef = React.useRef<HTMLDivElement>(null);
   const pinnedRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
-  const scrolledAway = useTitleScrolledAway(titleRef, pinnedRef);
+  const pinTopRef = React.useRef<HTMLSpanElement>(null);
+  const scrolledAway = useTitleScrolledAway(titleRef, pinTopRef);
   useMeasuredHeights(frameRef, pinnedRef, aboveRef);
 
   const shownCounts = status === 'ready' ? counts : status === 'noHorses' ? noHorseCounts : null;
@@ -233,6 +249,7 @@ export function RosterFrame({
 
   return (
     <Tabs ref={frameRef} value={barn} onValueChange={onBarnChange} className="roster-frame">
+      <span ref={pinTopRef} className="roster-pin-probe" aria-hidden="true" />
       <div ref={aboveRef}>
         <div className="roster-title" ref={titleRef}>
           <h1 className="roster-title__name">

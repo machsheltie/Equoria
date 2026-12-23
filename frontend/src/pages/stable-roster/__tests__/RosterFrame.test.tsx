@@ -214,6 +214,60 @@ describe('the measured heights', () => {
   });
 });
 
+describe('the top bar', () => {
+  // jsdom has no layout: the bar's height and the browser's reports are given by hand.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('is followed when its height changes, so the title leaves at its lower edge', () => {
+    let barHeight = 75;
+    const resizes: (() => void)[] = [];
+    const margins: (string | undefined)[] = [];
+    let watching = 0;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resizes.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(_callback: unknown, options?: { rootMargin?: string }) {
+          margins.push(options?.rootMargin);
+        }
+        observe() {
+          watching += 1;
+        }
+        disconnect() {
+          watching -= 1;
+        }
+      }
+    );
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element
+    ) {
+      return { height: this.classList.contains('roster-pin-probe') ? barHeight : 0 } as DOMRect;
+    });
+
+    const { unmount } = render(<Roster />);
+    expect(margins).toEqual(['-75px 0px 0px 0px']);
+    // A second row in the top bar.
+    barHeight = 123.5;
+    act(() => resizes.forEach((resize) => resize()));
+    expect(margins).toEqual(['-75px 0px 0px 0px', '-124px 0px 0px 0px']);
+    expect(watching).toBe(1);
+    unmount();
+    expect(watching).toBe(0);
+  });
+});
+
 describe('the other states', () => {
   const controls = {
     search: { value: '', onChange: () => {} },

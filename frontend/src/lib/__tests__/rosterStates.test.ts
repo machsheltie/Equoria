@@ -36,6 +36,17 @@ describe('rosterCareWord', () => {
     expect(rosterCareWord({ ageYears: 7 })).toBe('Needs Care');
     expect(rosterCareWord({ ageYears: 21 })).toBe('Well');
   });
+
+  it('never says Well of a horse in Bad health, whatever its care dates', () => {
+    const unwell = { ...caredFor(), displayedHealth: 'Bad' as const };
+    expect(rosterCareWord(unwell)).toBe('Needs Care');
+    // The order goes by the same answer as the word.
+    expect(rosterStateRanks(unwell, undefined, now).care).toBe(
+      rosterStateRanks({ ageYears: 7 }, undefined, now).care
+    );
+    expect(rosterCareWord({ ...caredFor(), displayedHealth: 'Fair' as const })).toBe('Well');
+    expect(rosterCareWord({ ageYears: 21, displayedHealth: 'retired' as const })).toBe('Well');
+  });
 });
 
 describe('rosterTrainingWords', () => {

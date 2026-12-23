@@ -1,13 +1,15 @@
 /**
  * The words the Horse Roster writes under a horse: Care, Training and Breeding
  * (Equoria-1sx3d.3; rebuild plan section 4). Nothing in the game is decided here.
- * Care is the shared rule behind Requires Care; Training is the server's answer
+ * Care is the shared rule behind Requires Care, and a horse in Bad health is
+ * never called Well; Training is the server's answer
  * from GET /training/trainable; Breeding is the one state GET /horses sends.
  *
  * Null means not known: still loading, failed, or an answer there is no word
  * for. The caller draws the dash; a server code is never shown.
  */
 import { horseNeedsCare, type CareStatusFields } from './utils/care-status-utils';
+import { isBadHealth } from './healthWords';
 import { getPregnancyProgress } from './utils/pregnancyChances';
 import { gameDayIndex } from './gameTime';
 import { minActiveAgeYears, retirementAgeYears } from './horseAgePolicy';
@@ -20,8 +22,10 @@ export interface RosterStates {
   breeding: string | null;
 }
 
+type RosterCareHorse = CareStatusFields & Pick<HorseListItemDto, 'displayedHealth'>;
+
 /** The fields of a `GET /horses` row the words read. */
-export type RosterStatesHorse = CareStatusFields &
+export type RosterStatesHorse = RosterCareHorse &
   Pick<HorseListItemDto, 'breedingState' | 'breedingCooldownEndsAt'>;
 
 /** The fields of a `GET /training/trainable` row the words read. */
@@ -35,8 +39,16 @@ const minutesPerDay = 24 * 60;
 
 const dayCount = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`;
 
-export function rosterCareWord(horse: CareStatusFields): string {
-  return horseNeedsCare(horse) ? 'Needs Care' : 'Well';
+/**
+ * The care dates, or Bad health: the Roster says "in bad health and needs to be
+ * vetted" beside this word, so it cannot say Well then.
+ */
+function showsNeedsCare(horse: RosterCareHorse): boolean {
+  return horseNeedsCare(horse) || isBadHealth(horse.displayedHealth);
+}
+
+export function rosterCareWord(horse: RosterCareHorse): string {
+  return showsNeedsCare(horse) ? 'Needs Care' : 'Well';
 }
 
 /** "3 days" when over a day is left, else "18h 40m"; rounded up, never early. */
@@ -161,7 +173,7 @@ export function rosterStateRanks(
   now: number = Date.now()
 ): RosterStateRanks {
   return {
-    care: horseNeedsCare(horse) ? 0 : 1,
+    care: showsNeedsCare(horse) ? 0 : 1,
     training: trainingRank(trainable, now),
     breeding: breedingRank(horse, now),
   };

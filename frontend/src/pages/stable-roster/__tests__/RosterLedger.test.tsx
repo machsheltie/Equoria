@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { HorseCardData } from '@/lib/api-client';
 import { ledgerColumns, ledgerSortWords, type LedgerOrder } from '@/lib/rosterOrder';
-import type { RosterStateRanks, RosterStates } from '@/lib/rosterStates';
+import { rosterStates, type RosterStateRanks, type RosterStates } from '@/lib/rosterStates';
 import { RosterFrame } from '../RosterFrame';
 import { RosterLedger } from '../RosterLedger';
 
@@ -381,15 +381,30 @@ describe('a stable of 300', () => {
 
 describe('bad health', () => {
   it('is said in the approved words, with the link and in the Care column, and only then', () => {
+    // Every care date is today, so only the health itself stands against "Well".
+    const today = new Date().toISOString();
+    const cared = {
+      lastFedDate: today,
+      lastShod: today,
+      lastGroomed: today,
+      lastVettedDate: today,
+    };
     renderLedger({
       horses: [
-        makeHorse({ id: 1, name: 'Moonflower', displayedHealth: 'Bad', feedHealth: 'Bad' }),
-        makeHorse({ id: 2, name: 'Oakhollow', displayedHealth: 'Fair' }),
+        makeHorse({
+          ...cared,
+          id: 1,
+          name: 'Moonflower',
+          displayedHealth: 'Bad',
+          feedHealth: 'Bad',
+        }),
+        makeHorse({ ...cared, id: 2, name: 'Oakhollow', displayedHealth: 'Fair' }),
       ],
+      statesOf: (horse) => rosterStates(horse, undefined),
     });
     const sentence = 'Moonflower is in bad health and needs to be vetted and fed.';
     expect(screen.getByRole('link', { name: 'Moonflower' })).toHaveAccessibleDescription(sentence);
-    expect(cell('Care')).toHaveTextContent(`Well${sentence}`);
+    expect(cell('Care')).toHaveTextContent(`Needs Care${sentence}`);
     expect(document.querySelector('.roster-ledger__bad-health')).toHaveTextContent(sentence);
     expect(document.querySelectorAll('.roster-ledger__bad-health')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Oakhollow' })).not.toHaveAccessibleDescription();

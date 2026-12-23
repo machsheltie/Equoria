@@ -24,6 +24,9 @@
   --roster-ledger-edge: 14px; /* the soft edge where columns go out of sight */
   --roster-ledger-text: 0.8125rem;
   --roster-ledger-horse: min(8.25rem, 45cqi);
+  /* The same width for the scroll box's own padding, where cqi would be read
+     from the screen and a percent is read from the box. */
+  --roster-ledger-horse-clear: min(8.25rem, 45%);
   --roster-ledger-bar: 0px; /* a scroll bar's width; RosterLedger measures it */
   --roster-ledger-mark: 8px;
 
@@ -54,6 +57,7 @@
     --roster-ledger-edge: 28px;
     --roster-ledger-text: 0.875rem;
     --roster-ledger-horse: 14rem;
+    --roster-ledger-horse-clear: 14rem;
   }
 }
 
@@ -75,15 +79,18 @@
 /* ── The scrolling space ───────────────────────────────────────────── */
 
 /* What is brought into view stops clear of the headings, the horse column and
-   the soft edge. */
+   the soft edge. Positioned, so that the hidden words in far columns and low
+   lines are held and clipped here; without it they stretch the whole page. */
 .roster-ledger__scroll {
+  position: relative;
   flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
   overscroll-behavior-x: contain;
   container-type: inline-size;
+  /* The odd pixels: a scroll stops on a whole one, and a column may not start there. */
   scroll-padding: var(--roster-ledger-heading) var(--roster-ledger-edge) 1px
-    var(--roster-ledger-horse);
+    calc(var(--roster-ledger-horse-clear) + 1px);
   scrollbar-color: var(--gold-dim) var(--roster-ledger-slate);
   background: var(--roster-ledger-slate);
 }

@@ -57,7 +57,9 @@ function useDrawnRows(
           setDrawn({ listKey, rows: rows + rowsPerStep });
         }
       },
-      { root: scrollRef.current, rootMargin: '0px 0px 800px 0px' }
+      // Only how far down counts. The mark at the end is one screen wide, so the
+      // sides reach far enough to find it however far the columns are pushed.
+      { root: scrollRef.current, rootMargin: '0px 100000px 800px' }
     );
     observer.observe(endRef.current);
     return () => observer.disconnect();

@@ -23,6 +23,17 @@
   font-family: var(--font-body);
 }
 
+/* Unseen, and as tall as the top bar, so that a change in it is noticed. */
+.roster-pin-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: var(--roster-pin-top);
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .roster-spoken {
   position: absolute;
   width: 1px;
