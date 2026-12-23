@@ -26,8 +26,9 @@ type StaffPrisma = {
   groom: { update: Write };
   rider: { update: Write };
   trainer: { update: Write };
-  groomSalaryPayment: { create: Write };
-  riderSalaryPayment: { create: Write };
+  groomEngagement: { updateMany: Write };
+  groomSalaryPayment: { create: Write; deleteMany: Write };
+  riderSalaryPayment: { create: Write; deleteMany: Write };
 };
 
 async function hire(
@@ -55,7 +56,10 @@ function weeksAgo(weeks: number) {
   return { paymentDate: date, weekKey: date.toISOString().slice(0, 10) };
 }
 
-/** Both owe an older week and have no coins: every warning a row can carry is showing. */
+/**
+ * Both were hired three weeks ago, owe an older week, have not paid this one and have no coins:
+ * every warning a row can carry is showing. The hire itself pays its own week, so that goes.
+ */
 async function leaveUnpaid(userId: string, groomId: number, riderId: number, trainerId: number) {
   const prisma = (await loadE2ePrisma()) as StaffPrisma;
   const feeUnpaidSince = weeksAgo(2).paymentDate;
@@ -72,6 +76,12 @@ async function leaveUnpaid(userId: string, groomId: number, riderId: number, tra
     where: { id: trainerId },
     data: { firstName: trainerFirst, lastName: trainerLast },
   });
+  await prisma.groomEngagement.updateMany({
+    where: { groomId, endedAt: null },
+    data: { startedAt: weeksAgo(3).paymentDate },
+  });
+  await prisma.groomSalaryPayment.deleteMany({ where: { groomId } });
+  await prisma.riderSalaryPayment.deleteMany({ where: { riderId } });
   await prisma.groomSalaryPayment.create({ data: { ...missed, groomId } });
   await prisma.riderSalaryPayment.create({ data: { ...missed, riderId } });
   await prisma.user.update({ where: { id: userId }, data: { money: 0 } });
@@ -154,6 +164,8 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
         await expect(page.getByTestId(`pay-rider-${riderId}`)).toBeVisible();
         await expect(groomRow).toContainText('leaves if this week ends unpaid as well');
         await expect(groomRow).toContainText('for older weeks is still owed');
+        await expect(groomRow).toContainText('Not paid');
+        await expect(page.getByTestId(`staff-rider-${riderId}`)).toContainText('Not paid');
         const rows: Array<[Locator, string]> = [
           [groomRow, groomName],
           [page.getByTestId(`staff-rider-${riderId}`), `${riderFirst} ${riderLast}`],
