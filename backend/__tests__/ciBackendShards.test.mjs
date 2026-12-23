@@ -29,6 +29,44 @@ function mainShards(file) {
   return matrix.filter(({ pattern }) => new RegExp(pattern, 'i').test(file)).map(({ shard }) => shard);
 }
 
+// Equoria-w6a5p (was Equoria-3t9v4: ten ranges): sixteen ranges weighted by measured suite
+// time, by the first three letters. A non-letter among the first three goes to the last shard.
+const rangeStarts = [
+  ['wie', 18],
+  ['tur', 17],
+  ['spi', 16],
+  ['sar', 15],
+  ['pen', 14],
+  ['nor', 13],
+  ['mer', 12],
+  ['man', 11],
+  ['ken', 10],
+  ['han', 9],
+  ['gal', 8],
+  ['dom', 7],
+  ['cau', 6],
+  ['bor', 5],
+  ['auv', 4],
+];
+
+function rangeShard(prefix) {
+  if (/^[a-z]{0,2}[^a-z]/.test(prefix)) {
+    return 18;
+  }
+  return rangeStarts.find(([start]) => prefix >= start)?.[1] ?? 1;
+}
+
+// Equoria-cecf7: the file inventory cannot show a gap where no suite exists yet.
+function misplacedPrefixes(prefixes) {
+  return prefixes.flatMap(prefix => {
+    const hits = mainShards(horses + prefix + suffix);
+    return hits.length === 1 && hits[0] === rangeShard(prefix) ? [] : [`${prefix}: [${hits}]`];
+  });
+}
+
+const letters = [...'abcdefghijklmnopqrstuvwxyz'];
+const threeLetters = letters.flatMap(a => letters.flatMap(b => letters.map(c => a + b + c)));
+
 describe('CI backend workload (Equoria-6w2ir)', () => {
   const files = enumerateJestTestFiles(jestConfig, { cwd: repo });
 
@@ -38,27 +76,8 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
     expect(batches).toEqual(new Set([1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]));
     for (const file of breeds) {
       const name = path.basename(file, suffix);
-      // Equoria-w6a5p (was Equoria-3t9v4: ten ranges): sixteen ranges weighted by measured
-      // suite time, by the first three letters.
       const prefix = name.slice(0, 3).toLowerCase();
-      const starts = [
-        ['wie', 18],
-        ['tur', 17],
-        ['spi', 16],
-        ['sar', 15],
-        ['pen', 14],
-        ['nor', 13],
-        ['mer', 12],
-        ['man', 11],
-        ['ken', 10],
-        ['han', 9],
-        ['gal', 8],
-        ['dom', 7],
-        ['cau', 6],
-        ['bor', 5],
-        ['auv', 4],
-      ];
-      const shard = !/^[a-z]/.test(prefix) ? 18 : (starts.find(([start]) => prefix >= start)?.[1] ?? 1);
+      const shard = rangeShard(prefix);
       expect(mainShards(file)).toEqual([shard]);
     }
     expect(backend.strategy['max-parallel']).toBe(8);
@@ -77,6 +96,19 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
     expect(mainShards(`${horses}nested/new${suffix}`)).toEqual([2]);
     expect(mainShards(`backend/modules/other/__tests__/new${suffix}`)).toEqual([2]);
     expect(mainShards(`backend/scripts/audit${suffix}`)).toEqual([1]);
+  });
+
+  it('gives every three-letter coat prefix, aaa to zzz, the one shard of the range table', () => {
+    expect(threeLetters).toHaveLength(26 ** 3);
+    expect(misplacedPrefixes(threeLetters)).toEqual([]);
+  });
+
+  it('gives a coat name with a non-letter among its first three characters one shard', () => {
+    const others = ['4', '_', '-', 'é'];
+    const prefixes = others.flatMap(other =>
+      letters.flatMap(a => [`${other}${a}${a}`, `${a}${other}${a}`, ...letters.map(b => a + b + other)]),
+    );
+    expect(misplacedPrefixes(prefixes)).toEqual([]);
   });
 
   it('detects an omitted batch and a duplicate assignment even with mixed case', () => {
