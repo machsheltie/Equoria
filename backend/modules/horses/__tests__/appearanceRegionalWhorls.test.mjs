@@ -4,11 +4,17 @@ import {
   founderRegionalWhorls,
   inheritRegionalWhorls,
   observeRegionalWhorls,
+  seededRegionalWhorlRandom,
 } from '../services/appearanceRegionalWhorls.mjs';
 
 const founder = id => founderRegionalWhorls('Andalusian', id);
 
 describe('Equoria-8xxnf.44 | body and neck whorls', () => {
+  it('pins the v1 replay stream to the regional model, not the unrelated hair-model version', () => {
+    const rng = seededRegionalWhorlRandom(1, 'circularRight');
+    expect([rng(), rng(), rng()]).toEqual([0.7567009424092248, 0.9314766776515171, 0.933990660472773]);
+  });
+
   it('keeps unsourced populations unknown, including the Abyssinian', () => {
     for (const name of ['Abyssinian', 'Spanish Mustang', 'Andalusian cross', undefined, 'constructor']) {
       expect(founderRegionalWhorls(name, 1)).toBeNull();

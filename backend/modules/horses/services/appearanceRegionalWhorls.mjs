@@ -6,7 +6,7 @@
  * exact sites, raised ridges, or how many are on the neck alone. Never add
  * these flags to the existing head/neck count. No API or birth writes yet.
  */
-import { seededHairRandom } from './appearanceHairModel.mjs';
+import { createHash } from 'node:crypto';
 import { mendelianSamplingScale } from './appearancePigmentModel.mjs';
 import { inverseStandardNormal } from './appearanceTendencyModel.mjs';
 
@@ -45,6 +45,29 @@ const weights = {
   linearCenter: 0.636,
 };
 const keys = Object.keys(weights);
+
+// This stream belongs to the regional-whorl block version. It must not move
+// when the separate hair model changes version.
+export function seededRegionalWhorlRandom(horseId, purpose) {
+  const digest = createHash('sha256')
+    .update(`appearanceRegionalWhorls:${version}:${purpose}:${horseId}`)
+    .digest();
+  let a = digest.readUInt32BE(0);
+  let b = digest.readUInt32BE(4);
+  let c = digest.readUInt32BE(8);
+  let d = digest.readUInt32BE(12);
+  return () => {
+    let t = (a + b) | 0;
+    d = (d + 1) | 0;
+    t = (t + d) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    c = (c + t) | 0;
+    return ((t >>> 0) + 0.5) / 4294967296;
+  };
+}
+
 const validMap = map =>
   map &&
   Object.keys(map).length === keys.length &&
@@ -59,11 +82,13 @@ export const validRegionalWhorls = block =>
   validMap(block.residuals);
 
 function draw(id, parents) {
-  if (!Number.isSafeInteger(id) || id <= 0) { throw new RangeError('Expected a positive horse id'); }
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new RangeError('Expected a positive horse id');
+  }
   const breedingValues = {};
   const residuals = {};
   for (const key of keys) {
-    const rng = seededHairRandom(id, `regionalWhorls:${version}:${key}`);
+    const rng = seededRegionalWhorlRandom(id, key);
     const h2 = weights[key];
     const mean = parents ? (parents.sire[key] + parents.dam[key]) / 2 : 0;
     breedingValues[key] =
@@ -78,7 +103,9 @@ export function founderRegionalWhorls(breed, id) {
 }
 
 export function inheritRegionalWhorls(id, sire, dam, relatedness = {}) {
-  if (!validRegionalWhorls(sire) || !validRegionalWhorls(dam)) { return null; }
+  if (!validRegionalWhorls(sire) || !validRegionalWhorls(dam)) {
+    return null;
+  }
   return draw(id, {
     sire: sire.breedingValues,
     dam: dam.breedingValues,
@@ -87,7 +114,9 @@ export function inheritRegionalWhorls(id, sire, dam, relatedness = {}) {
 }
 
 export function observeRegionalWhorls(block) {
-  if (!validRegionalWhorls(block)) { return null; }
+  if (!validRegionalWhorls(block)) {
+    return null;
+  }
   const score = key => block.breedingValues[key] + block.residuals[key];
   function presence(kind) {
     const t = cutoffs[kind];
