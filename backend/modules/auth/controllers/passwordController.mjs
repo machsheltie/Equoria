@@ -159,6 +159,24 @@ function hashPasswordResetToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+/** The password a change checked was replaced before the change could write its own. */
+class PasswordChangedMeanwhile extends Error {}
+
+/**
+ * The answer to a current password that does not hold.
+ * Equoria-9dtyj: a wrong current password is a refusal of this request, not an
+ * ended session. A 401 here made the frontend client refresh the session and
+ * re-send, so one mistyped password was checked (and counted by
+ * authRateLimiter) twice. 400 is still a counted failure.
+ */
+function refuseCurrentPassword(res) {
+  return res.status(400).json({
+    success: false,
+    message: 'Current password is incorrect',
+    code: 'currentPasswordIncorrect',
+  });
+}
+
 /**
  * Change Password
  * Validates old password, updates to new password, and invalidates all sessions
@@ -197,16 +215,8 @@ export const changePassword = async (req, res, next) => {
     // Verify old password
     const isOldPasswordValid = await bcrypt.compare(oldPassword, user.password);
 
-    // Equoria-9dtyj: a wrong current password is a refusal of this request,
-    // not an ended session. A 401 here made the frontend client refresh the
-    // session and re-send, so one mistyped password was checked (and counted
-    // by authRateLimiter) twice. 400 is still a counted failure.
     if (!isOldPasswordValid) {
-      return res.status(400).json({
-        success: false,
-        message: 'Current password is incorrect',
-        code: 'currentPasswordIncorrect',
-      });
+      return refuseCurrentPassword(res);
     }
 
     // Hash new password
@@ -242,10 +252,15 @@ export const changePassword = async (req, res, next) => {
     await withRetryableTxMapping(
       prisma.$transaction(async tx => {
         await revokePendingEmailChanges(tx, req.user.id, user.email);
-        await tx.user.update({
-          where: { id: req.user.id },
+        // Equoria-9b1qy: only the password checked above may be replaced. A
+        // reset that finished since then stands, and this change is refused.
+        const { count } = await tx.user.updateMany({
+          where: { id: req.user.id, password: user.password },
           data: { password: hashedPassword, passwordChangedAt: new Date() },
         });
+        if (count !== 1) {
+          throw new PasswordChangedMeanwhile();
+        }
         // STAFF-CR-01: a staff check-in code issued under the old password
         // dies with it. After the User write — check-in locks User first.
         await retireStaffCheckinCodesTx(tx, req.user.id);
@@ -285,6 +300,9 @@ export const changePassword = async (req, res, next) => {
       },
     });
   } catch (error) {
+    if (error instanceof PasswordChangedMeanwhile) {
+      return refuseCurrentPassword(res);
+    }
     logger.error(
       '[passwordController.changePassword] Error changing password:',
       maskEmailsInError(error),
