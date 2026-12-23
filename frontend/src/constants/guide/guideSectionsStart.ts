@@ -284,7 +284,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
         kind: 'list',
         items: [
           "Hire riders from **Riders** in the Marketplace. Each rider's weekly fee comes from their star level, and you're charged **one week at a time**, never weeks in advance. Hiring pays the first week.",
-          '**Every player sees the same riders for hire**, the most experienced first. When a new rider is hired, another new one takes their place. Each Monday, new riders who have waited a week or more without being hired move on and others arrive. A rider who is let go, or leaves unpaid, goes back on the list with their stars and everything already discovered about them, so any player can hire them next.',
+          '**Every player sees the same riders for hire**, the most experienced first. When a new rider is hired, another new one takes their place. Once a week, new riders who have waited a week or more without being hired move on and others arrive. A rider who is let go, or leaves unpaid, goes back on the list with their stars and everything already discovered about them, so any player can hire them next.',
           "**Press Pay Rider on the Staff page once a week**, any time before the week ends at Sunday midnight (Eastern). A rider whose pay is owed can't ride in shows until every owed week is paid, and leaves if the next week ends unpaid too.",
           '**A horse needs an assigned rider to enter a ridden show**, and the rider must be on your staff.',
           '**Each rider can ride up to 20 horses.**',
