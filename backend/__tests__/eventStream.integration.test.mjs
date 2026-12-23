@@ -137,6 +137,23 @@ describe('INTEGRATION: GET /api/v1/events/stream — SSE transport (Equoria-rgyv
     close();
   });
 
+  it('says whose stream it is before any event', async () => {
+    const { chunks, close } = await openStream(tokenA);
+    try {
+      await waitFor(() => userListenerCount(userA.id) >= 1);
+      await createNotification(userA.id, 'statGain', { stat: 'speed', amount: 1 });
+      expect(await waitFor(() => chunks.join('').includes('event: statGain'))).toBe(true);
+      const eventFrames = chunks
+        .join('')
+        .split('\n\n')
+        .filter(frame => frame.startsWith('event: '));
+      expect(eventFrames[0]).toBe(`event: streamReady\ndata: {"playerId":"${userA.id}"}`);
+      expect(eventFrames.filter(frame => frame.startsWith('event: streamReady'))).toHaveLength(1);
+    } finally {
+      close();
+    }
+  });
+
   it('delivers a notification created for the connected user', async () => {
     const { chunks, close } = await openStream(tokenA);
     await waitFor(() => userListenerCount(userA.id) >= 1); // subscription registered

@@ -76,6 +76,11 @@ export function streamUserEvents(req, res) {
   // transitions to OPEN promptly.
   res.write(': connected\n\n');
 
+  // Whose stream this is, before the subscription so no event can come first
+  // (Equoria-i949y). The browser reconnects by itself with whatever sign-in its
+  // cookies hold by then; this lets the page notice when that is another player.
+  res.write(`event: streamReady\ndata: ${JSON.stringify({ playerId: userId })}\n\n`);
+
   /**
    * Serialize one event into SSE wire framing. Each event has a stable
    * `event:` name and JSON `data:`. A trailing blank line terminates the
