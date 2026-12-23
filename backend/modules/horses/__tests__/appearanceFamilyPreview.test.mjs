@@ -98,6 +98,13 @@ const masks = (left = 'brown', right = 'brown') => ({
   hooves: {},
 });
 
+function nestedKeys(value) {
+  if (value === null || typeof value !== 'object') {
+    return [];
+  }
+  return Object.entries(value).flatMap(([key, child]) => [key, ...nestedKeys(child)]);
+}
+
 const previewInput = ({
   hue = -2,
   hair,
@@ -125,6 +132,37 @@ const previewInput = ({
 });
 
 describe('Equoria-8xxnf.44 | dark family appearance preview', () => {
+  it('returns observations without hidden appearance inputs or provenance', () => {
+    const preview = appearanceFamilyPreviewObservation(
+      previewInput({
+        hair: hairBlock({
+          seed: '0000000000000001',
+          whorl: { site: 'forehead', vertical: 20, lateral: -3, direction: 'clockwise' },
+        }),
+        regional: regionalWhorls({ circularRight: 4 }),
+        irisPigmentation: 0.2,
+        eyeMasks: masks('partBlue', 'brown'),
+      }),
+    );
+
+    const keys = nestedKeys(preview);
+    for (const hiddenKey of [
+      'breedingValues',
+      'residuals',
+      'provenance',
+      'seed',
+      'savedMasks',
+      'maskSources',
+      'irisPigmentation',
+    ]) {
+      expect(keys).not.toContain(hiddenKey);
+    }
+    expect(preview.localPigment.eyes.left).toMatchObject({
+      baseIris: 'brown',
+      visibleIris: 'sectoralBrown',
+    });
+  });
+
   it('composes one mixed family and the molecular edge cases from explicit current blocks', () => {
     expect(appearanceFamilyPreviewObservation).toEqual(expect.any(Function));
 
@@ -208,7 +246,6 @@ describe('Equoria-8xxnf.44 | dark family appearance preview', () => {
     );
     expect(dilute.localPigment.eyes.left).toMatchObject({
       baseIris: 'paleBlueGreen',
-      irisPigmentation: 0.2,
     });
 
     const champagneBase = previewInput({

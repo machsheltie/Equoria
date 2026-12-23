@@ -8,6 +8,22 @@ import { hairObservation } from './appearanceHairPhenotype.mjs';
 import { resolveLocalPigmentAnatomy } from './appearanceLocalPigmentAnatomy.mjs';
 import { readWhorlLayout } from './appearanceWhorlLayout.mjs';
 
+function visibleLocalPigmentObservation(localPigment) {
+  const visible = {
+    ...localPigment,
+    eyes: Object.fromEntries(
+      Object.entries(localPigment.eyes).map(([side, eye]) => {
+        const visibleEye = { ...eye };
+        delete visibleEye.maskSources;
+        delete visibleEye.irisPigmentation;
+        return [side, visibleEye];
+      }),
+    ),
+  };
+  delete visible.savedMasks;
+  return visible;
+}
+
 export function appearanceFamilyPreviewObservation(options = {}) {
   const {
     molecular,
@@ -29,14 +45,16 @@ export function appearanceFamilyPreviewObservation(options = {}) {
       longHairDetailBlock,
       interpretation,
     }),
-    localPigment: resolveLocalPigmentAnatomy({
-      molecular,
-      interpretation,
-      pigmentVector,
-      irisBackgroundBlock,
-      savedMaskAnatomy,
-      ageDays,
-    }),
+    localPigment: visibleLocalPigmentObservation(
+      resolveLocalPigmentAnatomy({
+        molecular,
+        interpretation,
+        pigmentVector,
+        irisBackgroundBlock,
+        savedMaskAnatomy,
+        ageDays,
+      }),
+    ),
     growth: readWhorlLayout({ hairBlock, regionalWhorls }),
   };
 }

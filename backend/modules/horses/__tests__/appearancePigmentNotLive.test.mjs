@@ -57,6 +57,9 @@ describe('the pigment model is never on a live path', () => {
       'modules/horses/services/appearancePigmentModel.mjs',
       'modules/horses/services/appearancePigmentPedigree.mjs',
       'modules/horses/services/appearancePigmentRecord.mjs',
+      // Equoria-8xxnf.44: the hidden PRE body-neck whorl calibration reuses
+      // Mendelian-sampling arithmetic without reaching a live path.
+      'modules/horses/services/appearanceRegionalWhorls.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
       // Equoria-8xxnf.16: the record's reading half, split out of it.
       'modules/horses/services/appearanceTendencyRecordReader.mjs',

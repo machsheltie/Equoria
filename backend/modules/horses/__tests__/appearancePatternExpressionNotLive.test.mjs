@@ -50,6 +50,8 @@ describe('the white-pattern expression and masks are never on a live path', () =
       .map(relativePath)
       .sort();
     expect(importers).toEqual([
+      // Equoria-8xxnf.44: the dark family preview composes observations only.
+      'modules/horses/services/appearanceFamilyPreview.mjs',
       'modules/horses/services/appearanceLocalPigmentAnatomy.mjs',
       'modules/horses/services/appearancePatternBodyMap.mjs',
       'modules/horses/services/appearancePatternExpressionModel.mjs',

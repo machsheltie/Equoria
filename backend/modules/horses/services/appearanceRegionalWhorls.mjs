@@ -35,12 +35,12 @@ const cutoffs = {
 
 // Table 4 marginal estimates are starting variance weights only. Applying
 // them to conditional scores is a modeling approximation: a 60,000-family
-// check realizes parent-to-foal values of .88/.81/.78 for circular right /
-// center / left and .64/.53/.60 for linear right / center / left, rather than
-// reproducing Table 4 exactly. Tables 6 and 7 also report genetic correlations
-// that this independent-axis v1 does not model. Preserve the Table 2 frequency
-// fit first; do not enable a writer until those differences are accepted or a
-// joint model is calibrated.
+// check realizes parent-to-foal values on the underlying (tetrachoric) scale
+// of .88/.81/.78 for circular right / center / left and .64/.53/.60 for linear
+// right / center / left, rather than reproducing Table 4 exactly. Tables 6 and
+// 7 also report genetic correlations that this independent-axis v1 does not
+// model. Preserve the Table 2 frequency fit first; do not enable a writer until
+// those differences are accepted or a joint model is calibrated.
 const weights = {
   circularRight: 0.89,
   circularLeft: 0.832,

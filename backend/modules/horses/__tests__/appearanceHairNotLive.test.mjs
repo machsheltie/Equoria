@@ -47,11 +47,20 @@ describe('the hair modules are never on a live path', () => {
       'modules/horses/services/appearanceTendencyRecord.mjs',
       // Equoria-8xxnf.16: the record's reading half, split out of it.
       'modules/horses/services/appearanceTendencyRecordReader.mjs',
+      // Equoria-8xxnf.44: the dark layout composes head/crest and body/neck whorls.
+      'modules/horses/services/appearanceWhorlLayout.mjs',
     ]);
   });
 
   it('nothing in production imports the hair look and disclosure yet', () => {
-    expect(importersOf('appearanceHairPhenotype')).toEqual([]);
+    expect(importersOf('appearanceHairPhenotype')).toEqual([
+      // Equoria-8xxnf.44: the dark family preview composes observations only.
+      'modules/horses/services/appearanceFamilyPreview.mjs',
+    ]);
+  });
+
+  it('nothing in production imports the dark family preview', () => {
+    expect(importersOf('appearanceFamilyPreview')).toEqual([]);
   });
 
   it('the horses barrel exports none of it', async () => {
@@ -66,6 +75,7 @@ describe('the hair modules are never on a live path', () => {
       'hairObservation',
       'playerHairDisclosure',
       'brindleStripeField',
+      'appearanceFamilyPreviewObservation',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }
