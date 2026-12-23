@@ -304,6 +304,20 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(res.body.data).not.toContain('Light Yellow Chestnut');
   });
 
+  // Owner rulings 2026-12-23 (Equoria-jrqpy, chat-1223-no-sealskin and Q-DESK-1084): Sealskin is Seal Buckskin. A
+  // search that still sends the old name finds the Seal Buckskin horses, and the dropdown never offers it.
+  it('finds Seal Buckskin horses by their name and by the retired Sealskin', async () => {
+    await horse({ label: 'sealBuckskin', phenotype: { colorName: 'Seal Buckskin' }, ...forSale(500) });
+    await horse({ label: 'sealBrown', phenotype: { colorName: 'Dark Seal Brown' }, ...forSale(500) });
+
+    expect(labels(await search('&forSale=true&color=Seal%20Buckskin'))).toEqual(['sealBuckskin']);
+    expect(labels(await search('&forSale=true&color=Sealskin'))).toEqual(['sealBuckskin']);
+
+    const res = await request(app).get('/api/v1/marketplace/colors').set('Authorization', `Bearer ${viewer.token}`);
+    expect(res.body.data).toContain('Seal Buckskin');
+    expect(res.body.data).not.toContain('Sealskin');
+  });
+
   it('refuses a color that is not a coat color in the game (Equoria-merxy)', async () => {
     const res = await search('&forSale=true&color=grey');
     expect(res.status).toBe(400);
