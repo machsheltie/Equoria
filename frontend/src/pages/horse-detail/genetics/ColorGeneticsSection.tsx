@@ -110,20 +110,28 @@ const ColorGeneticsSection: React.FC<{ horseId: number | string }> = ({ horseId 
       )}
       {query.isSuccess && genotype && (
         <div className="horse-genetics__table-scroll">
-          <table className="horse-page-table" data-testid="color-genotype-table">
-            <thead>
-              <tr>
-                <th>Gene</th>
-                <th>Alleles</th>
-                <th>What it does</th>
+          {/* The roles are written out: below 560 px the cells are laid out as
+              blocks, which drops table semantics in Safari before 17. */}
+          <table className="horse-page-table" role="table" data-testid="color-genotype-table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">Gene</th>
+                <th role="columnheader">Alleles</th>
+                <th role="columnheader">What it does</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {Object.entries(genotype).map(([locus, alleles]) => (
-                <tr key={locus}>
-                  <th scope="row">{locusLabel(locus)}</th>
-                  <td className="horse-page-notation horse-genetics__alleles">{String(alleles)}</td>
-                  <td className="horse-genetics__meaning">{LOCI[locus]?.meaning ?? ''}</td>
+                <tr key={locus} role="row">
+                  <th scope="row" role="rowheader">
+                    {locusLabel(locus)}
+                  </th>
+                  <td role="cell" className="horse-page-notation horse-genetics__alleles">
+                    {String(alleles)}
+                  </td>
+                  <td role="cell" className="horse-genetics__meaning">
+                    {LOCI[locus]?.meaning ?? ''}
+                  </td>
                 </tr>
               ))}
             </tbody>

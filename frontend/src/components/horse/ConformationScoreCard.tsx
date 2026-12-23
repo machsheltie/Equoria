@@ -10,7 +10,7 @@
  * Story 3-5: Conformation Scoring UI - Task 2
  */
 
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Info } from 'lucide-react';
 import {
   getQualityRating,
@@ -45,6 +45,23 @@ const ConformationScoreCard = ({
   className = '',
 }: ConformationScoreCardProps) => {
   const tipId = useId();
+  // The description shows on hover or focus (CSS). Escape dismisses it without
+  // moving either (WCAG 1.4.13), until the pointer or focus comes back.
+  const [tipInUse, setTipInUse] = useState(false);
+  const [tipDismissed, setTipDismissed] = useState(false);
+  useEffect(() => {
+    if (!tipInUse) return undefined;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTipDismissed(true);
+    };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [tipInUse]);
+  const showTipAgain = () => {
+    setTipInUse(true);
+    setTipDismissed(false);
+  };
+  const releaseTip = () => setTipInUse(false);
   const qualityRating = getQualityRating(score);
   const ratingClass = `horse-body-rating--${qualityRating.label.toLowerCase().replace(' ', '-')}`;
   const displayName = getRegionDisplayName(region);
@@ -79,12 +96,14 @@ const ConformationScoreCard = ({
         .filter(Boolean)
         .join(' ')}
       onClick={handleClick}
+      onFocus={showTipAgain}
+      onBlur={releaseTip}
       aria-label={`${displayName} conformation score: ${formatScore(score)}, ${qualityRating.label}`}
       data-testid={`conformation-score-card-${region}`}
     >
       <span className="horse-body-name">
         <Name className="horse-body-name__words">{displayName}</Name>
-        <span className="horse-body-info">
+        <span className="horse-body-info" onMouseEnter={showTipAgain} onMouseLeave={releaseTip}>
           {onRegionClick ? (
             <span className="horse-body-info__button">{infoIcon}</span>
           ) : (
@@ -97,7 +116,7 @@ const ConformationScoreCard = ({
               {infoIcon}
             </button>
           )}
-          <span className="horse-body-tip" role="tooltip" id={tipId}>
+          <span className="horse-body-tip" role="tooltip" id={tipId} hidden={tipDismissed}>
             {description}
           </span>
         </span>

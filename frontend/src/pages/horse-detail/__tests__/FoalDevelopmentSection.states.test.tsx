@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
 import { useFoalDevelopment } from '@/hooks/api/useBreeding';
+import { userMessageFor } from '@/lib/http/userMessage';
 import FoalDevelopmentSection from '../FoalDevelopmentSection';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -38,6 +39,14 @@ describe('Foal Development states (Equoria-mz0at.6)', () => {
       within(alert).getByRole('heading', { name: 'Could not load foal development', level: 4 })
     ).toBeVisible();
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+    // The page's danger notice with its icon, and the player-facing reason inside it.
+    expect(alert).toHaveClass('horse-page-notice', 'horse-page-notice--danger');
+    expect(alert.querySelector('svg.horse-page-notice__mark')).not.toBeNull();
+    expect(
+      within(alert).getByText(
+        userMessageFor({ statusCode: 500, message: 'Internal failure' }).message
+      )
+    ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try Again' })).toBeVisible();
     expect(screen.queryByText('Internal failure')).not.toBeInTheDocument();
   });

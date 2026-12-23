@@ -195,6 +195,18 @@
   outline-offset: -4px;
 }
 
+/* index.css moves every ring outside its control under reduced motion, which
+   here would cut into the body part's name. */
+@media (prefers-reduced-motion: reduce) {
+  .horse-body-info__button:focus-visible {
+    outline-offset: -4px !important;
+  }
+}
+
+:root[data-reduced-motion='true'] .horse-body-info__button:focus-visible {
+  outline-offset: -4px !important;
+}
+
 .horse-body-info__icon {
   width: 16px;
   height: 16px;
@@ -274,6 +286,26 @@
 
 .horse-body-compare--level {
   color: var(--text-secondary);
+}
+
+/* On the narrowest phones a long name and its rating word do not fit side by
+   side, so the word goes under the name. */
+@media (max-width: 359px) {
+  .horse-page-ledger__row.horse-body-row {
+    grid-template-columns: minmax(0, 1fr) minmax(4.75rem, auto);
+  }
+
+  .horse-body-row .horse-body-word {
+    grid-row: 2;
+    grid-column: 1;
+    text-align: left;
+  }
+
+  .horse-body-row .horse-body-score {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
 }
 
 /* The breed banner and the closing notes. */

@@ -19,6 +19,7 @@
 
 import React from 'react';
 import type { HorseTrait } from '../../../hooks/useHorseTraits';
+import '@/styles/horsePage.css';
 import '@/styles/traitDiscovery.css';
 
 interface TraitDiscoveryProps {
@@ -47,7 +48,7 @@ const TraitDiscovery: React.FC<TraitDiscoveryProps> = ({
 
   return (
     <section aria-labelledby="trait-discovery-heading" data-testid="hidden-traits-section">
-      <h3 id="trait-discovery-heading" className="type-section-heading trait-discovery__heading">
+      <h3 id="trait-discovery-heading" className="horse-page-title trait-discovery__heading">
         Trait Discovery
       </h3>
       {carried === 0 ? (

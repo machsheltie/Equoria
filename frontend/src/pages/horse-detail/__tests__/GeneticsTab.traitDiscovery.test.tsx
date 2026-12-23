@@ -88,6 +88,10 @@ describe('GeneticsTab Trait Discovery chips (q174, q213)', () => {
 
     const list = await screen.findByRole('list', { name: 'Traits carried' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    // The heading takes the page's one section title look (Equoria-mz0at.14).
+    expect(screen.getByRole('heading', { name: 'Trait Discovery' })).toHaveClass(
+      'horse-page-title'
+    );
 
     const revealed = within(list).getByRole('button', { name: 'Eager Learner' });
     expect(revealed).toHaveClass('trait-chip--revealed');

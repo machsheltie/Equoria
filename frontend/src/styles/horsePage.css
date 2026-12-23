@@ -534,6 +534,23 @@
   overflow-wrap: anywhere;
 }
 
+/* A toned value keeps its tone: the value's own color above would win otherwise. */
+.horse-page-ledger__value.horse-page-tone--good {
+  color: var(--status-success);
+}
+
+.horse-page-ledger__value.horse-page-tone--warning {
+  color: var(--status-warning);
+}
+
+.horse-page-ledger__value.horse-page-tone--danger {
+  color: var(--status-danger);
+}
+
+.horse-page-ledger__value.horse-page-tone--gold {
+  color: var(--gold-light);
+}
+
 .horse-page-ledger__detail {
   grid-column: 1 / -1;
   min-width: 0;

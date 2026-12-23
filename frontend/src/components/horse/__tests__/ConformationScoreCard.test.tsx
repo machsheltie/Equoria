@@ -364,3 +364,42 @@ describe('ConformationScoreCard', () => {
     });
   });
 });
+
+// The description tip can be dismissed without moving the pointer or focus
+// (WCAG 1.4.13; Equoria-mz0at.14).
+describe('ConformationScoreCard description tip and Escape', () => {
+  const tipOf = () => screen.getByRole('button', { name: 'About Head' }).nextElementSibling;
+
+  it('hides the tip on Escape while its button has focus, until focus returns', async () => {
+    const user = userEvent.setup();
+    render(<ConformationScoreCard region="head" score={85} />);
+    await user.tab();
+    expect(tipOf()).not.toHaveAttribute('hidden');
+    await user.keyboard('{Escape}');
+    expect(tipOf()).toHaveAttribute('hidden');
+    expect(screen.getByRole('button', { name: 'About Head' })).toHaveFocus();
+    await user.tab();
+    await user.tab({ shift: true });
+    expect(tipOf()).not.toHaveAttribute('hidden');
+  });
+
+  it('hides a tip opened by the pointer on Escape, until the pointer returns', async () => {
+    const user = userEvent.setup();
+    render(<ConformationScoreCard region="head" score={85} />);
+    const button = screen.getByRole('button', { name: 'About Head' });
+    await user.hover(button);
+    await user.keyboard('{Escape}');
+    expect(tipOf()).toHaveAttribute('hidden');
+    await user.unhover(button);
+    await user.hover(button);
+    expect(tipOf()).not.toHaveAttribute('hidden');
+  });
+
+  it('hides the tip of an interactive row on Escape', async () => {
+    const user = userEvent.setup();
+    render(<ConformationScoreCard region="head" score={85} onRegionClick={vi.fn()} />);
+    await user.tab();
+    await user.keyboard('{Escape}');
+    expect(screen.getByText(/./, { selector: '[role="tooltip"]' })).toHaveAttribute('hidden');
+  });
+});

@@ -1,3 +1,4 @@
+import { AlertCircle } from 'lucide-react';
 import type { useFoalDevelopment } from '@/hooks/api/useBreeding';
 import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -31,18 +32,21 @@ export default function FoalDevelopmentSection({
           Loading foal development…
         </p>
       ) : development.isError ? (
-        <div className="horse-care__failed">
-          <div role="alert">
-            <h4 className="horse-page-subtitle">Could not load foal development</h4>
+        <div className="horse-page-notice horse-page-notice--danger" role="alert">
+          <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+          <div className="horse-page-notice__body">
+            <h4 className="horse-page-notice__title">Could not load foal development</h4>
             <p className="horse-page-text">{userMessageFor(development.error).message}</p>
+            <div className="horse-page-actions">
+              <button
+                type="button"
+                className="horse-page-button horse-page-button--quiet"
+                onClick={() => development.refetch()}
+              >
+                Try Again
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            className="horse-page-button horse-page-button--quiet"
-            onClick={() => development.refetch()}
-          >
-            Try Again
-          </button>
         </div>
       ) : activities.length === 0 && badges.length === 0 ? (
         <div data-testid="empty-state-first-use">

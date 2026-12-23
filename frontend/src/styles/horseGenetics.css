@@ -18,28 +18,6 @@
   margin: 0;
 }
 
-/* Trait Discovery's heading takes the page's section title look. */
-.horse-genetics .trait-discovery__heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin: 0 0 var(--space-3);
-  color: var(--gold-light);
-  font-family: var(--font-entity);
-  font-size: var(--text-2xl);
-  font-weight: 400;
-  font-synthesis: none;
-  line-height: var(--leading-tight);
-  text-shadow: var(--horse-page-engraved);
-}
-
-.horse-genetics .trait-discovery__heading::after {
-  flex: 1 1 var(--space-6);
-  height: 1px;
-  background: linear-gradient(90deg, var(--gold-dim), transparent);
-  content: '';
-}
-
 /* ── Genotype ──────────────────────────────────────────────────────── */
 
 /* Cells wrap; the scroll is only for very large text. */
@@ -95,12 +73,23 @@
     grid-column: 1 / -1;
   }
 
+  /* The description sits under the gene's name, so its column heading there
+     would read as a second name heading. Screen readers still hear it. */
+  .horse-genetics .horse-page-table thead th:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* Leave the title its words; the gilt rule takes only what is left. */
-  .horse-genetics :is(.horse-page-title, .trait-discovery__heading) {
+  .horse-genetics .horse-page-title {
     gap: var(--space-2);
   }
 
-  .horse-genetics :is(.horse-page-title, .trait-discovery__heading)::after {
+  .horse-genetics .horse-page-title::after {
     flex-basis: 0;
   }
 }

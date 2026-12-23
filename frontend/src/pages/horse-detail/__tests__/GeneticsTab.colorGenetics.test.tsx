@@ -88,6 +88,28 @@ describe('GeneticsTab color genetics (q72)', () => {
     expect(screen.queryByTestId('color-genetics-untested')).toBeNull();
   });
 
+  // Under 560 px the cells are laid out as blocks, which drops the implicit
+  // table roles in Safari before 17, so they are written out (Equoria-mz0at.14).
+  it('announces the gene table as a table with named columns and rows', async () => {
+    stub({
+      horseId: 79,
+      horseName: 'x',
+      colorGeneticsTested: true,
+      colorGenotype: { E_Extension: 'E/e' },
+      phenotype: null,
+    });
+    renderTab();
+    const table = await screen.findByTestId('color-genotype-table');
+    expect(table).toHaveAttribute('role', 'table');
+    const roles = (selector: string) =>
+      Array.from(table.querySelectorAll(selector), (node) => node.getAttribute('role'));
+    expect(roles('thead, tbody')).toEqual(['rowgroup', 'rowgroup']);
+    expect(roles('tr')).toEqual(['row', 'row']);
+    expect(roles('thead th')).toEqual(['columnheader', 'columnheader', 'columnheader']);
+    expect(roles('tbody th')).toEqual(['rowheader']);
+    expect(roles('td')).toEqual(['cell', 'cell']);
+  });
+
   // Owner ruling 2026-10-29 (q294, Equoria-9kakx): the game admin sees all
   // colour genetics, tested or not. The server sends her the genotype of an
   // untested horse (no one else gets it); the tab shows it.

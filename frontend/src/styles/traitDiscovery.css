@@ -85,10 +85,6 @@ button.trait-chip:focus-visible {
   }
 }
 
-.trait-discovery__heading {
-  margin-bottom: var(--space-2);
-}
-
 .trait-discovery__quiet {
   color: var(--text-secondary);
 }
