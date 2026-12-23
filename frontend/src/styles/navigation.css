@@ -10,6 +10,28 @@
  * All colours and shadows consume canonical CSS tokens from tokens.css.
  */
 
+/* ── The page's room for the bars (Equoria-15h6t) ──────────────────────── */
+
+/* Whatever the browser scrolls into view (a control reached with Tab or
+   Shift+Tab, a linked heading) stops below the top bar and above the ribbon and
+   any action bar: WCAG 2.4.11, W3C technique C43. Both bars' real heights feed
+   it. A page adds no margin of its own for them; the two would add up. */
+html:has(.app-shell) {
+  --shell-scroll-gap: var(--space-3);
+  scroll-padding-top: calc(var(--roster-pin-top) + var(--shell-scroll-gap));
+  scroll-padding-bottom: calc(
+    var(--bottom-nav-height) + var(--safe-area-bottom) + var(--shell-actions-height, 0px) +
+      var(--shell-scroll-gap)
+  );
+}
+
+/* The pinned top bar's own controls are on screen already. Without this the
+   page would scroll away from where the player was, to lift them out of the
+   room kept for the bar itself. */
+.equoria-top-hud :is(a[href], button) {
+  scroll-margin-top: calc(-1 * (var(--roster-pin-top) + var(--shell-scroll-gap, 0px)));
+}
+
 /* ── Touch targets ─────────────────────────────────────────────────────── */
 
 /* Every interactive nav control guarantees at least a 44px hit target without

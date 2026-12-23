@@ -161,6 +161,32 @@ describe('DashboardLayout contextual bottom-action slot (Equoria-o5hub.5)', () =
   });
 });
 
+/**
+ * The page keeps the bars' room when it scrolls a control into view
+ * (Equoria-15h6t). navigation.css does that from these two; the browser proof is
+ * tests/e2e/focus-clear-of-bars.spec.ts.
+ */
+describe('DashboardLayout tells the page about its bars', () => {
+  const published = () => document.documentElement.style.getPropertyValue('--shell-actions-height');
+
+  it('marks itself as the shell with the bars', () => {
+    renderLayout(false);
+
+    expect(document.getElementById('main-content')!.closest('.app-shell')).not.toBeNull();
+  });
+
+  it("publishes the action bar's height while it is up, and takes it back", () => {
+    renderLayout(false);
+    expect(published()).toBe('');
+
+    fireEvent.click(screen.getByTestId('toggle-actions'));
+    expect(published()).toMatch(/^\d+(\.\d+)?px$/);
+
+    fireEvent.click(screen.getByTestId('toggle-actions'));
+    expect(published()).toBe('');
+  });
+});
+
 describe('ContextualBottomActions fallback without a provider', () => {
   it('renders children in place so direct page renders keep their action bars', () => {
     render(

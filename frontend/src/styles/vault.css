@@ -10,12 +10,6 @@
   font-synthesis: none;
 }
 
-/* The shell reserves the bottom ribbon's height at the end of the page only.
-   Focus scrolling needs the same room, or a focused button stops under it. */
-.vault button {
-  scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom) + 1rem);
-}
-
 .vault {
   display: flex;
   flex-direction: column;

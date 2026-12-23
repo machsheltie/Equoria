@@ -335,8 +335,6 @@
 /* ── Framed posts: letters and seasonal events (FrostedPanel) ────────── */
 .news-feature {
   margin: 0 0 var(--space-3);
-  /* The ribbon's link lands below the top bar (Equoria-0uou6). */
-  scroll-margin-top: calc(var(--roster-pin-top) + var(--space-3));
 }
 
 /* One opaque frame, no blur: several posts can share a night, and only one

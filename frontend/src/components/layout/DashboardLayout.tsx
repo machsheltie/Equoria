@@ -106,7 +106,8 @@ const DashboardLayout: React.FC = () => {
 
   return (
     <ContextualBottomActionsProvider value={bottomActions.contextValue}>
-      <div className="min-h-screen relative flex flex-col" style={bgStyle}>
+      {/* app-shell: the bars are on screen, so the page keeps their room (navigation.css). */}
+      <div className="app-shell min-h-screen relative flex flex-col" style={bgStyle}>
         {/* Skip-to-content link — visible on focus (WCAG 2.1 §13) */}
         <a
           href="#main-content"

@@ -61,6 +61,22 @@ export function useContextualBottomActionsHost() {
     return () => setRegistrations((count) => count - 1);
   }, []);
 
+  // The bar grows with the player's text, so the room the page keeps for it
+  // (navigation.css, Equoria-15h6t) is its real height.
+  useEffect(() => {
+    if (!container) return undefined;
+    const root = document.documentElement.style;
+    const publish = () =>
+      root.setProperty('--shell-actions-height', `${container.getBoundingClientRect().height}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(container, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.removeProperty('--shell-actions-height');
+    };
+  }, [container]);
+
   const contextValue = useMemo<ContextualBottomActionsContextValue>(
     () => ({ container, register }),
     [container, register]
