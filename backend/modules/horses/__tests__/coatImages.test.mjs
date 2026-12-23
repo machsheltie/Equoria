@@ -181,10 +181,13 @@ describe('coat-color portrait table (Equoria-de7ts)', () => {
       // so every portrait is reached again (q320 had excused the Classic Palomino files).
       // Compound Dominant White needs two W alleles other than W20 (Equoria-a5x2w);
       // the Saddlebred carries only W22 besides W20 (W22/W22 is disallowed), so it never rolls.
+      // Equoria-3kb0q (Q-DESK-760): no new Saddlebred starts with W22, so the two Dominant White portraits, reached by a
+      // founder before, now show only on foals of a carrier (saddlebredW22Founders.test.mjs).
+      const notRolled = ['compounddominantwhite1.webp', 'dominantwhite1.webp', 'dominantwhite2.webp'];
       expect([...reached].sort()).toEqual(
         Object.values(entry.images)
           .flat()
-          .filter(file => file !== 'compounddominantwhite1.webp')
+          .filter(file => !notRolled.includes(file))
           .sort(),
       );
     });
