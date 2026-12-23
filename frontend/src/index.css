@@ -836,3 +836,12 @@
 .animate-fade-in {
   animation: fade-in 0.25s ease-out both;
 }
+
+/* A page the browser brought back for a player who is gone (KeptPageCheck,
+   Equoria-qzsgh): only the night sky until it is loaded again. Every element by
+   name, or one that sets its own visibility would show; no transition, or a
+   button would fade out. */
+:root[data-hide-page='true'] body * {
+  visibility: hidden !important;
+  transition: none !important;
+}

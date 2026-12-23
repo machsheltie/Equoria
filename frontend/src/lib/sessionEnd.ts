@@ -9,6 +9,7 @@
  */
 
 import type { QueryClient } from '@tanstack/react-query';
+import { noteSignedOut } from '@/lib/keptPage';
 import { forgetRosterPlace } from '@/lib/rosterPlace';
 
 /**
@@ -76,5 +77,6 @@ export function hasCachedSession(queryClient: QueryClient): boolean {
 export function endSession(queryClient: QueryClient, reason: SessionEndReason): void {
   queryClient.clear();
   forgetRosterPlace();
+  noteSignedOut();
   listeners.forEach((listener) => listener(reason));
 }

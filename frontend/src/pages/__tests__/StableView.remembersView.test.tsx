@@ -22,6 +22,7 @@ import {
   type InitialEntry,
 } from 'react-router';
 import { server } from '@/test/msw/server';
+import { KeptPageCheck } from '@/components/auth/KeptPageCheck';
 import HorseProfileCard from '../horse-detail/HorseProfileCard';
 import LoginPage from '../LoginPage';
 import StableView from '../StableView';
@@ -101,6 +102,7 @@ function open(...entries: InitialEntry[]) {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={entries}>
         <AddressBar />
+        <KeptPageCheck />
         <Routes>
           <Route path="/" element={<p>Stable Home</p>} />
           <Route path="/stable" element={<StableView />} />

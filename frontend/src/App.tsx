@@ -8,6 +8,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth';
 import OnboardingGuard from '@/components/auth/OnboardingGuard';
 import EmailVerificationGuard from '@/components/auth/EmailVerificationGuard';
+import { KeptPageCheck } from '@/components/auth/KeptPageCheck';
 import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import AppCrashFallback from '@/components/layout/AppCrashFallback';
 import GallopingLoader from '@/components/ui/GallopingLoader';
@@ -70,6 +71,8 @@ const App = () => (
               globally (Equoria-vcar, Spec 11.3.10). */}
           <RewardToastProvider>
             <BrowserRouter>
+              {/* Back to a page the browser kept: only for its own player (Equoria-qzsgh) */}
+              <KeptPageCheck />
               {/* Applies body.celestial class — Celestial Night is the only look */}
               <CelestialThemeProvider />
               {/* Settings Display switches -> document root attributes (Equoria-apfwp) */}

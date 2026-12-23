@@ -8,6 +8,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
+import { noteSignedIn, noteSignedOut } from '@/lib/keptPage';
 import { claimRosterPlace, forgetRosterPlace } from '@/lib/rosterPlace';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
@@ -94,6 +95,12 @@ export interface RegisterData {
   dateOfBirth?: string;
 }
 
+/** The server named the signed-in player: tell all that is kept for one player only. */
+function claimForPlayer(userId: string): void {
+  claimRosterPlace(userId);
+  noteSignedIn(userId);
+}
+
 /**
  * Hook to get current user profile
  * Automatically uses httpOnly cookies
@@ -101,9 +108,10 @@ export interface RegisterData {
 export function useProfile() {
   return useQuery<{ user: User }, ApiError>({
     queryKey: ['profile'],
-    queryFn: async () => {
+    queryFn: async (context) => {
       const profile = await authApi.getProfile();
-      if (profile?.user) claimRosterPlace(profile.user.id);
+      // Aborted: she was signed out while this was on its way (Equoria-qzsgh).
+      if (profile?.user && !context.signal.aborted) claimForPlayer(profile.user.id);
       return profile;
     },
     retry: false, // Don't retry on 401
@@ -118,7 +126,7 @@ async function seedAuthenticatedSession(
 ): Promise<void> {
   // Synchronously replace cached profile/verification truth before a page
   // navigates so guards never act on a prior account in the same tab.
-  claimRosterPlace(result.user.id);
+  claimForPlayer(result.user.id);
   queryClient.setQueryData<{ user: User } | undefined>(['profile'], (prev) =>
     prev?.user?.id === result.user.id
       ? { ...prev, user: { ...prev.user, ...result.user } }
@@ -189,7 +197,7 @@ export function useRegister() {
     onSuccess: (result) => {
       // Equoria-nqky1: only seed cached profile when registration opened a session.
       if (result.sessionIssued !== false && result.user) {
-        claimRosterPlace(result.user.id);
+        claimForPlayer(result.user.id);
         queryClient.setQueryData<{ user: User } | undefined>(['profile'], { user: result.user });
       }
       queryClient.setQueryData(['verificationStatus'], undefined);
@@ -213,6 +221,7 @@ export function useLogout() {
       // e.g. due to an already-expired token returning 401)
       queryClient.clear();
       forgetRosterPlace();
+      noteSignedOut();
       // Force redirect to login — ProtectedRoute may not re-evaluate
       // quickly enough after cache clear, so navigate explicitly
       window.location.href = '/login';

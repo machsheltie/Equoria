@@ -383,15 +383,6 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     [typed, setParams, place]
   );
 
-  // A page the browser kept whole while somebody else signed in on another one.
-  useEffect(() => {
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted && rosterOwner() !== owner) navigate(0);
-    };
-    window.addEventListener('pageshow', handlePageShow);
-    return () => window.removeEventListener('pageshow', handlePageShow);
-  }, [owner, navigate]);
-
   const { key: drawnKey } = location;
   useEffect(() => {
     if (typed === null) return undefined;
