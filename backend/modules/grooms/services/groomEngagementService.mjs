@@ -60,6 +60,7 @@
 import logger from '../../../utils/logger.mjs';
 import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { createNotificationTx } from '../../../utils/notificationService.mjs';
+import { lockSystemAccountTx, systemAccountBurn } from '../../economy/index.mjs';
 import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
 import {
   ensureGrowthProfileTx,
@@ -117,32 +118,13 @@ export const freeAgentWhere = Object.freeze({
 /**
  * Take the per-(user, pay week) advisory lock. THE ONE DEFINITION of that lock key.
  *
- * Equoria-ypb7d.3 fix round 1, finding F2. `processWeeklySalaries` took this lock as
- * the first statement of its payment transaction (Equoria-icqqm), but the arrears
- * handler ran AFTER that transaction aborted — so the lock was already released, and
- * its grace transaction was serialized against nothing. An overlapping second pass
- * whose debit succeeded held the `User` row and then wanted the `Groom` row, while the
- * grace transaction held the `Groom` row and then wanted the `User` row: a textbook
- * deadlock, aborted by Postgres with 40P01, losing either the grace entry (the groom
- * works that week for free and nobody is told) or the second pass's whole payroll for
- * that player.
+ * It serializes everything that pays or settles ONE pay week for one player: the owner's
+ * payday, Pay Groom, the week-end settlement, a failed payday and letting go. Every one of them
+ * takes it through `lockGroomsForPayTx` below. Two paths working on different weeks (Pay Groom
+ * for this week, the settlement of the one just ended) take different keys; the User row they
+ * lock next is what makes them wait for each other.
  *
- * WHAT NOW TAKES IT, precisely — fix round 2 corrected an overstatement here. Every
- * transaction OF THE WEEKLY FEE PASS takes this lock first: the payment transaction in
- * `processWeeklySalaries`, and both arrears transactions (grace and release) in
- * `groomFeeArrearsService`. That closes the deadlock class between them.
- *
- * `hireFreeAgent` does NOT take it, and deliberately: it writes `feeUnpaidSince: null`
- * as part of claiming a free agent, which is fee state, but it cannot contend with the
- * pass over the same groom. `releaseGroomTx` clears `feeUnpaidSince` when it releases,
- * so a free agent always has it NULL already; and a groom in grace has a non-NULL
- * `userId`, so it fails `freeAgentWhere` and the claim's guarded `updateMany` matches
- * nothing. It is the ORDER, not this lock, that keeps `hireFreeAgent` out of a cycle
- * with the grace transaction: both write `User` before any staff row.
- *
- * It lives HERE because it is the only module both `groomSalaryService` and
- * `groomFeeArrearsService` already import, so sharing one definition costs no import
- * cycle. Restating the key string in two places is exactly the drift F1 was about.
+ * `hireFreeAgent` does NOT take it: its debit locks the User row first, in the same order.
  *
  * MUST be the first statement of the transaction. `$executeRaw`, not `$queryRaw`:
  * `pg_advisory_xact_lock` returns `void`, which `$queryRaw` cannot deserialize as a
@@ -159,6 +141,62 @@ export async function acquirePayWeekLockTx(tx, userId, payWeekStart) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${lockKey}::bigint)`;
 }
 
+const notOnStaffError = (groomId, userId) =>
+  new Error(`Groom ${groomId} was no longer on user ${userId}'s staff when the release ran`);
+
+/**
+ * Take every lock a groom pay transaction needs, and read the grooms as they now are
+ * (Equoria-c7zy5). THE LOCK ORDER of everything that touches a groom's pay:
+ *
+ *   the (player, pay week) advisory lock -> the User row -> the burn account (only when
+ *   paying) -> the grooms by ascending id -> everything else (pay rows, engagements, growth
+ *   profile, assignments, logs, notices).
+ *
+ * Pay Groom, the owner's payday and its re-run, the week-end settlement, a failed payday and
+ * letting go all start here; a hire from the pool takes the same rows in the same order through
+ * its debit and its claim. One pay week per transaction.
+ *
+ * FOR NO KEY UPDATE, never FOR UPDATE: a transaction that has written a row pointing at the
+ * player or the groom (the groom's page making its growth profile) then checks that foreign
+ * key. FOR UPDATE would make it wait, and it may hold what this transaction needs next.
+ *
+ * Every price and decision comes from the rows returned: a caller's own earlier read of a groom
+ * may be long out of date.
+ *
+ * @param {Object} tx - Prisma transaction client; this must be its first statement
+ * @param {Object} params
+ * @param {string} params.userId
+ * @param {number[]} params.groomIds
+ * @param {Date} params.payWeekStart
+ * @param {boolean} [params.paying] - money will move: lock the burn account too
+ * @param {boolean} [params.required] - throw when one of the grooms is not on this staff
+ * @returns {Promise<Array<{id: number, name: string, userId: string, starLevel: string,
+ *   feeUnpaidSince: Date|null, isActive: boolean}>>} the grooms still on this player's staff,
+ *   not retired, by ascending id
+ */
+export async function lockGroomsForPayTx(
+  tx,
+  { userId, groomIds, payWeekStart, paying = false, required = false },
+) {
+  await acquirePayWeekLockTx(tx, userId, payWeekStart);
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  if (paying) {
+    await lockSystemAccountTx(tx, systemAccountBurn);
+  }
+  const grooms = await tx.$queryRaw`
+    SELECT "id", "name", "userId", "starLevel", "feeUnpaidSince", "isActive" FROM "grooms"
+    WHERE "id" = ANY(${groomIds}) AND "userId" = ${userId} AND "retired" = false
+    ORDER BY "id" FOR NO KEY UPDATE`;
+  if (required) {
+    const found = new Set(grooms.map(groom => groom.id));
+    const missing = groomIds.find(groomId => !found.has(groomId));
+    if (missing !== undefined) {
+      throw notOnStaffError(missing, userId);
+    }
+  }
+  return grooms;
+}
+
 /**
  * Open an engagement for a groom who has none. For the two hire paths, where the
  * groom row was just created (direct hire) or just claimed by a guarded
@@ -170,15 +208,17 @@ export async function acquirePayWeekLockTx(tx, userId, payWeekStart) {
  * @param {Object} tx - Prisma transaction client
  * @param {number} groomId
  * @param {string} userId
+ * @param {Date} [startedAt] - the hire instant (default: now). The hire passes the one it wrote
+ *   as `hiredDate`, so the two never disagree about which pay week it was in.
  * @returns {Promise<Object>} the created engagement row
  */
-export async function openEngagementTx(tx, groomId, userId) {
+export async function openEngagementTx(tx, groomId, userId, startedAt) {
   if (!tx || typeof tx.groomEngagement?.create !== 'function') {
     throw new Error(
       '[groomEngagementService.openEngagementTx] a Prisma transaction client is required',
     );
   }
-  return tx.groomEngagement.create({ data: { groomId, userId } });
+  return tx.groomEngagement.create({ data: { groomId, userId, startedAt } });
 }
 
 /**
@@ -218,16 +258,20 @@ export async function ensureEngagementTx(tx, groomId, userId) {
  * @param {Object} tx - Prisma transaction client
  * @param {number[]} groomIds
  * @param {string} userId
+ * @param {Array<{groomId: number}>} [openAlreadyRead] - these grooms' open engagements, when
+ *   the caller has read them under the grooms' row locks; no second read is made
  * @returns {Promise<number>} engagements opened by this call
  */
-export async function ensureEngagementsTx(tx, groomIds, userId) {
+export async function ensureEngagementsTx(tx, groomIds, userId, openAlreadyRead = null) {
   if (groomIds.length === 0) {
     return 0;
   }
-  const open = await tx.groomEngagement.findMany({
-    where: { groomId: { in: groomIds }, endedAt: null },
-    select: { groomId: true },
-  });
+  const open =
+    openAlreadyRead ??
+    (await tx.groomEngagement.findMany({
+      where: { groomId: { in: groomIds }, endedAt: null },
+      select: { groomId: true },
+    }));
   const haveOpen = new Set(open.map(row => row.groomId));
   const missing = groomIds.filter(groomId => !haveOpen.has(groomId));
   if (missing.length === 0) {
@@ -321,9 +365,7 @@ export async function releaseGroomTx(tx, params) {
     data: { userId: null, feeUnpaidSince: null },
   });
   if (freed.count !== 1) {
-    throw new Error(
-      `Groom ${groomId} was no longer on user ${userId}'s staff when the release ran`,
-    );
+    throw notOnStaffError(groomId, userId);
   }
 
   await endEngagementTx(tx, groomId, reason, now);
@@ -523,6 +565,7 @@ export async function listFreeAgents(client, options = {}) {
 
 export default {
   acquirePayWeekLockTx,
+  lockGroomsForPayTx,
   engagementEndReasons,
   groomFeeUnpaidNotificationType,
   groomReleasedNotificationType,

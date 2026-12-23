@@ -78,12 +78,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import {
-  gameDateKey,
-  gameDayIndex,
-  startOfGameDayIndex,
-  startOfGameWeek,
-} from '../../../utils/gameTime.mjs';
+import { gameDateKey } from '../../../utils/gameTime.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InsufficientFundsError } from '../../economy/index.mjs';
 // Equoria-hc96y: the collection (lock, idempotency read, debit, paid rows, grace
@@ -94,6 +89,7 @@ import { collectGroomFeesTx } from './groomFeeCollection.mjs';
 // `handleInsufficientFunds` + `terminateGroomsForNonPayment` pair.
 import { handleUnpaidFees, recordUncollectedFees } from './groomFeeArrearsService.mjs';
 import { groomPayrollFailureRecorder } from './groomPayrollFailures.mjs';
+import { getPayWeekEnd, getPayWeekStart, groomPayDay } from './groomPayWeek.mjs';
 // Equoria-nawn5 / Equoria-bgdfb: WHAT a groom costs, the horse cap, and what an
 // unpaid week becomes. Defined next door so this file stays the COLLECTION of the
 // fee; re-exported below so every existing importer of this module is unchanged.
@@ -109,6 +105,10 @@ import {
 // Equoria-95yrv: the two reads over the rows this pass writes live next door, in
 // groomSalaryReadService. Re-exported so nothing moves.
 export { getSalaryPaymentHistory, calculateUserSalaryCost } from './groomSalaryReadService.mjs';
+
+// Equoria-c7zy5: the pay week's own dates live in groomPayWeek.mjs; re-exported so every
+// existing importer is unchanged.
+export { getPayWeekStart };
 
 export {
   maxHorsesPerGroom,
@@ -126,7 +126,7 @@ export const salaryConfig = {
   // The day a pay week starts (0 = Sunday). Owner ruling 2026-10-29 (q268, Equoria-hc96y):
   // players pay any time during the week, and the week ends Sunday midnight Eastern — the
   // same Sunday-to-Sunday game week as the Hall of Fame (q265). Old contract: Monday.
-  paymentDay: 0,
+  paymentDay: groomPayDay,
 
   // Equoria-ypb7d.3: the owner's grace period is ONE PAY WEEK, and it is now
   // measured in pay weeks per groom (`Groom.feeUnpaidSince` vs the pay week being
@@ -139,21 +139,6 @@ export const salaryConfig = {
   // Minimum balance required to keep grooms
   minimumBalance: 0,
 };
-
-/**
- * Equoria-icqqm: compute the start of the pay week containing `now`.
- *
- * The pay week is the half-open interval [start, start + 7 days), where
- * `start` is 00:00 Eastern (the game clock) of the most recent
- * salaryConfig.paymentDay (Sunday) at-or-before `now`. Date-only game-day
- * arithmetic means time-of-day on `now` never shifts the week boundary.
- *
- * @param {Date} [now]
- * @returns {Date} Eastern midnight of the pay week's Sunday
- */
-export function getPayWeekStart(now = new Date()) {
-  return startOfGameWeek(now, salaryConfig.paymentDay);
-}
 
 /**
  * Process the weekly fee for every groom on a player's staff.
@@ -220,7 +205,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
 
     // Equoria-icqqm: pay-week window for the idempotency predicate.
     const payWeekStart = getPayWeekStart(now);
-    const payWeekEnd = startOfGameDayIndex(gameDayIndex(payWeekStart) + 7);
+    const payWeekEnd = getPayWeekEnd(payWeekStart);
     const weekKey = gameDateKey(payWeekStart);
     // Equoria-brh8c: every groom this payday fails for is recorded for the owner.
     const recordFailure = groomPayrollFailureRecorder('manualPayroll', payWeekStart);
