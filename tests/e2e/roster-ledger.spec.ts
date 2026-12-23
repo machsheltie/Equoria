@@ -233,7 +233,8 @@ test.describe('the Bad health sentence covers no other words', () => {
       await page.locator('.roster-ledger').evaluate((ledger) => ledger.scrollIntoView());
       await page.screenshot({ path: testInfo.outputPath('bad-health.png') });
 
-      const covered = await page.evaluate(() => {
+      const textNodes = 4; // the walker's text-only filter
+      const covered = await page.evaluate((textOnly) => {
         const sentence = document.querySelector('.roster-ledger__bad-health')!;
         const line = sentence.closest('tr')!;
         const warning = sentence.getBoundingClientRect();
@@ -242,7 +243,7 @@ test.describe('the Bad health sentence covers no other words', () => {
         if (warning.bottom > line.getBoundingClientRect().bottom + 0.5) {
           found.push('runs into the next line');
         }
-        const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        const texts = document.createTreeWalker(line, textOnly);
         for (let text = texts.nextNode(); text; text = texts.nextNode()) {
           if (sentence.contains(text) || text.parentElement!.closest('.roster-spoken')) continue;
           const range = document.createRange();
@@ -252,7 +253,7 @@ test.describe('the Bad health sentence covers no other words', () => {
           if (over > 0.5) found.push(`${text.textContent}: ${over.toFixed(1)} px`);
         }
         return found;
-      });
+      }, textNodes);
       expect(covered).toEqual([]);
     });
   }
