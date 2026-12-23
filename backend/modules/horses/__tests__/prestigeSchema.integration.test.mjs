@@ -139,7 +139,7 @@ describe('the Prestige event class and occurrence of a show', () => {
     const classes = Object.keys(horsePrestigeRules.eventClassWeights);
     expect(classes).toHaveLength(7);
     for (const prestigeEventClass of classes) {
-      const fields = { prestigeEventClass, prestigeOccurrenceKey: 'spring/2027' };
+      const fields = { prestigeEventClass, prestigeOccurrenceKey: `spring/${tag()}` };
       const show = await makeShow(fields);
       expect(await stored(show.id)).toEqual(fields);
     }
@@ -149,7 +149,9 @@ describe('the Prestige event class and occurrence of a show', () => {
       WHERE "conname" = 'shows_prestigeEventClass_check' AND "conrelid" = '"shows"'::regclass`;
     expect([...definition.matchAll(/'([^']+)'/g)].map(m => m[1]).sort()).toEqual([...classes].sort());
     expect(
-      await prismaRejectionOf(makeShow({ prestigeEventClass: 'clubShowcase', prestigeOccurrenceKey: 'spring/2027' })),
+      await prismaRejectionOf(
+        makeShow({ prestigeEventClass: 'clubShowcase', prestigeOccurrenceKey: `spring/${tag()}` }),
+      ),
     ).toBe('23514 on shows_prestigeEventClass_check');
   });
 
@@ -337,7 +339,7 @@ describe('the run facts on the ledger', () => {
 
   it('the shared client reads out no hidden column unless a query names it', async () => {
     const horse = await makeHorse();
-    const showFields = { prestigeEventClass: 'qualifier', prestigeOccurrenceKey: 'spring/2027' };
+    const showFields = { prestigeEventClass: 'qualifier', prestigeOccurrenceKey: `spring/${tag()}` };
     const createdShow = await prisma.show.create({ data: showData(showFields) });
     showIds.push(createdShow.id);
     const facts = { runOwnerId: 'someOwner', runOwnerClubIds: noSuchClubs, ranAt: when };
