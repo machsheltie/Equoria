@@ -408,6 +408,13 @@
   padding-inline: var(--space-3);
 }
 
+/* Narrow for its text: a smaller title keeps the top on one row at 320 px. */
+@media (max-width: 22.49em) {
+  .refine-view .refine-title {
+    font-size: var(--text-lg);
+  }
+}
+
 /* Too short for two fixed rows: it all scrolls together. */
 @media (max-height: 29.99em) {
   .refine-view {
