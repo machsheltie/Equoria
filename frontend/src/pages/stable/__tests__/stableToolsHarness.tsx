@@ -9,7 +9,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { customBarnKeys } from '@/hooks/api/useCustomBarns';
@@ -38,6 +38,8 @@ export interface ToolsStable {
   barns?: CustomBarnRoster;
   /** The barns are read from the server instead, beside the page's own read of the horses. */
   readsBarns?: boolean;
+  /** Another page, behind a "World" link, for leaving the stable while a call is on its way. */
+  elsewhere?: React.ComponentType;
 }
 
 const cardRows: React.CSSProperties = {
@@ -126,7 +128,10 @@ function HorsesRead() {
   return null;
 }
 
-export function ToolsPage(stable: ToolsStable & { isWholePage?: boolean }) {
+export function ToolsPage({
+  elsewhere: Elsewhere,
+  ...stable
+}: ToolsStable & { isWholePage?: boolean }) {
   const [client] = React.useState(() => {
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     if (!stable.readsBarns) {
@@ -140,7 +145,19 @@ export function ToolsPage(stable: ToolsStable & { isWholePage?: boolean }) {
     <QueryClientProvider client={client}>
       {stable.readsBarns && <HorsesRead />}
       <BrowserRouter>
-        <Stable {...stable} />
+        {Elsewhere ? (
+          <>
+            <Link to="/world">World</Link>
+            <React.Suspense fallback={null}>
+              <Routes>
+                <Route path="/stable" element={<Stable {...stable} />} />
+                <Route path="/world" element={<Elsewhere />} />
+              </Routes>
+            </React.Suspense>
+          </>
+        ) : (
+          <Stable {...stable} />
+        )}
       </BrowserRouter>
     </QueryClientProvider>
   );

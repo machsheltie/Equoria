@@ -6,6 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { lazy, type ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -434,6 +435,194 @@ describe('when the horses come back later than the barns', () => {
     await user.click(button('Edit Barn'));
     await user.click(button('Make Active for Shows'));
     await waitFor(() => expect(calls).toHaveLength(2));
+  });
+});
+
+/** Holds the answer to a call back until the test lets it through. */
+function held() {
+  let release = () => {};
+  const until = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { until, release };
+}
+const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+describe('leaving the page while a barn is being removed', () => {
+  const pages: [string, () => ComponentType][] = [
+    ['a page already there', () => () => <h1>The World</h1>],
+    // The stable stays drawn until the next page has arrived.
+    ['a page still on its way', () => lazy(() => new Promise<never>(() => {}))],
+  ];
+
+  it.each(pages)('does not pull the player back from %s', async (_, page) => {
+    const answer = held();
+    server.use(
+      http.delete(`${barnsAddress}/:barnId`, async () => {
+        await answer.until;
+        calls.push('remove:21');
+        barns = barns.filter((barn) => barn.id !== 21);
+        return done({ deleted: true });
+      })
+    );
+    window.history.replaceState(null, '', '/stable?barn=21');
+    render(<ToolsPage horses={horses} assignments={[]} readsBarns elsewhere={page()} />);
+    const user = userEvent.setup();
+    await pill('Show String');
+    await user.click(button('Edit Barn'));
+    await user.click(button('Remove Barn'));
+    await user.click(screen.getByRole('link', { name: 'World' }));
+    expect(window.location.pathname).toBe('/world');
+    answer.release();
+    await waitFor(() => expect(calls).toEqual(['remove:21']));
+    await settled();
+    expect(window.location.pathname).toBe('/world');
+  });
+});
+
+describe('a barn call that ends after the player has moved on', () => {
+  const makeSlowly = () => {
+    const answer = held();
+    server.use(
+      http.post(barnsAddress, async () => {
+        await answer.until;
+        barns = [...barns, { id: 32, name: 'Hay Loft', isActive: false }];
+        return done(barns[2]);
+      })
+    );
+    return answer;
+  };
+  const removeSlowly = () => {
+    const answer = held();
+    server.use(
+      http.delete(`${barnsAddress}/:barnId`, async () => {
+        await answer.until;
+        barns = barns.filter((barn) => barn.id !== 21);
+        return done({ deleted: true });
+      })
+    );
+    return answer;
+  };
+
+  it.each(['Move a Horse', 'New Barn'])(
+    'making a barn leaves %s, opened since, as it is',
+    async (opened) => {
+      slots = 4; // A space is still free afterwards, so New Barn stays.
+      const answer = makeSlowly();
+      const user = userEvent.setup();
+      show();
+      await row();
+      await user.click(button('New Barn'));
+      await user.type(screen.getByRole('textbox', { name: 'Name your new barn' }), 'Hay{Enter}');
+      // Pressed once more, New Barn is closed first and opened again.
+      if (opened === 'New Barn') await user.click(button('Close'));
+      await user.click(button(opened));
+      const field = () =>
+        opened === 'New Barn'
+          ? screen.getByRole('textbox', { name: 'Name your new barn' })
+          : screen.getByRole('combobox', { name: 'Horse' });
+      expect(field()).toHaveFocus();
+      answer.release();
+      await pill('Hay Loft');
+      await settled();
+      expect(field()).toHaveFocus();
+    }
+  );
+
+  it('removing a barn leaves a form opened since, and still goes to All', async () => {
+    const answer = removeSlowly();
+    const user = userEvent.setup();
+    show('?barn=21');
+    await pill('Show String');
+    await user.click(button('Edit Barn'));
+    await user.click(button('Remove Barn'));
+    await user.click(button('Move a Horse'));
+    answer.release();
+    await waitFor(() => expect(window.location.search).toBe(''));
+    await settled();
+    expect(screen.getByRole('combobox', { name: 'Horse' })).toHaveFocus();
+  });
+
+  it('removing a barn leaves the player in another barn they opened since', async () => {
+    const answer = removeSlowly();
+    const user = userEvent.setup();
+    show('?barn=21');
+    await pill('Show String');
+    await user.click(button('Edit Barn'));
+    await user.click(button('Remove Barn'));
+    await user.click(await pill('Sales Prospects'));
+    await user.click(button('Edit Barn'));
+    answer.release();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Show String/ })).not.toBeInTheDocument()
+    );
+    await settled();
+    expect(window.location.search).toBe('?barn=20');
+    expect(screen.getByRole('textbox', { name: 'Barn name' })).toHaveValue('Sales Prospects');
+  });
+});
+
+describe('Try Again from the keyboard', () => {
+  async function press() {
+    let answer = held();
+    let isDown = true;
+    let isFirst = true;
+    server.use(
+      http.get(barnsAddress, async () => {
+        if (!isFirst) await answer.until;
+        isFirst = false;
+        return isDown ? refused('No.', 500) : done(roster());
+      })
+    );
+    const user = userEvent.setup();
+    show();
+    await screen.findByText('Your barns could not be loaded.');
+    button('Try Again').focus();
+    await user.keyboard('{Enter}');
+    await settled();
+    return {
+      user,
+      fails: () => {
+        answer.release();
+        answer = held();
+      },
+      works: () => {
+        isDown = false;
+        answer.release();
+      },
+    };
+  }
+
+  it('keeps focus on the button while it reads and when it fails again', async () => {
+    const { fails } = await press();
+    expect(button('Try Again')).toHaveFocus();
+    fails();
+    await settled();
+    expect(button('Try Again')).toHaveFocus();
+  });
+
+  it('hands focus to Your Barns once they are read', async () => {
+    const { works } = await press();
+    works();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your Barns' })).toHaveFocus());
+  });
+
+  it('hands focus to the open tab for a player without barn spaces', async () => {
+    slots = 0;
+    barns = [];
+    const { works } = await press();
+    works();
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'All' })).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Try Again' })).not.toBeInTheDocument();
+  });
+
+  it('leaves a player who has gone elsewhere where they are', async () => {
+    const { user, works } = await press();
+    await user.click(screen.getByRole('tab', { name: 'All' }));
+    works();
+    await row();
+    await settled();
+    expect(screen.getByRole('tab', { name: 'All' })).toHaveFocus();
   });
 });
 

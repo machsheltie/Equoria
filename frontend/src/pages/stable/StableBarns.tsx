@@ -42,16 +42,34 @@ export interface StableBarnsProps {
 }
 
 export function StableBarns({ view }: StableBarnsProps) {
-  const { data: roster, isError, refetch } = useCustomBarns();
-  if (roster) return roster.slots > 0 ? <BarnRow roster={roster} view={view} /> : null;
-  if (!isError) return null;
+  const { data: roster, isError, errorUpdateCount, refetch } = useCustomBarns();
+  // What holds the row and the tabs, once Try Again has been pressed.
+  const [retriedIn, setRetriedIn] = React.useState<HTMLElement | null>(null);
+  const hasNoSpaces = roster?.slots === 0;
+  // No row to hand focus to: the open tab, next below, takes it.
+  React.useLayoutEffect(() => {
+    if (!hasNoSpaces || document.activeElement !== document.body) return;
+    retriedIn?.querySelector<HTMLElement>('[role="tablist"] [aria-selected="true"]')?.focus();
+  }, [hasNoSpaces, retriedIn]);
+  if (roster) {
+    if (hasNoSpaces) return null;
+    return <BarnRow roster={roster} view={view} takesFocus={retriedIn !== null} />;
+  }
+  // It stays while the barns are read again: taken away, its button would drop focus.
+  if (!isError && !retriedIn) return null;
   return (
     <div className="stable-barns" role="alert">
-      <p className="stable-barns__words">Your barns could not be loaded.</p>
+      {/* Drawn anew after each failure, so that each one is read out. */}
+      <p key={errorUpdateCount} className="stable-barns__words">
+        Your barns could not be loaded.
+      </p>
       <button
         type="button"
         className="stable-pill stable-pill--press stable-barns__do"
-        onClick={() => void refetch()}
+        onClick={(event) => {
+          setRetriedIn(event.currentTarget.parentElement!.parentElement);
+          void refetch();
+        }}
       >
         Try Again
       </button>
@@ -92,9 +110,9 @@ function useBarnCalls() {
  * Hands focus to a part of the row that may only be drawn a moment later. A
  * player who has gone elsewhere on the page meanwhile is left there.
  */
-function useFocusNext() {
+function useFocusNext(first: string | null) {
   const row = React.useRef<HTMLElement>(null);
-  const next = React.useRef<string | null>(null);
+  const next = React.useRef(first);
   React.useLayoutEffect(() => {
     if (!next.current) return;
     const { activeElement: held } = document;
@@ -125,7 +143,11 @@ function firstBarns(barns: CustomBarn[], openId: number | null, room: number) {
 const horseWords = (count: number) =>
   `${count.toLocaleString()} ${count === 1 ? 'horse' : 'horses'}`;
 
-function BarnRow({ roster, view }: StableBarnsProps & { roster: CustomBarnRoster }) {
+function BarnRow({
+  roster,
+  view,
+  takesFocus,
+}: StableBarnsProps & { roster: CustomBarnRoster; takesFocus: boolean }) {
   const { slots, barns, horses } = roster;
   const baseId = React.useId();
   const isPhone = useMediaQuery(phoneSceneMedia);
@@ -133,7 +155,9 @@ function BarnRow({ roster, view }: StableBarnsProps & { roster: CustomBarnRoster
   const [form, setForm] = React.useState<{ name: FormName; barnId: number | null } | null>(null);
   const [said, setSaid] = React.useState('');
   const { run, isWaiting, error, forgetError } = useBarnCalls();
-  const { row, focusNext } = useFocusNext();
+  const { row, focusNext } = useFocusNext(takesFocus ? 'h2' : null);
+  /** The form the player opened last, whether or not it is still there. */
+  const opened = React.useRef<typeof form>(null);
 
   const open = barns.find(({ id }) => id === view.selectedBarnId);
   const canMove = barns.length > 0 && horses.length > 0;
@@ -155,7 +179,8 @@ function BarnRow({ roster, view }: StableBarnsProps & { roster: CustomBarnRoster
 
   const openForm = (name: FormName) => {
     forgetError();
-    setForm({ name, barnId: open?.id ?? null });
+    opened.current = { name, barnId: open?.id ?? null };
+    setForm(opened.current);
     focusNext({ new: 'input', move: 'select', edit: null }[name]);
   };
   const closeForm = () => {
@@ -164,7 +189,15 @@ function BarnRow({ roster, view }: StableBarnsProps & { roster: CustomBarnRoster
     setForm(null);
     focusNext(`[data-opens="${shownForm.name}"]`);
   };
-  const act = { run, focusNext, say: setSaid };
+  // A call ends after the drawing that made it; a form opened since is left alone.
+  const isLastOpened = () => opened.current === shownForm;
+  const act = {
+    run,
+    focusNext: (selector: string | null) => {
+      if (isLastOpened()) focusNext(selector);
+    },
+    say: setSaid,
+  };
 
   return (
     <section
@@ -245,7 +278,7 @@ function BarnRow({ roster, view }: StableBarnsProps & { roster: CustomBarnRoster
               {...act}
               before={barns}
               onMade={() => {
-                setForm(null);
+                if (isLastOpened()) setForm(null);
                 setShowsAll(true);
               }}
             />
@@ -258,8 +291,11 @@ function BarnRow({ roster, view }: StableBarnsProps & { roster: CustomBarnRoster
               {...act}
               barn={open}
               onRemoved={() => {
-                setForm(null);
-                view.setBarn('all');
+                if (isLastOpened()) setForm(null);
+                // Only while the address still names this barn: the player may have left
+                // the page, or opened another barn, while it was on its way.
+                const named = new URLSearchParams(window.location.search).get('barn');
+                if (named === String(open.id)) view.setBarn('all');
               }}
             />
           )}
