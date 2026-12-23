@@ -35,7 +35,10 @@ const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }
     async ({ player }, use) => {
       const prisma = await loadE2ePrisma();
       const adultId = player.starterHorseId;
-      await prisma.horse.update({ where: { id: adultId }, data: { equippedFeedType: 'basic' } });
+      await prisma.horse.update({
+        where: { id: adultId },
+        data: { equippedFeedType: 'basic', lastFedDate: null },
+      });
       const { breedId } = await prisma.horse.findUniqueOrThrow({ where: { id: adultId } });
       const foal = await seedOwnedHorse(
         player,
@@ -54,6 +57,13 @@ const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }
         replacePrimary: true,
       });
       expect(assigned.ok(), await assigned.text()).toBe(true);
+      // A new foal's birth card covers its page until the player continues.
+      const seenCard = await csrfMutate(
+        player,
+        'POST',
+        `/api/v1/horses/${foal.id}/birth-card/dismiss`
+      );
+      expect(seenCard.ok(), await seenCard.text()).toBe(true);
 
       await use({ adultId, foalId: foal.id });
     },
@@ -166,7 +176,8 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
           ),
         }));
         console.log(`action bar at ${screen}: ${height.bar} px (button ${height.button} px)`);
-        expect.soft(height.bar).toBeLessThanOrEqual(height.button + 24 + 1 + 16);
+        // The padding is 0.75rem above and below, so it grows with the text.
+        expect.soft(height.bar).toBeLessThanOrEqual(height.button + 1.5 * text + 1 + 16);
       });
 
       test(`by keyboard at ${screen}`, async ({ page, horses }) => {
