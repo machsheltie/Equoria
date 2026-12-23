@@ -190,8 +190,8 @@ const band = (low, high) => Object.freeze([low, high]);
 /**
  * What each legacy name states, as realized-score bounds on the axis the dark
  * classifier reads for that name (appearancePigmentRecord.test.mjs checks
- * every name against the classifier). Wild Bay and Sealskin state black
- * distribution only, which the slice 4 tendency already holds.
+ * every name against the classifier). Wild Bay states black distribution
+ * only, which the slice 4 tendency already holds.
  */
 const legacyNameBounds = Object.freeze({
   'Light Chestnut': { pheomelaninDepth: band(0, 199) },
@@ -216,7 +216,7 @@ const legacyNameBounds = Object.freeze({
   'Blood Bay': { pheomelaninDepth: band(400, 599), pigmentSaturation: band(700, 1000) },
   'Copper Bay': { pheomelaninDepth: band(600, 799) },
   'Mahogany Bay': { pheomelaninDepth: band(800, 1000) },
-  // Equoria-yi7o2: seven Seal Brown shades; saturation and black-pigment depth
+  // Equoria-yi7o2: six Seal Brown shades; saturation and black-pigment depth
   // split the red-copper and mahogany bands, as the dark bay classifier does.
   'Light Seal Brown': { pheomelaninDepth: band(0, 399) },
   'Standard Seal Brown': { pheomelaninDepth: band(400, 799), pigmentSaturation: band(300, 1000) },

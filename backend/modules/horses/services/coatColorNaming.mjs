@@ -495,7 +495,7 @@ export function dominantWhiteName(wPair) {
 // ---------------------------------------------------------------------------
 
 /**
- * Owner names for each shade of the seven color families (portrait match q269 and
+ * Owner names for each shade of the six color families (portrait match q269 and
  * the owner list). The standard shade, or no shade, is the family's plain name
  * (q311: classic palomino, classic buckskin). Dark chestnut is two owner names
  * (dark chestnut, liver chestnut); a new horse's roll picks one, else the genotype.
@@ -543,15 +543,10 @@ export const familyShadeNames = Object.freeze({
     standard: 'Standard Seal Brown',
     dark: 'Dark Seal Brown',
     light: 'Light Seal Brown',
-    sealskin: 'Sealskin',
     black: 'Black Seal Brown',
     mahogany: 'Mahogany Seal Brown',
     chocolate: 'Chocolate Seal Brown',
   }),
-  // Owner 2026-12-22: "Sealskin is basically the seal version of buckskin", so only a seal horse with
-  // one cream rolls it. Its other shades stay words beside the name (Light Seal Buckskin). Seal
-  // Brown keeps the word above only to read horses named before this; no breed weights it there.
-  'Seal Buckskin': Object.freeze({ standard: 'Seal Buckskin', sealskin: 'Sealskin' }),
 });
 
 /**

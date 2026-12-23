@@ -171,12 +171,6 @@ function paintedBreed(folder, colorNames, borrowed = {}) {
   });
 }
 
-/**
- * Owner ruling 2026-12-23: Sealskin is Seal Buckskin, and its pictures are gone. Horses
- * still named Sealskin show Seal Buckskin until the name goes too.
- */
-const sealskin = { Sealskin: 'sealbuckskin.webp' };
-
 export const coatImages = Object.freeze({
   'Abaco Barb': paintedBreed('/images/breeds/abacoBarb', [
     ...bays,
@@ -185,14 +179,11 @@ export const coatImages = Object.freeze({
     ...plainRoans,
     ...seals,
   ]),
-  // No Abaga carries cream, so it has no Seal Buckskin: an old Sealskin one is a seal brown.
-  Abaga: paintedBreed('/images/breeds/abaga', [...blacks, ...seals], {
-    Sealskin: 'standardsealbrown.webp',
-  }),
-  Abyssinian: paintedBreed('/images/breeds/abyssinian', everyDunAndRoan, sealskin),
-  Adaev: paintedBreed('/images/breeds/adaev', everyDunAndRoan, sealskin),
-  Aegidienberger: paintedBreed('/images/breeds/aegidienberger', everySilver, sealskin),
-  'Akhal-Teke': paintedBreed('/images/breeds/akhal-teke', everyPlainColor, sealskin),
+  Abaga: paintedBreed('/images/breeds/abaga', [...blacks, ...seals]),
+  Abyssinian: paintedBreed('/images/breeds/abyssinian', everyDunAndRoan),
+  Adaev: paintedBreed('/images/breeds/adaev', everyDunAndRoan),
+  Aegidienberger: paintedBreed('/images/breeds/aegidienberger', everySilver),
+  'Akhal-Teke': paintedBreed('/images/breeds/akhal-teke', everyPlainColor),
   'Alter Real': paintedBreed('/images/breeds/alterReal', [
     ...bays,
     ...blacks,
@@ -211,7 +202,7 @@ export const coatImages = Object.freeze({
       'Compound Dominant White',
     ],
     // One W22 copy was plain Dominant White before the owner's names (q315); it keeps the picture.
-    { ...sealskin, 'Dominant White Sabino': 'dominantwhite.webp' },
+    { 'Dominant White Sabino': 'dominantwhite.webp' },
   ),
   'Hackney Pony': paintedBreed('/images/breeds/hackneyPony', [
     ...bays,
@@ -219,5 +210,5 @@ export const coatImages = Object.freeze({
     ...chestnuts,
     ...seals,
   ]),
-  Morgan: paintedBreed('/images/breeds/morgan', everySilver, sealskin),
+  Morgan: paintedBreed('/images/breeds/morgan', everySilver),
 });

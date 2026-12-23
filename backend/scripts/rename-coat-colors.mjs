@@ -193,9 +193,11 @@ export function renamedPhenotype(phenotype, colorGenotype) {
   const { isGray, ...rest } = phenotype;
   const next = Object.hasOwn(phenotype, 'isGray') ? { ...rest, isGrey: isGray } : { ...phenotype };
   if (typeof oldName === 'string' && previousCoatColorNames.has(oldName)) {
-    const oldShade = greySpelling(
-      typeof phenotype.shade === 'string' ? phenotype.shade : 'standard',
-    );
+    // Sealskin is no longer a shade (owner 2026-12-23, Equoria-jrqpy): it reads as standard.
+    const oldShade =
+      typeof phenotype.shade === 'string' && phenotype.shade !== 'sealskin'
+        ? greySpelling(phenotype.shade)
+        : 'standard';
     if (isPlainObject(colorGenotype) && Object.keys(colorGenotype).length > 0) {
       // The stored shade stands in for the breed's roll, so a family folds the shade it has.
       const storedShade = new Proxy({}, { get: () => ({ [oldShade]: 1 }) });

@@ -20,7 +20,8 @@
 import { legacyAgoutiBands, tendencyMax, tendencyMin } from './appearanceTendencyModel.mjs';
 
 // v2 (Equoria-yi7o2): Seal Brown's Black, Mahogany and Chocolate shades.
-export const bayProfileClassifierVersion = 'bay-profile-v2';
+// v3 (Equoria-jrqpy): near-body-wide black takes the six Seal Brown names.
+export const bayProfileClassifierVersion = 'bay-profile-v3';
 
 /** Default quantitative expression threshold on the 0-1000 tendency scale (midpoint). */
 export const quantitativeModifierThreshold = 500;
@@ -128,9 +129,10 @@ function intensityBandForScore(score, active) {
 /**
  * Single source of truth for Bay / Seal Brown composite naming & shade key.
  *
- * Seal Brown has seven shades (owner 2026-12-08, Equoria-yi7o2). Black
- * distribution alone decides that a horse is seal brown; within extended
- * shading, body tone, saturation and black-pigment depth pick the shade:
+ * Seal Brown has six shades (owner 2026-12-08, Equoria-yi7o2; 2026-12-23,
+ * Q-DESK-1084). Black distribution alone decides that a horse is seal brown;
+ * within extended shading and near-body-wide black alike, body tone, saturation
+ * and black-pigment depth pick the shade:
  *   - honey/golden body: Light Seal Brown;
  *   - red/copper body: Chocolate Seal Brown when the color is dull (saturation
  *     below 300), else Standard Seal Brown;
@@ -138,16 +140,13 @@ function intensityBandForScore(score, active) {
  *     (eumelanin depth 700+), else Mahogany Seal Brown when the color is rich
  *     (saturation 700+, the Blood Bay cut), else Dark Seal Brown.
  * Black-pigment depth is read raw, before sun fade, so sun fade still changes
- * black quality only, never the name. nearBodyWide stays Sealskin.
+ * black quality only, never the name.
  */
 function bayCompositeFromClasses(blackDistribution, bodyTone, saturation, eumelaninDepth) {
   if (blackDistribution === 'restrictedPoints') {
     return { colorName: 'Wild Bay', shadeKey: 'wild' };
   }
-  if (blackDistribution === 'nearBodyWide') {
-    return { colorName: 'Sealskin', shadeKey: 'sealskin' };
-  }
-  if (blackDistribution === 'extendedShading') {
+  if (blackDistribution === 'extendedShading' || blackDistribution === 'nearBodyWide') {
     if (bodyTone === 'honeyGold' || bodyTone === 'golden') {
       return { colorName: 'Light Seal Brown', shadeKey: 'light' };
     }
@@ -242,7 +241,6 @@ const shadeKeyByBayComposite = Object.freeze({
   'Chocolate Seal Brown': 'chocolate',
   'Mahogany Seal Brown': 'mahogany',
   'Black Seal Brown': 'black',
-  Sealskin: 'sealskin',
 });
 
 /**

@@ -45,7 +45,10 @@ const cases = [
   ['Palomino', 'pale', genes({ E_Extension: 'e/e', Cr_Cream: 'Cr/n' }), 'Light Palomino', 'standard'],
   ['Palomino', 'standard', genes({ E_Extension: 'e/e', Cr_Cream: 'Cr/n' }), 'Classic Palomino', 'standard'],
   ['Buckskin', 'burnished', genes({ Cr_Cream: 'Cr/n' }), 'Classic Buckskin', 'standard'],
-  ['Seal Brown', 'sealskin', genes({ A_Agouti: 'At/a' }), 'Sealskin', 'standard'],
+  // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise this change). Old
+  // contract: this shade was named Sealskin. New contract: the name is gone, so it reads as standard.
+  ['Seal Brown', 'sealskin', genes({ A_Agouti: 'At/a' }), 'Standard Seal Brown', 'standard'],
+  ['Smoky Seal Brown', 'sealskin', genes({ A_Agouti: 'At/a', Cr_Cream: 'Cr/n' }), 'Seal Buckskin', 'standard'],
   ['Apricot', 'standard', genes({ E_Extension: 'e/e', Prl_Pearl: 'prl/prl' }), 'Chestnut Pearl', 'standard'],
   ['Pearl Black', 'standard', genes({ A_Agouti: 'a/a', Prl_Pearl: 'prl/prl' }), 'Black Pearl', 'standard'],
   ['Smoky Seal Brown', 'standard', genes({ A_Agouti: 'At/a', Cr_Cream: 'Cr/n' }), 'Seal Buckskin', 'standard'],
@@ -99,6 +102,10 @@ describe('renamedPhenotype (Equoria-7woyj)', () => {
     });
     expect(renamedPhenotype(oldPhenotype('Steel Gray', 'steel'), null)).toMatchObject({
       colorName: 'Steel Grey',
+      shade: 'standard',
+    });
+    expect(renamedPhenotype(oldPhenotype('Seal Brown', 'sealskin'), {})).toMatchObject({
+      colorName: 'Standard Seal Brown',
       shade: 'standard',
     });
     expect(renamedPhenotype(oldPhenotype('Silver Roan'), {})).toMatchObject({ colorName: 'Silver Blue Roan' });

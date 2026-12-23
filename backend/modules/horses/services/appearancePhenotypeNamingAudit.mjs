@@ -240,22 +240,6 @@ export function auditMolecularPhenotypeNaming(input = {}) {
       };
     }
   }
-  // Verified counterfactual gap 5: Sealskin requires nearBodyWide (851..1000).
-  if (
-    family === 'Seal Brown' &&
-    explicitShade === 'sealskin' &&
-    live.colorName === 'Sealskin' &&
-    phenotype.bayAppearanceProfile?.blackDistribution !== 'nearBodyWide' &&
-    calculatePhenotype(colorGenotype, { 'Seal Brown': { standard: 1 } }).colorName ===
-      phenotype.baseColorName
-  ) {
-    return {
-      outcome: 'expectedMolecularGap',
-      reason: 'sealskinRequiresNearBodyWide',
-      liveName: live.colorName,
-      molecularName: phenotype.baseColorName,
-    };
-  }
   return {
     outcome: 'unexpectedMismatch',
     reason: 'nameDiverged',

@@ -75,8 +75,12 @@ export const coatColorNames = buildCoatColorNames();
  * Names the owner retired, read as the name that replaced them, so an old link
  * or filter still finds the same horses. Never listed in coatColorNames.
  * Owner ruling 2026-12-07 (Equoria-mg8dm): Light Yellow Chestnut is Light Chestnut.
+ * Owner rulings 2026-12-23 (Equoria-jrqpy, Q-DESK-1084): Sealskin is Seal Buckskin.
  */
-const retiredCoatColorNames = Object.freeze({ 'light yellow chestnut': 'Light Chestnut' });
+const retiredCoatColorNames = Object.freeze({
+  'light yellow chestnut': 'Light Chestnut',
+  sealskin: 'Seal Buckskin',
+});
 
 const byLowerCase = new Map([
   ...Object.entries(retiredCoatColorNames),
