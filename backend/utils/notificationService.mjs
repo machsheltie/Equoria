@@ -12,8 +12,9 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import logger from './logger.mjs';
 // Equoria-rgyv (ADR-011): publish a low-latency real-time nudge for the SSE
 // transport AFTER the durable DB write. Fire-and-forget — a bus failure
-// must never affect the notification write (the DB row is the source of
-// truth; the stream is an accelerator over polling).
+// must never affect the notification write. The database is the source of
+// truth. The stream makes updates immediate; without it the page catches up when
+// the tab is shown again, on a page change or when the stream returns.
 import { publishUserEvent } from '../services/eventBus.mjs';
 
 // Per-user retention cap. Matches the existing read-side `take: 100` so the
@@ -202,9 +203,10 @@ export async function deleteUnreadNotificationsTx(tx, userId, types) {
  * the durable row in place, which is the source of truth.
  *
  * Call this after the transaction that ran `createNotificationTx` has
- * committed. Calling it is not optional: skipping it means the player only
- * sees the notification on the 5-second polling fallback, and the retention cap
- * is not enforced for that insert.
+ * committed. Calling it is not optional: the database is the source of truth and
+ * the stream makes updates immediate; without it the page catches up when the tab
+ * is shown again, on a page change or when the stream returns. Skipping it also
+ * leaves the retention cap unenforced for that insert.
  *
  * @param {string} userId
  * @param {string} type

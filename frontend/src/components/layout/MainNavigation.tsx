@@ -17,8 +17,10 @@ import { Bell, LogOut, Mail, Settings } from 'lucide-react';
 import { useUnreadCount } from '@/hooks/api/useMessages';
 import { useGameNotifications } from '@/hooks/api/useGameNotifications';
 // Equoria-rgyv (ADR-011): live SSE nudge — invalidates the notification
-// query on server events so the bell updates immediately instead of
-// waiting for the 5s poll. Polling remains the fallback / source of truth.
+// query on server events so the bell updates immediately. The database is the
+// source of truth. The stream makes updates immediate; without it the page
+// catches up when the tab is shown again, on a page change or when the stream
+// returns.
 import { useEventStream } from '@/hooks/api/useEventStream';
 import { useAuth } from '@/contexts/AuthContext';
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
@@ -69,10 +71,11 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
   useRosterPinTop(headerRef);
   const { data: unreadData } = useUnreadCount();
   const { data: gameNotifsData } = useGameNotifications();
+  const { user, logout, isLoggingOut } = useAuth();
   // Open the live event stream for the duration the nav (always-mounted in
-  // the authenticated shell) is on screen.
-  useEventStream();
-  const { user, logout } = useAuth();
+  // the authenticated shell) is on screen, for the player it shows: Log Out and
+  // the end of a session close it at once (Equoria-i949y).
+  useEventStream({ enabled: !isLoggingOut && Boolean(user), playerId: user?.id });
 
   const dmUnread = unreadData?.count ?? 0;
   const gameUnread = gameNotifsData?.unreadCount ?? 0;

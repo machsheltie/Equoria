@@ -6,7 +6,7 @@
 
 ## Load rule
 
-Load this ADR only when changing SSE transport, the event bus, the authenticated event-stream route, reconnect or polling fallback behavior, or multi-instance fan-out. Verify current behavior against `backend/services/eventBus.mjs`, `backend/modules/events/`, the frontend event-stream hook, and focused tests.
+Load this ADR only when changing SSE transport, the event bus, the authenticated event-stream route, reconnect or catch-up behavior, or multi-instance fan-out. Verify current behavior against `backend/services/eventBus.mjs`, `backend/modules/events/`, the frontend event-stream hook, and focused tests.
 
 ## Context
 
@@ -20,7 +20,7 @@ Current invariants:
 
 - The event-stream endpoint is authenticated under the versioned API.
 - The stream carries a signal that prompts the frontend to invalidate/refetch authoritative data; the stream payload is not the durable record.
-- Browser reconnect behavior is supported, and polling/refetch remains the graceful fallback when the stream is unavailable.
+- Browser reconnect behavior is supported, and a refused or lost connection is opened again after an ordinary authenticated read. The database is the source of truth. The stream makes updates immediate; without it the page catches up when the tab is shown again, on a page change or when the stream returns.
 - Publishing a live signal is best-effort and must not roll back a successful notification/database write.
 - Connection accounting and cleanup must prevent leaked listeners on disconnect.
 - The current event bus is process-local. It does not deliver an event produced on one replica to a client connected to another replica.

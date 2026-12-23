@@ -12,10 +12,11 @@
 //
 // Scope (ADR-011 "Negative / accepted limitations"): this bus is
 // process-local. With >1 backend instance a cross-process pub/sub
-// is required — tracked as a follow-up, not pre-built. The DB Notification
-// row remains the source of truth; this bus is a low-latency nudge, so a
-// cross-instance miss degrades latency (next poll still delivers), not
-// correctness.
+// is required — tracked as a follow-up, not pre-built. This bus is a
+// low-latency nudge, so a cross-instance miss degrades latency, not
+// correctness. The database is the source of truth. The stream makes updates
+// immediate; without it the page catches up when the tab is shown again, on a
+// page change or when the stream returns.
 
 import { EventEmitter } from 'node:events';
 import logger from '../utils/logger.mjs';

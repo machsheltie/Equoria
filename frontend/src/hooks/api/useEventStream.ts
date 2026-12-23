@@ -4,11 +4,13 @@
  * Opens an authenticated EventSource to GET /api/v1/events/stream and, on
  * every server event, invalidates the React Query keys that back the
  * notification / activity surface (FR-CN6/8/9). The rendered data still
- * comes from the authoritative `useGameNotifications` REST read — SSE only
- * collapses latency from "up to the 5s poll" to "immediate". The existing
- * polling is left untouched, so if SSE never connects (proxy strips it,
- * EventSource unsupported) the feature degrades gracefully to polling with
- * no code-path change.
+ * comes from the authoritative `useGameNotifications` REST read. The database
+ * is the source of truth. The stream makes updates immediate; without it the
+ * page catches up when the tab is shown again, on a page change or when the
+ * stream returns.
+ *
+ * lib/http/eventStreamConnection.ts gets a refused or lost connection back
+ * (Equoria-i949y); this hook gives it the listeners and the reads.
  *
  * Auth: EventSource cannot set headers, so we rely on the httpOnly
  * `accessToken` cookie (sent automatically with `withCredentials`). This is
@@ -16,8 +18,11 @@
  * no bypass. The relative URL works on Railway's single-origin deploy.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { authApi } from '@/lib/api-client';
+import { connectEventStream } from '@/lib/http/eventStreamConnection';
+import { isSignInOverError } from '@/lib/sessionEnd';
 
 // Mirror api-client's base-URL convention: empty for same-origin deploy
 // (Railway), an absolute origin only for split frontend/backend.
@@ -45,9 +50,10 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
  * `message`/onmessage handler. So every emitted type MUST be registered
- * here or it is silently dropped on the SSE fast-path (only arriving via
- * the 5s polling fallback). This list is the single source of truth and
- * must stay in lockstep with the backend producers above.
+ * here or it is silently dropped and the page only learns of it the next time
+ * it refetches. This list is the single source of truth and must stay in
+ * lockstep with the backend producers above. (`streamReady`, the frame that
+ * says whose stream it is, is not an event of the game and is not listed.)
  */
 export const sseEventNames = [
   'statGain',
@@ -65,8 +71,9 @@ export const sseEventNames = [
   'riderRetiring',
   // Equoria-ypb7d.3: the two moments the weekly groom fee creates. Named events
   // are dropped by EventSource unless a listener is registered for the exact
-  // name, so a producer without an entry here reaches the player only on the 5s
-  // poll — which for "your groom has left" is too slow to be a warning.
+  // name, so a producer without an entry here reaches the player only at the
+  // page's next refetch — which for "your groom has left" is too slow to be a
+  // warning.
   'groomFeeUnpaid',
   'groomReleased',
   // Equoria-gafyt (owner q111): the same two moments for a rider's weekly pay.
@@ -106,21 +113,52 @@ const moneyEventNames = new Set<(typeof sseEventNames)[number]>([
   'riderFeeUnpaid',
 ]);
 
+interface EventStreamInput {
+  /** False closes the stream: nobody is signed in, or a log-out has begun. */
+  enabled?: boolean;
+  /** The player this page shows. The stream is only ever used for her. */
+  playerId?: string;
+}
+
 /**
  * Subscribe to the live event stream while the calling component is
  * mounted. No return value — its effect is query-cache invalidation.
  */
-export function useEventStream(): void {
+export function useEventStream({ enabled = true, playerId }: EventStreamInput = {}): void {
   const queryClient = useQueryClient();
+  const firstPlayerId = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     // EventSource is unavailable in some environments (older browsers,
-    // SSR, certain test runners). Degrade silently to polling.
+    // SSR, certain test runners): the page then only catches up as above.
     if (typeof window === 'undefined' || typeof window.EventSource === 'undefined') {
       return;
     }
+    if (!enabled) return;
 
-    const source = new EventSource(streamUrl, { withCredentials: true });
+    // Somebody else signed in on this browser: this page must not fill with her
+    // data. Load the start page anew. Not endSession, which would send the new
+    // player to the login page.
+    const onOtherPlayer = () => {
+      queryClient.clear();
+      window.location.assign('/');
+    };
+
+    // This tab's own profile read can bring the other player too.
+    if (playerId) {
+      if (firstPlayerId.current && firstPlayerId.current !== playerId) {
+        // Once this commit's effects are done: AuthProvider's own runs after
+        // this one and would ask for everything again if the cache were empty.
+        let current = true;
+        queueMicrotask(() => {
+          if (current) onOtherPlayer();
+        });
+        return () => {
+          current = false;
+        };
+      }
+      firstPlayerId.current = playerId;
+    }
 
     const invalidate = () => {
       // Refetch the authoritative notification read + the messages unread
@@ -137,6 +175,9 @@ export function useEventStream(): void {
     const invalidateBalance = () => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     };
+    const invalidateInbox = () => {
+      queryClient.invalidateQueries({ queryKey: ['messages', 'inbox'] });
+    };
 
     // Server frames are named events (e.g. `event: statGain`). A named
     // EventSource event does NOT fire the generic `message` handler, so we
@@ -145,37 +186,50 @@ export function useEventStream(): void {
     // `message`/onmessage handler is a robust catch-all for any future
     // unnamed/default frame, so a new backend event type degrades to a
     // refetch rather than being silently dropped.
-    for (const name of sseEventNames) {
-      source.addEventListener(name, invalidate);
-      if (moneyEventNames.has(name)) {
-        source.addEventListener(name, invalidateBalance);
-      }
-    }
-    // Equoria-9qsmo: the DM frame (`event: message`) is the only path that
-    // carries a new private message, so it also refreshes the open inbox list
-    // (same key useInbox reads), not just the badge and notification count.
-    source.onmessage = () => {
-      invalidate();
-      queryClient.invalidateQueries({ queryKey: ['messages', 'inbox'] });
-    };
-
-    // EventSource auto-reconnects on transient drop; onerror is informational
-    // only. We do NOT close on error — letting the browser retry is the
-    // robust behavior. If it never recovers, polling still serves the data.
-    source.onerror = () => {
-      /* transient — browser will retry; polling remains the safety net */
-    };
-
-    return () => {
+    const attach = (source: EventSource) => {
       for (const name of sseEventNames) {
-        source.removeEventListener(name, invalidate);
+        source.addEventListener(name, invalidate);
         if (moneyEventNames.has(name)) {
-          source.removeEventListener(name, invalidateBalance);
+          source.addEventListener(name, invalidateBalance);
         }
       }
-      source.close();
+      // Equoria-9qsmo: the DM frame (`event: message`) is the only path that
+      // carries a new private message, so it also refreshes the open inbox list
+      // (same key useInbox reads), not just the badge and notification count.
+      source.onmessage = () => {
+        invalidate();
+        invalidateInbox();
+      };
     };
-  }, [queryClient]);
+
+    return connectEventStream({
+      url: streamUrl,
+      playerId,
+      attach,
+      // Its own key: a failed check must not put an error over a page that shows
+      // the profile or the notices. `retry: false`: the connection has its own
+      // waits, longer than the app's three quick retries.
+      check: async () => {
+        const profile = await queryClient.fetchQuery({
+          queryKey: ['live-updates-check'],
+          queryFn: () => authApi.getProfile(),
+          staleTime: 0,
+          gcTime: 0,
+          retry: false,
+        });
+        return { playerId: profile?.user?.id };
+      },
+      isOver: isSignInOverError,
+      // Every read the events above refresh. A new event that refreshes another
+      // read adds it here too. Only the ones on screen are fetched.
+      catchUp: () => {
+        invalidate();
+        invalidateInbox();
+        invalidateBalance();
+      },
+      onOtherPlayer,
+    });
+  }, [queryClient, enabled, playerId]);
 }
 
 export default useEventStream;
