@@ -444,6 +444,15 @@ model GroomGrowthProfile {
   groomId      Int      @id
   items        Json     @default("[]")
   showsAtLevel Int      @default(0)
+  /// Equoria-ywieu.1: days of each kind of work and horses shown, never below 0 (CHECKs). A last
+  /// day is an Eastern day number, not a date, so a day counts once.
+  careDays          Int  @default(0)
+  bondingDays       Int  @default(0)
+  youngstockDays    Int  @default(0)
+  horsesPresented   Int  @default(0)
+  lastCareDay       Int?
+  lastBondingDay    Int?
+  lastYoungstockDay Int?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   groom        Groom    @relation(fields: [groomId], references: [id], onDelete: Cascade)
