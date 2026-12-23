@@ -7,6 +7,10 @@
  * Owner ruling 2026-12-23 (Equoria-6877c), which authorises these changes: one picture per named color.
  * Old contract: the earlier migrations ended at numbered pictures (bloodbay1.webp) that were on disk. New:
  * the last one moves those on to the single picture (bloodbay.webp), so each is checked where the chain ends.
+ *
+ * Owner ruling 2026-12-23 (chat-1223-no-sealskin, Equoria-jrqpy): Sealskin is gone, it is Seal Buckskin.
+ * Old contract: the last migration's picture list equals the game's. New: it equals the game's plus exactly the
+ * Sealskin rows below, which it held when it was applied and which the game no longer has.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { existsSync, readFileSync } from 'node:fs';
@@ -39,6 +43,17 @@ function statementsOf(migration) {
     .map(statement => statement.trim())
     .filter(statement => statement && statement !== 'BEGIN' && statement !== 'COMMIT');
 }
+
+/** Written out by hand: the names the applied migration still holds and the game has dropped. */
+const retiredSealskin = [
+  'Abaga|Sealskin|/images/breeds/abaga/standardsealbrown.webp',
+  'Abyssinian|Sealskin|/images/breeds/abyssinian/sealbuckskin.webp',
+  'Adaev|Sealskin|/images/breeds/adaev/sealbuckskin.webp',
+  'Aegidienberger|Sealskin|/images/breeds/aegidienberger/sealbuckskin.webp',
+  'Akhal-Teke|Sealskin|/images/breeds/akhal-teke/sealbuckskin.webp',
+  'American Saddlebred|Sealskin|/images/breeds/american_saddlebred/sealbuckskin.webp',
+  'Morgan|Sealskin|/images/breeds/morgan/sealbuckskin.webp',
+];
 
 const keepsNothing = new Error('rolled back on purpose');
 
@@ -422,7 +437,8 @@ describe('portrait migrations', () => {
       const inGame = Object.entries(coatImages).flatMap(([breedName, { folder, colors }]) =>
         Object.entries(colors).map(([colorName, file]) => `${breedName}|${colorName}|${folder}/${file}`),
       );
-      expect(inMigration.sort()).toEqual(inGame.sort());
+      expect(inGame.filter(row => row.includes('|Sealskin|'))).toEqual([]);
+      expect(inMigration.sort()).toEqual([...inGame, ...retiredSealskin].sort());
       expectOnDisk(rows.map(row => row.url));
     }, 120000);
   });
