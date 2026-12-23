@@ -36,7 +36,10 @@ export async function readPaidPlacings(client, showId) {
  * What a recovery of a half-settled show still has to pay. A placing with a result row, or one
  * whose horse is gone and whose entrant already has the payout's ledger row, is settled. The
  * others are planned together by planPlacementPayouts, so a vanished placing's share is never
- * counted into a short field's unpaid share; then those whose horse is gone are split off.
+ * counted into a short field's unpaid share; then those whose horse is gone are split off. One
+ * of these is owed something when its place has a prize or experience: a free show pays no coins,
+ * but its top three still earn the experience (Q-DESK-987 A, Equoria-82aqy). Such a placing has
+ * no ledger row, so it is planned at every recovery; its XpEvent keeps it from being given twice.
  *
  * @returns {{ pending: Array<{ staged: object, prize: number }>,
  *   vanished: Array<{ staged: object, prize: number }>, unpaidPrizeShare: number }}
@@ -55,7 +58,11 @@ export function planVanishedPlacings({ show, ordering, results, entries, paidPla
   const { pending, unpaidPrizeShare } = planPlacementPayouts(show, ordering, settled);
   return {
     pending: pending.filter(p => stillEntered.has(p.staged.horseId)),
-    vanished: pending.filter(p => !stillEntered.has(p.staged.horseId) && p.prize > 0),
+    vanished: pending.filter(
+      p =>
+        !stillEntered.has(p.staged.horseId) &&
+        (p.prize > 0 || computePlacementAwards(p.staged.placement).userXp > 0),
+    ),
     unpaidPrizeShare,
   };
 }

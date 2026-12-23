@@ -11,11 +11,13 @@ import { createShow } from '../../shows/showController.mjs';
 import { createClubShow } from '../../shows/clubShowService.mjs';
 import { enterCompetitionShow } from '../../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../../shows/showExecutionService.mjs';
+import { createEscrowedShowRow } from './escrowedShowRow.mjs';
 import { createTestHorse } from '../../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
 import { releaseShowEscrow } from '../../../../__tests__/helpers/releaseShowEscrow.mjs';
 import {
   competitionDateOfBirth,
+  giveEligibleGroom,
   giveEligibleRider,
 } from '../../../../__tests__/helpers/eligibleCompetitor.mjs';
 
@@ -28,6 +30,7 @@ const startMoney = 5000;
 const userIds = [];
 const horseIds = [];
 const riderIds = [];
+const groomIds = [];
 const showIds = [];
 const clubIds = [];
 
@@ -44,6 +47,11 @@ export async function cleanUpShows() {
     'showEntry',
   );
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'show');
+  cleanup.add(
+    () => prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } }),
+    'groomAssignment',
+  );
+  cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'groom');
   cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'rider');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horse');
   cleanup.add(
@@ -150,8 +158,11 @@ async function enterAll(showId, entrants) {
   });
 }
 
-/** A regular player-hosted show (prize 10 x fee, held in escrow) with three paid entrants. */
-export async function buildRegularShow(entrantCount = 3, givenEntrants = null) {
+/**
+ * A regular player-hosted show (prize 10 x fee, held in escrow) with three paid entrants. With
+ * `fee` 0 it is a real free show: no fee, no prize, nothing in escrow.
+ */
+export async function buildRegularShow(entrantCount = 3, givenEntrants = null, fee = entryFee) {
   const host = await makeUser();
   const res = fakeRes();
   await createShow(
@@ -159,7 +170,7 @@ export async function buildRegularShow(entrantCount = 3, givenEntrants = null) {
       user: { id: host.id },
       // No level (Equoria-eb13w: a level is now checked at entry, and these
       // suites enter horses of any score).
-      body: { name: `${prefix}-reg-${uid()}`, discipline: 'Dressage', entryFee },
+      body: { name: `${prefix}-reg-${uid()}`, discipline: 'Dressage', entryFee: fee },
     },
     res,
   );
@@ -209,8 +220,50 @@ async function buildClubShow(entrantCount = 3) {
   return { showId: show.id, entrants, others: [president], prize: show.prize, club };
 }
 
+/**
+ * A due show made as a row, for what the real creators never make: a prize that is not ten times
+ * the fee, or a game-run Parade (`showType: 'parade'`, no host) of any month. No entry fee.
+ */
+export async function buildShowRow({ entrantCount, prize = 0, showType = 'ridden' }) {
+  const isParade = showType === 'parade';
+  const host = isParade ? null : await makeUser();
+  const due = new Date(Date.now() - 3_600_000);
+  const show = await createEscrowedShowRow(prisma, {
+    name: `${prefix}-row-${uid()}`,
+    discipline: 'Dressage',
+    showType,
+    entryFee: 0,
+    levelMin: 1,
+    levelMax: 999,
+    prize,
+    runDate: due,
+    status: 'open',
+    openDate: new Date(Date.now() - 7_200_000),
+    closeDate: due,
+    createdByUserId: host?.id ?? null,
+  });
+  showIds.push(show.id);
+  const entrants = await makeEntrants(entrantCount);
+  for (const { owner, horse } of entrants) {
+    if (isParade) {
+      await giveEligibleGroom(prisma, { horseId: horse.id, userId: owner.id }, groomIds);
+    }
+    await prisma.showEntry.create({
+      data: { showId: show.id, horseId: horse.id, userId: owner.id, feePaid: 0 },
+    });
+  }
+  return { showId: show.id, entrants, others: host ? [host] : [], prize, club: null };
+}
+
 export const poison = (horseId, totalEarnings) =>
   prisma.horse.update({ where: { id: horseId }, data: { totalEarnings } });
+
+/**
+ * The same failure for a show that pays no coins: every placed horse gets experience, so a horse
+ * whose experience is at the Int maximum cannot be settled.
+ */
+export const poisonXp = (horseId, horseXp) =>
+  prisma.horse.update({ where: { id: horseId }, data: { horseXp } });
 
 export async function run(showId) {
   await prisma.show.updateMany({
@@ -225,9 +278,9 @@ export async function run(showId) {
 }
 
 /** The first run fails for everyone, so nothing is paid; returns the entrants in placing order. */
-export async function stageFailedRun({ showId, entrants }) {
+export async function stageFailedRun({ showId, entrants }, spoil = poison) {
   for (const e of entrants) {
-    await poison(e.horse.id, intMax);
+    await spoil(e.horse.id, intMax);
   }
   await run(showId);
   const staged = (
@@ -240,9 +293,9 @@ export async function stageFailedRun({ showId, entrants }) {
 }
 
 /** First run fails for everyone; healing only the winner and re-running pays the winner alone. */
-export async function payOnlyTheWinner(show) {
-  const [first, second, third] = await stageFailedRun(show);
-  await poison(first.horse.id, 0);
+export async function payOnlyTheWinner(show, spoil = poison) {
+  const [first, second, third] = await stageFailedRun(show, spoil);
+  await spoil(first.horse.id, 0);
   await run(show.showId);
   expect(await prisma.competitionResult.count({ where: { showId: show.showId } })).toBe(1);
   return { first, second, third };
