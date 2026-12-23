@@ -223,7 +223,7 @@ export const saveProfileRefused: ActionCopy = {
 
 export const craftItemRefused: ActionCopy = {
   400: "You don't have the EQ or materials this recipe needs.",
-  403: 'Your workshop needs an upgrade before you can craft this.',
+  403: 'Not yet available at your workshop.',
   404: "That recipe couldn't be found. Reload and try again.",
   409: 'Your inventory changed while you were crafting. Try again.',
 };

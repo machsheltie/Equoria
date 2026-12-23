@@ -176,7 +176,7 @@ export async function getRecipes(req, res) {
         locked,
         affordable: !locked && deficit === null,
         deficit: deficit ?? undefined,
-        lockReason: locked ? `Requires Leathersmith Workshop Tier ${recipe.tier}` : undefined,
+        lockReason: locked ? 'Not yet available at your workshop' : undefined,
       };
     });
 
@@ -219,7 +219,7 @@ export async function craftItem(req, res) {
     if (recipe.tier > workshopTier) {
       return res.status(403).json({
         success: false,
-        message: `Leathersmith Workshop upgrade required (need Tier ${recipe.tier}, have Tier ${workshopTier})`,
+        message: 'Not yet available at your workshop',
       });
     }
 

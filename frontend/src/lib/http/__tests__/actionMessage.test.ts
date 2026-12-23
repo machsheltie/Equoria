@@ -5,7 +5,12 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { actionMessageFor, hireRefused, refreshRefused } from '../actionMessage.js';
+import {
+  actionMessageFor,
+  craftItemRefused,
+  hireRefused,
+  refreshRefused,
+} from '../actionMessage.js';
 import { userMessageFor } from '../userMessage.js';
 import type { ApiError } from '../types.js';
 
@@ -44,5 +49,11 @@ describe('actionMessageFor', () => {
   it('the marketplace copy names the roster and the balance honestly', () => {
     expect(actionMessageFor(apiError(400), hireRefused)).toMatch(/roster.*balance/i);
     expect(actionMessageFor(apiError(400), refreshRefused)).toMatch(/refresh/i);
+  });
+
+  it('a locked recipe refusal names no upgrade route (Equoria-wpz2z, Q-DESK-937)', () => {
+    expect(actionMessageFor(apiError(403), craftItemRefused)).toBe(
+      'Not yet available at your workshop.'
+    );
   });
 });
