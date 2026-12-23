@@ -39,6 +39,7 @@ import { useFeedHorse } from '../../hooks/api/useFeedHorse';
 import { useDelistHorse } from '@/hooks/api/useMarketplace';
 import type { Horse } from './HorseDetailPageTypes';
 import GroomHorseAction from './GroomHorseAction';
+import '@/styles/horseCare.css';
 
 interface HorseActionBarProps {
   horse: Horse;
@@ -46,6 +47,14 @@ interface HorseActionBarProps {
   onListForSale: () => void;
   refetch: () => void;
 }
+
+/** The keyboard's button comes wholly into the row; a browser may leave it cut off. */
+const showInRow = (event: React.FocusEvent<HTMLElement>) =>
+  event.target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+
+/** A refusal arrives beside its button, which on a phone may be off the screen. */
+const showRefusal = (refusal: HTMLElement | null) =>
+  refusal?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 
 const HorseActionBar: React.FC<HorseActionBarProps> = ({
   horse,
@@ -107,7 +116,10 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
       {/* Equoria-o5hub.20: no inner max-w wrapper — the DashboardLayout
           contextual slot owns positioning/width; the bar only lays out its
           own content (D §1: pages don't re-add width constraints). */}
-      <div className="px-4 py-3 flex items-center justify-center gap-3 overflow-x-auto">
+      <div
+        className="horse-action-row px-4 py-3 flex items-center gap-3 overflow-x-auto"
+        onFocus={showInRow}
+      >
         <span className="text-xs fantasy-caption text-[var(--text-secondary)] whitespace-nowrap mr-1 flex-shrink-0">
           Quick Actions:
         </span>
@@ -123,10 +135,9 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
           {feedHorseMutation.isPending ? 'Feeding…' : 'Feed'}
         </Button>
         {feedHorseMutation.isError && (
-          <InlineError
-            className="whitespace-nowrap flex-shrink-0"
-            message={actionMessageFor(feedHorseMutation.error, feedHorseRefused)}
-          />
+          <span ref={showRefusal} className="whitespace-nowrap flex-shrink-0">
+            <InlineError message={actionMessageFor(feedHorseMutation.error, feedHorseRefused)} />
+          </span>
         )}
         <Button
           type="button"
@@ -213,10 +224,11 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
         )}
         {/* A refused delist says why beside the button (owner ruling 2026-10-28, q161). */}
         {delistHorseMutation.isError && (
-          <InlineError
-            className="whitespace-nowrap flex-shrink-0"
-            message={actionMessageFor(delistHorseMutation.error, delistHorseRefused)}
-          />
+          <span ref={showRefusal} className="whitespace-nowrap flex-shrink-0">
+            <InlineError
+              message={actionMessageFor(delistHorseMutation.error, delistHorseRefused)}
+            />
+          </span>
         )}
       </div>
     </div>
