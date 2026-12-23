@@ -1,7 +1,11 @@
 /**
- * Hub card Bad health line (Equoria-2uqdg, owner ruling 2026-10-23, decisions q28):
- * "<name> is in bad health and needs to be vetted.", adding "and fed" when the
- * horse's hunger (feedHealth, sent by GET /api/v1/horses) is Fair or Bad.
+ * Home horse cards say nothing about Bad health (Equoria-nzrl2).
+ *
+ * Old contract (Equoria-2uqdg, decisions q28): each card said "<name> is in bad
+ * health and needs to be vetted." (adding "and fed" for Fair or Bad hunger).
+ * New contract (Stacey, 2026-12-23): the Fed, Shod, Groomed, Vetted and Can
+ * Train marks on the card already show it, so the card neither shows nor
+ * announces the sentence. The Next Actions line is unchanged.
  *
  * Real Index page + real providers; MSW only at the HTTP boundary.
  */
@@ -31,8 +35,8 @@ function badHealthHorse(id: number, name: string, feedHealth: string) {
   };
 }
 
-describe('Hub horse card Bad health line (Equoria-2uqdg, q28)', () => {
-  it('names the horse and adds "and fed" only when hunger is Fair or Bad', async () => {
+describe('Home horse card in Bad health (Equoria-nzrl2)', () => {
+  it('neither shows nor announces the sentence, and keeps its care marks', async () => {
     server.use(
       http.get(`${base}/api/v1/horses`, () =>
         HttpResponse.json({
@@ -41,6 +45,7 @@ describe('Hub horse card Bad health line (Equoria-2uqdg, q28)', () => {
             badHealthHorse(21, 'Blaze', 'Good'),
             badHealthHorse(22, 'Ember', 'Fair'),
             badHealthHorse(23, 'Willow', 'Bad'),
+            { ...badHealthHorse(24, 'Clover', 'Good'), vetHealth: 'Good', displayedHealth: 'Good' },
           ],
         })
       )
@@ -56,19 +61,19 @@ describe('Hub horse card Bad health line (Equoria-2uqdg, q28)', () => {
       </QueryClientProvider>
     );
 
-    const blaze = await screen.findByTestId('dashboard-horse-card-21');
+    await screen.findByTestId('dashboard-horse-card-21');
+    for (const id of [21, 22, 23]) {
+      const card = within(screen.getByTestId(`dashboard-horse-card-${id}`));
+      expect(card.queryByText(/bad health/i)).not.toBeInTheDocument();
+      expect(card.queryByRole('status', { name: /bad health/i })).not.toBeInTheDocument();
+      expect(card.queryByText(/just arrived/i)).not.toBeInTheDocument();
+      for (const mark of ['Fed', 'Shod', 'Groomed', 'Vetted', 'Can Train']) {
+        expect(card.getByText(new RegExp(`${mark}$`))).toBeInTheDocument();
+      }
+    }
+    // A horse in Good health still tells its story line.
     expect(
-      within(blaze).getByText('Blaze is in bad health and needs to be vetted.')
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('dashboard-horse-card-22')).getByText(
-        'Ember is in bad health and needs to be vetted and fed.'
-      )
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('dashboard-horse-card-23')).getByText(
-        'Willow is in bad health and needs to be vetted and fed.'
-      )
+      within(screen.getByTestId('dashboard-horse-card-24')).getByText('Just arrived at the stable')
     ).toBeInTheDocument();
   });
 });

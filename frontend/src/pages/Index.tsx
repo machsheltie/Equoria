@@ -84,8 +84,6 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
   // real per-horse HorseSummary fields, no extra requests. Stale (>7d) chips
   // fade to a quieter state per spec.
   const chapter = deriveLatestChapter({
-    name: horse.name,
-    feedHealth: horse.feedHealth,
     displayedHealth: horse.displayedHealth,
     healthStatus: horse.displayedHealth ?? horse.healthStatus,
     inFoalSinceDate: horse.inFoalSinceDate,
@@ -128,11 +126,13 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
           {/* Latest-chapter narrative (Equoria-pqzmf, Spec 11.3.12) — stale
               chapters fade per spec; read naturally by screen readers as
               part of the card content flow. */}
-          <NarrativeChip
-            text={chapter.text}
-            variant={chapter.variant}
-            className={chapter.stale ? 'opacity-60' : undefined}
-          />
+          {chapter && (
+            <NarrativeChip
+              text={chapter.text}
+              variant={chapter.variant}
+              className={chapter.stale ? 'opacity-60' : undefined}
+            />
+          )}
         </div>
       </div>
 

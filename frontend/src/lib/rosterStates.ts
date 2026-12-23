@@ -40,8 +40,9 @@ const minutesPerDay = 24 * 60;
 const dayCount = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`;
 
 /**
- * The care dates, or Bad health: the Roster says "in bad health and needs to be
- * vetted" beside this word, so it cannot say Well then.
+ * The care dates, or Bad health: a horse in Bad health needs care whatever its
+ * dates say, so the word cannot be Well then. Only the Roster's list view also
+ * spells that out, in a line beside the word.
  */
 function showsNeedsCare(horse: RosterCareHorse): boolean {
   return horseNeedsCare(horse) || isBadHealth(horse.displayedHealth);

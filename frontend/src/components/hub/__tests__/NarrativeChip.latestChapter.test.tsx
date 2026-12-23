@@ -15,13 +15,14 @@ const DAY = 24 * 60 * 60 * 1000;
 describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
   it('returns the "just arrived" none-state for a horse with no recorded events', () => {
     const chip = deriveLatestChapter({}, Date.now());
-    expect(chip.text).toMatch(/just arrived/i);
-    expect(chip.stale).toBe(false);
+    expect(chip?.text).toMatch(/just arrived/i);
+    expect(chip?.stale).toBe(false);
   });
 
-  it('reports an injured horse as its latest chapter', () => {
-    const chip = deriveLatestChapter({ healthStatus: 'injured' }, Date.now());
-    expect(chip.text).toMatch(/recovering|vet|injured/i);
+  // Old contract: an injured horse's chapter was the Bad health sentence.
+  // Stacey, 2026-12-23 (Equoria-nzrl2): there is none.
+  it('has no chapter for an injured horse', () => {
+    expect(deriveLatestChapter({ healthStatus: 'injured' }, Date.now())).toBeNull();
   });
 
   it('reports an in-foal mare as its latest chapter', () => {
@@ -30,21 +31,21 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
       { inFoalSinceDate: new Date(now - 2 * DAY).toISOString() },
       now
     );
-    expect(chip.text).toMatch(/foal/i);
-    expect(chip.stale).toBe(false);
+    expect(chip?.text).toMatch(/foal/i);
+    expect(chip?.stale).toBe(false);
   });
 
   it('uses the most recent real event timestamp and is NOT stale within 7 days', () => {
     const now = Date.now();
     const chip = deriveLatestChapter({ lastGroomed: new Date(now - 2 * DAY).toISOString() }, now);
-    expect(chip.text).toMatch(/groom/i);
-    expect(chip.stale).toBe(false);
+    expect(chip?.text).toMatch(/groom/i);
+    expect(chip?.stale).toBe(false);
   });
 
   it('marks an event older than 7 days as stale', () => {
     const now = Date.now();
     const chip = deriveLatestChapter({ lastGroomed: new Date(now - 9 * DAY).toISOString() }, now);
-    expect(chip.stale).toBe(true);
+    expect(chip?.stale).toBe(true);
   });
 
   it('prefers the single most recent of multiple real events', () => {
@@ -57,8 +58,8 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
       now
     );
     // Fed is more recent than groomed → fed is the latest chapter.
-    expect(chip.text).toMatch(/fed/i);
-    expect(chip.stale).toBe(false);
+    expect(chip?.text).toMatch(/fed/i);
+    expect(chip?.stale).toBe(false);
   });
 
   // Equoria-55bo.5: competition-event chapter from the batched latestEvent.
@@ -77,9 +78,9 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
         },
         now
       );
-      expect(chip.text).toMatch(/won the dressage show/i);
-      expect(chip.variant).toBe('active');
-      expect(chip.stale).toBe(false);
+      expect(chip?.text).toMatch(/won the dressage show/i);
+      expect(chip?.variant).toBe('active');
+      expect(chip?.stale).toBe(false);
     });
 
     it('surfaces a non-first placement', () => {
@@ -96,7 +97,7 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
         },
         now
       );
-      expect(chip.text).toMatch(/placed 2nd in show jumping/i);
+      expect(chip?.text).toMatch(/placed 2nd in show jumping/i);
     });
 
     it('prefers the competition event when it is more recent than the latest care event', () => {
@@ -114,8 +115,8 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
         },
         now
       );
-      expect(chip.text).toMatch(/cross country/i);
-      expect(chip.text).not.toMatch(/fed/i);
+      expect(chip?.text).toMatch(/cross country/i);
+      expect(chip?.text).not.toMatch(/fed/i);
     });
 
     it('prefers a more-recent care event over an older competition event', () => {
@@ -133,7 +134,7 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
         },
         now
       );
-      expect(chip.text).toMatch(/fed/i);
+      expect(chip?.text).toMatch(/fed/i);
     });
 
     it('marks an old competition event stale (neutral) past 7 days', () => {
@@ -150,8 +151,8 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
         },
         now
       );
-      expect(chip.stale).toBe(true);
-      expect(chip.variant).toBe('neutral');
+      expect(chip?.stale).toBe(true);
+      expect(chip?.variant).toBe('neutral');
     });
 
     it('ignores a null latestEvent and falls back to care narratives', () => {
@@ -160,7 +161,7 @@ describe('deriveLatestChapter (pqzmf, Spec 11.3.12)', () => {
         { lastFedDate: new Date(now - 1 * DAY).toISOString(), latestEvent: null },
         now
       );
-      expect(chip.text).toMatch(/fed/i);
+      expect(chip?.text).toMatch(/fed/i);
     });
   });
 });
@@ -176,53 +177,19 @@ describe('deriveLatestChapter — health words (Equoria-2uqdg)', () => {
   const now = Date.now();
   const fedYesterday = new Date(now - 1 * DAY).toISOString();
 
-  // Owner ruling 2026-10-23 (decisions q28): "<name> is in bad health and needs
-  // to be vetted.", adding "and fed" when hunger is Fair or Bad. Old contract:
-  // the fixed string 'In Bad health — needs feeding and the vet' (an agent's
-  // wording, not a ruling).
-  it('tells the story of a horse whose displayed health is Bad', () => {
+  // Stacey, 2026-12-23 (Equoria-nzrl2): a Home card shows the care marks, so it
+  // has no story line for a horse in Bad health. Old contract (q28): the chapter
+  // was "<name> is in bad health and needs to be vetted[ and fed]."
+  it('has no chapter for a horse whose displayed health is Bad', () => {
     const chip = deriveLatestChapter(
-      {
-        name: 'Blaze',
-        feedHealth: 'Excellent',
-        displayedHealth: 'Bad',
-        healthStatus: 'Excellent',
-        lastFedDate: fedYesterday,
-      },
+      { displayedHealth: 'Bad', healthStatus: 'Excellent', lastFedDate: fedYesterday },
       now
     );
-    expect(chip.text).toBe('Blaze is in bad health and needs to be vetted.');
-    expect(chip.variant).toBe('warning');
-    expect(chip.stale).toBe(false);
-  });
-
-  it('Bad health + Good hunger: needs only the vet', () => {
-    const chip = deriveLatestChapter(
-      { name: 'Blaze', displayedHealth: 'Bad', feedHealth: 'Good' },
-      now
-    );
-    expect(chip.text).toBe('Blaze is in bad health and needs to be vetted.');
-  });
-
-  it('Bad health + Fair hunger: needs the vet and feeding', () => {
-    const chip = deriveLatestChapter(
-      { name: 'Blaze', displayedHealth: 'Bad', feedHealth: 'Fair' },
-      now
-    );
-    expect(chip.text).toBe('Blaze is in bad health and needs to be vetted and fed.');
-  });
-
-  it('Bad health + Bad hunger: needs the vet and feeding', () => {
-    const chip = deriveLatestChapter(
-      { name: 'Blaze', displayedHealth: 'Bad', feedHealth: 'Bad' },
-      now
-    );
-    expect(chip.text).toBe('Blaze is in bad health and needs to be vetted and fed.');
+    expect(chip).toBeNull();
   });
 
   it("reads the stored 'Injured' vet finding as Bad health when no band is sent", () => {
-    const chip = deriveLatestChapter({ name: 'Blaze', healthStatus: 'Injured' }, now);
-    expect(chip.text).toBe('Blaze is in bad health and needs to be vetted.');
+    expect(deriveLatestChapter({ healthStatus: 'Injured' }, now)).toBeNull();
   });
 
   it('tells no health story for a horse in Fair health or better', () => {
@@ -231,12 +198,7 @@ describe('deriveLatestChapter — health words (Equoria-2uqdg)', () => {
         { displayedHealth: word, healthStatus: 'Injured', lastFedDate: fedYesterday },
         now
       );
-      expect(chip.text).toMatch(/fed/i);
+      expect(chip?.text).toMatch(/fed/i);
     }
-  });
-
-  it('never prints a code word or the invented recovering copy', () => {
-    const chip = deriveLatestChapter({ displayedHealth: 'Bad' }, now);
-    expect(chip.text).not.toMatch(/recovering|injured/i);
   });
 });

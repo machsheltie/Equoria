@@ -129,7 +129,7 @@ export function deriveHorseChip(
  * per-horse competition history. Equoria-55bo.5 added a batched
  * `latestEvent` field to the HorseSummary list serializer (one query for
  * the whole page — NOT an N+1), so competition narratives are now a real
- * source here alongside the REAL per-horse care fields (health, in-foal
+ * source here alongside the REAL per-horse care fields (in-foal
  * state, most recent care / training timestamp). A competition event is
  * preferred when it is more recent than the latest care event.
  *
@@ -137,12 +137,11 @@ export function deriveHorseChip(
  *   - current : a real event within the last 7 days
  *   - stale   : the most recent real event is > 7 days old (card fades it)
  *   - none    : no recorded events -> "Just arrived at the stable"
+ *
+ * A horse in Bad health has no chapter (null): the Home card's care marks
+ * already show it (Stacey, 2026-12-23, Equoria-nzrl2).
  */
 export interface LatestChapterInput {
-  /** The horse's name, which the Bad health line speaks of. */
-  name?: string | null;
-  /** The hunger band the list serializer sends (feedHealth); Fair or Bad adds "and fed". */
-  feedHealth?: string | null;
   /**
    * The derived health band the list serializer sends (Excellent / Very Good /
    * Good / Fair / Bad). Preferred over the stored healthStatus when present.
@@ -189,18 +188,11 @@ function chapterTs(value?: string | null): number | null {
 export function deriveLatestChapter(
   data: LatestChapterInput,
   now: number = Date.now()
-): LatestChapter {
-  // Health and in-foal are "current" status narratives (not time-faded).
-  // Bad health is the one health story (owner ruling 2026-10-23, Equoria-u0jop):
-  // a horse in Fair health or better tells its latest event instead.
-  if (isBadHealth(data.displayedHealth ?? data.healthStatus)) {
-    return {
-      text: badHealthChapter(data.name, data.feedHealth),
-      variant: 'warning',
-      stale: false,
-    };
-  }
+): LatestChapter | null {
+  // A horse in Fair health or better tells its latest event.
+  if (isBadHealth(data.displayedHealth ?? data.healthStatus)) return null;
 
+  // In-foal is a "current" status narrative (not time-faded).
   const inFoalAt = chapterTs(data.inFoalSinceDate);
   if (inFoalAt !== null) {
     return { text: 'Expecting a foal', variant: 'active', stale: false };
