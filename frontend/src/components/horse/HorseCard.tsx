@@ -13,7 +13,9 @@
  */
 
 import { cn, getBreedName } from '@/lib/utils';
-import { careChipStatus, trainingChip, vettedChipStatus } from '@/lib/utils/care-status-utils';
+import { careChipStatus, vettedChipStatus } from '@/lib/utils/care-status-utils';
+import { trainingMarks } from '@/lib/utils/training-marks';
+import type { RosterTrainableHorse } from '@/lib/rosterStates';
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
 import { CareChip } from '@/components/common/CareChip';
 import { HorsePicture } from './HorsePicture';
@@ -41,6 +43,8 @@ function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number {
 
 interface HorseCardProps {
   horse: HorseCardData;
+  /** The server's training verdict for this horse; undefined while unknown. */
+  trainable?: RosterTrainableHorse;
   onClick?: () => void;
   /** Hide the bottom care strip (e.g., when used in a horse picker modal). */
   hideCareStrip?: boolean;
@@ -54,6 +58,7 @@ interface HorseCardProps {
 
 export function HorseCard({
   horse,
+  trainable,
   onClick,
   hideCareStrip = false,
   hideStats = false,
@@ -66,7 +71,7 @@ export function HorseCard({
   // No trait chip: the list's single `trait` column is a dead legacy value that
   // nothing writes and that ignores reveal state; revealed traits show on the
   // Genetics tab (Equoria-icfnx).
-  const training = trainingChip(horse);
+  const training = trainingMarks(horse, trainable).chip;
   // Equoria-yyn7 — in-foal indicator so users can manage multiple pregnant
   // mares from list/grid views without drilling into each HorseDetailPage.
   // Reuses the same gestation math as PregnancyFeedingPanel (no new API call).

@@ -14,7 +14,9 @@ import { describe, it, expect } from 'vitest';
 import { HorseCard } from '../HorseCard';
 import type { HorseCardData } from '@/lib/api-client';
 
-function card(extra: Partial<HorseCardData>) {
+// Setup (Equoria-k219j): Can Train is now the server's verdict, so the card is
+// given its GET /training/trainable row where the test expects that mark.
+function card(extra: Partial<HorseCardData>, trainable?: { canTrain: boolean; age: number }) {
   const horse = {
     id: 7,
     name: 'Blaze',
@@ -25,7 +27,7 @@ function card(extra: Partial<HorseCardData>) {
     feedHealth: 'Good',
     ...extra,
   } as HorseCardData;
-  return render(<HorseCard horse={horse} onClick={() => {}} />);
+  return render(<HorseCard horse={horse} trainable={trainable} onClick={() => {}} />);
 }
 
 describe('HorseCard in Bad health (Equoria-bp06u)', () => {
@@ -57,7 +59,7 @@ describe('HorseCard in Bad health (Equoria-bp06u)', () => {
   });
 
   it('keeps Can Train on a horse in Fair health', () => {
-    card({ displayedHealth: 'Fair', vetHealth: 'Fair' });
+    card({ displayedHealth: 'Fair', vetHealth: 'Fair' }, { canTrain: true, age: 6 });
     expect(screen.getByText('✓ Can Train')).toBeInTheDocument();
   });
 

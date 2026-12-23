@@ -99,6 +99,12 @@ describe('Home horse card and training (Equoria-c1pq1)', () => {
   });
 
   it('keeps Can Train and Ready on a horse in Fair health', async () => {
+    // Setup (Equoria-k219j): Can Train is now the server's verdict.
+    server.use(
+      http.get(`${base}/api/v1/training/trainable/:userId`, () =>
+        HttpResponse.json({ success: true, data: [{ id: 32, canTrain: true, age: 6 }] })
+      )
+    );
     renderHome([
       { ...badHealthHorse(32, 'Clover', 'Good'), vetHealth: 'Fair', displayedHealth: 'Fair' },
     ]);

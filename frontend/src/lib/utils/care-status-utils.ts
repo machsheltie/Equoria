@@ -2,7 +2,8 @@
  * Care Status Utilities — shared helpers for horse care chip display
  *
  * Used by the horse cards, the roster list and AsidePanel.tsx to determine
- * care status (Fed, Shod, Groomed, Vetted) and training cooldown state.
+ * care status (Fed, Shod, Groomed, Vetted). The training mark is in
+ * training-marks.ts.
  *
  * Whether a horse is ready to TRAIN is not decided here (Equoria-aycdv): a
  * passed cooldown is not enough (age, health and a trainer matter too), so the
@@ -44,42 +45,6 @@ export function vettedChipStatus(horse: {
   vetHealth?: string | null;
 }): 'good' | 'warn' | 'bad' | 'none' {
   return isBadHealth(horse.vetHealth) ? 'bad' : careChipStatus(horse.lastVettedDate, 7, 14);
-}
-
-/** What a card says in place of Can Train or Ready when health stops training. */
-export const cannotTrainLabel = "Can't Train";
-
-/**
- * True when the horse's health stops it training: `displayedHealth` is the
- * server's own word, and Bad is what the train call refuses (hasBadHealth).
- */
-export function healthStopsTraining(horse: { displayedHealth?: string | null }): boolean {
-  return isBadHealth(horse.displayedHealth);
-}
-
-/** The training mark: the cooldown while it runs, then whether health allows training. */
-export function trainingChip(horse: {
-  trainingCooldown?: unknown;
-  displayedHealth?: string | null;
-}): {
-  label: string;
-  status: 'good' | 'warn' | 'bad';
-} {
-  const rested = healthStopsTraining(horse)
-    ? ({ label: cannotTrainLabel, status: 'bad' } as const)
-    : ({ label: 'Can Train', status: 'good' } as const);
-  const cooldown = horse.trainingCooldown;
-  if (!cooldown) return rested;
-  const ts =
-    cooldown instanceof Date
-      ? cooldown.getTime()
-      : typeof cooldown === 'number'
-        ? cooldown
-        : typeof cooldown === 'string'
-          ? new Date(cooldown).getTime()
-          : 0;
-  if (ts > Date.now()) return { label: 'Cooldown', status: 'warn' };
-  return rested;
 }
 
 /**

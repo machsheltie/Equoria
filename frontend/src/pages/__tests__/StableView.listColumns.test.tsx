@@ -103,6 +103,10 @@ describe('StableView — list view columns (Equoria-9spb2)', () => {
             horseRow({ id: 8, name: 'Quiet Harbor' }),
           ],
         })
+      ),
+      // Setup (Equoria-k219j): Can Train and Ready are now the server's verdict.
+      http.get(`${base}/api/v1/training/trainable/:userId`, () =>
+        HttpResponse.json({ success: true, data: [{ id: 8, canTrain: true, age: 6 }] })
       )
     );
     renderListView();
@@ -116,9 +120,35 @@ describe('StableView — list view columns (Equoria-9spb2)', () => {
     expect(within(row).getByText("✗ Can't Train")).toBeInTheDocument();
 
     const well = screen.getByRole('button', { name: /Quiet Harbor/ });
+    await within(well).findByText('✓ Can Train');
     expect(within(well).getByText('✓ Can Train')).toBeInTheDocument();
     expect(within(well).getByText('Ready')).toBeInTheDocument();
     expect(well).not.toHaveAttribute('aria-describedby');
     expect(within(well).queryByText(/bad health/)).not.toBeInTheDocument();
+  });
+
+  // Old contract: any rested, healthy horse read "Ready" and "Can Train". New
+  // (Equoria-k219j): a horse with no trainer does not train (ruling 2026-10-26).
+  it('says No trainer in the list for a horse with none (Equoria-k219j)', async () => {
+    server.use(
+      http.get(`${base}/api/v1/horses`, () =>
+        HttpResponse.json({ success: true, data: [horseRow({})] })
+      ),
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ success: true, data: { user: { id: 'user-1' } } })
+      ),
+      http.get(`${base}/api/v1/training/trainable/:userId`, () =>
+        HttpResponse.json({
+          success: true,
+          data: [{ id: 7, canTrain: false, age: 6, ineligibleCode: 'trainerRequired' }],
+        })
+      )
+    );
+    renderListView();
+    const row = await screen.findByRole('button', { name: /Ember Glow/ });
+
+    expect(await within(row).findByText('✗ No trainer')).toBeInTheDocument();
+    expect(within(row).getByText('No trainer')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent(/can train|ready/i);
   });
 });

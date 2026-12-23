@@ -10,12 +10,9 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
 import { CooldownTimer } from '@/components/common/CooldownTimer';
-import { useReadyToTrainCount } from '@/hooks/api/useTraining';
-import {
-  cannotTrainLabel,
-  healthStopsTraining,
-  horseNeedsCare,
-} from '@/lib/utils/care-status-utils';
+import { useReadyToTrainCount, useTrainableRows } from '@/hooks/api/useTraining';
+import { horseNeedsCare } from '@/lib/utils/care-status-utils';
+import { trainingMarks } from '@/lib/utils/training-marks';
 
 export function AsidePanel() {
   const { user } = useAuth();
@@ -33,6 +30,12 @@ export function AsidePanel() {
   // it or the roster is unknown, so a failed roster never sits beside a count.
   const readyCount = useReadyToTrainCount(user?.id);
   const needsCareCount = horseList.filter(horseNeedsCare).length;
+  // No timer for a horse too young or retired (Equoria-k219j).
+  const trainableOf = useTrainableRows(user?.id);
+  const timers = horseList.flatMap((horse) => {
+    const { timer } = trainingMarks(horse, trainableOf(horse.id));
+    return timer ? [{ horse, timer }] : [];
+  });
 
   return (
     <aside className="hidden lg:block w-[280px] flex-shrink-0 pt-6 space-y-4">
@@ -72,17 +75,14 @@ export function AsidePanel() {
           <p className="text-xs text-[var(--text-muted)]">—</p>
         ) : horseList.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)]">No horses yet</p>
+        ) : timers.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)]">No horses of training age</p>
         ) : (
           <div className="space-y-2">
-            {horseList.map((h) => (
-              <div key={h.id} className="flex items-center justify-between py-1">
-                <span className="text-xs text-[var(--text-secondary)]">{h.name}</span>
-                <CooldownTimer
-                  endsAt={h.trainingCooldown ?? null}
-                  notReadyLabel={healthStopsTraining(h) ? cannotTrainLabel : undefined}
-                  label="Training"
-                  compact
-                />
+            {timers.map(({ horse, timer }) => (
+              <div key={horse.id} className="flex items-center justify-between py-1">
+                <span className="text-xs text-[var(--text-secondary)]">{horse.name}</span>
+                <CooldownTimer {...timer} label="Training" compact />
               </div>
             ))}
           </div>

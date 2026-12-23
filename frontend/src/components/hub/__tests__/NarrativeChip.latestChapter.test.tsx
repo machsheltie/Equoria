@@ -202,3 +202,40 @@ describe('deriveLatestChapter — health words (Equoria-2uqdg)', () => {
     }
   });
 });
+
+// Old contract: the end of the training cooldown was told as the training, so a
+// rest still running said "Wrapped up training". New (Equoria-k219j): the session
+// is 7 days before the cooldown ends (Q-DESK-936), and is told once it has ended.
+describe('deriveLatestChapter and training (Equoria-k219j)', () => {
+  const now = Date.now();
+  const groomed = new Date(now - 30 * DAY).toISOString();
+
+  it('says nothing about training while the cooldown runs', () => {
+    const chip = deriveLatestChapter(
+      { trainingCooldown: new Date(now + 3 * DAY).toISOString(), lastGroomed: groomed },
+      now
+    );
+    expect(chip?.text).toBe('Freshly groomed');
+  });
+
+  it('dates a finished session 7 days before the cooldown ended', () => {
+    const chip = deriveLatestChapter(
+      {
+        trainingCooldown: new Date(now - DAY).toISOString(),
+        lastFedDate: new Date(now - 6 * DAY).toISOString(),
+      },
+      now
+    );
+    // Trained 8 days ago; fed 6 days ago is the newer story.
+    expect(chip?.text).toBe('Last fed');
+  });
+
+  it('still tells the session when it is the newest thing known', () => {
+    const chip = deriveLatestChapter(
+      { trainingCooldown: new Date(now - DAY).toISOString(), lastGroomed: groomed },
+      now
+    );
+    expect(chip?.text).toBe('Wrapped up training');
+    expect(chip?.stale).toBe(true);
+  });
+});

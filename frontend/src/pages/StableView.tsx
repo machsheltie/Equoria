@@ -29,6 +29,7 @@ import { HorseCard } from '@/components/horse/HorseCard';
 import { CustomBarnRail } from '@/components/horse/CustomBarnRail';
 import { useHorses } from '../hooks/api/useHorses';
 import { useProfile } from '../hooks/useAuth';
+import { useTrainableRows } from '@/hooks/api/useTraining';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { getXPProgressPercent } from '@/lib/xp-utils';
 import { RosterFilters } from '@/components/horse/RosterFilters';
@@ -59,6 +60,8 @@ const StableView = () => {
   const navigate = useNavigate();
   const { data: horsesData, isLoading, isError, error, refetch } = useHorses();
   const { data: profileData } = useProfile();
+  // Each card's training mark is the server's verdict (Equoria-k219j).
+  const trainableOf = useTrainableRows(profileData?.user?.id);
   // Every choice on this page, kept in its link (Equoria-1sx3d.5).
   const view = useRosterView(horsesData);
   const { arrival, customBarnRoster, riderAssignments, search, openHorse } = view;
@@ -265,11 +268,16 @@ const StableView = () => {
         {view.mode === 'portrait' ? (
           <CardGrid>
             {paginated.map((horse) => (
-              <HorseCard key={horse.id} horse={horse} onClick={() => openHorse(horse.id)} />
+              <HorseCard
+                key={horse.id}
+                horse={horse}
+                trainable={trainableOf(horse.id)}
+                onClick={() => openHorse(horse.id)}
+              />
             ))}
           </CardGrid>
         ) : (
-          <RosterList horses={paginated} onOpen={openHorse} />
+          <RosterList horses={paginated} trainableOf={trainableOf} onOpen={openHorse} />
         )}
 
         {totalPages > 1 && (

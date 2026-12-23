@@ -12,7 +12,7 @@
 
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -96,5 +96,77 @@ describe('Ready to Train counts (Equoria-aycdv)', () => {
     const header = screen.getByTestId('page-header');
     await waitFor(() => expect(header).toHaveTextContent(/1\s+ready to train/));
     expect(header).not.toHaveTextContent(/4\s+ready to train/);
+  });
+});
+
+// Old contract (Equoria-c1pq1): the marks and timers looked at the cooldown and
+// health only. New (Equoria-k219j): they say what the server's verdict says.
+describe('Training marks and timers on Home (Equoria-k219j)', () => {
+  const stable = [
+    { id: 41, name: 'Little Comet', sex: 'Filly', age: 1, ageYears: 1 },
+    { id: 42, name: 'Old Lantern', sex: 'Mare', age: 22, ageYears: 22 },
+    { id: 43, name: 'Lone Reed', sex: 'Mare', age: 6, ageYears: 6 },
+    { id: 44, name: 'Moonlit', sex: 'Mare', age: 6, ageYears: 6 },
+  ];
+  const answers = [
+    { id: 41, canTrain: false, age: 1, ineligibleReason: 'Horse is under age' },
+    { id: 42, canTrain: false, age: 22, ineligibleReason: 'Horse is too old to train' },
+    { id: 43, canTrain: false, age: 6, ineligibleCode: 'trainerRequired' },
+    { id: 44, canTrain: true, age: 6 },
+  ];
+
+  function stubStable(trainable: () => Response) {
+    server.use(
+      http.get(`${base}/api/v1/horses`, () => HttpResponse.json({ success: true, data: stable })),
+      http.get(`${base}/api/v1/training/trainable/:userId`, () => trainable())
+    );
+  }
+  const answered = () => HttpResponse.json({ success: true, data: answers });
+  const failed = () => HttpResponse.json({ success: false, message: 'boom' }, { status: 500 });
+  const cardOf = (id: number) => screen.getByTestId(`dashboard-horse-card-${id}`);
+  const rowOf = (name: string) => screen.getByText(name).parentElement as HTMLElement;
+
+  it('the Home cards never say Can Train or Ready where the train call would refuse', async () => {
+    stubStable(answered);
+    renderHub(<Index />);
+
+    await waitFor(() => expect(cardOf(44)).toHaveTextContent('Can Train'));
+    for (const id of [41, 42]) {
+      expect(cardOf(id)).not.toHaveTextContent(/can train|can't train|ready|training/i);
+      expect(within(cardOf(id)).queryByTestId('cooldown-timer')).not.toBeInTheDocument();
+    }
+    expect(cardOf(43)).toHaveTextContent('No trainer');
+    expect(cardOf(43)).not.toHaveTextContent(/can train|ready/i);
+    expect(within(cardOf(43)).getByLabelText('Training: No trainer')).toBeInTheDocument();
+    expect(within(cardOf(44)).getByLabelText('Training: Ready!')).toBeInTheDocument();
+  });
+
+  it('the side panel has no timer for a foal or a retired horse, and no Ready without a trainer', async () => {
+    stubStable(answered);
+    renderHub(<AsidePanel />);
+
+    await waitFor(() => expect(rowOf('Moonlit')).toHaveTextContent('Ready!'));
+    expect(screen.queryByText('Little Comet')).not.toBeInTheDocument();
+    expect(screen.queryByText('Old Lantern')).not.toBeInTheDocument();
+    expect(rowOf('Lone Reed')).toHaveTextContent('No trainer');
+    expect(rowOf('Lone Reed')).not.toHaveTextContent(/ready/i);
+  });
+
+  it('a failed verdict shows a dash on the cards, never Can Train or Ready', async () => {
+    stubStable(failed);
+    renderHub(<Index />);
+
+    await screen.findByTestId('dashboard-horse-card-44');
+    expect(within(cardOf(44)).getByLabelText('Training: —')).toBeInTheDocument();
+    expect(cardOf(44)).not.toHaveTextContent(/can train|ready/i);
+  });
+
+  it('a failed verdict shows a dash in the side panel', async () => {
+    stubStable(failed);
+    renderHub(<AsidePanel />);
+
+    await screen.findByText('Moonlit');
+    expect(rowOf('Moonlit')).toHaveTextContent('—');
+    expect(rowOf('Moonlit')).not.toHaveTextContent(/ready/i);
   });
 });

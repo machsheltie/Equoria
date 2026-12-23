@@ -33,15 +33,10 @@ import { getBreedName } from '@/lib/utils';
 import { CooldownTimer } from '@/components/common/CooldownTimer';
 import { CareChip } from '@/components/common/CareChip';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
-import {
-  cannotTrainLabel,
-  careChipStatus,
-  healthStopsTraining,
-  horseNeedsCare,
-  trainingChip,
-  vettedChipStatus,
-} from '@/lib/utils/care-status-utils';
-import { useReadyToTrainCount } from '@/hooks/api/useTraining';
+import { careChipStatus, horseNeedsCare, vettedChipStatus } from '@/lib/utils/care-status-utils';
+import { trainingMarks } from '@/lib/utils/training-marks';
+import { useReadyToTrainCount, useTrainableRows } from '@/hooks/api/useTraining';
+import type { RosterTrainableHorse } from '@/lib/rosterStates';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -56,7 +51,13 @@ function getStat(horse: HorseCardData, stat: keyof SimpleHorseStats): number | n
 }
 
 /* ─── Legacy route-local horse summary; not a reusable design pattern ─── */
-function HorseCard({ horse }: { horse: HorseCardData }) {
+function HorseCard({
+  horse,
+  trainable,
+}: {
+  horse: HorseCardData;
+  trainable: RosterTrainableHorse | undefined;
+}) {
   const breedName = getBreedName(horse.breed);
   const sex = horse.sex ?? '';
   const ageStr = horse.age != null ? `${horse.age} yrs` : '';
@@ -75,7 +76,7 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
     { label: 'FCS', value: getStat(horse, 'focus') },
   ];
 
-  const training = trainingChip(horse);
+  const training = trainingMarks(horse, trainable);
 
   // Equoria-55bo.6 — championship frame. `hasChampionship` is REAL
   // backend-derived data (>=1 actual 1st-place CompetitionResult, counted by
@@ -157,15 +158,13 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
           that ignores reveal state; revealed traits show on the Genetics tab
           (Equoria-icfnx). */}
 
-      {/* Inline cooldown timer (PRD Section 09: cooldown timers visible on card) */}
-      <div className="px-4 pt-2">
-        <CooldownTimer
-          endsAt={typeof horse.trainingCooldown === 'string' ? horse.trainingCooldown : null}
-          notReadyLabel={healthStopsTraining(horse) ? cannotTrainLabel : undefined}
-          label="Training"
-          compact
-        />
-      </div>
+      {/* Inline cooldown timer (PRD Section 09: cooldown timers visible on card);
+          none for a horse too young or retired. */}
+      {training.timer && (
+        <div className="px-4 pt-2">
+          <CooldownTimer {...training.timer} label="Training" compact />
+        </div>
+      )}
 
       {/* Care strip: five marks are wider than a narrow card, so they wrap */}
       <div className="flex flex-wrap gap-1 px-3 py-3 mt-2 border-t border-[var(--glass-border)]">
@@ -173,7 +172,7 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
         <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
         <CareChip label="Groomed" status={careChipStatus(horse.lastGroomed, 3, 7)} />
         <CareChip label="Vetted" status={vettedChipStatus(horse)} />
-        <CareChip label={training.label} status={training.status} />
+        <CareChip label={training.chip.label} status={training.chip.status} />
       </div>
     </Surface>
   );
@@ -339,6 +338,8 @@ const Index = () => {
   // Ready to train is the server's verdict (Equoria-aycdv): age 3-20, health, a
   // trainer and the cooldown. Unknown (null) while it loads or if it fails.
   const readyCount = useReadyToTrainCount(user?.id);
+  // And each card's mark and countdown (Equoria-k219j): the same cached read.
+  const trainableOf = useTrainableRows(user?.id);
 
   const needsCareCount = horseList.filter((h) => horseNeedsCare(h)).length;
 
@@ -423,7 +424,7 @@ const Index = () => {
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-5">
             {horseList.slice(0, 12).map((horse) => (
-              <HorseCard key={horse.id} horse={horse} />
+              <HorseCard key={horse.id} horse={horse} trainable={trainableOf(horse.id)} />
             ))}
           </div>
         )}

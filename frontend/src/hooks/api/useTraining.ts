@@ -65,6 +65,16 @@ export function useReadyToTrainCount(userId: string | undefined): number | null 
   return Array.isArray(data) ? data.filter((horse) => horse.canTrain === true).length : null;
 }
 
+/**
+ * Each horse's own row of that verdict, for its card's mark and countdown
+ * (Equoria-k219j); undefined while unknown (loading or failed).
+ */
+export function useTrainableRows(userId: string | number | undefined) {
+  const { data } = useTrainableHorses(userId ? String(userId) : '');
+  return (horseId: number): TrainableHorse | undefined =>
+    Array.isArray(data) ? data.find((horse) => horse.id === horseId) : undefined;
+}
+
 export const useTrainingStatus = (horseId: number, discipline: string) =>
   useQuery<DisciplineStatus, ApiError>({
     queryKey: trainingKeys.status(horseId, discipline),

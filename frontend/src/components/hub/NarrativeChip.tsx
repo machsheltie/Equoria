@@ -51,7 +51,6 @@ export function NarrativeChip({ text, variant = 'neutral', className }: Narrativ
       className={cn(
         'inline-flex items-center px-2.5 py-0.5 rounded-full',
         'text-xs font-medium font-[var(--font-body)]',
-        'whitespace-nowrap',
         variantStyles[variant],
         className
       )}
@@ -178,6 +177,8 @@ export interface LatestChapter {
 }
 
 const staleAfterMs = 7 * 24 * 60 * 60 * 1000;
+/** A horse can train again seven days after a session (Q-DESK-936). */
+const trainingRestMs = 7 * 24 * 60 * 60 * 1000;
 
 function chapterTs(value?: string | null): number | null {
   if (!value) return null;
@@ -216,13 +217,18 @@ export function deriveLatestChapter(
     }
   }
 
+  // The stored time is when the rest ENDS: the session was seven days before it,
+  // and it is not wrapped up while the rest is still running (Equoria-k219j).
+  const restEnds = chapterTs(data.trainingCooldown);
+  const trainedAt = restEnds !== null && restEnds <= now ? restEnds - trainingRestMs : null;
+
   // Pick the single most recent real care/training event.
   const careEvents: Array<{ label: string; at: number | null }> = [
     { label: 'Last fed', at: chapterTs(data.lastFedDate) },
     { label: 'Freshly groomed', at: chapterTs(data.lastGroomed) },
     { label: 'Newly shod', at: chapterTs(data.lastShod) },
     { label: 'Visited the vet', at: chapterTs(data.lastVettedDate) },
-    { label: 'Wrapped up training', at: chapterTs(data.trainingCooldown) },
+    { label: 'Wrapped up training', at: trainedAt },
   ];
   const latestCare = careEvents
     .filter((e): e is { label: string; at: number } => e.at !== null)

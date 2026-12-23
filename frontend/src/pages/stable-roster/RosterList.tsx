@@ -9,7 +9,9 @@ import { BadHealthLine, badHealthSentence } from '@/components/horse/BadHealthLi
 import { HorsePicture } from '@/components/horse/HorsePicture';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
-import { careChipStatus, trainingChip } from '@/lib/utils/care-status-utils';
+import { rosterTrainingWords, type RosterTrainableHorse } from '@/lib/rosterStates';
+import { careChipStatus } from '@/lib/utils/care-status-utils';
+import { trainingMarks, type TrainingMarks } from '@/lib/utils/training-marks';
 import './rosterList.css';
 
 const statNames: (keyof SimpleHorseStats)[] = [
@@ -35,9 +37,24 @@ function topStatOf(horse: HorseCardData) {
   );
 }
 
-function RosterListRow({ horse, onOpen }: { horse: HorseCardData; onOpen: () => void }) {
+/** The Cooldown column: the wait, Ready, or the Ledger's word for why not. */
+function cooldownWords(chip: TrainingMarks['chip'], trainable: RosterTrainableHorse | undefined) {
+  if (chip.status === 'warn') return 'On cooldown';
+  if (chip.status === 'good') return 'Ready';
+  if (chip.status === 'bad') return chip.label;
+  // No mark: too young, retired, or not known yet.
+  return rosterTrainingWords(trainable) ?? '—';
+}
+
+interface RosterListRowProps {
+  horse: HorseCardData;
+  trainable: RosterTrainableHorse | undefined;
+  onOpen: () => void;
+}
+
+function RosterListRow({ horse, trainable, onOpen }: RosterListRowProps) {
   const topStat = topStatOf(horse);
-  const training = trainingChip(horse);
+  const training = trainingMarks(horse, trainable).chip;
   const badHealth = badHealthSentence(horse);
   const badHealthId = useId();
 
@@ -60,9 +77,7 @@ function RosterListRow({ horse, onOpen }: { horse: HorseCardData; onOpen: () => 
         <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
         <CareChip label={training.label} status={training.status} />
       </span>
-      <span className="roster-list__cooldown">
-        {{ warn: 'On cooldown', bad: training.label, good: 'Ready' }[training.status]}
-      </span>
+      <span className="roster-list__cooldown">{cooldownWords(training, trainable)}</span>
       {badHealth && (
         // Hidden here because the row is described by it: said once, not twice.
         <span className="roster-list__bad-health" aria-hidden="true">
@@ -75,9 +90,12 @@ function RosterListRow({ horse, onOpen }: { horse: HorseCardData; onOpen: () => 
 
 export function RosterList({
   horses,
+  trainableOf,
   onOpen,
 }: {
   horses: HorseCardData[];
+  /** The server's training verdict for one horse; undefined while unknown. */
+  trainableOf: (_horseId: number) => RosterTrainableHorse | undefined;
   onOpen: (_horseId: number) => void;
 }) {
   return (
@@ -89,7 +107,12 @@ export function RosterList({
         <span>Cooldown</span>
       </div>
       {horses.map((horse) => (
-        <RosterListRow key={horse.id} horse={horse} onOpen={() => onOpen(horse.id)} />
+        <RosterListRow
+          key={horse.id}
+          horse={horse}
+          trainable={trainableOf(horse.id)}
+          onOpen={() => onOpen(horse.id)}
+        />
       ))}
     </div>
   );
