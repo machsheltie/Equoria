@@ -6,7 +6,6 @@
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { gameCalendarDate } from '../../backend/utils/gameTime.mjs';
-import { birthDateForAge } from '../../backend/utils/horseAge.mjs';
 import { seedOwnedHorses } from './fixtures/ownedHorses';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
@@ -36,9 +35,8 @@ const test = base.extend<object, { player: SeededPlayerSession }>({
       await horse.update({
         where,
         data: {
-          // Older than the patients, so it leads the list Home shows.
-          age: 6,
-          dateOfBirth: birthDateForAge(6),
+          // The newest arrival leads the horses Home shows.
+          createdAt: new Date(now + hourMs),
           trainingCooldown: new Date(now - hourMs),
           lastVettedDate: gameCalendarDate(new Date(now), -10),
           lastFedDate: new Date(now - 10 * dayMs),
