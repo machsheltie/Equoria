@@ -71,7 +71,8 @@ describe('newPlayerGuide content', () => {
       .filter(
         (block): block is Extract<GuideBlock, { kind: 'pending' }> => block.kind === 'pending'
       );
-    expect(pending.length).toBeGreaterThan(0);
+    // Old contract: at least one rule was undecided. Stacey's ruling Q-DESK-1115 A
+    // removed the last note; any added later must still meet these rules.
     for (const block of pending) {
       expect(block.topic.trim()).not.toBe('');
       expect(block.ownerQuestion.trim()).not.toBe('');
@@ -188,10 +189,19 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
     );
   });
 
-  it('says traits do not change a show score yet, and promises no premium trainers', () => {
+  // Old contract: "Right now traits don't change a show score". Trait effects have
+  // since landed: ridden shows score some revealed traits (Stacey's rulings
+  // Q-DESK-444, 513, 599), Conformation Shows and Parades none (Q-DESK-450, 595).
+  it('says which shows revealed traits count in', () => {
     const joined = allText.join(' ');
-    expect(joined).toContain("Right now traits don't change a show score.");
-    expect(joined).not.toMatch(/premium trainer/i);
+    expect(joined).toContain(
+      "Some revealed traits change a ridden show score a little, up or down, often only in certain disciplines or with certain riders. Conformation Shows and Parades don't score a horse's traits, though in a Conformation Show a groom's likes and dislikes about traits still count."
+    );
+    expect(joined).not.toContain("traits don't change a show score");
+  });
+
+  it('promises no premium trainers', () => {
+    expect(allText.join(' ')).not.toMatch(/premium trainer/i);
   });
 
   it('describes the two live leaderboards and only hints that more are coming', () => {
@@ -208,8 +218,10 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
         (block): block is Extract<GuideBlock, { kind: 'pending' }> => block.kind === 'pending'
       )
       .map((block) => block.topic);
-    // Owner ruling 2026-10-27 (q117): the 20 traits are names only; effects come later.
-    expect(topics).toEqual(['What each trait does']);
+    // Old contract: 'What each trait does' stayed open (q117). Stacey's ruling
+    // Q-DESK-1115 A: the box goes, and the game describes each trait as it comes to light.
+    expect(topics).toEqual([]);
+    expect(allText.join(' ')).toContain('The game describes each trait when it comes to light.');
   });
 
   it('no longer lists the settled questions as undecided', () => {

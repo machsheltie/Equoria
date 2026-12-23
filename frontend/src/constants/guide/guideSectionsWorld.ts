@@ -243,13 +243,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**Traits** are hidden at birth, unless a parent passed one on already showing, and are revealed through a young horse's care (see [Grooms](#grooms)). There are 20: Brave, Confident, Outgoing, Affectionate, Resilient, Fearful, Insecure, Aloof, Fragile, Skittish, Eager Learner, People Trusting, Adaptable, Heart, Focused, Excitable, Curious, Playful, Biddable and Competitive.",
-      },
-      {
-        kind: 'pending',
-        topic: 'What each trait does',
-        ownerQuestion:
-          "Owner ruling 2026-10-27 (q117): the 20-trait roster is names only - 'Do not add what each actually does yet. We will address that later.' Replace this note with each trait's effect once she rules them.",
+        text: "**Traits** are hidden at birth, unless a parent passed one on already showing, and are revealed through a young horse's care (see [Grooms](#grooms)). There are 20: Brave, Confident, Outgoing, Affectionate, Resilient, Fearful, Insecure, Aloof, Fragile, Skittish, Eager Learner, People Trusting, Adaptable, Heart, Focused, Excitable, Curious, Playful, Biddable and Competitive. The game describes each trait when it comes to light.",
       },
       {
         kind: 'list',
@@ -262,7 +256,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "Right now traits don't change a show score. A show score is built from the stats, training and tack described under [Competitions](#competitions), plus the day's adjustments.",
+        text: "Some revealed traits change a ridden show score a little, up or down, often only in certain disciplines or with certain riders. Conformation Shows and Parades don't score a horse's traits, though in a Conformation Show a groom's likes and dislikes about traits still count. A show score is built from the stats, training and tack described under [Competitions](#competitions), plus the day's adjustments.",
       },
     ],
   },

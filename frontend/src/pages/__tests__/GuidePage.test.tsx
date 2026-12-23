@@ -94,29 +94,15 @@ describe('GuidePage (Equoria-kd2dd)', () => {
     );
   });
 
-  it('shows each undecided rule as a quiet "still being decided" note and never the owner question', () => {
+  // Old contract: each undecided rule showed a "still being decided" note. Stacey's
+  // ruling Q-DESK-1115 A removed the last one, so the page shows none.
+  it('shows no "still being decided" note, as nothing is left undecided', () => {
     const { container } = renderGuide();
 
-    const pending = newPlayerGuide
-      .flatMap((section) => section.blocks)
-      .filter((block) => block.kind === 'pending');
-    expect(pending.length).toBeGreaterThan(0);
-
-    const notes = container.querySelectorAll('[data-guide-pending]');
-    expect(notes).toHaveLength(pending.length);
-    // Each note shows exactly its block's topic, in page order.
-    const shownTopics = Array.from(notes).map(
-      (note) => note.querySelector('.guide-pending__topic')?.textContent
-    );
-    expect(shownTopics).toEqual(pending.map((block) => block.topic));
-    for (const block of pending) {
-      expect(container.textContent).not.toContain(block.ownerQuestion);
-    }
+    expect(container.querySelectorAll('[data-guide-pending]')).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/still being decided/i);
     expect(container.textContent).not.toContain('PENDING OWNER');
     expect(container.textContent).not.toMatch(/Equoria-[a-z0-9]{5}/);
-    for (const note of notes) {
-      expect(note.textContent).toMatch(/still being decided/i);
-    }
   });
 
   it('opening /guide#section scrolls to that section and puts focus on its heading', () => {
