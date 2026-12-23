@@ -46,3 +46,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.horse-training__scores-note {
+  margin-bottom: var(--space-4);
+}

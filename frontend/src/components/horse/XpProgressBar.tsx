@@ -49,25 +49,30 @@ const XpProgressBar = ({ horseId }: XpProgressBarProps) => {
 
   if (isError || !xpData) {
     return (
-      <div
-        className="horse-page-section horse-page-notice horse-page-notice--danger"
-        data-testid="horse-points-error"
-        role="alert"
-      >
-        <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
-        <div className="horse-page-notice__body">
-          <p className="horse-page-text">{userMessageFor(error).message}</p>
-          <div className="horse-page-actions">
-            <button
-              type="button"
-              className="horse-page-button horse-page-button--quiet"
-              onClick={() => refetch()}
-            >
-              Try Again
-            </button>
+      <section className="horse-page-section" aria-labelledby="horse-points-heading">
+        <h3 id="horse-points-heading" className="horse-page-title">
+          Points
+        </h3>
+        <div
+          className="horse-page-notice horse-page-notice--danger"
+          data-testid="horse-points-error"
+          role="alert"
+        >
+          <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+          <div className="horse-page-notice__body">
+            <p className="horse-page-text">{userMessageFor(error).message}</p>
+            <div className="horse-page-actions">
+              <button
+                type="button"
+                className="horse-page-button horse-page-button--quiet"
+                onClick={() => refetch()}
+              >
+                Try Again
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     );
   }
 

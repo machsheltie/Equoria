@@ -19,7 +19,9 @@ describe('Disciplines section ledger (Equoria-mz0at.7)', () => {
   it('lists each trained discipline with its score as a plain number', () => {
     render(<DisciplinesTab horse={horseWith({ Dressage: 135, 'Show Jumping': 40 })} />);
 
-    expect(screen.getByRole('heading', { name: 'Discipline Scores' })).toBeInTheDocument();
+    // Equoria-wco76: these are training scores. Old contract: "Discipline Scores",
+    // the title Progression gives the full score.
+    expect(screen.getByRole('heading', { name: 'Training Scores' })).toBeInTheDocument();
     const terms = screen.getAllByRole('term').map((term) => term.textContent);
     expect(terms).toEqual(['Dressage', 'Show Jumping']);
     const values = screen.getAllByRole('definition').map((value) => value.textContent);

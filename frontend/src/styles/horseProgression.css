@@ -41,6 +41,10 @@
   outline-offset: 2px;
 }
 
+.discipline-scores__note {
+  margin-bottom: var(--space-4);
+}
+
 .discipline-scores__value {
   display: flex;
   gap: var(--space-3);

@@ -120,6 +120,8 @@ describe('Allocate Stats page (q223)', () => {
     const user = userEvent.setup();
     renderPage();
     const error = await screen.findByTestId('allocate-points-error');
+    // Equoria-wco76: the message names what failed.
+    expect(error).toHaveTextContent(/Points could not be loaded/);
     stubXp({ currentXP: 1200, availableStatPoints: 1 });
     await user.click(within(error).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByTestId('stats-ready')).toHaveTextContent(

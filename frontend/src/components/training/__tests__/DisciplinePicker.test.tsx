@@ -337,7 +337,9 @@ describe('DisciplinePicker', () => {
       allButtons.forEach((button) => {
         expect(button).toHaveAttribute('aria-label');
         const ariaLabel = button.getAttribute('aria-label') || '';
-        expect(ariaLabel).toMatch(/Select .* discipline, current score:/i);
+        // Equoria-wco76: the number is named. Old contract: "current score", the
+        // same word Progression uses for the full score.
+        expect(ariaLabel).toMatch(/Select .* discipline, current training score:/i);
       });
     });
 

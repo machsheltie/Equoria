@@ -3,6 +3,8 @@
  * Equoria-kdduk: extracted from HorseDetailPage.tsx.
  * Equoria-mz0at.7: ledger rows. Discipline scores have no cap, so each is a
  * plain number, with no bar and no maximum.
+ * Equoria-wco76: titled Training Scores, because the full Discipline Scores
+ * (stats and tack added) are Progression's.
  */
 
 import React from 'react';
@@ -24,7 +26,7 @@ const DisciplinesTab: React.FC<{ horse: Horse }> = ({ horse }) => {
 
   return (
     <div className="horse-body">
-      <h3 className="horse-page-title">Discipline Scores</h3>
+      <h3 className="horse-page-title">Training Scores</h3>
       <dl className="horse-page-ledger horse-page-ledger--paired">
         {disciplines.map(([discipline, score]) => (
           <div key={discipline} className="horse-page-ledger__row">

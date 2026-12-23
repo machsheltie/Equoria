@@ -110,7 +110,9 @@ const AllocateStatsPage = () => {
           <SectionLoading label="Loading Points" minHeight="64px" />
         ) : points.isError ? (
           <div className="horse-allocate__row" data-testid="allocate-points-error">
-            <InlineError message={userMessageFor(points.error).message} />
+            <InlineError
+              message={`Points could not be loaded. ${userMessageFor(points.error).message}`}
+            />
             <button
               type="button"
               className="fantasy-caption horse-allocate__retry"

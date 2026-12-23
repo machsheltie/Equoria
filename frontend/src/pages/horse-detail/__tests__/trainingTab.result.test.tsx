@@ -76,8 +76,12 @@ describe('HorseDetailPage Training Tab — after training', () => {
     await navigateToTrainingTab();
 
     const picker = await screen.findByTestId('discipline-picker');
+    // Equoria-wco76: "training score" (old contract: "current score", the same
+    // word Progression uses for the full score).
     expect(
-      within(picker).getByRole('button', { name: /dressage discipline, current score: 30/i })
+      within(picker).getByRole('button', {
+        name: /dressage discipline, current training score: 30/i,
+      })
     ).toBeInTheDocument();
     expect(await screen.findByTestId('training-status-ready')).toBeInTheDocument();
 
@@ -87,7 +91,7 @@ describe('HorseDetailPage Training Tab — after training', () => {
     await waitFor(() => {
       expect(
         within(screen.getByTestId('discipline-picker')).getByRole('button', {
-          name: /dressage discipline, current score: 35/i,
+          name: /dressage discipline, current training score: 35/i,
         })
       ).toBeInTheDocument();
     });

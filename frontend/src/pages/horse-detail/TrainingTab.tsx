@@ -22,23 +22,40 @@
  *
  * Equoria-mz0at.9: the horse page's shared authored look (styles/horsePage.css
  * and horseTraining.css). The flow, fee, refusals and result are unchanged.
+ *
+ * Equoria-wco76: a refusal and its link are said once, in Training Status. On
+ * cooldown the status names the day and time the horse can train, and the
+ * disciplines are listed with their training scores but none can be picked.
  */
 
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, Clock, CheckCircle } from 'lucide-react';
 import DisciplinePicker from '../../components/training/DisciplinePicker';
 import Currency from '@/components/ui/Currency';
+import { formatDateTime } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useTrainHorse, useTrainingOverview } from '../../hooks/api/useTraining';
-import { canTrain, formatCooldownDate } from '../../lib/utils/training-utils';
+import { canTrain, DISCIPLINES } from '../../lib/utils/training-utils';
 import { isBadHealth } from '../../lib/healthWords';
 import { useHorseTrainer } from '../../hooks/api/useTrainers';
 import HorseTrainerPanel from './HorseTrainerPanel';
 import type { Horse } from './HorseDetailPageTypes';
 import '@/styles/horsePage.css';
 import '@/styles/horseTraining.css';
+
+/** "Wednesday, December 30 at 3:05 PM EST": a horse trains again a full week to the minute. */
+const nextTrainingOptions: Intl.DateTimeFormatOptions = {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+};
+
+const allDisciplineIds = DISCIPLINES.map((discipline) => discipline.id);
 
 const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   // Training flow state
@@ -70,6 +87,8 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   // read says nothing here: the server's refusal stays the authority on a train click.
   const needsTrainer = !isTrainerLoading && !isTrainerError && horseTrainer === null;
 
+  const trainerReason = `${horse.name} needs a trainer before training.`;
+
   // Check training eligibility
   const eligibility = canTrain({
     id: horse.id,
@@ -79,7 +98,7 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
     ineligibleReason: isBadHealth(horse.displayedHealth ?? horse.healthStatus)
       ? `${horse.name} is in Bad health and cannot train. Feed and vet to restore health.`
       : needsTrainer
-        ? `${horse.name} needs a trainer before training.`
+        ? trainerReason
         : null,
     trainingCooldown: getGlobalCooldown(trainingOverview),
   });
@@ -100,19 +119,6 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
     // Return the earliest cooldown
     const earliest = cooldowns.sort((a, b) => a.getTime() - b.getTime())[0];
     return earliest.toISOString();
-  }
-
-  // Get list of disabled disciplines (on cooldown)
-  function getDisabledDisciplines(): string[] {
-    if (!trainingOverview) return [];
-    if (!eligibility.eligible) {
-      // If horse is not eligible at all, return empty (DisciplinePicker won't be active anyway)
-      return [];
-    }
-
-    return trainingOverview
-      .filter((d) => d.nextEligibleDate && new Date(d.nextEligibleDate) > new Date())
-      .map((d) => d.discipline);
   }
 
   // Picking a discipline only selects it; the Train button below trains.
@@ -141,25 +147,32 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
     }
   };
 
-  const cooldownDateOptions: Intl.DateTimeFormatOptions = {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  };
-
   const globalCooldown = getGlobalCooldown(trainingOverview);
-  const disabledDisciplines = getDisabledDisciplines();
   const isOnCooldown = globalCooldown !== null;
+
+  // Open the disciplines the moment the cooldown ends, without a page reload.
+  const [, setCooldownEndedAt] = useState(0);
+  useEffect(() => {
+    if (!globalCooldown) return undefined;
+    const timer = setTimeout(
+      () => setCooldownEndedAt(Date.now()),
+      new Date(globalCooldown).getTime() - Date.now() + 1000
+    );
+    return () => clearTimeout(timer);
+  }, [globalCooldown]);
 
   // Determine if ineligibility is due to cooldown, or to a standing refusal (too
   // young, retired, Bad health): a refusal is never shown as "Ready to train".
   const isIneligibleDueToCooldown =
     !eligibility.eligible && eligibility.reason?.includes('cooldown');
   const isRefused = !eligibility.eligible && !isIneligibleDueToCooldown;
+  // The missing trainer is the refusal: Training Status says it with the one
+  // Assign Trainer link, so the trainer panel does not say it as well.
+  const isRefusedForTrainer = isRefused && eligibility.reason === trainerReason;
 
   return (
     <div data-testid="training-tab">
-      <HorseTrainerPanel horseId={horse.id} />
+      {!isRefusedForTrainer && <HorseTrainerPanel horseId={horse.id} />}
 
       {/* Training Status Section */}
       <section className="horse-page-section">
@@ -170,25 +183,35 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
             Loading training status...
           </div>
         ) : isRefused ? (
-          <div
-            className="horse-training__status horse-page-tone--danger"
-            data-testid="training-status-ineligible"
-          >
-            <AlertCircle className="horse-training__mark" aria-hidden="true" />
-            <span>{eligibility.reason}</span>
+          <div data-testid="training-status-ineligible">
+            <div
+              className="horse-page-notice horse-page-notice--danger"
+              data-testid="training-eligibility-warning"
+            >
+              <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+              <div className="horse-page-notice__body">
+                <h4 className="horse-page-notice__title">Training Not Available</h4>
+                <p className="horse-page-text">{eligibility.reason}</p>
+                {isRefusedForTrainer && (
+                  <Link
+                    to={`/trainers?horseId=${horse.id}`}
+                    className="horse-page-link horse-page-link--standalone"
+                    data-testid="training-assign-trainer"
+                  >
+                    Assign Trainer
+                  </Link>
+                )}
+              </div>
+            </div>
           </div>
-        ) : isOnCooldown || isIneligibleDueToCooldown ? (
+        ) : isOnCooldown ? (
           <div
             className="horse-training__status horse-page-tone--gold"
             data-testid="training-status-cooldown"
           >
             <Clock className="horse-training__mark" aria-hidden="true" />
             <span>
-              Next training available in:{' '}
-              {formatCooldownDate(
-                globalCooldown || (eligibility.reason?.match(/until (.+)$/)?.[1] ?? null),
-                cooldownDateOptions
-              )}
+              Next training available {formatDateTime(globalCooldown, nextTrainingOptions)}
             </span>
           </div>
         ) : isOverviewError ? (
@@ -241,29 +264,6 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
         )}
       </section>
 
-      {/* Eligibility Warning - for a standing refusal (age, health), not a cooldown */}
-      {isRefused && (
-        <div
-          className="horse-page-section horse-page-notice horse-page-notice--danger"
-          data-testid="training-eligibility-warning"
-        >
-          <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
-          <div className="horse-page-notice__body">
-            <h4 className="horse-page-notice__title">Training Not Available</h4>
-            <p className="horse-page-text">{eligibility.reason}</p>
-            {needsTrainer && (
-              <Link
-                to={`/trainers?horseId=${horse.id}`}
-                className="horse-page-link horse-page-link--standalone"
-                data-testid="training-assign-trainer"
-              >
-                Assign Trainer
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Discipline Picker Section — Equoria-llhf6: suppressed on a failed
           overview fetch. The picker is a positive-actionable surface whose
           disabled-discipline set is derived from the overview; with the fetch
@@ -274,13 +274,19 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
         !isTrainerLoading &&
         (eligibility.eligible || isIneligibleDueToCooldown) && (
           <section className="horse-page-section">
-            <h3 className="horse-page-title">Select Discipline</h3>
+            <h3 className="horse-page-title">
+              {isOnCooldown ? 'Training Scores' : 'Select Discipline'}
+            </h3>
+            <p className="horse-page-quiet horse-training__scores-note">
+              Training scores are one part of a horse’s Discipline Scores. The full scores, with
+              stats and tack added, are under Progression.
+            </p>
 
             <DisciplinePicker
-              selectedDiscipline={selectedDiscipline}
+              selectedDiscipline={isOnCooldown ? null : selectedDiscipline}
               onSelectDiscipline={handleDisciplineSelect}
               disciplineScores={horse.disciplineScores || {}}
-              disabledDisciplines={disabledDisciplines}
+              disabledDisciplines={isOnCooldown ? allDisciplineIds : []}
               isLoading={isStatusLoading || trainHorse.isPending}
             />
 

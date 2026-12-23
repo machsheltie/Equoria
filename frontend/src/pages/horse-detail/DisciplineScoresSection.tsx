@@ -30,6 +30,9 @@ const DisciplineScoresSection: React.FC<{ horseId: number }> = ({ horseId }) => 
       <h3 id="discipline-scores-heading" className="horse-page-title">
         Discipline Scores
       </h3>
+      <p className="horse-page-quiet discipline-scores__note">
+        Each score counts the horse’s stats, training, saddle and bridle.
+      </p>
       {scores.isPending && (
         <div className="horse-page-loading" role="status" aria-live="polite">
           Loading discipline scores

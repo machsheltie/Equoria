@@ -3,7 +3,8 @@
  *
  * Grid-based interface for selecting training disciplines with:
  * - 24 disciplines organized into 4 categories (Western, English, Specialized, Racing)
- * - Current score display for each discipline
+ * - The horse's training score in each discipline (Equoria-wco76: named so,
+ *   because Progression shows the full Discipline Score)
  * - The picked one is a pressed choice with a gilt tick (the horse page's
  *   shared horse-page-choice; styles/horsePage.css, horseTraining.css)
  * - Disabled state for cooldown disciplines
@@ -101,14 +102,14 @@ const DisciplineCategory = ({
                 type="button"
                 onClick={() => !isDisabled && onSelectDiscipline(discipline.id)}
                 disabled={isDisabled}
-                aria-label={`Select ${discipline.name} discipline, current score: ${score}`}
+                aria-label={`Select ${discipline.name} discipline, current training score: ${score}`}
                 aria-pressed={isSelected}
                 aria-disabled={isDisabled}
                 aria-busy={(isSelected && isLoading) || undefined}
                 className="horse-page-choice"
               >
                 {discipline.name}
-                <span className="horse-page-choice__note">Score: {score}</span>
+                <span className="horse-page-choice__note">Training score: {score}</span>
               </button>
             </li>
           );

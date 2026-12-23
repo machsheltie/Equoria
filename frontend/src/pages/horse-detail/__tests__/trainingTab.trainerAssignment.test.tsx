@@ -101,11 +101,12 @@ describe('HorseDetailPage Training Tab — assigned trainer', () => {
     await waitForHorseToLoad();
     await navigateToTrainingTab();
 
-    const panel = await screen.findByTestId('horse-trainer-panel');
-    await waitFor(() =>
-      expect(within(panel).getByRole('link', { name: /assign trainer/i })).toBeInTheDocument()
-    );
-    expect(panel).not.toHaveTextContent('Alice Thornton');
+    // Equoria-wco76: the reason and its link are said once, in Training Status.
+    // Old contract: the trainer panel repeated the link.
+    const status = await screen.findByTestId('training-status-ineligible');
+    expect(within(status).getByRole('link', { name: /assign trainer/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /assign trainer/i })).toHaveLength(1);
+    expect(screen.getByTestId('training-tab')).not.toHaveTextContent('Alice Thornton');
   });
 
   test('with no trainer the picker is replaced by an Assign Trainer link to that horse', async () => {
