@@ -325,6 +325,13 @@ export function registerRefusal(error: ApiError): RegisterRefusal {
     };
   }
   if (status === 429) {
+    // apiClient says 60 when the server named no wait (Equoria-5p7ks).
+    const seconds = error.retryAfter;
+    if (typeof seconds === 'number' && seconds > 60) {
+      return {
+        banner: `Too many tries. Wait about ${Math.ceil(seconds / 60)} minutes, then try again.`,
+      };
+    }
     return { banner: 'Too many tries. Wait a few minutes, then try again.' };
   }
   if (status >= 500) {

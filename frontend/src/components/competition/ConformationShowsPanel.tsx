@@ -12,9 +12,10 @@
  * standalone /conformation-shows route redirects here.
  */
 
-import { type JSX, useMemo, useState } from 'react';
+import { type JSX, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { formatDate } from '@/lib/formatDate';
 import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
+import { onlineManager } from '@tanstack/react-query';
 import { useCompetitions } from '@/hooks/api/useCompetitions';
 import { useHorses } from '@/hooks/api/useHorses';
 import ConformationEntryModal from '@/components/competition/ConformationEntryModal';
@@ -31,6 +32,79 @@ interface SelectedEntry {
   horse: { id: number; name: string; sex?: string };
 }
 
+interface LoadFailureProps {
+  /** What failed, or null while nothing has. */
+  message: string | null;
+  buttonName?: string;
+  /** The query has answered with a list, and no error. */
+  loaded: boolean;
+  /** When it last failed: a second failure is announced again. */
+  failedAt: number;
+  fetching: boolean;
+  retry: () => unknown;
+  /** The lists to hand focus to once the load works, first usable one wins. */
+  focusAfter: RefObject<HTMLSelectElement | null>[];
+}
+
+/**
+ * A failed load and its Try again (Equoria-5p7ks). A refetch with nothing
+ * loaded clears the query's error, so the words are held here until the list
+ * arrives: the pressed button stays on the page and keeps a keyboard player's
+ * focus.
+ */
+const LoadFailure = ({
+  message,
+  buttonName,
+  loaded,
+  failedAt,
+  fetching,
+  retry,
+  focusAfter,
+}: LoadFailureProps) => {
+  const [held, setHeld] = useState<string | null>(null);
+  const pressed = useRef(false);
+  const words = message ?? (loaded ? null : held);
+
+  useEffect(() => {
+    if (!loaded) return;
+    setHeld(null);
+    if (!pressed.current) return;
+    pressed.current = false;
+    // Only when the button took the focus with it, never from somewhere else.
+    if (document.activeElement !== document.body) return;
+    focusAfter
+      .map((ref) => ref.current)
+      .find((list) => list && !list.disabled)
+      ?.focus();
+  }, [loaded, focusAfter]);
+
+  if (words === null) return null;
+
+  const press = () => {
+    if (fetching) return;
+    pressed.current = true;
+    setHeld(words);
+    void retry();
+  };
+
+  return (
+    <div className="conformation-tab__error">
+      <InlineError key={failedAt} message={words} />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={buttonName}
+        aria-disabled={fetching}
+        aria-busy={fetching}
+        onClick={press}
+      >
+        Try again
+      </Button>
+    </div>
+  );
+};
+
 const ConformationShowsPanel = (): JSX.Element => {
   const {
     data: competitions = [],
@@ -38,6 +112,8 @@ const ConformationShowsPanel = (): JSX.Element => {
     error,
     refetch: refetchCompetitions,
     isFetching,
+    fetchStatus: showsFetchStatus,
+    errorUpdatedAt: showsFailedAt,
   } = useCompetitions();
   // isPending, not isLoading: a paused fetch (offline, hidden tab) has no list yet either.
   const {
@@ -46,6 +122,7 @@ const ConformationShowsPanel = (): JSX.Element => {
     error: horsesError,
     refetch: refetchHorses,
     isFetching: horsesFetching,
+    errorUpdatedAt: horsesFailedAt,
   } = useHorses();
   const { data: customBarnRoster, isError: customBarnRosterFailed } = useCustomBarns();
   const entryHorses = useMemo(
@@ -55,6 +132,8 @@ const ConformationShowsPanel = (): JSX.Element => {
   const [selectedShowId, setSelectedShowId] = useState<number | ''>('');
   const [selectedHorseId, setSelectedHorseId] = useState<number | ''>('');
   const [entry, setEntry] = useState<SelectedEntry | null>(null);
+  const horseSelect = useRef<HTMLSelectElement>(null);
+  const showSelect = useRef<HTMLSelectElement>(null);
 
   const conformationShows = useMemo(
     () => competitions.filter((c) => c.showType === 'conformation'),
@@ -111,6 +190,7 @@ const ConformationShowsPanel = (): JSX.Element => {
         <label>
           <span className="conformation-tab__label">Horse</span>
           <select
+            ref={horseSelect}
             value={selectedHorseId === '' ? '' : String(selectedHorseId)}
             onChange={(e) =>
               setSelectedHorseId(e.target.value === '' ? '' : Number(e.target.value))
@@ -130,6 +210,7 @@ const ConformationShowsPanel = (): JSX.Element => {
         <label>
           <span className="conformation-tab__label">Conformation Show</span>
           <select
+            ref={showSelect}
             value={selectedShowId === '' ? '' : String(selectedShowId)}
             onChange={(e) => setSelectedShowId(e.target.value === '' ? '' : Number(e.target.value))}
             disabled={showsPending || conformationShows.length === 0}
@@ -146,40 +227,30 @@ const ConformationShowsPanel = (): JSX.Element => {
         </label>
       </div>
 
-      {error && (
-        <div className="conformation-tab__error">
-          <InlineError
-            message={`Couldn't load the conformation shows. ${userMessageFor(error).message}`}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void refetchCompetitions()}
-            pending={isFetching}
-          >
-            Try again
-          </Button>
-        </div>
-      )}
+      <LoadFailure
+        message={
+          error ? `Couldn't load the conformation shows. ${userMessageFor(error).message}` : null
+        }
+        loaded={!showsPending && !error}
+        failedAt={showsFailedAt}
+        fetching={isFetching}
+        retry={refetchCompetitions}
+        focusAfter={[showSelect, horseSelect]}
+      />
 
-      {horsesError && entryHorses.length === 0 && (
-        <div className="conformation-tab__error">
-          <InlineError
-            message={`Couldn't load your horses. ${userMessageFor(horsesError).message}`}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-label="Try again: horses"
-            onClick={() => void refetchHorses()}
-            pending={horsesFetching}
-          >
-            Try again
-          </Button>
-        </div>
-      )}
+      <LoadFailure
+        message={
+          horsesError && entryHorses.length === 0
+            ? `Couldn't load your horses. ${userMessageFor(horsesError).message}`
+            : null
+        }
+        buttonName="Try again: horses"
+        loaded={!horsesPending && !horsesError}
+        failedAt={horsesFailedAt}
+        fetching={horsesFetching}
+        retry={refetchHorses}
+        focusAfter={[horseSelect]}
+      />
 
       <div className="conformation-tab__enter">
         <Button
@@ -208,6 +279,11 @@ const ConformationShowsPanel = (): JSX.Element => {
       <section aria-label="Open conformation shows">
         <h2 className="conformation-tab__heading">Open Shows</h2>
         {showsPending && <SectionLoading label="Loading conformation shows" minHeight="80px" />}
+        {showsPending && showsFetchStatus === 'paused' && !onlineManager.isOnline() && (
+          <p className="conformation-tab__quiet" role="status">
+            No connection. The shows will load when it returns.
+          </p>
+        )}
         {/* EMPTY only via a successful fetch — never over a failed one. */}
         {!showsPending && !error && conformationShows.length === 0 && (
           <p className="conformation-tab__quiet" data-testid="conformation-empty-state">

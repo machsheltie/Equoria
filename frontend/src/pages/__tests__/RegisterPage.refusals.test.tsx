@@ -220,3 +220,40 @@ describe('Sign-up refusals are told in authored words (Equoria-abw20)', () => {
     await banner(unreachable);
   });
 });
+
+describe('Sign-up refusals say what to do next (Equoria-5p7ks)', () => {
+  const refuse = (status: number, code?: string, headers?: Record<string, string>) =>
+    server.use(
+      http.post(`${base}/api/v1/auth/register`, () =>
+        HttpResponse.json(
+          { success: false, status: 'error', code, message: madeUp },
+          { status, headers }
+        )
+      )
+    );
+  const signInInstead = () =>
+    screen.queryByRole('link', { name: 'Sign in to one of them instead.' });
+
+  it('says how long the wait is when the server names it', async () => {
+    refuse(429, undefined, { 'Retry-After': '900' });
+    submit();
+
+    await banner('Too many tries. Wait about 15 minutes, then try again.');
+  });
+
+  it('offers the sign-in page when the device has its four accounts', async () => {
+    refuse(403, 'accountLimitReached');
+    submit();
+
+    await banner('This device already has four Equoria accounts, the most one player may have.');
+    expect(signInInstead()).toHaveAttribute('href', '/login');
+  });
+
+  it('offers no such link for another refusal', async () => {
+    refuse(403, 'accessBlocked');
+    submit();
+
+    await banner('This connection can no longer be used to sign in or create an account.');
+    expect(signInInstead()).not.toBeInTheDocument();
+  });
+});

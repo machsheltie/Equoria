@@ -194,6 +194,24 @@
   text-align: center;
 }
 
+/* What a refused sign-up can do next (Equoria-5p7ks). */
+.auth-way-out {
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.auth-way-out__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--link-gold);
+  text-decoration: underline;
+}
+
+.auth-way-out__link:hover {
+  color: white;
+}
+
 .auth-note {
   color: var(--text-muted);
   font-size: var(--text-xs);

@@ -119,6 +119,13 @@ const RegisterPage: React.FC = () => {
     <AuthLayout title="Join the Realm" subtitle="Create your account and begin your journey">
       {/* The server's refusal in authored words (Equoria-abw20); AuthError is role="alert". */}
       <AuthError error={error ? { message: registerRefusal(error).banner } : null} />
+      {error?.code === 'accountLimitReached' && (
+        <p className="auth-way-out">
+          <Link to="/login" className="auth-way-out__link">
+            Sign in to one of them instead.
+          </Link>
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="auth-form">
         {/* First + Last name — side by side (FormField + Input, Equoria-o5hub.12) */}

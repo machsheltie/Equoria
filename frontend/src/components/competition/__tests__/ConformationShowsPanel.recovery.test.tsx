@@ -37,9 +37,13 @@ const failed = () => HttpResponse.json({ success: false, message: 'boom' }, { st
 
 let client: QueryClient;
 
-const renderPanel = (horses: () => Response, retry = 0) => {
+const renderPanel = (
+  horses: () => Response | Promise<Response>,
+  retry = 0,
+  shows: () => Response | Promise<Response> = () => ok([show])
+) => {
   server.use(
-    http.get(`${base}/api/v1/competition`, () => ok([show])),
+    http.get(`${base}/api/v1/competition`, shows),
     http.get(`${base}/api/v1/horses`, horses),
     http.get(`${base}/api/v1/custom-barns`, () => ok({ slots: 3, horses: [], barns: [] }))
   );
@@ -121,5 +125,86 @@ describe('Conformation tab recovery (Equoria-bdeg3)', () => {
 
     await waitFor(() => expect(reasonLine()).toHaveTextContent('Your horses are still loading.'));
     expect(screen.queryByText(/you have no horses/i)).not.toBeInTheDocument();
+  });
+});
+
+// Equoria-5p7ks: a keyboard player keeps their place through Try again.
+describe('Conformation tab retry focus and offline words (Equoria-5p7ks)', () => {
+  const held = () => {
+    let release: () => void = () => {};
+    const promise = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { promise, release };
+  };
+
+  const pressByKeyboard = (button: HTMLElement) => {
+    button.focus();
+    fireEvent.click(button);
+  };
+
+  it.each([
+    ['horses', 'Try again: horses', 'conformation-horse-select', /couldn't load your horses/i],
+    ['shows', 'Try again', 'conformation-show-select', /couldn't load the conformation shows/i],
+  ])(
+    'keeps focus on Try again while the %s retry is held, then moves it to that list',
+    async (list, name, selectId, words) => {
+      const gate = held();
+      let calls = 0;
+      const answer = (data: unknown) => async () => {
+        calls += 1;
+        if (calls === 1) return failed();
+        await gate.promise;
+        return ok(data);
+      };
+      if (list === 'horses') {
+        renderPanel(answer([horse]));
+      } else {
+        renderPanel(() => ok([horse]), 0, answer([show]));
+      }
+
+      const button = await screen.findByRole('button', { name });
+      pressByKeyboard(button);
+      await waitFor(() => expect(calls).toBe(2));
+      await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+
+      expect(screen.getByText(words)).toBeInTheDocument();
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toBeEnabled();
+      fireEvent.click(button);
+
+      gate.release();
+      await waitFor(() => expect(screen.getByTestId(selectId)).toHaveFocus());
+      expect(screen.queryByText(words)).not.toBeInTheDocument();
+      expect(calls).toBe(2);
+    }
+  );
+
+  it('keeps focus on Try again when the retry fails too', async () => {
+    let calls = 0;
+    renderPanel(() => {
+      calls += 1;
+      return failed();
+    });
+    const button = await screen.findByRole('button', { name: 'Try again: horses' });
+    pressByKeyboard(button);
+
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'false'));
+    expect(button).toHaveFocus();
+    expect(screen.getByText(/couldn't load your horses/i)).toBeInTheDocument();
+  });
+
+  it('mentions the connection when offline before the shows first load', async () => {
+    onlineManager.setOnline(false);
+    renderPanel(() => ok([horse]));
+    const line = 'No connection. The shows will load when it returns.';
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+
+    onlineManager.setOnline(true);
+    expect(await screen.findByTestId(`conformation-show-row-${show.id}`)).toBeInTheDocument();
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 });

@@ -152,6 +152,12 @@
   background: var(--bg-midnight);
 }
 
+/* Try again stays focusable while it loads, so it only looks switched off. */
+.conformation-tab__error button[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.4;
+}
+
 .conformation-tab__heading {
   margin-bottom: var(--space-2);
   font-family: var(--font-entity);
