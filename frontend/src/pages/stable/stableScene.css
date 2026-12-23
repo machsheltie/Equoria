@@ -1,0 +1,468 @@
+/**
+ * The top of the stable page (Equoria-7ho8q.6.4), measured from Stacey's approved
+ * pictures (Q-DESK-1108 A). The page's own colors are the --stable-* names below;
+ * everything else is a token.
+ *
+ *   Plate   stable-plate (__body, __portrait, __level, __title, __name, __naming,
+ *           __rule, __count, __meter, __fill, __fed, __hay, __press, __spoken)
+ *   Scene   stable-scene (__band, __painting)
+ *
+ * Both follow the width they are given, not the screen's: beside Tonight's Care
+ * they have 320px less.
+ */
+
+:root {
+  --stable-line: rgba(86, 140, 226, 0.62);
+  --stable-line-soft: rgba(86, 140, 226, 0.34);
+  --stable-gilt: #f0c766;
+  --stable-gilt-glow: rgba(240, 190, 90, 0.45);
+  --stable-name: #fbe6b4;
+  --stable-name-glow: rgba(240, 199, 102, 0.28);
+  --stable-words: #c2d6f8;
+  --stable-link: #7ab8ff;
+  --stable-star: #e8f1ff;
+  --stable-star-rule: #5e93e6;
+  --stable-plate-wide: linear-gradient(#0a1f49, #061331);
+  --stable-plate-phone: linear-gradient(rgba(12, 38, 84, 0.95), rgba(5, 18, 48, 0.93));
+  --stable-plate-lip: rgba(160, 200, 255, 0.25);
+  --stable-shade: rgba(0, 0, 0, 0.5);
+  --stable-level: linear-gradient(#143064, #0a1c40);
+  --stable-level-words: #ffe9b0;
+  --stable-meter: #061430;
+  --stable-meter-fill: linear-gradient(90deg, #1c8dff, #4dc0f5 45%, #cfd98c 78%, #f8b93c);
+  --stable-meter-glow: rgba(64, 160, 255, 0.65);
+  --stable-fed: linear-gradient(#123a86, #0b2558);
+  --stable-fed-line: #4a86e8;
+  --stable-fed-glow: rgba(50, 120, 255, 0.35);
+  --stable-hay: #fbe0a0;
+
+  /* A few faint stars, repeated */
+  --stable-stars:
+    radial-gradient(circle at 12% 25%, rgba(188, 212, 255, 0.5) 0 0.6px, transparent 1.2px) 0 0 /
+      310px 270px,
+    radial-gradient(circle at 78% 60%, rgba(188, 212, 255, 0.38) 0 0.9px, transparent 1.6px) 0 0 /
+      430px 390px,
+    radial-gradient(circle at 45% 84%, rgba(188, 212, 255, 0.6) 0 0.5px, transparent 1px) 0 0 /
+      520px 340px;
+
+  /* The night behind the whole page */
+  --stable-night:
+    var(--stable-stars), radial-gradient(60% 26rem at 50% 0, #0b2a63, transparent),
+    linear-gradient(#051334, #030b20 32rem, #020817 60rem);
+  --stable-scene-wide: var(--stable-stars), linear-gradient(#0a1a40, #08142e 45%, #040a18);
+  --stable-scene-phone: #071a3e;
+  --stable-scene-shade-wide: linear-gradient(
+    rgba(3, 11, 32, 0.55),
+    transparent 16%,
+    transparent 84%,
+    rgba(3, 11, 31, 0.92)
+  );
+  --stable-scene-shade-phone: linear-gradient(
+    rgba(3, 11, 32, 0.35),
+    transparent 12%,
+    transparent 80%,
+    rgba(3, 11, 31, 0.85)
+  );
+}
+
+/* ── The name plate ────────────────────────────────────────────────── */
+
+.stable-plate {
+  position: relative;
+  z-index: 1; /* over the painting's top edge */
+  container-type: inline-size;
+  font-family: var(--font-body);
+  color: var(--stable-words);
+}
+
+.stable-plate__body {
+  display: grid;
+  grid-template:
+    'portrait name  name' auto
+    'portrait rule  rule' auto
+    'portrait count fed' auto
+    'portrait meter fed' auto
+    / auto minmax(0, 1fr) auto;
+  align-content: start;
+  box-sizing: border-box;
+  min-height: 84px;
+  margin: 7px 10px 0;
+  padding: 6px 9px 8px;
+  border: 1px solid var(--stable-line);
+  border-radius: 12px;
+  background: var(--stable-plate-phone);
+  box-shadow: inset 0 1px 0 var(--stable-plate-lip);
+}
+
+.stable-plate__portrait {
+  position: relative;
+  grid-area: portrait;
+  align-self: start;
+  width: 64px;
+  height: 64px;
+  margin: 0 15px 4px 0;
+}
+
+.stable-plate__portrait img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--stable-gilt);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 14px var(--stable-gilt-glow);
+}
+
+.stable-plate__level {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  padding: 0 0.7em;
+  transform: translateX(-50%);
+  border: 1.5px solid var(--stable-gilt);
+  border-radius: 99px;
+  background: var(--stable-level);
+  box-shadow: 0 0 9px var(--stable-gilt-glow);
+  color: var(--stable-level-words);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.stable-plate__title {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: name;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  min-width: 0;
+}
+
+.stable-plate__name {
+  min-width: 0;
+  margin: 0;
+  color: var(--stable-name);
+  font-family: var(--font-entity);
+  font-size: clamp(1.125rem, calc(10cqi - 14px), 1.5625rem);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 16px var(--stable-name-glow);
+}
+
+.stable-plate__name[data-name-length='long'] {
+  font-size: clamp(1.0625rem, calc(10cqi - 19px), 1.25rem);
+}
+
+.stable-plate__name[data-name-length='veryLong'] {
+  font-size: 1.0625rem;
+}
+
+.stable-plate__naming {
+  color: var(--stable-link);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.stable-plate__rule {
+  display: flex;
+  grid-area: rule;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  margin: 3px 0 1px;
+  color: var(--stable-star);
+}
+
+.stable-plate__rule::before,
+.stable-plate__rule::after {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--stable-star-rule));
+  content: '';
+}
+
+.stable-plate__rule::after {
+  transform: scaleX(-1);
+}
+
+.stable-plate__rule svg {
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+}
+
+.stable-plate__count {
+  grid-area: count;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.stable-plate__count b {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.stable-plate__meter {
+  display: block;
+  box-sizing: border-box;
+  grid-area: meter;
+  height: 10px;
+  margin-top: 4px;
+  padding: 1px;
+  border: 1px solid var(--stable-line);
+  border-radius: 99px;
+  background: var(--stable-meter);
+}
+
+.stable-plate__fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--stable-meter-fill);
+  box-shadow: 0 0 10px var(--stable-meter-glow);
+}
+
+.stable-plate__fed {
+  display: inline-flex;
+  grid-area: fed;
+  align-items: center;
+  align-self: end;
+  gap: 5px;
+  margin: 0 0 0 8px;
+  padding: 3px 9px;
+  border: 1px solid var(--stable-fed-line);
+  border-radius: 99px;
+  background: var(--stable-fed);
+  box-shadow:
+    0 0 10px var(--stable-fed-glow),
+    inset 0 1px 0 var(--stable-plate-lip);
+  color: var(--text-primary);
+  font: 500 0.75rem / 1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+button.stable-plate__fed {
+  cursor: pointer;
+}
+
+button.stable-plate__fed:hover {
+  border-color: var(--stable-gilt);
+}
+
+.stable-plate__hay {
+  flex: none;
+  width: 1.45em;
+  height: 1.45em;
+  fill: none;
+  stroke: var(--stable-hay);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Drawn small, pressed large. The naming link's area sits a little higher, so
+   it never meets the pill's under it. */
+.stable-plate__press {
+  position: relative;
+}
+
+.stable-plate__press::after {
+  position: absolute;
+  top: calc(50% - var(--touch-target-min) / 2);
+  right: 0;
+  left: 0;
+  height: var(--touch-target-min);
+  content: '';
+}
+
+.stable-plate__naming::after {
+  top: calc(50% - var(--touch-target-min) / 2 - 4px);
+}
+
+.stable-plate__press:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Off to the side of nothing: heard, not seen */
+.stable-plate__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Very large text on a small phone: one thing under another */
+@container (max-width: 15rem) {
+  .stable-plate__body {
+    grid-template:
+      'portrait' auto
+      'name' auto
+      'rule' auto
+      'count' auto
+      'meter' auto
+      'fed' auto
+      / minmax(0, 1fr);
+  }
+
+  /* Room for the level mark, now wider than the portrait */
+  .stable-plate__portrait {
+    margin: 0 0 14px 14px;
+  }
+
+  .stable-plate__fed {
+    justify-self: start;
+    margin: 8px 0 0;
+  }
+}
+
+/* One row across the page */
+@container (min-width: 45rem) {
+  .stable-plate__body {
+    grid-template:
+      'portrait name count fed' auto
+      'portrait name meter fed' auto
+      / auto minmax(0, max-content) minmax(9rem, min(16.25rem, 24cqi)) auto;
+    place-content: center start;
+    column-gap: 22px;
+    margin: 0;
+    padding: 4px 16px 4px 20px;
+    border: 0;
+    border-bottom: 1px solid var(--stable-line-soft);
+    border-radius: 0;
+    background: var(--stable-plate-wide);
+    box-shadow: 0 4px 18px var(--stable-shade);
+  }
+
+  .stable-plate__portrait {
+    align-self: center;
+    width: 62px;
+    height: 62px;
+    margin: -6px 0 0;
+  }
+
+  .stable-plate__level {
+    bottom: -7px;
+  }
+
+  .stable-plate__title {
+    align-self: center;
+  }
+
+  .stable-plate__name {
+    font-size: clamp(1.5rem, 3.4cqi, 2.125rem);
+  }
+
+  .stable-plate__name[data-name-length='long'] {
+    font-size: clamp(1.25rem, 3cqi, 2.125rem);
+  }
+
+  .stable-plate__name[data-name-length='veryLong'] {
+    font-size: clamp(1.125rem, 2.2cqi, 1.5rem);
+  }
+
+  .stable-plate__naming {
+    font-size: 0.875rem;
+  }
+
+  .stable-plate__rule {
+    display: none;
+  }
+
+  .stable-plate__count {
+    align-self: end;
+    font-size: 0.875rem;
+  }
+
+  .stable-plate__meter {
+    align-self: start;
+    height: 11px;
+    margin-top: 8px;
+  }
+
+  .stable-plate__fed {
+    align-self: center;
+    gap: 7px;
+    margin: 0;
+    padding: 6px 14px;
+    font-size: 0.84375rem;
+  }
+}
+
+/* ── The painting ──────────────────────────────────────────────────── */
+
+.stable-scene {
+  container-type: inline-size;
+}
+
+/* Narrow: the whole width of the painting, tucked under the plate. Its top edge
+   is moved up as it grows, to keep the cut picture's corner behind the plate. */
+.stable-scene__band {
+  position: relative;
+  height: min(47.2cqi, 270px);
+  margin-top: -6px;
+  overflow: hidden;
+  background: var(--stable-scene-phone);
+}
+
+.stable-scene__painting {
+  position: absolute;
+  top: calc(2px - 1.03cqi);
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+.stable-scene__band::after {
+  position: absolute;
+  inset: 0;
+  background: var(--stable-scene-shade-phone);
+  content: '';
+}
+
+/* Wide: the barn and rider in the middle, their sides fading into the night */
+@container (min-width: 720px) {
+  .stable-scene__band {
+    height: 270px;
+    margin-top: 0;
+    background: var(--stable-scene-wide);
+  }
+
+  .stable-scene__painting {
+    top: -66px;
+    left: 50%;
+    width: 940px;
+    transform: translateX(-50%);
+    mask-image: linear-gradient(90deg, transparent, #000 11%, #000 88%, transparent);
+  }
+
+  .stable-scene__band::after {
+    background: var(--stable-scene-shade-wide);
+  }
+}
+
+@container (min-width: 1380px) {
+  .stable-scene__band {
+    height: 350px;
+  }
+
+  .stable-scene__painting {
+    top: -90px;
+    width: 1180px;
+    mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  }
+}

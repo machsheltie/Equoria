@@ -1,0 +1,72 @@
+/**
+ * The switch for pages that run from edge to edge (Equoria-7ho8q.6.4). No page
+ * uses it yet: the stable page (Equoria-7ho8q.6.9) and the horse page
+ * (Equoria-mz0at.5) turn it on.
+ */
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Route, Routes } from 'react-router';
+import { MemoryRouter, MockAuthProvider } from '@/test/utils';
+import DashboardLayout, { type DashboardLayoutProps } from '../DashboardLayout';
+
+function renderAt(path: string, props: DashboardLayoutProps = {}) {
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MockAuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route element={<DashboardLayout {...props} />}>
+              <Route path="*" element={<p>Page</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </MockAuthProvider>
+    </QueryClientProvider>
+  );
+  const space = screen.getByRole('main').parentElement as HTMLElement;
+  return { space, shell: space.closest('.app-shell') as HTMLElement };
+}
+
+const nightOnBank = (pathname: string) => (pathname === '/bank' ? 'var(--stable-night)' : null);
+
+describe('DashboardLayout page width', () => {
+  it('gives a full-width page the whole width on its own ground, with no picture behind it', () => {
+    const { space, shell } = renderAt('/bank', { fullWidthGround: nightOnBank });
+    expect(space).toHaveClass('full-width-page', { exact: true });
+    expect(shell).toHaveClass('full-width-shell');
+    expect(shell.style.getPropertyValue('--page-ground')).toBe('var(--stable-night)');
+    expect(shell.getAttribute('style')).not.toMatch(/url\(/);
+  });
+
+  it('keeps the top bar, the bottom menu and the footer on a full-width page', () => {
+    renderAt('/bank', { fullWidthGround: nightOnBank });
+    expect(screen.getByTestId('user-avatar')).toBeInTheDocument();
+    expect(screen.getByTestId('bottom-nav')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo', { name: 'Game footer' })).toBeInTheDocument();
+  });
+
+  it('puts no summary side panel beside a full-width page', () => {
+    const { space } = renderAt('/', { fullWidthGround: () => 'var(--stable-night)' });
+    expect(space.children).toHaveLength(1);
+  });
+
+  it('leaves the other pages alone', () => {
+    const { space, shell } = renderAt('/vet', { fullWidthGround: nightOnBank });
+    expect(space).not.toHaveClass('full-width-page');
+    expect(shell).not.toHaveClass('full-width-shell');
+  });
+
+  it.each(['/', '/stable', '/horses/7', '/horses/7/equip', '/bank'])(
+    '%s keeps its gutters and painted background today',
+    (path) => {
+      const { space, shell } = renderAt(path);
+      expect(space).not.toHaveClass('full-width-page');
+      expect(space).toHaveClass('px-4');
+      expect(shell).not.toHaveClass('full-width-shell');
+      expect(shell.style.getPropertyValue('--page-ground')).toBe('');
+    }
+  );
+});

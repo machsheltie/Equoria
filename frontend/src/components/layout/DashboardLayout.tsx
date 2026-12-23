@@ -29,6 +29,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAvatarOpen } from '@/hooks/api/useAvatar';
 import { cn } from '@/lib/utils';
 import type { SceneKey } from '@/hooks/useResponsiveBackground';
+import '@/styles/fullWidthPage.css';
 
 /** Routes that show the aside panel on desktop */
 const asideRoutes = ['/', '/stable'];
@@ -71,9 +72,26 @@ function getSceneForPath(pathname: string): SceneKey {
   return 'default';
 }
 
-const DashboardLayout: React.FC = () => {
+/**
+ * Pages that run from edge to edge (Equoria-7ho8q.6.4), each with the CSS
+ * background of its own ground. Null keeps the gutters and the painted
+ * background. No page is full width yet: the stable page (Equoria-7ho8q.6.9) and
+ * the horse page (Equoria-mz0at.5) add themselves here.
+ */
+function noFullWidthPages(_pathname: string): string | null {
+  return null;
+}
+
+export interface DashboardLayoutProps {
+  fullWidthGround?: (_pathname: string) => string | null;
+}
+
+const DashboardLayout: React.FC<DashboardLayoutProps> = ({
+  fullWidthGround = noFullWidthPages,
+}) => {
   const location = useLocation();
-  const showAside = asideRoutes.includes(location.pathname);
+  const ground = fullWidthGround(location.pathname);
+  const showAside = !ground && asideRoutes.includes(location.pathname);
 
   // Desktop hides the phone hamburger because the persistent 5-realm bottom
   // ribbon + attached submenus handle all navigation (codex2.png §4 & §6).
@@ -102,12 +120,19 @@ const DashboardLayout: React.FC = () => {
     staticBg[location.pathname] ??
     (location.pathname.startsWith('/horses/') ? '/images/bg-horse-detail.webp' : undefined);
   const scene = staticSrc ? undefined : getSceneForPath(location.pathname);
-  const bgStyle = usePageBackground({ scene, src: staticSrc });
+  const sceneStyle = usePageBackground({ scene, src: staticSrc });
+  const bgStyle = ground ? ({ '--page-ground': ground } as React.CSSProperties) : sceneStyle;
 
   return (
     <ContextualBottomActionsProvider value={bottomActions.contextValue}>
       {/* app-shell: the bars are on screen, so the page keeps their room (navigation.css). */}
-      <div className="app-shell min-h-screen relative flex flex-col" style={bgStyle}>
+      <div
+        className={cn(
+          'app-shell min-h-screen relative flex flex-col',
+          ground && 'full-width-shell'
+        )}
+        style={bgStyle}
+      >
         {/* Skip-to-content link — visible on focus (WCAG 2.1 §13) */}
         <a
           href="#main-content"
@@ -127,14 +152,18 @@ const DashboardLayout: React.FC = () => {
           />
 
           <div
-            className={cn(
-              'relative z-[var(--z-raised)] flex-1 flex max-w-[1440px] mx-auto w-full px-4 md:px-8 gap-6',
-              bottomActions.hasActions
-                ? // Contextual bar registered: reserve ribbon + actions + gap on all viewports.
-                  'pb-[var(--content-bottom-reserve)] md:pb-[var(--content-bottom-reserve-desktop)]'
-                : // Default: reserve persistent 5-realm bottom ribbon + safe-area on all viewports.
-                  'pb-[calc(var(--bottom-nav-height)+var(--safe-area-bottom)+1rem)]'
-            )}
+            className={
+              ground
+                ? 'full-width-page'
+                : cn(
+                    'relative z-[var(--z-raised)] flex-1 flex max-w-[1440px] mx-auto w-full px-4 md:px-8 gap-6',
+                    bottomActions.hasActions
+                      ? // Contextual bar registered: reserve ribbon + actions + gap on all viewports.
+                        'pb-[var(--content-bottom-reserve)] md:pb-[var(--content-bottom-reserve-desktop)]'
+                      : // Default: reserve persistent 5-realm bottom ribbon + safe-area on all viewports.
+                        'pb-[calc(var(--bottom-nav-height)+var(--safe-area-bottom)+1rem)]'
+                  )
+            }
           >
             <main id="main-content" className="flex-1 min-w-0">
               <Outlet />
