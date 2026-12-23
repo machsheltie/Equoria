@@ -1,5 +1,5 @@
 /**
- * Coat checks shared by the breed color batch 1 suites (Pony Of The Americas, Racking, Tennessee Walking Horse).
+ * Coat checks shared by the breed color batch 1 and batch 2 suites.
  *
  * Each suite passes its own hard-coded expected shares; nothing here reads an expectation from the seed under test. Three
  * seeded streams run through the real generator and namer, each on its own pair of seeds (genotype, shade):
@@ -14,9 +14,18 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
-import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import {
+  coreLoci,
+  generateGenotype,
+  genericDefaults,
+} from '../services/genotypeGenerationService.mjs';
+import {
+  calculateBreedPhenotype,
+  calculatePhenotype,
+} from '../services/phenotypeCalculationService.mjs';
+import { dilutedColorName, familyShadeNames, getBaseColor } from '../services/coatColorNaming.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
+import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { isLethalCombination } from '../services/allelePairRules.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -104,6 +113,103 @@ const combinations = choices =>
     [{}],
   );
 
+const withDoubleCream = pairs =>
+  pairs.includes('n/Cr') ? [...new Set([...pairs, 'Cr/Cr'])] : pairs;
+
+/** Every genotype the seed allows, double cream included for a breed with cream (owner q428). */
+export const everyAllowedGenotype = profile =>
+  combinations(
+    Object.fromEntries(
+      coreLoci.map(locus => [
+        locus,
+        locus === 'Cr_Cream'
+          ? withDoubleCream(profile.allowedAlleles[locus])
+          : profile.allowedAlleles[locus],
+      ]),
+    ),
+  );
+
+const familyOf = new Map(
+  Object.entries(familyShadeNames).map(([family, shades]) => [shades.standard, family]),
+);
+
+/**
+ * Proves absences on the whole allowed list rather than on a sample: every coat name (before the shade roll, gray as one)
+ * that any allowed genotype can be, and where Sealskin can come from.
+ */
+export function describeAllowedCoats(breed, expected) {
+  describe(`${breed}: every genotype the seed allows`, () => {
+    let profile;
+    let named;
+
+    beforeAll(() => {
+      ({ profile } = readBreed(breed));
+      named = everyAllowedGenotype(profile).map(genotype => {
+        const { colorName, isGrey } = calculatePhenotype(genotype, null);
+        return [genotype, isGrey ? 'GREY' : (familyOf.get(colorName) ?? colorName)];
+      });
+    });
+
+    it('can be exactly these coats', () => {
+      expect([...new Set(named.map(([, name]) => name))].sort()).toEqual(expected.everyName);
+    });
+
+    it('rolls Sealskin only as a Seal Buckskin shade, which needs cream', () => {
+      const tables = Object.entries(profile.shadeBias).filter(([, shades]) => 'sealskin' in shades);
+      expect(tables.map(([color]) => color)).toEqual(
+        expected.everyName.includes('Seal Buckskin') ? ['Seal Buckskin'] : [],
+      );
+      const without = named.filter(
+        ([genotype, name]) => name === 'Seal Buckskin' && genotype.Cr_Cream !== 'n/Cr',
+      );
+      expect(without).toEqual([]);
+    });
+  });
+}
+
+/** Faces, legs and modifiers of new horses, counted; forced loci replace the seed's weights. */
+export function rollMarkings(profile, seed, forced = {}, rolls = 100000) {
+  const use = { ...profile, alleleWeights: { ...profile.alleleWeights, ...forced } };
+  const rng = seededRng(seed);
+  const counts = new Map();
+  const bump = key => counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (let i = 0; i < rolls; i++) {
+    const genotype = generateGenotype(use, rng);
+    const { colorName } = calculateBreedPhenotype(genotype, use, rng);
+    const { faceMarking, legMarkings, modifiers } = generateMarkings(
+      use,
+      colorName,
+      rng,
+      genotype,
+      'Mare',
+    );
+    bump(`face ${faceMarking}`);
+    if (legMarkings.frontLeft !== 'none') {
+      bump('front left leg');
+    }
+    if (Object.values(legMarkings).some(marking => marking !== 'none')) {
+      bump('any leg');
+    }
+    for (const [modifier, shows] of Object.entries(modifiers)) {
+      if (shows === true) {
+        bump(modifier);
+      }
+    }
+  }
+  return counts;
+}
+
+/** The pairs met at one locus in 400 foals of two parents who both hold `pair` there. */
+export function foalPairs(profile, locus, pair, seed) {
+  const rng = seededRng(seed);
+  const parent = { [locus]: pair };
+  const met = new Set();
+  for (let i = 0; i < 400; i++) {
+    met.add(inheritColorGenotype(parent, parent, profile, rng)[locus]);
+  }
+  return [...met].sort();
+}
+
 /**
  * @param {Object} suite
  * @param {string} suite.breed - seed file name
@@ -181,10 +287,10 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
     it('checks every seal brown combination the real namer can give this breed', () => {
       const loci = ['Cr_Cream', 'D_Dun', 'Ch_Champagne', 'Z_Silver', 'Rn_Roan'];
       const allowed = Object.fromEntries(loci.map(locus => [locus, profile.allowedAlleles[locus]]));
-      // Two cream carriers can have a double cream foal, listed or not (owner q428).
+      // Two cream carriers can have a double cream foal, listed or not (owner q428). A breed without cream has none.
       const choices = {
         ...allowed,
-        Cr_Cream: ['n/n', 'n/Cr', 'Cr/Cr'],
+        Cr_Cream: withDoubleCream(allowed.Cr_Cream),
         A_Agouti: ['At/a', 'At/At'],
       };
       const named = combinations(choices).map(pairs => {

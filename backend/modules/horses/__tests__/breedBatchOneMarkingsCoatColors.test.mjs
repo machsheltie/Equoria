@@ -13,37 +13,10 @@
 import { describe, it, expect } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
-import { generateMarkings } from '../services/markingGenerationService.mjs';
-import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { misses, readBreed } from './coatStreamSuite.mjs';
+import { foalPairs, misses, readBreed, rollMarkings } from './coatStreamSuite.mjs';
 
 const rolls = 100000;
-
-function rollMarkings(profile, seed, forced = {}) {
-  const use = { ...profile, alleleWeights: { ...profile.alleleWeights, ...forced } };
-  const rng = seededRng(seed);
-  const counts = new Map();
-  const bump = key => counts.set(key, (counts.get(key) ?? 0) + 1);
-  for (let i = 0; i < rolls; i++) {
-    const genotype = generateGenotype(use, rng);
-    const { colorName } = calculateBreedPhenotype(genotype, use, rng);
-    const { faceMarking, legMarkings, modifiers } = generateMarkings(use, colorName, rng, genotype, 'Mare');
-    bump(`face ${faceMarking}`);
-    if (legMarkings.frontLeft !== 'none') {
-      bump('front left leg');
-    }
-    if (Object.values(legMarkings).some(marking => marking !== 'none')) {
-      bump('any leg');
-    }
-    for (const [modifier, shows] of Object.entries(modifiers)) {
-      if (shows === true) {
-        bump(modifier);
-      }
-    }
-  }
-  return counts;
-}
 
 describe('breed color batch 1: markings and modifiers of new horses', () => {
   it.each([
@@ -88,16 +61,7 @@ describe('breed color batch 1: markings and modifiers of new horses', () => {
 });
 
 describe('breed color batch 1: foals', () => {
-  const foals = (breed, locus, pair) => {
-    const { profile } = readBreed(breed);
-    const rng = seededRng(20262305);
-    const parent = { [locus]: pair };
-    const met = new Set();
-    for (let i = 0; i < 400; i++) {
-      met.add(inheritColorGenotype(parent, parent, profile, rng)[locus]);
-    }
-    return [...met].sort();
-  };
+  const foals = (breed, locus, pair) => foalPairs(readBreed(breed).profile, locus, pair, 20262305);
 
   it.each(['Racking', 'Tennessee Walking Horse'])('%s: a splash parent no longer passes splash on', breed => {
     expect(foals(breed, 'SW_SplashWhite', 'SW1/n')).toEqual(['n/n']);
