@@ -94,6 +94,8 @@ model Show {
   @@index([status, claimedAt], map: "shows_status_claimed_at_idx")
   /// Equoria-bvddn.23: FK index for "shows I created" lookups.
   @@index([createdByUserId])
+  /// Equoria-3siaj.2: one Qualifier, Championship or Invitational per event and level; the partial
+  /// unique index shows_major_event_once_key holds it (Prisma cannot say it).
   /// Equoria-yu25a: a club's shows this game week (the 10-a-week count) and its
   /// running special shows.
   @@index([createdByClubId, createdAt])
@@ -343,7 +345,7 @@ model HorsePrestigeAward {
   horseId         Int
   /// 'title' or 'record' (CHECK).
   kind            String
-  /// Which title or record, built by one pure function (Equoria-jyf8c.8).
+  /// Which title or record, built by one pure function (Equoria-jyf8c.8). Never blank (CHECK).
   awardKey        String
   /// The show type and discipline of the ledger row, for the horse's total per type.
   showType        String
