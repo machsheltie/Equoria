@@ -91,9 +91,9 @@ const RidersPage: React.FC = () => {
             hidden strengths and weaknesses
           </li>
           <li>
-            <strong>A higher level costs more each week</strong> and helps a little in shows
+            <strong>A higher level costs more each week</strong> and helps a little in ridden shows
           </li>
-          <li>Each rider costs a weekly fee at their star level, charged one week at a time</li>
+          <li>Each rider costs a weekly fee, charged one week at a time</li>
         </ul>
       </Surface>
     </PageContainer>

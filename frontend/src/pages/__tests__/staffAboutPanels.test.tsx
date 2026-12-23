@@ -55,6 +55,8 @@ describe('Staff "About" panels follow the owner rulings (Equoria-6xm6b)', () => 
     expect(text).toContain('Each groom costs one weekly fee at their star level');
     expect(text).not.toMatch(staleStaffClaims);
     expect(text).not.toMatch(/feeding/i);
+    // Q-DESK-875 C (Equoria-iok8g): groom mentoring stays switched off.
+    expect(text).not.toMatch(/mentor/i);
   });
 
   it('About Riders: growth by shows, weekly fee one week at a time, no contract extensions', () => {
@@ -81,8 +83,11 @@ describe('About Riders tells what a rider level does (Equoria-iok8g)', () => {
     renderPage(<RidersPage />);
     const text = aboutPanel('About Riders');
 
-    expect(text).toContain('A higher level costs more each week and helps a little in shows');
+    expect(text).toContain(
+      'A higher level costs more each week and helps a little in ridden shows'
+    );
     expect(text).not.toMatch(/visibility, not quality|secretly/i);
     expect(text).not.toContain('%');
+    expect(text).not.toContain('weekly fee at their star level');
   });
 });

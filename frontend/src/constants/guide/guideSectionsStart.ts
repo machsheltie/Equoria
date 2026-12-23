@@ -330,7 +330,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "A rider's stars set the weekly price, and more stars help a little in shows. A groom's stars set the weekly price. A trainer's stars set the session fee. Likes and dislikes count even before you have seen them: a rider's in ridden shows, and a groom's in the horse's bond and in Conformation Shows.",
+        text: "A rider's stars set the weekly price, and more stars help a little in ridden shows. A groom's stars set the weekly price. A trainer's stars set the session fee. Likes and dislikes count even before you have seen them. A rider's count in ridden shows. A groom's temperaments and favorite breeds count in the horse's bond and in Conformation Shows, their traits count only in Conformation Shows, and their disciplines don't count.",
       },
     ],
   },

@@ -122,7 +122,6 @@ const GroomsPage: React.FC = () => {
           <li>
             Each groom costs one weekly fee at their star level, however many horses they look after
           </li>
-          <li>Grooms who retire at Advanced or above may pass on skills as legacy mentors</li>
         </ul>
       </Surface>
     </PageContainer>
