@@ -390,24 +390,21 @@ are the best sixteen-way division of the 257 breed suites (the sum of their time
 cost least, so no breed shard is predicted above 15.2 minutes on a typical runner and
 none above 19.0 minutes on a runner 1.25 times slower.
 
-| Shard | Breed prefix range   | Other work                                                                       | Breed suites | Predicted job time | At 1.25x |
-| ----- | -------------------- | -------------------------------------------------------------------------------- | -----------: | -----------------: | -------: |
-| 1     | aaa–auu              | `tests/` (not integration), seed, scripts, models, eslint-plugins, grooms, users |           30 |           15.2 min | 19.0 min |
-| 4     | auv–boq              | none                                                                             |           19 |           14.6 min | 18.3 min |
-| 5     | bor–cat              | none                                                                             |           21 |           14.9 min | 18.7 min |
-| 6     | cau–dol              | none                                                                             |           24 |           15.0 min | 18.7 min |
-| 7     | dom–gak              | none                                                                             |           16 |           15.2 min | 19.0 min |
-| 8     | gal–ham              | competition                                                                      |           15 |           15.2 min | 19.0 min |
-| 9     | han–kem              | none                                                                             |           19 |           15.2 min | 19.0 min |
-| 10    | ken–mam              | none                                                                             |           14 |           15.1 min | 18.9 min |
-| 11    | man–meq              | none                                                                             |            9 |           14.5 min | 18.2 min |
-| 12    | mer–noq              | none                                                                             |           21 |           15.2 min | 18.9 min |
-| 13    | nor–pem              | staff                                                                            |           11 |           15.1 min | 18.8 min |
-| 14    | pen–res              | none                                                                             |           16 |           14.3 min | 17.8 min |
-| 15    | ret–shh              | none                                                                             |           12 |           13.7 min | 17.2 min |
-| 16    | shi–tuq              | none                                                                             |           16 |           15.0 min | 18.7 min |
-| 17    | tur–wek              | none                                                                             |            7 |           14.8 min | 18.5 min |
-| 18    | wel–zzz, other names | traits, economy, training, marketplace, breeding, trainers, community, crafting  |            7 |           13.8 min | 17.2 min |
+| Shard | Breed prefix range | Other work                                                                       | Breed suites | Predicted job time | At 1.25x |
+| ----- | ------------------ | -------------------------------------------------------------------------------- | -----------: | -----------------: | -------: |
+| 1     | aaa–auu            | `tests/` (not integration), seed, scripts, models, eslint-plugins, grooms, users |           30 |           15.2 min | 19.0 min |
+| 4     | auv–boq            | none                                                                             |           19 |           14.6 min | 18.3 min |
+| 5     | bor–cat            | none                                                                             |           21 |           14.9 min | 18.7 min |
+| 6     | cau–dol            | none                                                                             |           24 |           15.0 min | 18.7 min |
+| 7     | dom–gak            | none                                                                             |           16 |           15.2 min | 19.0 min |
+| 8     | gal–ham            | competition                                                                      |           15 |           15.2 min | 19.0 min |
+| 9     | han–kem            | none                                                                             |           19 |           15.2 min | 19.0 min |
+| 10    | ken–mam            | none                                                                             |           14 |           15.1 min | 18.9 min |
+| 11    | man–meq            | none                                                                             |            9 |           14.5 min | 18.2 min |
+| 12    | mer–noq            | none                                                                             |           21 |           15.2 min | 18.9 min |
+| 13    | nor–pem            | staff                                                                            |           11 |           15.1 min | 18.8 min |
+
+The rows for shards 14 to 18 were superseded by Equoria-cecf7; their ranges are below.
 
 Shard 2 (integration tests, the remaining modules and the quiet timing suites) was unchanged
 at about 16.4 minutes predicted (18.1 minutes on the slowest measured runner); shard 3
@@ -416,7 +413,8 @@ it lands in. Rebalance again when a shard passes about 20 minutes on a typical r
 any shard lands at 25 minutes or more: move a coat boundary from the heaviest shard toward
 a lighter neighbour first, and add a shard only when the ranges cannot fit. The boundaries
 sit at the first prefix of each range, so a new breed lands in the range its first three
-letters fall in; shards 14, 15 and 18 have the most room. Eighteen shards run eight at a
+letters fall in; shards 4, 5, 6 and 7 have the most room
+(Equoria-cecf7 predictions). Eighteen shards run eight at a
 time (Equoria-2rtli; two before). The repository is public and the plan allows 20
 concurrent jobs. A push to `master` starts other jobs in this and other workflows: up to
 11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus two
@@ -450,7 +448,9 @@ had an exclusive suite when they moved. The pattern keeps only the two named abo
 exclusive suite added to a moved group later waits for the other worker's current file.
 
 Three coat ranges moved: shard 14 is now pen-saq, 15 sar-sph, 16 spi-tuq, 17 tur-wid and
-18 wie-zzz plus other names. Predicted job minutes on the runner speeds of that run, with the
+18 wie-zzz plus other names
+(any name with a character outside a-z among its first three). Predicted job minutes on the runner
+speeds of that run, with the
 coat suites of breed batches 3 and 4 counted at 150 s each: shard 2 15.8, shard 16 15.2, and no
 shard above 15.9. A new `breedColorBatch*.integration` suite now lands on shard 11.
 

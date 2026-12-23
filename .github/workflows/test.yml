@@ -415,8 +415,8 @@ jobs:
           # shard 8, staff on shard 13, the eight lighter modules on shard 18. Ranges compare
           # the first three letters through a lookahead, so one- and two-letter names still
           # match. Each range ends one prefix before the next one starts. Jest matches case-
-          # insensitively. Shard 18 is the last range (wel–zzz) and also takes any file name
-          # starting outside a-z.
+          # insensitively. Shard 18 is the last range (wie–zzz) and also takes any file name
+          # with a character outside a-z among its first three.
           # Equoria-cecf7: three groups of modules/horses/__tests__/ suites that are not breed
           # sampling moved off shard 2: the *ShadeStreams, *ShadeFamilies and *ShadeColors
           # suites (shard 4), the other suites not named .integration (shard 5) and the
@@ -452,10 +452,10 @@ jobs:
           - shard: 16
             pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:sp[i-z]|s[q-z][a-z]|t[a-t][a-z]|tu[a-q]))[^/]*CoatColors\.test\.mjs$)'
           - shard: 17
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:tu[r-z]|t[v-z][a-z]|[u-v][a-z][a-z]|w[a-d][a-z]|we[a-z]|wi[a-d]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:tu[r-z]|t[v-z][a-z]|[u-v][a-z][a-z]|w[a-h][a-z]|wi[a-d]))[^/]*CoatColors\.test\.mjs$)'
           # Shard 18 is the last range; it also takes the eight lighter modules taken from shard 2 (Equoria-2qejr).
           - shard: 18
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:wi[e-z]|w[j-z][a-z]|[x-y][a-z][a-z]|z[a-y][a-z]|zz[a-z])|[^a-z/])[^/]*CoatColors\.test\.mjs$|(?:traits|economy|training|marketplace|breeding|trainers|community|crafting)/(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:wi[e-z]|w[j-z][a-z]|[x-y][a-z][a-z]|z[a-y][a-z]|zz[a-z])|[a-z]{0,2}[^a-z/])[^/]*CoatColors\.test\.mjs$|(?:traits|economy|training|marketplace|breeding|trainers|community|crafting)/(?:.*/)?__tests__/)'
 
     steps:
       - uses: actions/checkout@v6
