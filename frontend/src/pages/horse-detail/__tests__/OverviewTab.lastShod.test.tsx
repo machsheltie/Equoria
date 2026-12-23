@@ -1,9 +1,9 @@
 /**
- * OverviewTab: Last Shod agrees with the horse's card (Equoria-56o3q).
+ * OverviewTab: which horses Last Shod is marked on (Equoria-56o3q).
  *
- * The page asks the same care marks the card does (lib/careMarks): shoes are due
- * from the 7th Eastern day, and a horse of 21 or over has no shoe mark, in foal
- * or not. Driven against MSW overrides of the real /overview endpoint.
+ * A horse of 21 or over is not counted for shoes, in foal or not, as on its card
+ * (lib/careMarks canBeShod). The page marks a younger horse when it was shod more
+ * than a week ago, from the 8th Eastern day (owner ruling 2026-10-23). Driven against MSW overrides of the real /overview endpoint.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
+import { gameDayIndex } from '@/lib/gameTime';
 import { shodChipStatus } from '@/lib/utils/care-status-utils';
 import OverviewTab from '../OverviewTab';
 import type { Horse } from '../HorseDetailPageTypes';
@@ -33,7 +34,10 @@ const horseOf = (ageYears: number, inFoalSinceDate: string | null = null) =>
     disciplineScores: {},
   }) as unknown as Horse;
 
-const daysAgoIso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+// Noon UTC is the morning of the same date in New York, so the count of Eastern
+// days holds at any hour of the run, clock changes included.
+const daysAgoIso = (days: number) =>
+  new Date((gameDayIndex(Date.now()) - days + 0.5) * 86_400_000).toISOString();
 
 async function lastShodRow(horse: Horse, lastShod: string | null) {
   server.use(
@@ -59,7 +63,7 @@ describe('OverviewTab Last Shod (Equoria-56o3q)', () => {
   ])('marks a horse of 20 shod %s as due', async (_when, lastShod) => {
     const row = await lastShodRow(horseOf(20), lastShod);
     expect(row).toHaveAttribute('data-glow', 'overdue');
-    expect(row).toHaveTextContent('(farrier due)');
+    expect(row).toHaveTextContent('(more than a week ago)');
   });
 
   it.each([
@@ -72,7 +76,7 @@ describe('OverviewTab Last Shod (Equoria-56o3q)', () => {
     expect(shodChipStatus(horse)).toBe('none');
     const row = await lastShodRow(horse, lastShod);
     expect(row).toHaveAttribute('data-glow', 'none');
-    expect(row).not.toHaveTextContent('farrier due');
+    expect(row).not.toHaveTextContent('more than a week ago');
   });
 
   it('marks nothing on a retired mare in foal, whom the farrier does not list', async () => {
@@ -80,13 +84,13 @@ describe('OverviewTab Last Shod (Equoria-56o3q)', () => {
     expect(row).toHaveAttribute('data-glow', 'none');
   });
 
-  it('is due from the 7th day, as the card is', async () => {
-    const row = await lastShodRow(horseOf(5), daysAgoIso(7));
+  it('is marked from the 8th day, more than a week ago', async () => {
+    const row = await lastShodRow(horseOf(5), daysAgoIso(8));
     expect(row).toHaveAttribute('data-glow', 'overdue');
   });
 
-  it('is not due on the 6th day', async () => {
-    const row = await lastShodRow(horseOf(5), daysAgoIso(6));
+  it.each([6, 7])('is not marked on day %i', async (days) => {
+    const row = await lastShodRow(horseOf(5), daysAgoIso(days));
     expect(row).toHaveAttribute('data-glow', 'none');
   });
 });

@@ -16,6 +16,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 
 const fixturePrefix = 'TestFixture-0b6hw';
 const origin = 'http://localhost:3000';
@@ -101,6 +102,24 @@ describe('hunger of a retired mare in foal (Equoria-0b6hw)', () => {
     const res = await get(`/api/v1/horses/${mare.id}`);
     expect(res.body.data.vetHealth).toBe('retired');
     expect(res.body.data.displayedHealth).toBe('retired');
+  });
+
+  it('says she is fed on the vet booking response', async () => {
+    await prisma.user.update({ where: { id: owner.id }, data: { money: 5000 } });
+    const mare = await seedHorse('vet', 22, {
+      inFoalSinceDate: new Date(),
+      lastFedDate: new Date(),
+      lastVettedDate: gameCalendarDate(new Date(), -40),
+    });
+    const res = await request(app)
+      .post('/api/v1/vet/book-appointment')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Origin', origin)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ horseId: mare.id, serviceId: 'health-check' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.horse.feedHealth).toBe('Excellent');
   });
 
   it('reads retired for a horse of 21 that is not in foal', async () => {

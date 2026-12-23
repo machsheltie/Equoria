@@ -261,6 +261,8 @@ export async function bookVetAppointment(req, res) {
               lastVettedDate: true,
               lastFedDate: true,
               hungerSince: true,
+              // A retired mare in foal keeps a hunger level (Equoria-0b6hw).
+              inFoalSinceDate: true,
               colorGeneticsTested: true,
             },
           });
