@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import paintedHairGaps from './horseCutOutGaps.json';
 import approvedShapes from './horseCutOutShapes.json';
+import paintedTailGaps from './horseTailGaps.json';
 import { readWebpAlpha, type AlphaPicture } from './webpAlpha';
 
 export const publicFolder = join(process.cwd(), 'public');
@@ -128,11 +129,11 @@ const isFrontHalf = ({ width, height }: AlphaPicture, at: number) =>
   at % width > width * 0.36 && at < width * height * 0.7;
 
 /**
- * The quarters, behind the front half and above the knees. The nearest fifth of the
- * picture is left out: there the tail hangs clear of the leg, with ground between.
+ * The quarters, behind the front half and above the knees: rump, buttock, thigh and
+ * tail. Ground shows between the tail and the buttock: see tailGaps.
  */
 export const isQuarters = ({ width, height }: AlphaPicture, at: number) =>
-  at % width > width * 0.2 && at % width <= width * 0.36 && at < width * height * 0.7;
+  at % width <= width * 0.36 && at < width * height * 0.7;
 
 /** The same picture with the horse facing right, as the Saddlebreds do. */
 function facingRight(picture: AlphaPicture, facesLeft: boolean): AlphaPicture {
@@ -201,7 +202,7 @@ function hasNear(
   return false;
 }
 
-/** The most see-through pixels the front half, or the quarters, of a picture may hold. */
+/** The most see-through pixels a part of a picture may hold, the ground at the tail apart. */
 export const seeThroughLimit = 25;
 
 /**
@@ -209,16 +210,49 @@ export const seeThroughLimit = 25;
  * the horse: a see-through body. A gap between locks of hair lies at the outline, so
  * this holds for the named gaps too.
  */
-export function countSeeThroughInside(picture: AlphaPicture, part = isFrontHalf): number {
+function findSeeThroughInside(picture: AlphaPicture, part: typeof isFrontHalf): Set<number> {
   const { alpha } = picture;
   // The first piece is the surroundings: every picture starts with a clear corner.
   const outside = new Set(findPieces(picture, (at) => !isHorse(alpha[at]), false)[0]);
-  let count = 0;
+  const found = new Set<number>();
   alpha.forEach((value, at) => {
     if (value >= 204 || !part(picture, at) || outside.has(at)) return;
-    if (!hasNear(picture, at, 8, (near) => outside.has(near))) count++;
+    if (!hasNear(picture, at, 8, (near) => outside.has(near))) found.add(at);
   });
-  return count;
+  return found;
+}
+
+export const countSeeThroughInside = (picture: AlphaPicture, part = isFrontHalf) =>
+  findSeeThroughInside(picture, part).size;
+
+/** A see-through place: the first pixel of its top row, and how many pixels it has. */
+type Gap = [x: number, y: number, pixels: number];
+
+/**
+ * The see-through places in the quarters of a picture that has seeThroughLimit or more
+ * see-through pixels there, from top to bottom. `places` are those of 5 pixels or more,
+ * `specks` the pixels in the smaller ones. `squat` are the places that are not at least
+ * one and a half times as tall as they are wide on average: a square or round hole.
+ */
+export function measureTailGaps(picture: AlphaPicture) {
+  const { width } = picture;
+  const seen = findSeeThroughInside(picture, isQuarters);
+  if (seen.size < seeThroughLimit) return { places: [], squat: [], specks: seen.size };
+  const pieces = findPieces(picture, (at) => seen.has(at), true);
+  const large = pieces.filter((piece) => piece.length >= 5);
+  const place = (piece: number[]): Gap => {
+    const first = Math.min(...piece);
+    return [first % width, Math.floor(first / width), piece.length];
+  };
+  const isSquat = (piece: number[]) => {
+    const rows = new Set(piece.map((at) => Math.floor(at / width))).size;
+    return rows * rows < 1.5 * piece.length;
+  };
+  return {
+    places: large.map(place),
+    squat: large.filter(isSquat).map(place),
+    specks: seen.size - total(large.map((piece) => piece.length)),
+  };
 }
 
 /** Pixels that are not quite clear with no horse beside them: haze, or the edge of a box. */
@@ -323,6 +357,17 @@ export const approvedCutOutShapes: Record<string, number[]> = approvedShapes;
  */
 export const hairGaps: Record<string, number[][]> = paintedHairGaps;
 
+/**
+ * Where the tail hangs clear of the buttock, the ground shows between them, and between
+ * its locks. horseTailGaps.json holds what measureTailGaps finds in each picture, to the
+ * pixel, so a new hole fails even where it joins a gap that is listed. All 218 pictures
+ * in it were looked at on a bright ground on 2026-12-23: the ground shows only at the
+ * tail. The real gaps are tall and narrow (the widest for its height is 1.8), so a square
+ * or round hole fails even if somebody lists it. When a picture is redone on purpose,
+ * look at its tail and quarters the same way, then update its line.
+ */
+export const tailGaps: Record<string, number[][]> = paintedTailGaps;
+
 /** How many part files share the pictures between them. */
 export const cutOutParts = 11;
 
@@ -370,10 +415,11 @@ export function describeCutOutPart(part: number) {
       expect.soft(measureSolidShare(picture), 'solid share').toBeGreaterThan(0.96);
       // 17 pixels (aegidienberger/silverblack.webp), and none more than 12 pixels deep.
       expect.soft(countSeeThroughInside(picture), 'see-through body').toBeLessThan(seeThroughLimit);
-      // 8 pixels (american_saddlebred/compounddominantwhite.webp).
-      expect
-        .soft(countSeeThroughInside(picture, isQuarters), 'see-through quarters')
-        .toBeLessThan(seeThroughLimit);
+      const { places, squat, specks } = measureTailGaps(picture);
+      expect.soft(places, 'see-through quarters: x, y, pixels').toEqual(tailGaps[file] ?? []);
+      expect.soft(squat, 'holes, not gaps at the tail').toEqual([]);
+      // 24 pixels (abyssinian/buckskinroan.webp).
+      expect.soft(specks, 'see-through specks in the quarters').toBeLessThan(seeThroughLimit);
       expect.soft(countHaze(picture), 'haze round the horse').toBe(0);
       // 356 (aegidienberger/silversmokycream.webp), 2191 (aegidienberger/silverbayroan.webp)
       // and 41 (aegidienberger/goldenbuckskin.webp): long loose hair, over the ears as well.

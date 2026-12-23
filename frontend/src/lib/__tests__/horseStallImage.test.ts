@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getBreedColorPicture, getHorseImage } from '../breed-images';
 import { getHorseStallImage, getStallStandIn, stallStandIns } from '../horseStallImage';
-import { readWebpAlpha } from './webpAlpha';
+import { readWebpAlpha, type AlphaPicture } from './webpAlpha';
 import {
   approvedCutOutShapes,
   breedPictures,
@@ -28,12 +28,14 @@ import {
   countSeeThroughInside,
   cutOutParts,
   isQuarters,
+  measureTailGaps,
   seeThroughLimit,
   hairGaps,
   paintedBreeds,
   pictures,
   publicFolder,
   saddlebreds,
+  tailGaps,
   withoutEnding,
 } from './horseCutOutChecks';
 
@@ -43,6 +45,23 @@ function isTransparentWebp(url: string): boolean {
   if (bytes.toString('latin1', 12, 16) !== 'VP8X' || (bytes[20] & 0x10) === 0) return false;
   const { width, alpha } = readWebpAlpha(bytes);
   return alpha.subarray(0, width).every((value) => value === 0);
+}
+
+const readColorPicture = (file: string) =>
+  readWebpAlpha(readFileSync(join(publicFolder, `${breeds}/${file}`)));
+
+/** The picture with a clear square cut in solid horse, its corner at these shares of the picture. */
+function withHole(picture: AlphaPicture, across: number, down: number, size: number): AlphaPicture {
+  const { width, height } = picture;
+  const [left, top] = [Math.round(width * across), Math.round(height * down)];
+  const alpha = picture.alpha.slice();
+  for (let y = top; y < top + size; y++) {
+    for (let x = left; x < left + size; x++) {
+      expect(alpha[y * width + x]).toBeGreaterThanOrEqual(204);
+      alpha[y * width + x] = 0;
+    }
+  }
+  return { ...picture, alpha };
 }
 
 /** Every breed in the game, by its data file. */
@@ -111,6 +130,7 @@ describe('every cut-out holds the whole horse and nothing else', () => {
 describe('every horse is whole and solid', () => {
   it('names hair gaps only for pictures that exist', () => {
     expect(Object.keys(hairGaps).filter((file) => !colorPictures.includes(file))).toEqual([]);
+    expect(Object.keys(tailGaps).filter((file) => !colorPictures.includes(file))).toEqual([]);
   });
 
   // Equoria-emwin: the see-through check stopped at the front half.
@@ -129,6 +149,33 @@ describe('every horse is whole and solid', () => {
     }
     expect(countSeeThroughInside(picture, isQuarters)).toBeLessThan(seeThroughLimit);
     expect(countSeeThroughInside({ ...picture, alpha }, isQuarters)).toBeGreaterThanOrEqual(900);
+  });
+
+  // Equoria-emwin, review 1: the nearest fifth holds the buttock too, and was not checked.
+  it('counts a clear hole cut in a real buttock', () => {
+    const picture = readColorPicture('adaev/buckskinroan.webp');
+    const holed = withHole(picture, 0.15, 0.38, 40);
+    const before = countSeeThroughInside(picture, isQuarters);
+    expect(countSeeThroughInside(holed, isQuarters) - before).toBeGreaterThanOrEqual(1600);
+  });
+
+  // The picture with the most ground at its tail, so the longest list to hide behind.
+  it.each([
+    ['in the buttock', 0.15, 0.38, 40],
+    ['lower, in the thigh', 0.18, 0.5, 40],
+    ['that joins the gap at the tail', 0.114, 0.42, 40],
+    ['of only 6 by 6 pixels', 0.18, 0.45, 6],
+  ])('the listed tail gaps do not excuse a new hole %s', (_, across, down, size) => {
+    const file = 'adaev/buckskinroan.webp';
+    const picture = readColorPicture(file);
+    expect(measureTailGaps(picture)).toMatchObject({ places: tailGaps[file], squat: [] });
+    const holed = measureTailGaps(withHole(picture, across, down, size));
+    expect(holed.places).not.toEqual(tailGaps[file]);
+  });
+
+  it('a square hole fails even if it is listed as a tail gap', () => {
+    const holed = withHole(readColorPicture('adaev/buckskinroan.webp'), 0.18, 0.45, 40);
+    expect(measureTailGaps(holed).squat).toHaveLength(1);
   });
 });
 
