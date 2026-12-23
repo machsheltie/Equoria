@@ -133,8 +133,14 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
   // list grows 21 -> 22 by owner ruling.
   // American Quarter Horse and Quarab (Equoria-0r2eu, Q-DESK-969 A / Q-DESK-946 C, 2026-12-22): SW2 was found in 208 of
   // 5,516 tested Quarter Horses (Avila 2022) and the Quarab carries what the Quarter Horse carries, so the SW2 list grows 4 -> 6.
-  it('22 breeds admit SW1/n and 6 admit SW2/n', () => {
-    expect(splashCarriers('SW1')).toHaveLength(22);
+  // Breed color batch 1 (2026-12-22): the Shetland pony gains SW1 (Equoria-rpdov, Q-DESK-969 A: a lab study typed it in the
+  // breed); Racking (Equoria-swxqo) and the Tennessee Walking Horse (Equoria-a44iv) lose it (Q-DESK-760: no pure-breed
+  // evidence), so the SW1 list goes 22 -> 21 by owner ruling.
+  it('21 breeds admit SW1/n and 6 admit SW2/n', () => {
+    expect(splashCarriers('SW1')).toHaveLength(21);
+    expect(splashCarriers('SW1')).toContain('Shetland pony');
+    expect(splashCarriers('SW1')).not.toContain('Racking');
+    expect(splashCarriers('SW1')).not.toContain('Tennessee Walking Horse');
     expect(splashCarriers('SW1')).toContain('Tori horse');
     expect(splashCarriers('SW1')).toContain('Quarab');
     expect(splashCarriers('SW1')).toContain('Trakehner');

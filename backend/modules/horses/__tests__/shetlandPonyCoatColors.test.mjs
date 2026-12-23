@@ -40,13 +40,26 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Rare genes (Equoria-rpdov, 2026-12-22; Q-DESK-681 A and Q-DESK-969 A authorise changing this test). Old contract: no
+ * double cream, W20, frame, sabino or splash. New contract: each starts on 1 pony in 200, one copy only except double
+ * cream. Double cream comes out of the ponies with no cream (0.854 -> 0.849), so the plain families shrink by 0.59 percent
+ * of themselves and the figures above for them are the old ones. Percent of all horses, old -> new: black family 40 ->
+ * 39.766, bay family 14.908 -> 14.820, seal brown 2.197 -> 2.184, chestnut 14.156 -> 14.072, plain black 34.13 -> 33.931,
+ * plain double cream 0 -> 0.371. Single cream coats do not move. No tolerance changed.
+ *
+ * Coverage of the new checks (share, rolls, tolerance, sampling deviations): frame, sabino and splash 0.5 each, 300,000,
+ * 0.054, 4.2; W20 0.5, 300,000, 0.054, 4.2; plain double cream 0.371, 300,000, 0.047, 4.2; within double cream (every pony
+ * forced to Cr/Cr, 450,000) Smoky Cream 39.965 (0.3, 4.1), Cremello 16.575 (0.237, 4.2), Perlino 14.757 (0.223, 4.2), Seal Perlino
+ * 2.746 (0.105, 4.2). Their shades use evenly spaced rolls, exact to 0.024 points.
+ * Five other seed sets were run by script over these new checks and none failed: worst 0.128 points, 2.43 deviations (Perlino).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -55,6 +68,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Shetland pony.
 const familyRolls = 100000;
 const shadeRolls = 300000;
 const sealRolls = 300000;
+const doubleCreamRolls = 450000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealBrownNames = [
@@ -84,18 +98,21 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
-// Hard-coded model constants (percent of all horses): the bay family without cream is 14.908, of which
-// 14.737% is seal brown (bayKept 0.85263); chestnut without cream 14.156; palomino 2.420; buckskin
+// Hard-coded model constants (percent of all horses): the bay family without cream is 14.820, of which
+// 14.737% is seal brown (bayKept 0.85263); chestnut without cream 14.072; palomino 2.420; buckskin
 // family (with Seal Buckskin) 2.549 of which 0.3756 is Seal Buckskin; Smoky Black 5.836.
-const bayFamily = 14.908;
+const bayFamily = 14.82;
 const bayKept = 0.85263;
-const sealFamily = 2.197;
-const chestnutFamily = 14.156;
+const sealFamily = 2.184;
+const chestnutFamily = 14.072;
 const palominoFamily = 2.42;
 const buckskinFamily = 2.549;
 const sealBuckskin = 0.3756;
 const plainBuckskin = 2.1732;
-const plainBlack = 34.13;
+const plainBlack = 33.931;
+const blackFamily = 39.766;
+const doubleCream = 0.371;
+const doubleCreamNames = ['Cremello', 'Perlino', 'Smoky Cream', 'Seal Perlino', 'Wild Perlino'];
 
 const rollBreed = (profile, seed, rolls) => {
   const rng = seededRng(seed);
@@ -103,7 +120,7 @@ const rollBreed = (profile, seed, rolls) => {
   const categories = new Map(); // the exclusive overlay categories
   const sealOverlay = { roan: 0, dun: 0 };
   const unexpected = new Set();
-  const flags = { tobiano: 0, other: 0 };
+  const flags = { tobiano: 0, frame: 0, sabino: 0, splash: 0, w20: 0, other: 0 };
   let offList = 0;
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   for (let i = 0; i < rolls; i++) {
@@ -120,6 +137,10 @@ const rollBreed = (profile, seed, rolls) => {
     if (phenotype.hasTobiano) {
       flags.tobiano++;
     }
+    flags.frame += phenotype.hasFrameOvero ? 1 : 0;
+    flags.sabino += phenotype.hasSabino ? 1 : 0;
+    flags.splash += phenotype.hasSplash ? 1 : 0;
+    flags.w20 += genotype.W_DominantWhite === 'W20/w' ? 1 : 0;
     if (phenotype.hasFrameOvero || phenotype.hasSabino || phenotype.hasSplash) {
       flags.other++;
     }
@@ -150,13 +171,16 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
   let family;
   let shade;
   let seal;
+  let creamy;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Shetland pony.txt'));
     family = rollBreed(profile, 20261215, familyRolls);
     shade = rollBreed(profile, 20261216, shadeRolls);
     seal = rollBreed(profile, 20261217, sealRolls);
-  }, 100000);
+    const allDoubleCream = { ...profile.alleleWeights, Cr_Cream: { 'Cr/Cr': 1 } };
+    creamy = rollBreed({ ...profile, alleleWeights: allDoubleCream }, 20262202, doubleCreamRolls);
+  }, 200000);
 
   const category = (sample, key) => ((sample.categories.get(key) ?? 0) / sample.rolls) * 100;
   const share = (sample, names) =>
@@ -171,17 +195,52 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     expect(Math.abs(category(family, 'roan') - 3)).toBeLessThan(0.3);
   });
 
-  it('builds pinto from tobiano only, 12 of all horses, with no frame overo, sabino or splash', () => {
+  it('builds pinto from tobiano, 12 of all horses; frame, sabino and splash are rare, about 1.49 together', () => {
     expect(Math.abs((family.flags.tobiano / familyRolls) * 100 - 12)).toBeLessThan(0.3);
-    expect(family.flags.other).toBe(0);
-    expect(shade.flags.other).toBe(0);
+    // 1 - 0.995 cubed is 1.4925 percent.
+    expect(Math.abs((shade.flags.other / shadeRolls) * 100 - 1.4925)).toBeLessThan(0.093);
   });
 
-  it('rolls the base families near the bead targets: black 40, bay 15 (with seal brown), chestnut 14', () => {
-    near(family, [...blackNames, 'Smoky Black'], 40, 0.3);
-    near(family, [...bayNames, ...sealBrownNames], 15, 0.3);
+  it('rolls frame, sabino, splash and W20 on about 1 pony in 200 each', () => {
+    for (const gene of ['frame', 'sabino', 'splash', 'w20']) {
+      expect([gene, Math.abs((shade.flags[gene] / shadeRolls) * 100 - 0.5) < 0.054]).toEqual([gene, true]);
+    }
+  });
+
+  it('rolls plain double cream on 0.371 of all horses, split by base color', () => {
+    near(shade, doubleCreamNames, doubleCream, 0.047);
+    // Every pony of this stream has two creams; a pinto, gray, roan or dun one is counted in its own category.
+    near(creamy, ['Smoky Cream'], 39.965, 0.3);
+    near(creamy, ['Cremello'], 16.575, 0.237);
+    near(creamy, ['Perlino'], 14.757, 0.223);
+    near(creamy, ['Seal Perlino'], 2.746, 0.105);
+  });
+
+  it.each([
+    ['Smoky Cream', 'a/a', 'E/e', { standard: 50, dark: 50 }],
+    ['Cremello', 'a/a', 'e/e', { light: 30, standard: 40, dark: 30 }],
+    ['Perlino', 'A/a', 'E/e', { light: 30, standard: 40, dark: 30 }],
+    ['Seal Perlino', 'At/a', 'E/e', { light: 30, standard: 40, dark: 30 }],
+  ])('rolls the %s shades at their weights', (color, agouti, extension, split) => {
+    const genotype = { ...genericDefaults, E_Extension: extension, A_Agouti: agouti, Cr_Cream: 'Cr/Cr' };
+    const steps = 4200;
+    const met = {};
+    for (let i = 0; i < steps; i++) {
+      const { colorName, shade: word } = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / steps);
+      expect(colorName).toBe(color);
+      met[word] = (met[word] ?? 0) + 100 / steps;
+    }
+    expect(Object.keys(met).sort()).toEqual(Object.keys(split).sort());
+    for (const [word, percent] of Object.entries(split)) {
+      expect([word, Math.abs(met[word] - percent) < 0.15]).toEqual([word, true]);
+    }
+  });
+
+  it('rolls the base families near the fitted shares: black 39.766, bay 14.82 (with seal brown), chestnut 14.072', () => {
+    near(family, [...blackNames, 'Smoky Black'], blackFamily, 0.3);
+    near(family, [...bayNames, ...sealBrownNames], bayFamily, 0.3);
     near(family, sealBrownNames, sealFamily, 0.3);
-    near(family, chestnutNames, 14, 0.3);
+    near(family, chestnutNames, chestnutFamily, 0.3);
   });
 
   it('rolls palomino and buckskin at the documented cream fit, short of palomino 3 and over buckskin 2', () => {
@@ -222,7 +281,7 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     near(shade, ['Dark Chestnut', 'Liver Chestnut'], 2.94 * (chestnutFamily / 14), 0.15);
   });
 
-  it('rolls the black shades at the bead split of plain black: nonfading 26.28, fading 7.85', () => {
+  it('rolls the black shades at the bead split of plain black: nonfading 26.13, fading 7.80', () => {
     near(shade, ['Nonfading Black'], 0.77 * plainBlack, 0.15);
     near(shade, ['Fading Black'], 0.23 * plainBlack, 0.15);
     // the bead's Nonfading 30.8 / Fading 9.2 cannot both be met: Smoky Black takes 14.6 percent
@@ -287,25 +346,30 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Smoky Black',
+      ...doubleCreamNames,
     ]);
-    for (const sample of [family, shade, seal]) {
+    for (const sample of [family, shade, seal, creamy]) {
       expect([...sample.counts.keys()].filter(name => !known.has(name))).toEqual([]);
       expect([...sample.unexpected]).toEqual([]);
       expect(sample.offList).toBe(0);
     }
   });
 
-  it('keeps the seed file honest: no lethal listed, only the supported pairs start, no leopard or splash', () => {
+  it('keeps the seed file honest: no lethal listed, only the supported pairs start, no leopard, silver or O/O', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/to', 'to/to']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
+    expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
+    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    // Held for the owner: no mushroom yet.
+    expect(profile.allowedAlleles.MFSD12_Mushroom).toEqual(['N/N']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });

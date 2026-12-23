@@ -31,6 +31,13 @@
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sabino (owner ruling 2026-12-22, chat-2026-12-22-hackney-pony-sabino-rabicano, Equoria-25hex; authorises this
+ * change to an existing test): the breed has rabicano and sabino, never true roan. Old contract: no pattern flag, and one
+ * allowed pair at every locus but E and A. New contract: about 1 pony in 200 carries one copy of Sabino 1 (a provisional
+ * game estimate), and SB1 is the one other locus with two pairs. No color share moves; roan stays out.
+ * Sabino 0.5 percent of the 1,000,000 rolls, tolerance 0.0296 points (4.2 sampling deviations); worst of five
+ * other seeds 0.0164 points.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -93,6 +100,7 @@ describe('Hackney Pony coat colors (Equoria-kur12)', () => {
   let profile;
   const counts = new Map();
   const flags = new Set();
+  let sabinos = 0;
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Hackney Pony.txt'));
@@ -112,6 +120,9 @@ describe('Hackney Pony coat colors (Equoria-kur12)', () => {
           flags.add(flag);
         }
       }
+      if (phenotype.hasSabino) {
+        sabinos++;
+      }
       counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
     }
   }, 120000);
@@ -121,10 +132,14 @@ describe('Hackney Pony coat colors (Equoria-kur12)', () => {
   const near = (names, percent) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
-  it('rolls only the named bay, seal brown, chestnut and black coats, with no pattern or overlay flags', () => {
+  it('rolls only the named bay, seal brown, chestnut and black coats, with sabino the only pattern flag', () => {
     const known = new Set([...bayNames, 'Wild Bay', ...sealBrownNames, ...chestnutNames, ...blackNames]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
-    expect([...flags]).toEqual([]);
+    expect([...flags]).toEqual(['hasSabino']);
+  });
+
+  it('is sabino on about 1 pony in 200 (owner 2026-12-22)', () => {
+    expect(Math.abs((sabinos / rolls) * 100 - 0.5)).toBeLessThan(0.0296);
   });
 
   it('rolls bay 65 (seal brown inside it), chestnut 11 and black 24 at the targets', () => {
@@ -173,12 +188,13 @@ describe('Hackney Pony coat colors (Equoria-kur12)', () => {
     }
   });
 
-  it('keeps the seed file to base color: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color and sabino: every other locus has one allowed pair', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'A_Agouti'].includes(locus)) {
+      if (!['E_Extension', 'A_Agouti', 'SB1_Sabino1'].includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
+    expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
