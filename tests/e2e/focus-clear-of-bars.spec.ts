@@ -133,12 +133,12 @@ async function focusedStop(page: Page): Promise<Stop> {
     const box = element.getBoundingClientRect();
     const under = Math.max(0, top - box.top);
     const behind = Math.max(0, box.bottom - bottom);
-    // Competition results' filter box sticks too (Equoria-lmcnc): what is not
-    // in it must not be under it.
+    // Competition results' filter box sticks too (Equoria-lmcnc): what is neither
+    // in it nor around it (the tab panel) must not be under it.
     const filters = document
       .querySelector('[data-testid="filter-status"]')
       ?.closest('.glass-panel');
-    if (filters && !filters.contains(element)) {
+    if (filters && !filters.contains(element) && !element.contains(filters)) {
       const over = filters.getBoundingClientRect();
       const across = Math.min(box.right, over.right) - Math.max(box.left, over.left);
       const down = Math.min(box.bottom, over.bottom) - Math.max(box.top, over.top);
