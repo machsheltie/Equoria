@@ -1,3 +1,5 @@
+-- Colors (Equoria-o6ofc, 2026-12-23): black takes one small step into bay (Q-DESK-682 B).
+-- Rabicano comes out: no pure-breed evidence (Q-DESK-760). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -28,7 +30,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.50, "E/e": 0.32, "E/E": 0.18},
-    "A_Agouti": {"a/a": 0.2, "A/a": 0.3564, "A/A": 0.2218, "A/At": 0.112, "At/At": 0.014, "At/a": 0.09, "A+/A": 0.0022, "A+/a": 0.0036},
+    "A_Agouti": {"a/a": 0.1, "A/a": 0.4009, "A/A": 0.2495, "A/At": 0.126, "At/At": 0.0157, "At/a": 0.1013, "A+/A": 0.0025, "A+/a": 0.0041},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -59,11 +61,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.20,
     "flaxen": 0.40,
     "pangare": 0.10,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 539, "status": "derived"},
+    "bayBlackDistribution": {"value": 535, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 372, "status": "derived"},
     "flaxen": {"value": 475, "status": "derived"}

@@ -91,17 +91,19 @@ describe('Bhutia Horse in the real database (Equoria-bpvad)', () => {
 
   it('stores the stepped colors: black down, bay up, derived tendency mean following', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
+    // Equoria-0pjm9 (Q-DESK-682 B; authorises changing this test). Old contract: a/a 0.25, mean 541. New contract: one
+    // more step, a/a 0.20, mean 539.
     expect(alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.25,
-      'A/a': 0.3564,
-      'A/A': 0.1901,
-      'A/At': 0.096,
-      'At/At': 0.012,
-      'At/a': 0.09,
-      'A+/A': 0.0019,
-      'A+/a': 0.0036,
+      'a/a': 0.2,
+      'A/a': 0.3802,
+      'A/A': 0.2028,
+      'A/At': 0.1024,
+      'At/At': 0.0128,
+      'At/a': 0.096,
+      'A+/A': 0.002,
+      'A+/a': 0.0038,
     });
-    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
+    expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

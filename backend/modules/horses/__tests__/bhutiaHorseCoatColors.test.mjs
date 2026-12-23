@@ -32,6 +32,15 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Second step (Equoria-0pjm9, owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: a/a 0.25,
+ * rabicano 4%, tendency mean 541; Black 13.65, Bay family 40.95 (Bay with Wild Bay 35.6808 and Seal Brown 5.5692).
+ * New contract: a/a 0.20 (the bay genotypes keep their proportions), mean 539, so Black 10.92 and Bay family 43.68
+ * (Bay with Wild Bay 37.7395, Seal Brown 5.9405); Chestnut 23.4 and Grey 22 unchanged. Rabicano comes out: no
+ * pure-breed evidence (Q-DESK-760; tested in breedBatchSevenMarkingsCoatColors.test.mjs). 440000 rolls, so every
+ * tolerance stays at 4 sampling deviations or more. This replaces any figure above that says otherwise.
+ * MEASURED: five other seeds (20261214 + 11000 ... 55000) by script, no check failed. Smallest sd multiple of a
+ * tolerance 4.0 (both bays); largest deviation 0.13 points (grey), largest in sd 2.6 (black).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,13 +53,22 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bhutia Horse.txt');
-const rolls = 410000;
+const rolls = 440000;
 
-// The old contract's constants (the seed before Equoria-bpvad).
+// The old contract's constants (the seed before Equoria-0pjm9).
 const old = {
-  A_Agouti: { 'a/a': 0.3, 'A/a': 0.336, 'A/A': 0.1792, 'A/At': 0.0896, 'At/At': 0.0112, 'At/a': 0.084 },
-  blackVisible: 0.78 * 0.7 * 0.3,
-  bayFamilyVisible: 0.78 * 0.7 * 0.7,
+  A_Agouti: {
+    'a/a': 0.25,
+    'A/a': 0.3564,
+    'A/A': 0.1901,
+    'A/At': 0.096,
+    'At/At': 0.012,
+    'At/a': 0.09,
+    'A+/A': 0.0019,
+    'A+/a': 0.0036,
+  },
+  blackVisible: 0.78 * 0.7 * 0.25,
+  bayFamilyVisible: 0.78 * 0.7 * 0.75,
   chestnutVisible: 0.78 * 0.3,
   greyVisible: 0.22,
 };
@@ -120,25 +138,25 @@ describe('Bhutia Horse coat colors (Equoria-bpvad)', () => {
     expect(offList).toBe(0);
   });
 
-  it('stores the agouti weights exactly (0.25 black, Bay genotypes in their old proportions)', () => {
+  it('stores the agouti weights exactly (0.20 black, Bay genotypes in their old proportions)', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.25,
-      'A/a': 0.3564,
-      'A/A': 0.1901,
-      'A/At': 0.096,
-      'At/At': 0.012,
-      'At/a': 0.09,
-      'A+/A': 0.0019,
-      'A+/a': 0.0036,
+      'a/a': 0.2,
+      'A/a': 0.3802,
+      'A/A': 0.2028,
+      'A/At': 0.1024,
+      'At/At': 0.0128,
+      'At/a': 0.096,
+      'A+/A': 0.002,
+      'A+/a': 0.0038,
     });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 539, status: 'derived' });
   });
 
   it('rolls the agouti genotypes at their weights', () => {
-    expect(Math.abs(genotypeShare('agouti:a/a') - 25)).toBeLessThan(0.3);
-    expect(Math.abs(genotypeShare('agouti:A/a') - 36)).toBeLessThan(0.3);
-    expect(Math.abs(genotypeShare('agouti:A/A') - 19.2)).toBeLessThan(0.3);
-    expect(Math.abs(genotypeShare('agouti:At/a') - 9)).toBeLessThan(0.3);
+    expect(Math.abs(genotypeShare('agouti:a/a') - 20)).toBeLessThan(0.3);
+    expect(Math.abs(genotypeShare('agouti:A/a') - 38.02)).toBeLessThan(0.3);
+    expect(Math.abs(genotypeShare('agouti:A/A') - 20.28)).toBeLessThan(0.3);
+    expect(Math.abs(genotypeShare('agouti:At/a') - 9.6)).toBeLessThan(0.3);
   });
 
   it('keeps grey at 22 of 100 horses (g/g 0.78) as before', () => {
@@ -148,10 +166,10 @@ describe('Bhutia Horse coat colors (Equoria-bpvad)', () => {
 
   it('rolls the plain coat families at their whole-breed shares', () => {
     expect(Math.abs(nameShare(plainChestnut) - 23.4)).toBeLessThan(0.3);
-    expect(Math.abs(nameShare(plainBlack) - 13.65)).toBeLessThan(0.25);
-    expect(Math.abs(nameShare(plainBay) - 35.3808)).toBeLessThan(0.3);
-    expect(Math.abs(nameShare(plainSeal) - 5.5692)).toBeLessThan(0.15);
-    expect(Math.abs(nameShare([...plainBay, ...plainSeal]) - 40.95)).toBeLessThan(0.3);
+    expect(Math.abs(nameShare(plainBlack) - 10.92)).toBeLessThan(0.25);
+    expect(Math.abs(nameShare(plainBay) - 37.7395)).toBeLessThan(0.3);
+    expect(Math.abs(nameShare(plainSeal) - 5.9405)).toBeLessThan(0.15);
+    expect(Math.abs(nameShare([...plainBay, ...plainSeal]) - 43.68)).toBeLessThan(0.3);
   });
 
   it('shows no color the breed does not carry', () => {

@@ -1,3 +1,5 @@
+-- Colors (Equoria-dt6j5, 2026-12-23): cream, roan and rabicano come out: no pure-breed evidence (Q-DESK-760). Their
+-- horses fall back to the plain colors. Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -12,8 +14,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
-      "n/n",
-      "n/Cr"
+      "n/n"
     ],
     "D_Dun": [
       "nd1/nd1",
@@ -32,8 +33,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G/G"
     ],
     "Rn_Roan": [
-      "rn/rn",
-      "Rn/rn"
+      "rn/rn"
     ],
     "W_DominantWhite": [
       "w/w"
@@ -78,8 +78,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "A_Agouti": {"a/a": 0.32, "A/a": 0.3326, "A/A": 0.1647, "A/At": 0.0832, "At/At": 0.0104, "At/a": 0.084, "A+/A": 0.0017, "A+/a": 0.0034},
     "Cr_Cream": {
-      "n/n": 0.94,
-      "n/Cr": 0.06
+      "n/n": 1
     },
     "D_Dun": {
       "nd1/nd1": 0.1,
@@ -98,8 +97,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G/G": 0.03
     },
     "Rn_Roan": {
-      "rn/rn": 0.94,
-      "Rn/rn": 0.06
+      "rn/rn": 1
     },
     "W_DominantWhite": {
       "w/w": 1
@@ -156,7 +154,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.25,
     "flaxen": 0.1,
     "pangare": 0.12,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
@@ -169,24 +167,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
     "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
-    "Black": {"standard": 0.5, "faded": 0.5},
-    "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
-    "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.1},
-    "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
-    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
-    "Smoky Black": {"standard": 1},
-    "Seal Buckskin": {"light": 0.333, "standard": 0.333, "dark": 0.333},
-    "Palomino Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Smoky Cream": {"standard": 0.5, "dark": 0.5},
-    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Buckskin Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Perlino Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Black": {"standard": 0.5, "faded": 0.5}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,
