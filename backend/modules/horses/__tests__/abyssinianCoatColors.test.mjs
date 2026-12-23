@@ -25,6 +25,50 @@
  * color and no roan shade. New contract: Dun D/D, D/nd2 and nd2/nd2 (still no nd1) and Roan Rn/rn, and the 21 dun
  * and roan colors of her paintings roll as well. Her words give no odds, so these are game estimates (hard-coded):
  * dun D/D 0.5 + D/nd2 9.5 = 10 (1 in 10); roan Rn/rn 5 (1 in 20).
+ *
+ * Equoria-r8khw fix round 1: every family and shade is rolled against typed constants. Streams: the whole breed
+ * (600,000 horses, seed 20261217) for family shares, and one forced-loci stream per shade list (200,000 rolls each,
+ * seeds 2026122300 to 2026122334) for shades. Every tolerance is 4.2 sampling deviations (whole stream: never above
+ * 0.3 points). Halving or doubling an allele weight fails the exact-weights check. Coverage (share of all horses in
+ * percent; whole-stream tolerance in points of all horses; widest forced tolerance in points within the family):
+ *   family                share     whole    forced
+ *   Bay                   28.9126   0.2458     0.350
+ *   Chestnut              19.0928   0.2131     0.376
+ *   Black                 13.0399   0.1826     0.470
+ *   Seal Brown             4.8703   0.1167     0.350
+ *   Bay Dun                3.4651   0.0992     0.460
+ *   Buckskin               2.4696   0.0842     0.407
+ *   Red Dun                2.1214   0.0781     0.460
+ *   Bay Roan               1.6569   0.0692     0.460
+ *   Palomino               1.6308   0.0687     0.350
+ *   Grulla                 1.4489   0.0648     0.376
+ *   Smoky Black            1.1138   0.0569     0.000
+ *   Red Roan               1.0144   0.0543     0.468
+ *   Blue Roan              0.7514   0.0468     0.460
+ *   Seal Dun               0.5411   0.0398     0.460
+ *   Seal Buckskin           0.416   0.0349     0.407
+ *   Seal Brown Roan        0.3091   0.0301     0.460
+ *   Dunskin                 0.296   0.0295     0.460
+ *   Wild Buckskin          0.1942   0.0239     0.460
+ *   Bay Dun Roan           0.1824   0.0231     0.460
+ *   Dunalino               0.1812   0.0231     0.460
+ *   Perlino                0.1577   0.0215     0.460
+ *   Buckskin Roan          0.1402   0.0203     0.460
+ *   Smoky Grulla           0.1238   0.0191     0.460
+ *   Red Dun Roan           0.1117   0.0181     0.460
+ *   Cremello               0.1096   0.0179     0.460
+ *   Palomino Roan          0.0858   0.0159     0.460
+ *   Grulla Roan            0.0763   0.0150     0.460
+ *   Smoky Cream            0.0749   0.0148     0.470
+ *   Seal Brown Dunskin     0.0462   0.0117     0.460
+ *   Seal Perlino           0.0311   0.0096     0.460
+ *   Perlino Dun            0.0199   0.0076     0.460
+ *   Wild Perlino           0.0124   0.0060     0.460
+ *   Cremello Dun           0.0122   0.0060     0.460
+ *   Perlino Roan            0.009   0.0051     0.460
+ *   Smoky Cream Dun        0.0083   0.0049     0.460
+ *   Wild Bay (no shade)    2.2731   0.0808         -
+ * Worst deviation over five other seeds (11, 222, 3333, 44444, 555555): 2.94 deviations (whole), 3.06 (forced).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
