@@ -74,6 +74,15 @@ const entryState = (state: unknown) => (state ?? {}) as EntryState;
 
 /** An address opened from outside the game always has the key `default`. */
 const isOpenedAddress = (key: string) => key === 'default';
+/**
+ * The address has left the entry with this key: a press, or Back, that the router
+ * has yet to draw. It writes the address at once and draws it a moment later, and
+ * an older drawing can come in between (Equoria-8qmc0).
+ */
+const hasMovedOn = (key: string) => {
+  const at = (window.history.state as { key?: string } | null)?.key;
+  return at !== undefined && at !== key;
+};
 const newEntryName = () => Math.random().toString(36).slice(2, 10);
 
 const ownedBy = (owner: string | null, state: EntryState): EntryState =>
@@ -299,16 +308,19 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     arrived
   );
 
+  const { key: drawnKey } = location;
   useLayoutEffect(() => {
-    latest.current = current;
-  }, [current]);
+    // A press the router has yet to draw is newer than this drawing.
+    if (!hasMovedOn(drawnKey)) latest.current = current;
+  }, [current, drawnKey]);
 
   // Marks the entry as this player's, and gives it the choices on screen if it
   // holds others: Refine closed by Back, or another player's. Not a layout effect:
   // on a first load the router does not listen for changes until those have run.
   useEffect(() => {
-    // A press since this was drawn has written its own, marked entry: leave it.
-    if (latest.current !== current) return;
+    // A press since this was drawn has the address now: leave it. The entry it
+    // leads to is marked when that is drawn.
+    if (latest.current !== current || hasMovedOn(location.key)) return;
     const state = ownedBy(current.owner, { ...current.state, rosterEntry: current.name });
     const link = current.params.toString();
     const isWritten = link === new URLSearchParams(location.search).toString();
