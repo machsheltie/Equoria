@@ -2,19 +2,17 @@
  * Story 7-2: Groom Personality Display
  * Acceptance Criteria Tests
  *
- * FR-G2: Players understand their groom's personality and its effects
- * so they can tell their grooms apart.
- *
- * AC1: Personality type and trait influences visible
- * AC2: Personality affects specific horse traits
+ * AC1: Personality name and its one-line description shown
+ * AC2: Nothing else is claimed (owner ruling Q-DESK-1101 A, 2026-12-23,
+ *      Equoria-rffq9). Old contract: the panel also listed trait influences
+ *      (Speed, Agility, Performance and others), an 'Overall Effectiveness' rating
+ *      and a 'Career Development' note. Nothing in the game applies any of them.
  * AC3: No horse or temperament fit shown (Q-DESK-546 A, Q-DESK-559 A, 2026-12-09,
  *      Equoria-ppll8). Old contract: AC3 'Compatibility with horse personalities
  *      shown' (a compatibility-ratings list per personality, and descriptions such as
  *      'Excels with sensitive or nervous horses'). New ruling: a groom's fit shows only
  *      once the groom's stars reveal it, so the personality panel and tooltip say
  *      nothing about which horses or temperaments a personality suits.
- * AC4: Effectiveness ratings displayed
- * AC5: Personality develops over career
  */
 
 import React from 'react';
@@ -22,11 +20,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import GroomPersonalityBadge from '../groom/GroomPersonalityBadge';
 import GroomPersonalityDisplay from '../groom/GroomPersonalityDisplay';
-import {
-  getPersonalityInfo,
-  magnitudeColorClass,
-  personalityData,
-} from '../../types/groomPersonality';
+import { getPersonalityInfo, personalityData } from '../../types/groomPersonality';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Helper function tests (inline — must test now per testing strategy)
@@ -38,7 +32,6 @@ describe('groomPersonality helpers', () => {
       const info = getPersonalityInfo('gentle');
       expect(info.label).toBe('Gentle');
       expect(info.icon).toBe('🌿');
-      expect(info.traitInfluences.length).toBeGreaterThan(0);
     });
 
     it('returns energetic personality info', () => {
@@ -68,27 +61,16 @@ describe('groomPersonality helpers', () => {
     });
   });
 
-  describe('magnitudeColorClass', () => {
-    it('returns green bold for high magnitude', () => {
-      const cls = magnitudeColorClass('high');
-      expect(cls).toContain('green');
-      expect(cls).toContain('bold');
-    });
-
-    it('returns amber for medium magnitude', () => {
-      expect(magnitudeColorClass('medium')).toContain('amber');
-    });
-
-    it('returns slate for low magnitude', () => {
-      expect(magnitudeColorClass('low')).toContain('slate');
-    });
-  });
-
   describe('personalityData completeness', () => {
-    it('all four personalities have traitInfluences', () => {
-      for (const personality of Object.keys(personalityData)) {
-        const info = personalityData[personality as keyof typeof personalityData];
-        expect(info.traitInfluences.length).toBeGreaterThan(0);
+    it('holds only what the game shows or styles (Q-DESK-1101 A)', () => {
+      for (const info of Object.values(personalityData)) {
+        expect(Object.keys(info).sort()).toEqual([
+          'badgeClass',
+          'colorClass',
+          'description',
+          'icon',
+          'label',
+        ]);
       }
     });
 
@@ -98,21 +80,14 @@ describe('groomPersonality helpers', () => {
         expect(info).not.toHaveProperty('compatibilityRatings');
       }
     });
-
-    it('all personalities have a development note', () => {
-      for (const personality of Object.keys(personalityData)) {
-        const info = personalityData[personality as keyof typeof personalityData];
-        expect(info.developmentNote.length).toBeGreaterThan(10);
-      }
-    });
   });
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
-// AC1: Personality type and trait influences visible
+// AC1: Personality name and description visible
 // ──────────────────────────────────────────────────────────────────────────────
 
-describe('AC1: Personality type and trait influences visible', () => {
+describe('AC1: Personality name and description visible', () => {
   it('GroomPersonalityBadge shows personality label', () => {
     render(<GroomPersonalityBadge personality="gentle" />);
     expect(screen.getByText('Gentle')).toBeInTheDocument();
@@ -139,18 +114,6 @@ describe('AC1: Personality type and trait influences visible', () => {
     expect(desc.textContent).toMatch(/calm|trust/i);
   });
 
-  it('GroomPersonalityDisplay shows trait influences section', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    expect(screen.getByTestId('trait-influences')).toBeInTheDocument();
-  });
-
-  it('displays multiple trait influences for gentle personality', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    // Gentle has: Bonding, Obedience
-    expect(screen.getByText('Bonding')).toBeInTheDocument();
-    expect(screen.getByText('Obedience')).toBeInTheDocument();
-  });
-
   it('all four personality badges render without error', () => {
     const personalities = ['gentle', 'energetic', 'patient', 'strict'];
     personalities.forEach((p) => {
@@ -164,41 +127,16 @@ describe('AC1: Personality type and trait influences visible', () => {
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
-// AC2: Personality affects specific horse traits
+// AC2: Nothing else is claimed (Q-DESK-1101 A)
 // ──────────────────────────────────────────────────────────────────────────────
 
-describe('AC2: Personality affects specific horse traits', () => {
-  it('energetic personality boosts Agility (high)', () => {
-    render(<GroomPersonalityDisplay personality="energetic" />);
-    const agilityCell = screen.getByTestId('trait-agility');
-    expect(agilityCell.textContent).toMatch(/high/i);
-  });
-
-  it('patient personality boosts Intelligence (high)', () => {
-    render(<GroomPersonalityDisplay personality="patient" />);
-    const intelligenceCell = screen.getByTestId('trait-intelligence');
-    expect(intelligenceCell.textContent).toMatch(/high/i);
-  });
-
-  it('strict personality boosts Discipline (high)', () => {
-    render(<GroomPersonalityDisplay personality="strict" />);
-    const disciplineCell = screen.getByTestId('trait-discipline');
-    expect(disciplineCell.textContent).toMatch(/high/i);
-  });
-
-  it('gentle personality boosts Bonding (high)', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    const bondingCell = screen.getByTestId('trait-bonding');
-    expect(bondingCell.textContent).toMatch(/high/i);
-  });
-
-  it('different personalities show different trait sets', () => {
-    const { unmount } = render(<GroomPersonalityDisplay personality="gentle" />);
-    expect(screen.queryByText('Agility')).not.toBeInTheDocument();
-    unmount();
-
-    render(<GroomPersonalityDisplay personality="energetic" />);
-    expect(screen.getByText('Agility')).toBeInTheDocument();
+describe('AC2: the panel shows only the name and the description', () => {
+  it.each(['gentle', 'energetic', 'patient', 'strict'])('%s panel', (personality) => {
+    render(<GroomPersonalityDisplay personality={personality} />);
+    const { label, icon, description } = getPersonalityInfo(personality);
+    expect(screen.getByTestId('personality-display').textContent).toBe(
+      `${icon}${label} Personality${description}`
+    );
   });
 });
 
@@ -240,83 +178,6 @@ describe('AC3: No horse or temperament fit shown', () => {
       expect(personalityData[personality].description).not.toMatch(fitWording);
     }
   );
-});
-
-// ──────────────────────────────────────────────────────────────────────────────
-// AC4: Effectiveness ratings displayed
-// ──────────────────────────────────────────────────────────────────────────────
-
-describe('AC4: Effectiveness ratings displayed', () => {
-  it('shows effectiveness rating badge', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    expect(screen.getByTestId('effectiveness-rating')).toBeInTheDocument();
-  });
-
-  it('gentle personality shows high effectiveness', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    expect(screen.getByTestId('effectiveness-rating').textContent).toMatch(/high/i);
-  });
-
-  it('energetic personality shows high effectiveness', () => {
-    render(<GroomPersonalityDisplay personality="energetic" />);
-    expect(screen.getByTestId('effectiveness-rating').textContent).toMatch(/high/i);
-  });
-
-  it('patient personality shows high effectiveness', () => {
-    render(<GroomPersonalityDisplay personality="patient" />);
-    expect(screen.getByTestId('effectiveness-rating').textContent).toMatch(/high/i);
-  });
-
-  it('strict personality shows high effectiveness', () => {
-    render(<GroomPersonalityDisplay personality="strict" />);
-    expect(screen.getByTestId('effectiveness-rating').textContent).toMatch(/high/i);
-  });
-});
-
-// ──────────────────────────────────────────────────────────────────────────────
-// AC5: Personality develops over career
-// ──────────────────────────────────────────────────────────────────────────────
-
-describe('AC5: Personality develops over career', () => {
-  it('shows career development note section', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    expect(screen.getByTestId('development-note')).toBeInTheDocument();
-  });
-
-  it('development note contains career-relevant text', () => {
-    render(<GroomPersonalityDisplay personality="gentle" />);
-    const note = screen.getByTestId('development-note');
-    expect(note.textContent).toMatch(/career|over|time|years/i);
-  });
-
-  it('shows experience level label for experienced groom', () => {
-    render(<GroomPersonalityDisplay personality="energetic" experience={7} />);
-    const note = screen.getByTestId('development-note');
-    expect(note.textContent).toMatch(/experienced|7/i);
-  });
-
-  it('shows Veteran label for 10+ years experience', () => {
-    render(<GroomPersonalityDisplay personality="strict" experience={12} />);
-    const note = screen.getByTestId('development-note');
-    expect(note.textContent).toMatch(/veteran|12/i);
-  });
-
-  it('shows Early Career for 0 or 1 year experience', () => {
-    render(<GroomPersonalityDisplay personality="patient" experience={1} />);
-    const note = screen.getByTestId('development-note');
-    expect(note.textContent).toMatch(/early career|1/i);
-  });
-
-  it('development note is personality-specific', () => {
-    const { unmount } = render(<GroomPersonalityDisplay personality="gentle" />);
-    const gentleNote = screen.getByTestId('development-note').textContent;
-    unmount();
-
-    render(<GroomPersonalityDisplay personality="strict" />);
-    const strictNote = screen.getByTestId('development-note').textContent;
-
-    expect(gentleNote).not.toBe(strictNote);
-  });
 });
 
 // ──────────────────────────────────────────────────────────────────────────────

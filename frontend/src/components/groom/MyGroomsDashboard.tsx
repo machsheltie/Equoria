@@ -471,10 +471,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                 </button>
                 {expandedPersonalityId === groom.id && (
                   <div className="mt-2" data-testid={`personality-panel-${groom.id}`}>
-                    <GroomPersonalityDisplay
-                      personality={groom.personality}
-                      experience={groom.experience}
-                    />
+                    <GroomPersonalityDisplay personality={groom.personality} />
                   </div>
                 )}
               </div>

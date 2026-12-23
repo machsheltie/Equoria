@@ -1,65 +1,19 @@
 /**
  * GroomPersonalityDisplay Component
  *
- * Full personality panel displaying:
- * - Personality type icon and description
- * - Trait influences (which horse traits are boosted)
- * - Overall effectiveness rating
- * - Career development note
- *
- * Used in groom profile views and detail panels.
+ * The groom personality's name and its one-line description, and nothing else
+ * (owner ruling Q-DESK-1101 A).
  */
 
 import React from 'react';
-import {
-  getPersonalityInfo,
-  magnitudeColorClass,
-  type TraitInfluence,
-} from '../../types/groomPersonality';
+import { getPersonalityInfo } from '../../types/groomPersonality';
 
 interface GroomPersonalityDisplayProps {
   personality: string;
-  /** Groom's years of experience (affects development note context) */
-  experience?: number;
 }
 
-const TraitInfluenceRow: React.FC<{ influence: TraitInfluence }> = ({ influence }) => (
-  <div className="flex items-center justify-between py-1.5 border-b border-[rgba(37,99,235,0.3)] last:border-0">
-    <span className="text-sm text-[rgb(220,235,255)]">{influence.trait}</span>
-    <span
-      className={`text-sm capitalize ${magnitudeColorClass(influence.magnitude)}`}
-      data-testid={`trait-${influence.trait.toLowerCase().replace(/\s+/g, '-')}`}
-    >
-      {influence.magnitude === 'high'
-        ? '▲▲ High'
-        : influence.magnitude === 'medium'
-          ? '▲ Medium'
-          : '● Low'}
-    </span>
-  </div>
-);
-
-const GroomPersonalityDisplay: React.FC<GroomPersonalityDisplayProps> = ({
-  personality,
-  experience = 0,
-}) => {
+const GroomPersonalityDisplay: React.FC<GroomPersonalityDisplayProps> = ({ personality }) => {
   const info = getPersonalityInfo(personality);
-
-  const effectivenessColor =
-    info.effectivenessRating === 'high'
-      ? 'text-emerald-400 bg-[rgba(16,185,129,0.1)] border-emerald-500/30'
-      : info.effectivenessRating === 'medium'
-        ? 'text-amber-400 bg-[var(--alpha-gold-primary-10)] border-[var(--alpha-gold-primary-30)]'
-        : 'text-slate-400 bg-[rgba(15,35,70,0.3)] border-[rgba(37,99,235,0.3)]';
-
-  const experienceLabel =
-    experience >= 10
-      ? 'Veteran'
-      : experience >= 5
-        ? 'Experienced'
-        : experience >= 2
-          ? 'Developing'
-          : 'Early Career';
 
   return (
     <div
@@ -67,7 +21,6 @@ const GroomPersonalityDisplay: React.FC<GroomPersonalityDisplayProps> = ({
       data-testid="personality-display"
       aria-label={`Personality display: ${info.label}`}
     >
-      {/* Header */}
       <div className={`px-4 py-3 flex items-center gap-3 ${info.colorClass}`}>
         <span className="text-2xl" role="img" aria-hidden="true">
           {info.icon}
@@ -79,47 +32,6 @@ const GroomPersonalityDisplay: React.FC<GroomPersonalityDisplayProps> = ({
           <p className="text-xs opacity-80" data-testid="personality-description">
             {info.description}
           </p>
-        </div>
-      </div>
-
-      <div className="bg-[rgba(15,35,70,0.4)] px-4 py-4 space-y-4">
-        {/* Effectiveness Rating */}
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-[rgb(220,235,255)]">Overall Effectiveness</span>
-          <span
-            className={`text-xs font-bold px-2 py-1 rounded-full border capitalize ${effectivenessColor}`}
-            data-testid="effectiveness-rating"
-          >
-            {info.effectivenessRating}
-          </span>
-        </div>
-
-        {/* Trait Influences */}
-        <div>
-          <h5 className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-2">
-            Trait Influences
-          </h5>
-          <div data-testid="trait-influences">
-            {info.traitInfluences.map((influence) => (
-              <TraitInfluenceRow key={influence.trait} influence={influence} />
-            ))}
-          </div>
-        </div>
-
-        {/* Career Development Note */}
-        <div
-          className="bg-[rgba(15,35,70,0.3)] rounded-md p-3 border border-[rgba(37,99,235,0.3)]"
-          data-testid="development-note"
-        >
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">
-            Career Development
-            {experience > 0 && (
-              <span className="ml-2 normal-case font-normal text-slate-400">
-                — {experienceLabel} ({experience} yr{experience !== 1 ? 's' : ''})
-              </span>
-            )}
-          </p>
-          <p className="text-sm text-slate-400">{info.developmentNote}</p>
         </div>
       </div>
     </div>
