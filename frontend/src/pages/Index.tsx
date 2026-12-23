@@ -34,9 +34,12 @@ import { CooldownTimer } from '@/components/common/CooldownTimer';
 import { CareChip } from '@/components/common/CareChip';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import {
+  cannotTrainLabel,
   careChipStatus,
-  trainingCooldownChip,
+  healthStopsTraining,
   horseNeedsCare,
+  trainingChip,
+  vettedChipStatus,
 } from '@/lib/utils/care-status-utils';
 import { useReadyToTrainCount } from '@/hooks/api/useTraining';
 import type { HorseCardData } from '@/lib/api-client';
@@ -72,7 +75,7 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
     { label: 'FCS', value: getStat(horse, 'focus') },
   ];
 
-  const cooldown = trainingCooldownChip(horse.trainingCooldown);
+  const training = trainingChip(horse);
 
   // Equoria-55bo.6 — championship frame. `hasChampionship` is REAL
   // backend-derived data (>=1 actual 1st-place CompetitionResult, counted by
@@ -158,18 +161,19 @@ function HorseCard({ horse }: { horse: HorseCardData }) {
       <div className="px-4 pt-2">
         <CooldownTimer
           endsAt={typeof horse.trainingCooldown === 'string' ? horse.trainingCooldown : null}
+          notReadyLabel={healthStopsTraining(horse) ? cannotTrainLabel : undefined}
           label="Training"
           compact
         />
       </div>
 
-      {/* Care strip */}
-      <div className="flex gap-1 px-3 py-3 mt-2 border-t border-[var(--glass-border)] overflow-hidden">
+      {/* Care strip: five marks are wider than a narrow card, so they wrap */}
+      <div className="flex flex-wrap gap-1 px-3 py-3 mt-2 border-t border-[var(--glass-border)]">
         <CareChip label="Fed" status={careChipStatus(horse.lastFedDate, 1, 3)} />
         <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
         <CareChip label="Groomed" status={careChipStatus(horse.lastGroomed, 3, 7)} />
-        <CareChip label="Vetted" status={careChipStatus(horse.lastVettedDate, 7, 14)} />
-        <CareChip label={cooldown.label} status={cooldown.status} />
+        <CareChip label="Vetted" status={vettedChipStatus(horse)} />
+        <CareChip label={training.label} status={training.status} />
       </div>
     </Surface>
   );

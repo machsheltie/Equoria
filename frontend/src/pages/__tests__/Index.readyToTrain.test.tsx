@@ -66,6 +66,17 @@ describe('Ready to Train counts (Equoria-aycdv)', () => {
     await waitFor(() => expect(value).toHaveTextContent(/^1$/));
   });
 
+  it('the side panel timers never say Ready for a horse in Bad health (Equoria-c1pq1)', async () => {
+    stub(() => HttpResponse.json({ success: true, data: verdicts }));
+    renderHub(<AsidePanel />);
+
+    const rowOf = (name: string) => screen.getByText(name).parentElement as HTMLElement;
+    await screen.findByText('Pale Ember');
+    expect(rowOf('Pale Ember')).toHaveTextContent("Can't Train");
+    expect(rowOf('Pale Ember')).not.toHaveTextContent(/ready/i);
+    expect(rowOf('Moonlit')).toHaveTextContent('Ready!');
+  });
+
   it('the side panel shows "—", not a count, when the verdict cannot load', async () => {
     stub(() => HttpResponse.json({ success: false, message: 'boom' }, { status: 500 }));
     renderHub(<AsidePanel />);

@@ -13,7 +13,7 @@
  */
 
 import { cn, getBreedName } from '@/lib/utils';
-import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-utils';
+import { careChipStatus, trainingChip, vettedChipStatus } from '@/lib/utils/care-status-utils';
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
 import { CareChip } from '@/components/common/CareChip';
 import { HorsePicture } from './HorsePicture';
@@ -66,7 +66,7 @@ export function HorseCard({
   // No trait chip: the list's single `trait` column is a dead legacy value that
   // nothing writes and that ignores reveal state; revealed traits show on the
   // Genetics tab (Equoria-icfnx).
-  const cooldown = trainingCooldownChip(horse.trainingCooldown);
+  const training = trainingChip(horse);
   // Equoria-yyn7 — in-foal indicator so users can manage multiple pregnant
   // mares from list/grid views without drilling into each HorseDetailPage.
   // Reuses the same gestation math as PregnancyFeedingPanel (no new API call).
@@ -202,14 +202,14 @@ export function HorseCard({
         </div>
       )}
 
-      {/* Care strip */}
+      {/* Care strip: five marks are wider than a narrow card, so they wrap */}
       {!hideCareStrip && (
-        <div className="flex gap-1 px-3 py-3 mt-2 border-t border-[var(--glass-border)] overflow-hidden">
+        <div className="flex flex-wrap gap-1 px-3 py-3 mt-2 border-t border-[var(--glass-border)]">
           <CareChip label="Fed" status={careChipStatus(horse.lastFedDate, 1, 3)} />
           <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
           <CareChip label="Groomed" status={careChipStatus(horse.lastGroomed, 3, 7)} />
-          <CareChip label="Vetted" status={careChipStatus(horse.lastVettedDate, 7, 14)} />
-          <CareChip label={cooldown.label} status={cooldown.status} />
+          <CareChip label="Vetted" status={vettedChipStatus(horse)} />
+          <CareChip label={training.label} status={training.status} />
         </div>
       )}
     </button>

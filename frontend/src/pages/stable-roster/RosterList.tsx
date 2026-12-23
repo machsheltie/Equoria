@@ -9,7 +9,7 @@ import { BadHealthLine, badHealthSentence } from '@/components/horse/BadHealthLi
 import { HorsePicture } from '@/components/horse/HorsePicture';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
-import { careChipStatus, trainingCooldownChip } from '@/lib/utils/care-status-utils';
+import { careChipStatus, trainingChip } from '@/lib/utils/care-status-utils';
 import './rosterList.css';
 
 const statNames: (keyof SimpleHorseStats)[] = [
@@ -37,7 +37,7 @@ function topStatOf(horse: HorseCardData) {
 
 function RosterListRow({ horse, onOpen }: { horse: HorseCardData; onOpen: () => void }) {
   const topStat = topStatOf(horse);
-  const cooldown = trainingCooldownChip(horse.trainingCooldown);
+  const training = trainingChip(horse);
   const badHealth = badHealthSentence(horse);
   const badHealthId = useId();
 
@@ -58,10 +58,10 @@ function RosterListRow({ horse, onOpen }: { horse: HorseCardData; onOpen: () => 
       <span className="roster-list__care">
         <CareChip label="Fed" status={careChipStatus(horse.lastFedDate, 1, 3)} />
         <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
-        <CareChip label={cooldown.label} status={cooldown.status} />
+        <CareChip label={training.label} status={training.status} />
       </span>
       <span className="roster-list__cooldown">
-        {cooldown.status === 'warn' ? 'On cooldown' : 'Ready'}
+        {{ warn: 'On cooldown', bad: training.label, good: 'Ready' }[training.status]}
       </span>
       {badHealth && (
         // Hidden here because the row is described by it: said once, not twice.

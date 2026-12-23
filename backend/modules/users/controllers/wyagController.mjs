@@ -21,6 +21,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { resultsOfPlayer } from '../rules/playerResults.mjs';
 import { revealNewsLine, traitRevealedType, traitWindowEndedType } from '../../traits/index.mjs';
 import { staffItemRevealedType, staffNewsLine, staffStarGainedType } from '../../staff/index.mjs';
@@ -306,16 +307,28 @@ export async function getWhileYouWereGone(req, res) {
     //    "training happened": a freshly-trained horse has a FUTURE cooldown and
     //    is excluded by `lte: now`. trainingCooldown is the cooldown-end
     //    timestamp (backend/utils/trainingCooldown.mjs#setCooldown).
+    //    A horse in Bad health is left out: the train call refuses it (Equoria-c1pq1).
     try {
-      const readyHorses = await prisma.horse.findMany({
+      const restedHorses = await prisma.horse.findMany({
         where: {
           userId,
           trainingCooldown: { gte: since, lte: now },
         },
-        select: { id: true, name: true, trainingCooldown: true },
+        select: {
+          id: true,
+          name: true,
+          trainingCooldown: true,
+          // What hasBadHealth reads.
+          age: true,
+          dateOfBirth: true,
+          healthStatus: true,
+          lastFedDate: true,
+          hungerSince: true,
+          lastVettedDate: true,
+        },
         orderBy: { trainingCooldown: 'desc' },
-        take: 2,
       });
+      const readyHorses = restedHorses.filter(h => !hasBadHealth(h, now)).slice(0, 2);
 
       for (const h of readyHorses) {
         items.push({

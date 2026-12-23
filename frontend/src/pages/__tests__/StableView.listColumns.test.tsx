@@ -111,7 +111,13 @@ describe('StableView — list view columns (Equoria-9spb2)', () => {
     expect(within(row).getByText(sentence)).toBeInTheDocument();
     expect(row).toHaveAccessibleDescription(sentence);
 
+    // The server refuses to train it, so no mark says it can (Equoria-c1pq1).
+    expect(row).not.toHaveTextContent(/can train|ready/i);
+    expect(within(row).getByText("✗ Can't Train")).toBeInTheDocument();
+
     const well = screen.getByRole('button', { name: /Quiet Harbor/ });
+    expect(within(well).getByText('✓ Can Train')).toBeInTheDocument();
+    expect(within(well).getByText('Ready')).toBeInTheDocument();
     expect(well).not.toHaveAttribute('aria-describedby');
     expect(within(well).queryByText(/bad health/)).not.toBeInTheDocument();
   });

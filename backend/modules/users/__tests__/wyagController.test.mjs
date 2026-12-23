@@ -460,3 +460,63 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     expect(byType['market-sale']).toBe(6);
   });
 });
+
+// ─── Ready to train means the server would train it (Equoria-c1pq1) ───────────
+
+describe('GET /api/v1/while-you-were-gone — ready to train and health (Equoria-c1pq1)', () => {
+  const cleanupHealth = createCleanupTracker();
+  const horseIds = [];
+  let owner;
+  let ownerToken;
+
+  beforeAll(async () => {
+    const hex = randomBytes(6).toString('hex');
+    owner = await prisma.user.create({
+      data: {
+        emailVerified: true,
+        email: `wyag-health-${hex}@test.com`,
+        username: `wyagh${hex}`,
+        password: 'irrelevant-hash',
+        firstName: 'Wyag',
+        lastName: 'Health',
+      },
+    });
+    ownerToken = generateTestToken({ id: owner.id, email: owner.email, role: 'user' });
+    cleanupHealth.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
+    cleanupHealth.add(() => prisma.user.delete({ where: { id: owner.id } }), 'user');
+
+    const cared = { lastFedDate: hoursAgo(1), lastVettedDate: hoursAgo(1) };
+    // The two in Bad health finished resting last, so they come first in the read.
+    for (const [name, cooldownHours, care] of [
+      ['Unvetted', 0.25, { ...cared, lastVettedDate: null }],
+      ['OldFinding', 0.5, { ...cared, healthStatus: 'Injured' }],
+      ['Well', 1, cared],
+    ]) {
+      await createTestHorse(
+        prisma,
+        {
+          name: `TestFixture-WYAGHealth-${name}-${hex}`,
+          sex: 'Mare',
+          // Five game years: a week is a year.
+          dateOfBirth: hoursAgo(24 * 7 * 5),
+          userId: owner.id,
+          trainingCooldown: hoursAgo(cooldownHours),
+          ...care,
+        },
+        horseIds,
+      );
+    }
+  }, 60000);
+
+  afterAll(() => cleanupHealth.run(), 60000);
+
+  it('announces the healthy horse and neither horse in Bad health', async () => {
+    const res = await request(app)
+      .get(`/api/v1/while-you-were-gone?since=${encodeURIComponent(hoursAgo(2).toISOString())}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(res.status).toBe(200);
+    const ready = res.body.data.items.filter(i => i.type === 'training-complete');
+    expect(ready.map(i => i.metadata.horseId)).toEqual([horseIds[2]]);
+  });
+});

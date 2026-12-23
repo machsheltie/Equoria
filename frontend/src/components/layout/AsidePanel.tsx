@@ -11,7 +11,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
 import { CooldownTimer } from '@/components/common/CooldownTimer';
 import { useReadyToTrainCount } from '@/hooks/api/useTraining';
-import { horseNeedsCare } from '@/lib/utils/care-status-utils';
+import {
+  cannotTrainLabel,
+  healthStopsTraining,
+  horseNeedsCare,
+} from '@/lib/utils/care-status-utils';
 
 export function AsidePanel() {
   const { user } = useAuth();
@@ -19,7 +23,7 @@ export function AsidePanel() {
 
   // Unknown balance is "—", never a believable 0 (Equoria-bvddn.39); a real 0 stays 0.
   const balance = user?.money == null ? '—' : `${user.money.toLocaleString()} EQ`;
-  const horseList = (Array.isArray(horses) ? horses : []) as unknown as Record<string, unknown>[];
+  const horseList = Array.isArray(horses) ? horses : [];
   // Unknown until the list has loaded: an empty `horseList` also stands in for
   // "still loading" and "failed", and must not read as zero horses
   // (Equoria-pm0gu, doctrine §4).
@@ -71,10 +75,11 @@ export function AsidePanel() {
         ) : (
           <div className="space-y-2">
             {horseList.map((h) => (
-              <div key={h.id as number} className="flex items-center justify-between py-1">
-                <span className="text-xs text-[var(--text-secondary)]">{h.name as string}</span>
+              <div key={h.id} className="flex items-center justify-between py-1">
+                <span className="text-xs text-[var(--text-secondary)]">{h.name}</span>
                 <CooldownTimer
-                  endsAt={(h.trainingCooldown as string) ?? null}
+                  endsAt={h.trainingCooldown ?? null}
+                  notReadyLabel={healthStopsTraining(h) ? cannotTrainLabel : undefined}
                   label="Training"
                   compact
                 />
