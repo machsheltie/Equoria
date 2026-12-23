@@ -155,7 +155,9 @@ describe.each(showTypes)(
       // Third still fails, so the show keeps its staged ordering and is recovered again
       // (the tries are reset so that none of these runs meets a quarantined show).
       await prisma.show.update({ where: { id: show.showId }, data: { executionAttempts: 0 } });
-      await Promise.all([run(show.showId), run(show.showId)]);
+      const recover = () => run(show.showId);
+      // Both queue on second's row, so both have planned to pay second place.
+      await raceBehindLock(barrierClient, userRowLock(second.owner.id), [recover, recover]);
       await run(show.showId);
       await expectPaidOnce(show, second, share, secondMoney);
       expect(await coinsInPlay(show)).toBe(coinsBefore);
@@ -363,6 +365,34 @@ describe.each(showTypes)(
       ]);
 
       await expectPaidOnce(show, second, show.prize * 0.3, secondMoney);
+    }, 180_000);
+
+    it('two recoveries at once pay a vanished third place once although the escrow could pay it twice (Equoria-w2fll)', async () => {
+      const show = await build();
+      const { second, third } = await payOnlyTheWinner(show);
+      const coinsBefore = await coinsInPlay(show);
+      const thirdMoney = await moneyOf(third.owner.id);
+      await prisma.horse.delete({ where: { id: third.horse.id } });
+      await resetTries(show.showId);
+
+      // Second place still fails, so its 30% stays in the escrow: only the ledger row of the first
+      // payment keeps the other recovery from taking third's 20% out of it again.
+      const recover = () => run(show.showId);
+      await raceBehindLock(barrierClient, userRowLock(third.owner.id), [recover, recover]);
+
+      const share = show.prize * 0.2;
+      expect((await readShow(show.showId)).prizeEscrow).toBe(show.prize * 0.3);
+      expect(await moneyOf(third.owner.id)).toBe(thirdMoney + share);
+      expect((await payoutsTo(show.showId, third.owner.id)).map(Math.abs)).toEqual([share]);
+      expect(await ownerXp(third.owner.id)).toEqual(once(10));
+      expect(await coinsInPlay(show)).toBe(coinsBefore);
+
+      await poison(second.horse.id, 0);
+      await resetTries(show.showId);
+      await run(show.showId);
+      await expectNothingStranded(show, coinsBefore);
+      expect(await moneyOf(third.owner.id)).toBe(thirdMoney + share);
+      expect(await ownerXp(third.owner.id)).toEqual(once(10));
     }, 180_000);
 
     it('coins paid without the XP (Equoria-0mnse): the repair gives the XP once, also when two repairs overlap, and no coin', async () => {

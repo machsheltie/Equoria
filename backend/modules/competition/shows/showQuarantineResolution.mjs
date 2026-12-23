@@ -245,6 +245,20 @@ function checkConservation(before, after) {
   };
 }
 
+/** The show as it stands now and what settling it would do; refused when its placements are unreadable. */
+async function loadSettlementPlan(tx, showId) {
+  const live = await loadQuarantinedShow(tx, showId);
+  const plan = planQuarantinedSettlement(live);
+  if (!plan.ordering) {
+    throw refusal(
+      'The staged placements of this show cannot be read. Use Diagnose and hand the report to Claude Code or Codex.',
+      422,
+      'stagedOrderingUnreadable',
+    );
+  }
+  return { live, plan, userIds: settlementUserIds(live, plan) };
+}
+
 /**
  * The settlement both tools run, inside the caller's transaction.
  *
@@ -263,32 +277,29 @@ async function settleQuarantinedInTx(
   // time-back apply, undo or hold change holding it is waited out, and waits for
   // this settlement in turn, so the show is never settled while apply moves dates.
   await takeJobBarrierSharedTx(tx);
-  const live = await loadQuarantinedShow(tx, showId);
-  const plan = planQuarantinedSettlement(live);
-  if (!plan.ordering) {
-    throw refusal(
-      'The staged placements of this show cannot be read. Use Diagnose and hand the report to Claude Code or Codex.',
-      422,
-      'stagedOrderingUnreadable',
-    );
-  }
+  // The first plan only says whom to lock; a payout still in flight can change it (Equoria-w2fll).
+  const first = await loadSettlementPlan(tx, showId);
+  // Lock order (Equoria-mwjst.2): after the barrier, the User rows it pays, ascending, FIRST, as
+  // the entry, the ridden payout and the conformation settlement take theirs; then the show, then
+  // the horses, then the system accounts, and the Monthly totals last of all (Equoria-mwjst.4).
+  // FOR NO KEY UPDATE, as an UPDATE of money takes: a conformation settlement holding one of these
+  // players' horses still gets the key-share lock its result rows take on the player. With FOR
+  // UPDATE, taken after the claim, Run Show held the player and waited for the horse while the
+  // settlement held the horse and waited for the player: a deadlock.
+  await lockUserRowsTx(tx, first.userIds);
+  // Equoria-yu25a: a club show's unpaid share goes back to its club; the Club row after the Users, before the show.
+  await lockClubRowTx(tx, first.live.createdByClubId);
+  // The plan that is settled is made under the show row lock every payout takes. A player it pays who
+  // is not locked yet cannot be locked now, after the show: refused, a test run too.
+  await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
+  const { live, plan, userIds } = await loadSettlementPlan(tx, showId);
   const digest = planDigest(live, plan);
-  if (expectedDigest !== undefined && digest !== expectedDigest) {
+  if (
+    (expectedDigest !== undefined && digest !== expectedDigest) ||
+    userIds.some(id => !first.userIds.includes(id))
+  ) {
     throw refusal('The show changed since its test run. Test run it again.', 409, 'testRunStale');
   }
-  // Lock order (Equoria-mwjst.2): after the barrier, the User rows it pays, ascending, FIRST, as
-  // the entry, the ridden payout and the conformation settlement take theirs;
-  // then the show (its claim), then the horses, then the system accounts, and
-  // the Monthly totals last of all (Equoria-mwjst.4).
-  // FOR NO KEY UPDATE, as an UPDATE of money takes: a conformation settlement
-  // holding one of these players' horses still gets the key-share lock its
-  // result rows take on the player. With FOR UPDATE, taken after the claim,
-  // Run Show held the player and waited for the horse while the settlement held
-  // the horse and waited for the player: a deadlock.
-  const userIds = settlementUserIds(live, plan);
-  await lockUserRowsTx(tx, userIds);
-  // Equoria-yu25a: a club show's unpaid share goes back to its club; the Club row after the Users, before the show.
-  await lockClubRowTx(tx, live.createdByClubId);
   // The guard: only one run can flip quarantined -> completed.
   const claimed = await tx.show.updateMany({
     where: { id: showId, status: 'quarantined' },
