@@ -231,6 +231,19 @@ const savedMaskAnatomy = Object.freeze({
   }),
 });
 
+const irisBackground = hue => ({
+  irisBackgroundVersion: 1,
+  status: 'current',
+  breedingValues: { hue },
+  residuals: { hue: 0 },
+  provenance: { kind: 'inherited', axes: { hue: 'inherited' }, sources: {} },
+  problems: [],
+});
+
+const pigmentVectorWithIrisDepth = pigmentation => ({
+  birth: { iris: { pigmentation, amber: false } },
+});
+
 /**
  * A real genome run through the real molecular resolver. `phased` is
  * { chromosomeId: [copyAVariantIds, copyBVariantIds] } with resolved phase;
@@ -316,6 +329,112 @@ const anatomyFor = (name, ageDays = 70) => {
 };
 
 describe('molecular state plus saved local masks resolve eyes, skin, and each hoof', () => {
+  it.each([
+    [-3, 'darkBrown'],
+    [-2, 'brown'],
+    [-1, 'lightBrown'],
+    [0, 'hazel'],
+    [1, 'amber'],
+    [2, 'green'],
+    [3, 'blueGreen'],
+    [4, 'blue'],
+    [5, 'paleBlue'],
+  ])('resolves ordinary iris hue %s as %s from one explicit current block', (hue, expected) => {
+    const resolved = resolvedGenome({});
+    const result = resolveLocalPigmentAnatomy({
+      ...resolved,
+      pigmentVector: pigmentVectorWithIrisDepth(1),
+      irisBackgroundBlock: irisBackground(hue),
+      savedMaskAnatomy: {
+        ...savedMaskAnatomy,
+        eyes: {
+          left: { iris: 'brown', sclera: 'ordinary', sources: [] },
+          right: { iris: 'brown', sclera: 'ordinary', sources: [] },
+        },
+      },
+      ageDays: 70,
+    });
+
+    expect(result.eyes.left.baseIris).toBe(expected);
+    expect(result.eyes.right.baseIris).toBe(expected);
+  });
+
+  it('uses one ordinary iris background beneath molecular effects, then applies each saved white mask', () => {
+    const { molecular: dosageInput, interpretation } = resolvedGenome({});
+    const masks = {
+      ...savedMaskAnatomy,
+      eyes: {
+        left: { iris: 'partBlue', sclera: 'white', sources: ['splash'] },
+        right: { iris: 'brown', sclera: 'white', sources: [] },
+      },
+    };
+
+    const anatomy = resolveLocalPigmentAnatomy({
+      molecular: dosageInput,
+      interpretation,
+      pigmentVector: pigmentVectorWithIrisDepth(0.82),
+      irisBackgroundBlock: irisBackground(1.75),
+      savedMaskAnatomy: masks,
+      ageDays: 70,
+    });
+
+    expect(anatomy.eyes.left).toMatchObject({
+      baseIris: 'green',
+      visibleIris: 'sectoralGreen',
+      irisPigmentation: 0.82,
+      sclera: 'white',
+    });
+    expect(anatomy.eyes.right).toMatchObject({
+      baseIris: 'green',
+      visibleIris: 'green',
+      irisPigmentation: 0.82,
+      sclera: 'white',
+    });
+  });
+
+  it('keeps Tiger Eye, double-dilute and Champagne iris effects above an ordinary background', () => {
+    const background = irisBackground(1.75);
+    const vector = pigmentVectorWithIrisDepth(0.2);
+    const plainMasks = {
+      ...savedMaskAnatomy,
+      eyes: {
+        left: { iris: 'brown', sclera: 'ordinary', sources: [] },
+        right: { iris: 'brown', sclera: 'ordinary', sources: [] },
+      },
+    };
+    const resolveCase = (genome, ageDays = 70) => {
+      const resolved = resolvedGenome(genome);
+      return resolveLocalPigmentAnatomy({
+        ...resolved,
+        pigmentVector: vector,
+        irisBackgroundBlock: background,
+        savedMaskAnatomy: plainMasks,
+        ageDays,
+      }).eyes.left.baseIris;
+    };
+
+    expect(resolveCase(eyeCases.teTrans)).toBe('tigerEye');
+    expect(resolveCase(eyeCases.doubleCream)).toBe('paleBlueGreen');
+    expect(
+      resolveLocalPigmentAnatomy({
+        molecular: molecular({ SLC36A1_Ch: 1 }),
+        pigmentVector: vector,
+        irisBackgroundBlock: background,
+        savedMaskAnatomy: plainMasks,
+        ageDays: 0,
+      }).eyes.left.baseIris,
+    ).toBe('blueGreen');
+    expect(
+      resolveLocalPigmentAnatomy({
+        molecular: molecular({ SLC36A1_Ch: 1 }),
+        pigmentVector: vector,
+        irisBackgroundBlock: background,
+        savedMaskAnatomy: plainMasks,
+        ageDays: 14,
+      }).eyes.left.baseIris,
+    ).toBe('amber');
+  });
+
   it('stores each eye independently and layers a white sector over a tiger-eye iris', () => {
     const anatomy = anatomyFor('teTrans', 14);
 

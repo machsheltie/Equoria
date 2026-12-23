@@ -75,7 +75,129 @@ function blockWith(scores = {}) {
   return block;
 }
 
+const inheritedProvenance = traits => ({
+  kind: 'inherited',
+  axes: Object.fromEntries(traits.map(trait => [trait, 'inherited'])),
+  sources: {},
+});
+
+function facialFurnishingsWith({
+  upperLip = 0,
+  chin = 0,
+  whiskerLength = 0,
+  whiskerThickness = 0,
+  whiskerDensity = 0,
+} = {}) {
+  return {
+    facialFurnishingsVersion: 1,
+    status: 'current',
+    breedingValues: { upperLipFullness: upperLip, chinFullness: chin },
+    residuals: {
+      upperLipFullness: 0,
+      chinFullness: 0,
+      whiskerLength,
+      whiskerThickness,
+      whiskerDensity,
+    },
+    provenance: inheritedProvenance(['upperLipFullness', 'chinFullness']),
+    problems: [],
+  };
+}
+
+function longHairDetailWith({ forelock = 0, sharedFineness = 0, mane = 0, tail = 0, forelockFineness = 0 } = {}) {
+  return {
+    longHairDetailVersion: 1,
+    status: 'current',
+    breedingValues: { forelockLength: forelock, longHairFineness: sharedFineness },
+    residuals: {
+      forelockLength: 0,
+      maneFineness: mane,
+      tailFineness: tail,
+      forelockFineness,
+    },
+    provenance: inheritedProvenance(['forelockLength', 'longHairFineness']),
+    problems: [],
+  };
+}
+
 describe('known hair genes override the quantitative look (spec §10.2)', () => {
+  it('realizes facial furnishings and regional long-hair detail without taking over existing hair fields', () => {
+    const look = hairObservation({
+      hairBlock: blockWith({ maneLength: 800, feathering: 900 }),
+      facialFurnishingsBlock: facialFurnishingsWith({
+        upperLip: -2,
+        chin: 2,
+        whiskerLength: -2,
+        whiskerThickness: 0,
+        whiskerDensity: 2,
+      }),
+      longHairDetailBlock: longHairDetailWith({
+        forelock: 2,
+        sharedFineness: 1,
+        mane: -2,
+        tail: 0,
+        forelockFineness: 1,
+      }),
+      interpretation: interpret([]),
+    });
+
+    expect(look).toMatchObject({
+      maneLength: 'veryLong',
+      feathering: 'heavy',
+      coatTexture: 'straight',
+      facialFurnishings: {
+        upperLipFullness: 'absent',
+        chinFullness: 'pronounced',
+        whiskers: {
+          kind: 'sensoryHair',
+          length: 'short',
+          thickness: 'medium',
+          visibleDensity: 'dense',
+        },
+      },
+      longHairDetail: {
+        forelockLength: 'veryLong',
+        maneFineness: 'fine',
+        tailFineness: 'coarse',
+        forelockFineness: 'wiry',
+      },
+    });
+    expect(look.facialFurnishings.whiskers).not.toHaveProperty('present');
+    expect(look.facialFurnishings).not.toHaveProperty('beard');
+  });
+
+  it('isolates unreadable detail siblings while preserving molecular curl and each readable sibling', () => {
+    const facial = facialFurnishingsWith({ upperLip: 2 });
+    const longHair = longHairDetailWith({ forelock: 2 });
+    const malformedFacial = { ...facial, season: 'winter' };
+    const malformedLongHair = { ...longHair, longHairDetailVersion: 2 };
+
+    expect(
+      hairObservation({
+        hairBlock: blockWith(),
+        facialFurnishingsBlock: malformedFacial,
+        longHairDetailBlock: longHair,
+        interpretation: interpret([['CURLY_SP6', 1]]),
+      }),
+    ).toMatchObject({
+      coatTexture: 'curly',
+      facialFurnishings: null,
+      longHairDetail: { forelockLength: 'veryLong' },
+    });
+    expect(
+      hairObservation({
+        hairBlock: blockWith(),
+        facialFurnishingsBlock: facial,
+        longHairDetailBlock: malformedLongHair,
+        interpretation: interpret([['CURLY_SP6', 1]]),
+      }),
+    ).toMatchObject({
+      coatTexture: 'curly',
+      facialFurnishings: { upperLipFullness: 'pronounced' },
+      longHairDetail: null,
+    });
+  });
+
   it('no curly gene: the wave tendency gives straight or wavy, never curly', () => {
     expect(hairObservation({ hairBlock: blockWith(), interpretation: interpret([]) })).toMatchObject({
       coatTexture: 'straight',

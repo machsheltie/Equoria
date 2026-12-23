@@ -86,6 +86,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       // draw reuse the tendency model's inverse normal.
       'modules/horses/services/appearancePigmentConditionedDraw.mjs',
       'modules/horses/services/appearancePigmentModel.mjs',
+      // Equoria-8xxnf.44: the dark PRE regional helper reuses the inverse normal.
+      'modules/horses/services/appearanceRegionalWhorls.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
       // Equoria-8xxnf.16: the record's reading half, split out of it.
       'modules/horses/services/appearanceTendencyRecordReader.mjs',

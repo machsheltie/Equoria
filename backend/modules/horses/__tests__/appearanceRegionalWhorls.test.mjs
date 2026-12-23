@@ -9,6 +9,56 @@ import {
 
 const founder = id => founderRegionalWhorls('Andalusian', id);
 const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+const variance = values => {
+  const mean = average(values);
+  return values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
+};
+
+// PRE Table 4 body-neck estimates. Founder breeding-value variance is h²;
+// an outbred sibling group's Mendelian-sampling variance is h² / 2.
+const founderVarianceByTrait = Object.freeze({
+  circularRight: 0.89,
+  circularLeft: 0.832,
+  circularCenter: 0.88,
+  linearRight: 0.636,
+  linearLeft: 0.442,
+  linearCenter: 0.636,
+});
+const siblingVarianceByTrait = Object.freeze({
+  circularRight: 0.445,
+  circularLeft: 0.416,
+  circularCenter: 0.44,
+  linearRight: 0.318,
+  linearLeft: 0.221,
+  linearCenter: 0.318,
+});
+const table2Counts = Object.freeze({
+  circular: Object.freeze([38712, 37335, 38757, 38252, 2019]),
+  linear: Object.freeze([18910, 24325, 18906, 18571, 16671]),
+});
+
+function presenceCounts(blocks) {
+  const counts = { circular: [0, 0, 0, 0, 0], linear: [0, 0, 0, 0, 0] };
+  for (const block of blocks) {
+    const regions = observeRegionalWhorls(block);
+    for (const kind of Object.keys(counts)) {
+      const { right, center, left } = regions[kind];
+      [right, center, left, right && left, !right && !center && !left].forEach((flag, index) => {
+        counts[kind][index] += Number(flag);
+      });
+    }
+  }
+  return counts;
+}
+
+function expectTable2Rates(counts, n) {
+  for (const kind of Object.keys(table2Counts)) {
+    table2Counts[kind].forEach((count, index) => {
+      const p = count / 43398;
+      expect(Math.abs(counts[kind][index] / n - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / n));
+    });
+  }
+}
 
 describe('Equoria-8xxnf.44 | body and neck whorls', () => {
   it('pins the v1 replay stream to the regional model, not the unrelated hair-model version', () => {
@@ -42,6 +92,26 @@ describe('Equoria-8xxnf.44 | body and neck whorls', () => {
     }
   });
 
+  it('pins PRE founder breeding-value spread to the six Table 4 estimates', () => {
+    const founders = Array.from({ length: 12000 }, (_, index) => founder(index + 1));
+    for (const [key, expectedVariance] of Object.entries(founderVarianceByTrait)) {
+      expect(Math.abs(variance(founders.map(block => block.breedingValues[key])) - expectedVariance)).toBeLessThan(
+        0.025,
+      );
+    }
+  });
+
+  it('pins outbred sibling spread to half of each Table 4 estimate', () => {
+    const sire = founder(1);
+    const dam = founder(2);
+    const siblings = Array.from({ length: 12000 }, (_, index) => inheritRegionalWhorls(100001 + index, sire, dam));
+    for (const [key, expectedVariance] of Object.entries(siblingVarianceByTrait)) {
+      const parentalCenter = (sire.breedingValues[key] + dam.breedingValues[key]) / 2;
+      const deviations = siblings.map(block => block.breedingValues[key] - parentalCenter);
+      expect(Math.abs(variance(deviations) - expectedVariance)).toBeLessThan(0.02);
+    }
+  });
+
   it('replays a birth after serialization and ignores parental residuals', () => {
     const sire = founder(1);
     const dam = founder(2);
@@ -70,23 +140,15 @@ describe('Equoria-8xxnf.44 | body and neck whorls', () => {
 
   it('matches PRE Table 2 presence, bilateral overlap and absence across seeded founders', () => {
     const n = 12000;
-    const counts = { circular: [0, 0, 0, 0, 0], linear: [0, 0, 0, 0, 0] };
-    for (let id = 1; id <= n; id++) {
-      const regions = observeRegionalWhorls(founder(id));
-      for (const kind of Object.keys(counts)) {
-        const { right, center, left } = regions[kind];
-        [right, center, left, right && left, !right && !center && !left].forEach((flag, index) => {
-          counts[kind][index] += Number(flag);
-        });
-      }
-    }
-    const check = (observed, expected) =>
-      expected.forEach((count, i) => {
-        const p = count / 43398;
-        expect(Math.abs(observed[i] / n - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / n));
-      });
-    check(counts.circular, [38712, 37335, 38757, 38252, 2019]);
-    check(counts.linear, [18910, 24325, 18906, 18571, 16671]);
+    expectTable2Rates(presenceCounts(Array.from({ length: n }, (_, index) => founder(index + 1))), n);
+  });
+
+  it('keeps one seeded PRE foal generation near the Table 2 rates', () => {
+    const n = 12000;
+    const foals = Array.from({ length: n }, (_, index) =>
+      inheritRegionalWhorls(24001 + index, founder(index + 1), founder(12001 + index)),
+    );
+    expectTable2Rates(presenceCounts(foals), n);
   });
 });
 

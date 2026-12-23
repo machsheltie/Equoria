@@ -182,8 +182,6 @@ const longHairConfig = {
   residualTraits: longHairDetailResidualTraits,
 };
 
-export const irisBackgroundBlockProblems = block => blockProblems(block, irisConfig);
-export const coatStructureBlockProblems = block => blockProblems(block, coatConfig);
 export const facialFurnishingsBlockProblems = block => blockProblems(block, facialConfig);
 export const longHairDetailBlockProblems = block => blockProblems(block, longHairConfig);
 export const readIrisBackgroundBlock = block => readBlock(block, irisConfig);

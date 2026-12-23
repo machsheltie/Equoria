@@ -50,6 +50,7 @@ import {
   evaluateAssayForDisclosure,
   listAssaysForTarget,
 } from './appearanceAssayRegistry.mjs';
+import { readFacialFurnishingsBlock, readLongHairDetailBlock } from './appearanceDetailReaders.mjs';
 
 const lengthSteps = ['short', 'medium', 'long', 'veryLong'];
 const densitySteps = ['sparse', 'thin', 'full', 'heavy'];
@@ -60,6 +61,14 @@ const densityOf = score => stepFor(score, [300, 430, 700], densitySteps);
 const featheringOf = score =>
   stepFor(score, [550, 700, 850], ['none', 'light', 'moderate', 'heavy']);
 const sheenOf = score => stepFor(score, [650, 850], ['ordinary', 'glossy', 'metallic']);
+const fullnessOf = value =>
+  stepFor(value, [-1.5, -0.5, 0.5, 1.5], ['absent', 'light', 'moderate', 'full', 'pronounced']);
+const whiskerLengthOf = value => stepFor(value, [-0.75, 0.75], ['short', 'medium', 'long']);
+const whiskerThicknessOf = value => stepFor(value, [-0.75, 0.75], ['fine', 'medium', 'thick']);
+const whiskerDensityOf = value => stepFor(value, [-0.75, 0.75], ['sparse', 'ordinary', 'dense']);
+const detailLengthOf = value => stepFor(value, [-1, 0.5, 1.5], lengthSteps);
+const finenessOf = value =>
+  stepFor(value, [-1.5, -0.5, 0.5, 1.5], ['silky', 'fine', 'medium', 'coarse', 'wiry']);
 
 /** Realized wave score at and above which a coat with no curly gene is wavy. */
 export const wavyCoatScore = 650;
@@ -128,15 +137,54 @@ function brindleEffect({ br1, sex }) {
   return sex === 'XX' ? 'textureStripes' : 'unresolved';
 }
 
+function facialFurnishingsObservation(block) {
+  const read = readFacialFurnishingsBlock(block);
+  if (read.state !== 'current') {
+    return null;
+  }
+  const { breedingValues, residuals } = read.block;
+  return {
+    upperLipFullness: fullnessOf(breedingValues.upperLipFullness + residuals.upperLipFullness),
+    chinFullness: fullnessOf(breedingValues.chinFullness + residuals.chinFullness),
+    whiskers: {
+      kind: 'sensoryHair',
+      length: whiskerLengthOf(residuals.whiskerLength),
+      thickness: whiskerThicknessOf(residuals.whiskerThickness),
+      visibleDensity: whiskerDensityOf(residuals.whiskerDensity),
+    },
+  };
+}
+
+function longHairDetailObservation(block) {
+  const read = readLongHairDetailBlock(block);
+  if (read.state !== 'current') {
+    return null;
+  }
+  const { breedingValues, residuals } = read.block;
+  const sharedFineness = breedingValues.longHairFineness;
+  return {
+    forelockLength: detailLengthOf(breedingValues.forelockLength + residuals.forelockLength),
+    maneFineness: finenessOf(sharedFineness + residuals.maneFineness),
+    tailFineness: finenessOf(sharedFineness + residuals.tailFineness),
+    forelockFineness: finenessOf(sharedFineness + residuals.forelockFineness),
+  };
+}
+
 /**
  * The visible hair of a horse (internal values, not player words). Null when
  * the hair block is not current. When the molecular interpretation is
  * missing, the gene-driven parts are null and `molecularStatus` says so.
  *
- * @param {{ hairBlock: unknown, interpretation?: object|null }} input
+ * @param {{ hairBlock: unknown, facialFurnishingsBlock?: unknown,
+ *   longHairDetailBlock?: unknown, interpretation?: object|null }} input
  * @returns {object|null}
  */
-export function hairObservation({ hairBlock, interpretation = null }) {
+export function hairObservation({
+  hairBlock,
+  facialFurnishingsBlock,
+  longHairDetailBlock,
+  interpretation = null,
+}) {
   const read = readHairBlock(hairBlock);
   if (read.state !== 'current') {
     return null;
@@ -156,6 +204,8 @@ export function hairObservation({ hairBlock, interpretation = null }) {
     curlType: null,
     brindleHair: null,
     brindleStripes: null,
+    facialFurnishings: facialFurnishingsObservation(facialFurnishingsBlock),
+    longHairDetail: longHairDetailObservation(longHairDetailBlock),
     whorls: read.block.development.whorls.map(whorl => ({ ...whorl })),
   };
   const facts = molecularFacts(interpretation);

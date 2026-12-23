@@ -7,6 +7,8 @@
  * Appearance only; no sight, hearing, disease, or other health effects.
  */
 
+import { readIrisBackgroundBlock } from './appearanceDetailReaders.mjs';
+
 export const localPigmentAnatomyVersion = 1;
 
 const cloneJson = value => JSON.parse(JSON.stringify(value));
@@ -28,7 +30,29 @@ function hasDoubleCreamEffect(dilutions) {
   return doubleCream || creamPearlTrans;
 }
 
-function molecularIris(molecular, iris, paleCream, ageDays) {
+const ordinaryIrisSteps = Object.freeze([
+  'darkBrown',
+  'brown',
+  'lightBrown',
+  'hazel',
+  'amber',
+  'green',
+  'blueGreen',
+  'blue',
+  'paleBlue',
+]);
+const ordinaryIrisCuts = Object.freeze([-2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5]);
+
+function ordinaryIris(irisBackgroundBlock) {
+  const read = readIrisBackgroundBlock(irisBackgroundBlock);
+  if (read.state !== 'current') {
+    return 'brown';
+  }
+  const hue = read.block.breedingValues.hue + read.block.residuals.hue;
+  return ordinaryIrisSteps[ordinaryIrisCuts.filter(cut => hue >= cut).length];
+}
+
+function molecularIris(molecular, iris, paleCream, ageDays, ordinaryBackground) {
   const tigerEye =
     (iris?.tigerEye1?.copies ?? 0) >= 2 ||
     (iris?.tigerEye2?.copies ?? 0) >= 2 ||
@@ -42,12 +66,12 @@ function molecularIris(molecular, iris, paleCream, ageDays) {
   if (dosageOf(molecular, 'SLC36A1_Ch') > 0) {
     return ageDays < 7 ? 'blueGreen' : 'amber';
   }
-  return 'brown';
+  return ordinaryBackground;
 }
 
 const capitalize = value => value[0].toUpperCase() + value.slice(1);
 
-function eyeFromMask(baseIris, saved) {
+function eyeFromMask(baseIris, saved, irisPigmentation) {
   const irisMask = saved?.iris ?? 'brown';
   const whiteSector =
     irisMask === 'blue' ? 'fullBlue' : irisMask === 'partBlue' ? 'partBlue' : 'none';
@@ -57,13 +81,24 @@ function eyeFromMask(baseIris, saved) {
       : whiteSector === 'partBlue'
         ? `sectoral${capitalize(baseIris)}`
         : baseIris;
-  return {
+  const eye = {
     baseIris,
     visibleIris,
     whiteSector,
     sclera: saved?.sclera ?? 'ordinary',
     maskSources: Array.isArray(saved?.sources) ? [...saved.sources] : [],
   };
+  if (irisPigmentation !== null) {
+    eye.irisPigmentation = irisPigmentation;
+  }
+  return eye;
+}
+
+function irisPigmentationOf(pigmentVector) {
+  const value = pigmentVector?.birth?.iris?.pigmentation;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+    ? value
+    : null;
 }
 
 function skinFromMasks(savedSkin, molecular, paleCream) {
@@ -90,19 +125,28 @@ function skinFromMasks(savedSkin, molecular, paleCream) {
 export function resolveLocalPigmentAnatomy({
   molecular,
   interpretation,
+  pigmentVector,
+  irisBackgroundBlock,
   savedMaskAnatomy,
   ageDays,
 } = {}) {
   const savedMasks = cloneJson(savedMaskAnatomy ?? { eyes: {}, skin: {}, hooves: {} });
   const safeAgeDays = sanitizeAgeDays(ageDays);
   const paleCream = hasDoubleCreamEffect(interpretation?.dilutions);
-  const baseIris = molecularIris(molecular, interpretation?.iris, paleCream, safeAgeDays);
+  const baseIris = molecularIris(
+    molecular,
+    interpretation?.iris,
+    paleCream,
+    safeAgeDays,
+    ordinaryIris(irisBackgroundBlock),
+  );
+  const irisPigmentation = irisPigmentationOf(pigmentVector);
   return {
     anatomyVersion: localPigmentAnatomyVersion,
     ageDays: safeAgeDays,
     eyes: {
-      left: eyeFromMask(baseIris, savedMasks.eyes?.left),
-      right: eyeFromMask(baseIris, savedMasks.eyes?.right),
+      left: eyeFromMask(baseIris, savedMasks.eyes?.left, irisPigmentation),
+      right: eyeFromMask(baseIris, savedMasks.eyes?.right, irisPigmentation),
     },
     skin: skinFromMasks(savedMasks.skin, molecular, paleCream),
     hooves: cloneJson(savedMasks.hooves ?? {}),
