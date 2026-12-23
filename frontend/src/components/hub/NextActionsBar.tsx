@@ -154,11 +154,22 @@ function ActionCard({ action, isTopPriority }: ActionCardProps) {
 // server's foal-only groom-foal suggestions are not repeated here as cards.
 const shownOnBar = (action: NextAction) => action.type !== 'groom-foal';
 
-export function NextActionsBar() {
+interface NextActionsBarProps {
+  /**
+   * Only the horses that need the vet, for Home's welcome states
+   * (Equoria-iua97): nothing while loading or when there are none.
+   */
+  vetOnly?: boolean;
+}
+
+export function NextActionsBar({ vetOnly = false }: NextActionsBarProps) {
   const { data: allActions, isLoading, error, refetch } = useNextActions();
-  const actions = allActions?.filter(shownOnBar);
+  const actions = allActions?.filter(
+    vetOnly ? (action) => action.type === 'visit-vet' : shownOnBar
+  );
 
   if (isLoading) {
+    if (vetOnly) return null;
     return (
       <div
         className="flex gap-3 overflow-x-auto pb-2 lg:grid lg:grid-cols-4 lg:overflow-visible"
@@ -195,6 +206,7 @@ export function NextActionsBar() {
 
   // Genuine zero-action success: the resting line (Story 23.1 AC, literal copy).
   if (!actions?.length) {
+    if (vetOnly) return null;
     return (
       <section aria-label="Suggested next actions">
         <p className="glass-panel-subtle rounded-xl px-4 py-3 text-sm text-[var(--text-secondary)]">

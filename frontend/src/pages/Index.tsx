@@ -381,11 +381,18 @@ const Index = () => {
         }
       />
 
-      {/* Next actions — pre-onboarding welcome, Day-1 guided mode, or live actions */}
+      {/* Next actions — pre-onboarding welcome, Day-1 guided mode, or live actions.
+          The first two still name every horse that needs the vet (Equoria-iua97). */}
       {isNewPlayer ? (
-        <GettingStartedCard />
+        <>
+          <NextActionsBar vetOnly />
+          <GettingStartedCard />
+        </>
       ) : isDayOne ? (
-        <DayOneGettingStarted onDismiss={dismissDayOne} />
+        <>
+          <NextActionsBar vetOnly />
+          <DayOneGettingStarted onDismiss={dismissDayOne} />
+        </>
       ) : (
         <>
           <NextActionsBar />

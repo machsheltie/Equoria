@@ -35,8 +35,10 @@
  * age, health, an assigned trainer (owner ruling 2026-10-26, Equoria-r8a6h) and
  * the cooldown - through the training module's own rules.
  *
- * The list is sorted by the priority above, capped at 10, then the emitted
- * `priority` is renumbered to a contiguous 1..N rank (the Hub gold-accents the
+ * The list is sorted by the priority above and capped at 10 actions other than
+ * `visit-vet`: every horse that needs the vet is listed, in its place in the
+ * order, and pushes nothing else out (Equoria-iua97). The emitted `priority` is
+ * then renumbered to a contiguous 1..N rank (the Hub gold-accents the
  * priority===1 card).
  *
  * NOT emitted (deliberately, sourced-from-real-data rule — Constitution §2):
@@ -101,7 +103,8 @@ const specPriority = Object.freeze({
   feed: 7,
 });
 
-// Story 23.4 AC: "max 10 actions returned".
+// Story 23.4 AC: "max 10 actions returned". Vet lines are not counted
+// (Equoria-iua97): a horse that needs the vet is never dropped.
 const maxActions = 10;
 
 // The active ages for training / competing / breeding come from the one horse
@@ -442,13 +445,13 @@ export async function getNextActions(req, res, rules) {
     }
 
     // Sort by spec priority ascending (V8 Array.sort is stable — insertion order
-    // is preserved within a priority), cap at 10, then renumber the emitted
-    // priority to a contiguous 1..N rank.
+    // is preserved within a priority), cap everything but the vet lines at 10,
+    // then renumber the emitted priority to a contiguous 1..N rank.
     actions.sort((a, b) => a.priority - b.priority);
-    const topActions = actions.slice(0, maxActions).map((action, index) => ({
-      ...action,
-      priority: index + 1,
-    }));
+    let others = 0;
+    const topActions = actions
+      .filter(action => action.type === 'visit-vet' || others++ < maxActions)
+      .map((action, index) => ({ ...action, priority: index + 1 }));
 
     return res.status(200).json({
       success: true,

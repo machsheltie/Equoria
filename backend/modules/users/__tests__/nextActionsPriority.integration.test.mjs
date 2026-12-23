@@ -586,3 +586,53 @@ describe('GET /api/v1/next-actions — train needs a trainer (Equoria-k219j)', (
     expect(res.body.data.actions.filter(a => a.type === 'train').map(a => a.horseId)).toEqual([trainedId]);
   });
 });
+
+// ─── A vet line is never dropped by the cap (Equoria-iua97) ──────────────────
+
+describe('GET /api/v1/next-actions — the cap keeps every vet line (Equoria-iua97)', () => {
+  const cleanup = createCleanupTracker();
+  const horseIds = [];
+  const userIds = [];
+  registerCleanup(cleanup, { horseIds, userIds });
+
+  let user;
+  let injuredId;
+  const now = new Date();
+
+  beforeAll(async () => {
+    user = await makeUser(userIds);
+    // 12 trainable Colts, then one injured Colt fed today (a vet line, no feed line).
+    for (let i = 0; i < 13; i += 1) {
+      const injured = i === 12;
+      const colt = await createTestHorse(
+        prisma,
+        {
+          name: `TestFixture-nextact-vetcap-${i}-${rand()}`,
+          sex: 'Colt',
+          age: 5,
+          dateOfBirth: gameCalendarDate(now, -5 * 365),
+          healthStatus: injured ? 'Injured' : 'Excellent',
+          lastFedDate: new Date(),
+          userId: user.id,
+        },
+        horseIds,
+      );
+      if (injured) {
+        injuredId = colt.id;
+      } else {
+        await assignTestTrainer(colt);
+      }
+    }
+  }, 90000);
+
+  afterAll(() => cleanup.run(), 60000);
+
+  it('lists ten others and then the horse that needs the vet', async () => {
+    const res = await getActions(user);
+    expect(res.status).toBe(200);
+    const { actions } = res.body.data;
+    expect(actions.map(a => a.type)).toEqual([...Array(10).fill('train'), 'visit-vet']);
+    expect(actions[10].horseId).toBe(injuredId);
+    expect(actions.map(a => a.priority)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  });
+});
