@@ -13,16 +13,19 @@ import { BrowserRouter } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { customBarnKeys } from '@/hooks/api/useCustomBarns';
+import { useHorses } from '@/hooks/api/useHorses';
 import { riderKeys } from '@/hooks/api/useRiders';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRosterView } from '@/hooks/useRosterView';
 import type { HorseListItemDto } from '@/lib/api-client';
+import type { CustomBarnRoster } from '@/lib/api/customBarns';
 import type { RiderAssignment } from '@/lib/api/types';
 import { getHorseCategory, sortHorses } from '@/lib/rosterOrder';
 import { narrowRoster, rosterBarnWords } from '@/lib/rosterRefine';
 import { RosterNoMatch } from '@/pages/stable-roster/RosterNoMatch';
 import '@/styles/navigation.css';
 import { careSideMedia } from '../stableArt';
+import { StableBarns } from '../StableBarns';
 import { StablePlate } from '../StablePlate';
 import { StableScene } from '../StableScene';
 import { StableTools, stableCardOrder } from '../StableTools';
@@ -31,6 +34,10 @@ export interface ToolsStable {
   /** Left out while the horses are still coming. */
   horses?: HorseListItemDto[];
   assignments: RiderAssignment[];
+  /** The player's own barns (Equoria-7ho8q.6.11); a player without barn spaces if left out. */
+  barns?: CustomBarnRoster;
+  /** The barns are read from the server instead, beside the page's own read of the horses. */
+  readsBarns?: boolean;
 }
 
 const cardRows: React.CSSProperties = {
@@ -52,7 +59,14 @@ function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }
   const isGrid = view.mode === 'portrait';
   const hasCareSide = useMediaQuery(careSideMedia) && isGrid;
   const inBarn =
-    view.barn === 'all' ? horses : horses?.filter((horse) => getHorseCategory(horse) === view.barn);
+    view.barn === 'all'
+      ? horses
+      : horses?.filter((horse) =>
+          view.ownBarn
+            ? view.ownBarn.horses.some(({ id }) => id === horse.id)
+            : getHorseCategory(horse) === view.barn
+        );
+  const barnName = view.ownBarn?.name;
   const choices = {
     filters: view.filters,
     search: view.search,
@@ -65,11 +79,12 @@ function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }
 
   const tabs = (
     <Tabs value={view.barn} onValueChange={view.setBarn}>
-      <StableTools view={view} stable={horses} horses={inBarn} />
+      <StableBarns view={view} />
+      <StableTools view={view} stable={horses} horses={inBarn} barnName={barnName} />
       <TabsContent value={view.barn} className="stable-harness__panel">
         {inBarn && inBarn.length > 0 && shown.length === 0 ? (
           <RosterNoMatch
-            barn={rosterBarnWords(view.barn)}
+            barn={rosterBarnWords(view.barn, barnName)}
             horses={inBarn}
             choices={choices}
             onChange={view.setChoices}
@@ -105,15 +120,25 @@ function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }
   );
 }
 
+/** The page's own read of the horses: every barn call waits for it to come again. */
+function HorsesRead() {
+  useHorses();
+  return null;
+}
+
 export function ToolsPage(stable: ToolsStable & { isWholePage?: boolean }) {
   const [client] = React.useState(() => {
-    const queries = new QueryClient();
-    queries.setQueryData(customBarnKeys.all, { slots: 0, horses: [], barns: [] });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    if (!stable.readsBarns) {
+      const noBarns: CustomBarnRoster = { slots: 0, horses: [], barns: [] };
+      queries.setQueryData(customBarnKeys.all, stable.barns ?? noBarns);
+    }
     queries.setQueryData(riderKeys.assignments(), stable.assignments);
     return queries;
   });
   return (
     <QueryClientProvider client={client}>
+      {stable.readsBarns && <HorsesRead />}
       <BrowserRouter>
         <Stable {...stable} />
       </BrowserRouter>
