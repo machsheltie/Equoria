@@ -211,9 +211,11 @@ const LeaderboardEntryComponent = ({
     }
   };
 
+  const isClubRow = category === 'club-wins';
+
   return (
     <div
-      className={`flex items-center gap-4 px-4 py-3 rounded-lg ${
+      className={`${isClubRow ? 'club-standing-row' : 'flex items-center gap-4 px-4 py-3'} rounded-lg ${
         isClickable ? 'cursor-pointer hover:bg-[rgba(37,99,235,0.08)]' : ''
       } ${entry.isCurrentUser ? 'font-semibold' : ''}`}
       style={rowStyle}
@@ -229,11 +231,13 @@ const LeaderboardEntryComponent = ({
       </div>
 
       {/* Rank Change */}
-      <div className="flex-shrink-0 w-12">
-        <RankChangeIndicator rankChange={entry.rankChange} />
-      </div>
+      {!isClubRow && (
+        <div className="flex-shrink-0 w-12">
+          <RankChangeIndicator rankChange={entry.rankChange} />
+        </div>
+      )}
 
-      {category === 'club-wins' ? (
+      {isClubRow ? (
         <ClubName entry={entry} />
       ) : (
         /* Horse/Owner Name */
@@ -256,9 +260,11 @@ const LeaderboardEntryComponent = ({
       </div>
 
       {/* Secondary Stats */}
-      <div className="hidden md:block flex-shrink-0 w-40 text-right">
-        <SecondaryStats stats={entry.secondaryStats} category={category} />
-      </div>
+      {!isClubRow && (
+        <div className="hidden md:block flex-shrink-0 w-40 text-right">
+          <SecondaryStats stats={entry.secondaryStats} category={category} />
+        </div>
+      )}
     </div>
   );
 };

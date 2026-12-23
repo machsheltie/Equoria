@@ -108,6 +108,68 @@ describe('LeaderboardsPage: Club Wins', () => {
     expect(within(second).queryByText('Your club')).not.toBeInTheDocument();
   });
 
+  it('has no Change or Stats column and heads the wins "Wins"', async () => {
+    serve([nightRiders]);
+    renderPage();
+
+    const [first] = await rows();
+    const table = screen.getByRole('table', { name: /leaderboard rankings/i });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent)
+    ).toEqual(['Rank', 'Name', 'Wins']);
+    // Rank badge, name, wins: nothing empty holding room beside the name.
+    expect(first.children).toHaveLength(3);
+  });
+
+  it('keeps the columns of the other boards', async () => {
+    serve([]);
+    renderPage('category=player-wins');
+
+    const table = await screen.findByRole('table', { name: /leaderboard rankings/i });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent)
+    ).toEqual(['Rank', 'Change', 'Name', 'Score', 'Stats']);
+  });
+
+  it("heads the viewer's clubs so a player can see whose places these are", async () => {
+    serve([nightRiders], [{ clubId: 7, clubName: 'Night Riders', rank: 14, wins: 23 }]);
+    renderPage();
+
+    const heading = await screen.findByRole('heading', { name: 'Your clubs' });
+    expect(screen.getByRole('list', { name: 'Your clubs' })).toBeInTheDocument();
+    expect(heading).toBeVisible();
+  });
+
+  it('scrolls the tab strip to its chosen last tab', async () => {
+    // jsdom lays nothing out, so give the strip a width to scroll across.
+    let scrolledTo = 0;
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get: () => 1200,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+      configurable: true,
+      get: () => scrolledTo,
+      set: (value: number) => {
+        scrolledTo = value;
+      },
+    });
+    try {
+      serve([nightRiders]);
+      renderPage();
+      await rows();
+
+      expect(scrolledTo).toBe(1200);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollLeft');
+    }
+  });
+
   it('opens nothing when a club is clicked', async () => {
     serve([nightRiders]);
     const user = userEvent.setup();

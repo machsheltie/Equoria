@@ -18,6 +18,7 @@
 
 import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
 import LeaderboardEntryComponent from './LeaderboardEntry';
+import './ClubStandings.css';
 import type { LeaderboardEntryData } from './LeaderboardEntry';
 import type { LeaderboardCategory } from './LeaderboardCategorySelector';
 import { Skeleton } from '@/components/ui/state';
@@ -86,6 +87,9 @@ const LeaderboardTable = ({
   className = '',
 }: LeaderboardTableProps) => {
   const isClickable = Boolean(onEntryClick);
+  // A club row has no rank change and no further figures, so the club board has
+  // no columns for them: the names get the room (Equoria-1dhvv).
+  const isClubBoard = category === 'club-wins';
 
   return (
     <div className={`glass-panel rounded-lg ${className}`} data-testid="leaderboard-table">
@@ -93,25 +97,31 @@ const LeaderboardTable = ({
       <div role="table" aria-label="Leaderboard rankings">
         {/* Column Headers */}
         <div
-          className="flex items-center gap-4 px-4 py-2 bg-[var(--role-neutral-bg)] rounded-t-lg font-bold text-sm text-role-secondary"
+          className={`${
+            isClubBoard ? 'club-standings-header' : 'flex items-center gap-4 px-4 py-2'
+          } bg-[var(--role-neutral-bg)] rounded-t-lg font-bold text-sm text-role-secondary`}
           data-testid="table-header"
           role="row"
         >
           <div className="flex-shrink-0 w-10" role="columnheader">
             Rank
           </div>
-          <div className="flex-shrink-0 w-12" role="columnheader">
-            Change
-          </div>
+          {!isClubBoard && (
+            <div className="flex-shrink-0 w-12" role="columnheader">
+              Change
+            </div>
+          )}
           <div className="flex-1" role="columnheader">
             Name
           </div>
           <div className="flex-shrink-0 w-16 text-right" role="columnheader">
-            Score
+            {isClubBoard ? 'Wins' : 'Score'}
           </div>
-          <div className="hidden md:block flex-shrink-0 w-40 text-right" role="columnheader">
-            Stats
-          </div>
+          {!isClubBoard && (
+            <div className="hidden md:block flex-shrink-0 w-40 text-right" role="columnheader">
+              Stats
+            </div>
+          )}
         </div>
 
         {/* Loading Skeleton Rows */}

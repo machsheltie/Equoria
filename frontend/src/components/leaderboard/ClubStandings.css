@@ -1,13 +1,51 @@
 /*
  * The club standings (Equoria-1dhvv): club rows in the leaderboard list and the
- * viewer's own places above it. Long club names wrap, so a phone never scrolls
- * sideways.
+ * viewer's own places above it. Long club names wrap between words, and only a
+ * word longer than the whole line is split, so a phone never scrolls sideways.
+ *
+ * Padding and gaps stop at 16px, so larger text takes the room, not the spacing.
  */
+
+.club-standings-header,
+.club-standing-row {
+  display: flex;
+  align-items: center;
+  column-gap: min(1rem, 16px);
+}
+
+.club-standings-header {
+  flex-wrap: wrap;
+  padding: 0.5rem min(1rem, 16px);
+}
+
+/* If large text wraps the headings, "Wins" stays over the wins. */
+.club-standings-header > :last-child {
+  margin-left: auto;
+}
+
+.club-standing-row {
+  container-type: inline-size;
+  flex-wrap: wrap;
+  padding: 0.75rem min(1rem, 16px);
+}
 
 .club-standing {
   flex: 1 1 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* The wins stay at the right, on whichever line they land. */
+.club-standing-row > [data-testid='primary-stat'] {
+  margin-left: auto;
+}
+
+/* A narrow row: rank and wins first, the name on a full line under them. */
+@container (max-width: 16rem) {
+  .club-standing {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 
 .club-standing__name {
@@ -25,10 +63,16 @@
   font-size: 0.875rem;
 }
 
+.your-clubs__heading {
+  margin: 0 0 4px;
+  color: var(--gold-primary);
+  font-size: 1rem;
+}
+
 .your-club-places {
   list-style: none;
   margin: 0 0 12px;
   padding: 0;
   color: var(--text-primary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }

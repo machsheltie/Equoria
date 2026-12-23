@@ -36,10 +36,15 @@ export default function YourClubPlaces({
     return null;
   }
   return (
-    <ul className="your-club-places" aria-label="Your clubs">
-      {clubs.slice(0, linesShown).map((club) => (
-        <li key={club.clubId}>{lineOf(club, period)}</li>
-      ))}
-    </ul>
+    <div data-testid="your-clubs">
+      <h2 className="your-clubs__heading" id="your-clubs-heading">
+        Your clubs
+      </h2>
+      <ul className="your-club-places" aria-labelledby="your-clubs-heading">
+        {clubs.slice(0, linesShown).map((club) => (
+          <li key={club.clubId}>{lineOf(club, period)}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

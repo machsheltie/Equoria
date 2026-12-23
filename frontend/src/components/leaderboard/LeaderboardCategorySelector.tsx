@@ -14,6 +14,7 @@
  * Story 5-5: Leaderboards - Task 1
  */
 
+import { useEffect, useRef } from 'react';
 import { DISCIPLINES } from '../../lib/utils/training-utils';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
 import { Select } from '@/components/ui/form';
@@ -122,6 +123,16 @@ const LeaderboardCategorySelector = ({
   isLoading = false,
   className = '',
 }: LeaderboardCategorySelectorProps) => {
+  // Club Wins is the last tab, past the edge of a phone, and My Club links straight
+  // to it: bring it into view (Equoria-1dhvv). Only the strip moves, not the page.
+  const tabStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = tabStrip.current;
+    if (strip && selectedCategory === 'club-wins') {
+      strip.scrollLeft = strip.scrollWidth;
+    }
+  }, [selectedCategory]);
+
   return (
     <div
       className={`glass-panel rounded-lg p-4 ${className}`}
@@ -132,7 +143,7 @@ const LeaderboardCategorySelector = ({
         value={selectedCategory}
         onValueChange={(value) => onCategoryChange(value as LeaderboardCategory)}
       >
-        <TabsList aria-label="Leaderboard categories">
+        <TabsList ref={tabStrip} aria-label="Leaderboard categories">
           {CATEGORIES.map((category) => (
             <TabsTrigger
               key={category}
