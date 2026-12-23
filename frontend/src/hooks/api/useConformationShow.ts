@@ -19,6 +19,7 @@ import {
   type ConformationShowEligibilityResult,
   type ConformationShowTitlesResult,
 } from '@/lib/api-client';
+import { stableHomeQueryKey } from './useStableHome';
 
 /**
  * GET /api/v1/competition/conformation/eligibility/:horseId?showId=
@@ -45,7 +46,8 @@ export function useConformationEligibility(
  *
  * Invalidates: competitions cache (entry list / participant counts), user
  * balance and the Bank's history (the show's entry fee is debited on entry —
- * Equoria-mwjst), and the eligibility cache for the entered horse.
+ * Equoria-mwjst), the eligibility cache for the entered horse, and the entered shows
+ * in the stable-home read.
  */
 export function useEnterConformationShow() {
   const queryClient = useQueryClient();
@@ -60,6 +62,7 @@ export function useEnterConformationShow() {
       // useEnterCompetition's real ['profile'] invalidation.
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: stableHomeQueryKey });
       queryClient.invalidateQueries({
         queryKey: ['competitions', 'conformation', 'eligibility', variables.horseId],
       });

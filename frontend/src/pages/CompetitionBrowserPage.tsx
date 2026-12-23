@@ -32,6 +32,7 @@ import CompetitionFilters, {
 import { CompetitionList } from '@/components/competition';
 import ActiveDisciplineTypes from '@/components/competition/ActiveDisciplineTypes';
 import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
+import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import CompetitionDetailModal, {
   type Competition as ModalCompetition,
 } from '@/components/competition/CompetitionDetailModal';
@@ -276,6 +277,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
         queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: stableHomeQueryKey }),
         refetchProfile(),
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
       ]);

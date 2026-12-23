@@ -1,6 +1,7 @@
 /**
- * GET /api/v1/stable-home — last night's standouts and tonight's breedable mares for the
- * signed-in player's own stable (Equoria-7ho8q.3; owner ruling Q-DESK-848 A). Read only.
+ * GET /api/v1/stable-home — last night's standouts, tonight's breedable mares and the
+ * entered shows still to run, for the signed-in player's own stable (Equoria-7ho8q.3, owner
+ * ruling Q-DESK-848 A; Equoria-7ho8q.6.2). Read only.
  *
  * Mounted by backend/app/routers.mjs on the authRouter (session + CSRF) under its own
  * prefix. The player is always the session's: any id in the request is ignored.

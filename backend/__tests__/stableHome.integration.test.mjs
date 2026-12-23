@@ -1,6 +1,7 @@
 /**
  * Equoria-7ho8q.3: GET /api/v1/stable-home (owner ruling Q-DESK-848 A). Last night's
- * standouts for the three stall openings, and tonight's breedable mares. Real database,
+ * standouts for the three stall openings, and tonight's breedable mares. Equoria-7ho8q.6.2
+ * adds the shows her horses are entered in (the Almanac, Q-DESK-1108 A). Real database,
  * real auth and CSRF, real breeding rules. The statement counts use a real Prisma client
  * with query-event logging (no mocks).
  */
@@ -111,6 +112,43 @@ async function signIn(user) {
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken);
 }
+
+/** A show that has not run, with one entry for each [horse, entrant]. */
+async function makeShow(entries, extra = {}) {
+  const show = await prisma.show.create({
+    data: {
+      name: `TestFixture-stablehome-${tag()}`,
+      discipline: 'Dressage',
+      levelMin: 1,
+      levelMax: 10,
+      entryFee: 0,
+      prize: 0,
+      runDate: new Date('2027-01-24T03:00:00Z'),
+      status: 'open',
+      ...extra,
+    },
+  });
+  showIds.push(show.id);
+  await prisma.showEntry.createMany({
+    data: entries.map(([horse, entrant]) => ({
+      showId: show.id,
+      horseId: horse.id,
+      userId: entrant.id,
+      feePaid: 7,
+    })),
+  });
+  return show;
+}
+
+/** The line the read sends for `show`. */
+const showLine = (show, horseCount, discipline = show.discipline) => ({
+  showId: show.id,
+  name: show.name,
+  discipline,
+  showType: show.showType,
+  runDate: show.runDate,
+  horseCount,
+});
 
 const honors = ({ openings }) => openings.map(({ id, rank, points }) => [id, rank, points]);
 
@@ -288,7 +326,7 @@ describe('residents in the spare openings', () => {
     expect((await getStableHome(pair.id, evening)).openings).toHaveLength(2);
 
     const empty = await makePlayer();
-    expect(await getStableHome(empty.id, evening)).toEqual({ openings: [], breedableMareIds: [] });
+    expect(await getStableHome(empty.id, evening)).toEqual({ openings: [], breedableMareIds: [], enteredShows: [] });
   });
 });
 
@@ -354,6 +392,92 @@ describe("tonight's breedable mares", () => {
   });
 });
 
+describe('the shows her horses are entered in', () => {
+  it('counts two horses in one show in one line, soonest first', async () => {
+    const player = await makePlayer();
+    const first = await makeHorse(player, 'first');
+    const second = await makeHorse(player, 'second');
+    const later = await makeShow([[first, player]], { runDate: new Date('2027-01-26T03:00:00Z') });
+    const sooner = await makeShow([
+      [first, player],
+      [second, player],
+    ]);
+
+    const { enteredShows } = await getStableHome(player.id, evening);
+    expect(enteredShows).toEqual([showLine(sooner, 2), showLine(later, 1)]);
+  });
+
+  it('lists only shows still open, an open one past its close among them', async () => {
+    const player = await makePlayer();
+    const horse = await makeHorse(player, 'entrant');
+    // Closed yesterday and waiting for the 3:00 AM run: not run yet.
+    const waiting = await makeShow([[horse, player]], {
+      runDate: new Date('2027-01-20T23:00:00Z'),
+      closeDate: new Date('2027-01-20T23:00:00Z'),
+    });
+    // closed is how a Parade or Conformation Show held for broken data is stored.
+    for (const status of ['closed', 'executing', 'completed', 'quarantined', 'cancelled']) {
+      await makeShow([[horse, player]], { status });
+    }
+
+    expect((await getStableHome(player.id, evening)).enteredShows).toEqual([showLine(waiting, 1)]);
+  });
+
+  it('counts her own entries only, and lists no show that only others entered', async () => {
+    const player = await makePlayer();
+    const other = await makePlayer();
+    const own = await makeHorse(player, 'own');
+    const theirs = await makeHorse(other, 'theirs');
+    const shared = await makeShow([
+      [own, player],
+      [theirs, other],
+    ]);
+    await makeShow([[theirs, other]]);
+
+    expect((await getStableHome(player.id, evening)).enteredShows).toEqual([showLine(shared, 1)]);
+  });
+
+  it('keeps the entry of a horse since sold with the player who entered it, and drops a gone horse', async () => {
+    const seller = await makePlayer();
+    const buyer = await makePlayer();
+    const sold = await makeHorse(seller, 'sold');
+    const gone = await makeHorse(seller, 'gone');
+    const show = await makeShow([
+      [sold, seller],
+      [gone, seller],
+    ]);
+    await prisma.horse.update({ where: { id: sold.id }, data: { userId: buyer.id } });
+
+    expect((await getStableHome(seller.id, evening)).enteredShows).toEqual([showLine(show, 2)]);
+    expect((await getStableHome(buyer.id, evening)).enteredShows).toEqual([]);
+
+    await prisma.horse.delete({ where: { id: gone.id } });
+    expect((await getStableHome(seller.id, evening)).enteredShows).toEqual([showLine(show, 1)]);
+  });
+
+  it('names the discipline as the player reads it, and the two show types by their names', async () => {
+    const player = await makePlayer();
+    const horse = await makeHorse(player, 'entrant');
+    const on = day => ({ runDate: new Date(`2027-01-${day}T03:00:00Z`) });
+    const entered = [[horse, player]];
+    const spelledAsCode = await makeShow(entered, { ...on(22), discipline: 'show-jumping' });
+    const unknown = await makeShow(entered, { ...on(23), discipline: 'retiredCodeName' });
+    const conformation = await makeShow(entered, {
+      ...on(24),
+      discipline: 'Conformation',
+      showType: 'conformation',
+    });
+    const parade = await makeShow(entered, { ...on(25), showType: 'parade' });
+
+    expect((await getStableHome(player.id, evening)).enteredShows).toEqual([
+      showLine(spelledAsCode, 1, 'Show Jumping'),
+      showLine(unknown, 1, 'Another Discipline'),
+      showLine(conformation, 1, 'Conformation Show'),
+      showLine(parade, 1, 'Parade'),
+    ]);
+  });
+});
+
 describe('GET /api/v1/stable-home', () => {
   it('needs a signed-in player', async () => {
     const res = await request(app).get('/api/v1/stable-home').set('Origin', ORIGIN);
@@ -368,6 +492,13 @@ describe('GET /api/v1/stable-home', () => {
     const theirs = await makeHorse(other, 'theirs', {}, now);
     await makeResult(own, player, 2, 20, now, { scoreInputs: { base: 41.5 } });
     await makeResult(theirs, other, 1, 30, now);
+    const show = await makeShow(
+      [
+        [own, player],
+        [theirs, other],
+      ],
+      { stagedOrdering: [{ horseId: own.id, score: 41.5 }] },
+    );
     const get = await signIn(player);
 
     for (const path of ['', `?userId=${other.id}`, `?id=${other.id}&playerId=${other.id}`]) {
@@ -388,6 +519,7 @@ describe('GET /api/v1/stable-home', () => {
           },
         ],
         breedableMareIds: [own.id],
+        enteredShows: [{ ...showLine(show, 1), runDate: show.runDate.toISOString() }],
       });
       expect(JSON.stringify(res.body)).not.toContain('scoreInputs');
     }
@@ -403,20 +535,25 @@ describe('database reads', () => {
     });
     try {
       const recorder = createQueryEventRecorder(observed);
-      const statementsFor = async size => {
+      const statementsFor = async (size, shows) => {
         const player = await makePlayer();
+        const herd = [];
         for (let i = 0; i < size; i += 1) {
-          await makeResult(await makeHorse(player, `herd${i}`), player, i + 1, 0);
+          herd.push(await makeHorse(player, `herd${i}`));
+          await makeResult(herd[i], player, i + 1, 0);
+        }
+        for (let s = 0; s < shows; s += 1) {
+          await makeShow(herd.filter((_, i) => i % shows === s).map(horse => [horse, player]));
         }
         const { result, statements } = await recorder.measure(() => getStableHome(player.id, evening, observed));
         expect(result.breedableMareIds).toHaveLength(size);
+        expect(result.enteredShows).toHaveLength(shows);
         return statements;
       };
-      const small = await statementsFor(1);
-      const large = await statementsFor(40);
+      const small = await statementsFor(1, 1);
+      const large = await statementsFor(40, 8);
       expect(large).toHaveLength(small.length);
-      expect(small.length).toBeLessThanOrEqual(4);
-      expect(small.length).toBeGreaterThan(0);
+      expect(small).toHaveLength(5);
       expect([...small, ...large].join('\n')).not.toContain('scoreInputs');
     } finally {
       await observed.$disconnect();

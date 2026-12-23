@@ -1,5 +1,6 @@
 /**
- * Stable Home API client (Equoria-7ho8q.4; the read is Equoria-7ho8q.3).
+ * Stable Home API client (Equoria-7ho8q.4; the read is Equoria-7ho8q.3, its entered shows
+ * Equoria-7ho8q.6.2).
  *
  * Path registry:
  *   GET /api/v1/stable-home → StableHome
@@ -19,10 +20,25 @@ export interface StableHomeOpening {
   points: number | null;
 }
 
+/** A show still to run that the player has entered. */
+export interface StableHomeEnteredShow {
+  showId: number;
+  name: string;
+  /** As the player reads it: the discipline, or "Conformation Show" or "Parade". */
+  discipline: string;
+  showType: 'ridden' | 'conformation' | 'parade';
+  /** An ISO instant; read its day on the Eastern calendar. */
+  runDate: string;
+  /** How many horses the player entered. */
+  horseCount: number;
+}
+
 export interface StableHome {
   openings: StableHomeOpening[];
   /** The player's mares that can be bred tonight: the slate's Breedable Mares. */
   breedableMareIds: number[];
+  /** Soonest first. */
+  enteredShows: StableHomeEnteredShow[];
 }
 
 export const stableHomeApi = {

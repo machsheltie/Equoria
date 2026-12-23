@@ -34,6 +34,7 @@ import { InlineError, SectionLoading } from '@/components/ui/state';
 import { formatDate } from '@/lib/formatDate';
 import { competitionKeys, useShowEntryOptions } from '@/hooks/api/useCompetitions';
 import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
+import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import { useInventory } from '@/hooks/api/useInventory';
 import { useAuth } from '@/contexts/AuthContext';
 import { competitionsApi, type ShowEntryOptionHorse } from '@/lib/api-client';
@@ -104,6 +105,7 @@ export default function ParadeEntryDialog({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
         queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: stableHomeQueryKey }),
         queryClient.invalidateQueries({ queryKey: ['transactions'] }),
         refetchProfile(),
       ]);
