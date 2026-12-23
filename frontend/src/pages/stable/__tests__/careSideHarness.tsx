@@ -3,13 +3,15 @@
  * tests/e2e/stable-care.spec.ts, since no live page holds them before
  * Equoria-7ho8q.6.9. Everything on the page is the real piece, put together as the
  * page will have it, but for the top bar and the list view, which stand in; only the
- * horses and shows are given.
+ * horses and shows are given. mountInShell puts it in the game's own shell instead,
+ * for tests/e2e/stable-pieces.spec.ts (Equoria-7ho8q.6.12).
  */
 import { useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, Route, Routes } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
+import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { customBarnKeys } from '@/hooks/api/useCustomBarns';
 import { riderKeys } from '@/hooks/api/useRiders';
@@ -18,7 +20,9 @@ import { useRosterView } from '@/hooks/useRosterView';
 import type { HorseListItemDto } from '@/lib/api-client';
 import type { StableHomeEnteredShow } from '@/lib/api/stableHome';
 import { narrowRoster } from '@/lib/rosterRefine';
+import '@/styles/fullWidthPage.css';
 import '@/styles/navigation.css';
+import { MockAuthProvider } from '@/test/utils';
 import { CareSheet } from '../CareSheet';
 import { CareSide } from '../CareSide';
 import { StableHorseCard } from '../StableHorseCard';
@@ -42,7 +46,13 @@ const topBar: CSSProperties = {
   background: 'var(--bg-midnight)',
 };
 
-function Page({ horses, shows, showsFailed, now }: CareStable & { now: number }) {
+function Page({
+  horses,
+  shows,
+  showsFailed,
+  now,
+  isInShell = false,
+}: CareStable & { now: number; isInShell?: boolean }) {
   const view = useRosterView(horses);
   const isGrid = view.mode === 'portrait';
   const isBeside = useMediaQuery(careSideMedia) && isGrid;
@@ -58,10 +68,12 @@ function Page({ horses, shows, showsFailed, now }: CareStable & { now: number })
       view.setChoices({ ...choices, filters: { ...view.filters, health: 'needsCare' } }),
     onRetryShows: () => {},
   };
+  // The shell has a <main> of its own, and both bars.
+  const Ground = isInShell ? 'div' : 'main';
   return (
     <>
-      <div style={topBar} />
-      <main style={{ marginRight: isBeside ? 320 : 0 }}>
+      {!isInShell && <div style={topBar} />}
+      <Ground style={{ marginRight: isBeside ? 320 : 0 }}>
         <StablePlate
           stableName="Starlight Meadows"
           level={18}
@@ -84,31 +96,55 @@ function Page({ horses, shows, showsFailed, now }: CareStable & { now: number })
             )}
           </TabsContent>
         </Tabs>
-      </main>
-      {isBeside && <CareSide {...care} />}
+      </Ground>
+      {isBeside && <CareSide {...care} inert={view.refineOpen} />}
       <CareSheet {...care} open={isOpen} onClose={() => setIsOpen(false)} />
-      <BottomNav openRealm={null} onRealmClick={() => {}} />
+      {!isInShell && <BottomNav openRealm={null} onRealmClick={() => {}} />}
     </>
   );
 }
 
-export function mountCareSide(stable: CareStable) {
+function newPage() {
   const app = document.getElementById('root');
   if (app) app.style.display = 'none';
   const page = document.createElement('div');
   page.dataset.harness = 'page';
+  document.body.append(page);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(customBarnKeys.all, { slots: 0, horses: [], barns: [] });
+  client.setQueryData(riderKeys.assignments(), []);
+  return { page, client };
+}
+
+export function mountCareSide(stable: CareStable) {
+  const { page, client } = newPage();
   page.style.padding = '0 0 calc(var(--bottom-nav-height) + var(--safe-area-bottom))';
   page.style.background = 'var(--stable-night)';
   page.style.minHeight = '100vh';
-  document.body.append(page);
-  const client = new QueryClient();
-  client.setQueryData(customBarnKeys.all, { slots: 0, horses: [], barns: [] });
-  client.setQueryData(riderKeys.assignments(), []);
   createRoot(page).render(
     <QueryClientProvider client={client}>
       <BrowserRouter>
         <Page {...stable} now={Date.now()} />
       </BrowserRouter>
+    </QueryClientProvider>
+  );
+}
+
+/** Between the real top bar, footer and bottom menu, as DashboardLayout will hold it. */
+export function mountInShell(stable: CareStable) {
+  const { page, client } = newPage();
+  const now = Date.now();
+  createRoot(page).render(
+    <QueryClientProvider client={client}>
+      <MockAuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<DashboardLayout fullWidthGround={() => 'var(--stable-night)'} />}>
+              <Route path="*" element={<Page {...stable} now={now} isInShell />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </MockAuthProvider>
     </QueryClientProvider>
   );
 }

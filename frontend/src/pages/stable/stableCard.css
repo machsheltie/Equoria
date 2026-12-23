@@ -316,6 +316,13 @@
   white-space: nowrap;
 }
 
+/* "Foaling Imminent": no wider than the arch it stands on */
+.stable-card__pill[data-long] {
+  gap: 0.25rem;
+  padding-inline: 0.3125rem;
+  font-size: 0.6875rem;
+}
+
 .stable-card__pill svg {
   flex: none;
   width: 0.875rem;

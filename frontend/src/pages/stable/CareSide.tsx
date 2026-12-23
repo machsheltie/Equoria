@@ -127,7 +127,7 @@ export function CareBoard({
       horses && {
         counts: careCounts(horses, now),
         rows: careRows(horses, rowCount, now),
-        needCare: horses.filter((horse) => horseNeedsCare(horse)).length,
+        needCare: horses.filter((horse) => horseNeedsCare(horse, now)).length,
       },
     [horses, rowCount, now]
   );
@@ -247,13 +247,19 @@ function watchScreen(onChange: () => void) {
   return () => window.removeEventListener('resize', onChange);
 }
 
-export function CareSide(props: CareSideProps) {
+export function CareSide({
+  inert,
+  ...care
+}: CareSideProps & {
+  /** While Refine lies over it: nothing under there can be reached. */
+  inert?: boolean;
+}) {
   const rowCount = React.useSyncExternalStore(watchScreen, rowsForScreen);
-  if (props.horses?.length === 0) return null;
+  if (care.horses?.length === 0) return null;
   return (
-    <aside className="care-side" aria-labelledby={careTitleId}>
+    <aside className="care-side" aria-labelledby={careTitleId} inert={inert}>
       <CareBoard
-        {...props}
+        {...care}
         rowCount={rowCount}
         title={
           <h2 id={careTitleId} className="care-title" tabIndex={-1}>

@@ -162,9 +162,10 @@ describe('the list keeps its place', () => {
   });
 
   it('but starts at the top in another order or another tab', async () => {
-    await scrollTo(900, 0);
+    // The columns stay where they are: the heading just pressed would run away.
+    await scrollTo(900, 60);
     await press('Horse');
-    expect(await place()).toEqual([0, 0]);
+    expect(await place()).toEqual([0, 60]);
 
     await scrollTo(900, 0);
     await press('Grid or list');
@@ -233,7 +234,7 @@ describe('the next player starts at the top', () => {
     await press('Grid or list');
     await scrollTo(900, 60);
     await signInAnother();
-    await waitFor(async () => expect((await place())[0]).toBe(0));
+    await waitFor(async () => expect(await place()).toEqual([0, 0]));
   });
 
   it('when they come to it from the grid', async () => {

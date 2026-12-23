@@ -50,7 +50,7 @@ function longestFirst(kind: CareKind) {
  */
 export function careRows(horses: HorseListItemDto[], count: number, now: number): CareRow[] {
   const waiting = horses
-    .filter((horse) => horseNeedsCare(horse))
+    .filter((horse) => horseNeedsCare(horse, now))
     .map((horse) => ({
       horse,
       due: careMarks(horse, now).filter((mark) => mark.isDue),

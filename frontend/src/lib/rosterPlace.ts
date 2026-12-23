@@ -4,11 +4,14 @@
  * yet written search words. "Back to Horse List" returns to the last.
  *
  * Nothing here outlives its player (Equoria-1sx3d.12): the places are forgotten
- * at log out, at the end of a session and when somebody else is signed in.
+ * at log out, at the end of a session and when somebody else is signed in. So is
+ * the first-day card, which names no player (Equoria-7ho8q.6.12).
  */
 const storageKey = 'equoria:rosterPlace';
 /** Whose roster this tab last showed. Kept after the places are forgotten. */
 const ownerKey = 'equoria:rosterOwner';
+/** Set when onboarding ends; the first-day card shows while it stands. */
+const firstDayKey = 'equoria-day1';
 const placesKept = 20;
 
 /** How far the list view is scrolled inside itself, and how many rows it had drawn. */
@@ -103,6 +106,7 @@ export function forgetRosterPlace(): void {
   generation += 1;
   try {
     window.sessionStorage.removeItem(storageKey);
+    window.sessionStorage.removeItem(firstDayKey);
   } catch {
     // swallowed-catch: storage-guard - blocked storage holds no place to forget.
   }

@@ -73,7 +73,7 @@ export function useStableYard(): YardState {
     counts: hasNoHorses
       ? { 'needs-care': 0, 'can-train': 0, 'breedable-mares': 0 }
       : {
-          'needs-care': horses.data?.filter(horseNeedsCare).length ?? null,
+          'needs-care': horses.data?.filter((horse) => horseNeedsCare(horse)).length ?? null,
           'can-train': trainableHorses?.filter((horse) => horse.canTrain === true).length ?? null,
           'breedable-mares': stableHome.data?.breedableMareIds.length ?? null,
         },

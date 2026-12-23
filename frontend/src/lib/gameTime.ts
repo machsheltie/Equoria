@@ -60,6 +60,19 @@ export function gameClockSeconds(date: Date | string | number): number {
 }
 
 /**
+ * The next Eastern midnight after an instant, in ms: an instant that is midnight
+ * itself gives the one a day later. A day that changes the clocks is 23 or 25 hours
+ * long, so a day's worth of seconds can land an hour to either side.
+ */
+export function nextGameMidnight(now: number): number {
+  const second = Math.floor(now / 1000) * 1000;
+  const guess = second + (86_400 - gameClockSeconds(second)) * 1000;
+  const reads = gameClockSeconds(guess);
+  if (reads === 0) return guess;
+  return reads < 43_200 ? guess - reads * 1000 : guess + (86_400 - reads) * 1000;
+}
+
+/**
  * How many times the Eastern clock read a wall time 'YYYY-MM-DDTHH:mm' (as a
  * datetime-local field gives it): 0 for a time the clocks skip (2:xx a.m. the
  * night they spring forward), 2 for one they repeat (1:xx a.m. the night they

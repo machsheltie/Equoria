@@ -82,7 +82,8 @@ function useDrawnRows(
 /**
  * Keeps where the list is scrolled to, and puts it back on a return. What the
  * player asks for anew (`listKey`) starts at the top; a horse that joins or leaves
- * by itself, as one just fed leaves Needs Care, does not.
+ * by itself, as one just fed leaves Needs Care, does not. Another player starts at
+ * the first column too.
  */
 function useListPlace(
   place: ListPlaceKeeper | undefined,
@@ -92,17 +93,22 @@ function useListPlace(
   total: number,
   drawAtLeast: (rows: number) => void
 ) {
-  const seen = React.useRef<{ listKey: string; visit?: number }>(null);
+  const seen = React.useRef<{ listKey: string; visit?: number; player?: number }>(null);
   const wanted = React.useRef<RosterListPlace>(undefined);
   const visit = place?.visit;
+  const player = place?.player;
 
   React.useLayoutEffect(() => {
     const before = seen.current;
-    seen.current = { listKey, visit };
+    seen.current = { listKey, visit, player };
     if (!before || before.visit !== visit) wanted.current = place?.read();
     else if (before.listKey !== listKey) {
       wanted.current = undefined;
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }
+    if (before && before.player !== player && scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+      scrollRef.current.scrollLeft = 0;
     }
     if (!wanted.current || !scrollRef.current) return;
     // The rows it was scrolled down to come first; this runs again once they are drawn.

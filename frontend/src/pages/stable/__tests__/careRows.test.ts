@@ -47,6 +47,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('one moment for the whole page (Equoria-7ho8q.6.12)', () => {
+  it('names a horse from the Eastern midnight it is given, whatever this clock says', () => {
+    const fedToday = horse('Supper', { lastFedDate: '2026-12-23T15:00:00Z' });
+    const midnight = Date.parse('2026-12-24T05:00:00Z');
+    expect(names(careRows([fedToday], 6, midnight - 1))).toEqual([]);
+    expect(names(careRows([fedToday], 6, midnight))).toEqual(['Supper']);
+  });
+});
+
 describe('the four counts', () => {
   it('counts one horse in every care she is due', () => {
     const horses = [
@@ -246,12 +255,12 @@ describe('the Almanac', () => {
     const at = (moment: string) => lines([], [closesTonight], Date.parse(moment))[0];
     expect(at('2026-12-24T04:59:59Z')).toEqual([
       1,
-      'Moonlit Cup, Dressage runs at 3 AM',
+      'Moonlit Cup, Dressage runs at 3 AM Eastern',
       '3 entered',
     ]);
     expect(at('2026-12-24T05:00:00Z')).toEqual([
       0,
-      'Moonlit Cup, Dressage runs at 3 AM',
+      'Moonlit Cup, Dressage runs at 3 AM Eastern',
       '3 entered',
     ]);
     expect(at('2026-12-24T08:00:00Z')?.[0]).toBe(0);

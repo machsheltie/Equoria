@@ -1,6 +1,7 @@
 /**
  * The top of the stable page (Equoria-7ho8q.6.4), measured from Stacey's approved
- * pictures (Q-DESK-1108 A). The page's own colors are the --stable-* names below;
+ * pictures (Q-DESK-1108 A). The page's own colors are the --stable-* names below,
+ * but for its stars and night, which come with the shell (styles/fullWidthPage.css);
  * everything else is a token.
  *
  *   Plate   stable-plate (__body, __portrait, __level, __title, __name, __naming,
@@ -29,6 +30,7 @@
   --stable-level: linear-gradient(#143064, #0a1c40);
   --stable-level-words: #ffe9b0;
   --stable-meter: #061430;
+  --stable-meter-shade: #00020a;
   --stable-meter-fill: linear-gradient(90deg, #1c8dff, #4dc0f5 45%, #cfd98c 78%, #f8b93c);
   --stable-meter-glow: rgba(64, 160, 255, 0.65);
   --stable-fed: linear-gradient(#123a86, #0b2558);
@@ -36,19 +38,6 @@
   --stable-fed-glow: rgba(50, 120, 255, 0.35);
   --stable-hay: #fbe0a0;
 
-  /* A few faint stars, repeated */
-  --stable-stars:
-    radial-gradient(circle at 12% 25%, rgba(188, 212, 255, 0.5) 0 0.6px, transparent 1.2px) 0 0 /
-      310px 270px,
-    radial-gradient(circle at 78% 60%, rgba(188, 212, 255, 0.38) 0 0.9px, transparent 1.6px) 0 0 /
-      430px 390px,
-    radial-gradient(circle at 45% 84%, rgba(188, 212, 255, 0.6) 0 0.5px, transparent 1px) 0 0 /
-      520px 340px;
-
-  /* The night behind the whole page */
-  --stable-night:
-    var(--stable-stars), radial-gradient(60% 26rem at 50% 0, #0b2a63, transparent),
-    linear-gradient(#051334, #030b20 32rem, #020817 60rem);
   --stable-scene-wide: var(--stable-stars), linear-gradient(#0a1a40, #08142e 45%, #040a18);
   --stable-scene-phone: #071a3e;
   --stable-scene-shade-wide: linear-gradient(
@@ -221,6 +210,7 @@
   border: 1px solid var(--stable-line);
   border-radius: 99px;
   background: var(--stable-meter);
+  box-shadow: inset 0 0 6px var(--stable-meter-shade);
 }
 
 .stable-plate__fill {
@@ -318,9 +308,25 @@ button.stable-plate__fed:hover {
       / minmax(0, 1fr);
   }
 
-  /* Room for the level mark, now wider than the portrait */
+  /* The level mark, now wider than the portrait, stands under it */
   .stable-plate__portrait {
-    margin: 0 0 14px 14px;
+    display: grid;
+    justify-items: center;
+    justify-self: start;
+    width: auto;
+    height: auto;
+    margin: 0 0 6px;
+  }
+
+  .stable-plate__portrait img {
+    width: 64px;
+    height: 64px;
+  }
+
+  .stable-plate__level {
+    position: static;
+    margin-top: 4px;
+    transform: none;
   }
 
   .stable-plate__fed {

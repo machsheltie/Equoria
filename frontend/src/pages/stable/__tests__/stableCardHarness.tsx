@@ -10,6 +10,7 @@ import { BrowserRouter } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
 import type { HorseListItemDto } from '@/lib/api-client';
 import type { RosterTrainableHorse } from '@/lib/rosterStates';
+import '@/styles/fullWidthPage.css';
 import '@/styles/navigation.css';
 import { careSideMedia } from '../stableArt';
 import { StableHorseCard } from '../StableHorseCard';

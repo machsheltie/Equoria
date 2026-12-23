@@ -15,7 +15,7 @@ import type { HorseListItemDto } from '@/lib/api-client';
 import { careMarks, type CareKind, type CareMark } from '@/lib/careMarks';
 import { colorWithShade } from '@/lib/coatColor';
 import { isBadHealth } from '@/lib/healthWords';
-import { horseAgeShort } from '@/lib/horseAgeWords';
+import { daysPerGameYear, horseAgeDays, horseAgeShort } from '@/lib/horseAgeWords';
 import { isUnnamed } from '@/lib/horseNamePolicy';
 import type { RosterTrainableHorse } from '@/lib/rosterStates';
 import { isFemaleHorseSex, isMaleHorseSex } from '@/lib/utils';
@@ -45,12 +45,15 @@ function markWords(label: string, days: number | null): string {
 
 /** A horse's age for the card and aloud; a newborn's in days. Null when not known. */
 function ageWords(horse: HorseListItemDto, now: number) {
-  const years = horse.ageYears;
+  const today = new Date(now);
+  const days = horseAgeDays(horse.dateOfBirth, today);
+  // The years are the server's, from when it sent the list: a foal may have turned one since.
+  const years = horse.ageYears || Math.floor((days ?? 0) / daysPerGameYear);
   if (years > 0)
     return { shown: `${years}y`, spoken: `${years} ${years === 1 ? 'year' : 'years'}` };
-  if (!horse.dateOfBirth) return null;
-  const days = horseAgeShort(years, horse.dateOfBirth, new Date(now));
-  return { shown: days, spoken: days };
+  if (days === null) return null;
+  const words = horseAgeShort(years, horse.dateOfBirth, today);
+  return { shown: words, spoken: words };
 }
 
 /** About how wide a name is, in letters' heights, so it can be sized to its card. */
@@ -131,7 +134,7 @@ export const StableHorseCard = memo(function StableHorseCard({
   const breed = horse.breed?.name;
   const colorName = horse.phenotype?.colorName;
   const color = colorName ? colorWithShade(colorName, horse.phenotype?.shade) : null;
-  const needsCare = horseNeedsCare(horse);
+  const needsCare = horseNeedsCare(horse, now);
   const needs = marks.filter((mark) => mark.isDue).map((mark) => needWords[mark.kind]);
   const isWinner = horse.hasChampionship === true;
   const marksId = `stable-card-${horse.id}-marks`;
@@ -187,7 +190,11 @@ export const StableHorseCard = memo(function StableHorseCard({
       <span className="stable-card__frame" aria-hidden="true">
         <HorseArch horse={horse} className="stable-card__arch" />
         {pill && (
-          <span className="stable-card__pill" data-kind={pill.kind}>
+          <span
+            className="stable-card__pill"
+            data-kind={pill.kind}
+            data-long={pill.words.length > 14 || undefined}
+          >
             <svg viewBox="0 0 24 24">{pillIcons[pill.kind]}</svg>
             {pill.words}
           </span>

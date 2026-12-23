@@ -44,7 +44,9 @@ const counted = (kind: StatePillKind, state: string, days: number): StatePill =>
 function foalPill(inFoalSinceDate: string | null | undefined, now: number): StatePill {
   const pregnancy = getPregnancyProgress(inFoalSinceDate, now);
   if (!pregnancy) return plain('foal', 'In Foal');
-  if (pregnancy.isOverdue) return plain('foal', 'Foaling Soon');
+  if (pregnancy.isOverdue) {
+    return { kind: 'foal', words: 'Foaling Imminent', spoken: 'In Foal, foaling imminent' };
+  }
   return counted('foal', 'In Foal', pregnancy.daysRemaining);
 }
 

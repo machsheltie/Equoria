@@ -2,15 +2,43 @@
  * A page that runs from edge to edge (DashboardLayout, Equoria-7ho8q.6.4): its
  * own ground behind everything, no gutters, and no room kept at the foot,
  * because the footer under it already keeps clear of the bottom menu.
+ *
+ * The stable page's night is here, not with the page, so that the shell can draw it
+ * from the first moment (Equoria-7ho8q.6.12; Stacey's approved pictures, Q-DESK-1108 A).
  */
+:root {
+  /* Four small sparkles among a few faint stars, repeated */
+  --stable-stars:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cg fill='%238fbcff' opacity='.8'%3E%3Cpath d='M446.8 276.8l.7 4.3 4.3.7-4.3.7-.7 4.3-.7-4.3-4.3-.7 4.3-.7z'/%3E%3Cpath d='M124.8 121.1l.7 4.3 4.3.7-4.3.7-.7 4.3-.7-4.3-4.3-.7 4.3-.7z'/%3E%3Cpath d='M506.1 48.4l.7 4.3 4.3.7-4.3.7-.7 4.3-.7-4.3-4.3-.7 4.3-.7z'/%3E%3Cpath d='M143.3 349.2l.7 4.3 4.3.7-4.3.7-.7 4.3-.7-4.3-4.3-.7 4.3-.7z'/%3E%3C/g%3E%3C/svg%3E")
+      0 0 / 640px 640px,
+    radial-gradient(circle at 12% 25%, rgba(188, 212, 255, 0.5) 0 0.6px, transparent 1.2px) 0 0 /
+      310px 270px,
+    radial-gradient(circle at 78% 60%, rgba(188, 212, 255, 0.38) 0 0.9px, transparent 1.6px) 0 0 /
+      430px 390px,
+    radial-gradient(circle at 45% 84%, rgba(188, 212, 255, 0.6) 0 0.5px, transparent 1px) 0 0 /
+      520px 340px;
+
+  /* The night behind the whole page */
+  --stable-night:
+    var(--stable-stars), radial-gradient(60% 26rem at 50% 0, #0b2a63, transparent),
+    linear-gradient(#051334, #030b20 32rem, #020817 60rem);
+}
+
 .full-width-shell {
   background: var(--page-ground);
 }
 
+/* Over the footer, which comes after it: what stands at the right of the page to the
+   foot of the screen (Tonight's Care, Refine) lies over the footer's end. */
 .full-width-page {
   position: relative;
-  z-index: var(--z-raised);
+  z-index: calc(var(--z-raised) + 1);
   display: flex;
   flex: 1;
   width: 100%;
+}
+
+/* The footer's own words keep clear of it: both are this wide. */
+.full-width-shell:has(.care-side, .refine-board) footer {
+  margin-right: 320px;
 }

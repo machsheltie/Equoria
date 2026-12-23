@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { lazy, type ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
 import type { HorseListItemDto } from '@/lib/api-client';
@@ -478,6 +478,41 @@ describe('leaving the page while a barn is being removed', () => {
     await settled();
     expect(window.location.pathname).toBe('/world');
   });
+
+  it('keeps the sort order chosen after Back, before the remove ended', async () => {
+    const answer = held();
+    server.use(
+      http.delete(`${barnsAddress}/:barnId`, async () => {
+        await answer.until;
+        barns = barns.filter((barn) => barn.id !== 21);
+        return done({ deleted: true });
+      })
+    );
+    window.history.replaceState(null, '', '/stable?barn=21');
+    render(
+      <ToolsPage horses={horses} assignments={[]} readsBarns elsewhere={() => <h1>The World</h1>} />
+    );
+    const user = userEvent.setup();
+    await pill('Show String');
+    await user.click(button('Edit Barn'));
+    await user.click(button('Remove Barn'));
+    await user.click(screen.getByRole('link', { name: 'World' }));
+    await screen.findByRole('heading', { name: 'The World' });
+    act(() => window.history.back());
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Sort horses' }),
+      'Sort: Name, Z–A'
+    );
+    expect(window.location.search).toContain('order=name-desc');
+    answer.release();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Show String/ })).not.toBeInTheDocument()
+    );
+    await settled();
+    expect(window.location.search).toContain('order=name-desc');
+    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(shownHorses()).toEqual(['Storm Runner', 'Midnight Dream', 'Aster']);
+  });
 });
 
 describe('a barn call that ends after the player has moved on', () => {
@@ -541,6 +576,49 @@ describe('a barn call that ends after the player has moved on', () => {
     await waitFor(() => expect(window.location.search).toBe(''));
     await settled();
     expect(screen.getByRole('combobox', { name: 'Horse' })).toHaveFocus();
+  });
+
+  it('removing a barn leaves focus on the pill of a barn pressed since', async () => {
+    const answer = removeSlowly();
+    const user = userEvent.setup();
+    show('?barn=21');
+    await pill('Show String');
+    await user.click(button('Edit Barn'));
+    await user.click(button('Remove Barn'));
+    await user.click(await pill('Sales Prospects'));
+    answer.release();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Show String/ })).not.toBeInTheDocument()
+    );
+    await settled();
+    expect(await pill('Sales Prospects')).toHaveFocus();
+    expect(window.location.search).toBe('?barn=20');
+  });
+
+  it('taking a horse out leaves focus on another button pressed for since', async () => {
+    homes = { 1: 20, 2: 20, 3: 20 };
+    const answer = held();
+    server.use(
+      http.delete(`${barnsAddress}/horses/:horseId`, async () => {
+        await answer.until;
+        homes[1] = null;
+        return done();
+      })
+    );
+    const user = userEvent.setup();
+    show('?barn=20');
+    await pill('Sales Prospects');
+    await user.click(button('Edit Barn'));
+    await user.click(button('Take Storm Runner Out'));
+    button('Take Aster Out').focus();
+    answer.release();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Take Storm Runner Out' })
+      ).not.toBeInTheDocument()
+    );
+    await settled();
+    expect(button('Take Aster Out')).toHaveFocus();
   });
 
   it('removing a barn leaves the player in another barn they opened since', async () => {

@@ -54,6 +54,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('the night ground', () => {
+  it('comes with the page shell, before the page itself has loaded', () => {
+    const read = (file: string) => readFileSync(path.resolve(process.cwd(), 'src', file), 'utf8');
+    const shell = read('styles/fullWidthPage.css');
+    expect(shell).toContain('--stable-night:');
+    const used = [...shell.matchAll(/var\((--stable-[\w-]+)/g)].map((match) => match[1]);
+    expect(used).toContain('--stable-stars');
+    expect(used.filter((name) => !shell.includes(`${name}:`))).toEqual([]);
+    // Said in one place only.
+    expect(read('pages/stable/stableScene.css')).not.toMatch(/--stable-(night|stars):/);
+  });
+});
+
 describe('StablePlate name', () => {
   it('shows the stable name, and says "stable" in the top heading', () => {
     renderPlate();

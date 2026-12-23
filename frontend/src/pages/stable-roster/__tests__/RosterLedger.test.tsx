@@ -483,7 +483,7 @@ describe('authored, not stock', () => {
       [...new Set(used)].filter((name) => !plain.includes(name) && !css.includes(`.${name}`))
     ).toEqual([]);
 
-    const tokens = read('styles/tokens.css') + css;
+    const tokens = read('styles/tokens.css') + read('styles/fullWidthPage.css') + css;
     const settings = [...css.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]);
     // RosterLedger sets the first; the others come from what is round the list, if it has them.
     const given = [

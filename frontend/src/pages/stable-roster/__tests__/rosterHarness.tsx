@@ -19,6 +19,7 @@ import { rosterStateRanks, rosterStates, type RosterTrainableHorse } from '@/lib
 import { RosterFrame } from '@/pages/stable-roster/RosterFrame';
 import { RosterLedger } from '@/pages/stable-roster/RosterLedger';
 import { StablePlate } from '@/pages/stable/StablePlate';
+import '@/styles/fullWidthPage.css';
 import '@/styles/navigation.css';
 import { RefinePage, type RefineStable } from './rosterRefinePage';
 

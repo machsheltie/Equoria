@@ -528,6 +528,10 @@ button.stable-pill {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     row-gap: 0.4375rem; /* each row pressed 44px tall */
   }
+
+  .stable-tools {
+    row-gap: 0.75rem; /* the same, for its lower pills */
+  }
 }
 
 @container stable-bar (max-width: 12rem) {

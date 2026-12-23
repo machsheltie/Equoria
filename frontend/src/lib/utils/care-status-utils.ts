@@ -57,8 +57,9 @@ export interface CareStatusFields extends CareMarkFields {
  *  needs care. A retired horse has no marks, so she needs care only while in
  *  foal (Equoria-1sx3d.3).
  *  A horse in Bad health always needs care, whatever her care dates say (owner
- *  ruling Q-DESK-1093 A). */
-export function horseNeedsCare(horse: CareStatusFields): boolean {
-  const marks = careMarks(horse);
+ *  ruling Q-DESK-1093 A).
+ *  Never hand it to a filter as it is: the row's place would be taken for `now`. */
+export function horseNeedsCare(horse: CareStatusFields, now: number = Date.now()): boolean {
+  const marks = careMarks(horse, now);
   return marks.length > 0 && (isBadHealth(horse.displayedHealth) || marks.some((m) => m.isDue));
 }

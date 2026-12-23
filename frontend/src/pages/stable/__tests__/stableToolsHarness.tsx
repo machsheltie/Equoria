@@ -23,6 +23,7 @@ import type { RiderAssignment } from '@/lib/api/types';
 import { getHorseCategory, sortHorses } from '@/lib/rosterOrder';
 import { narrowRoster, rosterBarnWords } from '@/lib/rosterRefine';
 import { RosterNoMatch } from '@/pages/stable-roster/RosterNoMatch';
+import '@/styles/fullWidthPage.css';
 import '@/styles/navigation.css';
 import { careSideMedia } from '../stableArt';
 import { StableBarns } from '../StableBarns';

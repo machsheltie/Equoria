@@ -58,7 +58,7 @@ export function useRosterArrival(horses: HorseListItemDto[] | undefined) {
   }
 
   let inView: HorseListItemDto[] | undefined;
-  if (view === 'needs-care') inView = horses?.filter(horseNeedsCare);
+  if (view === 'needs-care') inView = horses?.filter((horse) => horseNeedsCare(horse));
   else if (view) inView = ids && horses?.filter((h) => ids.has(h.id));
   else inView = horses;
 

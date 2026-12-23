@@ -186,6 +186,8 @@ export interface ListPlaceKeeper {
   visit: number;
   /** Changes only when the player asks for other horses, or somebody else signs in. */
   choice: string;
+  /** Changes only when somebody else signs in, who starts at both edges. */
+  player: number;
   read: () => RosterListPlace | undefined;
   keep: (place: RosterListPlace) => void;
 }
@@ -274,6 +276,7 @@ function useKeptPlace(
     () => ({
       visit: arrival.visit,
       choice,
+      player: since,
       // The list is put back before this hook's own effects have taken these in.
       read: () => {
         if (visit.current !== arrival.visit) return arrival.list;
@@ -284,7 +287,7 @@ function useKeptPlace(
         saveSoon.current();
       },
     }),
-    [arrival, choice]
+    [arrival, choice, since]
   );
 
   return { place, listPlace };

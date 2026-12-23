@@ -74,7 +74,7 @@ function showLines(shows: StableHomeEnteredShow[], now: number): AlmanacLine[] {
       key: `show-${showId}`,
       days,
       // "Today" alone could mean the day entries close.
-      what: days <= 1 ? `${title} runs at 3 AM` : title,
+      what: days <= 1 ? `${title} runs at 3 AM Eastern` : title,
       detail: `${horseCount.toLocaleString()} entered`,
     };
   });

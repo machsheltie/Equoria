@@ -54,7 +54,7 @@ function measure(page: Page) {
       menuTop: Math.min(...parts.map((b) => b.top)),
       rowBottom: box(document.querySelector('[data-harness-row]')!).bottom,
       board: { top: box(board).top, bottom: box(board).bottom },
-      headingBottom: box(board.querySelector('thead')!).bottom,
+      headingBottom: box(board.querySelector('.roster-ledger__heading')!).bottom,
       lastRow: box(rows[rows.length - 1]).bottom,
       wholeRows: rows.filter((row) => box(row).bottom <= box(scroll).bottom + 0.5).length,
       sideways: scroll.scrollWidth - scroll.clientWidth,

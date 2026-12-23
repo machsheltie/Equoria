@@ -3,14 +3,16 @@
  * Stacey's approved pictures (Q-DESK-1108 A). No page uses them before
  * Equoria-7ho8q.6.9.
  */
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter, MemoryRouter } from '@/test/utils';
 import type { HorseListItemDto } from '@/lib/api-client';
 import { CareSheet } from '../CareSheet';
-import { CareSide, type CareSideProps } from '../CareSide';
+import { CareSide } from '../CareSide';
+
+type SideProps = ComponentProps<typeof CareSide>;
 
 const day = 86_400_000;
 const now = Date.now();
@@ -41,7 +43,7 @@ const inNeed = [
   horse(14, 'Midnight Sovereign', { lastVettedDate: dateAgo(10) }),
 ];
 
-const props = (over: Partial<CareSideProps> = {}): CareSideProps => ({
+const props = (over: Partial<SideProps> = {}): SideProps => ({
   horses: inNeed,
   shows: [],
   now,
@@ -49,7 +51,7 @@ const props = (over: Partial<CareSideProps> = {}): CareSideProps => ({
   onRetryShows: () => {},
   ...over,
 });
-const renderSide = (over?: Partial<CareSideProps>) =>
+const renderSide = (over?: Partial<SideProps>) =>
   render(
     <MemoryRouter>
       <CareSide {...props(over)} />
@@ -77,6 +79,25 @@ describe("Tonight's Care", () => {
       ['Vet for Midnight Sovereign', '/vet?horseId=14'],
     ]);
     expect(screen.getByText('last fed 2 days ago')).toBeInTheDocument();
+  });
+
+  it('counts from the moment it is given, and names no horse before its time', () => {
+    renderSide({ horses: [horse(1, 'Supper')], now: now + day });
+    expect(countOf('Unfed')).toHaveTextContent('1');
+    expect(within(side()).getByRole('link', { name: 'Feed Supper' })).toBeInTheDocument();
+    expect(screen.queryByText('Everyone is cared for tonight.')).not.toBeInTheDocument();
+  });
+
+  it('is out of reach while Refine lies over it', () => {
+    const { container, rerender } = renderSide({ inert: true });
+    const aside = container.querySelector('.care-side');
+    expect(aside).toHaveAttribute('inert');
+    rerender(
+      <MemoryRouter>
+        <CareSide {...props({ inert: false })} />
+      </MemoryRouter>
+    );
+    expect(aside).not.toHaveAttribute('inert');
   });
 
   it('turns on Needs Care from "See all", counting horses, not cares', async () => {

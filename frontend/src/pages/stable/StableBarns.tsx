@@ -84,6 +84,8 @@ export function StableBarns({ view }: StableBarnsProps) {
  */
 function useBarnCalls() {
   const isBusy = React.useRef(false);
+  /** What held focus when the call was made. */
+  const madeFrom = React.useRef<Element | null>(null);
   const [isWaiting, setIsWaiting] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const run = <Variables,>(
@@ -93,6 +95,7 @@ function useBarnCalls() {
   ) => {
     if (isBusy.current) return;
     isBusy.current = true;
+    madeFrom.current = document.activeElement;
     setIsWaiting(true);
     setError(null);
     call
@@ -103,32 +106,35 @@ function useBarnCalls() {
         setIsWaiting(false);
       });
   };
-  return { run, isWaiting, error, forgetError: () => setError(null) };
+  return { run, madeFrom, isWaiting, error, forgetError: () => setError(null) };
 }
 
 /**
- * Hands focus to a part of the row that may only be drawn a moment later. A
- * player who has gone elsewhere on the page meanwhile is left there.
+ * Hands focus to a part of the row that may only be drawn a moment later. It moves
+ * only from where it was, or from nowhere: a player who has gone elsewhere
+ * meanwhile, in the row or on the page, is left there.
  */
 function useFocusNext(first: string | null) {
   const row = React.useRef<HTMLElement>(null);
-  const next = React.useRef(first);
+  const next = React.useRef<{ part: string; from: Element | null } | null>(
+    first === null ? null : { part: first, from: null }
+  );
   React.useLayoutEffect(() => {
     if (!next.current) return;
     const { activeElement: held } = document;
-    if (held && held !== document.body && !row.current?.contains(held)) {
+    if (held && held !== document.body && held !== next.current.from) {
       next.current = null;
       return;
     }
-    const part = row.current?.querySelector<HTMLElement>(next.current);
+    const part = row.current?.querySelector<HTMLElement>(next.current.part);
     if (!part) return;
     next.current = null;
     part.focus();
   });
   return {
     row,
-    focusNext: (selector: string | null) => {
-      next.current = selector;
+    focusNext: (part: string | null, from = document.activeElement) => {
+      next.current = part === null ? null : { part, from };
     },
   };
 }
@@ -154,10 +160,17 @@ function BarnRow({
   const [showsAll, setShowsAll] = React.useState(false);
   const [form, setForm] = React.useState<{ name: FormName; barnId: number | null } | null>(null);
   const [said, setSaid] = React.useState('');
-  const { run, isWaiting, error, forgetError } = useBarnCalls();
+  const { run, madeFrom, isWaiting, error, forgetError } = useBarnCalls();
   const { row, focusNext } = useFocusNext(takesFocus ? 'h2' : null);
   /** The form the player opened last, whether or not it is still there. */
   const opened = React.useRef<typeof form>(null);
+  const isOnPage = React.useRef(false);
+  React.useEffect(() => {
+    isOnPage.current = true;
+    return () => {
+      isOnPage.current = false;
+    };
+  }, []);
 
   const open = barns.find(({ id }) => id === view.selectedBarnId);
   const canMove = barns.length > 0 && horses.length > 0;
@@ -174,7 +187,7 @@ function BarnRow({
   if (isStale) setForm(null);
   const shownForm = isStale ? null : form;
 
-  const first = firstBarns(barns, open?.id ?? null, isPhone ? 3 : 6);
+  const first = firstBarns(barns, open?.id ?? null, isPhone ? 1 : 6);
   const shown = showsAll ? barns : first;
 
   const openForm = (name: FormName) => {
@@ -194,7 +207,7 @@ function BarnRow({
   const act = {
     run,
     focusNext: (selector: string | null) => {
-      if (isLastOpened()) focusNext(selector);
+      if (isLastOpened()) focusNext(selector, madeFrom.current);
     },
     say: setSaid,
   };
@@ -293,7 +306,9 @@ function BarnRow({
               onRemoved={() => {
                 if (isLastOpened()) setForm(null);
                 // Only while the address still names this barn: the player may have left
-                // the page, or opened another barn, while it was on its way.
+                // the page, or opened another barn, while it was on its way. Come back
+                // since, they have a new row, and choices this one does not know.
+                if (!isOnPage.current) return;
                 const named = new URLSearchParams(window.location.search).get('barn');
                 if (named === String(open.id)) view.setBarn('all');
               }}

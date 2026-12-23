@@ -37,4 +37,17 @@ describe('horseNeedsCare', () => {
     expect(horseNeedsCare(neglected)).toBe(true);
     expect(horseNeedsCare(cared)).toBe(false);
   });
+
+  it('counts the days from the moment it is given (Equoria-7ho8q.6.12)', () => {
+    const lateEvening = Date.parse('2026-12-24T04:59:59Z'); // 11:59 PM Eastern on the 23rd
+    const at = (moment: string) => ({
+      lastFedDate: moment,
+      lastGroomed: moment,
+      lastShod: moment,
+      lastVettedDate: '2026-12-23T00:00:00Z',
+    });
+    const horse = at('2026-12-23T15:00:00Z');
+    expect(horseNeedsCare(horse, lateEvening)).toBe(false);
+    expect(horseNeedsCare(horse, lateEvening + 1000)).toBe(true);
+  });
 });

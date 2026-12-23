@@ -43,12 +43,12 @@ const dayCount = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`;
  * dates say, so the word cannot be Well then. Only the Roster's list view also
  * spells that out, in a line beside the word.
  */
-function showsNeedsCare(horse: RosterCareHorse): boolean {
-  return horseNeedsCare(horse);
+function showsNeedsCare(horse: RosterCareHorse, now: number): boolean {
+  return horseNeedsCare(horse, now);
 }
 
-export function rosterCareWord(horse: RosterCareHorse): string {
-  return showsNeedsCare(horse) ? 'Needs Care' : 'Well';
+export function rosterCareWord(horse: RosterCareHorse, now: number = Date.now()): string {
+  return showsNeedsCare(horse, now) ? 'Needs Care' : 'Well';
 }
 
 /** "3 days" when over a day is left, else "18h 40m"; rounded up, never early. */
@@ -173,7 +173,7 @@ export function rosterStateRanks(
   now: number = Date.now()
 ): RosterStateRanks {
   return {
-    care: showsNeedsCare(horse) ? 0 : 1,
+    care: showsNeedsCare(horse, now) ? 0 : 1,
     training: trainingRank(trainable, now),
     breeding: breedingRank(horse, now),
   };
@@ -185,7 +185,7 @@ export function rosterStates(
   now: number = Date.now()
 ): RosterStates {
   return {
-    care: rosterCareWord(horse),
+    care: rosterCareWord(horse, now),
     training: rosterTrainingWords(trainable, now),
     breeding: rosterBreedingWords(horse, now),
   };

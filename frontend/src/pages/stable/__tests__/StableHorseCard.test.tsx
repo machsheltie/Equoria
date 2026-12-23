@@ -73,7 +73,7 @@ describe('the state pill', () => {
 
   it.each([
     ['In Foal · 3d', { breedingState: 'inFoal', inFoalSinceDate: daysAgo(4) }],
-    ['Foaling Soon', { breedingState: 'inFoal', inFoalSinceDate: daysAgo(7) }],
+    ['Foaling Imminent', { breedingState: 'inFoal', inFoalSinceDate: daysAgo(7) }],
     ['In Foal', { breedingState: 'inFoal', inFoalSinceDate: undefined }],
     ['Request Waiting', { breedingState: 'requestWaiting' }],
     ['At Stud', { breedingState: 'atStud' }],
@@ -154,6 +154,14 @@ describe('the card as one link', () => {
     );
   });
 
+  it('says a foal is close in the words of the list and the horse page', () => {
+    renderCard({ sex: 'Mare', breedingState: 'inFoal', inFoalSinceDate: daysAgo(7) });
+    expect(card()).toHaveAccessibleName(
+      "Storm's Whisper, mare, 8 years, Morgan, Dapple Grey, In Foal, foaling imminent"
+    );
+    expect(screen.getByText('Foaling Imminent')).toBeInTheDocument();
+  });
+
   it('says what each row of dots means', () => {
     renderCard({ lastGroomed: daysAgo(2), lastShod: daysAgo(1), lastFedDate: undefined });
     expect(card()).toHaveAccessibleDescription('Not fed yet. Groomed 2 days ago. Shod yesterday.');
@@ -225,6 +233,23 @@ describe('the blue heart', () => {
     expect(card()).toHaveAccessibleName(/, Bad health$/);
   });
 
+  it('comes at the Eastern midnight the card is given, with the dots', () => {
+    const midnight = Date.parse('2026-12-24T05:00:00Z');
+    const cardAt = (moment: number) =>
+      render(
+        <MemoryRouter>
+          <StableHorseCard horse={storm} now={moment} />
+        </MemoryRouter>
+      );
+    const before = cardAt(midnight - 1);
+    expect(heart(before.container)).not.toBeInTheDocument();
+    expect(dots(before.container).Fed).toBe('5');
+    before.unmount();
+    const { container } = cardAt(midnight);
+    expect(heart(container)).toBeInTheDocument();
+    expect(dots(container).Fed).toBe('0');
+  });
+
   it('is not on a retired horse', () => {
     const { container } = renderCard({
       ageYears: 24,
@@ -247,6 +272,12 @@ describe('the words', () => {
     renderCard({ ageYears: 0, dateOfBirth: vettedDaysAgo(2), breedingState: 'tooYoung' });
     expect(screen.getByText('Morgan · 2 days')).toBeInTheDocument();
     expect(card()).toHaveAccessibleName(/, 2 days, Morgan/);
+  });
+
+  it('gives a horse a week old its year when the list was sent before midnight', () => {
+    renderCard({ ageYears: 0, dateOfBirth: vettedDaysAgo(7), breedingState: 'tooYoung' });
+    expect(screen.getByText('Morgan · 1y')).toBeInTheDocument();
+    expect(card()).toHaveAccessibleName(/, 1 year, Morgan/);
   });
 
   it('leaves out a breed or color that is not recorded', () => {

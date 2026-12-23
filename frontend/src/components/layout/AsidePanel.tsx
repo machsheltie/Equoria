@@ -29,7 +29,7 @@ export function AsidePanel() {
   // The server's verdict (Equoria-aycdv); null = unknown. Shown as "—" while either
   // it or the roster is unknown, so a failed roster never sits beside a count.
   const readyCount = useReadyToTrainCount(user?.id);
-  const needsCareCount = horseList.filter(horseNeedsCare).length;
+  const needsCareCount = horseList.filter((horse) => horseNeedsCare(horse)).length;
   // No timer for a horse too young or retired (Equoria-k219j).
   const trainableOf = useTrainableRows(user?.id);
   const timers = horseList.flatMap((horse) => {
