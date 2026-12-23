@@ -15,7 +15,8 @@
  * yet run that she has entered, soonest first, with how many horses she entered. Only an
  * `open` show has not run; a show held for broken data is `closed`. The entry is the
  * entrant's even after the horse is sold (q256), and goes with a deleted horse.
- * `runDate` is the stored instant: the page reads it on the Eastern calendar.
+ * `runDate` is the stored instant when entries close. The show runs at the next 3:00 AM
+ * Eastern, on the day scheduledRunDayIndex gives (competition/rules/conformationShowRules).
  *
  * The number of database reads does not depend on the size of the stable. The result
  * read names its columns: `scoreInputs` is staff-only and never leaves the database.

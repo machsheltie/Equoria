@@ -1,0 +1,432 @@
+/**
+ * Tonight's Care and the Almanac on the stable page (Equoria-7ho8q.6.7), measured
+ * from Stacey's approved pictures (Q-DESK-1108 A). Colors shared with the name plate
+ * are stableScene.css's, and the arch and care icons stableCard.css's; the ones only
+ * used here are --care-* below.
+ *
+ *   care-side (__lead, __quiet, __all, __failed, __retry, __spoken)   beside the horses
+ *   care-sheet (__shade, __top, __close)   the same, opened on narrower screens
+ *   care-title (--almanac), care-counts (__box)
+ *   care-rows, care-row (__arch, __words, __name, __reason, __link)
+ *   almanac (__line, __day, __detail)
+ *
+ * Sizes are in rem, so a player's own text size carries through; it all scrolls
+ * inside itself when it does not fit.
+ */
+
+:root {
+  --care-ground: linear-gradient(rgba(9, 31, 74, 0.96), rgba(4, 15, 42, 0.97));
+  --care-sheet-ground: linear-gradient(#0a2350, #04102c);
+  --care-box: rgba(3, 13, 36, 0.5);
+  --care-icon: #f8d489;
+  --care-label: #b9d0f8;
+  --care-quiet: #a9c6f7;
+  --care-rule: rgba(86, 140, 226, 0.25);
+  --care-link: #ffe3a0;
+  --care-link-line: rgba(240, 199, 102, 0.7);
+  --care-link-ground: rgba(10, 28, 64, 0.8);
+  --care-all: #55adff;
+  --care-mark-vetted: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20.8C5.8 16 2.5 12.8 2.5 8.7c0-3 2.2-5 4.8-5 1.9 0 3.7 1 4.7 2.9 1-1.9 2.8-2.9 4.7-2.9 2.6 0 4.8 2 4.8 5 0 4.1-3.3 7.3-9.5 12.1z'/%3E%3C/svg%3E");
+}
+
+/* ── Beside the horses ─────────────────────────────────────────────── */
+
+.care-side {
+  position: fixed;
+  z-index: 6; /* over the pinned row, under Refine, which lies over this */
+  top: var(--roster-pin-top);
+  right: 0;
+  bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+  box-sizing: border-box;
+  width: 320px;
+  padding: 0.875rem 1.25rem 0.75rem;
+  overflow: clip auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--stable-line) transparent;
+  border-left: 1px solid var(--stable-line-soft);
+  background: var(--care-ground);
+}
+
+.care-side,
+.care-sheet {
+  container: care-board / inline-size;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.care-side__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── The two titles, each with its gold rule ───────────────────────── */
+
+.care-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  color: var(--stable-name);
+  font: 400 1.3125rem / 1.25 var(--font-entity);
+  font-synthesis: none;
+}
+
+.care-title::after {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--stable-gilt), transparent);
+  content: '';
+}
+
+.care-title--almanac {
+  margin-top: 0.75rem;
+}
+
+.care-title:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* ── The four counts ───────────────────────────────────────────────── */
+
+.care-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+  gap: 0.375rem;
+  margin: 0.625rem 0 0.75rem;
+}
+
+.care-counts__box {
+  --care-count-icon: var(--stable-mark-fed);
+
+  display: flex;
+  flex-direction: column-reverse; /* the number stands over its word, which is read first */
+  align-items: center;
+  padding: 0.375rem 0;
+  border: 1px solid var(--stable-line-soft);
+  border-radius: 10px;
+  background: var(--care-box);
+}
+
+.care-counts__box[data-kind='groomed'] {
+  --care-count-icon: var(--stable-mark-groomed);
+}
+
+.care-counts__box[data-kind='shod'] {
+  --care-count-icon: var(--stable-mark-shod);
+}
+
+.care-counts__box[data-kind='vetted'] {
+  --care-count-icon: var(--care-mark-vetted);
+}
+
+.care-counts dt {
+  color: var(--care-label);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.care-counts dd {
+  display: flex;
+  align-items: center;
+  gap: 0.3125rem;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.care-counts dd::before {
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--care-icon);
+  mask: var(--care-count-icon) center / contain no-repeat;
+  content: '';
+}
+
+/* ── The horses ────────────────────────────────────────────────────── */
+
+.care-side__lead {
+  margin: 0;
+  color: var(--care-quiet);
+  font: 600 0.78125rem / 1.3 var(--font-body);
+}
+
+.care-rows,
+.almanac {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.care-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  min-height: 3.75rem;
+  box-sizing: border-box;
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--care-rule);
+}
+
+.care-row__arch {
+  flex: none;
+  width: 2.625rem;
+  height: 2.75rem;
+}
+
+.care-row__arch,
+.care-row__arch .stable-arch__night {
+  border-radius: 50% 50% 6px 6px / 50% 50% 6px 6px;
+}
+
+.care-row__arch .stable-arch__crest {
+  font-size: 1.375rem;
+}
+
+.care-row__words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* one long word breaks, not the row */
+  flex: 1;
+  min-width: 0;
+}
+
+.care-row__name {
+  color: var(--text-primary);
+  font: 400 1.03125rem / 1.15 var(--font-entity);
+  font-synthesis: none;
+  overflow-wrap: break-word;
+}
+
+/* A longer name is smaller, as drawn: "Midnight Sovereign" keeps to one line. */
+.care-row__name[data-long] {
+  font-size: 0.875rem;
+}
+
+/* Until the horses are read: rows keep their places, with a bar for the words. */
+.care-row--blank .care-row__words {
+  height: 0.75rem;
+  margin-right: 5rem;
+  border-radius: 99px;
+  background: var(--care-rule);
+}
+
+.care-row__reason {
+  color: var(--care-quiet);
+  font-size: 0.78125rem;
+  line-height: 1.3;
+}
+
+.care-row__link,
+.care-side__retry {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 3.875rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--care-link-line);
+  border-radius: 99px;
+  background: var(--care-link-ground);
+  color: var(--care-link);
+  font: 600 0.8125rem / 1.25 var(--font-body);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Drawn small, pressed 44px tall. */
+.care-row__link::before,
+.care-side__retry::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-target-min);
+  transform: translateY(-50%);
+  content: '';
+}
+
+.care-row__link:hover,
+.care-side__retry:hover {
+  border-color: var(--gold-bright);
+  color: var(--stable-name);
+}
+
+.care-row__link:focus-visible,
+.care-side__retry:focus-visible,
+.care-side__all:focus-visible,
+.care-sheet__close:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.care-side__all {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--care-all);
+  font: 600 0.84375rem / 1.3 var(--font-body);
+  cursor: pointer;
+}
+
+.care-side__all svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentColor;
+}
+
+.care-side__quiet {
+  margin: 0.5rem 0 0;
+  color: var(--stable-words);
+  font-size: 0.84375rem;
+  line-height: 1.4;
+}
+
+/* ── The Almanac ───────────────────────────────────────────────────── */
+
+/* The days take the room of the longest of them, so the words stand in one line. */
+.almanac {
+  display: grid;
+  grid-template-columns: minmax(1.875rem, max-content) minmax(0, 1fr);
+  column-gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+
+.almanac__line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: 0.1875rem 0;
+  font-size: 0.84375rem;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.almanac__day {
+  color: var(--stable-gilt);
+  font-weight: 600;
+  overflow-wrap: normal;
+}
+
+.almanac__detail {
+  color: var(--care-quiet);
+  font-weight: 400;
+}
+
+.care-side__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: var(--touch-target-min);
+  color: var(--stable-words);
+  font-size: 0.84375rem;
+}
+
+.care-side__failed p {
+  margin: 0;
+}
+
+/* Very large text: the link goes under the words, and a day over its line. */
+@container care-board (max-width: 14rem) {
+  .care-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .care-row__link {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .almanac,
+  .almanac__line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── The sheet, below 1200px ───────────────────────────────────────── */
+
+.care-sheet__shade {
+  position: fixed;
+  z-index: var(--z-modal);
+  inset: 0;
+  background: rgba(2, 8, 24, 0.66);
+}
+
+.care-sheet {
+  position: fixed;
+  z-index: var(--z-modal);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  max-width: 34rem;
+  max-height: calc(100dvh - 2.5rem);
+  margin-inline: auto;
+  padding: 0 1.25rem calc(1.25rem + var(--safe-area-bottom));
+  overflow: clip auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4rem 1rem; /* a focused link is clear of the title */
+  border: 1px solid var(--stable-line);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  outline: none;
+  background: var(--care-sheet-ground);
+}
+
+.care-sheet__top {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 -1.25rem;
+  padding: 0.5rem 0.75rem 0.25rem 1.25rem;
+  background: #0a2350;
+}
+
+.care-sheet__top .care-title {
+  flex: 1;
+}
+
+.care-sheet__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--stable-words);
+  cursor: pointer;
+}
+
+.care-sheet__close svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+@media (forced-colors: active) {
+  .care-counts dd::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

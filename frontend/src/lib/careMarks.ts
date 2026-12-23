@@ -38,7 +38,7 @@ export interface CareMark {
 }
 
 /** The day each care falls due, counting from the day it was last given. */
-const dueDay: Record<CareKind, number> = { fed: 1, groomed: 3, shod: 7, vetted: 8 };
+export const dueDay: Record<CareKind, number> = { fed: 1, groomed: 3, shod: 7, vetted: 8 };
 const dotCount = 5;
 
 function daysSince(date: unknown, now: number, dayOf: (_time: number) => number): number | null {

@@ -43,6 +43,7 @@ const wallFormatter = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   hour: 'numeric',
   minute: 'numeric',
+  second: 'numeric',
   hourCycle: 'h23',
 });
 
@@ -50,7 +51,12 @@ const wallFormatter = new Intl.DateTimeFormat('en-US', {
 function easternWallMs(ms: number): number {
   const parts: Record<string, number> = {};
   for (const { type, value } of wallFormatter.formatToParts(ms)) parts[type] = Number(value);
-  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+}
+
+/** What the Eastern clock reads at an instant, in whole seconds after midnight. */
+export function gameClockSeconds(date: Date | string | number): number {
+  return (easternWallMs(new Date(date).getTime()) % 86_400_000) / 1000;
 }
 
 /**

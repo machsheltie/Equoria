@@ -27,7 +27,8 @@ export interface StableHomeEnteredShow {
   /** As the player reads it: the discipline, or "Conformation Show" or "Parade". */
   discipline: string;
   showType: 'ridden' | 'conformation' | 'parade';
-  /** An ISO instant; read its day on the Eastern calendar. */
+  /** When entries close, an ISO instant. The show runs at the next 3:00 AM Eastern
+   *  (scheduledRunDayIndex in pages/stable/almanac.ts). */
   runDate: string;
   /** How many horses the player entered. */
   horseCount: number;
