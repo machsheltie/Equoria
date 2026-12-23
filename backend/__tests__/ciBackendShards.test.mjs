@@ -42,10 +42,10 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
       // suite time, by the first three letters.
       const prefix = name.slice(0, 3).toLowerCase();
       const starts = [
-        ['wel', 18],
+        ['wie', 18],
         ['tur', 17],
-        ['shi', 16],
-        ['ret', 15],
+        ['spi', 16],
+        ['sar', 15],
         ['pen', 14],
         ['nor', 13],
         ['mer', 12],

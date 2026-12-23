@@ -409,7 +409,7 @@ none above 19.0 minutes on a runner 1.25 times slower.
 | 17    | tur–wek              | none                                                                             |            7 |           14.8 min | 18.5 min |
 | 18    | wel–zzz, other names | traits, economy, training, marketplace, breeding, trainers, community, crafting  |            7 |           13.8 min | 17.2 min |
 
-Shard 2 (integration tests, the remaining modules and the quiet timing suites) is unchanged
+Shard 2 (integration tests, the remaining modules and the quiet timing suites) was unchanged
 at about 16.4 minutes predicted (18.1 minutes on the slowest measured runner); shard 3
 (serial) takes about 10. One more 250 s breed suite adds about 2 minutes to whichever shard
 it lands in. Rebalance again when a shard passes about 20 minutes on a typical runner, or
@@ -429,7 +429,30 @@ To rebalance, change the range starts in the shard patterns of `test.yml`
 (each range ends one prefix before the next one starts), keep shard 18 as the
 last range, and update the same boundaries in `backend/__tests__/ciBackendShards.test.mjs`.
 `check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard
-(1,851 Jest files, 18 shards, 0 overlaps, 0 uncovered).
+(2,007 Jest files, 18 shards, 0 overlaps, 0 uncovered).
+
+Equoria-cecf7 (this replaces the shard 2 and 14-18 figures above): gate run 51241924419
+(503af606c) passed with shard 2 at 24.9 minutes and shard 16 at 20.4. Per-file times from its
+memory records (below) showed both held many files, not one slow one: the longest file took
+148 s. The same shard differed by up to 1.8 times between that run and two earlier ones.
+
+Three groups of `modules/horses/__tests__/` suites that are not breed sampling moved off shard 2:
+
+| Shard | Group                                                    | Files | Work in that run |
+| ----- | -------------------------------------------------------- | ----: | ---------------: |
+| 4     | `*ShadeStreams`, `*ShadeFamilies`, `*ShadeColors` suites |     5 |            403 s |
+| 5     | the other suites not named `.integration.test.mjs`       |   151 |            368 s |
+| 11    | `.integration.test.mjs` suites starting a-e              |   154 |            331 s |
+
+`foalingJob` and `enhancedMilestoneEvaluationTest` take the game-wide lock exclusive and stay
+on shard 2. Shards 4, 5 and 11 run without `CiSamplingSequencer`, since none of the three groups
+had an exclusive suite when they moved. The pattern keeps only the two named above on shard 2: an
+exclusive suite added to a moved group later waits for the other worker's current file.
+
+Three coat ranges moved: shard 14 is now pen-saq, 15 sar-sph, 16 spi-tuq, 17 tur-wid and
+18 wie-zzz plus other names. Predicted job minutes on the runner speeds of that run, with the
+coat suites of breed batches 3 and 4 counted at 150 s each: shard 2 15.8, shard 16 15.2, and no
+shard above 15.9. A new `breedColorBatch*.integration` suite now lands on shard 11.
 
 After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
 timed out in run 49092763666. The matrix now pairs breed batches with

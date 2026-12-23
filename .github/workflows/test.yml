@@ -335,10 +335,12 @@ jobs:
   # Shard 1: tests/ (unit + service tests), tools, grooms and users, and breed sampling aaa–auu
   # Shard 2: tests/integration/ + remaining module suites, then quiet timing tests
   # Shard 3: serial tree suites and the staff ticket notification count
-  # Shards 4–18: remaining breed sampling + selected modules (8: competition;
+  # Shards 4–18: remaining breed sampling + selected suites (4: horses shade suites;
+  # 5: horses unit suites; 8: competition; 11: horses integration suites a–e;
   # 13: staff; 18: the traits, economy, training, marketplace, breeding, trainers,
   # community and crafting modules; the rest are breed sampling only)
-  # (Equoria-w6a5p: ranges re-weighted and shards 13–18 added; see docs/devops-cicd.md)
+  # (Equoria-w6a5p: ranges re-weighted and shards 13–18 added; Equoria-cecf7: horses
+  # groups moved off shard 2; see docs/devops-cicd.md)
   # ──────────────────────────────────────────────────────────────────────────────
   backend-tests:
     name: 'Backend Tests (Shard ${{ matrix.shard }})'
@@ -388,7 +390,7 @@ jobs:
           # worker and a heap grown over ~360 suites added ~75ms to one branch
           # (run 40802408751) with no code difference between the branches.
           - shard: 2
-            pattern: '^(?:backend/)?(?:tests/integration/|modules/(?!(?:staff|grooms|users|competition|traits|economy|training|marketplace|breeding|trainers|community|crafting)/|docs/__tests__/|horses/__tests__/[^/]*CoatColors\.test\.mjs$|riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$|auth/__tests__/(?:forgotPasswordTimingOracle|loginTimingOracle)\.integration\.test\.mjs$).*/__tests__/)'
+            pattern: '^(?:backend/)?(?:tests/integration/|modules/(?!(?:staff|grooms|users|competition|traits|economy|training|marketplace|breeding|trainers|community|crafting)/|docs/__tests__/|horses/__tests__/[^/]*CoatColors\.test\.mjs$|horses/__tests__/(?!(?:foalingJob|enhancedMilestoneEvaluationTest)\.test\.mjs$)(?![^/]*\.integration\.test\.mjs$)[^/]*\.test\.mjs$|horses/__tests__/[a-e][^/]*\.integration\.test\.mjs$|riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$|auth/__tests__/(?:forgotPasswordTimingOracle|loginTimingOracle)\.integration\.test\.mjs$).*/__tests__/)'
             quiet: '^(?:backend/)?modules/auth/__tests__/(?:forgotPasswordTimingOracle|loginTimingOracle)\.integration\.test\.mjs$'
           # Shard 3 — legacy/top-level __tests__ dirs outside modules/ and
           # tests/. Match only relative directories here so Jest's absolute
@@ -415,10 +417,16 @@ jobs:
           # match. Each range ends one prefix before the next one starts. Jest matches case-
           # insensitively. Shard 18 is the last range (wel–zzz) and also takes any file name
           # starting outside a-z.
+          # Equoria-cecf7: three groups of modules/horses/__tests__/ suites that are not breed
+          # sampling moved off shard 2: the *ShadeStreams, *ShadeFamilies and *ShadeColors
+          # suites (shard 4), the other suites not named .integration (shard 5) and the
+          # .integration suites starting a–e (shard 11). foalingJob and
+          # enhancedMilestoneEvaluationTest take the game-wide lock exclusive and stay on
+          # shard 2, so none of the three groups has an exclusive suite.
           - shard: 4
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:au[v-z]|a[v-z][a-z]|b[a-n][a-z]|bo[a-q]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:au[v-z]|a[v-z][a-z]|b[a-n][a-z]|bo[a-q]))[^/]*CoatColors\.test\.mjs$|horses/__tests__/[^/]*(?:ShadeStreams|ShadeFamilies|ShadeColors)\.test\.mjs$)'
           - shard: 5
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:bo[r-z]|b[p-z][a-z]|ca[a-t]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:bo[r-z]|b[p-z][a-z]|ca[a-t]))[^/]*CoatColors\.test\.mjs$|horses/__tests__/(?!(?:foalingJob|enhancedMilestoneEvaluationTest)\.test\.mjs$)(?![^/]*(?:CoatColors|ShadeStreams|ShadeFamilies|ShadeColors|\.integration)\.test\.mjs$)[^/]*\.test\.mjs$)'
           - shard: 6
             pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:ca[u-z]|c[b-z][a-z]|d[a-n][a-z]|do[a-l]))[^/]*CoatColors\.test\.mjs$)'
           - shard: 7
@@ -431,23 +439,23 @@ jobs:
           - shard: 10
             pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:ke[n-z]|k[f-z][a-z]|l[a-z][a-z]|ma[a-m]))[^/]*CoatColors\.test\.mjs$)'
           - shard: 11
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:ma[n-z]|m[b-d][a-z]|me[a-q]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:ma[n-z]|m[b-d][a-z]|me[a-q]))[^/]*CoatColors\.test\.mjs$|horses/__tests__/[a-e][^/]*\.integration\.test\.mjs$)'
           - shard: 12
             pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:me[r-z]|m[f-z][a-z]|n[a-n][a-z]|no[a-q]))[^/]*CoatColors\.test\.mjs$)'
           # Shard 13 also takes the staff module (except the ticket target checks on shard 3).
           - shard: 13
             pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:no[r-z]|n[p-z][a-z]|o[a-z][a-z]|p[a-d][a-z]|pe[a-m]))[^/]*CoatColors\.test\.mjs$|staff/(?!__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)(?:.*/)?__tests__/)'
           - shard: 14
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:pe[n-z]|p[f-z][a-z]|q[a-z][a-z]|r[a-d][a-z]|re[a-s]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:pe[n-z]|p[f-z][a-z]|[q-r][a-z][a-z]|sa[a-q]))[^/]*CoatColors\.test\.mjs$)'
           - shard: 15
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:re[t-z]|r[f-z][a-z]|s[a-g][a-z]|sh[a-h]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:sa[r-z]|s[b-o][a-z]|sp[a-h]))[^/]*CoatColors\.test\.mjs$)'
           - shard: 16
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:sh[i-z]|s[i-z][a-z]|t[a-t][a-z]|tu[a-q]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:sp[i-z]|s[q-z][a-z]|t[a-t][a-z]|tu[a-q]))[^/]*CoatColors\.test\.mjs$)'
           - shard: 17
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:tu[r-z]|t[v-z][a-z]|[u-v][a-z][a-z]|w[a-d][a-z]|we[a-k]))[^/]*CoatColors\.test\.mjs$)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:tu[r-z]|t[v-z][a-z]|[u-v][a-z][a-z]|w[a-d][a-z]|we[a-z]|wi[a-d]))[^/]*CoatColors\.test\.mjs$)'
           # Shard 18 is the last range; it also takes the eight lighter modules taken from shard 2 (Equoria-2qejr).
           - shard: 18
-            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:we[l-z]|w[f-z][a-z]|[x-y][a-z][a-z]|z[a-y][a-z]|zz[a-z])|[^a-z/])[^/]*CoatColors\.test\.mjs$|(?:traits|economy|training|marketplace|breeding|trainers|community|crafting)/(?:.*/)?__tests__/)'
+            pattern: '^(?:backend/)?modules/(?:horses/__tests__/(?=(?:wi[e-z]|w[j-z][a-z]|[x-y][a-z][a-z]|z[a-y][a-z]|zz[a-z])|[^a-z/])[^/]*CoatColors\.test\.mjs$|(?:traits|economy|training|marketplace|breeding|trainers|community|crafting)/(?:.*/)?__tests__/)'
 
     steps:
       - uses: actions/checkout@v6
@@ -498,8 +506,9 @@ jobs:
         env:
           SHARD_PATTERN: ${{ matrix.pattern }}
           SHARD_SERIAL: ${{ matrix.serial }}
-          # Shards 4–7, 9–12 and 14–17 hold sampling only, so the sequencer changes nothing
-          # there; it is on only where a module group shares the shard with sampling.
+          # The sequencer is on where a module group with exclusive suites shares the shard
+          # with sampling. Shards 4, 5 and 11 also hold horses suites (Equoria-cecf7), none
+          # of them exclusive; shards 6, 7, 9, 10, 12 and 14–17 hold sampling only.
           SAMPLING_LAST: ${{ matrix.shard == 1 || matrix.shard == 8 || matrix.shard == 13 || matrix.shard == 18 }}
         run: |
           set -o pipefail
