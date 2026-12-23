@@ -35,10 +35,6 @@ const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }
     async ({ player }, use) => {
       const prisma = await loadE2ePrisma();
       const adultId = player.starterHorseId;
-      await prisma.horse.update({
-        where: { id: adultId },
-        data: { equippedFeedType: 'basic', lastFedDate: null },
-      });
       const { breedId } = await prisma.horse.findUniqueOrThrow({ where: { id: adultId } });
       const foal = await seedOwnedHorse(
         player,
@@ -75,6 +71,15 @@ const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }
 });
 
 test.use({ hasTouch: true });
+
+// A refused Feed takes the feed off the horse, so each test puts it back.
+test.beforeEach(async ({ horses }) => {
+  const prisma = await loadE2ePrisma();
+  await prisma.horse.update({
+    where: { id: horses.adultId },
+    data: { equippedFeedType: 'basic', lastFedDate: null },
+  });
+});
 
 const row = '[data-testid="horse-action-bar"] > div';
 const buttons = `${row} button`;
