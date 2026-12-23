@@ -21,6 +21,7 @@ import { GameNotifShell } from './GameNotifShell';
 import { TraitNewsRow } from './TraitNewsRow';
 import { StaffNewsRow } from './StaffNewsRow';
 import { PlacingRow } from './PlacingRow';
+import { HorseSaleRow } from './HorseSaleRow';
 import '@/styles/seasonalEvents.css';
 import { StarMark } from '@/pages/horse-detail/stud/StarMark';
 
@@ -581,6 +582,9 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
     case 'staffStarGained':
     case 'staffItemRevealed':
       return <StaffNewsRow notif={notif} />;
+    case 'horseSold':
+    case 'horsePurchased':
+      return <HorseSaleRow notif={notif} />;
     case 'competitionPlacement':
       return <PlacingRow notif={notif} />;
     default:
