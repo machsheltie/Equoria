@@ -621,6 +621,17 @@ describe('staff end the account while a page is open', () => {
     expect(sessionEnds).toEqual(['expired']);
   });
 
+  it.each(accountRefusals)('%s, met when the page opens: the same screen', async (_c, body) => {
+    forbidden = body;
+    openStable();
+    const login = await screen.findByTestId('login-page');
+    expect(JSON.parse(login.textContent || 'null')).toMatchObject({
+      from: '/stable?view=barn',
+      message: 'Your session has expired. Please log in again.',
+    });
+    expect(loginVisits).toBe(1);
+  });
+
   it.each([...ordinaryRefusals, undefined])(
     'an ordinary 403 (%s) signs nobody out',
     async (code) => {

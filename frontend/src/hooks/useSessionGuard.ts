@@ -26,6 +26,7 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { rosterOwner } from '../lib/rosterPlace';
+import { isSignInOverError } from '../lib/sessionEnd';
 
 /**
  * Session guard options
@@ -170,9 +171,9 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
       let sessionMessage: string | null = null;
 
       if (error) {
-        // Check for 401 (session expired) vs other errors
+        // Check for 401 (session expired) or a banned or frozen account vs other errors
         const statusCode = (error as { statusCode?: number }).statusCode;
-        if (statusCode === 401) {
+        if (statusCode === 401 || isSignInOverError(error)) {
           sessionMessage = 'Your session has expired. Please log in again.';
         } else if (statusCode === 0 || !statusCode) {
           // Network error - still redirect but with generic message

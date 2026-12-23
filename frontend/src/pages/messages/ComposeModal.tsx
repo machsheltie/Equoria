@@ -78,6 +78,7 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           queryKey: ['users', 'search', searchQuery, 1],
           queryFn: () => usersApi.search(searchQuery),
           retry: false,
+          networkMode: 'always', // offline: say so at once, as before
         });
         if (stale) return;
         const users = data.users ?? [];
