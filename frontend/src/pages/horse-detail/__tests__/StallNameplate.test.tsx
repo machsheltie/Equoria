@@ -7,11 +7,15 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
+import { gameDayIndex } from '@/lib/gameTime';
 import { unnamedHorseName } from '@/lib/horseNamePolicy';
 import { StallNameplate } from '../StallNameplate';
 import { useHorseRename } from '../useHorseRename';
 
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+// A birth date is a calendar date in the game's own Eastern days. Taken from the UTC clock it is
+// already tomorrow after 7 pm Eastern, and the horse reads a day too young.
+const daysAgo = (days: number) =>
+  new Date((gameDayIndex(Date.now()) - days) * 86_400_000).toISOString();
 
 type PlateProps = Omit<React.ComponentProps<typeof StallNameplate>, 'rename'>;
 
