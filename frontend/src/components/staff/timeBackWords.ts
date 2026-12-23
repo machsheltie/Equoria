@@ -43,6 +43,8 @@ const fieldWords: Record<string, string> = {
   'FoalDevelopment.currentDay': 'foal development days',
   'User.owedWeeklyClaims': 'weekly bank claims owed to players',
   'WeeklyRewardOwed.rows': 'weekly task rewards owed to players',
+  'PremiumMembership.endsAt': 'Premium end dates',
+  'PlayerJob.pickedAt': 'waits to change a job',
 };
 
 /** Counts that end something rather than move it: studLine says them in full. */

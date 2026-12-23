@@ -204,3 +204,22 @@ export function startOfGameMonth(date = new Date()) {
   const { year, month } = gameDateParts(date);
   return startOfGameDayIndex(Date.UTC(year, month - 1, 1) / 86_400_000);
 }
+
+/**
+ * The instant of 00:00 Eastern on the same day of the month, `months` months after the Eastern
+ * date of `date`, or on the last day of a shorter month. For a run of months always count from the
+ * first date, never from the last answer: January 31 reaches March 31, not March 28.
+ * Equoria-hoawb.1: when a Premium membership ends, and its token days.
+ * @param {Date|string|number} date
+ * @param {number} months - a whole number, 1 or more
+ * @returns {Date}
+ */
+export function gameMonthsLater(date, months) {
+  if (!Number.isInteger(months) || months < 1) {
+    throw new RangeError('gameMonthsLater needs a whole number of months, 1 or more.');
+  }
+  const { year, month, day } = gameDateParts(date);
+  // `month` is 1-12 and Date.UTC counts from 0, so this is day 0 of the month after the target.
+  const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return startOfGameDayIndex(Date.UTC(year, month - 1 + months, Math.min(day, lastDay)) / msPerDay);
+}

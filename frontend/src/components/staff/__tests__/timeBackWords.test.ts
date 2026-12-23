@@ -19,6 +19,13 @@ describe('movedLines', () => {
     ]);
   });
 
+  it('names moved Premium end dates and job waits in words (Equoria-hoawb.1)', () => {
+    expect(movedLines({ 'PremiumMembership.endsAt': 4, 'PlayerJob.pickedAt': 2 })).toEqual([
+      '4 Premium end dates',
+      '2 waits to change a job',
+    ]);
+  });
+
   it('never shows a field name, even for one it does not know', () => {
     const lines = movedLines({ 'Horse.lastGroomed': 3, 'Mystery.field': 1 });
     expect(lines).toEqual(['3 groomings', '1 other dates']);

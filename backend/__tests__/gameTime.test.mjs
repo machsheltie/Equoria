@@ -15,6 +15,7 @@ import {
   gameDateKey,
   gameDateParts,
   gameDayIndex,
+  gameMonthsLater,
   startOfGameDay,
   startOfGameDayIndex,
   startOfGameWeek,
@@ -110,5 +111,25 @@ describe('date-only columns (Horse.dateOfBirth, lastBredDate, lastVettedDate)', 
     // A date written at 22:00 EDT reads back as the same game day it was written on.
     const written = gameCalendarDate(new Date('2026-10-10T02:00:00Z'));
     expect(calendarDateDayIndex(written)).toBe(gameDayIndex(new Date('2026-10-10T02:00:00Z')));
+  });
+});
+
+// Equoria-hoawb.1: when a Premium month ends, always counted from the day it was given.
+describe('gameMonthsLater', () => {
+  it.each([
+    ['over the year end', '2026-12-28T20:00:00Z', 1, '2027-01-28T05:00:00.000Z'],
+    ['to the last day of a shorter month', '2027-01-31T17:00:00Z', 1, '2027-02-28T05:00:00.000Z'],
+    ['past a shorter month, back to the 31st, in EDT', '2027-01-31T17:00:00Z', 2, '2027-03-31T04:00:00.000Z'],
+    ['to February 29 in a leap year', '2028-01-31T17:00:00Z', 1, '2028-02-29T05:00:00.000Z'],
+    ['across the autumn clock change', '2026-10-15T16:00:00Z', 1, '2026-11-15T05:00:00.000Z'],
+    ['from late evening on January 28', '2027-01-29T03:30:00Z', 1, '2027-02-28T05:00:00.000Z'],
+    ['from the Eastern date, not the UTC one', '2027-01-15T03:30:00Z', 1, '2027-02-14T05:00:00.000Z'],
+    ['over two years', '2026-12-28T20:00:00Z', 24, '2028-12-28T05:00:00.000Z'],
+  ])('counts %s', (_what, from, months, answer) => {
+    expect(gameMonthsLater(new Date(from), months).toISOString()).toBe(answer);
+  });
+
+  it.each([0, -1, 1.5, undefined])('refuses %s months', months => {
+    expect(() => gameMonthsLater(new Date('2026-12-28T20:00:00Z'), months)).toThrow(RangeError);
   });
 });
