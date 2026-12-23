@@ -31,11 +31,21 @@
   --stable-care-on-glow: rgba(74, 150, 255, 0.7);
   --stable-bar-ground: #040f28;
   --stable-tabs-ground: linear-gradient(#0d2a5e, #071a40);
+  --stable-bar-height: 4.5rem; /* StableTools measures the real one */
 }
 
-/* Focus is never left under the pinned row. */
-:root:has(.stable-bar) {
-  scroll-padding-top: calc(var(--roster-pin-top) + 4.5rem);
+/* Focus is never left under the pinned row, however many lines it takes: what
+   comes after it keeps that much more room than the page does for the top bar.
+   The row's own controls are on screen already, so the page keeps none for them. */
+@media (min-height: 30em) {
+  .stable-bar ~ :not(.stable-refine),
+  .stable-bar ~ :not(.stable-refine) :is(a[href], button, input, select) {
+    scroll-margin-top: var(--stable-bar-height);
+  }
+
+  .stable-bar :is(button, input, select) {
+    scroll-margin-top: calc(-1 * var(--shell-scroll-gap));
+  }
 }
 
 /* ── The pinned row ────────────────────────────────────────────────── */
@@ -49,10 +59,24 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.6875rem 1.5rem 0.625rem;
+  padding: 0.6875rem 1rem 0.625rem;
   background: linear-gradient(var(--stable-bar-ground) 84%, transparent);
   color: var(--text-primary);
   font-family: var(--font-body);
+}
+
+@media (min-width: 1440px) {
+  .stable-bar {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* Too short to give up this much height: the row goes by with the horses. */
+@media (max-height: 29.99em) {
+  .stable-bar {
+    position: relative;
+    top: auto;
+  }
 }
 
 .stable-tabs {
@@ -284,9 +308,15 @@ button.stable-pill {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.75rem;
-  padding: 0 1.625rem;
+  padding: 0 1.125rem;
   color: var(--stable-words);
   font: 500 0.84375rem / 1.4 var(--font-body);
+}
+
+@media (min-width: 1440px) {
+  .stable-summary {
+    padding-inline: 1.625rem;
+  }
 }
 
 .stable-summary p {
@@ -323,18 +353,22 @@ button.stable-pill {
 
 /* ── Where Refine stands ───────────────────────────────────────────── */
 
-/* Over Tonight's Care, from under the top bar to the top of the bottom menu. */
+/* Over Tonight's Care and as wide as it, from under the top bar to the top of the
+   bottom menu whatever it holds; what does not fit scrolls inside it. */
 .stable-refine .refine-board {
   position: fixed;
   z-index: var(--z-sticky);
   top: var(--roster-pin-top);
   right: 0;
   bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
-  width: min(20rem, 100%);
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 320px;
   max-height: none;
   margin: 0;
   padding: 0 0.75rem 1rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-left: 1px solid var(--stable-line-soft);
   background: var(--refine-wall);
 }
@@ -381,10 +415,6 @@ button.stable-pill {
 }
 
 @media (max-width: 719.98px) {
-  :root:has(.stable-bar) {
-    scroll-padding-top: calc(var(--roster-pin-top) + 7rem);
-  }
-
   .stable-bar {
     gap: 0.5rem;
     padding: 0 0.625rem 0.5rem;
@@ -398,6 +428,33 @@ button.stable-pill {
 
   .stable-summary {
     padding-inline: 0.75rem;
+  }
+}
+
+/* A laptop: one line still, by standing closer; below that the row wraps. The
+   words stay the drawn size until 1280px, and then are a phone's. Every pill
+   keeps its height and its 44px press. */
+@container stable-bar (min-width: 55.5rem) and (max-width: 68.5rem) {
+  .stable-tabs__tab,
+  .stable-tools .stable-pill {
+    padding-inline: clamp(0.4375rem, 0.6875rem - (68.5rem - 100cqi) * 0.04, 0.6875rem);
+  }
+
+  .stable-tabs,
+  .stable-tools {
+    gap: 0.25rem;
+  }
+}
+
+@container stable-bar (min-width: 55.5rem) and (max-width: 61.5rem) {
+  .stable-tabs__tab,
+  .stable-tools .stable-pill {
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .stable-search__field {
+    width: 5.375rem; /* its words, and the browser's own clear button */
   }
 }
 

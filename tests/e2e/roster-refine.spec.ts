@@ -1,7 +1,8 @@
 /**
  * Refine Roster in a real browser (Equoria-1sx3d.8; wireframe F4): what only
  * layout can show. The bays keep their width beside the board, nothing is cut or
- * covered at any size, and closing gives the roster back where it was.
+ * covered at any size, and closing gives the roster back where it was. Its own
+ * words are the approved page's (Q-DESK-1108 A): "Refine", "Close", "← Back".
  */
 import { test, expect, type Page } from '@playwright/test';
 import { makeStable, openRosterHarness, screenName, type Screen } from './helpers/rosterPage';
@@ -34,7 +35,7 @@ function makeRefineStable(count: number) {
   };
 }
 
-const board = (page: Page) => page.getByRole('region', { name: 'Refine Roster' });
+const board = (page: Page) => page.getByRole('region', { name: 'Refine', exact: true });
 const refine = (page: Page) => page.getByRole('button', { name: 'Refine Roster' });
 
 async function openRoster(page: Page, screen: Screen, { count = 24, link = '' } = {}) {
@@ -60,7 +61,7 @@ test.describe('everything on it is seen and reached', () => {
     test(`going through it with Tab, at ${screenName(screen)}`, async ({ page }, testInfo) => {
       await openRoster(page, screen);
       await refine(page).click();
-      await expect(page.getByRole('heading', { name: 'Refine Roster' })).toBeFocused();
+      await expect(page.getByRole('heading', { name: 'Refine', exact: true })).toBeFocused();
       await page.screenshot({ path: testInfo.outputPath('refine.png') });
 
       const scrolled = await page.evaluate(() => scrollY);
@@ -219,7 +220,7 @@ test.describe('the keyboard never leaves a horse under a bar', () => {
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(700);
     await page.waitForTimeout(300);
     const before = await page.evaluate(() => scrollY);
-    await page.getByRole('heading', { name: 'Refine Roster' }).evaluate((title) => {
+    await page.getByRole('heading', { name: 'Refine', exact: true }).evaluate((title) => {
       (title as HTMLElement).focus({ preventScroll: true });
     });
     const moved: string[] = [];
@@ -236,7 +237,7 @@ test.describe('the keyboard never leaves a horse under a bar', () => {
       await page.keyboard.press('Tab');
       if (!(await noteMove())) break;
     }
-    await page.getByRole('heading', { name: 'Refine Roster' }).evaluate((title) => {
+    await page.getByRole('heading', { name: 'Refine', exact: true }).evaluate((title) => {
       (title as HTMLElement).focus({ preventScroll: true });
     });
     await page.evaluate((top) => window.scrollTo(0, top), before);
@@ -322,11 +323,9 @@ test.describe('it gives the roster back where it was, with 300 horses', () => {
       const before = await page.evaluate(() => scrollY);
       const isPhone = screen.width < 1024;
 
-      for (const close of isPhone
-        ? ['Cancel', 'Back to Roster', 'back']
-        : ['Close Board', 'back']) {
+      for (const close of isPhone ? ['Cancel', 'Back', 'back'] : ['Close', 'back']) {
         await refine(page).click();
-        await expect(page.getByRole('heading', { name: 'Refine Roster' })).toBeFocused();
+        await expect(page.getByRole('heading', { name: 'Refine', exact: true })).toBeFocused();
         if (isPhone) {
           await board(page).getByText('Under 3', { exact: true }).click();
           await page.mouse.move(150, 90);
@@ -347,7 +346,7 @@ test.describe('it gives the roster back where it was, with 300 horses', () => {
 // that gets focus back is far above, and the page must not go there.
 test('closed with Escape on a short screen, the page stays where it is', async ({ page }) => {
   await openRoster(page, { width: 1280, height: 400 }, { count: 60, link: '?refine=open' });
-  await page.getByRole('heading', { name: 'Refine Roster' }).focus();
+  await page.getByRole('heading', { name: 'Refine', exact: true }).focus();
   await page.mouse.move(300, 300);
   await page.mouse.wheel(0, 1500);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1200);

@@ -82,11 +82,9 @@ const tabWords = () =>
   });
 const careButton = () => screen.getByRole('button', { name: 'Needs Care' });
 const refine = () => screen.getByRole('button', { name: /^Refine(,|$)/ });
-const board = () => screen.getByRole('region', { name: 'Refine Roster' });
+const board = () => screen.getByRole('region', { name: 'Refine' });
 const noBoard = () =>
-  waitFor(() =>
-    expect(screen.queryByRole('region', { name: 'Refine Roster' })).not.toBeInTheDocument()
-  );
+  waitFor(() => expect(screen.queryByRole('region', { name: 'Refine' })).not.toBeInTheDocument());
 
 beforeEach(() => {
   localStorage.clear();
@@ -306,6 +304,44 @@ describe('Refine', () => {
     await noBoard();
     expect(document.querySelectorAll('[inert]')).toHaveLength(0);
     expect(refine()).toHaveFocus();
+  });
+
+  it('has the approved words on its buttons (Q-DESK-1108 A)', () => {
+    const { unmount } = show('?refine=open');
+    expect(within(board()).getByRole('heading', { name: 'Refine' })).toBeInTheDocument();
+    expect(within(board()).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(board()).not.toHaveTextContent(/roster|board/i);
+    unmount();
+    show('?refine=open', 390);
+    expect(within(board()).getByRole('heading', { name: 'Refine' })).toBeInTheDocument();
+    expect(within(board()).getByRole('button', { name: 'Back' })).toHaveTextContent('← Back');
+    expect(board()).not.toHaveTextContent(/roster|board/i);
+  });
+
+  it('is a panel only where Tonight’s Care stands for it to lie over', () => {
+    const { unmount } = show('?refine=open', 1199);
+    expect(within(board()).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(document.querySelector('.stable-bar')!.closest('[inert]')).not.toBeNull();
+    unmount();
+    show('?refine=open', 1200);
+    expect(within(board()).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(document.querySelectorAll('[inert]')).toHaveLength(0);
+  });
+
+  it.each([390, 1440])('never says 0 before the horses have arrived, at %i px', async (width) => {
+    const user = userEvent.setup();
+    show('?refine=open', width, null);
+    expect(board()).not.toHaveTextContent(/\b0\b/);
+    expect(within(board()).getByRole('radio', { name: 'Under 3' })).toHaveAccessibleDescription(
+      'not counted yet'
+    );
+    expect(board().querySelector('[data-none]')).toBeNull();
+    if (width < 1200) {
+      expect(board()).toHaveTextContent('All horses · not counted yet');
+      await user.click(within(board()).getByRole('radio', { name: 'Under 3' }));
+      await user.click(within(board()).getByRole('button', { name: 'Show horses' }));
+      await waitFor(() => expect(window.location.search).toBe('?age=under3'));
+    }
   });
 
   it('says why nothing matches, without the old barn signboard', () => {

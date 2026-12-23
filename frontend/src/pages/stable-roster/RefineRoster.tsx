@@ -4,7 +4,8 @@
  * One set of filters, shown two ways. On a computer a board hangs from the barn
  * wall beside the horses and each choice works at once. On a phone or tablet it
  * is a view of its own: nothing changes until "Show 6 of 22 horses", and Cancel,
- * "← Roster" and Back leave the roster as it was, down to the scroll place.
+ * "← Back" and the browser's Back leave the roster as it was, down to the scroll
+ * place.
  *
  * Give it to RosterFrame as `refineRoster`; the frame places it and keeps what a
  * phone view covers out of reach. The page keeps `open` in its link, so Back
@@ -30,8 +31,10 @@ import './refine.css';
  * Wide enough for the board beside three bays. In em, so that a player with very
  * large text gets the full view instead of a board of broken words.
  */
-export function useRefineIsBoard(): boolean {
-  return useMediaQuery('(min-width: 64em)');
+export const refineBoardMedia = '(min-width: 64em)';
+
+export function useRefineIsBoard(media = refineBoardMedia): boolean {
+  return useMediaQuery(media);
 }
 
 export interface RefineRosterProps {
@@ -43,10 +46,13 @@ export interface RefineRosterProps {
   refineButton: React.RefObject<HTMLButtonElement | null>;
   /** The open barn, in words, and all the horses in it. */
   barn: RosterBarnWords;
-  horses: HorseCardData[];
-  /** Every horse the player has: the choices come from these. */
-  stable: HorseCardData[];
+  horses: HorseCardData[] | undefined;
+  /** Every horse the player has: the choices come from these. Both are undefined
+   *  until the horses are read, and nothing is then counted as 0. */
+  stable: HorseCardData[] | undefined;
   mode: RosterMode;
+  /** The screens with room for the board, where the page's own differ. */
+  boardMedia?: string;
   /** The page sorts from its own control, so no Order is offered here. */
   sortsElsewhere?: boolean;
   choices: RosterChoices;
@@ -57,8 +63,8 @@ export interface RefineRosterProps {
   onRetryRiders?: () => void;
 }
 
-export function RefineRoster({ open, ...props }: RefineRosterProps) {
-  const isBoard = useRefineIsBoard();
+export function RefineRoster({ open, boardMedia, ...props }: RefineRosterProps) {
+  const isBoard = useRefineIsBoard(boardMedia);
   const title = React.useRef<HTMLHeadingElement>(null);
   // The phone's choices before they are applied. Kept here, so that turning a
   // tablet round and back does not lose them, until something is chosen beside
@@ -92,9 +98,11 @@ export function RefineRoster({ open, ...props }: RefineRosterProps) {
   );
 }
 
-type PresentationProps = Omit<RefineRosterProps, 'open'> & {
+type PresentationProps = Omit<RefineRosterProps, 'open' | 'boardMedia'> & {
   title: React.RefObject<HTMLHeadingElement | null>;
 };
+
+const noHorses: HorseCardData[] = [];
 
 function useControls(
   {
@@ -107,14 +115,15 @@ function useControls(
     onRetryRiders,
   }: PresentationProps,
   choices: RosterChoices
-): Pick<RefineControlsProps, 'choices' | 'options' | 'hasOrder' | 'riders'> {
+): Pick<RefineControlsProps, 'choices' | 'options' | 'isCounted' | 'hasOrder' | 'riders'> {
   const options = React.useMemo(
-    () => refineOptions(stable, horses, choices, assignments),
+    () => refineOptions(stable ?? noHorses, horses ?? noHorses, choices, assignments),
     [stable, horses, choices, assignments]
   );
   return {
     choices,
     options,
+    isCounted: horses !== undefined,
     hasOrder: mode === 'portrait' && !sortsElsewhere,
     riders: {
       status: assignments ? 'ready' : ridersFailed ? 'failed' : 'loading',
@@ -154,10 +163,10 @@ function RefineBoard({ onChanged, ...props }: PresentationProps & { onChanged: (
     <section id={id} className="refine-board" aria-labelledby={titleId}>
       <div className="refine-board__beam">
         <h2 ref={title} id={titleId} className="refine-title" tabIndex={-1}>
-          Refine Roster
+          Refine
         </h2>
         <button type="button" className="roster-control" onClick={onClose}>
-          Close Board
+          Close
         </button>
       </div>
       <RefineControls {...controls} onChange={onChange} hasSearch={false}>
@@ -183,10 +192,14 @@ function RefineView({
   const titleId = React.useId();
   const controls = useControls(props, draft);
   const left = React.useMemo(
-    () => narrowRoster(horses, draft, assignments).length,
+    () => (horses ? narrowRoster(horses, draft, assignments).length : 0),
     [horses, draft, assignments]
   );
-  const total = horses.length;
+  const total = horses?.length;
+  const totalWords =
+    total === undefined
+      ? 'not counted yet'
+      : `${total.toLocaleString()} ${total === 1 ? 'horse' : 'horses'}`;
 
   // The roster stays where it is under this view, for Cancel to come back to.
   React.useLayoutEffect(() => lockBodyScroll(), []);
@@ -195,10 +208,10 @@ function RefineView({
     <section id={id} className="refine-view" aria-labelledby={titleId}>
       <div className="refine-view__top">
         <button type="button" className="roster-control" onClick={onClose}>
-          <span aria-hidden="true">←</span> <span className="roster-spoken">Back to</span> Roster
+          <span aria-hidden="true">←</span> Back
         </button>
         <h2 ref={title} id={titleId} className="refine-title" tabIndex={-1}>
-          Refine Roster
+          Refine
         </h2>
         <button
           type="button"
@@ -211,15 +224,16 @@ function RefineView({
 
       <div className="refine-view__wall">
         <p className="refine-view__barn">
-          <strong>{barn.title}</strong> · {total.toLocaleString()}{' '}
-          {total === 1 ? 'horse' : 'horses'}
+          <strong>{barn.title}</strong> · {totalWords}
         </p>
         <RefineControls {...controls} onChange={onDraft} hasSearch />
       </div>
 
       <div className="refine-view__foot">
         <p className="roster-spoken" role="status">
-          {left.toLocaleString()} of {total.toLocaleString()} horses
+          {total === undefined
+            ? 'Horses not counted yet'
+            : `${left.toLocaleString()} of ${total.toLocaleString()} horses`}
         </p>
         <button
           type="button"
@@ -229,9 +243,11 @@ function RefineView({
             onClose();
           }}
         >
-          {left === total && total > 1
-            ? `Show all ${total.toLocaleString()} horses`
-            : `Show ${left.toLocaleString()} of ${total.toLocaleString()} ${total === 1 ? 'horse' : 'horses'}`}
+          {total === undefined
+            ? 'Show horses'
+            : left === total && total > 1
+              ? `Show all ${totalWords}`
+              : `Show ${left.toLocaleString()} of ${totalWords}`}
         </button>
         <button
           type="button"

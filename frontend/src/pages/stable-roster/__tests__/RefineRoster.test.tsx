@@ -1,7 +1,8 @@
 /**
  * Refine Roster (Equoria-1sx3d.8; wireframe F4, Q-DESK-849 A) on the real frame,
  * with the page's real memory. Sizes, contrast and what covers what are checked
- * in a real browser (tests/e2e/roster-refine.spec.ts).
+ * in a real browser (tests/e2e/roster-refine.spec.ts). Its own words are the
+ * approved page's (Q-DESK-1108 A): "Refine", "Close" and "← Back".
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -64,11 +65,9 @@ const show = (link = '', riders?: RefineStable['riders']) => {
   );
 };
 const refine = () => screen.getByRole('button', { name: 'Refine Roster' });
-const board = () => screen.getByRole('region', { name: 'Refine Roster' });
+const board = () => screen.getByRole('region', { name: 'Refine' });
 const isClosed = () =>
-  waitFor(() =>
-    expect(screen.queryByRole('region', { name: 'Refine Roster' })).not.toBeInTheDocument()
-  );
+  waitFor(() => expect(screen.queryByRole('region', { name: 'Refine' })).not.toBeInTheDocument());
 /** The horses on the page, also under a phone's view. */
 const names = () =>
   [...document.querySelectorAll('.roster-portrait__name')].map((name) => name.textContent);
@@ -143,14 +142,14 @@ describe('on a computer', () => {
     const user = userEvent.setup();
     show();
     const ways = [
-      () => user.click(within(board()).getByRole('button', { name: 'Close Board' })),
+      () => user.click(within(board()).getByRole('button', { name: 'Close' })),
       () => user.keyboard('{Escape}'),
       () => user.click(refine()),
       () => act(() => window.history.back()),
     ];
     for (const close of ways) {
       await user.click(refine());
-      expect(screen.getByRole('heading', { name: 'Refine Roster' })).toHaveFocus();
+      expect(screen.getByRole('heading', { name: 'Refine' })).toHaveFocus();
       expect(refine()).toHaveAttribute('aria-expanded', 'true');
       await close();
       await isClosed();
@@ -316,13 +315,13 @@ describe('on a phone', () => {
     );
   });
 
-  it('gives everything back on Cancel, Back to Roster and the Back button', async () => {
+  it('gives everything back on Cancel, "← Back" and the Back button', async () => {
     const user = userEvent.setup();
     show('?breed=Arabian&order=oldest');
     const before = names();
     const ways = [
       () => user.click(within(board()).getByRole('button', { name: 'Cancel' })),
-      () => user.click(within(board()).getByRole('button', { name: 'Back to Roster' })),
+      () => user.click(within(board()).getByRole('button', { name: 'Back' })),
       () => act(() => window.history.back()),
     ];
     for (const leave of ways) {

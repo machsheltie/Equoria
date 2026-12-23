@@ -4,12 +4,13 @@
  * tests/e2e/stable-tools.spec.ts, since no live page holds them before
  * Equoria-7ho8q.6.9. The tabs, tools, Refine and the page's memory
  * (useRosterView) are the real ones; only the horses and riders are given, and
- * the horses are listed by name where the cards will stand.
+ * the horses are links by name, as large as a card, where the cards will stand.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router';
+import { BottomNav } from '@/components/layout/BottomNav';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { customBarnKeys } from '@/hooks/api/useCustomBarns';
 import { riderKeys } from '@/hooks/api/useRiders';
@@ -20,6 +21,7 @@ import { getHorseCategory, sortHorses } from '@/lib/rosterOrder';
 import { narrowRoster, rosterBarnWords } from '@/lib/rosterRefine';
 import { RosterNoMatch } from '@/pages/stable-roster/RosterNoMatch';
 import '@/styles/navigation.css';
+import { careSideMedia } from '../stableArt';
 import { StablePlate } from '../StablePlate';
 import { StableScene } from '../StableScene';
 import { StableTools, stableCardOrder } from '../StableTools';
@@ -29,6 +31,19 @@ export interface ToolsStable {
   horses?: HorseListItemDto[];
   assignments: RiderAssignment[];
 }
+
+const cardRows: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr))',
+  gap: 12,
+  padding: '0 1rem',
+};
+const card: React.CSSProperties = {
+  display: 'block',
+  height: '13rem',
+  border: '1px solid var(--stable-line-soft)',
+  borderRadius: 12,
+};
 
 function Stable({ horses }: ToolsStable) {
   const view = useRosterView(horses);
@@ -57,9 +72,13 @@ function Stable({ horses }: ToolsStable) {
             assignments={view.riderAssignments}
           />
         ) : (
-          <ul aria-label="Horses">
+          <ul aria-label="Horses" style={cardRows}>
             {shown.map((horse) => (
-              <li key={horse.id}>{horse.name}</li>
+              <li key={horse.id}>
+                <a href={`/horses/${horse.id}`} style={card}>
+                  {horse.name}
+                </a>
+              </li>
             ))}
           </ul>
         )}
@@ -88,8 +107,8 @@ const standIn: React.CSSProperties = { zIndex: 1000, background: 'var(--bg-midni
 
 /**
  * For a real browser: the name plate and painting above, as the page will have
- * them, between stand-ins the size of the top bar and the bottom menu. Tonight's
- * Care (Equoria-7ho8q.6.7) is an empty 320px where it will be.
+ * them, between a stand-in the size of the top bar and the real bottom menu.
+ * Tonight's Care (Equoria-7ho8q.6.7) is an empty 320px where it will be.
  */
 export function mountStableTools(stable: ToolsStable) {
   const app = document.getElementById('root');
@@ -100,11 +119,11 @@ export function mountStableTools(stable: ToolsStable) {
   page.style.background = 'var(--stable-night)';
   page.style.minHeight = '100vh';
   document.body.append(page);
-  const beside = window.matchMedia('(min-width: 1200px)').matches;
+  const beside = window.matchMedia(careSideMedia).matches;
   createRoot(page).render(
     <>
       <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
-      <div style={{ marginRight: beside ? 320 : 0 }}>
+      <div data-harness-stable style={{ marginRight: beside ? 320 : 0 }}>
         <BrowserRouter>
           <StablePlate
             stableName="Starlight Meadows"
@@ -117,16 +136,9 @@ export function mountStableTools(stable: ToolsStable) {
         <StableScene />
         <ToolsPage {...stable} />
       </div>
-      <div
-        style={{
-          ...standIn,
-          position: 'fixed',
-          right: 0,
-          bottom: 0,
-          left: 0,
-          height: 'calc(var(--bottom-nav-height) + var(--safe-area-bottom))',
-        }}
-      />
+      <BrowserRouter>
+        <BottomNav openRealm={null} onRealmClick={() => {}} />
+      </BrowserRouter>
     </>
   );
 }

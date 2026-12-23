@@ -2,7 +2,7 @@
  * The stable page's tabs and tools in a real browser (Equoria-7ho8q.6.6): what
  * only layout can show. One row on a computer as drawn, two-line tabs on a
  * phone, nothing sliding sideways at any size, the row staying while the horses
- * go by, and Refine within the screen.
+ * go by, and Refine between the top bar and the bottom menu.
  *
  * No page holds them before Equoria-7ho8q.6.9, so this opens the public sign-in
  * page and mounts the real ones beside it with stableToolsHarness.tsx.
@@ -121,6 +121,172 @@ test('one row of tabs and tools at 1440, as drawn', async ({ page }) => {
   expect(await rows(page, '.stable-tabs, .stable-tools')).toBe(1);
 });
 
+// With the 17px a Windows scroll bar takes, which this browser does not draw.
+for (const width of [1280, 1366, 1440]) {
+  test(`one row at ${width} px, whichever way it is sorted and with a filter on`, async ({
+    page,
+  }) => {
+    for (const order of ['youngest', 'oldest', 'name-asc', 'name-desc']) {
+      await openTools(page, { width, height: 768 }, `?breed=Morgan&order=${order}`);
+      await page.evaluate(() => {
+        document.documentElement.style.paddingRight = '17px';
+      });
+      // Middles, since the parts are not all as tall.
+      const middles = await page.evaluate(() =>
+        [...document.querySelectorAll('.stable-tabs__tab, .stable-tools > *')].map((part) => {
+          const box = part.getBoundingClientRect();
+          return Math.round(box.top + box.height / 2);
+        })
+      );
+      expect(middles.length).toBe(11);
+      expect(Math.max(...middles) - Math.min(...middles), order).toBeLessThanOrEqual(2);
+      const search = page.getByRole('searchbox', { name: 'Find a horse' });
+      const cut = await search.evaluate((field) => {
+        const pen = document.createElement('canvas').getContext('2d')!;
+        const { font, fontSize } = getComputedStyle(field);
+        pen.font = font;
+        // The browser keeps about a letter's height at the end for its clear button.
+        return pen.measureText('Find a horse').width + parseFloat(fontSize) - field.clientWidth;
+      });
+      expect(cut, 'its words are cut').toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+/** The bars the horses pass under: the pinned row's foot and the real menu's top. */
+const openRoom = (page: Page) =>
+  page.evaluate(() => ({
+    top: document.querySelector('.stable-bar')!.getBoundingClientRect().bottom,
+    foot: document
+      .querySelector('[data-harness] nav[aria-label="Primary navigation"]')!
+      .getBoundingClientRect().top,
+  }));
+
+for (const screen of [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+  { width: 1024, height: 440 },
+]) {
+  test(`no card reached with Tab or Shift+Tab is partly covered, at ${screenName(screen)}, ${screen.height} px tall`, async ({
+    page,
+  }) => {
+    await openTools(page, screen);
+    await page.getByRole('button', { name: 'List view' }).focus();
+    const bad: string[] = [];
+    let cards = 0;
+    const walk = async (key: string, steps: number) => {
+      for (let step = 0; step < steps; step += 1) {
+        await page.keyboard.press(key);
+        const card = await page.evaluate(() => {
+          const focused = document.activeElement!;
+          if (!focused.matches('.stable-harness__panel li a')) return null;
+          const { top, bottom } = focused.getBoundingClientRect();
+          return { name: focused.textContent, top, bottom };
+        });
+        if (!card) continue;
+        cards += 1;
+        const room = await openRoom(page);
+        if (card.top < room.top - 0.5)
+          bad.push(`${key} ${card.name}: ${room.top - card.top} px on top`);
+        if (card.bottom > room.foot + 0.5) {
+          bad.push(`${key} ${card.name}: ${card.bottom - room.foot} px at the foot`);
+        }
+      }
+    };
+    await walk('Tab', 30);
+    await walk('Shift+Tab', 27);
+    expect(cards).toBeGreaterThan(50);
+    expect(bad).toEqual([]);
+  });
+}
+
+test('the pinned controls do not move the page when they are reached', async ({ page }) => {
+  await openTools(page, { width: 1280, height: 720 });
+  await page.evaluate(() => scrollTo(0, 1500));
+  const before = await page.evaluate(() => scrollY);
+  await page.getByRole('tab', { name: 'All', exact: true }).evaluate((tab) => {
+    (tab as HTMLElement).focus({ preventScroll: true });
+  });
+  for (const part of ['searchbox', 'button', 'combobox', 'button', 'button', 'button']) {
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.stable-bar :focus')).toHaveRole(part as 'button');
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  }
+});
+
+for (const screen of [
+  { width: 1024, height: 768 },
+  { width: 1100, height: 800 },
+  { width: 1199, height: 800 },
+  { width: 1200, height: 800 },
+  { width: 1280, height: 720 },
+  { width: 1366, height: 768 },
+  { width: 1440, height: 700 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 1536, height: 864, text: 20 },
+  { width: 390, height: 844 },
+]) {
+  test(`Refine ends at the bottom menu, hides no control and Clear All works, at ${screenName(screen)}, ${screen.height} px tall`, async ({
+    page,
+  }, info) => {
+    await openTools(page, screen, '?breed=Morgan&refine=open');
+    const panel = page.locator('.refine-board, .refine-view');
+    await expect(panel).toBeVisible();
+    await page.screenshot({ path: info.outputPath('refine.png') });
+    const box = (await panel.boundingBox())!;
+    const barFoot = await page.evaluate(
+      () => document.querySelector('[data-harness] > div')!.getBoundingClientRect().bottom
+    );
+    expect(Math.abs(box.y - barFoot)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y + box.height - (await openRoom(page)).foot)).toBeLessThanOrEqual(1);
+
+    // What can still take focus stands beside it, never under it.
+    const under = await page.evaluate(() => {
+      const region = document.querySelector('.refine-board, .refine-view')!;
+      const { left, right } = region.getBoundingClientRect();
+      const controls = 'a[href], button, input, select, [tabindex="0"]';
+      return [
+        ...document.querySelectorAll<HTMLElement>('[data-harness-stable] :is(' + controls + ')'),
+      ]
+        .filter((each) => !region.contains(each) && !each.closest('[inert]'))
+        .filter((each) => {
+          const at = each.getBoundingClientRect();
+          return at.width > 0 && at.right > left + 1 && at.left < right - 1;
+        })
+        .map((each) => each.getAttribute('aria-label') ?? each.textContent);
+    });
+    expect(under).toEqual([]);
+
+    // Its last control is reached by scrolling the panel itself, not the page.
+    const isPanel = await panel.evaluate((region) => region.matches('.refine-board'));
+    expect(isPanel).toBe(screen.width >= 1200);
+    const clear = panel.getByRole('button', { name: /^Clear/ });
+    const last = isPanel ? clear : panel.getByRole('button', { name: 'Cancel' });
+    await panel.hover({ position: { x: box.width / 2, y: box.height / 2 } });
+    await page.mouse.wheel(0, 2000);
+    for (const control of [last, clear]) {
+      await expect
+        .poll(() =>
+          control.evaluate((element) => {
+            const at = element.getBoundingClientRect();
+            return [at.top + 2, at.bottom - 2].every((y) =>
+              element.contains(document.elementFromPoint(at.left + at.width / 2, y))
+            );
+          })
+        )
+        .toBe(true);
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await clear.click();
+    await expect(panel.getByLabel('Breed')).toHaveValue('');
+  });
+}
+
 for (const screen of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
@@ -170,7 +336,7 @@ for (const screen of [
     await openTools(page, screen);
     const refine = page.getByRole('button', { name: /^Refine/ });
     await refine.click();
-    const panel = page.getByRole('region', { name: 'Refine Roster' });
+    const panel = page.getByRole('region', { name: 'Refine', exact: true });
     await expect(panel).toBeVisible();
     const box = (await panel.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);

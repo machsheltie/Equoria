@@ -14,6 +14,8 @@ export interface RefineControlsProps {
   choices: RosterChoices;
   onChange: (choices: RosterChoices) => void;
   options: Record<RosterFilterKey, RefineOption[]>;
+  /** Off until the horses are read: a count is then a dash, never 0. */
+  isCounted: boolean;
   /** Portrait's order. The Ledger is sorted by its headings. */
   hasOrder: boolean;
   /** Phones only: a computer has the search in the utility row. */
@@ -64,7 +66,8 @@ function RefineChoiceList({
   value,
   options,
   onChange,
-}: FieldProps & { options: RefineOption[] }) {
+  isCounted,
+}: FieldProps & { options: RefineOption[]; isCounted: boolean }) {
   const id = React.useId();
   return (
     <fieldset className="refine-choices">
@@ -73,7 +76,11 @@ function RefineChoiceList({
         {options.map(({ value: each, label: words, count }, index) => {
           const countId = `${id}-${index}`;
           return (
-            <label key={each} className="refine-choice" data-none={count === 0 || undefined}>
+            <label
+              key={each}
+              className="refine-choice"
+              data-none={(isCounted && count === 0) || undefined}
+            >
               <input
                 type="radio"
                 className="refine-choice__mark"
@@ -86,7 +93,17 @@ function RefineChoiceList({
               <span className="refine-choice__words">{words}</span>
               {/* Hidden from the name, so the choice is still "Under 3"; read after it. */}
               <span id={countId} className="refine-choice__count" aria-hidden="true">
-                {count.toLocaleString()} <span className="roster-spoken">{horsesWord(count)}</span>
+                {isCounted ? (
+                  <>
+                    {count.toLocaleString()}{' '}
+                    <span className="roster-spoken">{horsesWord(count)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">–</span>
+                    <span className="roster-spoken">not counted yet</span>
+                  </>
+                )}
               </span>
             </label>
           );
@@ -100,6 +117,7 @@ export function RefineControls({
   choices,
   onChange,
   options,
+  isCounted,
   hasOrder,
   hasSearch,
   riders,
@@ -108,9 +126,22 @@ export function RefineControls({
   const searchId = React.useId();
   const field = (key: RosterFilterKey) => ({
     value: choices.filters[key],
-    options: options[key],
     onChange: (value: string) =>
       onChange({ ...choices, filters: { ...choices.filters, [key]: value } }),
+  });
+  /** A drop-down says each count in its words; with none yet, it leaves them out. */
+  const listField = (key: RosterFilterKey) => ({
+    ...field(key),
+    options: options[key].map(({ value, label, count }) => ({
+      value,
+      label,
+      count: isCounted ? count : undefined,
+    })),
+  });
+  const choiceField = (key: RosterFilterKey) => ({
+    ...field(key),
+    options: options[key],
+    isCounted,
   });
 
   return (
@@ -139,18 +170,18 @@ export function RefineControls({
             onChange={(order) => onChange({ ...choices, order })}
           />
         )}
-        <RefineSelect label="Breed" {...field('breed')} />
+        <RefineSelect label="Breed" {...listField('breed')} />
       </div>
 
       <div className="refine-leaf">
-        <RefineChoiceList label="Age" {...field('age')} />
-        <RefineChoiceList label="Health and care" {...field('health')} />
+        <RefineChoiceList label="Age" {...choiceField('age')} />
+        <RefineChoiceList label="Health and care" {...choiceField('health')} />
       </div>
 
       <div className="refine-leaf refine-leaf--flap">
-        <RefineSelect label="Temperament" isShort {...field('temperament')} />
+        <RefineSelect label="Temperament" isShort {...listField('temperament')} />
         {riders.status === 'ready' ? (
-          <RefineSelect label="Rider" isShort {...field('rider')} />
+          <RefineSelect label="Rider" isShort {...listField('rider')} />
         ) : (
           <div className="refine-field">
             <p className="horse-page-label">Rider</p>

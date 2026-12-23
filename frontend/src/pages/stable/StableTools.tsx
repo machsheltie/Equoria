@@ -33,8 +33,12 @@ import {
   rosterIsNarrowed,
   rosterSummaryWords,
 } from '@/lib/rosterRefine';
-import { RefineRoster, useRefineIsBoard } from '@/pages/stable-roster/RefineRoster';
-import { phoneSceneMedia } from './stableArt';
+import {
+  RefineRoster,
+  refineBoardMedia,
+  useRefineIsBoard,
+} from '@/pages/stable-roster/RefineRoster';
+import { careSideMedia, phoneSceneMedia } from './stableArt';
 import { StableTabs } from './StableTabs';
 import './stableScene.css';
 import './stableTools.css';
@@ -47,6 +51,12 @@ import './stableTools.css';
 export function stableCardOrder(order: string): string {
   return order === 'roster' ? 'youngest' : order;
 }
+
+/**
+ * Refine is a panel only where Tonight's Care stands for it to lie over; on
+ * anything narrower it would lie over the tools. Very large text gets the view.
+ */
+const refinePanelMedia = `${careSideMedia} and ${refineBoardMedia}`;
 
 const sortChoices: { value: string; words: string; list: LedgerOrder }[] = [
   { value: 'youngest', words: 'Sort: Age', list: { column: 'age', direction: 'ascending' } },
@@ -99,14 +109,20 @@ interface SortProps {
   onSort: (value: string) => void;
 }
 
-/** A computer's one pill: the words are drawn, the native list lies over them. */
+/**
+ * A computer's one pill: the words are drawn, the native list lies over them. As
+ * on a phone, the point turns with the order, so the pill stays one width and the
+ * row one line; the list says each order in full.
+ */
 function SortList({ current, onSort }: SortProps) {
   const chosen = sortChoices.find(({ value }) => value === current);
-  const words = chosen?.words ?? `Sort: ${ledgerColumnNames[current as LedgerOrder['column']]}`;
+  const words = `Sort: ${ledgerColumnNames[current as LedgerOrder['column']]}`;
+  const seen = chosen ? (chosen.list.column === 'age' ? 'Sort: Age' : 'Sort: Name') : words;
+  const isTurned = chosen?.list.direction === 'descending';
   return (
     <span className="stable-pill stable-sort">
-      <span aria-hidden="true">{words}</span>
-      <span className="stable-sort__point" aria-hidden="true" />
+      <span aria-hidden="true">{seen}</span>
+      <span className="stable-sort__point" data-turned={isTurned || undefined} aria-hidden="true" />
       <select
         className="stable-sort__list"
         aria-label="Sort horses"
@@ -216,6 +232,29 @@ function useCovered(isCovered: boolean) {
   return own;
 }
 
+/**
+ * Keeps the pinned row's measured height for stableTools.css: it takes one line
+ * or more with the width, the counts and the player's text size, and a horse
+ * reached with the keyboard must stop clear of all of it.
+ */
+function useBarHeight() {
+  const bar = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (!bar.current || typeof ResizeObserver === 'undefined') return undefined;
+    const { style } = document.documentElement;
+    const observer = new ResizeObserver(([{ target }]) => {
+      const { height } = target.getBoundingClientRect();
+      style.setProperty('--stable-bar-height', `${Math.ceil(height)}px`);
+    });
+    observer.observe(bar.current);
+    return () => {
+      observer.disconnect();
+      style.removeProperty('--stable-bar-height');
+    };
+  }, []);
+  return bar;
+}
+
 export function StableTools({
   view,
   stable,
@@ -225,7 +264,8 @@ export function StableTools({
   onRetryRiders,
 }: StableToolsProps) {
   const isPhone = useMediaQuery(phoneSceneMedia);
-  const isBoard = useRefineIsBoard();
+  const isBoard = useRefineIsBoard(refinePanelMedia);
+  const bar = useBarHeight();
   const refineButton = React.useRef<HTMLButtonElement>(null);
   const refineId = React.useId();
   const refineWrapper = useCovered(view.refineOpen && !isBoard);
@@ -299,7 +339,7 @@ export function StableTools({
         </div>
       )}
 
-      <div className="stable-bar">
+      <div ref={bar} className="stable-bar">
         <StableTabs barn={view.barn} stable={stable} />
         <div className="stable-tools">
           {!isPhone && find}
@@ -388,9 +428,10 @@ export function StableTools({
           onClose={() => view.setRefineOpen(false)}
           refineButton={refineButton}
           barn={rosterBarnWords(view.barn, barnName)}
-          horses={horses ?? []}
-          stable={stable ?? []}
+          horses={horses}
+          stable={stable}
           mode={view.mode}
+          boardMedia={refinePanelMedia}
           sortsElsewhere
           choices={choices}
           onChange={view.setChoices}
