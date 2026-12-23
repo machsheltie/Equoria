@@ -240,10 +240,12 @@ test.describe('the keyboard never leaves a horse under a bar', () => {
       (title as HTMLElement).focus({ preventScroll: true });
     });
     await page.evaluate((top) => window.scrollTo(0, top), before);
-    for (let press = 0; press < 4; press += 1) {
+    // Refine, the search, the two modes, and the open barn at the very top.
+    for (let press = 0; press < 5; press += 1) {
       await page.keyboard.press('Shift+Tab');
       expect(await noteMove()).toBe(true);
     }
+    await expect(page.getByRole('tab', { name: 'View All' })).toBeFocused();
     expect(moved).toEqual([]);
   });
 });
