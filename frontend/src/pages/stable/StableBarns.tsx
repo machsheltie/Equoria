@@ -181,12 +181,8 @@ function BarnRow({ roster, view }: StableBarnsProps & { roster: CustomBarnRoster
         Your Barns
       </h2>
       <p className="stable-barns__words">
-        <span aria-hidden="true">
-          {barns.length.toLocaleString()}/{slots.toLocaleString()}
-        </span>
-        <span className="stable-spoken">
-          {barns.length.toLocaleString()} of {slots.toLocaleString()} barn spaces in use
-        </span>
+        {barns.length.toLocaleString()} of {slots.toLocaleString()} barn spaces
+        <span className="stable-spoken"> in use</span>
       </p>
       {shown.map((barn) => (
         <button
