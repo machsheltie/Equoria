@@ -1,0 +1,132 @@
+/**
+ * The stable page's tabs and tools put together as the page will have them
+ * (Equoria-7ho8q.6.6), for StableTools.test.tsx and for
+ * tests/e2e/stable-tools.spec.ts, since no live page holds them before
+ * Equoria-7ho8q.6.9. The tabs, tools, Refine and the page's memory
+ * (useRosterView) are the real ones; only the horses and riders are given, and
+ * the horses are listed by name where the cards will stand.
+ */
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter } from 'react-router';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { customBarnKeys } from '@/hooks/api/useCustomBarns';
+import { riderKeys } from '@/hooks/api/useRiders';
+import { useRosterView } from '@/hooks/useRosterView';
+import type { HorseListItemDto } from '@/lib/api-client';
+import type { RiderAssignment } from '@/lib/api/types';
+import { getHorseCategory, sortHorses } from '@/lib/rosterOrder';
+import { narrowRoster, rosterBarnWords } from '@/lib/rosterRefine';
+import { RosterNoMatch } from '@/pages/stable-roster/RosterNoMatch';
+import '@/styles/navigation.css';
+import { StablePlate } from '../StablePlate';
+import { StableScene } from '../StableScene';
+import { StableTools, stableCardOrder } from '../StableTools';
+
+export interface ToolsStable {
+  /** Left out while the horses are still coming. */
+  horses?: HorseListItemDto[];
+  assignments: RiderAssignment[];
+}
+
+function Stable({ horses }: ToolsStable) {
+  const view = useRosterView(horses);
+  const inBarn =
+    view.barn === 'all' ? horses : horses?.filter((horse) => getHorseCategory(horse) === view.barn);
+  const choices = {
+    filters: view.filters,
+    search: view.search,
+    order: stableCardOrder(view.portraitOrder),
+  };
+  const shown = sortHorses(
+    narrowRoster(inBarn ?? [], choices, view.riderAssignments),
+    choices.order
+  );
+
+  return (
+    <Tabs value={view.barn} onValueChange={view.setBarn}>
+      <StableTools view={view} stable={horses} horses={inBarn} />
+      <TabsContent value={view.barn} className="stable-harness__panel">
+        {inBarn && inBarn.length > 0 && shown.length === 0 ? (
+          <RosterNoMatch
+            barn={rosterBarnWords(view.barn)}
+            horses={inBarn}
+            choices={choices}
+            onChange={view.setChoices}
+            assignments={view.riderAssignments}
+          />
+        ) : (
+          <ul aria-label="Horses">
+            {shown.map((horse) => (
+              <li key={horse.id}>{horse.name}</li>
+            ))}
+          </ul>
+        )}
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+export function ToolsPage(stable: ToolsStable) {
+  const [client] = React.useState(() => {
+    const queries = new QueryClient();
+    queries.setQueryData(customBarnKeys.all, { slots: 0, horses: [], barns: [] });
+    queries.setQueryData(riderKeys.assignments(), stable.assignments);
+    return queries;
+  });
+  return (
+    <QueryClientProvider client={client}>
+      <BrowserRouter>
+        <Stable {...stable} />
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
+}
+
+const standIn: React.CSSProperties = { zIndex: 1000, background: 'var(--bg-midnight)' };
+
+/**
+ * For a real browser: the name plate and painting above, as the page will have
+ * them, between stand-ins the size of the top bar and the bottom menu. Tonight's
+ * Care (Equoria-7ho8q.6.7) is an empty 320px where it will be.
+ */
+export function mountStableTools(stable: ToolsStable) {
+  const app = document.getElementById('root');
+  if (app) app.style.display = 'none';
+  const page = document.createElement('div');
+  page.dataset.harness = 'page';
+  page.style.padding = '0 0 calc(var(--bottom-nav-height) + var(--safe-area-bottom))';
+  page.style.background = 'var(--stable-night)';
+  page.style.minHeight = '100vh';
+  document.body.append(page);
+  const beside = window.matchMedia('(min-width: 1200px)').matches;
+  createRoot(page).render(
+    <>
+      <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
+      <div style={{ marginRight: beside ? 320 : 0 }}>
+        <BrowserRouter>
+          <StablePlate
+            stableName="Starlight Meadows"
+            level={18}
+            horseCount={stable.horses?.length}
+            fed={{ fedToday: 78, canBeFed: 99 }}
+            onOpenCare={() => {}}
+          />
+        </BrowserRouter>
+        <StableScene />
+        <ToolsPage {...stable} />
+      </div>
+      <div
+        style={{
+          ...standIn,
+          position: 'fixed',
+          right: 0,
+          bottom: 0,
+          left: 0,
+          height: 'calc(var(--bottom-nav-height) + var(--safe-area-bottom))',
+        }}
+      />
+    </>
+  );
+}

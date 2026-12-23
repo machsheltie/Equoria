@@ -1,5 +1,5 @@
 /**
- * RosterNoMatch — an empty aisle, and why (Equoria-1sx3d.8; wireframe F4).
+ * RosterNoMatch — no horse matches, and why (Equoria-1sx3d.8; wireframe F4).
  *
  * For when the open barn has horses but the filters and search leave none. It
  * says what the player has, names the choice no horse meets, and offers to take
@@ -10,7 +10,8 @@ import type { HorseCardData } from '@/lib/api-client';
 import type { RiderAssignment } from '@/lib/api/types';
 import type { RosterChoices } from '@/lib/rosterOrder';
 import { clearRosterChoices, rosterNoMatch, type RosterBarnWords } from '@/lib/rosterRefine';
-import { HungBoard } from './RosterFrame';
+import '@/styles/horsePage.css';
+import './refine.css';
 
 export interface RosterNoMatchProps {
   barn: RosterBarnWords;
@@ -33,30 +34,30 @@ export function RosterNoMatch({
 
   const change = (next: RosterChoices) => {
     // The pressed button leaves with this message: keep the place in the page.
-    aisle.current?.closest<HTMLElement>('.roster-panel')?.focus({ preventScroll: true });
+    const panel = aisle.current?.closest<HTMLElement>('.roster-panel, [role="tabpanel"]');
+    if (panel && !panel.hasAttribute('tabindex')) panel.tabIndex = -1;
+    panel?.focus({ preventScroll: true });
     onChange(next);
   };
 
   return (
-    <div ref={aisle}>
-      <HungBoard>
-        <h2 className="roster-board__title">{title}</h2>
-        <p className="horse-page-text">{reason}</p>
-        <div className="horse-page-actions">
-          <button
-            type="button"
-            className="horse-page-button horse-page-button--primary"
-            onClick={() => change(clearRosterChoices(choices))}
-          >
-            {clearLabel}
+    <div ref={aisle} className="refine-nomatch">
+      <h2 className="refine-title">{title}</h2>
+      <p className="horse-page-text">{reason}</p>
+      <div className="horse-page-actions">
+        <button
+          type="button"
+          className="horse-page-button horse-page-button--primary"
+          onClick={() => change(clearRosterChoices(choices))}
+        >
+          {clearLabel}
+        </button>
+        {fix && (
+          <button type="button" className="horse-page-button" onClick={() => change(fix.choices)}>
+            {fix.label}
           </button>
-          {fix && (
-            <button type="button" className="horse-page-button" onClick={() => change(fix.choices)}>
-              {fix.label}
-            </button>
-          )}
-        </div>
-      </HungBoard>
+        )}
+      </div>
     </div>
   );
 }

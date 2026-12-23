@@ -47,6 +47,8 @@ export interface RefineRosterProps {
   /** Every horse the player has: the choices come from these. */
   stable: HorseCardData[];
   mode: RosterMode;
+  /** The page sorts from its own control, so no Order is offered here. */
+  sortsElsewhere?: boolean;
   choices: RosterChoices;
   onChange: (choices: RosterChoices) => void;
   /** Undefined until the riders have been read. */
@@ -95,7 +97,15 @@ type PresentationProps = Omit<RefineRosterProps, 'open'> & {
 };
 
 function useControls(
-  { stable, horses, assignments, mode, ridersFailed, onRetryRiders }: PresentationProps,
+  {
+    stable,
+    horses,
+    assignments,
+    mode,
+    sortsElsewhere,
+    ridersFailed,
+    onRetryRiders,
+  }: PresentationProps,
   choices: RosterChoices
 ): Pick<RefineControlsProps, 'choices' | 'options' | 'hasOrder' | 'riders'> {
   const options = React.useMemo(
@@ -105,7 +115,7 @@ function useControls(
   return {
     choices,
     options,
-    hasOrder: mode === 'portrait',
+    hasOrder: mode === 'portrait' && !sortsElsewhere,
     riders: {
       status: assignments ? 'ready' : ridersFailed ? 'failed' : 'loading',
       onRetry: onRetryRiders,

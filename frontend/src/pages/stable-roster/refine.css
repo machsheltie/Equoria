@@ -1,25 +1,39 @@
 /**
- * Refine Roster (Equoria-1sx3d.8; wireframe F4). Slate leaves on leather straps:
- * hung from a timber beam beside the horses on a computer, and along the barn
- * wall as a view of its own on a phone. Slate, timber and straps are the HORSE
- * ROSTER block in tokens.css; fields and buttons are horsePage.css.
+ * Refine Roster (Equoria-1sx3d.8; wireframe F4), in the night colors of the
+ * stable page Stacey approved (Equoria-7ho8q.6.6, Q-DESK-1108 A): a panel over
+ * the right of the page on a computer, a view of its own on a phone. Fields and
+ * buttons start from horsePage.css; where the panel stands on the stable page is
+ * in pages/stable/stableTools.css.
  *
  *   refine-board (__beam)             computer
  *   refine-view (__top, __wall, __barn, __foot)       phone and tablet
  *   refine-title, refine-leaf (--first, --flap), refine-clear
  *   refine-field (__box), refine-choices (__list), refine-choice (__mark,
  *   __words, __count)
+ *   refine-nomatch                    when the filters leave no horse
  */
+
+:root {
+  --refine-wall: linear-gradient(rgb(9, 31, 74), rgb(4, 15, 42));
+  --refine-leaf: linear-gradient(rgb(13, 39, 84), rgb(7, 22, 54));
+  --refine-field: #061430;
+  --refine-line: rgba(86, 140, 226, 0.45);
+  --refine-lip: rgba(160, 200, 255, 0.18);
+  --refine-gilt: #f0c766;
+  --refine-name: #fbe6b4;
+  --refine-words: #c2d6f8;
+  --refine-lit: rgba(245, 190, 80, 0.2);
+}
 
 .refine-title {
   margin: 0;
-  color: var(--gold-light);
+  color: var(--refine-name);
   font-family: var(--font-entity);
   font-size: var(--text-xl);
   font-weight: 400;
   font-synthesis: none;
   line-height: 1.1;
-  text-shadow: var(--horse-page-engraved);
+  text-shadow: 0 0 16px var(--refine-lit);
 }
 
 .refine-title:focus-visible {
@@ -31,36 +45,14 @@
 /* ── The leaves ────────────────────────────────────────────────────── */
 
 .refine-leaf {
-  --refine-strap-length: var(--space-3);
-
-  position: relative;
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--refine-strap-length);
+  margin-top: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--gold-dim);
-  background: var(--roster-board);
-  box-shadow:
-    inset 0 0 0 3px var(--horse-page-groove),
-    inset 0 0 0 4px var(--shell-gilt-border-subtle),
-    var(--shadow-raised);
-}
-
-/* Two straps, from the piece above down to this one. */
-.refine-leaf::before,
-.refine-leaf::after {
-  position: absolute;
-  bottom: 100%;
-  left: 16%;
-  width: 10px;
-  height: var(--refine-strap-length);
-  background: var(--roster-strap);
-  content: '';
-}
-
-.refine-leaf::after {
-  right: 16%;
-  left: auto;
+  border: 1px solid var(--refine-line);
+  border-radius: 12px;
+  background: var(--refine-leaf);
+  box-shadow: inset 0 1px 0 var(--refine-lip);
 }
 
 /* ── Fields ────────────────────────────────────────────────────────── */
@@ -70,6 +62,10 @@
 }
 
 .refine-field__box.refine-field__box {
+  border-color: var(--refine-line);
+  border-radius: 99px;
+  background-color: var(--refine-field);
+  color: var(--text-primary);
   display: block;
   max-width: none;
   min-height: var(--refine-row);
@@ -78,13 +74,13 @@
 }
 
 /* A filter that is on is lit, as well as saying so in its words. */
-.refine-field__box[data-chosen] {
-  border-color: var(--gold-light);
-  color: var(--gold-bright);
+.refine-field__box.refine-field__box[data-chosen] {
+  border-color: var(--refine-gilt);
+  color: var(--refine-name);
 }
 
 .refine-field__box option {
-  background: var(--bg-midnight);
+  background: var(--refine-field);
   color: var(--text-primary);
 }
 
@@ -122,7 +118,7 @@
 }
 
 .refine-choice:hover {
-  background: var(--horse-page-plate-off);
+  background: var(--refine-lit);
 }
 
 /* A nail in the board; the chosen one is brass. */
@@ -131,9 +127,9 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  border: 1px solid var(--gold-dim);
+  border: 1px solid var(--refine-line);
   border-radius: var(--radius-circle);
-  background: var(--horse-page-groove);
+  background: var(--refine-field);
   appearance: none;
   cursor: pointer;
 }
@@ -156,7 +152,7 @@
 .refine-choice__count {
   position: relative; /* holds its unseen word */
   margin-left: auto;
-  color: var(--gold-light);
+  color: var(--refine-words);
   font-variant-numeric: tabular-nums;
 }
 
@@ -167,8 +163,7 @@
 }
 
 .refine-choice:has(:checked) {
-  background:
-    linear-gradient(0deg, var(--gold-primary) 0 2px, transparent 2px), var(--horse-page-plate);
+  background: linear-gradient(0deg, var(--refine-gilt) 0 2px, transparent 2px), var(--refine-lit);
   color: var(--gold-bright);
   font-weight: 600;
 }
@@ -228,24 +223,17 @@
   gap: var(--space-1) var(--space-2);
   margin-left: var(--refine-overhang);
   padding: var(--roster-control-reach) var(--space-2) var(--roster-control-reach) var(--space-3);
-  border-bottom: 1px solid var(--gold-dim);
-  border-left: 6px solid var(--gold-dim); /* the bracket on the wall */
-  background:
-    linear-gradient(var(--horse-page-ground), var(--horse-page-ground)) padding-box,
-    var(--roster-canopy);
-  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.45);
+  border-bottom: 1px solid var(--refine-line);
+  background: var(--refine-wall);
 }
 
-/* Three leaves, none the width of another: the middle one reaches out over the
-   aisle, the last hangs short with a slanted foot. */
+/* The first leaf stands a little under the beam; the last keeps clear of the foot. */
 .refine-board .refine-leaf--first {
-  margin-right: var(--space-3);
-  margin-left: calc(var(--refine-overhang) + var(--space-1));
+  margin-top: var(--space-2);
 }
 
 .refine-board .refine-leaf--flap {
-  margin-right: var(--space-2);
-  margin-left: calc(var(--refine-overhang) + var(--space-5));
+  margin-bottom: var(--space-2);
 }
 
 .refine-clear {
@@ -256,8 +244,6 @@
    instead of above. The rows stay as tall as for a finger. */
 @media (min-width: 1024px) and (pointer: fine) {
   .refine-board .refine-leaf {
-    --refine-strap-length: 6px;
-
     gap: var(--space-2);
     padding: 10px;
   }
@@ -302,7 +288,7 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  background: var(--roster-bay-wall), var(--horse-page-ground);
+  background: var(--refine-wall);
 }
 
 /* The page's foot would show through under a short roster. */
@@ -318,8 +304,8 @@
   justify-content: space-between;
   gap: var(--space-1) var(--space-2);
   padding: var(--space-2) var(--roster-gutter);
-  border-bottom: 1px solid var(--gold-dim);
-  background: var(--horse-page-slate);
+  border-bottom: 1px solid var(--refine-line);
+  background: var(--refine-field);
 }
 
 .refine-view__wall {
@@ -331,21 +317,13 @@
   overscroll-behavior: contain;
 }
 
-.refine-view__wall::before {
-  display: block;
-  height: var(--roster-canopy-height);
-  margin: 0 calc(-1 * var(--roster-gutter));
-  background: var(--roster-canopy);
-  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.45);
-  content: '';
-}
-
 .refine-view__barn {
   max-width: 34rem;
   margin: var(--space-3) auto 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--gold-dim);
-  background: var(--roster-board);
+  border: 1px solid var(--refine-line);
+  border-radius: 12px;
+  background: var(--refine-leaf);
   color: var(--text-primary);
   font-size: var(--text-base);
 }
@@ -365,8 +343,8 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-2) var(--roster-gutter);
-  border-top: 1px solid var(--gold-dim);
-  background: var(--horse-page-slate);
+  border-top: 1px solid var(--refine-line);
+  background: var(--refine-field);
 }
 
 .refine-view__foot .horse-page-button {
@@ -397,6 +375,35 @@
   }
 }
 
+/* ── Its buttons, and the line for no match ────────────────────────── */
+
+.refine-board .roster-control,
+.refine-view .roster-control,
+.refine-board .horse-page-button,
+.refine-view .horse-page-button,
+.refine-nomatch .horse-page-button {
+  border: 1px solid var(--refine-line);
+  border-radius: 99px;
+  background: var(--refine-leaf);
+  color: var(--text-primary);
+}
+
+.refine-view .horse-page-button--primary,
+.refine-nomatch .horse-page-button--primary {
+  border-color: var(--refine-gilt);
+  color: var(--refine-name);
+  box-shadow: 0 0 12px var(--refine-lit);
+}
+
+.refine-nomatch {
+  max-width: 34rem;
+  margin: var(--space-4) auto;
+  padding: var(--space-4);
+  border: 1px solid var(--refine-line);
+  border-radius: 12px;
+  background: var(--refine-leaf);
+}
+
 /* ── Forced colors (Windows contrast themes) ───────────────────────── */
 
 @media (forced-colors: active) {
@@ -407,11 +414,6 @@
   .refine-view__foot {
     border-color: CanvasText;
     background: Canvas;
-  }
-
-  .refine-leaf::before,
-  .refine-leaf::after {
-    content: none;
   }
 
   .refine-choice__mark {
