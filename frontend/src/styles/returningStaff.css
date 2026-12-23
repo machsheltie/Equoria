@@ -142,7 +142,6 @@
   opacity: 0.7;
 }
 
-/* What the keyboard is moved to is never under the top bar or the travel ribbon. */
 .returning-staff__short {
   margin-top: var(--space-2);
   font-size: var(--text-sm);

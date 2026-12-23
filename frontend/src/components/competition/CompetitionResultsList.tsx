@@ -23,6 +23,7 @@ import { Select } from '@/components/ui/form';
 import { Skeleton, ErrorState } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import '@/styles/conformationShows.css';
+import '@/styles/competitionResults.css';
 import { sumHorsePoints, type CompetitionResultUserRow } from '@/lib/api/competitionResults';
 
 /** User result for a single horse in a competition (the canonical API row). */
@@ -272,7 +273,7 @@ const FilterControls = memo(
     }, []);
 
     return (
-      <div className="glass-panel rounded-lg p-4 mb-4 sticky top-0 z-[var(--z-raised)]">
+      <div className="competition-results__filters glass-panel rounded-lg p-4 mb-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {/* Status Filter */}
           <div>
@@ -459,7 +460,7 @@ const CompetitionResultsList = ({
   if (isLoading) {
     return (
       <div
-        className={`bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
+        className={`competition-results bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
         data-testid="competition-results-list"
         role="region"
         aria-label="Competition results"
@@ -488,7 +489,7 @@ const CompetitionResultsList = ({
   if (error) {
     return (
       <div
-        className={`bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
+        className={`competition-results bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
         data-testid="competition-results-list"
         role="region"
         aria-label="Competition results"
@@ -502,7 +503,7 @@ const CompetitionResultsList = ({
   if (sortedResults.length === 0) {
     return (
       <div
-        className={`bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
+        className={`competition-results bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
         data-testid="competition-results-list"
         role="region"
         aria-label="Competition results"
@@ -525,7 +526,7 @@ const CompetitionResultsList = ({
   // Render results list
   return (
     <div
-      className={`bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
+      className={`competition-results bg-[rgba(15,35,70,0.4)] rounded-lg ${className}`}
       data-testid="competition-results-list"
       role="region"
       aria-label="Competition results"
@@ -550,7 +551,7 @@ const CompetitionResultsList = ({
 
       {/* Results Grid */}
       <div
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4 pt-0"
+        className="competition-results__grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-4 pt-0"
         data-testid="results-grid"
       >
         {sortedResults.map((result) => (

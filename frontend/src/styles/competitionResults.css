@@ -1,0 +1,21 @@
+/*
+ * The filter box over the competition results (Equoria-lmcnc).
+ *
+ * It stays under the top bar only where the screen has room for both: on a
+ * phone, and at large text, its controls stand stacked and it would cover the
+ * list it filters.
+ */
+@media (min-width: 64em) and (min-height: 32em) {
+  .competition-results__filters {
+    position: sticky;
+    top: var(--roster-pin-top);
+    z-index: var(--z-raised);
+  }
+
+  /* While the keyboard is on a result, the box stays in its own place in the
+     list, so it is never over the card (WCAG 2.4.11). */
+  .competition-results:has(.competition-results__grid :focus-visible)
+    .competition-results__filters {
+    position: static;
+  }
+}
