@@ -56,15 +56,7 @@ export async function replayGroomPayrollTx(
   const payWeekStart = new Date(weekStart);
 
   if (source === 'weeklySettlement') {
-    // A groom hired during that week was paid for it by the hire fee.
-    const hired = await tx.groomEngagement.findFirst({
-      where: { userId, groomId: groom.id, endedAt: null, startedAt: { gte: payWeekStart } },
-      select: { id: true },
-    });
-    if (hired) {
-      return nothing('hiredThatWeek');
-    }
-    const settled = await resettleGroomWeekTx(tx, { groom, salary, userId, payWeekStart });
+    const settled = await resettleGroomWeekTx(tx, { groomId: groom.id, userId, payWeekStart });
     return { ...settled, amount: 0 };
   }
 

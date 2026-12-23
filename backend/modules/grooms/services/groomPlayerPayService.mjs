@@ -259,8 +259,9 @@ export async function settleEndedGroomPayWeek(now = new Date(), { userId = null 
         continue;
       }
       results.users++;
-      // Re-checks each groom's paid row under the pay-week lock before marking it.
+      // These reads only shorten the list: each groom's own locked row decides.
       const outcome = await handleUnpaidFees(ownerId, unpaid, weekStart, {
+        endedWeek: true,
         onFailure: recordFailure,
       });
       results.graced += outcome.graced;
