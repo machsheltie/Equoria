@@ -388,11 +388,20 @@
   color: var(--text-primary);
 }
 
-.refine-view .horse-page-button--primary,
-.refine-nomatch .horse-page-button--primary {
+/* The main one is lit like a chosen tab, not the horse page's brass plaque. */
+.refine-view .horse-page-button.horse-page-button--primary,
+.refine-nomatch .horse-page-button.horse-page-button--primary {
   border-color: var(--refine-gilt);
+  background: var(--refine-leaf);
   color: var(--refine-name);
-  box-shadow: 0 0 12px var(--refine-lit);
+  box-shadow:
+    0 0 12px var(--refine-lit),
+    inset 0 0 10px var(--refine-lit);
+}
+
+.refine-view .horse-page-button--primary::before,
+.refine-nomatch .horse-page-button--primary::before {
+  content: none;
 }
 
 .refine-nomatch {

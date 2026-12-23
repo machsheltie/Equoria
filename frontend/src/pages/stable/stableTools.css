@@ -272,6 +272,11 @@ button.stable-pill {
   height: 1rem;
 }
 
+/* The four squares are drawn solid. */
+.stable-switch__side .lucide-layout-grid {
+  fill: currentColor;
+}
+
 /* ── What is narrowing the horses ──────────────────────────────────── */
 
 .stable-summary {
