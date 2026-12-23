@@ -34,7 +34,7 @@ const LOCI: Record<string, { label: string; meaning: string }> = {
     label: 'Champagne',
     meaning: 'Soft body dilution with mottled skin and light eyes.',
   },
-  G_Gray: { label: 'Grey', meaning: 'Progressive loss of pigment with age (dominant).' },
+  G_Gray: { label: 'Grey', meaning: 'A grey coat that covers the color underneath (dominant).' },
   Rn_Roan: {
     label: 'Roan',
     meaning: 'White hairs mixed through the body; head and legs stay dark.',

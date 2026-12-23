@@ -195,12 +195,11 @@ const edxw = (face, legs, belly, eye) => ({
   eyeIntersectionLiability: eye,
 });
 
-const roan = (density, head, legs, maneTail, cornSpot) => ({
+const roan = (density, head, legs, maneTail) => ({
   interspersedWhiteDensity: density,
   headPigmentRetention: head,
   lowerLegPigmentRetention: legs,
   maneTailPigmentRetention: maneTail,
-  cornSpotResponseLiability: cornSpot,
 });
 
 export const patternVariantPriors = deepFreeze({
@@ -328,7 +327,6 @@ export const patternVariantPriors = deepFreeze({
       blanketExtent: 1,
       spotDensity: 1,
       spotContrast: 1,
-      varnishRate: 1,
       mottledSkinExpression: 1.5,
       scleraExpression: 1.5,
       hoofStripingExpression: 1.2,
@@ -350,16 +348,16 @@ export const patternVariantPriors = deepFreeze({
       secondCopy: { kind: 'added', meanShift: { whiteExtent: 0.5, blanketExtent: 0.3 } },
     },
   ),
-  KIT_RN1: prior('classicRoan', roan(1.5, 1.5, 1.5, 1.2, 0.5), {
+  KIT_RN1: prior('classicRoan', roan(1.5, 1.5, 1.5, 1.2), {
     basis: 'RN1 marker haplotype; multi-breed',
   }),
-  KIT_RN2: prior('classicRoan', roan(1.4, 1.6, 1.4, 1.3, 0.5), {
+  KIT_RN2: prior('classicRoan', roan(1.4, 1.6, 1.4, 1.3), {
     basis: 'RN2 marker haplotype; North American stock',
   }),
-  KIT_RN3: prior('classicRoan', roan(1.6, 1.4, 1.5, 1.1, 0.5), {
+  KIT_RN3: prior('classicRoan', roan(1.6, 1.4, 1.5, 1.1), {
     basis: 'RN3 marker haplotype; Quarter/Paint samples',
   }),
-  roanUnknownKit: prior('classicRoan', roan(1.5, 1.5, 1.5, 1.2, 0.5), {
+  roanUnknownKit: prior('classicRoan', roan(1.5, 1.5, 1.5, 1.2), {
     sdScale: 1.4,
     basis: 'unexplained classic roan; wide family prior',
   }),

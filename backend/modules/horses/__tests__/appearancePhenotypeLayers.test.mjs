@@ -1,5 +1,9 @@
 /**
- * Equoria-8xxnf.15: dark distributed-white age layers and local anatomy.
+ * Equoria-8xxnf.15: dark distributed-white layers and local anatomy.
+ *
+ * Old contract: leopard varnish and gray whitening advanced with the horse's age over the birth
+ * coat. New contract (owner rulings Q-DESK-1097 A and Q-DESK-1100 A, 2026-12-23): a horse keeps
+ * the coat it was born with, and nothing stores or resolves a mark that appears later.
  *
  * These tests exercise saved phenotype state and pure appearance resolvers.
  * They do not touch the live phenotype, renderer, routes, or health systems.
@@ -9,7 +13,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   buildPhenotypeLayerRecord,
   readPhenotypeLayerRecord,
-  resolvePhenotypeAtAge,
+  resolvePhenotypeFromRecord,
 } from '../services/appearancePhenotypeLayers.mjs';
 import { resolveLocalPigmentAnatomy } from '../services/appearanceLocalPigmentAnatomy.mjs';
 import { combinePatternMasks, localAnatomyFromMasks } from '../services/appearancePatternBodyMap.mjs';
@@ -38,7 +42,6 @@ const leopardComponent = Object.freeze({
     sclera: Object.freeze({ left: 'white', right: 'ordinary' }),
     mottledSkin: Object.freeze(['muzzle', 'leftEye']),
     hoofStripes: Object.freeze({ frontLeft: 2, frontRight: 0, hindLeft: 1, hindRight: 0 }),
-    varnish: Object.freeze({ rate: 1.2, endState: 0.9 }),
   }),
 });
 
@@ -46,7 +49,7 @@ const classicRoanComponent = Object.freeze({
   channel: 'hairDepigmentation',
   maskId: 'classicRoanMaskBirth456',
   cells: Object.freeze({ leftBarrelFrontMid: 0.75, rightBarrelFrontMid: 0.72, forehead: 0.08 }),
-  details: Object.freeze({ cornSpotResponseLiability: 0.25 }),
+  details: Object.freeze({}),
 });
 
 const patternResult = Object.freeze({
@@ -59,8 +62,8 @@ const patternResult = Object.freeze({
 
 const molecular = dosages => ({ dosages, kitPhase: 'resolved', kitCopies: [] });
 
-describe('saved birth phenotype and independent age layers', () => {
-  it('keeps the LP/PATN1 birth mask unchanged while varnish advances over it', () => {
+describe('saved birth phenotype and classic roan', () => {
+  it('returns the saved LP/PATN1 birth mask and adds no varnish or gray whitening to it', () => {
     const record = buildPhenotypeLayerRecord({
       sourceFingerprint: 'genomeFingerprintLpPatn1',
       developmentalSeed: '0123456789abcdef0123456789abcdef',
@@ -76,20 +79,11 @@ describe('saved birth phenotype and independent age layers', () => {
     expect(read.state).toBe('current');
     expect(read.record.birth.components.leopardComplex).toEqual(leopardComponent);
 
-    const birth = resolvePhenotypeAtAge(read.record, { ageDays: 0 });
-    const ageFive = resolvePhenotypeAtAge(read.record, { ageDays: 35 });
-    const ageTen = resolvePhenotypeAtAge(read.record, { ageDays: 70 });
-
-    expect(birth.birth).toEqual(ageFive.birth);
-    expect(ageFive.birth).toEqual(ageTen.birth);
-    expect(ageTen.birth.components.leopardComplex).toEqual(leopardComponent);
-    expect(birth.overlays.leopardVarnish.amount).toBe(0);
-    expect(ageFive.overlays.leopardVarnish.amount).toBeGreaterThan(0);
-    expect(ageTen.overlays.leopardVarnish.amount).toBeGreaterThan(ageFive.overlays.leopardVarnish.amount);
-    expect(ageTen.overlays.leopardVarnish.amount).toBeLessThanOrEqual(ageTen.overlays.leopardVarnish.endState);
-    expect(ageTen.overlays.leopardVarnish.cells.poll).toBe(0);
-    expect(ageTen.overlays.leopardVarnish.cells.withers).toBe(0);
-    expect(ageTen.overlays.leopardVarnish.cells.leftBarrelFrontMid).toBeGreaterThan(0);
+    const resolved = resolvePhenotypeFromRecord(read.record);
+    expect(resolved.birth).toEqual(record.birth);
+    expect(resolved.birth.components.leopardComplex).toEqual(leopardComponent);
+    expect(Object.keys(resolved.overlays)).toEqual(['classicRoan']);
+    expect(Object.keys(record.layers)).toEqual(['classicRoan']);
     expect(
       buildPhenotypeLayerRecord({
         sourceFingerprint: 'genomeFingerprintLpPatn1',
@@ -100,7 +94,7 @@ describe('saved birth phenotype and independent age layers', () => {
     ).toEqual(record);
   });
 
-  it('keeps PATN1 cryptic without LP and never creates a varnish trajectory from PATN1 alone', () => {
+  it('keeps PATN1 cryptic without LP', () => {
     const record = buildPhenotypeLayerRecord({
       sourceFingerprint: 'patnOnly',
       developmentalSeed: '1123456789abcdef0123456789abcdef',
@@ -109,8 +103,8 @@ describe('saved birth phenotype and independent age layers', () => {
     });
 
     expect(record.birth.components).toEqual({});
-    expect(record.trajectories.leopardVarnish).toMatchObject({ eligible: false, reason: 'lpAbsent' });
-    expect(resolvePhenotypeAtAge(record, { ageDays: 700 }).overlays.leopardVarnish.amount).toBe(0);
+    expect(resolvePhenotypeFromRecord(record).birth.components).toEqual({});
+    expect(record.layers.classicRoan.present).toBe(false);
   });
 
   it('stores classic roan marker evidence without treating a marker as a causal allele', () => {
@@ -121,20 +115,18 @@ describe('saved birth phenotype and independent age layers', () => {
       patternResult,
     });
 
-    expect(record.trajectories.classicRoan).toMatchObject({
+    expect(record.layers.classicRoan).toMatchObject({
       present: true,
       expressionBasis: 'associatedMarkerEvidence',
       markerEvidence: ['KIT_RN1', 'KIT_RN3'],
       unexplainedExpression: false,
       birthMaskId: classicRoanComponent.maskId,
     });
-    expect(record.trajectories.classicRoan).not.toHaveProperty('causalAllele');
-    expect(resolvePhenotypeAtAge(record, { ageDays: 0 }).overlays.classicRoan).toEqual(
-      resolvePhenotypeAtAge(record, { ageDays: 140 }).overlays.classicRoan,
-    );
+    expect(record.layers.classicRoan).not.toHaveProperty('causalAllele');
+    expect(resolvePhenotypeFromRecord(record).overlays.classicRoan.cells).toEqual(classicRoanComponent.cells);
   });
 
-  it('represents marker-negative classic roan independently from gray, rabicano, and frosty roan', () => {
+  it('represents marker-negative classic roan independently from rabicano and frosty roan', () => {
     const unexplained = buildPhenotypeLayerRecord({
       sourceFingerprint: 'markerNegativeRoan',
       developmentalSeed: '3123456789abcdef0123456789abcdef',
@@ -142,7 +134,7 @@ describe('saved birth phenotype and independent age layers', () => {
       patternResult,
       descriptive: { rabicanoObserved: true, frostyRoanObserved: true },
     });
-    expect(unexplained.trajectories.classicRoan).toMatchObject({
+    expect(unexplained.layers.classicRoan).toMatchObject({
       present: true,
       expressionBasis: 'unexplainedClassicRoan',
       markerEvidence: [],
@@ -160,15 +152,10 @@ describe('saved birth phenotype and independent age layers', () => {
       patternResult: { fieldVersion: 1, components: {} },
       descriptive: { rabicanoObserved: true, frostyRoanObserved: true },
     });
-    expect(descriptiveOnly.trajectories.classicRoan.present).toBe(false);
+    expect(descriptiveOnly.layers.classicRoan.present).toBe(false);
     expect(JSON.stringify(descriptiveOnly)).not.toMatch(/KIT_RN|rabicanoAllele|frostyRoanAllele/i);
 
-    const gray = { isGray: true, grayAmount: 0.6, stage: 'lightGray' };
-    const atAge = resolvePhenotypeAtAge(unexplained, { ageDays: 70, grayProgression: gray });
-    expect(atAge.overlays.gray).toEqual(gray);
-    expect(atAge.overlays.classicRoan.channel).toBe('hairDepigmentation');
-    expect(atAge.overlays.leopardVarnish.channel).toBe('hairDepigmentation');
-    expect(atAge.overlays.gray).not.toBe(atAge.overlays.classicRoan);
+    expect(resolvePhenotypeFromRecord(unexplained).overlays.classicRoan.channel).toBe('hairDepigmentation');
   });
 
   it('rejects stale or malformed saved records instead of recomputing their birth phenotype', () => {
@@ -195,9 +182,9 @@ describe('saved birth phenotype and independent age layers', () => {
     ).toBe('invalid');
   });
 
-  it('rejects a record whose trajectories are empty or malformed instead of throwing on resolve', () => {
+  it('rejects a record whose layers are empty or malformed instead of throwing on resolve', () => {
     const identity = {
-      sourceFingerprint: 'trajectoryShape',
+      sourceFingerprint: 'layerShape',
       developmentalSeed: '6123456789abcdef0123456789abcdef',
     };
     const record = buildPhenotypeLayerRecord({
@@ -207,22 +194,21 @@ describe('saved birth phenotype and independent age layers', () => {
     });
     const malformed = [
       {},
-      { leopardVarnish: {}, classicRoan: {}, gray: {} },
-      { ...deepCopy(record.trajectories), classicRoan: 'present' },
-      { ...deepCopy(record.trajectories), leopardVarnish: null },
+      { classicRoan: {} },
+      { classicRoan: 'present' },
+      { classicRoan: null },
       {
-        ...deepCopy(record.trajectories),
-        classicRoan: { ...record.trajectories.classicRoan, markerEvidence: 'KIT_RN1' },
+        classicRoan: { ...record.layers.classicRoan, markerEvidence: 'KIT_RN1' },
       },
     ];
-    for (const trajectories of malformed) {
-      const read = readPhenotypeLayerRecord({ ...deepCopy(record), trajectories }, identity);
+    for (const layers of malformed) {
+      const read = readPhenotypeLayerRecord({ ...deepCopy(record), layers }, identity);
       expect(read.state).toBe('invalid');
-      expect(read.problems.map(problem => problem.code)).toContain('trajectoriesInvalid');
+      expect(read.problems.map(problem => problem.code)).toContain('layersInvalid');
     }
     const valid = readPhenotypeLayerRecord(deepCopy(record), identity);
     expect(valid.state).toBe('current');
-    expect(() => resolvePhenotypeAtAge(valid.record, { ageDays: 70 })).not.toThrow();
+    expect(() => resolvePhenotypeFromRecord(valid.record)).not.toThrow();
   });
 });
 

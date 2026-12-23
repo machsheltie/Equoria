@@ -255,7 +255,7 @@ export function combinePatternMasks(components) {
  * Eyes, ears, skin and hooves from the combined masks (spec §9). The iris is
  * brown unless a melanocyte-absence mask reaches the eye; leopard sclera,
  * mottled skin and hoof stripes come from the leopard component's details.
- * Dilution and age effects on the eye belong to later layers.
+ * Dilution effects on the eye belong to later layers.
  *
  * @param {object} combined - combinePatternMasks output
  * @param {object} components

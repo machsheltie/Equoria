@@ -4,7 +4,8 @@
  * Genetics Equoria-8xxnf.14 (master spec §§8.1-8.4): the configuration of
  * the family-specific white-pattern expression vectors. Dark until the
  * cutover (q404, q440); appearance only (q410: no hearing, sight or other
- * health axis anywhere); no seasonal axis (no-seasons ruling).
+ * health axis anywhere); no seasonal axis (no-seasons ruling); no axis for
+ * marks that appear after birth (Q-DESK-1100: a horse keeps its birth coat).
  *
  *   - Seven separate families (spec §8.1 PatternFamilyId): tobiano, frame,
  *     splash, KIT white (SB1 and the W series), HPS5 Eden White, leopard
@@ -188,8 +189,6 @@ export const patternFamilyDefinitions = deepFreeze({
       axis('spotSize', 'leopardSpots', 0.1, 0.7),
       axis('spotContrast', 'leopardSpots', 0.05, 0.7),
       axis('retainedPigmentStrength', 'retainedPigment', 0.05, 0.7),
-      axis('varnishRate', 'varnish', 0.05, 0.7),
-      axis('varnishEndState', 'varnish', 0.05, 0.7),
       axis('mottledSkinExpression', 'skin', 0.05, 0.7),
       axis('scleraExpression', 'eye', 0.05, 0.7),
       axis('hoofStripingExpression', 'hoof', 0.05, 0.7),
@@ -208,7 +207,6 @@ export const patternFamilyDefinitions = deepFreeze({
       axis('headPigmentRetention', 'headPigment', 0.05, 0.6),
       axis('lowerLegPigmentRetention', 'legPigment', 0.05, 0.6),
       axis('maneTailPigmentRetention', 'maneTailPigment', 0.05, 0.6),
-      axis('cornSpotResponseLiability', 'cornSpots', 0.05, 0.8),
     ],
   },
 });

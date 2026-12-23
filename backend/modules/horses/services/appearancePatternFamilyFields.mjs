@@ -519,8 +519,6 @@ function leopardField(e, n) {
       sclera,
       mottledSkin,
       hoofStripes,
-      // Age progression of the stored birth pattern belongs to the varnish layer.
-      varnish: { rate: e.varnishRate, endState: e.varnishEndState },
     },
   };
 }
@@ -551,7 +549,7 @@ function classicRoanField(e, n) {
   const maneTail = bodyMean * (1 - sig(e.maneTailPigmentRetention));
   cells.mane = maneTail;
   cells.tail = maneTail;
-  return { cells, details: { cornSpotResponseLiability: e.cornSpotResponseLiability } };
+  return { cells, details: {} };
 }
 
 const familyFields = Object.freeze({

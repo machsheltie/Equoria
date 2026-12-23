@@ -2,7 +2,7 @@
  * appearancePatternExpressionNotLive.test.mjs
  *
  * Genetics Equoria-8xxnf.14/.15: the white-pattern expression vectors,
- * permanent masks, phenotype age layers, and local pigment anatomy stay dark
+ * permanent masks, phenotype layers, and local pigment anatomy stay dark
  * until the cutover (q404, q440). No live route, controller, creation or
  * foaling service, job, or the horses barrel imports them; only their exact
  * dark consumers do.
@@ -74,7 +74,7 @@ describe('the white-pattern expression and masks are never on a live path', () =
       'patternVariantPriors',
       'buildPhenotypeLayerRecord',
       'readPhenotypeLayerRecord',
-      'resolvePhenotypeAtAge',
+      'resolvePhenotypeFromRecord',
       'resolveLocalPigmentAnatomy',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
