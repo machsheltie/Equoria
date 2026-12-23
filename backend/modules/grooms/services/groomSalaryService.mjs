@@ -40,7 +40,9 @@
  *                          ENDED (never deleted), and the groom joins the
  *                          grooms-for-hire pool where anyone may hire them. The
  *                          player is told, in the same transaction.
- *        paid           -> `feeUnpaidSince` cleared; the groom works again.
+ *        paid           -> `feeUnpaidSince` cleared once no week is owed; the groom
+ *                          works again. While an older week is still owed it stays
+ *                          set, at the oldest one (Q-DESK-1017 B).
  *
  *      Grace is measured by comparing PAY WEEKS, not elapsed milliseconds: this
  *      job runs at 09:00 Eastern on Mondays, and a `now > graceStart + 7 days` test
