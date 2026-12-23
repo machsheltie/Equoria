@@ -70,4 +70,15 @@ describe('MyTrainersDashboard — speciality', () => {
     expect(within(grid).getByText('Not yet known')).toBeInTheDocument();
     expect(within(grid).queryByText(/dressage/i)).not.toBeInTheDocument();
   });
+
+  it('labels no star level with a reveal stage (Equoria-mn7ld)', async () => {
+    renderWith([
+      trainer(12, 'rookie', 'dressage'),
+      trainer(13, 'intermediate', 'dressage'),
+      trainer(14, 'expert', 'dressage'),
+    ]);
+
+    const grid = await screen.findByTestId('trainer-grid');
+    expect(grid.textContent).not.toMatch(/reveal|potential/i);
+  });
 });

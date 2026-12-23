@@ -44,7 +44,7 @@ const TrainingPage = () => {
     <PageContainer variant="wide" padded={false} className="pb-8" data-testid="training-page">
       <PageHeader
         title="Training Grounds"
-        subtitle="Hone your horses' skills across 24 disciplines. Each session pushes them closer to their potential."
+        subtitle="Hone your horses' skills across 24 disciplines. Each session builds your horse's skill in the discipline you train."
         icon={<Swords className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
         breadcrumbs={
           <nav aria-label="Breadcrumb" className="flex items-center gap-2">
@@ -69,10 +69,9 @@ const TrainingPage = () => {
         </h3>
         <ul className="space-y-1 list-disc list-inside">
           <li>Horses must be at least 3 years old before they can begin formal training</li>
-          <li>Each discipline has a 7-day global cooldown to prevent stat stacking</li>
-          <li>Training improves the primary stats associated with each discipline</li>
+          <li>Each horse can train once every 7 days</li>
+          <li>Training raises your horse&apos;s score in that discipline</li>
           <li>Horses in Bad health cannot train — visit the Vet first</li>
-          <li>Consistent training over time unlocks higher performance ceilings in competition</li>
         </ul>
       </Surface>
     </PageContainer>

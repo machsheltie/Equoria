@@ -117,4 +117,16 @@ describe('OnboardingSpotlight final card (Equoria-hlo5x)', () => {
     await waitFor(() => expect(screen.queryByText(/Step 10 of 10/)).not.toBeInTheDocument());
     expect(serverCompleted).toBe(true);
   });
+
+  it('the training card promises discipline skill, not stats (Equoria-mn7ld)', async () => {
+    serverStep = 8;
+    queryClient.setQueryData(['profile'], { user: playerAt(8, false) });
+    renderAt('/training');
+
+    expect(
+      await screen.findByText(
+        "Begin a training session to build your horse's skill in a discipline."
+      )
+    ).toBeInTheDocument();
+  });
 });

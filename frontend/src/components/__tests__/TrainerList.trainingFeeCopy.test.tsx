@@ -97,4 +97,24 @@ describe('TrainerList — per-training fee copy (Equoria-3kegj)', () => {
     expect(card).toHaveTextContent(/6,200/);
     expect(card).not.toHaveTextContent(/upfront|4 weeks|weekly rate|24,800/i);
   });
+
+  it('says only an Expert specialization is shown, on the cards and in the note (Equoria-mn7ld)', async () => {
+    const [expert] = marketplace.trainers;
+    const rookie = { ...expert, marketplaceId: 'mk-rookie', starLevel: 'rookie' };
+    server.use(
+      http.get(MARKETPLACE, () =>
+        HttpResponse.json({ success: true, data: { ...marketplace, trainers: [expert, rookie] } })
+      )
+    );
+    renderList();
+
+    const expertCard = await screen.findByTestId('trainer-card-mk-fee');
+    expect(expertCard).toHaveTextContent('Specializations:Shown below');
+    const rookieCard = screen.getByTestId('trainer-card-mk-rookie');
+    expect(rookieCard).toHaveTextContent('Specializations:Not shown');
+    expect(screen.getByTestId('trainer-list')).toHaveTextContent(
+      "Only an Expert trainer's specialization is shown. Their level sets the fee you pay each time you train."
+    );
+    expect(document.body.textContent).not.toMatch(/reveal|not quality|potential|exceptional/i);
+  });
 });

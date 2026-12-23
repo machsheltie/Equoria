@@ -238,7 +238,7 @@ describe('the trainer level note (Equoria-srgmd)', () => {
     );
     renderPage(<TrainerList />);
 
-    const lead = await screen.findByText('Level = Information, not quality.');
+    const lead = await screen.findByText("Only an Expert trainer's specialization is shown.");
     expect(lead.parentElement?.tagName).toBe('P');
     expect(lead.parentElement?.parentElement).toHaveClass('returning-staff__notice');
   });

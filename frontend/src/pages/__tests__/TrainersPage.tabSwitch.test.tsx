@@ -94,3 +94,16 @@ describe('TrainersPage — manage/hire tab switch (Equoria-o5hub.30)', () => {
     });
   });
 });
+
+describe('TrainersPage words (Equoria-mn7ld)', () => {
+  it("says only an Expert trainer's specialization is shown", async () => {
+    server.use(...trainerHandlers());
+    renderPage();
+    await screen.findByTestId('no-trainers-state');
+
+    expect(
+      screen.getByText("Only an Expert trainer's specialization is shown")
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/visibility, not quality|secretly/i);
+  });
+});

@@ -80,7 +80,7 @@ const onboardingSteps: OnboardingStep[] = [
   },
   {
     step: 8,
-    message: "Begin a training session to improve your horse's stats.",
+    message: "Begin a training session to build your horse's skill in a discipline.",
     route: '/training',
     highlightTarget: 'training-start-button',
   },

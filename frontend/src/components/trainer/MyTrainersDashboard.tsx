@@ -51,17 +51,6 @@ import { disciplineLabel } from '@/lib/utils/training-utils';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
-// Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): the star level is a trainer's only level.
-// Each level keeps the line its retired skill tier showed (novice tier: Rookie and Novice;
-// developing tier: Intermediate and Advanced; expert tier: Expert).
-const starLevelVisibility: Record<string, string> = {
-  rookie: 'Unknown potential',
-  novice: 'Unknown potential',
-  intermediate: 'Partial reveal',
-  advanced: 'Partial reveal',
-  expert: 'Full reveal',
-};
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 interface MyTrainersDashboardProps {
@@ -298,10 +287,6 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
                     <div className="flex items-center gap-2 mt-1.5">
                       <span className="text-xs text-role-muted">
                         <StaffLevelStars level={trainer.starLevel} />
-                      </span>
-                      <span className="text-role-disabled text-xs">·</span>
-                      <span className="text-xs text-role-muted">
-                        {starLevelVisibility[trainer.starLevel]}
                       </span>
                     </div>
                   </div>
