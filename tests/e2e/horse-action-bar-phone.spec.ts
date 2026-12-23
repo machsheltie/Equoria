@@ -121,14 +121,19 @@ async function swipe(page: Page, distance: number): Promise<void> {
   const box = (await page.locator(row).boundingBox())!;
   const width = page.viewportSize()!.width;
   const session = await page.context().newCDPSession(page);
-  await session.send('Input.synthesizeScrollGesture', {
-    x: Math.round(distance > 0 ? width * 0.9 : width * 0.1),
-    y: Math.round(box.y + box.height / 2),
-    xDistance: -distance,
-    gestureSourceType: 'touch',
-    preventFling: true,
-    speed: 2000,
-  });
+  const from = Math.round(distance > 0 ? width * 0.8 : width * 0.2);
+  const y = Math.round(box.y + box.height / 2);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x === undefined ? [] : [{ x: Math.round(x), y }],
+    });
+  await touch('touchStart', from);
+  for (let step = 1; step <= 8; step += 1) await touch('touchMove', from - (distance * step) / 8);
+  // The finger rests before it lifts, so that the row does not fly on.
+  await page.waitForTimeout(150);
+  await touch('touchMove', from - distance);
+  await touch('touchEnd');
   await session.detach();
 }
 
@@ -139,7 +144,7 @@ async function swipeThrough(page: Page, direction: 1 | -1, seen: Set<string>): P
     (await inSight(page)).forEach((id) => seen.add(id));
     const before = await scrolled(page);
     await swipe(page, step);
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(200);
     if ((await scrolled(page)) === before) return;
   }
   throw new Error('the row never stopped scrolling');
@@ -233,6 +238,8 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
         const hidden = await picker.locator('button').evaluateAll((all) =>
           all
             .filter((button) => {
+              // A long list scrolls in its own box.
+              button.scrollIntoView({ block: 'nearest' });
               const box = button.getBoundingClientRect();
               const hit = document.elementFromPoint(
                 box.left + box.width / 2,
