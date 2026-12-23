@@ -47,6 +47,7 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
       value = 'on',
       onClick,
       onKeyDown,
+      style,
       ...props
     },
     ref
@@ -106,6 +107,9 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
         data-disabled={disabled ? '' : undefined}
         disabled={disabled}
         className={className}
+        // Holds the hidden input below: without this its 100% width is the width of
+        // the page, which then scrolls sideways (Equoria-w6ncu).
+        style={{ position: 'relative', ...style }}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         {...props}
@@ -125,6 +129,8 @@ const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
           onChange={() => {}}
           style={{
             position: 'absolute',
+            top: 0,
+            left: 0,
             pointerEvents: 'none',
             opacity: 0,
             margin: 0,
