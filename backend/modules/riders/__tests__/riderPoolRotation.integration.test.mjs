@@ -24,7 +24,7 @@ import { newRidersPerPersonality, riderPersonalities } from '../config/riderConf
 import { createNewcomerTx, riderNewcomerWhere } from '../services/riderPoolNewcomers.mjs';
 import { createRiderPayFixtures, hire, letGo, moneyOf, riderRow } from './helpers/riderPayFixtures.mjs';
 
-const { cleanup, makePlayer, makeRider } = createRiderPayFixtures('TestFixture-riderRotation');
+const { cleanup, makePlayer, makeRider, assignHorse } = createRiderPayFixtures('TestFixture-riderRotation');
 const barrierClient = createBarrierClient();
 const deleteNewRiders = () => prisma.rider.deleteMany({ where: riderNewcomerWhere });
 cleanup.add(deleteNewRiders, 'new riders');
@@ -142,7 +142,12 @@ describe('the Monday change of new riders (Equoria-cs5sh.11)', () => {
       data: { riderId: paidFor.id, userId: player.id, amount: 100, weekKey: '2026-03-01' },
     });
     const retired = await makeNewRider(lastMondayLate, { retired: true });
-    const kept = [returned, onRoster, paidFor, retired];
+    // A hire date and nothing else: saved by the hire date alone.
+    const hiredOnce = await makeNewRider(lastMondayLate, { hiredAt: lastMondayLate });
+    // An assignment row and nothing else: saved by the assignment alone.
+    const assigned = await makeNewRider(lastMondayLate);
+    await assignHorse(player, assigned);
+    const kept = [returned, onRoster, paidFor, retired, hiredOnce, assigned];
 
     await run(monday);
 
