@@ -108,10 +108,12 @@ is a layout, a page structure or a copy deck.
   modifiers. The retired `saddleBonus` and `bridleBonus` numbers are not read
   and `backend/scripts/backfill-tack-rulings.mjs` deletes them from saved
   horses.
-- Tack that does not score (halters, saddle pads, leg wraps, girths, reins,
-  breastplates, crafted blankets) stays in the game marked "Coming soon" with no
-  effect text. Every inventory record takes its effect fields from the catalogue
-  or recipe (`tackEffectFields`), so stale wording is never shown.
+- Leg wraps, reins and breastplates are looks only (Q-DESK-899 A): they add no
+  points and carry no label. Other tack that does not score (saddle pads, girths,
+  the surcingle, crafted blankets, the Snowflake tack) stays in the game marked
+  "Coming soon" with no effect text. Every inventory record takes its effect
+  fields from the catalogue or recipe (`tackEffectFields`), so stale wording is
+  never shown.
 
 ## Vet
 

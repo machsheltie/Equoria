@@ -18,6 +18,8 @@ import { describe, it, expect } from '@jest/globals';
 import { DISCIPLINES } from '../../../../constants/schema.mjs';
 import { allTackItems, tackCatalogItems } from '../services/tackInventory.mjs';
 import { craftedItemRecipes } from '../../../crafting/index.mjs';
+import { themeItemReleaseProblem } from '../services/themeItemReleaseGate.mjs';
+import { tackCountsIn } from '../services/tackWearRules.mjs';
 
 const disciplineNames = Object.values(DISCIPLINES);
 const allRecipes = ['saddle', 'bridle', 'halter', 'blanket', 'cosmetic'].flatMap(craftedItemRecipes);
@@ -108,9 +110,16 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
   // each in a Parade, so they are on sale; they still carry no effect text.
   const storeDecorationIds = ['show-ribbon', 'braided-mane-wrap', 'parade-blanket', 'glitter-spray', 'floral-browband'];
 
-  it('marks every non-scoring shop item comingSoon and strips effect fields', () => {
+  // (Equoria-nmjcv) Old contract (2026-10-23): every non-scoring shop item is Coming soon. New
+  // (Q-DESK-899 A): leg wraps, reins and breastplates are looks only instead.
+  const looksOnlyCategories = ['legWraps', 'reins', 'breastplate'];
+
+  it('marks every other non-scoring shop item comingSoon and strips effect fields', () => {
     const items = allTackItems().filter(
-      item => !scoring.includes(item.category) && !storeDecorationIds.includes(item.id),
+      item =>
+        !scoring.includes(item.category) &&
+        !looksOnlyCategories.includes(item.category) &&
+        !storeDecorationIds.includes(item.id),
     );
     expect(items.length).toBeGreaterThan(0);
     for (const item of items) {
@@ -118,6 +127,31 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
       expect(item.bonus).toBeUndefined();
       expect(item.numericBonus).toBeUndefined();
       expect(item.presenceBonus).toBeUndefined();
+    }
+  });
+
+  it('sells leg wraps, reins and breastplates as looks only (Q-DESK-899 A)', () => {
+    const items = allTackItems().filter(item => looksOnlyCategories.includes(item.category));
+    expect(items.map(item => item.id).sort()).toEqual([
+      'five-point-breastplate',
+      'hunting-breastplate',
+      'laced-reins',
+      'polo-wraps',
+      'rubber-reins',
+      'splint-boots',
+      'sport-medicine-boots',
+    ]);
+    for (const item of items) {
+      expect(item.comingSoon).toBeUndefined();
+      expect(item.bonus).toBeUndefined();
+      expect(item.numericBonus).toBeUndefined();
+      expect(item.presenceBonus).toBeUndefined();
+      expect(item.isCosmetic).toBe(true);
+      expect(item.disciplines).toEqual([]);
+      expect(tackCountsIn(item)).toEqual([]);
+      expect(themeItemReleaseProblem(item.id)).toBe(
+        `${item.name} is looks only and adds no points, so it cannot be a theme piece or a weekly reward.`,
+      );
     }
   });
 

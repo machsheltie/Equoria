@@ -37,6 +37,9 @@ export const scorerBackedCategories = Object.freeze(['saddle', 'bridle']);
  */
 export const pendingOwnerRulingCategories = Object.freeze(['halter', 'leadRope']);
 
+/** Looks-only tack (Q-DESK-899 A): it never scores, so the refusal does not say "yet". */
+const looksOnlyCategories = new Set(['legWraps', 'reins', 'breastplate']);
+
 const releasableCategories = new Set([...scorerBackedCategories, ...pendingOwnerRulingCategories]);
 
 /** Why a catalogue id may not be a theme piece, a weekly reward or a prize, or null when it may. */
@@ -44,6 +47,9 @@ export function themeItemReleaseProblem(itemId) {
   const item = allTackItems().find(candidate => candidate.id === itemId);
   if (!item) {
     return 'That piece is not in the tack catalogue.';
+  }
+  if (looksOnlyCategories.has(item.category)) {
+    return `${item.name} is looks only and adds no points, so it cannot be a theme piece or a weekly reward.`;
   }
   if (item.comingSoon || item.isCosmetic) {
     return `${item.name} does not score yet, so it cannot be a theme piece or a weekly reward.`;

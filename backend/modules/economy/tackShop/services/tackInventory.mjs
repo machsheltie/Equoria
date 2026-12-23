@@ -16,7 +16,9 @@
  *     one discipline bridle. The discipline names come from DISCIPLINES in
  *     constants/schema.mjs, the one discipline list.
  *   - Tack that does not score is kept in the game marked `comingSoon`, with no
- *     effect text.
+ *     effect text. Leg wraps, reins and breastplates are the exception since
+ *     Q-DESK-899 A: they are looks only (`isCosmetic`, no disciplines) and say
+ *     nothing about a later effect.
  *   - Decorations count only in Parades (q32/q23). They were sold marked
  *     `comingSoon` while Parades did not score (Equoria-dqnz1). Since the playable
  *     Parade flow (Equoria-6y89o, orchestrator 2026-12-21 under Q-DESK-486/519)
@@ -173,7 +175,7 @@ export const tackInventory = [
   {
     id: 'polo-wraps',
     category: 'legWraps',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Polo Wraps',
     description: 'Soft fleece wraps providing light support and protection during exercise.',
     cost: tackPrice,
@@ -183,24 +185,24 @@ export const tackInventory = [
   {
     id: 'splint-boots',
     category: 'legWraps',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Splint Boots',
     description:
       'Hard-shell boots protecting the cannon bone and splint area from strikes during jumping.',
     cost: tackPrice,
     tier: 'quality',
-    disciplines: ['Show Jumping', 'Cross Country', 'Eventing'],
+    disciplines: [],
   },
   {
     id: 'sport-medicine-boots',
     category: 'legWraps',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Sport Medicine Boots',
     description:
       'High-performance boots with fetlock support and shock absorption. Used by top competitors.',
     cost: tackPrice,
     tier: 'premium',
-    disciplines: ['Show Jumping', 'Cross Country', 'Barrel Racing', 'Reining'],
+    disciplines: [],
   },
 
   // ── Girths ───────────────────────────────────────────────────────────────
@@ -230,7 +232,7 @@ export const tackInventory = [
   {
     id: 'rubber-reins',
     category: 'reins',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Rubber Grip Reins',
     description: 'Leather reins with rubber grip for secure hold in all conditions.',
     cost: tackPrice,
@@ -240,36 +242,36 @@ export const tackInventory = [
   {
     id: 'laced-reins',
     category: 'reins',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Laced Reins',
     description:
       'Hand-laced leather reins providing excellent grip without bulk. Preferred for jumping.',
     cost: tackPrice,
     tier: 'quality',
-    disciplines: ['Show Jumping', 'Cross Country', 'Eventing', 'Hunter'],
+    disciplines: [],
   },
 
   // ── Breastplates ─────────────────────────────────────────────────────────
   {
     id: 'hunting-breastplate',
     category: 'breastplate',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Hunting Breastplate',
     description: 'Three-point breastplate preventing saddle slip on galloping and jumping horses.',
     cost: tackPrice,
     tier: 'quality',
-    disciplines: ['Cross Country', 'Eventing', 'Hunter', 'Steeplechase'],
+    disciplines: [],
   },
   {
     id: 'five-point-breastplate',
     category: 'breastplate',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Five-Point Breastplate',
     description:
       'Full chest breastplate distributing pressure evenly. Maximum saddle stability for demanding courses.',
     cost: tackPrice,
     tier: 'premium',
-    disciplines: ['Cross Country', 'Eventing', 'Steeplechase'],
+    disciplines: [],
   },
 
   // ── Young Horse Prep (age-gated) ─────────────────────────────────────────
