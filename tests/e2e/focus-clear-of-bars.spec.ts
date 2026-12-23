@@ -238,3 +238,90 @@ test.describe('A linked chapter lands just below the top bar (Equoria-15h6t)', (
     });
   }
 });
+
+/**
+ * The Horse Roster counts the bars in scroll margins of its own, under its
+ * pinned rail. The page's room must not be added on top of them: going along the
+ * Ledger's horses brings the board back, with the shell's room, to where it
+ * stands without it: somewhere from flush under the rail to flush above the
+ * ribbon (which of the two depends on how far the browser scrolled first). The
+ * Ledger is on no live page yet (Equoria-1sx3d.9), so its own
+ * harness mounts it over a page of the shell, as roster-ledger.spec.ts does.
+ */
+test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', () => {
+  const horses = Array.from({ length: 40 }, (_, index) => ({
+    id: index + 1,
+    name: `Horse ${index + 1}`,
+    ageYears: 7,
+    sex: 'Mare',
+    displayedHealth: 'Good',
+    feedHealth: 'Good',
+  }));
+
+  /** Where the board stands after each Tab that had to bring it back into view. */
+  async function ledgerPlaces(page: Page, screen: Screen, shell: boolean): Promise<number[]> {
+    await open(page, '/bank', 'main h1', screen);
+    if (!shell) {
+      await page.evaluate(() =>
+        document.querySelector('.app-shell')!.classList.remove('app-shell')
+      );
+    }
+    // A string, so the test runner leaves the import for the browser and Vite.
+    await page.evaluate(
+      `import('/src/pages/stable-roster/__tests__/rosterLedgerHarness.tsx').then((harness) =>
+        harness.mountRosterLedger(${JSON.stringify({ horses, trainable: {} })}))`
+    );
+    await expect(page.getByRole('table', { name: 'Horse ledger' })).toBeVisible();
+    // Page above and below, so that the board can be scrolled half out of sight.
+    await page.evaluate(() => {
+      const harness = document.querySelector('[data-harness]')!;
+      for (const where of ['prepend', 'append'] as const) {
+        const room = document.createElement('div');
+        room.style.height = '1000px';
+        harness[where](room);
+      }
+    });
+    await settled(page);
+
+    const inARow = () =>
+      page.evaluate(() => !!document.activeElement?.closest('.roster-ledger tbody'));
+    for (let press = 0; press < 40 && !(await inARow()); press += 1) {
+      await page.keyboard.press('Tab');
+    }
+    expect(await inARow(), 'the keyboard reaches a horse').toBe(true);
+
+    const places: number[] = [];
+    for (const push of [-200, 200, -200, 200]) {
+      await page.evaluate((by) => window.scrollBy(0, by), push);
+      await settled(page);
+      await page.keyboard.press('Tab');
+      expect(await inARow()).toBe(true);
+      await settled(page);
+      places.push(
+        await page.evaluate(() =>
+          Math.round(document.querySelector('.roster-ledger')!.getBoundingClientRect().top)
+        )
+      );
+    }
+    return places;
+  }
+
+  for (const screen of [
+    { width: 375, height: 664, text: 16 },
+    { width: 375, height: 664, text: 32 },
+    { width: 1280, height: 650, text: 16 },
+  ]) {
+    test(`at ${screenName(screen)}`, async ({ page }) => {
+      const alone = await ledgerPlaces(page, screen, false);
+      const inShell = await ledgerPlaces(page, screen, true);
+
+      // The page's own small gap may show; a bar counted twice is 70 px or more.
+      const highest = Math.min(...alone) - 13;
+      const lowest = Math.max(...alone) + 13;
+      expect(
+        inShell.filter((top) => top < highest || top > lowest),
+        `board tops ${inShell} in the shell, ${alone} without its room`
+      ).toEqual([]);
+    });
+  }
+});
