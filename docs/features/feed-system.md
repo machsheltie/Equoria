@@ -21,7 +21,8 @@ and `DESIGN.md` govern presentation.
 - Running out removes the depleted inventory row and clears that tier from the
   horse. The game must explain that the player needs to buy and equip feed; it
   must not invent units or silently feed the horse.
-- Horses aged 21 or older are retired and do not require feeding.
+- Horses aged 21 or older are retired and do not require feeding, except a mare
+  still in foal, who is fed like any other horse.
 - There is no automatic feeding, scheduled feeding, feed spoilage, or
   per-discipline feed bonus.
 
@@ -77,7 +78,9 @@ two; the floor is Bad. A free-form or legacy vet finding in `healthStatus`
 (Injured, Poor, Critical, anything that is not Excellent, Very Good, Good or
 Fair) reads as Bad. The four good words stored in `healthStatus` no longer
 override the vet days. `retired` is a terminal state rather than a health word;
-the age rules, not the health gate, refuse a retired horse.
+the age rules, not the health gate, refuse a retired horse. A retired mare in
+foal keeps a hunger level (her feed health) so a feeding shows; her vet and
+displayed health still read `retired`.
 
 Hunger is a fill bar. One feeding raises it one level. Below Excellent the horse
 may be fed again and again until it is Excellent (each feeding still consumes a

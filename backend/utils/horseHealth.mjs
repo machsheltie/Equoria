@@ -139,14 +139,17 @@ const hungerDayLimits = Object.freeze([2, 4, 6, 8]);
  * see hungerFeedingPlan):
  *   0-2 -> Excellent, 3-4 -> Very Good, 5-6 -> Good, 7-8 -> Fair, 9+ -> Bad.
  *
- * Special: age >= 21 -> 'retired'; never fed -> Bad.
+ * Special: age >= 21 -> 'retired', unless she is in foal; never fed -> Bad.
+ * A retired mare in foal is still fed (owner ruling 2026-10-23), so she has a
+ * hunger level to show (Equoria-0b6hw).
  *
- * @param {{ age?: number, lastFedDate?: Date|string|null, hungerSince?: Date|string|null }} horse
+ * @param {{ age?: number, inFoalSinceDate?: Date|string|null, lastFedDate?: Date|string|null,
+ *   hungerSince?: Date|string|null }} horse
  * @param {Date} [now=new Date()]
  * @returns {'Excellent'|'Very Good'|'Good'|'Fair'|'Bad'|'retired'}
  */
 export function getFeedHealth(horse, now = new Date()) {
-  if (isRetiredAge(horse, now)) {
+  if (isRetiredAge(horse, now) && !horse.inFoalSinceDate) {
     return retiredHealth;
   }
   const clock = horse.hungerSince ?? horse.lastFedDate;
@@ -255,7 +258,8 @@ function healthAfterHunger(vetWord, hungerWord) {
 
 /**
  * Displayed health — the worse of feed health and vet health. This is what
- * every gate checks and what every screen shows.
+ * every gate checks and what every screen shows. A retired horse reads
+ * 'retired' here even in foal, when her feed health is a hunger level.
  *
  * @param {object} horse
  * @param {Date} [now=new Date()]

@@ -14,7 +14,8 @@
  *
  * Owner ruling 2026-10-28 (Equoria-67yn9, supersedes q217): Last Trained and
  * Last Groomed moved out of Horse Details onto the Care Team's trainer and
- * groom lines; Last Shod stays here.
+ * groom lines; Last Shod stays here. It is marked when the card's shoe mark is
+ * due (lib/careMarks, Equoria-56o3q).
  *
  * Care Team (owner request 2026-10-28, Equoria-a6t0u): the assigned trainer
  * that sat at the foot of Horse Details is now its own Care Team section with
@@ -27,7 +28,7 @@
 
 import React from 'react';
 import { formatDate } from '@/lib/formatDate';
-import { gameDayIndex } from '@/lib/gameTime';
+import { careMarks } from '@/lib/careMarks';
 import { horseAgeDays, horseAgeWords, youngHorseDays } from '@/lib/horseAgeWords';
 import CareTeamSection, { VisitorCareTeam } from './CareTeamSection';
 import FoalDevelopmentSection from './FoalDevelopmentSection';
@@ -73,14 +74,16 @@ const CareDateRow: React.FC<{
     <dd className="horse-page-ledger__value" data-testid={testId} data-glow={glow ?? 'none'}>
       {formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' }, 'Never')}
       {glow === 'ready' && <span className="horse-status__spoken"> (ready now)</span>}
-      {glow === 'overdue' && <span className="horse-status__spoken"> (more than a week ago)</span>}
+      {glow === 'overdue' && <span className="horse-status__spoken"> (farrier due)</span>}
     </dd>
   </div>
 );
 
-/** Shod more than a week ago, or never: the farrier is overdue. */
-const isShoeOverdue = (lastShod: string | null | undefined): boolean =>
-  !lastShod || gameDayIndex(new Date()) - gameDayIndex(lastShod) > 7;
+/** The card's own answer: due from the 7th day, and no shoe mark at 21 or over. */
+const isShoeDue = (horse: Horse, lastShod: string | null): boolean =>
+  careMarks({ ageYears: horse.ageYears, inFoalSinceDate: horse.inFoalSinceDate, lastShod }).some(
+    (mark) => mark.kind === 'shod' && mark.isDue
+  );
 
 const OverviewTab: React.FC<{
   horse: Horse;
@@ -200,7 +203,7 @@ const OverviewTab: React.FC<{
                 <CareDateRow
                   label="Last Shod"
                   date={care.lastShod}
-                  glow={isShoeOverdue(care.lastShod) ? 'overdue' : null}
+                  glow={isShoeDue(horse, care.lastShod) ? 'overdue' : null}
                   testId="last-shod"
                 />
               </>
