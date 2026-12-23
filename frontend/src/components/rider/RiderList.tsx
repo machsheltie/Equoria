@@ -218,8 +218,9 @@ const RiderList: React.FC = () => {
           strengths and weaknesses, disciplines included, show only as it grows. */}
       <div className="returning-staff__notice">
         Every player sees these same riders. When a new rider is hired, another new one takes their
-        place. Every new rider starts as a Rookie. What they are good at, disciplines included,
-        shows itself as they ride in shows and climb the levels.
+        place. Each Monday, new riders who have waited a week or more move on and others arrive.
+        Every new rider starts as a Rookie. What they are good at, disciplines included, shows
+        itself as they ride in shows and climb the levels.
       </div>
 
       {/* Filters */}

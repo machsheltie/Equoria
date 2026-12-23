@@ -37,6 +37,14 @@ export const riderPersonalities = Object.freeze([
 export const newRidersPerPersonality = 5;
 
 /**
+ * On this weekday of the game (Eastern) week, 1 = Monday, new riders nobody has hired who
+ * have waited this many game days or more move on and others arrive (owner ruling
+ * Q-DESK-979 A, Equoria-cs5sh.11).
+ */
+export const newRiderChangeWeekday = 1;
+export const newRiderWaitDays = 7;
+
+/**
  * Maximum NON-retired riders a user may hold, keyed by stable level (1–5).
  * Adopts the (previously orphaned) frontend slotCapByStableLevel map.
  */

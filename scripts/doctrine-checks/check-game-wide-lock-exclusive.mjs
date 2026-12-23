@@ -193,6 +193,9 @@ export const allRowEntryPoints = [
   // New riders: counts and fills the one pool every player shares (Equoria-cs5sh.4), and
   // the nightly job's run (Equoria-cs5sh.5).
   'fillRiderPool',
+  // New riders: the nightly job's Monday change removes the ones who have waited a week,
+  // then fills (Equoria-cs5sh.11).
+  'rotateRiderPool',
   'runRiderPoolFill',
   // Hall of fame rounds, daily news.
   'runHallOfFameRounds',

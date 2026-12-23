@@ -7,17 +7,30 @@
  * (riderFreeAgentController.mjs), so the number waiting never drops. A rider let go and
  * waiting again is extra: hiring it adds nobody.
  *
+ * Every Monday (Eastern) the new riders who have waited 7 days or more move on and others
+ * arrive (rotateRiderPool, Equoria-cs5sh.11). A rider who was let go never moves on.
+ *
  * LOCKS. createNewcomerTx only inserts rows nobody else can see yet, so it waits for no one
  * and can run last in any transaction. fillRiderPool takes one advisory lock of its own and
  * no row lock. It needs none against a hire: the hired rider leaves and its replacement
  * arrives in one commit, and the count is one statement, so it sees both or neither.
+ * rotateRiderPool takes the same advisory lock, then the rows of the riders it removes. A
+ * hire never takes that lock and holds only one rider's row, so the two cannot deadlock:
+ * whichever has the row first wins. A removal that waited reads the row again and leaves a
+ * hired rider alone; a hire that waited finds no rider and charges nothing.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
+import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
-import { newRidersPerPersonality, riderPersonalities } from '../config/riderConfig.mjs';
+import {
+  newRiderChangeWeekday,
+  newRiderWaitDays,
+  newRidersPerPersonality,
+  riderPersonalities,
+} from '../config/riderConfig.mjs';
 import { riderFreeAgentWhere } from './riderFreeAgentPool.mjs';
 import {
   drawRiderStartAge,
@@ -169,6 +182,31 @@ export async function createNewcomerTx(tx, { personality }) {
   return id;
 }
 
+/** One fill or change at a time: a second one waits for the first to commit. */
+async function lockPoolTx(tx) {
+  // $executeRaw: the lock function returns void, which $queryRaw cannot read.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${fillLockKey}::bigint)`;
+}
+
+/** Make the new riders that are missing, under lockPoolTx. */
+async function topUpPoolTx(tx) {
+  // A statement of its own, so it sees what the transaction it waited for committed.
+  const groups = await tx.rider.groupBy({
+    by: ['personality'],
+    where: riderNewcomerWhere,
+    _count: { _all: true },
+  });
+  const waiting = new Map(groups.map(group => [group.personality, group._count._all]));
+  let created = 0;
+  for (const personality of riderPersonalities) {
+    for (let n = waiting.get(personality) ?? 0; n < newRidersPerPersonality; n += 1) {
+      await createNewcomerTx(tx, { personality });
+      created += 1;
+    }
+  }
+  return created;
+}
+
 /**
  * Top the pool up to `newRidersPerPersonality` new riders of each personality. Never
  * removes one. Two fills at once make no more than one would: the second waits for the
@@ -179,26 +217,58 @@ export async function createNewcomerTx(tx, { personality }) {
 export async function fillRiderPool() {
   const made = await prisma.$transaction(
     async tx => {
-      // $executeRaw: the lock function returns void, which $queryRaw cannot read.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${fillLockKey}::bigint)`;
-      // A statement of its own, so it sees what the fill it waited for committed.
-      const groups = await tx.rider.groupBy({
-        by: ['personality'],
-        where: riderNewcomerWhere,
-        _count: { _all: true },
-      });
-      const waiting = new Map(groups.map(group => [group.personality, group._count._all]));
-      let created = 0;
-      for (const personality of riderPersonalities) {
-        for (let n = waiting.get(personality) ?? 0; n < newRidersPerPersonality; n += 1) {
-          await createNewcomerTx(tx, { personality });
-          created += 1;
-        }
-      }
-      return created;
+      await lockPoolTx(tx);
+      return topUpPoolTx(tx);
     },
     { timeout: fillTimeoutMs },
   );
   logger.info(`[riderPoolNewcomers] Added ${made} new riders to the pool`);
   return made;
+}
+
+/**
+ * A new rider who arrived before this instant moves on: they had waited
+ * `newRiderWaitDays` game days or more on the latest change day (Monday) at or before
+ * `now`. Counted in Eastern calendar days, so neither the minute the job ran at nor a
+ * daylight-saving change keeps a rider a week longer. It moves only once a week, so a run
+ * later in the week makes up a missed Monday and another run removes nobody.
+ */
+function moveOnBefore(now) {
+  const changeDay = gameDayIndex(startOfGameWeek(now, newRiderChangeWeekday));
+  return startOfGameDayIndex(changeDay - newRiderWaitDays + 1);
+}
+
+/**
+ * Remove the new riders who have waited long enough and top the pool up, in one
+ * transaction. Their retirement schedule and growth profile go with them (cascade).
+ *
+ * @param {{ now?: Date }} [options]
+ * @returns {Promise<{ removed: number, added: number }>}
+ */
+export async function rotateRiderPool({ now = new Date() } = {}) {
+  const before = moveOnBefore(now);
+  const result = await prisma.$transaction(
+    async tx => {
+      await lockPoolTx(tx);
+      // The whole guard is in the delete itself, so a row a hire changed while this
+      // statement waited for it is read again and left alone. Payments and assignments
+      // go with a deleted rider, so a rider who has any is never one to delete.
+      const { count } = await tx.rider.deleteMany({
+        where: {
+          userId: null,
+          hiredAt: null,
+          retired: false,
+          freeAgentSince: { lt: before },
+          salaryPayments: { none: {} },
+          assignments: { none: {} },
+        },
+      });
+      return { removed: count, added: await topUpPoolTx(tx) };
+    },
+    { timeout: fillTimeoutMs },
+  );
+  logger.info(
+    `[riderPoolNewcomers] ${result.removed} new riders moved on, ${result.added} arrived`,
+  );
+  return result;
 }

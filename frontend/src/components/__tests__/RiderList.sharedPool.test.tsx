@@ -127,6 +127,15 @@ describe('RiderList: the shared list (Equoria-cs5sh.7)', () => {
     );
   });
 
+  it('says that new riders who have waited a week move on each Monday', async () => {
+    servePool(() => mixedPool);
+    renderList();
+
+    expect(await screen.findByText(/every player sees these same riders/i)).toHaveTextContent(
+      /each monday, new riders who have waited a week or more move on and others arrive/i
+    );
+  });
+
   it('shows the most stars first, and sorts by name and by rate', async () => {
     servePool(() => mixedPool);
     const user = userEvent.setup();
