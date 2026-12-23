@@ -5,8 +5,8 @@
  * The original list is in docs/.archive/retired-2026-12-03/docs/features/coat-color-names.md.
  * The table checks the names emitted by calculatePhenotype. New genes (wild bay A+, snowdrop,
  * sunshine, mushroom names, dominant white W5...W35) name, order and inherit
- * correctly; and no breed can roll a new gene yet (breed odds deferred to
- * 2026-11-02, Equoria-8xxnf). Pure functions, real breed data files; no DB.
+ * correctly; and no breed can roll a new gene unless an owner ruling admits it
+ * (Equoria-8xxnf). Pure functions, real breed data files; no DB.
  */
 
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -407,7 +407,12 @@ describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315;
   //    commit 173110c1c.
   //  - A+ (wild bay) in every breed that carries bay (A): Equoria-j6cg4, owner ruling 2026-12-22 (chat) and
   //    Q-DESK-624. Old contract: only the Abyssinian, Adaev, Saddlebred and Morgan. A breed without A stays forbidden.
+  //  - Gypsy horse Snowdrop: Equoria-hu3w2; Shetland pony mushroom: Equoria-ohvry; owner ruling Q-DESK-1089 B
+  //    (2026-12-23), within the breeds q322 and q324 name. Old contract: no breed had a Snowdrop or Sunshine locus, and
+  //    the Shetland had no mushroom. Every other breed is still refused, and Sunshine is refused everywhere.
   const admittedNewAlleles = {
+    'Gypsy horse': { Sdp_Snowdrop: ['sdp'] },
+    'Shetland pony': { MFSD12_Mushroom: ['M'] },
     'American Miniature Horse': { W_DominantWhite: ['W13'] },
   };
   let bayBreeds = new Set();
@@ -432,7 +437,10 @@ describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315;
     for (const [name, profile] of profiles) {
       for (const section of ['allowedAlleles', 'alleleWeights']) {
         const loci = profile[section] ?? {};
-        expect([name, Object.keys(loci).filter(locus => /Snowdrop|Sunshine/.test(locus))]).toEqual([name, []]);
+        expect([name, Object.keys(loci).filter(locus => /Snowdrop|Sunshine/.test(locus))]).toEqual([
+          name,
+          Object.keys(admittedNewAlleles[name] ?? {}).filter(locus => locus === 'Sdp_Snowdrop'),
+        ]);
         for (const [locus, value] of Object.entries(loci)) {
           const pairs = Array.isArray(value)
             ? value

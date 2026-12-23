@@ -8,8 +8,11 @@
  *     so a new Morgan can be seal brown and two seal brown Morgans can have a
  *     seal brown foal.
  *   - Wild bay exists in Morgans (owner ruling 2026-12-07, Equoria-z8jy4):
- *     a Bay shade rolled at birth, as for the American Saddlebred, so 1 in 10
- *     new Morgan bays (about 1 in 27 new Morgans) is Wild Bay.
+ *     a Bay shade rolled at birth, as for the American Saddlebred.
+ *     Owner ruling Q-DESK-1098 (2026-12-23, "follow reality", Equoria-39078; authorises this change to an existing
+ *     test): Wild Bay is one step rarer and Standard Bay takes its place. Old contract: 1 in 10 bays without A+
+ *     (.085 to .115 of them, .032 to .043 of all horses without A+). New contract: 1 in 20 (.045 to .055, and .0169 to
+ *     .0205). The new bounds are about 4 sampling deviations wide and narrower than the old ones.
  *     Owner ruling 2026-12-15 (Stacey, chat; authorises this change to an existing test): the Morgan also
  *     carries the wild bay allele A+ at the Abyssinian's rates (A+/A+ 0.0020, A+/A
  *     0.0120, A+/a 0.0323), so Wild Bay is also inherited and Wild Buckskin and Wild
@@ -101,15 +104,35 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
     expect(calculatePhenotype(foal).colorName).toBe('Standard Seal Brown');
   });
 
-  it('rolls Wild Bay as a birth shade of bay, 1 in 10 Morgan bays without A+ (Equoria-7e379)', () => {
+  it('rolls Wild Bay as a birth shade of bay, 1 in 20 Morgan bays without A+ (Equoria-39078)', () => {
     const bayNames = new Set(Object.values(familyShadeNames.Bay));
     const bays = [...shadeRollCounts].filter(([name]) => bayNames.has(name)).reduce((sum, [, n]) => sum + n, 0);
     const wild = shadeRollCounts.get('Wild Bay') ?? 0;
     const withoutA = rolls - wildGeneCount;
-    expect(wild / bays).toBeGreaterThan(0.085);
-    expect(wild / bays).toBeLessThan(0.115);
-    expect(wild / withoutA).toBeGreaterThan(0.032);
-    expect(wild / withoutA).toBeLessThan(0.043);
+    expect(wild / bays).toBeGreaterThan(0.045);
+    expect(wild / bays).toBeLessThan(0.055);
+    expect(wild / withoutA).toBeGreaterThan(0.0169);
+    expect(wild / withoutA).toBeLessThan(0.0205);
+  });
+
+  // Rounded to .05 and .25 the weights would fall on ten slots and Wild Bay would stay at 909 of 10,000 (coatShade.mjs).
+  it('splits plain bay exactly: 499 Wild Bay and 2,501 Standard Bay in 10,000 (Equoria-39078)', () => {
+    const steps = 10000;
+    const counts = {};
+    for (let i = 0; i < steps; i++) {
+      const genotype = { E_Extension: 'E/e', A_Agouti: 'A/a' };
+      const { colorName } = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / steps);
+      counts[colorName] = (counts[colorName] ?? 0) + 1;
+    }
+    expect(counts).toEqual({
+      'Wild Bay': 499,
+      'Standard Bay': 2501,
+      'Mahogany Bay': 2000,
+      'Blood Bay': 2000,
+      'Golden Bay': 1000,
+      'Copper Bay': 1000,
+      'Honey Bay': 1000,
+    });
   });
 
   it('carries the wild bay allele in about 4.6% of new Morgans, with Wild Buckskin and Wild Perlino (2026-12-15)', () => {

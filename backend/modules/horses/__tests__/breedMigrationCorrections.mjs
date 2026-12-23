@@ -420,6 +420,8 @@ export const correctingMigrations = {
     'Welara',
     'Yushu Horse',
   ],
+  // Breed color batch 8. Its other two breeds came with the base seed load, so no migration inserts them.
+  '20261223130000_breed_color_batch_8': ['Shetland pony', 'Gypsy horse'],
 };
 
 /**

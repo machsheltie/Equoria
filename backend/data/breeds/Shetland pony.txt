@@ -49,8 +49,10 @@
 -- Splash 1 SW1/n each start at 0.005, about 1 pony in 200 (Q-DESK-681 A and Q-DESK-969 A: a lab count proves
 -- a gene is in the breed, never its rate). Frame is one copy only; O/O is lethal and is never listed. Double cream comes out
 -- of the ponies with no cream, so n/Cr stays 0.146 and the plain families above are each about 0.6 percent
--- of themselves smaller. Rabicano is unchanged and waits for the owner
--- (Q-DESK-1091), because the society allows any color except spotted. Mushroom waits for the owner too.
+-- of themselves smaller. Rabicano stays (Q-DESK-1091 A), because the society allows any color except spotted.
+-- Mushroom (Equoria-ohvry, owner ruling Q-DESK-1089 B, 2026-12-23): M/N starts at 0.005, about 1 pony in 200. The game
+-- shows one copy, on black too, which is not true to life until the color update; the owner accepts that. Two carriers
+-- can have an M/M foal, so M/M is not in the starting list.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -74,7 +76,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
-    "MFSD12_Mushroom": ["N/N"],
+    "MFSD12_Mushroom": ["N/N", "M/N"],
     "Prl_Pearl": ["n/n"],
     "BR1_Brindle1": ["n/n"]
   },
@@ -96,7 +98,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},
-    "MFSD12_Mushroom": {"N/N": 1.0},
+    "MFSD12_Mushroom": {"N/N": 0.995, "M/N": 0.005},
     "Prl_Pearl": {"n/n": 1.0},
     "BR1_Brindle1": {"n/n": 1.0}
   },
@@ -156,7 +158,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Seal Brown Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Red Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Chestnut": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Red Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Palomino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Mushroom Seal Brown": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

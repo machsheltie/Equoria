@@ -8,6 +8,11 @@
  *
  * Rulings: owner 2026-12-22 (Hackney Pony sabino), Q-DESK-681 A, Q-DESK-682 B, Q-DESK-760, Q-DESK-783 A, Q-DESK-969 A.
  * Real database (equoria_test or a private lane), real SQL, no mocks.
+ *
+ * Equoria-ohvry (owner ruling Q-DESK-1089 B, 2026-12-23; it authorises changing this test). Old contract: the Shetland
+ * replay ends at today's seed file, and the live row holds mushroom N/N only. New contract: the replay ends at this
+ * migration's own Shetland values, typed below, because batch 8 adds mushroom later; breedColorBatch8.integration.test.mjs
+ * checks mushroom in the live row.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { existsSync, readFileSync } from 'node:fs';
@@ -171,7 +176,6 @@ const approved = {
       O_FrameOvero: ['n/n', 'O/n'],
       SB1_Sabino1: ['n/n', 'SB1/n'],
       SW_SplashWhite: ['n/n', 'SW1/n'],
-      MFSD12_Mushroom: ['N/N'],
     },
     alleleWeights: {
       Cr_Cream: { 'n/n': 0.849, 'n/Cr': 0.146, 'Cr/Cr': 0.005 },
@@ -230,8 +234,33 @@ const seeds = Object.fromEntries(breeds.map(breed => [breed, readBreed(breed)]))
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
+// What this migration left: today's seed without the later batch 8 mushroom.
+function replayed(breed) {
+  const profile = copyOf(seeds[breed].profile);
+  if (breed === 'Shetland pony') {
+    profile.allowedAlleles.MFSD12_Mushroom = ['N/N'];
+    profile.alleleWeights.MFSD12_Mushroom = { 'N/N': 1 };
+    for (const color of [
+      'Mushroom Red Dun',
+      'Mushroom Chestnut',
+      'Mushroom Red Roan',
+      'Mushroom Palomino',
+      'Mushroom Black',
+      'Mushroom Smoky Black',
+      'Mushroom Bay Dun',
+      'Mushroom Bay',
+      'Mushroom Bay Roan',
+      'Mushroom Buckskin',
+      'Mushroom Seal Brown',
+    ]) {
+      delete profile.shadeBias[color];
+    }
+  }
+  return profile;
+}
+
 function priorProfile(breed) {
-  const previous = copyOf(seeds[breed].profile);
+  const previous = replayed(breed);
   for (const [section, values] of Object.entries(old[breed])) {
     Object.assign(previous[section], copyOf(values));
   }
@@ -284,7 +313,7 @@ describe('breed color batch 1 in the real database', () => {
     }
   });
 
-  it('turns the six old rows into the seeds, changes nothing on a second run, and leaves other rows alone', async () => {
+  it('turns the six old rows into what it wrote, changes nothing on a second run, and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       const stored = [
@@ -295,7 +324,7 @@ describe('breed color batch 1 in the real database', () => {
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
       }
       const wanted = [
-        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: seeds[name].profile })),
+        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: replayed(name) })),
         { id: breeds.length, name: 'Hackney Horse', breedGeneticProfile: priorProfile('Hackney Pony') },
       ];
       for (const changed of [breeds.length, 0]) {

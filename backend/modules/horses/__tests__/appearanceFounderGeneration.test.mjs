@@ -189,6 +189,20 @@ describe('genome-native founders', () => {
     expect(carriers / n).toBeLessThan(0.05);
   });
 
+  it('keep both Snowdrop copies of a Gypsy horse and none in another breed (q322, Equoria-hu3w2)', () => {
+    // Cream shares the Snowdrop gene, so it is held off here; the two together belong to the switch-over.
+    const forced = { Sdp_Snowdrop: { 'sdp/sdp': 1 }, Cr_Cream: { 'n/n': 1 } };
+    for (let seed = 0; seed < 20; seed++) {
+      const gypsy = founder('Gypsy horse', planted('Gypsy horse', forced), seed);
+      expect(gypsy.status).toBe('generated');
+      expect(dosage(gypsy.genome, 'SLC45A2_Sno')).toBe(2);
+      expect(gypsy.provenanceAdjustments).toEqual([]);
+    }
+    const arabian = founder('Arabian', planted('Arabian', forced), 1);
+    expect(arabian.status).toBe('generated');
+    expect(dosage(arabian.genome, 'SLC45A2_Sno')).toBe(0);
+  });
+
   it('match the breed odds they were drawn from (seeded frequency check)', () => {
     const rng = seededRng(99);
     const profile = seedProfiles['American Paint Horse'];

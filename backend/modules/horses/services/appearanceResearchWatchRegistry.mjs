@@ -425,7 +425,7 @@ export const registryAuthorityReconciliations = deepFreeze({
     ownerRulings: ['q322', 'q408'],
     followedTier: 'cCandidate',
     foundationGeneration: 'lineageBound',
-    documentedBreeds: ['Gypsy Vanner', 'Gypsy Cob'],
+    documentedBreeds: ['Gypsy Vanner', 'Gypsy Cob', 'Gypsy horse'],
     rationale:
       'Single-family scientific provenance (Bisbee 2020, PMID 31961951) is preserved at cCandidate and research-only assay status, while owner rulings q322 and q408 authorize rare founder-line scope strictly in Gypsy Vanner / Gypsy Cob.',
   },

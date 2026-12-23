@@ -58,6 +58,18 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Mushroom (Equoria-ohvry, owner ruling Q-DESK-1089 B, 2026-12-23: add mushroom now, accepting that it looks wrong until
+ * the color update; it authorises changing this test). Old contract: no mushroom, N/N only. New contract: 1 pony in 200
+ * starts with one copy, never two, and one copy shows as a Mushroom name. Those ponies leave the plain families. Percent of
+ * all horses, old -> new: black family 39.766 -> 39.567, bay family 14.820 -> 14.746, seal brown 2.184 -> 2.173, chestnut
+ * 14.072 -> 14.002, plain black 33.931 -> 33.761, Smoky Black 5.836 -> 5.806, palomino 2.420 -> 2.408, plain buckskin 2.173
+ * -> 2.162, plain Mushroom 0 -> 0.366. Dun, gray, roan, Seal Buckskin and double cream do not move. No tolerance changed.
+ * Coats with no Mushroom name on her list (Grulla, Seal Buckskin, the double creams) keep their plain name.
+ * Coverage of the new checks (share, rolls, tolerance, sampling deviations; measured miss on this seed and the worst of five
+ * other seeds): carriers 0.5, 300,000, 0.052, 4.0; 0.0067 and 0.0233 (1.8). Plain Mushroom 0.366, 300,000, 0.0445, 4.0;
+ * 0.0033 and 0.0180 (1.6). All eleven Mushroom shade tables: 10,000 evenly spaced rolls each, exact. The moved family
+ * shares were re-measured on the same six seeds and none failed: worst 3.1 deviations (Standard Bay, on this seed).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -65,7 +77,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -103,19 +116,31 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
-// Hard-coded model constants (percent of all horses): the bay family without cream is 14.820, of which
-// 14.737% is seal brown (bayKept 0.85263); chestnut without cream 14.072; palomino 2.420; buckskin
-// family (with Seal Buckskin) 2.549 of which 0.3756 is Seal Buckskin; Smoky Black 5.836.
-const bayFamily = 14.82;
+// The Mushroom names met on a pony that is not tobiano, gray, dun or roan.
+const plainMushroomNames = [
+  'Mushroom Chestnut',
+  'Mushroom Palomino',
+  'Mushroom Black',
+  'Mushroom Smoky Black',
+  'Mushroom Bay',
+  'Mushroom Buckskin',
+  'Mushroom Seal Brown',
+];
+
+// Hard-coded model constants (percent of all horses): the bay family without cream is 14.746, of which
+// 14.737% is seal brown (bayKept 0.85263); chestnut without cream 14.002; palomino 2.408; buckskin
+// family (with Seal Buckskin) 2.538 of which 0.3756 is Seal Buckskin; Smoky Black 5.806.
+const bayFamily = 14.746;
 const bayKept = 0.85263;
-const sealFamily = 2.184;
-const chestnutFamily = 14.072;
-const palominoFamily = 2.42;
-const buckskinFamily = 2.549;
+const sealFamily = 2.173;
+const chestnutFamily = 14.002;
+const palominoFamily = 2.408;
+const buckskinFamily = 2.538;
 const sealBuckskin = 0.3756;
-const plainBuckskin = 2.1732;
-const plainBlack = 33.931;
-const blackFamily = 39.766;
+const plainBuckskin = 2.162;
+const plainBlack = 33.761;
+const blackFamily = 39.567;
+const plainMushroom = 0.366;
 const doubleCream = 0.371;
 const doubleCreamNames = ['Cremello', 'Perlino', 'Smoky Cream', 'Seal Perlino', 'Wild Perlino'];
 
@@ -125,7 +150,7 @@ const rollBreed = (profile, seed, rolls) => {
   const categories = new Map(); // the exclusive overlay categories
   const sealOverlay = { roan: 0, dun: 0 };
   const unexpected = new Set();
-  const flags = { tobiano: 0, frame: 0, sabino: 0, splash: 0, w20: 0, other: 0 };
+  const flags = { tobiano: 0, frame: 0, sabino: 0, splash: 0, w20: 0, mushroom: 0, other: 0 };
   let offList = 0;
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   for (let i = 0; i < rolls; i++) {
@@ -146,6 +171,7 @@ const rollBreed = (profile, seed, rolls) => {
     flags.sabino += phenotype.hasSabino ? 1 : 0;
     flags.splash += phenotype.hasSplash ? 1 : 0;
     flags.w20 += genotype.W_DominantWhite === 'W20/w' ? 1 : 0;
+    flags.mushroom += genotype.MFSD12_Mushroom === 'M/N' ? 1 : 0;
     if (phenotype.hasFrameOvero || phenotype.hasSabino || phenotype.hasSplash) {
       flags.other++;
     }
@@ -241,7 +267,49 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     }
   });
 
-  it('rolls the base families near the fitted shares: black 39.766, bay 14.82 (with seal brown), chestnut 14.072', () => {
+  it('rolls mushroom on about 1 pony in 200, 0.366 of all horses in a plain Mushroom coat', () => {
+    expect(Math.abs((shade.flags.mushroom / shadeRolls) * 100 - 0.5)).toBeLessThan(0.052);
+    near(shade, plainMushroomNames, plainMushroom, 0.0445);
+  });
+
+  it.each([
+    ['Mushroom Chestnut', { E_Extension: 'e/e' }],
+    ['Mushroom Palomino', { E_Extension: 'e/e', Cr_Cream: 'n/Cr' }],
+    ['Mushroom Red Dun', { E_Extension: 'e/e', D_Dun: 'D/nd2' }],
+    ['Mushroom Red Roan', { E_Extension: 'e/e', Rn_Roan: 'Rn/rn' }],
+    ['Mushroom Black', { A_Agouti: 'a/a' }],
+    ['Mushroom Smoky Black', { A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }],
+    ['Mushroom Bay', { A_Agouti: 'A/a' }],
+    ['Mushroom Buckskin', { A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }],
+    ['Mushroom Bay Dun', { A_Agouti: 'A/a', D_Dun: 'D/nd2' }],
+    ['Mushroom Bay Roan', { A_Agouti: 'A/a', Rn_Roan: 'Rn/rn' }],
+    ['Mushroom Seal Brown', { A_Agouti: 'At/a' }],
+  ])('rolls %s light, standard and dark at 30, 40 and 30 in 100', (color, loci) => {
+    const genes = { ...loci, MFSD12_Mushroom: 'M/N' };
+    const genotype = { ...genericDefaults, ...genes };
+    const steps = 10000;
+    const met = {};
+    for (let i = 0; i < steps; i++) {
+      const { colorName, shade: word } = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / steps);
+      expect(colorName).toBe(color);
+      met[word] = (met[word] ?? 0) + 1;
+    }
+    expect(met).toEqual({ light: 3000, standard: 4000, dark: 3000 });
+  });
+
+  it('two mushroom carriers can have a foal with one copy or with both', () => {
+    const parent = { ...genericDefaults, E_Extension: 'e/e', MFSD12_Mushroom: 'M/N' };
+    const rng = seededRng(20262301);
+    const foals = new Set();
+    for (let i = 0; i < 200; i++) {
+      const foal = inheritColorGenotype(parent, parent, profile, rng);
+      foals.add(foal.MFSD12_Mushroom);
+      expect(calculatePhenotype(foal).colorName.startsWith('Mushroom')).toBe(foal.MFSD12_Mushroom !== 'N/N');
+    }
+    expect([...foals].sort()).toEqual(['M/M', 'M/N', 'N/N']);
+  });
+
+  it('rolls the base families near the fitted shares: black 39.567, bay 14.746 (with seal brown), chestnut 14.002', () => {
     near(family, [...blackNames, 'Smoky Black'], blackFamily, 0.3);
     near(family, [...bayNames, ...sealBrownNames], bayFamily, 0.3);
     near(family, sealBrownNames, sealFamily, 0.3);
@@ -251,7 +319,7 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
   it('rolls palomino and buckskin at the documented cream fit, short of palomino 3 and over buckskin 2', () => {
     near(family, palominoNames, palominoFamily, 0.3);
     near(family, [...buckskinNames, 'Seal Buckskin'], buckskinFamily, 0.3);
-    near(family, ['Smoky Black'], 5.836, 0.3);
+    near(family, ['Smoky Black'], 5.806, 0.3);
     // the cost: one cream rate serves both, so the bead's 3 : 2 cannot be met
     expect(share(family, palominoNames)).toBeLessThan(3);
     expect(share(family, [...buckskinNames, 'Seal Buckskin'])).toBeGreaterThan(2);
@@ -286,7 +354,7 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     near(shade, ['Dark Chestnut', 'Liver Chestnut'], 2.94 * (chestnutFamily / 14), 0.15);
   });
 
-  it('rolls the black shades at the bead split of plain black: nonfading 26.13, fading 7.80', () => {
+  it('rolls the black shades at the bead split of plain black: nonfading 26.00, fading 7.77', () => {
     near(shade, ['Nonfading Black'], 0.77 * plainBlack, 0.15);
     near(shade, ['Fading Black'], 0.23 * plainBlack, 0.15);
     // the bead's Nonfading 30.8 / Fading 9.2 cannot both be met: Smoky Black takes 14.6 percent
@@ -351,6 +419,7 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
       ...buckskinNames,
       'Smoky Black',
       ...doubleCreamNames,
+      ...plainMushroomNames,
     ]);
     for (const sample of [family, shade, seal, creamy]) {
       expect([...sample.counts.keys()].filter(name => !known.has(name))).toEqual([]);
@@ -372,8 +441,9 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    // Held for the owner: no mushroom yet.
-    expect(profile.allowedAlleles.MFSD12_Mushroom).toEqual(['N/N']);
+    // Q-DESK-1089 B: one copy only at the start.
+    expect(profile.allowedAlleles.MFSD12_Mushroom).toEqual(['N/N', 'M/N']);
+    expect(profile.alleleWeights.MFSD12_Mushroom).toEqual({ 'N/N': 0.995, 'M/N': 0.005 });
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });

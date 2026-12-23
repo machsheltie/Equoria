@@ -6,7 +6,8 @@
  * variants (W1–W39, SW1–SW10, Snowdrop, Sunshine, Mushroom, EDXW1–3, TO, SB1).
  *
  * Owner rulings enforced:
- *   - q322 (Snowdrop): Gypsy Vanner / Gypsy Cob ONLY, rare founder-line scoped;
+ *   - q322 (Snowdrop): Gypsy Vanner / Gypsy Cob ONLY (the seed names the breed
+ *     Gypsy horse), rare founder-line scoped;
  *     no other breeds; Sno/Sun compound biology not established.
  *   - q323 (Sunshine): NO breed eligible under standard generation; research
  *     flag only; Sun/Sun, Cr/Sun, and Sno/Sun biology not established.
@@ -128,7 +129,7 @@ const w34DocumentedBreeds = [
 
 const provenanceRules = Object.freeze({
   // q322 — Snowdrop (SLC45A2_Sno)
-  SLC45A2_Sno: documentedRule(['Gypsy Vanner', 'Gypsy Cob'], {
+  SLC45A2_Sno: documentedRule(['Gypsy Vanner', 'Gypsy Cob', 'Gypsy horse'], {
     rulingRef: 'q322',
     extra: { snoSunCompoundEstablished: false },
   }),

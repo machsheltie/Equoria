@@ -33,6 +33,9 @@
 -- dies. Not gaited: the research names no extra gait. Default discipline Pleasure Driving. Face and
 -- leg markings, sooty, flaxen, pangare and rabicano are bead-less game defaults (no frequencies are
 -- sourced). appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
+-- Snowdrop (Equoria-hu3w2, owner ruling Q-DESK-1089 B, 2026-12-23; q322 allows it in this breed only): sdp/sdp starts at
+-- 0.005, about 1 horse in 200. One copy is hidden, so the odds are for the horse that shows it. No horse starts with one
+-- copy: sdp/n is allowed for foals and has no weight. The plain families are each 0.5 percent of themselves smaller.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -58,7 +61,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "EDXW": ["n/n"],
     "MFSD12_Mushroom": ["N/N"],
     "Prl_Pearl": ["n/n"],
-    "BR1_Brindle1": ["n/n"]
+    "BR1_Brindle1": ["n/n"],
+    "Sdp_Snowdrop": ["n/n", "sdp/n", "sdp/sdp"]
   },
   "disallowedCombinations": {},
   "alleleWeights": {
@@ -80,7 +84,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "EDXW": {"n/n": 1.0},
     "MFSD12_Mushroom": {"N/N": 1.0},
     "Prl_Pearl": {"n/n": 1.0},
-    "BR1_Brindle1": {"n/n": 1.0}
+    "BR1_Brindle1": {"n/n": 1.0},
+    "Sdp_Snowdrop": {"n/n": 0.995, "sdp/sdp": 0.005}
   },
   "markingBias": {
     "face": {"none": 0.55, "star": 0.20, "strip": 0.12, "blaze": 0.05, "snip": 0.08},
@@ -116,7 +121,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Chestnut": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Wild Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Seal": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Palomino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Seal Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,

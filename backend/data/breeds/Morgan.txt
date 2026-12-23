@@ -1,3 +1,6 @@
+-- Wild Bay (Equoria-39078, owner ruling Q-DESK-1098, 2026-12-23): one step rarer, and Standard Bay takes its place. Keep
+-- the fourth decimals: 0.05 and 0.25 would fall on ten slots and leave Wild Bay almost as common as before
+-- (coatShade.mjs). The wild bay gene A+ is unchanged. Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -70,7 +73,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "shadeBias": {
     "Chestnut": {"light": 0.2, "standard": 0.2, "medium": 0.2, "dark": 0.3, "golden": 0.1},
-    "Bay": {"light": 0.1, "standard": 0.2, "dark": 0.2, "blood": 0.2, "copper": 0.1, "honey": 0.1, "wild": 0.1},
+    "Bay": {"light": 0.1, "standard": 0.2501, "dark": 0.2, "blood": 0.2, "copper": 0.1, "honey": 0.1, "wild": 0.0499},
     "Seal Brown": {"standard": 0.2222, "dark": 0.2222, "light": 0.2222, "black": 0.1111, "mahogany": 0.1111, "chocolate": 0.1111},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"pale": 0.2, "golden": 0.2, "classic": 0.2, "copper": 0.2, "chocolate": 0.1, "isabella": 0.1},

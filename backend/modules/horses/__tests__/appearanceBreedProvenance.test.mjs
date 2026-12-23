@@ -56,8 +56,9 @@ describe('complete W1–W39 registry (q327)', () => {
 });
 
 describe('q322 Snowdrop provenance (SLC45A2_Sno)', () => {
-  it('allows Gypsy Vanner and Gypsy Cob only as rare founders', () => {
-    for (const breed of ['Gypsy Vanner', 'Gypsy Cob', 'gypsy vanner']) {
+  // 'Gypsy horse' is the seed's own name for the same breed (Equoria-hu3w2, Q-DESK-1089 B).
+  it('allows Gypsy Vanner, Gypsy Cob and the seed breed Gypsy horse only as rare founders', () => {
+    for (const breed of ['Gypsy Vanner', 'Gypsy Cob', 'gypsy vanner', 'Gypsy horse']) {
       expect(evaluateBreedProvenance('SLC45A2_Sno', breed)).toMatchObject({
         eligible: true,
         evidenceBasis: 'documented',

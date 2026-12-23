@@ -39,18 +39,41 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Snowdrop (Equoria-hu3w2, owner ruling Q-DESK-1089 B, 2026-12-23: "add snowdrop too", within q322; it authorises changing
+ * this test). Old contract: no Snowdrop gene, name or shade table. New contract: 1 horse in 200 starts with two copies and
+ * shows a Snowdrop name; no horse starts with one hidden copy. Those horses leave the plain families, so each plain share
+ * is 0.995 of itself. Percent of all horses, old -> new: bay with seal brown 10.87 -> 10.816, black 18 -> 17.91, Smoky Black
+ * 4.39 -> 4.368, chestnut 7.27 -> 7.234, palomino 2.35 -> 2.338, buckskin 3.51 -> 3.492, plain Snowdrop 0 -> 0.21. Tobiano,
+ * sabino and gray do not move. No tolerance changed.
+ *
+ * Coverage, measured with the new gene (400,000 rolls; one more random draw per horse moved the genotype stream).
+ * Share, tolerance and tolerance in sampling deviations; then the miss on this seed and the worst of five other seeds:
+ *   tobiano 50          0.25   3.2   0.0315  0.1653     bay with seal 10.816   0.2    4.1   0.0333  0.0750
+ *   sabino 5            0.15   4.4   0.0408  0.0365     seal brown 1.298       0.1    5.6   0.0258  0.0254
+ *   gray 3              0.15   5.6   0.0150  0.0608     black 17.91            0.2    3.3   0.0503  0.0892
+ *   both Snowdrop 0.5   0.045  4.0   0.0070  0.0185     Smoky Black 4.368      0.15   4.6   0.0005  0.0192
+ *   plain Snowdrop 0.21 0.03   4.1   0.0008  0.0115     chestnut 7.234         0.2    4.9   0.0473  0.0512
+ *   palomino 2.338      0.15   6.3   0.0480  0.0615     buckskin 3.492         0.15   5.2   0.0350  0.0450
+ *   Seal Buckskin 0.419 0.1    9.8   0.0050  0.0117
+ * Shades: at least 3.8 deviations each, except Nonfading Black (0.14, 2.9); worst miss on this seed 0.0716 points
+ * (Nonfading Black), on the others 0.0646 (Standard Bay). None failed on any seed. All ten Snowdrop shade tables: 10,000
+ * evenly spaced rolls each, exact.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
+import { evaluateBreedProvenance } from '../services/appearanceBreedProvenance.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Gypsy horse.txt');
+const breedDir = join(here, '..', '..', '..', 'data', 'breeds');
+const breedFile = join(breedDir, 'Gypsy horse.txt');
 const rolls = 400000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
@@ -80,15 +103,29 @@ const palominoNames = [
   'Chocolate Palomino',
   'Isabella Palomino',
 ];
+const snowdropNames = [
+  'Snowdrop Chestnut',
+  'Snowdrop Bay',
+  'Snowdrop Wild Bay',
+  'Snowdrop Seal',
+  'Snowdrop Black',
+  'Snowdrop Palomino',
+  'Snowdrop Buckskin',
+  'Snowdrop Wild Buckskin',
+  'Snowdrop Seal Buckskin',
+  'Snowdrop Smoky Black',
+];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
 // Fit values (percent of the whole breed, Equoria-vzd96): the plain coats of each family and the
 // shade key each shade name rolls from.
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
-const fitted = { bay: 10.87, black: 18, chestnut: 7.27, palomino: 2.35, buckskin: 3.51 };
+// Since Equoria-hu3w2 each is 0.995 of the fit: 1 horse in 200 is a Snowdrop.
+const fitted = { bay: 10.816, black: 17.91, chestnut: 7.234, palomino: 2.338, buckskin: 3.492 };
+const smokyBlack = 4.368;
 const bayPlain = fitted.bay * bayKept;
 const buckskinPlain = fitted.buckskin * bayKept;
-const blackPlain = 18 - 4.39;
+const blackPlain = fitted.black - smokyBlack;
 const shadeChecks = [
   {
     names: ['Standard Bay'],
@@ -140,42 +177,42 @@ const shadeChecks = [
   },
   {
     names: ['Standard Chestnut'],
-    percent: 7.27 * 0.29,
+    percent: fitted.chestnut * 0.29,
     family: 'Chestnut',
     key: 'standard',
-    familyPercent: 7.27,
+    familyPercent: fitted.chestnut,
     tolerance: 0.12,
   },
   {
     names: ['Red Chestnut'],
-    percent: 7.27 * 0.32,
+    percent: fitted.chestnut * 0.32,
     family: 'Chestnut',
     key: 'medium',
-    familyPercent: 7.27,
+    familyPercent: fitted.chestnut,
     tolerance: 0.12,
   },
   {
     names: ['Light Chestnut'],
-    percent: 7.27 * 0.11,
+    percent: fitted.chestnut * 0.11,
     family: 'Chestnut',
     key: 'light',
-    familyPercent: 7.27,
+    familyPercent: fitted.chestnut,
     tolerance: 0.1,
   },
   {
     names: ['Golden Chestnut'],
-    percent: 7.27 * 0.07,
+    percent: fitted.chestnut * 0.07,
     family: 'Chestnut',
     key: 'golden',
-    familyPercent: 7.27,
+    familyPercent: fitted.chestnut,
     tolerance: 0.08,
   },
   {
     names: ['Dark Chestnut', 'Liver Chestnut'],
-    percent: 7.27 * 0.21,
+    percent: fitted.chestnut * 0.21,
     family: 'Chestnut',
     key: 'dark',
-    familyPercent: 7.27,
+    familyPercent: fitted.chestnut,
     tolerance: 0.12,
   },
   {
@@ -196,50 +233,50 @@ const shadeChecks = [
   },
   {
     names: ['Classic Palomino'],
-    percent: 2.35 * 0.35,
+    percent: fitted.palomino * 0.35,
     family: 'Palomino',
     key: 'standard',
-    familyPercent: 2.35,
+    familyPercent: fitted.palomino,
     tolerance: 0.06,
   },
   {
     names: ['Golden Palomino'],
-    percent: 2.35 * 0.25,
+    percent: fitted.palomino * 0.25,
     family: 'Palomino',
     key: 'golden',
-    familyPercent: 2.35,
+    familyPercent: fitted.palomino,
     tolerance: 0.06,
   },
   {
     names: ['Light Palomino'],
-    percent: 2.35 * 0.15,
+    percent: fitted.palomino * 0.15,
     family: 'Palomino',
     key: 'light',
-    familyPercent: 2.35,
+    familyPercent: fitted.palomino,
     tolerance: 0.06,
   },
   {
     names: ['Dark Palomino'],
-    percent: 2.35 * 0.12,
+    percent: fitted.palomino * 0.12,
     family: 'Palomino',
     key: 'dark',
-    familyPercent: 2.35,
+    familyPercent: fitted.palomino,
     tolerance: 0.06,
   },
   {
     names: ['Chocolate Palomino'],
-    percent: 2.35 * 0.08,
+    percent: fitted.palomino * 0.08,
     family: 'Palomino',
     key: 'chocolate',
-    familyPercent: 2.35,
+    familyPercent: fitted.palomino,
     tolerance: 0.06,
   },
   {
     names: ['Isabella Palomino'],
-    percent: 2.35 * 0.05,
+    percent: fitted.palomino * 0.05,
     family: 'Palomino',
     key: 'isabella',
-    familyPercent: 2.35,
+    familyPercent: fitted.palomino,
     tolerance: 0.06,
   },
   {
@@ -281,6 +318,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
   const counts = new Map(); // plain base coats by colour name
   const categories = new Map(); // tobiano, sabino, gray
   const flags = new Set();
+  const snowdropPairs = new Map();
   let offList = 0;
 
   beforeAll(() => {
@@ -291,6 +329,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, genotypeRng);
       const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      bump(snowdropPairs, genotype.Sdp_Snowdrop);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -337,10 +376,72 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       'Smoky Black',
       ...palominoNames,
       ...buckskinNames,
+      ...snowdropNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
     expect(offList).toBe(0);
+  });
+
+  it('starts 1 horse in 200 with both Snowdrop copies and none with a single hidden copy', () => {
+    expect([...snowdropPairs.keys()].sort()).toEqual(['n/n', 'sdp/sdp']);
+    expect(Math.abs((snowdropPairs.get('sdp/sdp') / rolls) * 100 - 0.5)).toBeLessThan(0.045);
+    // 42.0 of every 100 horses are not tobiano, sabino or gray.
+    near(snowdropNames, 0.21, 0.03);
+  });
+
+  it.each([
+    ['Snowdrop Chestnut', { E_Extension: 'e/e' }],
+    ['Snowdrop Bay', { A_Agouti: 'A/a' }],
+    ['Snowdrop Wild Bay', { A_Agouti: 'A+/a' }],
+    ['Snowdrop Seal', { A_Agouti: 'At/a' }],
+    ['Snowdrop Black', { A_Agouti: 'a/a' }],
+    ['Snowdrop Palomino', { E_Extension: 'e/e', Cr_Cream: 'n/Cr' }],
+    ['Snowdrop Buckskin', { A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }],
+    ['Snowdrop Wild Buckskin', { A_Agouti: 'A+/a', Cr_Cream: 'n/Cr' }],
+    ['Snowdrop Seal Buckskin', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }],
+    ['Snowdrop Smoky Black', { A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }],
+  ])('rolls %s light, standard and dark at 30, 40 and 30 in 100, and hides one copy', (color, loci) => {
+    const genes = { ...loci, Sdp_Snowdrop: 'sdp/sdp' };
+    const genotype = { ...genericDefaults, ...genes };
+    const steps = 10000;
+    const met = {};
+    for (let i = 0; i < steps; i++) {
+      const { colorName, shade: word } = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / steps);
+      expect(colorName).toBe(color);
+      met[word] = (met[word] ?? 0) + 1;
+    }
+    expect(met).toEqual({ light: 3000, standard: 4000, dark: 3000 });
+    expect(calculatePhenotype({ ...genotype, Sdp_Snowdrop: 'sdp/n' }).colorName).not.toContain('Snowdrop');
+  });
+
+  it('two hidden carriers can have a Snowdrop foal; a Snowdrop and a plain Gypsy cannot', () => {
+    const horse = pair => ({ ...genericDefaults, Sdp_Snowdrop: pair });
+    const rng = seededRng(20262302);
+    const foalsOf = (sire, dam) => {
+      const pairs = new Set();
+      for (let i = 0; i < 200; i++) {
+        const foal = inheritColorGenotype(horse(sire), horse(dam), profile, rng);
+        pairs.add(foal.Sdp_Snowdrop);
+        expect(calculatePhenotype(foal).colorName.includes('Snowdrop')).toBe(foal.Sdp_Snowdrop === 'sdp/sdp');
+      }
+      return [...pairs].sort();
+    };
+    expect(foalsOf('sdp/n', 'sdp/n')).toEqual(['n/n', 'sdp/n', 'sdp/sdp']);
+    expect(foalsOf('sdp/sdp', 'n/n')).toEqual(['sdp/n']);
+  });
+
+  it('is the only breed that can roll Snowdrop, and the provenance rule names it (q322)', () => {
+    const carriers = readdirSync(breedDir)
+      .map(file => parseBreedSourceFile(readFileSync(join(breedDir, file), 'utf8'), file))
+      .filter(({ profile: breed }) =>
+        [...(breed.allowedAlleles?.Sdp_Snowdrop ?? []), ...Object.keys(breed.alleleWeights?.Sdp_Snowdrop ?? {})].some(
+          pair => pair.split('/').includes('sdp'),
+        ),
+      )
+      .map(({ name }) => name);
+    expect(carriers).toEqual(['Gypsy horse']);
+    expect(evaluateBreedProvenance('SLC45A2_Sno', carriers[0]).eligible).toBe(true);
   });
 
   it('rolls bay 11 and black 18 at the targets, chestnut and the cream coats at the fit', () => {
@@ -351,18 +452,18 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     near(palominoNames, fitted.palomino, 0.15);
     near([...buckskinNames, 'Seal Buckskin'], fitted.buckskin, 0.15);
     near(['Seal Buckskin'], fitted.buckskin * (1 - bayKept), 0.1);
-    near(['Smoky Black'], 4.39, 0.15);
+    near(['Smoky Black'], smokyBlack, 0.15);
   });
 
   // The documented cost (owner question Q-DESK-729, still open): the bead target against the fitted
   // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
   // share is compared with a bead target at a wider tolerance than the caps.
   it.each([
-    ['bay with seal brown', 11, fitted.bay, -0.13],
-    ['black with Smoky Black', 18, fitted.black, 0],
-    ['chestnut', 7, fitted.chestnut, 0.27],
-    ['palomino', 3, fitted.palomino, -0.65],
-    ['buckskin with Seal Buckskin', 3, fitted.buckskin, 0.51],
+    ['bay with seal brown', 11, fitted.bay, -0.184],
+    ['black with Smoky Black', 18, fitted.black, -0.09],
+    ['chestnut', 7, fitted.chestnut, 0.234],
+    ['palomino', 3, fitted.palomino, -0.662],
+    ['buckskin with Seal Buckskin', 3, fitted.buckskin, 0.492],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-729): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {
@@ -402,9 +503,10 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     }
   });
 
-  it('keeps the seed file to base color, cream, gray, tobiano and sabino: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color, cream, gray, tobiano, sabino and Snowdrop: every other locus has one allowed pair', () => {
+    const open = ['E_Extension', 'A_Agouti', 'Cr_Cream', 'G_Gray', 'TO_Tobiano', 'SB1_Sabino1', 'Sdp_Snowdrop'];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'A_Agouti', 'Cr_Cream', 'G_Gray', 'TO_Tobiano', 'SB1_Sabino1'].includes(locus)) {
+      if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
@@ -412,6 +514,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
+    expect(profile.allowedAlleles.Sdp_Snowdrop).toEqual(['n/n', 'sdp/n', 'sdp/sdp']);
+    expect(profile.alleleWeights.Sdp_Snowdrop).toEqual({ 'n/n': 0.995, 'sdp/sdp': 0.005 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
@@ -427,6 +531,16 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       'Seal Buckskin',
       'Seal Perlino',
       'Smoky Cream',
+      'Snowdrop Bay',
+      'Snowdrop Black',
+      'Snowdrop Buckskin',
+      'Snowdrop Chestnut',
+      'Snowdrop Palomino',
+      'Snowdrop Seal',
+      'Snowdrop Seal Buckskin',
+      'Snowdrop Smoky Black',
+      'Snowdrop Wild Bay',
+      'Snowdrop Wild Buckskin',
       'Wild Buckskin',
       'Wild Perlino',
     ]);

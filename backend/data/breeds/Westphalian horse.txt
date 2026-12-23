@@ -1,5 +1,5 @@
 -- Colors (Equoria-gkjln, 2026-12-23): Tobiano TO/to starts at 0.005, about 1 horse in 200: an approved main studbook
--- stallion and a registered pinto foal are known (Q-DESK-681 A). Rabicano stays until Q-DESK-1091 is answered.
+-- stallion and a registered pinto foal are known (Q-DESK-681 A). Rabicano stays (Q-DESK-1091 A).
 -- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown

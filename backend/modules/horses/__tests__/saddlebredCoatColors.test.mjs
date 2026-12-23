@@ -9,7 +9,12 @@
  *   - New shades: Bay Blood/Copper/Wild, Chestnut Golden, Palomino Chocolate.
  *     q321 (2026-10-30): Palomino is Light, Golden, Classic, Dark, Chocolate.
  *   - Every shade of a color is equally likely (q270; q296 2026-10-29 extends it
- *     to Buckskin, the Champagnes and the Cream Champagnes).
+ *     to Buckskin, the Champagnes and the Cream Champagnes), except Wild Bay.
+ *   - Wild Bay is rare (owner ruling Q-DESK-1106 A, 2026-12-23, Equoria-tfe47: "make it rare in Saddlebreds too, and
+ *     share its place among the other bay shades"; authorises this change to an existing test). Old contract: seven
+ *     equal bay shades, each within 40 percent of a fair seventh, and one weight in every table. New contract: the six
+ *     others are equal, by the same rule against a fair sixth of the six; Wild Bay is .0447 to .0545 of the bays
+ *     without A+ and .0150 to .0183 of all horses without A+ (4 sampling deviations); every table but Bay has one weight.
  *   - Owner ruling 2026-12-15 (Stacey, chat; authorises this change to an existing test), adds Honey Bay,
  *     Standard Chestnut, Isabella Palomino and Copper Buckskin as shades, and the wild
  *     bay allele A+ at the Abyssinian's rates, which brings Wild Buckskin, Wild Perlino,
@@ -87,17 +92,10 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
     expect(colorCounts.get('Seal Perlino')).toBeGreaterThan(0);
   });
 
+  // Wild Bay has its own check below (Q-DESK-1106 A).
   // Each shade's owner name(s); dark chestnut is Dark Chestnut or Liver Chestnut.
   const newShades = {
-    Bay: [
-      ['Standard Bay'],
-      ['Mahogany Bay'],
-      ['Golden Bay'],
-      ['Blood Bay'],
-      ['Copper Bay'],
-      ['Wild Bay'],
-      ['Honey Bay'],
-    ],
+    Bay: [['Standard Bay'], ['Mahogany Bay'], ['Golden Bay'], ['Blood Bay'], ['Copper Bay'], ['Honey Bay']],
     Chestnut: [
       ['Red Chestnut'],
       ['Dark Chestnut', 'Liver Chestnut'],
@@ -139,15 +137,59 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
       expect(count(names)).toBeLessThan(fair * 1.4);
     }
   });
+
+  it('rolls Wild Bay on about 1 in 20 bays without A+ (owner ruling Q-DESK-1106 A)', () => {
+    const wild = shadeRollCounts.get('Wild Bay') ?? 0;
+    const bays = newShades.Bay.flat().reduce((sum, name) => sum + (shadeRollCounts.get(name) ?? 0), wild);
+    const withoutA = [...shadeRollCounts.values()].reduce((sum, n) => sum + n, 0);
+    expect(shadeCounts.get('Wild Bay|standard')).toBeGreaterThan(0);
+    expect(wild / bays).toBeGreaterThan(0.0447);
+    expect(wild / bays).toBeLessThan(0.0545);
+    expect(wild / withoutA).toBeGreaterThan(0.015);
+    expect(wild / withoutA).toBeLessThan(0.0183);
+  });
 });
 
 describe('American Saddlebred shade weights (Equoria-de7ts, owner ruling q296)', () => {
   // Owner ruling 2026-10-29 (q296): every Saddlebred color rolls all its shades
   // equally, Buckskin, the Champagnes and the Cream Champagnes included.
+  // Q-DESK-1106 A (2026-12-23, Equoria-tfe47) replaces it for Wild Bay only.
   const { profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Saddlebred.txt');
 
-  it.each(Object.entries(profile.shadeBias))('gives every %s shade the same weight', (colorName, weights) => {
+  const equalTables = Object.entries(profile.shadeBias).filter(([colorName]) => colorName !== 'Bay');
+  it.each(equalTables)('gives every %s shade the same weight', (colorName, weights) => {
     expect(new Set(Object.values(weights)).size).toBe(1);
+  });
+
+  it('gives Wild Bay a small weight and the other six bays one equal weight', () => {
+    expect(profile.shadeBias.Bay).toEqual({
+      light: 0.1584,
+      standard: 0.1584,
+      dark: 0.1584,
+      blood: 0.1584,
+      copper: 0.1584,
+      honey: 0.1584,
+      wild: 0.0496,
+    });
+  });
+
+  it('splits plain bay exactly: 496 Wild Bay and 1,584 of each other bay in 10,000', () => {
+    const steps = 10000;
+    const counts = {};
+    for (let i = 0; i < steps; i++) {
+      const genotype = { E_Extension: 'E/e', A_Agouti: 'A/a' };
+      const { colorName } = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / steps);
+      counts[colorName] = (counts[colorName] ?? 0) + 1;
+    }
+    expect(counts).toEqual({
+      'Wild Bay': 496,
+      'Golden Bay': 1584,
+      'Standard Bay': 1584,
+      'Mahogany Bay': 1584,
+      'Blood Bay': 1584,
+      'Copper Bay': 1584,
+      'Honey Bay': 1584,
+    });
   });
 
   it('rolls the six Palomino shades, each a 1/6 share (owner rulings q321 and 2026-12-15)', () => {
