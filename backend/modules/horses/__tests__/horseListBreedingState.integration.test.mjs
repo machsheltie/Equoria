@@ -302,7 +302,10 @@ describe('GET /api/v1/horses breedingState', () => {
       }
       const { result, statements } = await recorder.measure(() => listById(player));
       expect([...result.values()].map(horse => horse.breedingState)).toEqual(Array(size).fill('breedable'));
-      return statements;
+      // Signing in also stamps user_presence without waiting for it (stampLastActive in
+      // middleware/auth.mjs), so on a busy machine that one write can land inside or outside
+      // this window. It is not part of the list; every other statement counts.
+      return statements.filter(sql => !sql.startsWith('INSERT INTO "public"."user_presence"'));
     };
 
     const small = await statementsFor(2);
