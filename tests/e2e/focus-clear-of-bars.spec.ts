@@ -14,6 +14,11 @@
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
+import {
+  removeSeededPrizeResult,
+  seedPrizeResult,
+  type SeededPrizeResult,
+} from './fixtures/prizeHistory';
 
 const test = base.extend<object, { player: SeededPlayerSession }>({
   player: [
@@ -128,6 +133,19 @@ async function focusedStop(page: Page): Promise<Stop> {
     const box = element.getBoundingClientRect();
     const under = Math.max(0, top - box.top);
     const behind = Math.max(0, box.bottom - bottom);
+    // Competition results' filter box sticks too (Equoria-lmcnc): what is not
+    // in it must not be under it.
+    const filters = document
+      .querySelector('[data-testid="filter-status"]')
+      ?.closest('.glass-panel');
+    if (filters && !filters.contains(element)) {
+      const over = filters.getBoundingClientRect();
+      const across = Math.min(box.right, over.right) - Math.max(box.left, over.left);
+      const down = Math.min(box.bottom, over.bottom) - Math.max(box.top, over.top);
+      if (across > 0.5 && down > 0.5) {
+        return { id, problem: `${id}: ${down.toFixed(0)} px under the filter box` };
+      }
+    }
     // Half a pixel is rounding. A control taller than the space between the
     // bars cannot clear both: it must fill at least half of that space.
     const room = bottom - top;
@@ -173,6 +191,59 @@ test.describe('Tab and Shift+Tab never leave a control under a bar (Equoria-15h6
       });
     }
   }
+});
+
+/** The filter box over the results sticks only where the screen has room (Equoria-lmcnc). */
+test.describe('Competition results keep the keyboard’s place in sight (Equoria-lmcnc)', () => {
+  const seeded: SeededPrizeResult[] = [];
+  // Enough cards that the page scrolls well past the filter box.
+  test.beforeAll(async ({ player }) => {
+    for (let count = 0; count < 12; count += 1) {
+      seeded.push(await seedPrizeResult(player.starterHorseId, player.userId));
+    }
+  });
+  test.afterAll(async () => {
+    for (const result of seeded.splice(0)) await removeSeededPrizeResult(result);
+  });
+
+  const resultScreens: Screen[] = [
+    { width: 390, height: 664 },
+    { width: 1366, height: 650 },
+  ].flatMap((size) => [16, 32].map((text) => ({ ...size, text })));
+  const card = '[data-testid="result-card"]';
+
+  for (const screen of resultScreens) {
+    test(`Tab and Shift+Tab at ${screenName(screen)}`, async ({ page }, testInfo) => {
+      test.setTimeout(120_000);
+      await open(page, '/competition-results', card, screen);
+
+      const forward = await walk(page, 'Tab');
+      const backward = await walk(page, 'Shift+Tab');
+      await page.screenshot({ path: testInfo.outputPath('after-walk.png') });
+
+      expect([...forward, ...backward]).toEqual([]);
+    });
+  }
+
+  test('on a wide screen the filter box stays just under the top bar', async ({ page }) => {
+    await open(page, '/competition-results', card, { width: 1366, height: 650, text: 16 });
+    const gap = () =>
+      page.evaluate(
+        () =>
+          document
+            .querySelector('[data-testid="filter-status"]')!
+            .closest('.glass-panel')!
+            .getBoundingClientRect().top -
+          document.querySelector('.equoria-top-hud')!.getBoundingClientRect().bottom
+      );
+    // Scroll until the box's own place is under the bar, but not the whole list.
+    await page.evaluate(() => {
+      const list = document.querySelector('[data-testid="competition-results-list"]')!;
+      window.scrollBy(0, list.getBoundingClientRect().top + 100);
+    });
+    await settled(page);
+    expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+  });
 });
 
 test.describe('Skip to main content shows the whole title (Equoria-15h6t)', () => {
