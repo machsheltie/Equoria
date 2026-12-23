@@ -212,10 +212,17 @@ test.describe('Competition results keep the keyboard’s place in sight (Equoria
   ].flatMap((size) => [16, 32].map((text) => ({ ...size, text })));
   const card = '[data-testid="result-card"]';
 
+  /** Her first win is celebrated over the page, once, and holds the keyboard until it goes. */
+  async function openResults(page: Page, screen: Screen): Promise<void> {
+    await open(page, '/competition-results', card, screen);
+    await expect(page.getByTestId('cinematic-moment-overlay')).toHaveCount(0);
+    await settled(page);
+  }
+
   for (const screen of resultScreens) {
     test(`Tab and Shift+Tab at ${screenName(screen)}`, async ({ page }, testInfo) => {
       test.setTimeout(120_000);
-      await open(page, '/competition-results', card, screen);
+      await openResults(page, screen);
 
       const forward = await walk(page, 'Tab');
       const backward = await walk(page, 'Shift+Tab');
@@ -226,7 +233,7 @@ test.describe('Competition results keep the keyboard’s place in sight (Equoria
   }
 
   test('on a wide screen the filter box stays just under the top bar', async ({ page }) => {
-    await open(page, '/competition-results', card, { width: 1366, height: 650, text: 16 });
+    await openResults(page, { width: 1366, height: 650, text: 16 });
     const gap = () =>
       page.evaluate(
         () =>
