@@ -12,10 +12,12 @@
  * care for (owner ruling 2026-10-28, q228; Equoria-74up0: never a per-horse fee) —
  * or the salary summary lies to the player about `weeksAffordable`, which
  * PRODUCT.md principle 7 forbids.
+ *
+ * Neither read catches its own failure (Equoria-xzku0): a failed read must reach
+ * the caller, never arrive as "you owe 0" or "nothing paid".
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import logger from '../../../utils/logger.mjs';
 import {
   maxHorsesPerGroom,
   calculateWeeklyFee,
@@ -29,33 +31,26 @@ import {
  * @returns {Array} Payment history
  */
 export async function getSalaryPaymentHistory(userId, limit = 50) {
-  try {
-    const payments = await prisma.groomSalaryPayment.findMany({
-      where: {
-        userId,
-      },
-      include: {
-        groom: {
-          select: {
-            id: true,
-            name: true,
-            starLevel: true,
-          },
+  const payments = await prisma.groomSalaryPayment.findMany({
+    where: {
+      userId,
+    },
+    include: {
+      groom: {
+        select: {
+          id: true,
+          name: true,
+          starLevel: true,
         },
       },
-      orderBy: {
-        paymentDate: 'desc',
-      },
-      take: limit,
-    });
+    },
+    orderBy: {
+      paymentDate: 'desc',
+    },
+    take: limit,
+  });
 
-    return payments;
-  } catch (error) {
-    logger.error(
-      `[groomSalaryService] Error getting salary payment history for user ${userId}: ${error.message}`,
-    );
-    return [];
-  }
+  return payments;
 }
 
 /**
@@ -77,57 +72,45 @@ export async function getSalaryPaymentHistory(userId, limit = 50) {
  * @returns {Object} Weekly fee breakdown
  */
 export async function calculateUserSalaryCost(userId) {
-  try {
-    const staff = await prisma.groom.findMany({
-      where: { userId, retired: false, isActive: true },
-      select: {
-        id: true,
-        name: true,
-        starLevel: true,
-        feeUnpaidSince: true,
-      },
+  const staff = await prisma.groom.findMany({
+    where: { userId, retired: false, isActive: true },
+    select: {
+      id: true,
+      name: true,
+      starLevel: true,
+      feeUnpaidSince: true,
+    },
+  });
+
+  const assignmentCounts = await countActiveAssignments(
+    prisma,
+    staff.map(groom => groom.id),
+  );
+
+  let totalWeeklyCost = 0;
+  const breakdown = [];
+
+  for (const groom of staff) {
+    const assignedHorses = assignmentCounts.get(groom.id) ?? 0;
+    const weeklyFee = calculateWeeklyFee(groom);
+    totalWeeklyCost += weeklyFee;
+
+    breakdown.push({
+      groomId: groom.id,
+      groomName: groom.name,
+      starLevel: groom.starLevel,
+      assignedHorses,
+      weeklyFee,
+      feeUnpaid: groom.feeUnpaidSince !== null,
     });
-
-    const assignmentCounts = await countActiveAssignments(
-      prisma,
-      staff.map(groom => groom.id),
-    );
-
-    let totalWeeklyCost = 0;
-    const breakdown = [];
-
-    for (const groom of staff) {
-      const assignedHorses = assignmentCounts.get(groom.id) ?? 0;
-      const weeklyFee = calculateWeeklyFee(groom);
-      totalWeeklyCost += weeklyFee;
-
-      breakdown.push({
-        groomId: groom.id,
-        groomName: groom.name,
-        starLevel: groom.starLevel,
-        assignedHorses,
-        weeklyFee,
-        feeUnpaid: groom.feeUnpaidSince !== null,
-      });
-    }
-
-    return {
-      totalWeeklyCost,
-      groomCount: staff.length,
-      maxHorsesPerGroom,
-      breakdown,
-    };
-  } catch (error) {
-    logger.error(
-      `[groomSalaryService] Error calculating salary cost for user ${userId}: ${error.message}`,
-    );
-    return {
-      totalWeeklyCost: 0,
-      groomCount: 0,
-      maxHorsesPerGroom,
-      breakdown: [],
-    };
   }
+
+  return {
+    totalWeeklyCost,
+    groomCount: staff.length,
+    maxHorsesPerGroom,
+    breakdown,
+  };
 }
 
 export default { getSalaryPaymentHistory, calculateUserSalaryCost };

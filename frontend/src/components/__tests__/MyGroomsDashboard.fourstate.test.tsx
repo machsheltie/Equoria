@@ -119,6 +119,22 @@ describe('MyGroomsDashboard — four-state doctrine (Equoria-mljz9)', () => {
   });
 });
 
+describe('MyGroomsDashboard — failed cost read (Equoria-xzku0)', () => {
+  it('a failed weekly cost read shows the could-not-load state, never a cost of 0', async () => {
+    server.use(
+      http.get(`${base}/api/v1/groom-salaries/cost`, () =>
+        HttpResponse.json({ success: false, message: 'Internal boom leak' }, { status: 500 })
+      )
+    );
+
+    renderDashboard();
+
+    expect(await screen.findByText("Couldn't load your grooms")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+    expect(screen.queryByText(/weekly/i)).not.toBeInTheDocument();
+  });
+});
+
 describe('MyGroomsDashboard — silent-mutation feedback (Equoria-mljz9)', () => {
   it('a failed unassign shows an announced error beside the control (no raw server leak)', async () => {
     // Default handlers → one groom (id 10) with one active assignment (groomId 10).

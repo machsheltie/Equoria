@@ -21,6 +21,7 @@ import {
   getSalaryPaymentHistory,
   calculateUserSalaryCost,
 } from '../services/groomSalaryService.mjs';
+import { getUserSalaryCost } from '../controllers/groomSalaryController.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
@@ -147,5 +148,44 @@ describe('calculateUserSalaryCost — DB fixture (Equoria-jkht)', () => {
     expect(result.breakdown[0]).not.toHaveProperty('speciality');
     expect(result.breakdown[0].assignedHorses).toBe(1);
     expect(result.breakdown[0].weeklyFee).toBe(400);
+  });
+});
+
+// ── A failed read is a failure, never "you owe 0" (Equoria-xzku0) ────────────
+// A numeric user id makes Prisma refuse the query: a real read failure, no mocks.
+
+describe('a failed salary read is reported, not shown as nothing (Equoria-xzku0)', () => {
+  const unreadableUserId = 12345;
+
+  it('calculateUserSalaryCost rejects instead of answering a zero cost', async () => {
+    await expect(calculateUserSalaryCost(unreadableUserId)).rejects.toMatchObject({
+      name: 'PrismaClientValidationError',
+    });
+  });
+
+  it('getSalaryPaymentHistory rejects instead of answering an empty history', async () => {
+    await expect(getSalaryPaymentHistory(unreadableUserId)).rejects.toMatchObject({
+      name: 'PrismaClientValidationError',
+    });
+  });
+
+  it('the cost endpoint answers 500, with no cost in the body', async () => {
+    const res = {
+      statusCode: 200,
+      body: null,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(body) {
+        this.body = body;
+        return this;
+      },
+    };
+
+    await getUserSalaryCost({ user: { id: unreadableUserId } }, res);
+
+    expect(res.statusCode).toBe(500);
+    expect(res.body.data).toBeNull();
   });
 });
