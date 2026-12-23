@@ -66,6 +66,20 @@ describe('BreedSelector', () => {
     expect(tbImg.getAttribute('src')).toBe('/placeholder.svg');
   });
 
+  it.each([
+    ['Hackney Pony', '/images/breeds/hackneyPony/standardbay.webp'],
+    ['Aegidienberger', '/images/breeds/aegidienberger/standardbay.webp'],
+    ['Akhal-Teke', '/images/breeds/akhal-teke/standardbay.webp'],
+    ['Alter Real', '/images/breeds/alterReal/standardbay.webp'],
+    ['Morgan', '/images/breeds/morgan/standardbay.webp'],
+  ])('shows a painted breed, %s, in cards and in the list (Equoria-6877c)', async (name, src) => {
+    const breeds: Breed[] = [{ id: 9, name, description: '', loreBlurb: '' }];
+    render(<BreedSelector breeds={breeds} value={{}} onChange={onChange} />);
+    expect(screen.getByAltText(name)).toHaveAttribute('src', src);
+    await userEvent.click(screen.getByRole('button', { name: 'List view' }));
+    expect(screen.getByAltText(name)).toHaveAttribute('src', src);
+  });
+
   it('calls onChange when a breed is selected', () => {
     render(<BreedSelector breeds={mockBreeds} value={{}} onChange={onChange} />);
     // Breed cards are ARIA radios inside the radiogroup (Equoria-zanq).

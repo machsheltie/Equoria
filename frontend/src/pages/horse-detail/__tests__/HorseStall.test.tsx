@@ -70,7 +70,7 @@ describe('HorseStall', () => {
     render(
       <StallProbe
         breed="American Saddlebred"
-        imageUrl="/images/breeds/american_saddlebred/goldenbay1.webp"
+        imageUrl="/images/breeds/american_saddlebred/goldenbay.webp"
       />
     );
     expect(screen.queryByTestId('stall-picture-note')).toBeNull();

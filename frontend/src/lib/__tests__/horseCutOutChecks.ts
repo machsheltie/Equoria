@@ -1,10 +1,18 @@
 /**
- * The picture-by-picture checks on the stall cut-outs, and the list of pictures
- * they run over (Equoria-mz0at.1). Decoding every painting is slow, so the
+ * The picture-by-picture checks on the horse pictures with no background, and the
+ * list of pictures they run over (Equoria-mz0at.1): every breed's color pictures, and
+ * the cut-outs of the breed pictures. Decoding every painting is slow, so the
  * checks are dealt out over horseCutOuts.part<n>.test.ts, which can run side by
  * side and in different CI shards (Equoria-orvio). Every picture is still
  * checked once, under the same test names as when this was one file.
  * horseStallImage.test.ts fails if a part file goes missing.
+ *
+ * Owner ruling 2026-12-23 (Equoria-6877c), which authorises the changes to these
+ * checks: "we are just going to have 1 variety of each horses named color instead of 2
+ * ... I need them to remain with transparent backgrounds."
+ * Old contract: a portrait on white (morgan/bloodbay1.webp) and a cut-out of it
+ * (coatCutOuts/morgan/bloodbay1.webp), made here by taking the white away.
+ * New: one picture per color (morgan/bloodbay.webp), transparent as she painted it.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,26 +24,30 @@ import { readWebpAlpha, type AlphaPicture } from './webpAlpha';
 export const publicFolder = join(process.cwd(), 'public');
 export const breeds = '/images/breeds';
 export const saddlebreds = `${breeds}/american_saddlebred`;
-export const saddlebredCutOuts = `${breeds}/coatCutOuts/american_saddlebred`;
 
 export const pictures = (folder: string, endings: RegExp) =>
   readdirSync(join(publicFolder, folder)).filter((file) => endings.test(file));
 export const withoutEnding = (file: string) => file.replace(/\.[a-z]+$/, '');
 
-/** The breeds with a painting for each coat color: folder, how many paintings. */
+/**
+ * The breeds with a picture for each coat color: folder, how many pictures. None has a
+ * Sealskin picture: that color is Seal Buckskin (owner ruling 2026-12-23).
+ */
 export const paintedBreeds: [folder: string, paintings: number][] = [
-  ['/images/breeds/american_saddlebred', 92],
-  ['/images/breeds/morgan', 91],
-  ['/images/breeds/adaev', 67],
-  // Equoria-r8khw, owner ruling 2026-12-23 ("irl abyssinisns come in roan and dun. fix it").
-  // Old: 46 paintings. New: 67, her 21 dun and roan paintings added.
-  ['/images/breeds/abyssinian', 67],
   ['/images/breeds/abacoBarb', 25],
-  ['/images/breeds/abaga', 9],
+  ['/images/breeds/abaga', 8],
+  ['/images/breeds/abyssinian', 66],
+  ['/images/breeds/adaev', 66],
+  ['/images/breeds/aegidienberger', 80],
+  ['/images/breeds/akhal-teke', 45],
+  ['/images/breeds/alterReal', 26],
+  ['/images/breeds/american_saddlebred', 72],
+  ['/images/breeds/hackneyPony', 21],
+  ['/images/breeds/morgan', 80],
 ];
-export const coatFolders = paintedBreeds.map(([folder]) => folder.slice(breeds.length + 1));
-/** Every coat portrait, as folder/file. */
-export const coatPortraits = coatFolders.flatMap((folder) =>
+export const colorFolders = paintedBreeds.map(([folder]) => folder.slice(breeds.length + 1));
+/** Every color picture, as folder/file. */
+export const colorPictures = colorFolders.flatMap((folder) =>
   pictures(`${breeds}/${folder}`, /\.webp$/).map((file) => `${folder}/${file}`)
 );
 export const breedPictures = pictures(breeds, /\.(webp|png|jpg)$/);
@@ -99,9 +111,15 @@ function findPieces(
 
 const total = (sizes: number[]) => sizes.reduce((sum, size) => sum + size, 0);
 
-/** Horse pixels that do not touch the horse itself: bits of ground or paper. */
+/**
+ * Horse pixels that do not touch the horse itself: bits of ground or paper. The tip of
+ * a painted hair counts as touching when the hair fades to more than 10% on the way.
+ */
 function countLoosePixels(picture: AlphaPicture): number {
-  const sizes = findPieces(picture, (at) => isHorse(picture.alpha[at]), true).map((p) => p.length);
+  const { alpha } = picture;
+  const sizes = findPieces(picture, (at) => alpha[at] > 25, true).map(
+    (piece) => piece.filter((at) => isHorse(alpha[at])).length
+  );
   return total(sizes) - Math.max(0, ...sizes);
 }
 
@@ -153,6 +171,54 @@ function findWashedOut({ width, height, alpha }: AlphaPicture): number[] {
     }
   }
   return found;
+}
+
+/** Of the pixels that are not clear, the share that is solid. */
+function measureSolidShare({ alpha }: AlphaPicture): number {
+  const seen = alpha.filter((value) => value > 25);
+  return seen.filter((value) => !isPartlySolid(value)).length / seen.length;
+}
+
+/** True when `wanted` says yes to a pixel at most `reach` rows and columns away. */
+function hasNear(
+  { width, height }: AlphaPicture,
+  at: number,
+  reach: number,
+  wanted: (at: number) => boolean
+): boolean {
+  const x = at % width;
+  const y = Math.floor(at / width);
+  for (let ny = Math.max(0, y - reach); ny <= Math.min(height - 1, y + reach); ny++)
+    for (let nx = Math.max(0, x - reach); nx <= Math.min(width - 1, x + reach); nx++)
+      if (wanted(ny * width + nx)) return true;
+  return false;
+}
+
+/**
+ * Pixels in the front half that are not solid and lie more than 8 pixels inside the
+ * horse: a see-through body. A gap between locks of hair lies at the outline, so this
+ * holds for the named gaps too.
+ */
+function countSeeThroughInside(picture: AlphaPicture): number {
+  const { alpha } = picture;
+  // The first piece is the surroundings: every picture starts with a clear corner.
+  const outside = new Set(findPieces(picture, (at) => !isHorse(alpha[at]), false)[0]);
+  let count = 0;
+  alpha.forEach((value, at) => {
+    if (value >= 204 || !isFrontHalf(picture, at) || outside.has(at)) return;
+    if (!hasNear(picture, at, 8, (near) => outside.has(near))) count++;
+  });
+  return count;
+}
+
+/** Pixels that are not quite clear with no horse beside them: haze, or the edge of a box. */
+function countHaze(picture: AlphaPicture): number {
+  const { alpha } = picture;
+  let count = 0;
+  alpha.forEach((value, at) => {
+    if (value > 0 && !hasNear(picture, at, 2, (near) => isHorse(alpha[near]))) count++;
+  });
+  return count;
 }
 
 /** Partly solid pixels inside the ears: more than 2 pixels away from anything clear. */
@@ -227,10 +293,18 @@ export const approvedCutOutShapes: Record<string, number[]> = approvedShapes;
 
 /**
  * The approved shapes above were measured from the cut-outs, so they cannot see
- * damage that was already there. The rules below do not depend on them. Their
- * limits come from the first 94 Saddlebred portraits, which were painted on plain white
- * and are whole and crisp, and they are the same for every picture.
+ * damage that was already there. The rules below do not depend on them. For the breed
+ * pictures their limits come from the first 94 Saddlebred portraits, which were painted
+ * on plain white and are whole and crisp.
+ *
+ * The color pictures have rules of their own for softness (Equoria-6877c). Those first
+ * limits measured what taking the white away had damaged. Her redone art is transparent
+ * already, with manes and tails that end in fine, half-clear hair, so soft edges are the
+ * painting there, not damage. What must still never happen is a horse the wall shows
+ * through, or a haze round it. Their limits come from measuring all 489 pictures
+ * (2026-12-23); the worst picture is named beside each.
  */
+
 /**
  * Where a painting has loose locks of mane or forelock, the ground shows through
  * between them: horseCutOutGaps.json names a point in each such gap. They were
@@ -239,7 +313,7 @@ export const approvedCutOutShapes: Record<string, number[]> = approvedShapes;
 export const hairGaps: Record<string, number[][]> = paintedHairGaps;
 
 /** How many part files share the pictures between them. */
-export const cutOutParts = 8;
+export const cutOutParts = 11;
 
 /** The checks for part `part` (1 to cutOutParts): every cutOutParts-th picture. */
 export function describeCutOutPart(part: number) {
@@ -267,28 +341,36 @@ export function describeCutOutPart(part: number) {
     /** The portraits have at most 23 partly solid pixels inside their ears. */
     const softEarLimit = 30;
 
-    function expectSolid(picture: AlphaPicture) {
+    /** The breed pictures' limits, unless the caller has others. */
+    function expectSolid(
+      picture: AlphaPicture,
+      limits = { inFront: washedOutInFrontLimit, anywhere: washedOutLimit, ears: softEarLimit }
+    ) {
       const washedOut = findWashedOut(picture);
       const inFront = washedOut.filter((at) => isFrontHalf(picture, at));
-      expect
-        .soft(inFront.length, 'washed out in the front half')
-        .toBeLessThan(washedOutInFrontLimit);
-      expect.soft(washedOut.length, 'washed out anywhere').toBeLessThan(washedOutLimit);
-      expect.soft(countSoftInsideEars(picture), 'soft inside the ears').toBeLessThan(softEarLimit);
+      expect.soft(inFront.length, 'washed out in the front half').toBeLessThan(limits.inFront);
+      expect.soft(washedOut.length, 'washed out anywhere').toBeLessThan(limits.anywhere);
+      expect.soft(countSoftInsideEars(picture), 'soft inside the ears').toBeLessThan(limits.ears);
     }
 
-    it.each(ofPart(coatPortraits))('coat portrait %s', (file) => {
-      const picture = readWebpAlpha(
-        readFileSync(join(publicFolder, `${breeds}/coatCutOuts/${file}`))
-      );
-      expectSolid(picture);
+    it.each(ofPart(colorPictures))('color picture %s', (file) => {
+      const picture = readWebpAlpha(readFileSync(join(publicFolder, `${breeds}/${file}`)));
+      // 96.56% (abacoBarb/fadingblack.webp); half of the pictures have 97.8% or more.
+      expect.soft(measureSolidShare(picture), 'solid share').toBeGreaterThan(0.96);
+      // 17 pixels (aegidienberger/silverblack.webp), and none more than 12 pixels deep.
+      expect.soft(countSeeThroughInside(picture), 'see-through body').toBeLessThan(25);
+      expect.soft(countHaze(picture), 'haze round the horse').toBe(0);
+      // 356 (aegidienberger/silversmokycream.webp), 2191 (aegidienberger/silverbayroan.webp)
+      // and 41 (aegidienberger/goldenbuckskin.webp): long loose hair, over the ears as well.
+      expectSolid(picture, { inFront: 400, anywhere: 2400, ears: 50 });
       const named = (hairGaps[file] ?? []).map(([x, y]) => y * picture.width + x);
       const isPainted = (piece: number[]) => named.some((at) => piece.includes(at));
       const holes = findHoles(picture);
       const bites = findEarBites(picture);
       const open = named.filter((at) => [...holes, ...bites].some((piece) => piece.includes(at)));
       expect.soft(open, 'named gaps that are open').toEqual(named);
-      const unpainted = holes.filter((hole) => !isPainted(hole));
+      // A single clear pixel is light between two hairs.
+      const unpainted = holes.filter((hole) => hole.length > 1 && !isPainted(hole));
       expect.soft(countHolesInFront(picture, unpainted)).toBeLessThan(holeLimit);
       const damage = bites.filter((bite) => !isPainted(bite) && !isNotchBetweenEars(picture, bite));
       expect.soft(damage[0]?.length ?? 0, 'bite out of an ear').toBeLessThan(holeLimit);

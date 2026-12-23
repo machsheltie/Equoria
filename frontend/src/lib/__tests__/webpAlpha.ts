@@ -1,8 +1,9 @@
 /**
  * Reads the transparency of a WebP file, so a test can see which part of a
  * cut-out is horse. Node has no WebP reader; this one handles only what our
- * cut-outs use: a losslessly packed `ALPH` part of the 256-value kind. Anything
- * else throws, it never guesses. Format: RFC 9649, sections 2.7.1.2 and 3.
+ * pictures use: a losslessly packed `ALPH` part, with a table of values, with each
+ * pixel stored as its difference from a guess, or both. Anything else throws, it
+ * never guesses. Format: RFC 9649, sections 2.7.1.2, 3 and 4.
  */
 export interface AlphaPicture {
   width: number;
@@ -25,6 +26,72 @@ const nearDistances = Buffer.from(
     '5f40727e616f50717f6070',
   'hex'
 );
+
+/** What the pixel is expected to be, from its left, top, top right and top left neighbours (RFC 9649, 4.1). */
+function guessPixel(mode: number, l: number, t: number, tr: number, tl: number): number {
+  const each = (channel: (shift: number) => number) =>
+    [24, 16, 8, 0].reduce((pixel, shift) => pixel | (channel(shift) << shift), 0) >>> 0;
+  const of = (pixel: number, shift: number) => (pixel >>> shift) & 255;
+  const clamp = (value: number) => Math.min(255, Math.max(0, value));
+  const mean = (a: number, b: number) => each((shift) => (of(a, shift) + of(b, shift)) >> 1);
+  const distance = (a: number, b: number) =>
+    [24, 16, 8, 0].reduce((sum, shift) => sum + Math.abs(of(a, shift) - of(b, shift)), 0);
+  switch (mode) {
+    case 0:
+      return 0xff000000;
+    case 1:
+      return l;
+    case 2:
+      return t;
+    case 3:
+      return tr;
+    case 4:
+      return tl;
+    case 5:
+      return mean(mean(l, tr), t);
+    case 6:
+      return mean(l, tl);
+    case 7:
+      return mean(l, t);
+    case 8:
+      return mean(tl, t);
+    case 9:
+      return mean(t, tr);
+    case 10:
+      return mean(mean(l, tl), mean(t, tr));
+    case 11:
+      return distance(t, tl) < distance(l, tl) ? l : t;
+    case 12:
+      return each((shift) => clamp(of(l, shift) + of(t, shift) - of(tl, shift)));
+    case 13: {
+      const middle = mean(l, t);
+      return each((shift) => {
+        const a = of(middle, shift);
+        return clamp(a + Math.trunc((a - of(tl, shift)) / 2));
+      });
+    }
+    default:
+      throw new Error('Damaged WebP transparency: no such guess');
+  }
+}
+
+/** Turns the stored differences back into pixels, in place. `modes` holds one guess per block. */
+function addGuesses(pixels: Uint32Array, width: number, modes: Uint32Array, blockBits: number) {
+  const blocksWide = Math.ceil(width / (1 << blockBits));
+  for (let i = 0; i < pixels.length; i++) {
+    const x = i % width;
+    const y = Math.floor(i / width);
+    const block = (y >> blockBits) * blocksWide + (x >> blockBits);
+    let mode = (modes[block] >>> 8) & 15;
+    if (y === 0) mode = x === 0 ? 0 : 1;
+    else if (x === 0) mode = 2;
+    const up = i - width;
+    const guess = guessPixel(mode, pixels[i - 1], pixels[up], pixels[up + 1], pixels[up - 1]);
+    const odd = (pixels[i] & 0x00ff00ff) + (guess & 0x00ff00ff);
+    const even = ((pixels[i] >>> 8) & 0x00ff00ff) + ((guess >>> 8) & 0x00ff00ff);
+    pixels[i] = ((even & 0x00ff00ff) << 8) | (odd & 0x00ff00ff);
+  }
+}
 
 type PrefixCode = { counts: Uint16Array; symbols: number[] };
 
@@ -160,18 +227,30 @@ class LosslessReader {
   values(width: number, height: number): Uint8Array {
     let table: Uint8Array | null = null;
     let packing = 0;
+    let packedWidth = width;
+    let guesses: { modes: Uint32Array; blockBits: number } | null = null;
     while (this.bits(1)) {
-      if (this.bits(2) !== 3 || table) throw new Error('WebP transparency uses an unknown packing');
-      const size = this.bits(8) + 1;
-      let value = 0;
-      table = Uint8Array.from(
-        this.pixels(size, 1, false),
-        (p) => (value = (value + (p >>> 8)) & 255)
-      );
-      packing = size <= 2 ? 3 : size <= 4 ? 2 : size <= 16 ? 1 : 0;
+      const kind = this.bits(2);
+      if (kind === 0 && !guesses) {
+        const blockBits = this.bits(3) + 2;
+        const size = 1 << blockBits;
+        const modes = this.pixels(Math.ceil(packedWidth / size), Math.ceil(height / size), false);
+        guesses = { modes, blockBits };
+      } else if (kind === 3 && !table && !guesses) {
+        const size = this.bits(8) + 1;
+        let value = 0;
+        table = Uint8Array.from(
+          this.pixels(size, 1, false),
+          (p) => (value = (value + (p >>> 8)) & 255)
+        );
+        packing = size <= 2 ? 3 : size <= 4 ? 2 : size <= 16 ? 1 : 0;
+        packedWidth = Math.ceil(width / (1 << packing));
+      } else {
+        throw new Error('WebP transparency uses an unknown packing');
+      }
     }
-    const packedWidth = Math.ceil(width / (1 << packing));
     const packed = this.pixels(packedWidth, height, true);
+    if (guesses) addGuesses(packed, packedWidth, guesses.modes, guesses.blockBits);
     const valueBits = 8 >> packing;
     const out = new Uint8Array(width * height);
     for (let y = 0, i = 0; y < height; y++) {

@@ -40,7 +40,7 @@ function makeHorse(changes: Partial<HorseCardData> = {}): HorseCardData {
     healthStatus: 'Excellent',
     displayedHealth: 'Excellent',
     feedHealth: 'Excellent',
-    imageUrl: '/images/breeds/american_saddlebred/bloodbay1.webp',
+    imageUrl: '/images/breeds/american_saddlebred/bloodbay.webp',
     precision: 18,
     strength: 14,
     speed: 21,
@@ -412,13 +412,12 @@ describe('bad health', () => {
 });
 
 describe('the picture', () => {
-  it('is the cut-out, and gives way to the initial when it cannot load', () => {
+  // Owner ruling 2026-12-23 (Equoria-6877c; authorises this change). Old: the cut-out beside a portrait on white.
+  // New: her one transparent portrait.
+  it('is her transparent portrait, and gives way to the initial when it cannot load', () => {
     renderLedger({ horses: [makeHorse()] });
     const picture = document.querySelector('.roster-ledger__picture img');
-    expect(picture).toHaveAttribute(
-      'src',
-      '/images/breeds/coatCutOuts/american_saddlebred/bloodbay1.webp'
-    );
+    expect(picture).toHaveAttribute('src', '/images/breeds/american_saddlebred/bloodbay.webp');
     fireEvent.error(picture!);
     expect(document.querySelector('.roster-ledger__picture img')).toBeNull();
     expect(document.querySelector('.roster-ledger__crest')).toHaveTextContent(/^E$/);

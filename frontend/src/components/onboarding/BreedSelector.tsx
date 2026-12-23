@@ -4,7 +4,7 @@
  * Grid (mobile) / list (desktop) breed picker used in the onboarding wizard.
  * Features:
  *  - View toggle: grid cards (mobile-default) ↔ list rows (desktop-default)
- *  - Breed cards with portrait placeholder, name and lore blurb (owner ruling
+ *  - Breed cards with the breed's picture, name and lore blurb (owner ruling
  *    2026-10-29 q292, Equoria-9kakx: no breed stat bars, radar or
  *    discipline-strength badges)
  *  - Gender selection (Mare / Stallion)
@@ -15,8 +15,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid, List, Search, Star, X } from 'lucide-react';
 import { type Breed } from '@/hooks/api/useBreeds';
-import { getBreedCategoryPlaceholder } from '@/lib/breed-images';
 import { Input } from '@/components/ui/form';
+import { BreedPicture } from './BreedPicture';
 import { HorseNameField } from './HorseNameField';
 import { GridSkeleton, ListSkeleton } from './BreedSelectorSkeletons';
 
@@ -80,16 +80,7 @@ function BreedCard({
           : 'border-[rgba(100,130,165,0.25)] bg-[rgba(10,22,50,0.5)] hover:border-[var(--alpha-gold-ember-40)] hover:bg-[rgba(10,22,50,0.7)]',
       ].join(' ')}
     >
-      {/* Portrait placeholder — category-distinct silhouette (Equoria-x83v4)
-          so the 300+ portrait-less breeds aren't all-identical. */}
-      <div className="w-full aspect-square rounded-lg mb-2 flex items-center justify-center bg-[var(--bg-midnight)] border border-[rgba(100,130,165,0.2)] overflow-hidden">
-        <img
-          src={getBreedCategoryPlaceholder(breed.name)}
-          alt={breed.name}
-          className="w-3/4 h-3/4 object-contain opacity-60"
-          loading="lazy"
-        />
-      </div>
+      <BreedPicture breedName={breed.name} size="card" />
 
       {/* Name */}
       <p className="text-xs font-semibold text-[var(--text-primary)] font-[var(--font-body)] leading-tight mb-1 truncate">
@@ -141,15 +132,7 @@ function BreedRow({
         data-breed-option={breed.id}
         className="w-full flex items-center gap-3 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-bright)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-night-sky)] rounded-xl"
       >
-        {/* Portrait thumbnail — category-distinct silhouette (Equoria-x83v4). */}
-        <div className="w-12 h-12 flex-shrink-0 rounded-lg flex items-center justify-center bg-[var(--bg-midnight)] border border-[rgba(100,130,165,0.2)] overflow-hidden">
-          <img
-            src={getBreedCategoryPlaceholder(breed.name)}
-            alt={breed.name}
-            className="w-8 h-8 object-contain opacity-60"
-            loading="lazy"
-          />
-        </div>
+        <BreedPicture breedName={breed.name} size="row" />
 
         {/* Name + lore preview */}
         <div className="flex-1 min-w-0">

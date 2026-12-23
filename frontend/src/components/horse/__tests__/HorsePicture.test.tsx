@@ -10,8 +10,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HorsePicture } from '../HorsePicture';
 
-const painting = '/images/breeds/morgan/bloodbay1.webp';
+const painting = '/images/breeds/morgan/bloodbay.webp';
 const css = readFileSync(path.resolve(__dirname, '../horsePicture.css'), 'utf8');
+const tokens = readFileSync(path.resolve(__dirname, '../../../styles/tokens.css'), 'utf8');
 
 describe('HorsePicture (Equoria-3tg70)', () => {
   it("shows the horse's own painting in a frame of the named size", () => {
@@ -24,6 +25,25 @@ describe('HorsePicture (Equoria-3tg70)', () => {
   it("shows the breed's picture when the horse has none of its own", () => {
     render(<HorsePicture imageUrl={null} breed={{ name: 'Morgan' }} alt="Hollow Lantern" />);
     expect(screen.getByRole('img')).toHaveAttribute('src', '/images/breeds/morgan.webp');
+  });
+
+  it('gives a horse with no background a wall to stand against, and a painted scene none', () => {
+    const { container, rerender } = render(
+      <HorsePicture imageUrl={painting} breed="Morgan" alt="" />
+    );
+    expect(container.querySelector('.horse-picture')).toHaveClass('horse-picture--standing');
+    // The breed's own transparent picture too.
+    rerender(<HorsePicture imageUrl={null} breed="Hackney Pony" alt="" />);
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      '/images/breeds/hackneyPony/standardbay.webp'
+    );
+    expect(container.querySelector('.horse-picture')).toHaveClass('horse-picture--standing');
+    rerender(<HorsePicture imageUrl={null} breed="Morgan" alt="" />);
+    expect(container.querySelector('.horse-picture')).not.toHaveClass('horse-picture--standing');
+    const wall = /\.horse-picture--standing \{[^}]*var\(--horse-picture-wall\)/;
+    expect(css).toMatch(wall);
+    expect(tokens).toMatch(/--horse-picture-wall:/);
   });
 
   it('stays out of the way of a screen reader when the name is beside it', () => {

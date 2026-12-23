@@ -31,7 +31,7 @@ import {
   type BreedSelectionValue,
   type Gender,
 } from '@/components/onboarding/BreedSelector';
-import { getHorseImage } from '@/lib/breed-images';
+import { HorsePicture } from '@/components/horse/HorsePicture';
 import { useBreeds } from '@/hooks/api/useBreeds';
 import { InlineError } from '@/components/ui/state/InlineError';
 import { horseNameRejection, horseNameRejectionCopy } from '@/lib/horseNamePolicy';
@@ -164,10 +164,11 @@ const ReadyStep: React.FC<ReadyStepProps> = ({ horseName, breedName, gender }) =
   <div className="text-center space-y-5">
     {/* Breed-specific horse image */}
     <div className="flex items-center justify-center">
-      <img
-        src={getHorseImage(null, breedName)}
+      <HorsePicture
+        imageUrl={null}
+        breed={breedName}
         alt={horseName || 'Your new horse'}
-        className="rounded-xl object-contain w-[160px] h-[129px] sm:w-[248px] sm:h-[200px]"
+        size="birth"
       />
     </div>
 

@@ -13,8 +13,7 @@ import { stallStandIns } from '@/lib/horseStallImage';
 import { PortraitGallery } from '../PortraitGallery';
 import type { PortraitStates } from '../PortraitBay';
 
-const largePortrait = '/images/breeds/american_saddlebred/bloodbay1.webp';
-const cutOut = '/images/breeds/coatCutOuts/american_saddlebred/bloodbay1.webp';
+const portrait = '/images/breeds/american_saddlebred/bloodbay.webp';
 
 /** A whole list row, so a field that must stay off the bay has a value to leak. */
 function makeHorse(changes: Partial<HorseListItemDto> = {}): HorseListItemDto {
@@ -29,7 +28,7 @@ function makeHorse(changes: Partial<HorseListItemDto> = {}): HorseListItemDto {
     healthStatus: 'Excellent',
     displayedHealth: 'Excellent',
     feedHealth: 'Excellent',
-    imageUrl: largePortrait,
+    imageUrl: portrait,
     precision: 811,
     strength: 812,
     speed: 813,
@@ -115,12 +114,13 @@ describe('a bay', () => {
 });
 
 describe('the picture', () => {
-  it('is the cut-out, never the large portrait, and waits until it is near', () => {
+  // Owner ruling 2026-12-23 (Equoria-6877c; authorises this change). Old: the portrait was on white and the bay
+  // showed its cut-out instead. New: the one portrait is transparent and stands in the bay itself.
+  it('is her one transparent portrait, and waits until it is near', () => {
     renderHorses([makeHorse()]);
-    expect(picture()).toHaveAttribute('src', cutOut);
+    expect(picture()).toHaveAttribute('src', portrait);
     expect(picture()).toHaveAttribute('loading', 'lazy');
     expect(picture()).toHaveAttribute('alt', '');
-    expect(document.body.innerHTML).not.toContain(largePortrait);
   });
 
   it('gives way to a crest with the initial when it cannot load, and comes back when it changes', () => {
@@ -130,13 +130,13 @@ describe('the picture', () => {
     expect(picture()).toBeNull();
     expect(bay().querySelector('.roster-portrait__crest')).toHaveTextContent(/^E$/);
 
-    const repainted = makeHorse({ imageUrl: largePortrait.replace('bloodbay1', 'copperbay1') });
+    const repainted = makeHorse({ imageUrl: portrait.replace('bloodbay', 'copperbay') });
     rerender(
       <MemoryRouter>
         <PortraitGallery horses={[repainted]} statesOf={() => wellStates} />
       </MemoryRouter>
     );
-    expect(picture()).toHaveAttribute('src', cutOut.replace('bloodbay1', 'copperbay1'));
+    expect(picture()).toHaveAttribute('src', portrait.replace('bloodbay', 'copperbay'));
   });
 
   it.each([
@@ -180,7 +180,7 @@ describe('winners', () => {
     ]);
     const frame = screen.getByTestId('horse-card-champion-frame-1');
     expect(within(screen.getAllByTestId('horse-card')[0]).getByText('Show winner')).toBeVisible();
-    expect(frame.querySelector('img')).toHaveAttribute('src', cutOut);
+    expect(frame.querySelector('img')).toHaveAttribute('src', portrait);
     // Its four gold corners, drawn over the opening.
     expect(frame.querySelectorAll('.roster-portrait__winner > [aria-hidden="true"]')).toHaveLength(
       4

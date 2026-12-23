@@ -12,7 +12,7 @@
  */
 
 import { useState } from 'react';
-import { getBreedCutOut, getHorseStallImage, isOwnPortrait } from '@/lib/horseStallImage';
+import { findColorPicture, getBreedCutOut } from '@/lib/horseStallImage';
 
 export type HorseStallPictureState = 'ownPortrait' | 'breedPicture' | 'none' | 'failed';
 
@@ -38,8 +38,7 @@ export function useHorseStallPicture(
 ): HorseStallPicture {
   const [failedPaths, setFailedPaths] = useState<readonly string[]>([]);
 
-  const image = getHorseStallImage(imageUrl, breedName);
-  const own = isOwnPortrait(image) ? image.src : null;
+  const own = findColorPicture(imageUrl);
   const chosen = own ?? getBreedCutOut(breedName);
 
   let state: HorseStallPictureState;

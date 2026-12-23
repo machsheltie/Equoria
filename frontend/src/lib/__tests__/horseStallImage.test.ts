@@ -1,47 +1,66 @@
 /**
  * The stall picture chooser (Equoria-mz0at.1), checked against the real picture
- * files: every painted portrait has a transparent cut-out, and every form a
- * stored imageUrl can take leads to a cut-out that exists or to the stand-in.
+ * files: every horse picture is transparent, and every form a stored imageUrl can
+ * take leads to a picture that exists or to the stand-in.
+ *
+ * Owner ruling 2026-12-23 (Equoria-6877c), which authorises these changes: "we are just
+ * going to have 1 variety of each horses named color instead of 2 ... I need them to
+ * remain with transparent backgrounds."
+ * Old contract: a color had one or more numbered portraits on white (nonfadingblack1.webp),
+ * each with a transparent copy in coatCutOuts for the stall. New: one transparent picture
+ * per color (nonfadingblack.webp), which every page shows.
+ *
  * The checks that look inside each cut-out (the horse is whole and nothing else
  * is left) are in horseCutOuts.part<n>.test.ts.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { getHorseImage } from '../breed-images';
+import { getBreedColorPicture, getHorseImage } from '../breed-images';
 import { getHorseStallImage, getStallStandIn, stallStandIns } from '../horseStallImage';
+import { readWebpAlpha } from './webpAlpha';
 import {
   approvedCutOutShapes,
   breedPictures,
   breeds,
-  coatFolders,
-  coatPortraits,
+  colorFolders,
+  colorPictures,
   cutOutParts,
   hairGaps,
   paintedBreeds,
   pictures,
   publicFolder,
-  saddlebredCutOuts,
   saddlebreds,
   withoutEnding,
 } from './horseCutOutChecks';
 
-/** True when a WebP file carries an alpha channel (VP8X header, alpha flag). */
+/** True when a WebP file carries an alpha channel (VP8X header, alpha flag) and its top row is clear. */
 function isTransparentWebp(url: string): boolean {
   const bytes = readFileSync(join(publicFolder, url));
-  return bytes.toString('latin1', 12, 16) === 'VP8X' && (bytes[20] & 0x10) !== 0;
+  if (bytes.toString('latin1', 12, 16) !== 'VP8X' || (bytes[20] & 0x10) === 0) return false;
+  const { width, alpha } = readWebpAlpha(bytes);
+  return alpha.subarray(0, width).every((value) => value === 0);
 }
 
-describe('cut-outs on disk', () => {
-  it.each(paintedBreeds)('covers every %s portrait', (folder, paintings) => {
-    const portraits = pictures(folder, /./);
-    expect(portraits).toHaveLength(paintings);
-    const cutOuts = pictures(folder.replace(breeds, `${breeds}/coatCutOuts`), /./);
-    expect(cutOuts.sort()).toEqual(portraits.sort());
+/** Every breed in the game, by its data file. */
+const breedNames = readdirSync(join(process.cwd(), '../backend/data/breeds'))
+  .filter((file) => file.endsWith('.txt'))
+  .map((file) => file.slice(0, -'.txt'.length));
+
+describe('pictures on disk', () => {
+  it.each(paintedBreeds)('%s has one picture per color', (folder, paintings) => {
+    const files = pictures(folder, /./);
+    expect(files).toHaveLength(paintings);
+    // A second picture of a color has a number (bloodbay2.webp) or another ending.
+    expect(files.filter((file) => !/^[a-z]+\.webp$/.test(file))).toEqual([]);
+    expect(files.filter((file) => file.includes('sealskin'))).toEqual([]);
   });
 
   it('covers all 9 breed pictures, and every painted breed is checked here', () => {
-    expect(pictures(`${breeds}/coatCutOuts`, /./).sort()).toEqual([...coatFolders].sort());
+    const folders = readdirSync(join(publicFolder, breeds), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => name);
+    expect(folders.sort()).toEqual([...colorFolders, 'cutout'].sort());
     expect(breedPictures).toHaveLength(9);
     expect(pictures(`${breeds}/cutout`, /./).sort()).toEqual(
       breedPictures.map((file) => `${withoutEnding(file)}.webp`).sort()
@@ -49,12 +68,12 @@ describe('cut-outs on disk', () => {
   });
 
   it.each([
-    ...coatPortraits.map((file) => [`${breeds}/${file}`, `${breeds}/coatCutOuts/${file}`]),
+    ...colorPictures.map((file) => [`${breeds}/${file}`, `${breeds}/${file}`]),
     ...breedPictures.map((file) => [
       `${breeds}/${file}`,
       `${breeds}/cutout/${withoutEnding(file)}.webp`,
     ]),
-  ])('%s has its own transparent cut-out', (portrait, cutOut) => {
+  ])('%s stands in the stall on a transparent background', (portrait, cutOut) => {
     expect(getHorseStallImage(portrait, 'American Saddlebred')).toEqual({
       kind: 'cutOut',
       src: cutOut,
@@ -66,7 +85,7 @@ describe('cut-outs on disk', () => {
 describe('every cut-out holds the whole horse and nothing else', () => {
   it('has an approved shape for each cut-out and no others', () => {
     const files = [
-      ...coatPortraits.map((file) => `coatCutOuts/${file}`),
+      ...colorPictures,
       ...pictures(`${breeds}/cutout`, /./).map((file) => `cutout/${file}`),
     ];
     expect(Object.keys(approvedCutOutShapes).sort()).toEqual(files.sort());
@@ -88,21 +107,21 @@ describe('every cut-out holds the whole horse and nothing else', () => {
 
 describe('every horse is whole and solid', () => {
   it('names hair gaps only for pictures that exist', () => {
-    expect(Object.keys(hairGaps).filter((file) => !coatPortraits.includes(file))).toEqual([]);
+    expect(Object.keys(hairGaps).filter((file) => !colorPictures.includes(file))).toEqual([]);
   });
 });
 
 describe('getHorseStallImage: every stored form', () => {
-  const blackCutOut = { kind: 'cutOut', src: `${saddlebredCutOuts}/nonfadingblack1.webp` };
+  const blackCutOut = { kind: 'cutOut', src: `${saddlebreds}/nonfadingblack.webp` };
 
   it.each([
-    `${saddlebreds}/nonfadingblack1.webp`,
-    `${saddlebreds}/nonfadingblack1.png`,
-    `${saddlebreds}/nonfadingblack1.webp?v=2`,
-    'images/breeds/american_saddlebred/nonfadingblack1.webp',
-    `https://playequoria.com${saddlebreds}/nonfadingblack1.webp`,
-    `  ${saddlebreds}/nonfadingblack1.webp `,
-  ])('finds the cut-out for %s', (stored) => {
+    `${saddlebreds}/nonfadingblack.webp`,
+    `${saddlebreds}/nonfadingblack.png`,
+    `${saddlebreds}/nonfadingblack.webp?v=2`,
+    'images/breeds/american_saddlebred/nonfadingblack.webp',
+    `https://playequoria.com${saddlebreds}/nonfadingblack.webp`,
+    `  ${saddlebreds}/nonfadingblack.webp `,
+  ])('finds the picture for %s', (stored) => {
     expect(getHorseStallImage(stored, 'American Saddlebred')).toEqual(blackCutOut);
   });
 
@@ -126,9 +145,9 @@ describe('getHorseStallImage: every stored form', () => {
     'https://example.com/horse.jpg',
     '/placeholder.svg',
     `${breeds}/category-draft.svg`,
-    `${saddlebreds}/nonfadingblack3.webp`,
-    `${saddlebreds}/notapainting1.webp`,
-    `${saddlebreds}/constructor1.webp`,
+    // A numbered name is from before Equoria-6877c: those files are gone.
+    `${saddlebreds}/nonfadingblack1.webp`,
+    `${breeds}/cutout/nonfadingblack.webp`,
   ])('uses the stand-in for a picture with no cut-out: %s', (stored) => {
     expect(getHorseStallImage(stored, 'American Saddlebred')).toEqual(
       getStallStandIn('American Saddlebred')
@@ -151,8 +170,25 @@ describe('the stand-in', () => {
 });
 
 describe('roster and shop pictures', () => {
+  it.each([
+    ['Abaco Barb', 'abacoBarb'],
+    ['Abyssinian', 'abyssinian'],
+    ['Adaev', 'adaev'],
+    ['Aegidienberger', 'aegidienberger'],
+    ['Akhal-Teke', 'akhal-teke'],
+    ['Alter Real', 'alterReal'],
+    ['Hackney Pony', 'hackneyPony'],
+  ])('a breed picture for the %s, and only for it', (breed, folder) => {
+    const picture = `${breeds}/${folder}/standardbay.webp`;
+    expect(getBreedColorPicture(breed)).toBe(picture);
+    expect(getHorseImage(null, breed)).toBe(picture);
+    expect(existsSync(join(publicFolder, picture))).toBe(true);
+    const others = breedNames.filter((name) => name !== breed);
+    expect(others.filter((name) => getHorseImage(null, name) === picture)).toEqual([]);
+  });
+
   it('still get the original portraits', () => {
-    const portrait = `${saddlebreds}/nonfadingblack1.webp`;
+    const portrait = `${saddlebreds}/nonfadingblack.webp`;
     expect(getHorseImage(portrait, 'American Saddlebred')).toBe(portrait);
     expect(getHorseImage(null, 'Friesian')).toBe(`${breeds}/friesian.jpg`);
   });

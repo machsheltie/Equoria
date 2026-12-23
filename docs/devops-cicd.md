@@ -509,7 +509,7 @@ was still logging passing files when it was cancelled. A third of its test time
 was one file, `horseStallImage.test.ts`, which decodes every coat painting
 pixel by pixel (about four times slower under coverage) and grew with each set
 of paintings. A shard cannot split a file, so those checks now sit in
-`horseCutOuts.part1.test.ts` to `part8`. A file that reads many pictures should
+`horseCutOuts.part1.test.ts` to `part11`. A file that reads many pictures should
 be dealt out the same way.
 
 `Frontend Tests (Vitest)` is the required check and stands for all four. It

@@ -1,0 +1,43 @@
+/* A breed's picture in the breed chooser (BreedPicture.tsx). */
+
+.breed-picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(100, 130, 165, 0.2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-midnight);
+}
+
+.breed-picture > img {
+  width: 75%;
+  height: 75%;
+  min-height: 0;
+  object-fit: contain;
+  opacity: 0.6;
+}
+
+.breed-picture--card {
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: var(--space-2);
+}
+
+.breed-picture--row {
+  width: 3rem;
+  height: 3rem;
+}
+
+/* A painted horse has no background: it stands on the lower edge, against a lamplit wall. */
+.breed-picture--standing {
+  background: var(--horse-picture-wall);
+}
+
+.breed-picture--standing > img {
+  width: 100%;
+  height: 100%;
+  padding: 5% 5% 0;
+  object-position: center bottom;
+  opacity: 1;
+}

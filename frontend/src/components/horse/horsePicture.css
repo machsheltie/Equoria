@@ -29,6 +29,17 @@
   object-fit: contain;
 }
 
+/* A horse with no background of its own stands on the lower edge, lit from above so
+   a black one still shows, with room round it. */
+.horse-picture--standing {
+  background: var(--horse-picture-ground, var(--horse-picture-wall));
+}
+
+.horse-picture--standing > img {
+  padding: 5% 5% 0;
+  object-position: center bottom;
+}
+
 /* Beside a taller block of words: keep the shape, do not stretch to its height. */
 .horse-picture--card,
 .horse-picture--home,

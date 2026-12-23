@@ -341,15 +341,14 @@ describe('who looks out', () => {
     expect(link).toHaveAccessibleDescription(standInNote);
   });
 
+  // Owner ruling 2026-12-23 (Equoria-6877c; authorises this change). Old: goldenbay1.webp on white, with its
+  // cut-out in coatCutOuts. New: one transparent goldenbay.webp, shown everywhere.
   it('her own portrait: no line', async () => {
-    const imageUrl = '/images/breeds/american_saddlebred/goldenbay1.webp';
+    const imageUrl = '/images/breeds/american_saddlebred/goldenbay.webp';
     serveYard({ openings: [opening(11, 'Emberdawn', { breed: 'American Saddlebred', imageUrl })] });
     renderYard();
     const link = await screen.findByRole('link', { name: /^Emberdawn/ });
-    expect(stall(1).querySelector('img')).toHaveAttribute(
-      'src',
-      '/images/breeds/coatCutOuts/american_saddlebred/goldenbay1.webp'
-    );
+    expect(stall(1).querySelector('img')).toHaveAttribute('src', imageUrl);
     expect(stall(1).querySelector('.yard-honors__note')).toBeNull();
     expect(link).not.toHaveAttribute('aria-describedby');
   });

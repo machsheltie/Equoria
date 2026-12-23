@@ -25,6 +25,9 @@ import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import HealthBadge from '../../components/horse/HealthBadge';
 import PregnancyFeedingPanel from '../../components/horse/PregnancyFeedingPanel';
 import { getHorseImage, getHorseImageStyle } from '@/lib/breed-images';
+import { findColorPicture } from '@/lib/horseStallImage';
+import { cn } from '@/lib/utils';
+import '@/components/horse/horsePicture.css';
 import { InlineError } from '@/components/ui/state/InlineError';
 import { horseNameMaxLength, isUnnamed } from '@/lib/horseNamePolicy';
 import { rosterReturnPath, rosterReturnState } from '@/lib/rosterPlace';
@@ -70,6 +73,7 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
     refetch,
   });
   const horseIsUnnamed = isUnnamed(horse.name);
+  const picture = getHorseImage(horse.imageUrl, horse.breed);
 
   // Shared metadata block rendered inside the EntityHeader metadata slot.
   const identityMetadata = (
@@ -205,9 +209,15 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
             }}
             className="py-0"
             image={
-              <div className="w-32 md:w-64 rounded-[var(--radius-lg)] border border-[var(--glass-hover)] overflow-hidden bg-[var(--glass-bg)]">
+              <div
+                className={cn(
+                  'w-32 md:w-64 rounded-[var(--radius-lg)] border border-[var(--glass-hover)] overflow-hidden',
+                  // A color picture has no background: it stands against the same wall as in every small frame.
+                  findColorPicture(picture) ? 'horse-picture--standing' : 'bg-[var(--glass-bg)]'
+                )}
+              >
                 <img
-                  src={getHorseImage(horse.imageUrl, horse.breed)}
+                  src={picture}
                   alt={horseIsUnnamed ? 'A horse who has not been named yet' : horse.name}
                   /* No height on the frame: the picture sets it, so the whole horse
                      shows whatever the picture's shape. width and height only hold

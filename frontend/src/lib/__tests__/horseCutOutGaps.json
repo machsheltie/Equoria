@@ -1,114 +1,177 @@
 {
-  "abacoBarb/bayroan1.webp": [[804, 35]],
-  "abacoBarb/blacksealbrown1.webp": [[465, 218]],
-  "abacoBarb/bloodbay1.webp": [
-    [829, 63],
-    [662, 76],
-    [564, 138]
+  "abacoBarb/bayroan.webp": [
+    [757, 41],
+    [669, 75],
+    [661, 80],
+    [606, 114],
+    [504, 198],
+    [805, 35]
   ],
-  "abacoBarb/chocolatesealbrown1.webp": [
+  "abacoBarb/blacksealbrown.webp": [[469, 218]],
+  "abacoBarb/bloodbay.webp": [
+    [664, 76],
+    [568, 136],
+    [563, 142]
+  ],
+  "abacoBarb/blueroan.webp": [
+    [839, 62],
+    [570, 143],
+    [479, 212]
+  ],
+  "abacoBarb/chocolatesealbrown.webp": [
+    [733, 52],
     [705, 59],
-    [474, 214],
-    [445, 232],
-    [738, 47]
-  ],
-  "abacoBarb/copperbay1.webp": [
-    [829, 55],
-    [700, 57],
-    [832, 57]
-  ],
-  "abacoBarb/darkchestnut1.webp": [
-    [662, 81],
-    [572, 143],
-    [568, 148],
-    [525, 182],
-    [522, 182],
-    [513, 197],
-    [453, 229]
-  ],
-  "abacoBarb/darksealbrown1.webp": [
-    [831, 61],
-    [838, 68],
-    [577, 141]
-  ],
-  "abacoBarb/goldenchestnut1.webp": [
-    [846, 77],
-    [504, 195],
-    [506, 195],
-    [504, 199],
-    [661, 78],
-    [859, 86],
-    [660, 79],
-    [503, 200]
-  ],
-  "abacoBarb/honeybay1.webp": [
-    [643, 87],
-    [632, 97],
-    [519, 185],
-    [517, 186],
-    [803, 33]
-  ],
-  "abacoBarb/lightchestnut1.webp": [
-    [604, 113],
-    [842, 70],
-    [611, 109],
-    [851, 80],
-    [615, 108]
-  ],
-  "abacoBarb/lightsealbrown1.webp": [
-    [850, 87],
-    [586, 127],
-    [584, 128],
-    [582, 131],
-    [521, 185],
-    [486, 205]
-  ],
-  "abacoBarb/liverchestnut1.webp": [
-    [736, 50],
-    [732, 52],
-    [857, 79],
-    [565, 149],
-    [513, 195]
-  ],
-  "abacoBarb/mahoganybay1.webp": [
-    [857, 104],
-    [598, 114],
-    [578, 129],
-    [567, 141],
-    [562, 146],
-    [561, 149]
-  ],
-  "abacoBarb/mahoganysealbrown1.webp": [
-    [854, 90],
     [509, 196],
-    [468, 214],
-    [451, 228]
+    [446, 232]
   ],
-  "abacoBarb/nonfadingblack1.webp": [
-    [526, 180],
-    [445, 231],
-    [736, 49],
-    [758, 41]
+  "abacoBarb/copperbay.webp": [
+    [707, 56],
+    [833, 57],
+    [700, 58],
+    [574, 133],
+    [522, 185],
+    [519, 186]
   ],
-  "abacoBarb/redchestnut1.webp": [
-    [610, 115],
-    [588, 131]
+  "abacoBarb/darkchestnut.webp": [
+    [662, 81],
+    [857, 92],
+    [634, 100],
+    [566, 142],
+    [577, 139],
+    [572, 144],
+    [537, 169],
+    [521, 182],
+    [510, 197]
   ],
-  "abacoBarb/redroan1.webp": [
+  "abacoBarb/darksealbrown.webp": [
+    [832, 60],
+    [839, 68],
+    [663, 79],
+    [855, 81],
+    [654, 84],
+    [575, 142],
+    [511, 193],
+    [444, 234],
+    [769, 46]
+  ],
+  "abacoBarb/fadingblack.webp": [
+    [570, 141],
+    [568, 142],
+    [540, 169]
+  ],
+  "abacoBarb/goldenbay.webp": [
+    [818, 50],
+    [840, 71],
+    [661, 81]
+  ],
+  "abacoBarb/goldenchestnut.webp": [
+    [852, 81],
+    [655, 82],
+    [653, 83],
+    [533, 173],
+    [503, 197],
+    [502, 199]
+  ],
+  "abacoBarb/honeybay.webp": [
+    [845, 72],
+    [856, 91],
+    [858, 95],
+    [609, 113],
+    [521, 186],
+    [804, 34]
+  ],
+  "abacoBarb/lightchestnut.webp": [
+    [830, 58],
+    [835, 60],
+    [848, 75],
+    [617, 109],
+    [613, 111],
+    [599, 120]
+  ],
+  "abacoBarb/lightsealbrown.webp": [
+    [851, 86],
+    [577, 134],
+    [544, 168],
+    [522, 184],
+    [519, 186],
+    [491, 204]
+  ],
+  "abacoBarb/liverchestnut.webp": [
+    [736, 50],
+    [733, 51],
+    [856, 79],
+    [633, 96],
+    [562, 151],
+    [510, 199],
+    [494, 206]
+  ],
+  "abacoBarb/mahoganybay.webp": [
+    [857, 103],
+    [569, 139],
+    [562, 146]
+  ],
+  "abacoBarb/mahoganysealbrown.webp": [
+    [831, 59],
+    [576, 130],
+    [506, 190],
+    [467, 214],
+    [450, 228],
+    [448, 229],
+    [443, 233]
+  ],
+  "abacoBarb/nonfadingblack.webp": [
+    [844, 67],
+    [521, 182],
+    [478, 209],
+    [441, 234],
+    [766, 43]
+  ],
+  "abacoBarb/redchestnut.webp": [
+    [703, 58],
+    [836, 60],
+    [700, 59],
+    [843, 64],
+    [661, 83],
+    [545, 170]
+  ],
+  "abacoBarb/redroan.webp": [
     [668, 74],
-    [571, 140]
+    [665, 75],
+    [631, 96],
+    [606, 112]
   ],
-  "abacoBarb/sealbrownroan1.webp": [
-    [753, 40],
-    [816, 49],
-    [831, 60],
-    [656, 82],
-    [520, 183]
+  "abacoBarb/sealbrownroan.webp": [
+    [749, 39],
+    [754, 40],
+    [850, 78],
+    [661, 81],
+    [849, 88],
+    [851, 90],
+    [610, 108],
+    [607, 109],
+    [546, 165],
+    [468, 214]
   ],
-  "abacoBarb/standardbay1.webp": [[531, 173]],
-  "abacoBarb/standardchestnut1.webp": [[568, 143]],
-  "abacoBarb/wildbay1.webp": [[447, 232]],
-  "abaga/blacksealbrown1.webp": [
+  "abacoBarb/standardbay.webp": [
+    [534, 173],
+    [531, 174],
+    [470, 214]
+  ],
+  "abacoBarb/standardchestnut.webp": [
+    [662, 76],
+    [859, 106],
+    [520, 185]
+  ],
+  "abacoBarb/standardsealbrown.webp": [
+    [611, 111],
+    [571, 136],
+    [472, 214]
+  ],
+  "abacoBarb/wildbay.webp": [
+    [546, 166],
+    [445, 235]
+  ],
+  "abaga/blacksealbrown.webp": [
     [671, 37],
     [667, 38],
     [793, 77],
@@ -116,7 +179,7 @@
     [800, 118],
     [808, 117]
   ],
-  "abaga/chocolatesealbrown1.webp": [
+  "abaga/chocolatesealbrown.webp": [
     [703, 32],
     [649, 47],
     [634, 57],
@@ -131,7 +194,7 @@
     [467, 171],
     [684, 32]
   ],
-  "abaga/darksealbrown1.webp": [
+  "abaga/darksealbrown.webp": [
     [673, 37],
     [648, 48],
     [779, 56],
@@ -143,7 +206,7 @@
     [523, 131],
     [673, 37]
   ],
-  "abaga/fadingblack1.webp": [
+  "abaga/fadingblack.webp": [
     [777, 50],
     [779, 51],
     [782, 53],
@@ -153,18 +216,18 @@
     [805, 128],
     [420, 193]
   ],
-  "abaga/lightsealbrown1.webp": [
+  "abaga/lightsealbrown.webp": [
     [778, 51],
     [809, 113],
     [803, 123],
     [807, 130]
   ],
-  "abaga/mahoganysealbrown1.webp": [
+  "abaga/mahoganysealbrown.webp": [
     [809, 104],
     [807, 130],
     [804, 128]
   ],
-  "abaga/nonfadingblack1.webp": [
+  "abaga/nonfadingblack.webp": [
     [782, 59],
     [784, 61],
     [785, 64],
@@ -177,11 +240,7 @@
     [409, 195],
     [406, 196]
   ],
-  "abaga/sealskin1.webp": [
-    [802, 122],
-    [807, 131]
-  ],
-  "abaga/standardsealbrown1.webp": [
+  "abaga/standardsealbrown.webp": [
     [780, 55],
     [602, 69],
     [795, 79],
@@ -191,7 +250,7 @@
     [534, 119],
     [505, 144]
   ],
-  "abyssinian/baydun1.webp": [
+  "abyssinian/baydun.webp": [
     [682, 47],
     [671, 50],
     [623, 68],
@@ -203,7 +262,7 @@
     [444, 187],
     [710, 39]
   ],
-  "abyssinian/baydunroan1.webp": [
+  "abyssinian/baydunroan.webp": [
     [700, 43],
     [698, 44],
     [669, 51],
@@ -213,33 +272,32 @@
     [475, 168],
     [472, 169]
   ],
-  "abyssinian/bayroan1.webp": [
+  "abyssinian/bayroan.webp": [
     [695, 44],
     [616, 72],
     [612, 73],
     [609, 76],
     [561, 111]
   ],
-  "abyssinian/blacksealbrown1.webp": [
-    [624, 67],
-    [561, 111],
+  "abyssinian/blacksealbrown.webp": [
+    [621, 67],
+    [562, 111],
     [477, 164],
-    [453, 181],
-    [707, 37]
+    [454, 181],
+    [708, 36]
   ],
-  "abyssinian/bloodbay1.webp": [
-    [700, 43],
-    [696, 45],
-    [692, 48],
-    [663, 54],
-    [622, 68],
-    [595, 87],
-    [559, 113],
-    [462, 179],
-    [460, 180],
-    [707, 40]
+  "abyssinian/bloodbay.webp": [
+    [699, 43],
+    [697, 44],
+    [693, 48],
+    [667, 54],
+    [623, 68],
+    [594, 87],
+    [561, 113],
+    [461, 179],
+    [458, 180]
   ],
-  "abyssinian/blueroan1.webp": [
+  "abyssinian/blueroan.webp": [
     [669, 51],
     [623, 66],
     [801, 101],
@@ -247,7 +305,7 @@
     [454, 181],
     [704, 39]
   ],
-  "abyssinian/buckskinroan1.webp": [
+  "abyssinian/buckskinroan.webp": [
     [700, 43],
     [669, 52],
     [622, 69],
@@ -255,164 +313,161 @@
     [480, 164],
     [463, 178]
   ],
-  "abyssinian/buttermilkbuckskin1.webp": [
+  "abyssinian/buttermilkbuckskin.webp": [
     [621, 69],
-    [559, 113],
+    [562, 113],
     [455, 183],
     [709, 41]
   ],
-  "abyssinian/chocolatepalomino1.webp": [
+  "abyssinian/chocolatepalomino.webp": [
     [627, 66],
-    [562, 111],
-    [709, 39]
+    [565, 111],
+    [711, 38]
   ],
-  "abyssinian/chocolatesealbrown1.webp": [
-    [698, 44],
-    [667, 53],
-    [621, 68],
-    [560, 112],
-    [462, 176],
-    [708, 39]
-  ],
-  "abyssinian/classicbuckskin1.webp": [
-    [669, 52],
-    [666, 53],
-    [626, 68],
-    [793, 66],
-    [802, 106],
-    [562, 113],
-    [478, 166],
-    [454, 183],
-    [705, 40]
-  ],
-  "abyssinian/classicpalomino1.webp": [
-    [797, 80],
-    [560, 111],
-    [710, 37]
-  ],
-  "abyssinian/copperbay1.webp": [
+  "abyssinian/chocolatesealbrown.webp": [
+    [697, 44],
     [668, 53],
-    [664, 54],
-    [619, 69],
-    [600, 86],
-    [598, 87],
-    [596, 88],
+    [621, 68],
     [562, 112],
+    [461, 176],
+    [706, 39]
+  ],
+  "abyssinian/classicbuckskin.webp": [
+    [668, 52],
+    [665, 53],
+    [623, 68],
+    [793, 65],
+    [802, 105],
+    [561, 113],
+    [477, 166],
+    [454, 183],
+    [707, 40]
+  ],
+  "abyssinian/classicpalomino.webp": [
+    [796, 80],
+    [563, 111],
+    [709, 37]
+  ],
+  "abyssinian/copperbay.webp": [
+    [667, 53],
+    [663, 54],
+    [623, 69],
+    [599, 86],
+    [597, 87],
+    [595, 88],
+    [563, 112],
     [709, 39]
   ],
-  "abyssinian/copperbuckskin1.webp": [
-    [661, 52],
-    [620, 67],
-    [560, 112],
-    [456, 181],
-    [706, 40]
+  "abyssinian/copperbuckskin.webp": [
+    [666, 51],
+    [624, 67],
+    [561, 112],
+    [458, 181],
+    [704, 40]
   ],
-  "abyssinian/cremello1.webp": [
-    [665, 51],
-    [626, 66],
-    [562, 110],
+  "abyssinian/cremello.webp": [
+    [668, 50],
+    [624, 66],
+    [561, 110],
     [479, 164],
-    [477, 165],
-    [709, 39]
+    [476, 165],
+    [704, 40]
   ],
-  "abyssinian/cremellodun1.webp": [
+  "abyssinian/cremellodun.webp": [
     [701, 40],
     [666, 50],
     [671, 51],
     [623, 66],
     [562, 110]
   ],
-  "abyssinian/dapplegrey1.webp": [
-    [621, 68],
-    [592, 89],
-    [562, 113],
-    [712, 38]
+  "abyssinian/dapplegrey.webp": [
+    [623, 68],
+    [593, 88],
+    [561, 113],
+    [709, 38]
   ],
-  "abyssinian/darkchestnut1.webp": [
-    [696, 44],
-    [695, 45],
-    [625, 66],
-    [562, 110],
-    [710, 39]
+  "abyssinian/darkchestnut.webp": [
+    [697, 43],
+    [694, 45],
+    [623, 66],
+    [561, 110]
   ],
-  "abyssinian/darkpalomino1.webp": [
-    [705, 42],
-    [625, 68],
-    [801, 102],
-    [566, 111],
-    [481, 164],
-    [708, 39]
+  "abyssinian/darkpalomino.webp": [
+    [704, 42],
+    [623, 68],
+    [801, 101],
+    [565, 111],
+    [481, 164]
   ],
-  "abyssinian/darksealbrown1.webp": [
-    [621, 69],
-    [560, 113],
-    [480, 166],
-    [457, 183],
-    [707, 40]
+  "abyssinian/darksealbrown.webp": [
+    [625, 69],
+    [563, 113],
+    [479, 166],
+    [456, 183],
+    [709, 39]
   ],
-  "abyssinian/dunalino1.webp": [
+  "abyssinian/dunalino.webp": [
     [704, 41],
     [696, 46],
     [624, 68],
     [565, 111],
     [456, 182]
   ],
-  "abyssinian/dunskin1.webp": [
+  "abyssinian/dunskin.webp": [
     [667, 52],
     [622, 66],
     [792, 74],
     [563, 109],
     [703, 40]
   ],
-  "abyssinian/fadingblack1.webp": [
-    [668, 53],
-    [664, 54],
-    [622, 68],
-    [562, 112],
-    [707, 39]
+  "abyssinian/fadingblack.webp": [
+    [667, 53],
+    [663, 54],
+    [624, 68],
+    [563, 112],
+    [709, 38]
   ],
-  "abyssinian/fleabittengrey1.webp": [
-    [704, 40],
-    [697, 44],
-    [619, 67],
-    [565, 111],
-    [711, 37]
+  "abyssinian/fleabittengrey.webp": [
+    [703, 40],
+    [696, 44],
+    [623, 67],
+    [563, 111]
   ],
-  "abyssinian/goldenbay1.webp": [
+  "abyssinian/goldenbay.webp": [
+    [698, 44],
+    [665, 51],
+    [621, 67],
+    [562, 111]
+  ],
+  "abyssinian/goldenbuckskin.webp": [
+    [666, 52],
     [621, 68],
-    [561, 111],
-    [713, 37]
+    [581, 98],
+    [799, 102],
+    [561, 112],
+    [704, 40]
   ],
-  "abyssinian/goldenbuckskin1.webp": [
-    [668, 52],
-    [621, 68],
-    [582, 98],
-    [800, 102],
-    [559, 112],
-    [705, 40]
+  "abyssinian/goldenchestnut.webp": [
+    [669, 51],
+    [623, 67],
+    [564, 111],
+    [706, 39]
   ],
-  "abyssinian/goldenchestnut1.webp": [
-    [670, 51],
-    [618, 68],
-    [561, 111],
-    [705, 39]
-  ],
-  "abyssinian/goldenpalomino1.webp": [
-    [705, 43],
-    [703, 44],
-    [700, 46],
+  "abyssinian/goldenpalomino.webp": [
+    [704, 43],
+    [702, 44],
+    [699, 46],
     [672, 52],
     [630, 67],
-    [566, 111],
-    [709, 40]
+    [566, 111]
   ],
-  "abyssinian/grulla1.webp": [
+  "abyssinian/grulla.webp": [
     [694, 45],
     [666, 53],
     [622, 68],
     [562, 111]
   ],
-  "abyssinian/grullaroan1.webp": [
+  "abyssinian/grullaroan.webp": [
     [698, 44],
     [668, 54],
     [663, 55],
@@ -424,78 +479,75 @@
     [516, 147],
     [438, 191]
   ],
-  "abyssinian/honeybay1.webp": [
-    [556, 112],
-    [704, 39]
+  "abyssinian/honeybay.webp": [
+    [559, 112],
+    [705, 38]
   ],
-  "abyssinian/isabellapalomino1.webp": [
-    [622, 67],
-    [562, 110],
-    [710, 39]
+  "abyssinian/isabellapalomino.webp": [
+    [626, 67],
+    [563, 110],
+    [707, 39]
   ],
-  "abyssinian/lightchestnut1.webp": [
-    [671, 53],
-    [559, 113],
-    [456, 182],
-    [706, 42]
+  "abyssinian/lightchestnut.webp": [
+    [703, 43],
+    [624, 68],
+    [564, 112],
+    [455, 183]
   ],
-  "abyssinian/lightdapplegrey1.webp": [
-    [627, 68],
-    [562, 112],
-    [711, 38]
+  "abyssinian/lightdapplegrey.webp": [
+    [623, 68],
+    [564, 112],
+    [712, 37]
   ],
-  "abyssinian/lightpalomino1.webp": [
+  "abyssinian/lightpalomino.webp": [
     [701, 45],
-    [697, 48],
-    [627, 69],
+    [696, 48],
+    [625, 69],
     [563, 113],
-    [464, 178],
-    [710, 41]
+    [463, 178]
   ],
-  "abyssinian/lightsealbrown1.webp": [
-    [667, 53],
-    [622, 67],
-    [567, 106],
-    [560, 111],
-    [707, 38]
+  "abyssinian/lightsealbrown.webp": [
+    [666, 53],
+    [624, 67],
+    [566, 106],
+    [561, 111],
+    [708, 38]
   ],
-  "abyssinian/liverchestnut1.webp": [
-    [623, 66],
+  "abyssinian/liverchestnut.webp": [
+    [624, 66],
     [562, 111],
     [710, 38]
   ],
-  "abyssinian/mahoganybay1.webp": [
-    [702, 41],
-    [700, 42],
-    [697, 44],
-    [693, 47],
-    [669, 51],
-    [786, 60],
-    [620, 67],
-    [789, 63],
-    [560, 112],
-    [707, 39]
-  ],
-  "abyssinian/mahoganysealbrown1.webp": [
+  "abyssinian/mahoganybay.webp": [
     [701, 41],
     [699, 42],
     [696, 44],
+    [692, 47],
+    [666, 51],
+    [785, 60],
+    [622, 67],
+    [789, 62],
+    [559, 112]
+  ],
+  "abyssinian/mahoganysealbrown.webp": [
+    [700, 41],
+    [698, 42],
+    [695, 44],
     [668, 51],
-    [665, 52],
-    [621, 67],
-    [800, 102],
-    [561, 112],
-    [713, 37]
+    [664, 52],
+    [624, 67],
+    [800, 101],
+    [562, 112]
   ],
-  "abyssinian/nonfadingblack1.webp": [
+  "abyssinian/nonfadingblack.webp": [
     [667, 52],
-    [664, 53],
-    [625, 68],
-    [566, 108],
-    [560, 112],
-    [708, 39]
+    [663, 53],
+    [622, 68],
+    [565, 108],
+    [561, 112],
+    [709, 39]
   ],
-  "abyssinian/palominoroan1.webp": [
+  "abyssinian/palominoroan.webp": [
     [695, 44],
     [660, 52],
     [623, 67],
@@ -503,45 +555,43 @@
     [474, 165],
     [471, 167]
   ],
-  "abyssinian/perlino1.webp": [
-    [704, 44],
-    [625, 68],
-    [566, 112],
-    [710, 41]
+  "abyssinian/perlino.webp": [
+    [703, 44],
+    [622, 68],
+    [564, 113]
   ],
-  "abyssinian/perlinodun1.webp": [
+  "abyssinian/perlinodun.webp": [
     [561, 112],
     [702, 42]
   ],
-  "abyssinian/perlinoroan1.webp": [
+  "abyssinian/perlinoroan.webp": [
     [623, 68],
     [563, 111],
     [708, 39]
   ],
-  "abyssinian/redchestnut1.webp": [
-    [700, 43],
-    [662, 52],
-    [618, 64],
-    [618, 69],
-    [596, 86],
-    [592, 88],
-    [566, 111],
-    [459, 181],
-    [710, 39]
+  "abyssinian/redchestnut.webp": [
+    [699, 43],
+    [664, 52],
+    [617, 64],
+    [621, 69],
+    [595, 86],
+    [593, 87],
+    [563, 112],
+    [458, 181]
   ],
-  "abyssinian/reddun1.webp": [
+  "abyssinian/reddun.webp": [
     [704, 40],
     [622, 69],
     [805, 105],
     [806, 108],
     [561, 112]
   ],
-  "abyssinian/reddunroan1.webp": [
+  "abyssinian/reddunroan.webp": [
     [563, 112],
     [455, 182],
     [704, 41]
   ],
-  "abyssinian/redroan1.webp": [
+  "abyssinian/redroan.webp": [
     [701, 43],
     [699, 44],
     [697, 45],
@@ -552,332 +602,771 @@
     [457, 182],
     [451, 184]
   ],
-  "abyssinian/rosegrey1.webp": [
-    [673, 51],
-    [622, 69],
-    [809, 101],
+  "abyssinian/rosegrey.webp": [
+    [670, 51],
+    [624, 69],
     [565, 113],
-    [482, 165],
-    [479, 166],
-    [476, 167],
-    [712, 39]
+    [480, 166],
+    [477, 167],
+    [711, 39]
   ],
-  "abyssinian/sealbrowndunskin1.webp": [
+  "abyssinian/sealbrowndunskin.webp": [
     [673, 52],
     [622, 67],
     [569, 107],
     [563, 112],
     [707, 39]
   ],
-  "abyssinian/sealbrownroan1.webp": [
+  "abyssinian/sealbrownroan.webp": [
     [698, 44],
     [562, 111]
   ],
-  "abyssinian/sealbuckskin1.webp": [
-    [668, 53],
+  "abyssinian/sealbuckskin.webp": [
+    [667, 53],
     [672, 54],
     [802, 101],
-    [559, 113],
-    [520, 146],
-    [463, 177],
-    [459, 179],
-    [704, 42]
+    [560, 113],
+    [519, 146],
+    [462, 177],
+    [457, 179],
+    [703, 42]
   ],
-  "abyssinian/sealdun1.webp": [
+  "abyssinian/sealdun.webp": [
     [668, 49],
     [560, 111],
     [704, 40]
   ],
-  "abyssinian/sealperlino1.webp": [
-    [702, 42],
-    [700, 43],
-    [698, 44],
+  "abyssinian/sealperlino.webp": [
+    [701, 42],
+    [699, 43],
+    [697, 44],
     [668, 51],
-    [620, 67],
-    [614, 72],
-    [595, 86],
-    [563, 111],
-    [711, 39]
+    [624, 67],
+    [613, 72],
+    [594, 86],
+    [561, 112]
   ],
-  "abyssinian/sealskin1.webp": [
-    [700, 42],
-    [619, 66],
-    [798, 98],
-    [560, 111],
-    [704, 39]
+  "abyssinian/smokyblack.webp": [
+    [668, 51],
+    [662, 52],
+    [562, 110],
+    [703, 40]
   ],
-  "abyssinian/smokyblack1.webp": [
-    [667, 51],
-    [663, 52],
-    [559, 110],
-    [705, 39]
+  "abyssinian/smokycream.webp": [
+    [695, 45],
+    [563, 111]
   ],
-  "abyssinian/smokycream1.webp": [
-    [696, 45],
-    [563, 111],
-    [710, 39]
-  ],
-  "abyssinian/smokycreamdun1.webp": [
+  "abyssinian/smokycreamdun.webp": [
     [564, 113],
     [709, 41]
   ],
-  "abyssinian/smokygrulla1.webp": [
+  "abyssinian/smokygrulla.webp": [
     [667, 51],
     [664, 52],
     [623, 68],
     [561, 112],
     [703, 42]
   ],
-  "abyssinian/standardbay1.webp": [
-    [700, 40],
-    [716, 40],
-    [698, 41],
-    [692, 45],
-    [705, 42],
-    [703, 43],
-    [666, 52],
-    [674, 53],
-    [616, 68],
-    [594, 85],
-    [590, 88],
-    [804, 103],
-    [805, 105],
-    [559, 111],
-    [806, 107],
-    [807, 109],
-    [709, 37],
-    [693, 44],
-    [707, 41]
-  ],
-  "abyssinian/standardchestnut1.webp": [
-    [699, 43],
-    [562, 111],
-    [706, 39]
-  ],
-  "abyssinian/standardsealbrown1.webp": [
-    [670, 52],
+  "abyssinian/standardbay.webp": [
+    [699, 40],
+    [711, 40],
+    [697, 41],
+    [691, 45],
+    [704, 42],
+    [702, 43],
+    [668, 52],
     [673, 53],
-    [627, 67],
-    [562, 113],
-    [454, 182],
-    [712, 38]
+    [621, 67],
+    [596, 85],
+    [591, 87],
+    [804, 102],
+    [805, 104],
+    [562, 110],
+    [806, 106],
+    [807, 108],
+    [708, 37]
   ],
-  "abyssinian/steelgrey1.webp": [
-    [701, 41],
-    [699, 42],
-    [695, 44],
-    [625, 68],
-    [561, 113],
-    [703, 39]
+  "abyssinian/standardchestnut.webp": [
+    [698, 43],
+    [562, 111]
   ],
-  "abyssinian/whitegrey1.webp": [
-    [703, 43],
-    [701, 44],
-    [619, 69],
+  "abyssinian/standardsealbrown.webp": [
+    [669, 52],
+    [673, 53],
+    [628, 67],
+    [560, 113],
+    [456, 182],
+    [711, 38]
+  ],
+  "abyssinian/steelgrey.webp": [
+    [700, 41],
+    [698, 42],
+    [696, 43],
+    [622, 68],
+    [560, 113]
+  ],
+  "abyssinian/whitegrey.webp": [
+    [702, 43],
+    [700, 44],
+    [623, 69],
     [563, 113],
-    [477, 166],
-    [475, 167],
-    [473, 168],
-    [711, 40]
+    [476, 166],
+    [474, 167],
+    [471, 168]
   ],
-  "abyssinian/wildbay1.webp": [
-    [622, 69],
+  "abyssinian/wildbay.webp": [
+    [624, 69],
     [562, 113],
-    [808, 112],
-    [457, 183],
-    [450, 186],
-    [710, 39]
+    [808, 111],
+    [456, 183],
+    [449, 186],
+    [711, 38]
   ],
-  "abyssinian/wildbuckskin1.webp": [
-    [695, 43],
-    [694, 44],
-    [691, 46],
-    [666, 52],
-    [557, 111],
-    [704, 40]
+  "abyssinian/wildbuckskin.webp": [
+    [697, 42],
+    [693, 44],
+    [690, 46],
+    [670, 52],
+    [560, 111]
   ],
-  "abyssinian/wildperlino1.webp": [
-    [694, 47],
-    [620, 69],
-    [561, 112],
-    [713, 40]
+  "abyssinian/wildperlino.webp": [
+    [695, 46],
+    [621, 69],
+    [563, 112]
   ],
-  "adaev/baydun1.webp": [
-    [840, 70],
+  "adaev/baydun.webp": [
+    [840, 69],
     [511, 178],
     [508, 179],
-    [481, 194]
+    [483, 194]
   ],
-  "adaev/blacksealbrown1.webp": [[503, 173]],
-  "adaev/bloodbay1.webp": [
-    [852, 94],
-    [516, 186],
+  "adaev/blacksealbrown.webp": [[503, 173]],
+  "adaev/bloodbay.webp": [
+    [851, 94],
+    [515, 186],
     [510, 189],
-    [491, 200]
+    [490, 200]
   ],
-  "adaev/blueroan1.webp": [
-    [848, 66],
+  "adaev/blueroan.webp": [
+    [848, 65],
     [851, 70]
   ],
-  "adaev/buckskinroan1.webp": [
-    [822, 75],
-    [823, 77]
+  "adaev/buckskinroan.webp": [
+    [822, 74],
+    [823, 76]
   ],
-  "adaev/buttermilkbuckskin1.webp": [
-    [832, 65],
-    [490, 188]
+  "adaev/buttermilkbuckskin.webp": [
+    [832, 64],
+    [489, 188]
   ],
-  "adaev/chocolatepalomino1.webp": [[804, 67]],
-  "adaev/classicbuckskin1.webp": [[490, 188]],
-  "adaev/copperbuckskin1.webp": [[484, 188]],
-  "adaev/cremellodun1.webp": [[518, 176]],
-  "adaev/darksealbrown1.webp": [
-    [465, 191],
-    [454, 196]
+  "adaev/chocolatepalomino.webp": [[804, 66]],
+  "adaev/classicbuckskin.webp": [[489, 188]],
+  "adaev/copperbuckskin.webp": [[483, 188]],
+  "adaev/cremellodun.webp": [[517, 176]],
+  "adaev/darksealbrown.webp": [
+    [464, 191],
+    [456, 196]
   ],
-  "adaev/fadingblack1.webp": [[490, 180]],
-  "adaev/goldenbuckskin1.webp": [
-    [823, 100],
-    [824, 102]
+  "adaev/fadingblack.webp": [[489, 180]],
+  "adaev/goldenbuckskin.webp": [
+    [823, 99],
+    [824, 101]
   ],
-  "adaev/grulla1.webp": [
-    [837, 79],
+  "adaev/grulla.webp": [
+    [836, 79],
     [842, 89],
-    [845, 94]
+    [845, 93]
   ],
-  "adaev/grullaroan1.webp": [
-    [769, 46],
-    [845, 80],
-    [847, 82]
+  "adaev/grullaroan.webp": [
+    [768, 46],
+    [844, 80],
+    [847, 81]
   ],
-  "adaev/honeybay1.webp": [
-    [518, 182],
-    [516, 183],
-    [514, 184],
-    [512, 185]
+  "adaev/honeybay.webp": [
+    [517, 182],
+    [515, 183],
+    [513, 184],
+    [511, 185]
   ],
-  "adaev/lightchestnut1.webp": [
-    [678, 60],
-    [798, 63],
-    [800, 66]
+  "adaev/lightpalomino.webp": [[831, 60]],
+  "adaev/lightsealbrown.webp": [[835, 80]],
+  "adaev/liverchestnut.webp": [
+    [506, 196],
+    [500, 198],
+    [496, 200]
   ],
-  "adaev/lightpalomino1.webp": [[832, 60]],
-  "adaev/lightsealbrown1.webp": [[836, 80]],
-  "adaev/liverchestnut1.webp": [
-    [507, 196],
-    [498, 199],
-    [497, 200]
+  "adaev/mahoganybay.webp": [[837, 89]],
+  "adaev/perlinodun.webp": [[843, 66]],
+  "adaev/reddun.webp": [
+    [504, 177],
+    [499, 180]
   ],
-  "adaev/mahoganybay1.webp": [[838, 89]],
-  "adaev/perlinodun1.webp": [[843, 67]],
-  "adaev/reddun1.webp": [
-    [502, 178],
-    [500, 180]
+  "adaev/reddunroan.webp": [
+    [805, 66],
+    [818, 90],
+    [494, 175]
   ],
-  "adaev/reddunroan1.webp": [
-    [805, 67],
-    [818, 91],
-    [495, 175]
+  "adaev/redroan.webp": [[837, 102]],
+  "adaev/sealbrowndunskin.webp": [[482, 177]],
+  "adaev/sealbuckskin.webp": [
+    [828, 94],
+    [830, 97],
+    [831, 99],
+    [832, 101]
   ],
-  "adaev/redroan1.webp": [[837, 103]],
-  "adaev/sealbrowndunskin1.webp": [[483, 177]],
-  "adaev/sealbuckskin1.webp": [
-    [828, 95],
-    [830, 98],
-    [831, 100],
-    [832, 102]
-  ],
-  "adaev/sealskin1.webp": [
-    [519, 183],
-    [517, 184],
-    [515, 185],
-    [513, 186],
-    [511, 187],
-    [502, 193],
-    [500, 194]
-  ],
-  "adaev/smokyblack1.webp": [
-    [812, 60],
+  "adaev/smokyblack.webp": [
+    [811, 60],
     [815, 65],
-    [818, 70],
-    [496, 175]
+    [817, 70],
+    [497, 174]
   ],
-  "adaev/smokycream1.webp": [
-    [875, 96],
-    [876, 99]
+  "adaev/smokycream.webp": [
+    [874, 96],
+    [876, 98]
   ],
-  "adaev/standardbay1.webp": [[810, 96]],
-  "adaev/standardchestnut1.webp": [[564, 137]],
-  "adaev/standardsealbrown1.webp": [
-    [479, 173],
-    [477, 174],
-    [475, 175]
+  "adaev/standardbay.webp": [[809, 96]],
+  "adaev/standardchestnut.webp": [[563, 137]],
+  "adaev/standardsealbrown.webp": [
+    [478, 173],
+    [476, 174],
+    [474, 175]
   ],
-  "adaev/steelgrey1.webp": [
-    [513, 182],
-    [488, 197],
-    [479, 202]
+  "adaev/steelgrey.webp": [
+    [512, 182],
+    [487, 197],
+    [478, 202]
   ],
-  "adaev/wildbuckskin1.webp": [
-    [816, 66],
-    [507, 171],
-    [500, 173],
-    [497, 175],
-    [495, 176]
+  "adaev/wildbuckskin.webp": [
+    [816, 65],
+    [506, 171],
+    [501, 173],
+    [496, 175],
+    [494, 176]
   ],
-  "adaev/wildperlino1.webp": [
-    [476, 191],
-    [474, 192],
-    [472, 193],
-    [470, 194],
-    [468, 195]
+  "adaev/wildperlino.webp": [
+    [475, 191],
+    [473, 192],
+    [471, 193],
+    [469, 194],
+    [467, 195]
   ],
-  "morgan/chocolatepalomino1.webp": [[512, 229]],
-  "morgan/dapplegrey2.webp": [
-    [530, 184],
-    [531, 188]
+  "aegidienberger/baydun.webp": [
+    [814, 53],
+    [817, 58],
+    [836, 79],
+    [855, 137],
+    [856, 139],
+    [857, 141]
   ],
-  "morgan/darkchestnut1.webp": [[534, 190]],
-  "morgan/goldenchestnut1.webp": [[533, 192]],
-  "morgan/grulla1.webp": [
-    [530, 183],
-    [509, 231]
+  "aegidienberger/baydunroan.webp": [
+    [836, 86],
+    [841, 99],
+    [855, 147],
+    [853, 150],
+    [855, 154],
+    [475, 224]
   ],
-  "morgan/isabellapalomino1.webp": [[513, 213]],
-  "morgan/perlinodun1.webp": [
-    [553, 135],
-    [552, 138]
+  "aegidienberger/blacksealbrown.webp": [
+    [702, 38],
+    [810, 47],
+    [553, 154],
+    [502, 205],
+    [471, 230],
+    [467, 236]
   ],
-  "morgan/reddun1.webp": [
-    [761, 71],
-    [770, 95]
+  "aegidienberger/bloodbay.webp": [
+    [802, 45],
+    [826, 70],
+    [831, 73],
+    [838, 85],
+    [841, 90],
+    [842, 97],
+    [849, 110],
+    [851, 121],
+    [853, 131],
+    [853, 139],
+    [853, 147],
+    [854, 143]
   ],
-  "morgan/rosegrey1.webp": [
-    [632, 49],
+  "aegidienberger/blueroan.webp": [
+    [842, 91],
+    [856, 136]
+  ],
+  "aegidienberger/buckskinroan.webp": [
+    [840, 92],
+    [841, 95],
+    [842, 98],
+    [843, 100],
+    [844, 103],
+    [500, 209]
+  ],
+  "aegidienberger/buttermilkbuckskin.webp": [
+    [704, 36],
+    [654, 60],
+    [632, 72],
+    [832, 85],
+    [834, 88],
+    [842, 104]
+  ],
+  "aegidienberger/chocolatepalomino.webp": [[860, 138]],
+  "aegidienberger/chocolatesealbrown.webp": [
+    [618, 81],
+    [615, 83],
+    [840, 99],
+    [525, 183]
+  ],
+  "aegidienberger/classicbuckskin.webp": [
+    [801, 43],
+    [803, 44],
+    [618, 77],
+    [838, 82],
+    [840, 85],
+    [841, 87],
+    [842, 89],
+    [493, 212]
+  ],
+  "aegidienberger/classicpalomino.webp": [
+    [848, 87],
+    [849, 91],
+    [860, 117],
+    [861, 119]
+  ],
+  "aegidienberger/copperbay.webp": [
+    [697, 38],
+    [838, 94],
+    [846, 117],
+    [849, 121],
+    [850, 123]
+  ],
+  "aegidienberger/copperbuckskin.webp": [
+    [853, 140],
+    [854, 142]
+  ],
+  "aegidienberger/darkchestnut.webp": [
+    [698, 38],
+    [837, 84],
+    [838, 86],
+    [850, 115],
+    [853, 129],
+    [854, 132],
+    [856, 139],
+    [857, 145],
+    [853, 146]
+  ],
+  "aegidienberger/darkpalomino.webp": [
+    [847, 117],
+    [848, 119]
+  ],
+  "aegidienberger/darksealbrown.webp": [
+    [573, 114],
+    [566, 125]
+  ],
+  "aegidienberger/dunskin.webp": [
+    [836, 91],
+    [837, 93],
+    [834, 98],
+    [835, 100],
+    [836, 102],
+    [840, 104]
+  ],
+  "aegidienberger/goldenbay.webp": [
+    [592, 103],
+    [848, 125]
+  ],
+  "aegidienberger/goldenbuckskin.webp": [[848, 142]],
+  "aegidienberger/goldenpalomino.webp": [[838, 87]],
+  "aegidienberger/grulla.webp": [
+    [808, 54],
+    [811, 57],
+    [853, 155],
+    [858, 162]
+  ],
+  "aegidienberger/grullaroan.webp": [
+    [834, 81],
+    [836, 84],
+    [837, 87],
+    [838, 89],
+    [839, 91],
+    [849, 128],
+    [850, 131],
+    [500, 205]
+  ],
+  "aegidienberger/honeybay.webp": [
+    [833, 79],
+    [838, 84],
+    [845, 97]
+  ],
+  "aegidienberger/isabellapalomino.webp": [
+    [837, 83],
+    [609, 89],
+    [843, 90],
+    [847, 104],
+    [850, 106],
+    [551, 154],
+    [516, 195],
+    [514, 198]
+  ],
+  "aegidienberger/lightchestnut.webp": [
+    [670, 49],
+    [659, 54],
+    [866, 160],
+    [481, 224]
+  ],
+  "aegidienberger/lightdapplegrey.webp": [[862, 150]],
+  "aegidienberger/lightpalomino.webp": [
+    [838, 84],
+    [854, 136],
+    [851, 147]
+  ],
+  "aegidienberger/lightsealbrown.webp": [
+    [854, 139],
+    [846, 142]
+  ],
+  "aegidienberger/liverchestnut.webp": [
+    [836, 86],
+    [846, 109],
+    [855, 131]
+  ],
+  "aegidienberger/mahoganybay.webp": [
+    [836, 81],
+    [853, 128]
+  ],
+  "aegidienberger/mahoganysealbrown.webp": [
+    [714, 35],
+    [499, 206]
+  ],
+  "aegidienberger/nonfadingblack.webp": [
+    [798, 46],
+    [810, 55],
+    [828, 75],
+    [843, 95],
+    [839, 96],
+    [853, 149]
+  ],
+  "aegidienberger/perlinoroan.webp": [[859, 149]],
+  "aegidienberger/redchestnut.webp": [
+    [852, 122],
+    [853, 125],
+    [856, 145],
+    [857, 148],
+    [705, 37]
+  ],
+  "aegidienberger/reddun.webp": [
+    [843, 105],
+    [846, 118],
+    [848, 121],
+    [849, 124]
+  ],
+  "aegidienberger/reddunroan.webp": [
+    [580, 107],
+    [851, 143]
+  ],
+  "aegidienberger/redroan.webp": [[849, 142]],
+  "aegidienberger/rosegrey.webp": [[593, 103]],
+  "aegidienberger/sealbrowndunskin.webp": [
+    [701, 37],
+    [623, 77],
+    [840, 90],
+    [849, 131],
+    [847, 143],
+    [497, 203]
+  ],
+  "aegidienberger/sealbrownroan.webp": [
+    [844, 110],
+    [846, 116]
+  ],
+  "aegidienberger/sealbuckskin.webp": [
+    [800, 43],
+    [847, 104],
+    [848, 106],
+    [849, 108]
+  ],
+  "aegidienberger/sealdun.webp": [
+    [854, 135],
+    [531, 179],
+    [470, 235],
+    [468, 236],
+    [702, 38]
+  ],
+  "aegidienberger/silverbaydun.webp": [
+    [682, 49],
+    [866, 151]
+  ],
+  "aegidienberger/silverbayroan.webp": [
+    [804, 43],
+    [806, 44],
+    [854, 118]
+  ],
+  "aegidienberger/silverblack.webp": [
+    [827, 64],
+    [830, 69],
+    [848, 92],
+    [851, 100],
+    [862, 145],
+    [863, 147],
+    [856, 153],
+    [858, 156],
+    [473, 231]
+  ],
+  "aegidienberger/silverbuckskin.webp": [
+    [821, 62],
+    [824, 65],
+    [711, 35]
+  ],
+  "aegidienberger/silverdapplegrulla.webp": [
+    [698, 39],
+    [644, 64],
+    [642, 65],
+    [843, 97],
+    [844, 99],
+    [860, 150]
+  ],
+  "aegidienberger/silverdunskin.webp": [[852, 128]],
+  "aegidienberger/silvergrulla.webp": [[586, 109]],
+  "aegidienberger/silversealbrowndun.webp": [
+    [845, 85],
+    [846, 87],
+    [847, 89]
+  ],
+  "aegidienberger/smokyblack.webp": [
+    [848, 143],
+    [477, 225]
+  ],
+  "aegidienberger/smokycreamdun.webp": [[853, 129]],
+  "aegidienberger/smokygrulla.webp": [[852, 121]],
+  "aegidienberger/standardbay.webp": [
+    [706, 36],
+    [798, 44],
+    [685, 45],
+    [833, 82],
+    [836, 86],
+    [597, 97],
+    [582, 113],
+    [854, 138],
+    [499, 206],
+    [676, 48]
+  ],
+  "aegidienberger/standardchestnut.webp": [
+    [841, 83],
+    [842, 85],
+    [860, 143]
+  ],
+  "aegidienberger/standardsealbrown.webp": [
+    [703, 37],
+    [594, 100],
+    [589, 105],
+    [582, 114],
+    [856, 128],
+    [856, 138],
+    [857, 143]
+  ],
+  "aegidienberger/steelgrey.webp": [
+    [832, 77],
+    [838, 86]
+  ],
+  "aegidienberger/whitegrey.webp": [
+    [846, 94],
+    [856, 153]
+  ],
+  "aegidienberger/wildbay.webp": [[849, 131]],
+  "aegidienberger/wildbuckskin.webp": [[855, 127]],
+  "aegidienberger/wildperlino.webp": [[520, 189]],
+  "akhal-teke/bloodbay.webp": [[718, 13]],
+  "akhal-teke/buttermilkbuckskin.webp": [[707, 14]],
+  "akhal-teke/chocolatesealbrown.webp": [[718, 14]],
+  "akhal-teke/classicbuckskin.webp": [[717, 14]],
+  "akhal-teke/classicpalomino.webp": [[724, 15]],
+  "akhal-teke/copperbay.webp": [[711, 15]],
+  "akhal-teke/copperbuckskin.webp": [[712, 14]],
+  "akhal-teke/cremello.webp": [[721, 14]],
+  "akhal-teke/dapplegrey.webp": [[718, 15]],
+  "akhal-teke/darkpalomino.webp": [[721, 15]],
+  "akhal-teke/fadingblack.webp": [[721, 15]],
+  "akhal-teke/goldenbay.webp": [[697, 14]],
+  "akhal-teke/goldenbuckskin.webp": [[719, 16]],
+  "akhal-teke/goldenpalomino.webp": [[724, 14]],
+  "akhal-teke/honeybay.webp": [[718, 17]],
+  "akhal-teke/isabellapalomino.webp": [[721, 15]],
+  "akhal-teke/lightchestnut.webp": [[712, 16]],
+  "akhal-teke/lightpalomino.webp": [[718, 14]],
+  "akhal-teke/lightsealbrown.webp": [[715, 16]],
+  "akhal-teke/mahoganybay.webp": [[707, 17]],
+  "akhal-teke/mahoganysealbrown.webp": [[720, 13]],
+  "akhal-teke/perlino.webp": [[719, 15]],
+  "akhal-teke/redchestnut.webp": [[719, 15]],
+  "akhal-teke/rosegrey.webp": [[719, 17]],
+  "akhal-teke/sealperlino.webp": [[720, 16]],
+  "akhal-teke/smokycream.webp": [[720, 15]],
+  "akhal-teke/standardbay.webp": [[719, 15]],
+  "akhal-teke/standardsealbrown.webp": [[718, 13]],
+  "akhal-teke/steelgrey.webp": [[717, 15]],
+  "akhal-teke/whitegrey.webp": [[722, 14]],
+  "akhal-teke/wildbay.webp": [[714, 16]],
+  "akhal-teke/wildbuckskin.webp": [[720, 13]],
+  "akhal-teke/wildperlino.webp": [[712, 20]],
+  "alterReal/fleabittengrey.webp": [[425, 252]],
+  "alterReal/mahoganybay.webp": [[719, 83]],
+  "alterReal/steelgrey.webp": [
+    [557, 68],
+    [720, 94]
+  ],
+  "american_saddlebred/classicpalomino.webp": [[703, 79]],
+  "american_saddlebred/copperbuckskin.webp": [
+    [412, 292],
+    [410, 293],
+    [407, 294],
+    [402, 296]
+  ],
+  "american_saddlebred/cremello.webp": [[692, 62]],
+  "american_saddlebred/darkchestnut.webp": [
+    [704, 80],
+    [707, 82],
+    [417, 288]
+  ],
+  "american_saddlebred/fadingblack.webp": [
+    [511, 123],
+    [472, 210],
+    [434, 269],
+    [432, 272],
+    [417, 293],
+    [413, 296],
+    [411, 297],
+    [409, 298]
+  ],
+  "american_saddlebred/goldcreamchampagne.webp": [[412, 294]],
+  "american_saddlebred/goldenchestnut.webp": [
+    [497, 159],
+    [496, 161],
+    [495, 163],
+    [494, 166]
+  ],
+  "american_saddlebred/honeybay.webp": [
+    [528, 101],
+    [417, 283],
+    [413, 286]
+  ],
+  "american_saddlebred/ivorychampagne.webp": [[707, 82]],
+  "american_saddlebred/lightchestnut.webp": [
+    [440, 257],
+    [433, 265]
+  ],
+  "american_saddlebred/lightsealbrown.webp": [[706, 88]],
+  "american_saddlebred/mahoganybay.webp": [
+    [694, 63],
+    [695, 66]
+  ],
+  "american_saddlebred/perlino.webp": [
+    [605, 60],
+    [603, 61],
+    [601, 62]
+  ],
+  "american_saddlebred/redchestnut.webp": [[436, 270]],
+  "american_saddlebred/rosegrey.webp": [[415, 287]],
+  "american_saddlebred/sealperlino.webp": [
+    [712, 86],
+    [423, 288],
+    [419, 291]
+  ],
+  "american_saddlebred/silverblack.webp": [
+    [488, 189],
+    [487, 192],
+    [428, 279],
+    [414, 293]
+  ],
+  "american_saddlebred/silverbuckskin.webp": [
+    [423, 280],
+    [418, 286],
+    [411, 291],
+    [408, 292]
+  ],
+  "american_saddlebred/silversmokyblack.webp": [
+    [475, 216],
+    [426, 281],
+    [425, 283],
+    [420, 290]
+  ],
+  "american_saddlebred/wildambercreamchampagne.webp": [
+    [553, 80],
+    [542, 93],
+    [530, 104],
+    [523, 111],
+    [514, 122],
+    [511, 128],
+    [492, 166],
+    [491, 168],
+    [490, 170],
+    [488, 175],
+    [486, 180],
+    [481, 194],
+    [479, 197],
+    [478, 199],
+    [477, 201],
+    [476, 203],
+    [475, 205],
+    [474, 207],
+    [473, 209],
+    [472, 212],
+    [474, 213],
+    [471, 215],
+    [473, 218],
+    [471, 222],
+    [465, 237],
+    [460, 244],
+    [454, 248],
+    [434, 264],
+    [433, 266],
+    [432, 268],
+    [431, 270],
+    [430, 272],
+    [416, 290]
+  ],
+  "american_saddlebred/wildbuckskin.webp": [[694, 64]],
+  "morgan/classicpalomino.webp": [[509, 217]],
+  "morgan/darkchestnut.webp": [[534, 189]],
+  "morgan/darkpalomino.webp": [[487, 260]],
+  "morgan/goldenchestnut.webp": [[533, 191]],
+  "morgan/goldenpalomino.webp": [[558, 128]],
+  "morgan/grulla.webp": [
+    [531, 182],
+    [512, 222]
+  ],
+  "morgan/isabellapalomino.webp": [[533, 179]],
+  "morgan/perlinodun.webp": [
+    [553, 134],
+    [552, 137]
+  ],
+  "morgan/reddun.webp": [
+    [760, 71],
+    [770, 94],
+    [508, 229]
+  ],
+  "morgan/rosegrey.webp": [
+    [631, 49],
     [534, 189],
     [535, 192]
   ],
-  "morgan/silverdunskin1.webp": [[519, 210]],
-  "morgan/silvergrulla1.webp": [
-    [627, 55],
-    [550, 143]
+  "morgan/silverbay.webp": [[752, 55]],
+  "morgan/silverdunskin.webp": [[520, 210]],
+  "morgan/silvergrulla.webp": [
+    [628, 54],
+    [549, 143]
   ],
-  "morgan/silverseal1.webp": [
-    [538, 161],
-    [537, 163],
-    [535, 169],
-    [494, 247]
+  "morgan/silverseal.webp": [
+    [538, 160],
+    [537, 162],
+    [535, 168],
+    [495, 246]
   ],
-  "morgan/silversealbrowndun1.webp": [[553, 138]],
-  "morgan/silversmokyblack1.webp": [
-    [564, 119],
-    [562, 122]
+  "morgan/silversealbrowndun.webp": [[553, 137]],
+  "morgan/silversmokyblack.webp": [
+    [564, 118],
+    [562, 121]
   ],
-  "morgan/silversmokycream1.webp": [[508, 239]],
-  "morgan/standardbay1.webp": [[772, 91]],
-  "morgan/whitegrey1.webp": [
-    [598, 92],
-    [594, 99],
-    [535, 190]
+  "morgan/silversmokycream.webp": [[507, 239]],
+  "morgan/standardbay.webp": [[772, 91]],
+  "morgan/whitegrey.webp": [
+    [598, 91],
+    [594, 98],
+    [535, 189]
   ]
 }

@@ -1,4 +1,4 @@
-// One eighth of the stall cut-out checks: see horseCutOutChecks.ts.
+// One part of the horse picture checks: see horseCutOutChecks.ts.
 import { describeCutOutPart } from './horseCutOutChecks';
 
 describeCutOutPart(8);

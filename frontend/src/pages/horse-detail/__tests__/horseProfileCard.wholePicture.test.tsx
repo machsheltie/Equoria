@@ -15,7 +15,7 @@ const horse = {
   id: 1,
   name: 'Moonflower',
   breed: 'American Saddlebred',
-  imageUrl: '/images/breeds/american_saddlebred/goldenbay1.webp',
+  imageUrl: '/images/breeds/american_saddlebred/goldenbay.webp',
   age: 5,
   gender: 'Mare',
   healthStatus: 'Excellent',
@@ -46,6 +46,8 @@ describe('HorseProfileCard: the whole horse shows', () => {
     expect(picture).toHaveAttribute('src', horse.imageUrl);
     expect(picture).toHaveClass('w-full', 'h-auto');
     expect(picture).not.toHaveClass('object-cover');
+    // The picture has no background: the frame gives it a wall (Equoria-6877c).
+    expect(picture.parentElement).toHaveClass('horse-picture--standing');
     // A height on the frame, at any screen size, would crop the picture again.
     expect(picture.parentElement?.className).not.toMatch(/(^|[\s:])(h|max-h|size|aspect)-/);
   });

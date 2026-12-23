@@ -40,13 +40,37 @@ const breedPlaceholders: Record<string, string> = {
 };
 
 /**
+ * The breeds Stacey painted in every color, on a transparent background: breed
+ * name (lowercase) -> its folder in /public/images/breeds/ (Equoria-6877c). To add
+ * a breed, add its files there, its colors in backend/modules/horses/data/coatImages.mjs
+ * and its line here.
+ */
+const colorPictureFolders = new Map([
+  ['abaco barb', '/images/breeds/abacoBarb'],
+  ['abyssinian', '/images/breeds/abyssinian'],
+  ['adaev', '/images/breeds/adaev'],
+  ['aegidienberger', '/images/breeds/aegidienberger'],
+  ['akhal-teke', '/images/breeds/akhal-teke'],
+  ['alter real', '/images/breeds/alterReal'],
+  ['american saddlebred', '/images/breeds/american_saddlebred'],
+  ['hackney pony', '/images/breeds/hackneyPony'],
+  ['morgan', '/images/breeds/morgan'],
+]);
+
+/** The Standard Bay of a breed painted in every color, or null for any other breed. */
+export function getBreedColorPicture(breedName: string | null | undefined): string | null {
+  const folder = colorPictureFolders.get((breedName ?? '').toLowerCase().trim());
+  return folder ? `${folder}/standardbay.webp` : null;
+}
+
+/**
  * The painting of exactly this breed, or null when it has none. Unlike
  * getHorseImage it never borrows from a breed whose name is alike: an
  * Anglo-Arabian is not an Arabian.
  */
 export function getBreedPainting(breedName: string | null | undefined): string | null {
   const key = (breedName ?? '').toLowerCase().trim();
-  return breedPlaceholders[key] ?? null;
+  return breedPlaceholders[key] ?? getBreedColorPicture(key);
 }
 
 const genericPlaceholder = '/placeholder.svg';
@@ -232,8 +256,9 @@ export function getHorseImage(
 
   const breedName = typeof breed === 'string' ? breed : (breed?.name ?? '');
 
+  const painting = getBreedPainting(breedName);
+  if (painting) return painting;
   const key = breedName.toLowerCase().trim();
-  if (breedPlaceholders[key]) return breedPlaceholders[key];
   // Partial match — e.g. "American Quarter Horse" matches "quarter horse"
   const partialKey = Object.keys(breedPlaceholders).find((k) => key.includes(k) || k.includes(key));
   if (partialKey) return breedPlaceholders[partialKey];

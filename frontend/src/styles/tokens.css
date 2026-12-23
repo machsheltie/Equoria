@@ -971,6 +971,19 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
+/*  HORSE PICTURE (Equoria-6877c)                                              */
+/*  The wall behind a horse in a small frame: lamplight on timber, light       */
+/*  enough that a black horse shows and dark enough for a white one. The       */
+/*  pictures have no background. Used by horsePicture.css, breedPicture.css.   */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --horse-picture-wall:
+    radial-gradient(ellipse 75% 80% at 50% 45%, rgba(255, 190, 110, 0.42), transparent 80%),
+    linear-gradient(180deg, #3a291f 0%, #2a1d18 78%, #191213 100%);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────── */
 /*  HORSE STALL (Equoria-mz0at.12; Q-DESK-922, horsepage.jpg)                  */
 /*  The stall at the top of the horse page. Places are shares of the painting, */
 /*  so they are the numbers to set when the painted stalls arrive              */

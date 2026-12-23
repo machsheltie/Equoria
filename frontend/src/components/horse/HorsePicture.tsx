@@ -3,12 +3,15 @@
  *
  * The frame has the paintings' own 4:3 shape, so the whole horse shows, nose to
  * tail; a picture of another shape stands inside it, never cropped or squashed.
+ * A color picture has no background: the frame gives it a lamplit wall to stand
+ * against, with its hooves on the lower edge (Equoria-6877c).
  * Use it wherever a horse appears small. Leave `size` out when the caller's own
  * class sets the width (see horsePicture.css).
  */
 
 import type { ComponentProps } from 'react';
 import { getHorseImage } from '@/lib/breed-images';
+import { findColorPicture } from '@/lib/horseStallImage';
 import { cn } from '@/lib/utils';
 import './horsePicture.css';
 
@@ -32,10 +35,18 @@ export function HorsePicture({
   className,
   loading,
 }: HorsePictureProps) {
+  const src = getHorseImage(imageUrl, breed);
   return (
-    <span className={cn('horse-picture', size && `horse-picture--${size}`, className)}>
+    <span
+      className={cn(
+        'horse-picture',
+        findColorPicture(src) && 'horse-picture--standing',
+        size && `horse-picture--${size}`,
+        className
+      )}
+    >
       <img
-        src={getHorseImage(imageUrl, breed)}
+        src={src}
         alt={alt}
         loading={loading}
         onError={(event) => {
