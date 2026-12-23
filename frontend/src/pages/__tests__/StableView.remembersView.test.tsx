@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -194,6 +194,27 @@ describe('the Horse Roster remembers its view (Equoria-1sx3d.5)', () => {
         ])
       )
     );
+  });
+
+  it('opens with all browser storage blocked (Equoria-o675t)', async () => {
+    const blocked = () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    };
+    const spies = [
+      vi.spyOn(window, 'localStorage', 'get').mockImplementation(blocked),
+      vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(blocked),
+    ];
+    try {
+      const user = userEvent.setup();
+      open('/stable');
+      expect(await screen.findByText(/Page 1 of 4/)).toBeInTheDocument();
+      // The chosen mode cannot be saved, and still applies.
+      const ledger = screen.getByRole('button', { name: 'List view' });
+      await user.click(ledger);
+      expect(ledger).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 
   it('opening a horse and pressing Back gives the same view', async () => {

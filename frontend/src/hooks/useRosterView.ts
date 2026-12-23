@@ -57,6 +57,23 @@ const modeKey = 'stableViewMode';
 const searchPauseMs = 300;
 const ownBarnPrefix = 'custom:';
 
+function readSavedMode(): RosterMode {
+  try {
+    return window.localStorage.getItem(modeKey) === 'list' ? 'ledger' : 'portrait';
+  } catch {
+    // swallowed-catch: storage-guard - blocked storage holds no choice; show Portrait.
+    return 'portrait';
+  }
+}
+
+function saveMode(mode: RosterMode): void {
+  try {
+    window.localStorage.setItem(modeKey, mode === 'ledger' ? 'list' : 'grid');
+  } catch {
+    // swallowed-catch: storage-guard - blocked or full; the mode applies, it is only not kept.
+  }
+}
+
 const searchForLink = (typed: string) => (typed.length > rosterSearchLinkMax ? null : typed);
 const exceptRefine = (params: URLSearchParams) =>
   changeRosterLink(params, { refine: null }).toString();
@@ -80,7 +97,9 @@ const isOpenedAddress = (key: string) => key === 'default';
  * an older drawing can come in between (Equoria-8qmc0).
  */
 const hasMovedOn = (key: string) => {
-  const at = (window.history.state as { key?: string } | null)?.key;
+  const state = window.history.state as { key?: string; idx?: number } | null;
+  // An entry the router made with no key is its `default` one; it numbers its own.
+  const at = state && 'idx' in state ? (state.key ?? 'default') : state?.key;
   return at !== undefined && at !== key;
 };
 const newEntryName = () => Math.random().toString(36).slice(2, 10);
@@ -235,9 +254,7 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   // What is in the search field, ahead of the link; null until it is typed in.
   const [typed, setTyped] = useState<string | null>(returned?.typed ?? null);
   const [arrived, setArrived] = useState<Arrival>({ visit: 0, scroll: returned?.scroll ?? null });
-  const [savedMode, setSavedMode] = useState<RosterMode>(() =>
-    localStorage.getItem(modeKey) === 'list' ? 'ledger' : 'portrait'
-  );
+  const [savedMode, setSavedMode] = useState<RosterMode>(readSavedMode);
 
   let current = shown;
   if (shown.owner !== null && shown.owner !== owner) {
@@ -308,11 +325,11 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     arrived
   );
 
-  const { key: drawnKey } = location;
   useLayoutEffect(() => {
-    // A press the router has yet to draw is newer than this drawing.
-    if (!hasMovedOn(drawnKey)) latest.current = current;
-  }, [current, drawnKey]);
+    // A press the router has yet to draw is newer than this drawing. Every
+    // drawing of a location counts: Back can bring the same key round again.
+    if (!hasMovedOn(location.key)) latest.current = current;
+  }, [current, location]);
 
   // Marks the entry as this player's, and gives it the choices on screen if it
   // holds others: Refine closed by Back, or another player's. Not a layout effect:
@@ -369,11 +386,15 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, [owner, navigate]);
 
+  const { key: drawnKey } = location;
   useEffect(() => {
     if (typed === null) return undefined;
-    const timer = window.setTimeout(() => write({}), searchPauseMs);
+    const timer = window.setTimeout(() => {
+      // Not over a page asked for since; drawing a roster press starts this again.
+      if (!hasMovedOn(drawnKey)) write({});
+    }, searchPauseMs);
     return () => window.clearTimeout(timer);
-  }, [typed, write]);
+  }, [typed, write, drawnKey]);
 
   /** A change of which horses, or their order: start at the first page. */
   const choose = (change: RosterLinkChange) => {
@@ -404,7 +425,7 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     mode: link.mode ?? savedMode,
     setMode: (mode: RosterMode) => {
       setSavedMode(mode);
-      localStorage.setItem(modeKey, mode === 'ledger' ? 'list' : 'grid');
+      saveMode(mode);
       write({ mode });
     },
 

@@ -318,7 +318,14 @@ const Index = () => {
   // read it as a count (Equoria-pm0gu, doctrine §4).
   const rosterKnown = Array.isArray(horses);
 
-  const [isDayOne, setIsDayOne] = useState(() => sessionStorage.getItem('equoria-day1') === '1');
+  const [isDayOne, setIsDayOne] = useState(() => {
+    try {
+      return sessionStorage.getItem('equoria-day1') === '1';
+    } catch {
+      // swallowed-catch: storage-guard - blocked storage holds no first-day mark.
+      return false;
+    }
+  });
 
   function dismissDayOne() {
     try {

@@ -162,4 +162,41 @@ describe('a press the router has not drawn yet (Equoria-8qmc0)', () => {
     await new Promise((done) => setTimeout(done, 100));
     expect(address()).toBe('/horses/1');
   });
+
+  it('writes no typed letters over a page just asked for (Equoria-nm1ro)', async () => {
+    view.setSearch('moon');
+    // What a menu link does before its page is drawn.
+    window.history.pushState({ key: 'x', idx: 1 }, '', '/bank');
+    // Past the pause after the last letter.
+    await new Promise((done) => setTimeout(done, 500));
+
+    expect(address()).toBe('/bank');
+    expect(sessionStorage.getItem('equoria:rosterPlace')).toContain('"typed":"moon"');
+  });
+
+  it('opens Refine again after Back beat its drawing (Equoria-nm1ro)', async () => {
+    const before = window.history.state;
+    view.setRefineOpen(true);
+    // Back before the router has drawn the press. A real Back arrives later than
+    // the drawing, so its two steps are made by hand.
+    window.history.replaceState(before, '', '/stable');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: before }));
+    await new Promise((done) => setTimeout(done, 100));
+    expect(view.refineOpen).toBe(false);
+
+    view.setRefineOpen(true);
+    await waitFor(() => expect(view.refineOpen).toBe(true));
+    expect(address()).toBe('/stable?refine=open');
+  });
+
+  it('writes nothing over the entry the game was opened on (Equoria-nm1ro)', async () => {
+    // Back to it, not yet drawn: the router gives such an entry no key.
+    window.history.replaceState({ idx: 0 }, '', '/bank');
+    claimRosterPlace('7');
+    drawAgain();
+    await new Promise((done) => setTimeout(done, 100));
+
+    expect(address()).toBe('/bank');
+    expect(mark()).toBeUndefined();
+  });
 });

@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse, delay } from 'msw';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
@@ -83,6 +83,24 @@ describe('Index hub header roster count (Equoria-pm0gu)', () => {
     expect(await screen.findByText(/your stable is empty/i)).toBeInTheDocument();
     const header = screen.getByTestId('page-header');
     expect(header).toHaveTextContent(/0\s+horses/);
+  });
+});
+
+describe('the hub with session storage blocked (Equoria-o675t)', () => {
+  it('still opens My Stable', async () => {
+    server.use(http.get(HORSES, () => HttpResponse.json({ success: true, data: horses })));
+    const blocked = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+    try {
+      renderHub(<Index />);
+      expect(screen.getByText('My Stable')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByTestId('page-header')).toHaveTextContent(/2\s+horses/)
+      );
+    } finally {
+      blocked.mockRestore();
+    }
   });
 });
 
