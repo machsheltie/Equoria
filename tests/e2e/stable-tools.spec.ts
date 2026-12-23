@@ -62,7 +62,7 @@ async function openTools(page: Page, screen: Screen, link = '') {
       harness.mountStableTools(${JSON.stringify(drawnStable())}))`
   );
   await page.evaluate(() => document.querySelector('[data-harness]')!.classList.add('app-shell'));
-  await expect(page.getByRole('tab', { name: 'All' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'All', exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
@@ -136,7 +136,7 @@ for (const screen of [
         getComputedStyle(document.documentElement).getPropertyValue('--roster-pin-top') || '0'
       ),
     }));
-    const tabTop = (await page.getByRole('tab', { name: 'All' }).boundingBox())!.y;
+    const tabTop = (await page.getByRole('tab', { name: 'All', exact: true }).boundingBox())!.y;
     expect(tabTop).toBeGreaterThan(0);
     expect(tabTop).toBeLessThan(150);
     expect(top).toBeGreaterThanOrEqual(0);
