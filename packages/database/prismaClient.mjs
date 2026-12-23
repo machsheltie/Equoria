@@ -126,8 +126,11 @@ function applyHorseSexExtension(client) {
 // bookkeeping, and whole show rows are sent to players. Equoria-o9d15: who owned the horse at
 // the run, and when it ran, are never sent to a player; nor are that owner's clubs then
 // (Equoria-ay5wq). Code that needs one names it in a select.
+//
+// Equoria-0p4lt: a horse's part-point from trainer stars and who bred it are never sent to a player,
+// and whole horse rows are.
 export const sharedClientOmit = {
-  horse: { trait: true },
+  horse: { trait: true, trainerStarCarry: true, breederId: true },
   show: { weeklyConformationSlot: true, prestigeEventClass: true, prestigeOccurrenceKey: true },
   horsePrestigeEvent: { runOwnerId: true, runOwnerClubIds: true, ranAt: true },
 };

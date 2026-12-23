@@ -51,6 +51,7 @@ model User {
   /// above is the LIVE staff (Groom.userId); this is the history.
   groomEngagements        GroomEngagement[]
   horses                  Horse[]
+  horsesBred              Horse[]                 @relation("HorseBreeder")
   customBarns             CustomBarn[]
   riders                  Rider[]
   riderSalaryPayments     RiderSalaryPayment[]

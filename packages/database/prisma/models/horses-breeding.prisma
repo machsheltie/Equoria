@@ -45,6 +45,11 @@ model Horse {
   /// naming reads them (appearancePhenotypeNaming.mjs); no response ever carries them, admins included.
   /// One owner: backend/modules/horses/services/appearanceTendencyRecord.mjs.
   appearanceTendencies    Json?
+  /// Equoria-p5mcw.1: hidden part-point from trainer stars, 0 to 47 (CHECK). Never sent to a player.
+  trainerStarCarry        Int                   @default(0)
+  /// Equoria-xx1rz: who bred the horse, or null when not known. Never sent to a player.
+  breederId               String?
+  breeder                 User?                 @relation("HorseBreeder", fields: [breederId], references: [id], onDelete: SetNull)
   imageUrl                String?               @default("/images/samplehorse.JPG")
   /// Traits and characteristics
   trait                   String?
@@ -348,6 +353,7 @@ model Horse {
   /// `previewFeatures`: GIN access methods (`type: Gin`), array and jsonb
   /// operator classes, composite column order, `sort: Desc`, and two indexes
   /// over identical columns under different names.
+  @@index([breederId])
   @@index([age, trainingCooldown], map: "idx_horses_age_and_training_status")
   @@index([breedId, age], map: "idx_horses_breedid_age")
   @@index([userId, age, trainingCooldown], map: "idx_horses_userid_age_trainingcooldown")
