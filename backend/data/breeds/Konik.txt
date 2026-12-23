@@ -1,5 +1,6 @@
--- White markings (Equoria-hvo8m, Q-DESK-783 A): the PZHK studbook allows no ordinary leg white and only a very small head mark in mares, so face none went 0.78 -> 0.83 and star 0.14 -> 0.09 (strip 0.04, blaze 0, snip 0.04 kept),
--- and the leg type mix moved one step toward smaller marks (coronet 0.45 -> 0.50, sock 0.15 -> 0.10). The per-leg chance 0.08, the cap of 2 legs and every color are unchanged.
+-- White markings (Equoria-hvo8m, Q-DESK-964 A and Q-DESK-853 A): the PZHK studbook (2.8) admits only horses without white
+-- markings and lets mares alone have a very small star or snip. So stallions and colts have plain faces (faceBySex.male), a few
+-- mares have a star or snip, and no Konik rolls leg white. The leg type mix and every color are unchanged.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -131,20 +132,29 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.83,
+      "none": 0.87,
       "star": 0.09,
-      "strip": 0.04,
+      "strip": 0,
       "blaze": 0,
       "snip": 0.04
     },
-    "legsGeneralProbability": 0.08,
+    "faceBySex": {
+      "male": {
+        "none": 1,
+        "star": 0,
+        "strip": 0,
+        "blaze": 0,
+        "snip": 0
+      }
+    },
+    "legsGeneralProbability": 0,
     "legSpecificProbabilities": {
       "coronet": 0.5,
       "pastern": 0.3,
       "sock": 0.1,
       "stocking": 0.1
     },
-    "maxLegsMarked": 2
+    "maxLegsMarked": 0
   },
   "booleanModifiersPrevalence": {
     "sooty": 0.25,

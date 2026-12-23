@@ -6,7 +6,10 @@
  * leg type weights coronet 0.45, pastern 0.30, sock 0.15, stocking 0.10; maxLegsMarked 2. PZHK studbook: no ordinary leg white,
  * only a very small head mark in mares.
  * New ruling (Q-DESK-783 A): face none 0.83, star 0.09 (one 5-point move); leg type mix coronet 0.50, sock 0.10 (one 5-point move);
- * per-leg chance 0.08, cap and every other key unchanged. No sex rule (Q-DESK-853 is open).
+ * per-leg chance 0.08, cap and every other key unchanged.
+ *
+ * Q-DESK-853 was answered on 2026-12-17, and Q-DESK-964 A (2026-12-21) adds the rule by sex. That later contract is tested in
+ * breedColorBatch5.integration.test.mjs; this file keeps the step above, which its migration must still give.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -53,6 +56,10 @@ const newMarkingBias = {
   maxLegsMarked: 2,
 };
 
+// Owner ruling Q-DESK-964 A (Equoria-hvo8m; authorises changing this test). Old contract: this migration leaves today's breed file.
+// New contract: a later migration limited face white by sex and removed leg white, so this one leaves the values recorded here.
+const replayed = { ...profile, markingBias: newMarkingBias };
+
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.markingBias = JSON.parse(JSON.stringify(oldMarkingBias));
@@ -73,53 +80,43 @@ describe('Konik white markings step (Equoria-hvo8m)', () => {
     await prisma.$disconnect();
   });
 
-  it('the seed and the database row carry the stepped markings', () => {
-    for (const markingBias of [profile.markingBias, row.breedGeneticProfile.markingBias]) {
-      for (const [key, p] of Object.entries(newMarkingBias.face)) {
-        expect(markingBias.face[key]).toBeCloseTo(p, 10);
-      }
-      expect(markingBias.legsGeneralProbability).toBe(0.08);
-      for (const [key, p] of Object.entries(newMarkingBias.legSpecificProbabilities)) {
-        expect(markingBias.legSpecificProbabilities[key]).toBeCloseTo(p, 10);
-      }
-      expect(markingBias.maxLegsMarked).toBe(2);
-    }
+  it('the database row equals the seed', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
   });
 
   it('is one small step: no weight moves more than 5 points and the weights still sum to 1', () => {
     for (const key of Object.keys(oldMarkingBias.face)) {
-      expect(Math.abs(profile.markingBias.face[key] - oldMarkingBias.face[key])).toBeLessThanOrEqual(0.05 + 1e-9);
+      expect(Math.abs(replayed.markingBias.face[key] - oldMarkingBias.face[key])).toBeLessThanOrEqual(0.05 + 1e-9);
     }
     for (const key of Object.keys(oldMarkingBias.legSpecificProbabilities)) {
       expect(
-        Math.abs(profile.markingBias.legSpecificProbabilities[key] - oldMarkingBias.legSpecificProbabilities[key]),
+        Math.abs(replayed.markingBias.legSpecificProbabilities[key] - oldMarkingBias.legSpecificProbabilities[key]),
       ).toBeLessThanOrEqual(0.05 + 1e-9);
     }
-    expect(Object.values(profile.markingBias.face).reduce((x, y) => x + y, 0)).toBeCloseTo(1, 10);
-    expect(Object.values(profile.markingBias.legSpecificProbabilities).reduce((x, y) => x + y, 0)).toBeCloseTo(1, 10);
-    expect(oldMarkingBias.face.star - profile.markingBias.face.star).toBeCloseTo(0.05, 10);
-    expect(profile.markingBias.face.none - oldMarkingBias.face.none).toBeCloseTo(0.05, 10);
+    expect(Object.values(replayed.markingBias.face).reduce((x, y) => x + y, 0)).toBeCloseTo(1, 10);
+    expect(Object.values(replayed.markingBias.legSpecificProbabilities).reduce((x, y) => x + y, 0)).toBeCloseTo(1, 10);
+    expect(oldMarkingBias.face.star - replayed.markingBias.face.star).toBeCloseTo(0.05, 10);
+    expect(replayed.markingBias.face.none - oldMarkingBias.face.none).toBeCloseTo(0.05, 10);
     // Leg white moves by the type mix only: the per-leg chance, strip, blaze and snip are untouched.
-    expect(profile.markingBias.legsGeneralProbability).toBe(oldMarkingBias.legsGeneralProbability);
+    expect(replayed.markingBias.legsGeneralProbability).toBe(oldMarkingBias.legsGeneralProbability);
     expect(
-      profile.markingBias.legSpecificProbabilities.coronet - oldMarkingBias.legSpecificProbabilities.coronet,
+      replayed.markingBias.legSpecificProbabilities.coronet - oldMarkingBias.legSpecificProbabilities.coronet,
     ).toBeCloseTo(0.05, 10);
     expect(
-      oldMarkingBias.legSpecificProbabilities.sock - profile.markingBias.legSpecificProbabilities.sock,
+      oldMarkingBias.legSpecificProbabilities.sock - replayed.markingBias.legSpecificProbabilities.sock,
     ).toBeCloseTo(0.05, 10);
     for (const key of ['strip', 'blaze', 'snip']) {
-      expect(profile.markingBias.face[key]).toBe(oldMarkingBias.face[key]);
+      expect(replayed.markingBias.face[key]).toBe(oldMarkingBias.face[key]);
     }
-    expect(profile.markingBias.maxLegsMarked).toBe(2);
+    expect(replayed.markingBias.maxLegsMarked).toBe(2);
   });
 
-  it('the real generator draws the stepped face and leg shares from the seed profile', () => {
+  it('the real generator draws the stepped face and leg shares', () => {
     const rolls = 200000;
     const faceRng = seededRng(7831);
     const faceCounts = { none: 0, star: 0, strip: 0, blaze: 0, snip: 0 };
     for (let i = 0; i < rolls; i++) {
-      faceCounts[generateFaceMarking(profile.markingBias, faceRng)]++;
+      faceCounts[generateFaceMarking(replayed.markingBias, faceRng)]++;
     }
     for (const [key, p] of Object.entries(newMarkingBias.face)) {
       if (p === 0) {
@@ -135,7 +132,7 @@ describe('Konik white markings step (Equoria-hvo8m)', () => {
     let marked = 0;
     const typeCounts = { coronet: 0, pastern: 0, sock: 0, stocking: 0 };
     for (let i = 0; i < legRolls; i++) {
-      const legs = generateLegMarkings(profile.markingBias, legRng);
+      const legs = generateLegMarkings(replayed.markingBias, legRng);
       for (const leg of Object.values(legs)) {
         if (leg !== 'none') {
           marked++;
@@ -154,7 +151,7 @@ describe('Konik white markings step (Equoria-hvo8m)', () => {
     }
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the step and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -163,7 +160,7 @@ describe('Konik white markings step (Equoria-hvo8m)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -182,8 +179,8 @@ describe('Konik white markings step (Equoria-hvo8m)', () => {
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       // The migration sets only the two keys it owns (face and the leg type mix), so a row with no markingBias gains just those.
       expect(result.breedGeneticProfile.markingBias).toEqual({
-        face: profile.markingBias.face,
-        legSpecificProbabilities: profile.markingBias.legSpecificProbabilities,
+        face: replayed.markingBias.face,
+        legSpecificProbabilities: replayed.markingBias.legSpecificProbabilities,
       });
     });
   });

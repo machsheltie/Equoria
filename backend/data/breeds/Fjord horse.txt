@@ -1,6 +1,7 @@
--- White markings (Equoria-lzgzb, Q-DESK-783 A): the Norwegian breeding plan accepts no ordinary leg white and, within its scope, only a small forehead star (other face white disqualifies),
--- so face none went 0.70 -> 0.75 with the disqualified types scaled down (strip 0.06 -> 0.04, blaze 0.03 -> 0.02, snip 0.05 -> 0.03; star 0.16 kept) and the per-leg chance 0.10 -> 0.05.
--- The leg type mix, the cap of 2 legs and every color are unchanged (no sex rule: Q-DESK-853).
+-- White markings (Equoria-zswzv, Q-DESK-964 A and Q-DESK-853 A): the Norwegian breeding plan (4.7, Annex 2) approves no white
+-- mark except a small star on mares and geldings, and leg white disqualifies. So stallions and colts have plain faces
+-- (faceBySex.male), some mares have a star, and no founder rolls leg white. The cap of 2 legs stays for foals of older horses.
+-- The leg type mix and every color are unchanged.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -134,13 +135,22 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "markingBias": {
     "face": {
-      "none": 0.75,
+      "none": 0.84,
       "star": 0.16,
-      "strip": 0.04,
-      "blaze": 0.02,
-      "snip": 0.03
+      "strip": 0,
+      "blaze": 0,
+      "snip": 0
     },
-    "legsGeneralProbability": 0.05,
+    "faceBySex": {
+      "male": {
+        "none": 1,
+        "star": 0,
+        "strip": 0,
+        "blaze": 0,
+        "snip": 0
+      }
+    },
+    "legsGeneralProbability": 0,
     "legSpecificProbabilities": {
       "coronet": 0.45,
       "pastern": 0.3,
