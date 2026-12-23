@@ -32,6 +32,10 @@
  * mid-seed failure still removes every fixture it created — no leak into the
  * canonical DB (CLAUDE.md §2).
  *
+ * A horse the arms expect `train` for is given a trainer (setup, Equoria-k219j;
+ * old contract: a rested healthy horse was suggested with none. New: the train
+ * call's rule, owner ruling 2026-10-26, Equoria-r8a6h).
+ *
  * Route lives under authRouter at /api/v1/next-actions (Equoria-myfc5).
  */
 
@@ -44,6 +48,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -103,6 +108,7 @@ function registerCleanup(cleanup, { resultIds, showIds, horseIds, userIds }) {
     cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   }
   cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses'); // cascades foalDevelopment
+  cleanup.add(() => cleanupTestTrainers(), 'trainers');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
 }
 
@@ -193,6 +199,7 @@ describe('GET /api/v1/next-actions — priority ordering + metadata (Equoria-oey
       horseIds,
     );
     stallionId = stallion.id;
+    await assignTestTrainer(stallion);
     await giveEligibleRider(prisma, { horseId: stallion.id, userId: user.id }, cleanup);
 
     // Injured Mare — canonical 'Injured' value (default health is 'Excellent').
@@ -505,7 +512,7 @@ describe('GET /api/v1/next-actions — caps at 10 actions (Equoria-oey96.28)', (
     // 12 trainable Colts at an unreachable level (no compete), never bred,
     // so each yields exactly ONE `train` candidate → 12 candidates → cap 10.
     for (let i = 0; i < trainableCount; i += 1) {
-      await createTestHorse(
+      const colt = await createTestHorse(
         prisma,
         {
           name: `TestFixture-nextact-cap-${i}-${rand()}`,
@@ -519,6 +526,7 @@ describe('GET /api/v1/next-actions — caps at 10 actions (Equoria-oey96.28)', (
         },
         horseIds,
       );
+      await assignTestTrainer(colt);
     }
   }, 90000);
 
@@ -531,5 +539,50 @@ describe('GET /api/v1/next-actions — caps at 10 actions (Equoria-oey96.28)', (
     expect(actions).toHaveLength(10);
     expect(actions.every(a => a.type === 'train')).toBe(true);
     expect(actions.map(a => a.priority)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+});
+
+// ─── A horse with no trainer does not train (Equoria-k219j) ──────────────────
+
+describe('GET /api/v1/next-actions — train needs a trainer (Equoria-k219j)', () => {
+  const cleanup = createCleanupTracker();
+  const horseIds = [];
+  const userIds = [];
+  registerCleanup(cleanup, { horseIds, userIds });
+
+  let user;
+  let trainedId;
+  const now = new Date();
+
+  beforeAll(async () => {
+    user = await makeUser(userIds);
+    // Two rested, healthy Colts alike but for the trainer.
+    for (const label of ['noTrainer', 'trained']) {
+      const colt = await createTestHorse(
+        prisma,
+        {
+          name: `TestFixture-nextact-${label}-${rand()}`,
+          sex: 'Colt',
+          age: 5,
+          dateOfBirth: gameCalendarDate(now, -5 * 365),
+          healthStatus: 'Excellent',
+          lastFedDate: new Date(),
+          userId: user.id,
+        },
+        horseIds,
+      );
+      if (label === 'trained') {
+        trainedId = colt.id;
+        await assignTestTrainer(colt);
+      }
+    }
+  }, 60000);
+
+  afterAll(() => cleanup.run(), 60000);
+
+  it('suggests training for the horse with a trainer only', async () => {
+    const res = await getActions(user);
+    expect(res.status).toBe(200);
+    expect(res.body.data.actions.filter(a => a.type === 'train').map(a => a.horseId)).toEqual([trainedId]);
   });
 });

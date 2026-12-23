@@ -29,6 +29,7 @@ import { generateTestToken } from '../../tests/helpers/authHelper.mjs';
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { createTestHorse, testHorseData } from '../helpers/createTestHorse.mjs';
+import { assignTestTrainer, cleanupTestTrainers } from '../../tests/helpers/assignTrainer.mjs';
 import { giveEligibleRider } from '../helpers/eligibleCompetitor.mjs';
 import { gameCalendarDate } from '../../utils/gameTime.mjs';
 import { liveAgeBelowClauses, liveHorseAgeYears } from '../../utils/horseAge.mjs';
@@ -50,6 +51,7 @@ cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { foalId: { in: hor
 cleanup.add(() => prisma.foalDevelopment.deleteMany({ where: { foalId: { in: horseIds } } }), 'foal development');
 cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
 cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+cleanup.add(() => cleanupTestTrainers(), 'trainers');
 cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
 cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
 afterAll(() => cleanup.run(), 60000);
@@ -287,6 +289,9 @@ describe('next-actions follows the live age (real clock)', () => {
       horseIds,
     );
     await giveEligibleRider(prisma, { horseId: horse.id, userId: user.id }, riderIds);
+    // Setup (Equoria-k219j): `train` now needs a trainer, as the train call does
+    // (owner ruling 2026-10-26, Equoria-r8a6h).
+    await assignTestTrainer(horse);
     return horse;
   }
 

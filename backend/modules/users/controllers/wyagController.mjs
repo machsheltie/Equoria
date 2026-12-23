@@ -21,7 +21,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { hasBadHealth } from '../../../utils/horseHealth.mjs';
+import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { resultsOfPlayer } from '../rules/playerResults.mjs';
 import { revealNewsLine, traitRevealedType, traitWindowEndedType } from '../../traits/index.mjs';
 import { staffItemRevealedType, staffNewsLine, staffStarGainedType } from '../../staff/index.mjs';
@@ -30,7 +30,18 @@ const maxItems = 8;
 // A foal is a horse under game age 3.
 const foalAgeLimit = 3;
 
-export async function getWhileYouWereGone(req, res) {
+/**
+ * @param {object} req
+ * @param {object} res
+ * @param {{ trainingRefusalReason: Function, horseIdsWithTrainer: Function }} training -
+ *   the training module's refusals (Equoria-k219j), handed in by the app layer
+ *   because this module cannot import it.
+ */
+export async function getWhileYouWereGone(
+  req,
+  res,
+  { trainingRefusalReason, horseIdsWithTrainer },
+) {
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -307,7 +318,8 @@ export async function getWhileYouWereGone(req, res) {
     //    "training happened": a freshly-trained horse has a FUTURE cooldown and
     //    is excluded by `lte: now`. trainingCooldown is the cooldown-end
     //    timestamp (backend/utils/trainingCooldown.mjs#setCooldown).
-    //    A horse in Bad health is left out: the train call refuses it (Equoria-c1pq1).
+    //    A horse the train call refuses is left out: too young or retired, Bad
+    //    health (Equoria-c1pq1) or no trainer (Equoria-k219j).
     try {
       const restedHorses = await prisma.horse.findMany({
         where: {
@@ -318,7 +330,7 @@ export async function getWhileYouWereGone(req, res) {
           id: true,
           name: true,
           trainingCooldown: true,
-          // What hasBadHealth reads.
+          // What the refusals read.
           age: true,
           dateOfBirth: true,
           healthStatus: true,
@@ -328,7 +340,13 @@ export async function getWhileYouWereGone(req, res) {
         },
         orderBy: { trainingCooldown: 'desc' },
       });
-      const readyHorses = restedHorses.filter(h => !hasBadHealth(h, now)).slice(0, 2);
+      const withTrainer = await horseIdsWithTrainer(restedHorses.map(h => h.id));
+      const readyHorses = restedHorses
+        .filter(
+          h =>
+            withTrainer.has(h.id) && trainingRefusalReason(h, liveHorseAgeYears(h, now)) === null,
+        )
+        .slice(0, 2);
 
       for (const h of readyHorses) {
         items.push({

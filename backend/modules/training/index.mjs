@@ -15,3 +15,4 @@ export {
   getTrainableHorses,
 } from './services/trainingModelService.mjs';
 export { getTrainingVerdict } from './services/trainingVerdict.mjs';
+export { horseIdsWithTrainer, trainingRefusalReason } from './services/trainingEligibility.mjs';

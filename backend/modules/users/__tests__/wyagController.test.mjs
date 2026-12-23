@@ -14,6 +14,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -138,6 +139,7 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     cleanup6.add(() => prisma.foalDevelopment.deleteMany({ where: { foalId: { in: horseIds } } }), 'foalDevelopment');
     cleanup6.add(() => prisma.show.deleteMany({ where: { id: show.id } }), 'show');
     cleanup6.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
+    cleanup6.add(() => cleanupTestTrainers(), 'trainers');
     cleanup6.add(
       () => prisma.user.deleteMany({ where: { id: { in: [player?.id, otherUser?.id].filter(Boolean) } } }),
       'users',
@@ -262,17 +264,21 @@ describe('GET /api/v1/while-you-were-gone — six event-type aggregation (Equori
     // [since, now] means the horse became ready to train while the player was
     // away (NOT "training happened" — a freshly-trained horse has a FUTURE
     // cooldown and must NOT appear).
-    await createTestHorse(
+    // Setup (Equoria-k219j): the news now names only a horse the train call would
+    // accept (old contract: health alone), so this one is five GAME years old (a
+    // week is a year) and has a trainer (owner ruling 2026-10-26, Equoria-r8a6h).
+    const rested = await createTestHorse(
       prisma,
       {
         name: `TestFixture-WYAG6-Train-${hex()}`,
         sex: 'Stallion',
-        dateOfBirth: hoursAgo(24 * 365 * 5),
+        dateOfBirth: hoursAgo(24 * 7 * 5),
         userId: player.id,
         trainingCooldown: hoursAgo(1),
       },
       horseIds,
     );
+    await assignTestTrainer(rested);
     // Negative control: a horse still ON cooldown (future) must NOT appear.
     await createTestHorse(
       prisma,
@@ -483,6 +489,7 @@ describe('GET /api/v1/while-you-were-gone — ready to train and health (Equoria
     });
     ownerToken = generateTestToken({ id: owner.id, email: owner.email, role: 'user' });
     cleanupHealth.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
+    cleanupHealth.add(() => cleanupTestTrainers(), 'trainers');
     cleanupHealth.add(() => prisma.user.delete({ where: { id: owner.id } }), 'user');
 
     const cared = { lastFedDate: hoursAgo(1), lastVettedDate: hoursAgo(1) };
@@ -492,7 +499,7 @@ describe('GET /api/v1/while-you-were-gone — ready to train and health (Equoria
       ['OldFinding', 0.5, { ...cared, healthStatus: 'Injured' }],
       ['Well', 1, cared],
     ]) {
-      await createTestHorse(
+      const horse = await createTestHorse(
         prisma,
         {
           name: `TestFixture-WYAGHealth-${name}-${hex}`,
@@ -505,6 +512,8 @@ describe('GET /api/v1/while-you-were-gone — ready to train and health (Equoria
         },
         horseIds,
       );
+      // Setup (Equoria-k219j): each has a trainer, so health is what differs.
+      await assignTestTrainer(horse);
     }
   }, 60000);
 
@@ -518,5 +527,70 @@ describe('GET /api/v1/while-you-were-gone — ready to train and health (Equoria
     expect(res.status).toBe(200);
     const ready = res.body.data.items.filter(i => i.type === 'training-complete');
     expect(ready.map(i => i.metadata.horseId)).toEqual([horseIds[2]]);
+  });
+});
+
+// ─── …and it is of training age and has a trainer (Equoria-k219j) ────────────
+
+describe('GET /api/v1/while-you-were-gone — ready to train, age and trainer (Equoria-k219j)', () => {
+  const cleanupWho = createCleanupTracker();
+  const horseIds = [];
+  let owner;
+  let ownerToken;
+
+  beforeAll(async () => {
+    const hex = randomBytes(6).toString('hex');
+    owner = await prisma.user.create({
+      data: {
+        emailVerified: true,
+        email: `wyag-who-${hex}@test.com`,
+        username: `wyagw${hex}`,
+        password: 'irrelevant-hash',
+        firstName: 'Wyag',
+        lastName: 'Who',
+      },
+    });
+    ownerToken = generateTestToken({ id: owner.id, email: owner.email, role: 'user' });
+    cleanupWho.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
+    cleanupWho.add(() => cleanupTestTrainers(), 'trainers');
+    cleanupWho.add(() => prisma.user.delete({ where: { id: owner.id } }), 'user');
+
+    // The three the train call refuses finished resting last, so they come first.
+    for (const [name, cooldownHours, gameYears, trainer] of [
+      ['NoTrainer', 0.25, 5, false],
+      ['Foal', 0.5, 1, true],
+      ['Retired', 0.75, 22, true],
+      ['Well', 1, 5, true],
+    ]) {
+      const horse = await createTestHorse(
+        prisma,
+        {
+          name: `TestFixture-WYAGWho-${name}-${hex}`,
+          sex: 'Mare',
+          // A week is a game year.
+          dateOfBirth: hoursAgo(24 * 7 * gameYears + 24),
+          userId: owner.id,
+          trainingCooldown: hoursAgo(cooldownHours),
+          lastFedDate: hoursAgo(1),
+          lastVettedDate: hoursAgo(1),
+        },
+        horseIds,
+      );
+      if (trainer) {
+        await assignTestTrainer(horse);
+      }
+    }
+  }, 60000);
+
+  afterAll(() => cleanupWho.run(), 60000);
+
+  it('names only the horse the train call would accept', async () => {
+    const res = await request(app)
+      .get(`/api/v1/while-you-were-gone?since=${encodeURIComponent(hoursAgo(2).toISOString())}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(res.status).toBe(200);
+    const ready = res.body.data.items.filter(i => i.type === 'training-complete');
+    expect(ready.map(i => i.metadata.horseId)).toEqual([horseIds[3]]);
   });
 });

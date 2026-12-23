@@ -49,12 +49,13 @@ import breedPublicRoutes from '../modules/horses/routes/breedPublicRoutes.mjs';
 import userRoutes from '../modules/users/routes/userRoutes.mjs';
 import gdprAccountRoutes from '../modules/users/routes/gdprAccountRoutes.mjs';
 import { createNextActionsRoutes } from '../modules/users/routes/nextActionsRoutes.mjs';
-import wyagRoutes from '../modules/users/routes/wyagRoutes.mjs';
+import { createWyagRoutes } from '../modules/users/routes/wyagRoutes.mjs';
 import avatarRoutes from '../modules/users/routes/avatarRoutes.mjs';
 import crestRoutes from '../modules/users/routes/crestRoutes.mjs';
 // Equoria-rgyv (ADR-011): authenticated SSE real-time event stream.
 import eventRoutes from '../modules/events/routes/eventRoutes.mjs';
 import trainingRoutes from '../modules/training/routes/trainingRoutes.mjs';
+import { horseIdsWithTrainer, trainingRefusalReason } from '../modules/training/index.mjs';
 import competitionRoutes from '../modules/competition/routes/competitionRoutes.mjs';
 import competitionResultsRoutes from '../modules/competition/routes/competitionResultsRoutes.mjs';
 import showRoutes from '../modules/competition/shows/showRoutes.mjs';
@@ -312,8 +313,14 @@ export function buildRouters() {
   authRouter.use('/clubs', clubRoutes);
   authRouter.use('/hall-of-fame', hallOfFameRoutes);
   authRouter.use('/marketplace', marketplaceRoutes);
-  authRouter.use('/next-actions', createNextActionsRoutes({ horseLevelForShow, horseLevelSelect }));
-  authRouter.use('/while-you-were-gone', wyagRoutes);
+  // Who may train is the training module's rule, which users cannot import
+  // (training already imports users), so it is handed in (Equoria-k219j).
+  const trainingRules = { trainingRefusalReason, horseIdsWithTrainer };
+  authRouter.use(
+    '/next-actions',
+    createNextActionsRoutes({ horseLevelForShow, horseLevelSelect, ...trainingRules }),
+  );
+  authRouter.use('/while-you-were-gone', createWyagRoutes(trainingRules));
   authRouter.use('/shows', showRoutes);
   authRouter.use('/bank', bankRoutes);
   authRouter.use('/crafting', craftingRoutes);

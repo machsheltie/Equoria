@@ -31,6 +31,10 @@
  * unviewed result's show — the player goes to one results surface regardless
  * of how many results are waiting, so N cards would be N copies of one errand.
  *
+ * Training gate (Equoria-k219j): `train` applies what the train call applies -
+ * age, health, an assigned trainer (owner ruling 2026-10-26, Equoria-r8a6h) and
+ * the cooldown - through the training module's own rules.
+ *
  * The list is sorted by the priority above, capped at 10, then the emitted
  * `priority` is renumbered to a contiguous 1..N rank (the Hub gold-accents the
  * priority===1 card).
@@ -47,9 +51,9 @@
  * (20260921120000_oey9628_add_competition_result_viewed_at). The write that
  * clears it is POST /api/v1/competition/results/viewed.
  *
- * Query budget: 4 round trips total (horses, foals under 3, open shows, and one
- * array-form `$transaction` holding the unviewed-results count + most-recent
- * lookup) — no per-horse N+1. Eligibility matching runs in-memory over those
+ * Query budget: 5 round trips total (horses, their trainers, foals under 3, open
+ * shows, and one array-form `$transaction` holding the unviewed-results count +
+ * most-recent lookup) — no per-horse N+1. Eligibility matching runs in-memory over those
  * result sets.
  */
 
@@ -117,10 +121,7 @@ const isActiveAge = (h, now) => {
 // (which also captures vet-finding overrides such as 'Injured').
 const isInBadHealth = (h, now) => hasBadHealth(h, now);
 
-const isTrainable = (h, now) =>
-  isActiveAge(h, now) &&
-  !isInBadHealth(h, now) &&
-  (!h.trainingCooldown || new Date(h.trainingCooldown) <= now);
+const isRested = (h, now) => !h.trainingCooldown || new Date(h.trainingCooldown) <= now;
 
 /**
  * GET /api/v1/next-actions
@@ -128,11 +129,13 @@ const isTrainable = (h, now) =>
  *
  * @param {object} req
  * @param {object} res
- * @param {{ horseLevelForShow: Function, horseLevelSelect: object }} levels - the
- *   competition module's level read (Equoria-eb13w), handed in by the app layer
- *   because this module cannot import it.
+ * @param {object} rules - handed in by the app layer because this module cannot
+ *   import them: the competition module's level read (horseLevelForShow,
+ *   horseLevelSelect; Equoria-eb13w) and the training module's refusals
+ *   (trainingRefusalReason, horseIdsWithTrainer; Equoria-k219j).
  */
-export async function getNextActions(req, res, { horseLevelForShow, horseLevelSelect }) {
+export async function getNextActions(req, res, rules) {
+  const { horseLevelForShow, horseLevelSelect, trainingRefusalReason, horseIdsWithTrainer } = rules;
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -292,8 +295,14 @@ export async function getNextActions(req, res, { horseLevelForShow, horseLevelSe
     }
 
     // ── train (priority 3) — one per trainable horse ─────────────────────────
+    // The train call's own refusals (Equoria-k219j): age, health, a trainer.
+    const withTrainer = await horseIdsWithTrainer(horses.map(h => h.id));
     for (const h of horses) {
-      if (isTrainable(h, now)) {
+      if (
+        isRested(h, now) &&
+        withTrainer.has(h.id) &&
+        trainingRefusalReason(h, liveHorseAgeYears(h, now)) === null
+      ) {
         actions.push({
           type: 'train',
           priority: specPriority.train,

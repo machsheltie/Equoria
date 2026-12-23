@@ -22,6 +22,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { competitionDateOfBirth } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
 
 const rand = () => randomBytes(6).toString('hex');
 const dayMs = 24 * 60 * 60 * 1000;
@@ -36,6 +37,7 @@ cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 's
 cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } }), 'groomAssignments');
 cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
 cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+cleanup.add(() => cleanupTestTrainers(), 'trainers');
 cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
 
 async function makeUser() {
@@ -55,7 +57,7 @@ async function makeUser() {
 }
 
 async function makeHorse(user, { years = 7, sex = 'Mare', ...fields } = {}) {
-  return createTestHorse(
+  const horse = await createTestHorse(
     prisma,
     {
       name: `TestFixture-nxap-${rand()}`,
@@ -69,6 +71,10 @@ async function makeHorse(user, { years = 7, sex = 'Mare', ...fields } = {}) {
     },
     horseIds,
   );
+  // Setup (Equoria-k219j): `train` now needs a trainer, as the train call does
+  // (owner ruling 2026-10-26, Equoria-r8a6h).
+  await assignTestTrainer(horse);
+  return horse;
 }
 
 async function giveGroom(user, horse, { assignedDaysAgo = 5, groomFields = {} } = {}) {

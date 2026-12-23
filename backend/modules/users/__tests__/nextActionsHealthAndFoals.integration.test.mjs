@@ -33,6 +33,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 
 const rand = () => randomBytes(6).toString('hex');
@@ -45,6 +46,7 @@ const riderIds = [];
 
 cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
 cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+cleanup.add(() => cleanupTestTrainers(), 'trainers');
 cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
 cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
 afterAll(() => cleanup.run(), 60000);
@@ -91,6 +93,9 @@ async function adultMare(user, { fed, daysUnfed = fed ? 0 : 10 }) {
     horseIds,
   );
   await giveEligibleRider(prisma, { horseId: horse.id, userId: user.id }, riderIds);
+  // Setup (Equoria-k219j): `train` now needs a trainer, as the train call does
+  // (owner ruling 2026-10-26, Equoria-r8a6h).
+  await assignTestTrainer(horse);
   return horse;
 }
 

@@ -4,23 +4,32 @@
  * GET /api/v1/next-actions — returns prioritized action list for authenticated user
  *
  * A factory (Equoria-eb13w): the level a show asks for is the competition
- * module's rule, which this module cannot import, so backend/app/routers.mjs
- * hands it in.
+ * module's rule, and who may train is the training module's (Equoria-k219j).
+ * This module cannot import either, so backend/app/routers.mjs hands them in.
  */
 
 import express from 'express';
 import { getNextActions } from '../controllers/nextActionsController.mjs';
 
 /**
- * @param {{ horseLevelForShow: Function, horseLevelSelect: object }} levels
+ * @param {{ horseLevelForShow: Function, horseLevelSelect: object,
+ *   trainingRefusalReason: Function, horseIdsWithTrainer: Function }} rules
  * @returns {import('express').Router}
  */
-export function createNextActionsRoutes(levels) {
-  if (typeof levels?.horseLevelForShow !== 'function' || !levels.horseLevelSelect) {
+export function createNextActionsRoutes(rules) {
+  if (typeof rules?.horseLevelForShow !== 'function' || !rules.horseLevelSelect) {
     throw new TypeError('createNextActionsRoutes needs horseLevelForShow and horseLevelSelect');
+  }
+  if (
+    typeof rules.trainingRefusalReason !== 'function' ||
+    typeof rules.horseIdsWithTrainer !== 'function'
+  ) {
+    throw new TypeError(
+      'createNextActionsRoutes needs trainingRefusalReason and horseIdsWithTrainer',
+    );
   }
   const router = express.Router();
   // Authentication is applied at the authRouter level in app.mjs
-  router.get('/', (req, res) => getNextActions(req, res, levels));
+  router.get('/', (req, res) => getNextActions(req, res, rules));
   return router;
 }
