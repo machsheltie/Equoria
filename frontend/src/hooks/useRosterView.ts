@@ -307,6 +307,8 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   // holds others: Refine closed by Back, or another player's. Not a layout effect:
   // on a first load the router does not listen for changes until those have run.
   useEffect(() => {
+    // A press since this was drawn has written its own, marked entry: leave it.
+    if (latest.current !== current) return;
     const state = ownedBy(current.owner, { ...current.state, rosterEntry: current.name });
     const link = current.params.toString();
     const isWritten = link === new URLSearchParams(location.search).toString();

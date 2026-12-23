@@ -8,6 +8,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRoot } from 'react-dom/client';
 import type { HorseListItemDto } from '@/lib/api-client';
 import type { RiderAssignment } from '@/lib/api/types';
 import { RefinePage, type RefineStable } from './rosterRefinePage';
@@ -29,16 +30,31 @@ const assignments = [
   { id: 1, riderId: 7, horseId: 1, riderName: 'Mira', isActive: true },
 ] as unknown as RiderAssignment[];
 
-function screenIs(kind: 'computer' | 'phone') {
+type Kind = 'computer' | 'phone';
+
+/** Gives back a way to turn the screen: a tablet is the one or the other. */
+function screenIs(first: Kind) {
+  let kind = first;
+  const listeners = new Map<(event: MediaQueryListEvent) => void, string>();
+  const isMatch = (query: string) => kind === 'computer' && query.includes('min-width');
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (query) =>
       ({
-        matches: kind === 'computer' && query.includes('min-width'),
+        matches: isMatch(query),
         media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
+        addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) =>
+          listeners.set(listener, query),
+        removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) =>
+          listeners.delete(listener),
       }) as unknown as MediaQueryList
   );
+  return (next: Kind) =>
+    act(() => {
+      kind = next;
+      for (const [listener, query] of [...listeners]) {
+        listener({ matches: isMatch(query), media: query } as MediaQueryListEvent);
+      }
+    });
 }
 
 const show = (link = '', riders?: RefineStable['riders']) => {
@@ -142,12 +158,57 @@ describe('on a computer', () => {
     }
   });
 
+  it('opens for a press that comes the moment the roster is drawn', async () => {
+    // Drawn as a browser does it: what follows a drawing waits its turn, so a
+    // press can come before the page has put its name on the history entry.
+    const react = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const isActing = react.IS_REACT_ACT_ENVIRONMENT;
+    react.IS_REACT_ACT_ENVIRONMENT = false;
+    const box = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(box);
+    try {
+      window.history.replaceState(null, '', '/stable');
+      const press = new MutationObserver(() => {
+        press.disconnect();
+        box.querySelector<HTMLButtonElement>('.roster-refine')!.click();
+      });
+      press.observe(box, { childList: true });
+      root.render(<RefinePage horses={horses} trainable={{}} assignments={assignments} />);
+      await waitFor(() => expect(names()).toHaveLength(4));
+      await new Promise((done) => setTimeout(done, 100));
+      expect(window.location.search).toBe('?refine=open');
+      expect(board()).toBeInTheDocument();
+    } finally {
+      root.unmount();
+      await new Promise((done) => setTimeout(done, 0));
+      box.remove();
+      react.IS_REACT_ACT_ENVIRONMENT = isActing;
+    }
+  });
+
   it('leaves Escape to a search field with words in it', async () => {
     const user = userEvent.setup();
     show('?refine=open&search=a');
     await user.click(screen.getByRole('searchbox'));
     await user.keyboard('{Escape}');
     expect(board()).toBeInTheDocument();
+  });
+
+  it('leaves Escape to a dialog or a menu that is open over it', async () => {
+    const user = userEvent.setup();
+    show('?refine=open');
+    for (const role of ['dialog', 'menu']) {
+      const over = document.createElement('div');
+      over.setAttribute('role', role);
+      over.append(document.createElement('button'));
+      document.body.append(over);
+      over.querySelector('button')!.focus();
+      await user.keyboard('{Escape}');
+      expect(board(), role).toBeInTheDocument();
+      over.remove();
+    }
+    await user.keyboard('{Escape}');
+    await isClosed();
   });
 
   it('has no order in the Ledger, whose headings sort it', () => {
@@ -169,6 +230,21 @@ describe('on a computer', () => {
     expect(names()).toEqual(['Aster', 'Birch', 'Cedar']);
     expect(refine()).toHaveFocus();
   });
+
+  it('empties a search the player typed when everything is cleared', async () => {
+    const user = userEvent.setup();
+    show();
+    const field = screen.getByRole('searchbox');
+    await user.type(field, 'ced');
+    expect(names()).toEqual(['Cedar']);
+    // Only once the words are in the link too, as after a pause in typing.
+    await waitFor(() => expect(window.location.search).toBe('?search=ced'));
+
+    await user.click(screen.getByRole('button', { name: 'Clear All' }));
+    expect(field).toHaveValue('');
+    expect(names()).toHaveLength(4);
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
 });
 
 describe('when nothing matches', () => {
@@ -189,6 +265,17 @@ describe('when nothing matches', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Under 3' }));
     expect(names()).toEqual(['Birch', 'Cedar']);
     expect(screen.getByRole('tabpanel')).toHaveFocus();
+  });
+
+  it('lets a drop-down choice with a 0 be chosen too', async () => {
+    const user = userEvent.setup();
+    show('?refine=open&health=needsCare');
+    const breed = within(board()).getByLabelText<HTMLSelectElement>('Breed');
+    const none = within(breed).getByRole<HTMLOptionElement>('option', { name: 'Shire (0)' });
+    expect(none).toBeEnabled();
+    await user.selectOptions(breed, none);
+    expect(breed).toHaveValue('Shire');
+    expect(screen.getByRole('heading', { name: /match these 2 filters/ })).toBeVisible();
   });
 
   it('clears everything, the search too', async () => {
@@ -261,6 +348,56 @@ describe('on a phone', () => {
       expect(document.querySelector(part)!.closest('[inert]'), part).not.toBeNull();
     }
     expect(board().closest('[inert]')).toBeNull();
+  });
+});
+
+describe('on a tablet that is turned', () => {
+  const apply = () => within(board()).getByRole('button', { name: /^Show/ });
+  const breed = () => within(board()).getByLabelText('Breed');
+
+  it('keeps choices that are not applied yet', async () => {
+    const turn = screenIs('phone');
+    const user = userEvent.setup();
+    show('?refine=open');
+    await user.selectOptions(breed(), 'Arabian');
+    turn('computer');
+    expect(breed()).toHaveValue('');
+    expect(names()).toHaveLength(4);
+    turn('phone');
+    expect(breed()).toHaveValue('Arabian');
+    expect(apply()).toHaveTextContent('Show 3 of 4 horses');
+  });
+
+  it('never undoes what was chosen on the board', async () => {
+    const turn = screenIs('phone');
+    const user = userEvent.setup();
+    show('?refine=open');
+    await user.selectOptions(breed(), 'Arabian');
+    turn('computer');
+    await user.click(within(board()).getByRole('radio', { name: 'Under 3' }));
+    expect(names()).toEqual(['Dune']);
+
+    turn('phone');
+    expect(within(board()).getByRole('radio', { name: 'Under 3' })).toBeChecked();
+    expect(breed()).toHaveValue('');
+    await user.click(apply());
+    await isClosed();
+    expect(names()).toEqual(['Dune']);
+    expect(screen.getByText('All horses · Under 3: 1 of 4')).toBeInTheDocument();
+  });
+
+  it('never undoes a search typed beside the board', async () => {
+    const turn = screenIs('phone');
+    const user = userEvent.setup();
+    show('?refine=open');
+    await user.selectOptions(breed(), 'Arabian');
+    turn('computer');
+    await user.type(screen.getByRole('searchbox'), 'dune');
+    turn('phone');
+    expect(within(board()).getByLabelText('Find a horse')).toHaveValue('dune');
+    await user.click(apply());
+    await isClosed();
+    expect(names()).toEqual(['Dune']);
   });
 });
 

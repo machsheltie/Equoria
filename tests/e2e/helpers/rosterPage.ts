@@ -90,5 +90,7 @@ export async function openRosterHarness(
     `import('/src/pages/stable-roster/__tests__/rosterHarness.tsx').then((harness) =>
       harness.${mount}(${JSON.stringify(stable)}))`
   );
+  // The page's room for the bars, as inside the game (navigation.css).
+  await page.evaluate(() => document.querySelector('[data-harness]')!.classList.add('app-shell'));
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }

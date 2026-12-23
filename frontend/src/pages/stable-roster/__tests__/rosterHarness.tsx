@@ -16,6 +16,7 @@ import { ledgerSortWords, type LedgerOrder } from '@/lib/rosterOrder';
 import { rosterStateRanks, rosterStates, type RosterTrainableHorse } from '@/lib/rosterStates';
 import { RosterFrame } from '@/pages/stable-roster/RosterFrame';
 import { RosterLedger } from '@/pages/stable-roster/RosterLedger';
+import '@/styles/navigation.css';
 import { RefinePage, type RefineStable } from './rosterRefinePage';
 
 export interface HarnessStable {

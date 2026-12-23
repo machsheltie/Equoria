@@ -184,6 +184,12 @@
   outline-offset: 0;
 }
 
+/* Its buttons are drawn as the rail's, and pressed as tall as its rows. */
+.refine-board,
+.refine-view {
+  --roster-control-reach: calc((var(--touch-target-min) - var(--roster-control-height)) / 2);
+}
+
 /* ── The board, on a computer ──────────────────────────────────────── */
 
 .refine-board {
@@ -221,7 +227,7 @@
   justify-content: space-between;
   gap: var(--space-1) var(--space-2);
   margin-left: var(--refine-overhang);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  padding: var(--roster-control-reach) var(--space-2) var(--roster-control-reach) var(--space-3);
   border-bottom: 1px solid var(--gold-dim);
   border-left: 6px solid var(--gold-dim); /* the bracket on the wall */
   background:
@@ -246,13 +252,9 @@
   justify-self: start;
 }
 
-/* With a mouse the whole board fits between the rail and the ribbon at 1280 x
-   800: smaller rows, and a short field's name beside it instead of above. */
+/* With a mouse the leaves hang closer, and a short field's name stands beside it
+   instead of above. The rows stay as tall as for a finger. */
 @media (min-width: 1024px) and (pointer: fine) {
-  .refine-board {
-    --refine-row: 28px;
-  }
-
   .refine-board .refine-leaf {
     --refine-strap-length: 6px;
 

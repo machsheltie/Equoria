@@ -59,9 +59,11 @@ export function RefineRoster({ open, ...props }: RefineRosterProps) {
   const isBoard = useRefineIsBoard();
   const title = React.useRef<HTMLHeadingElement>(null);
   // The phone's choices before they are applied. Kept here, so that turning a
-  // tablet round and back does not lose them.
+  // tablet round and back does not lose them, until something is chosen beside
+  // the board: that is newer, and applying these would undo it.
   const [draft, setDraft] = React.useState<RosterChoices | null>(null);
   if (!open && draft) setDraft(null);
+  const dropDraft = React.useCallback(() => setDraft(null), []);
 
   const { refineButton } = props;
   const shown = open ? (isBoard ? 'board' : 'view') : null;
@@ -82,7 +84,7 @@ export function RefineRoster({ open, ...props }: RefineRosterProps) {
 
   if (!shown) return null;
   return isBoard ? (
-    <RefineBoard {...props} title={title} />
+    <RefineBoard {...props} title={title} onChanged={dropDraft} />
   ) : (
     <RefineView {...props} title={title} draft={draft ?? props.choices} onDraft={setDraft} />
   );
@@ -111,11 +113,18 @@ function useControls(
   };
 }
 
-/** The computer's board. */
-function RefineBoard(props: PresentationProps) {
+/** The computer's board. `onChanged` hears of every new choice, made here or beside it. */
+function RefineBoard({ onChanged, ...props }: PresentationProps & { onChanged: () => void }) {
   const { id, title, onClose, choices, onChange } = props;
   const titleId = React.useId();
   const controls = useControls(props, choices);
+
+  // By their words: the page makes the object anew each time it draws.
+  const chosen = JSON.stringify([choices.filters, choices.search, choices.order]);
+  const chosenAtFirst = React.useRef(chosen);
+  React.useEffect(() => {
+    if (chosen !== chosenAtFirst.current) onChanged();
+  }, [chosen, onChanged]);
 
   // Escape closes it from anywhere on the roster: the horses beside it are in use.
   React.useEffect(() => {
