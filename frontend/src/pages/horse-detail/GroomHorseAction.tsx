@@ -18,7 +18,7 @@
  * #care; the press takes focus then, so the player lands where she meant to.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Brush } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ import { useCareStatus, useGroomHorse } from '@/hooks/api/useGroomCare';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import type { CareStatus } from '@/lib/api/groomCare';
+import { showRefusal } from '@/lib/utils/showRefusal';
 import '@/styles/horseCare.css';
 
 /** The refusal copy for the groom press, by the server's refusal code. */
@@ -40,14 +41,30 @@ const groomRefusalCopy = {
 
 type Foal = NonNullable<CareStatus['foal']>;
 
+/**
+ * Stand the list over its button, kept inside the bar. The list is positioned
+ * against the bar, because the sideways-scrolling row would cut it off.
+ */
+const placeOverButton = (list: HTMLElement, button: HTMLElement) => {
+  const bar = list.offsetParent;
+  if (!bar) return;
+  const frame = bar.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  const edge = list.offsetWidth / 2 + 8;
+  const centre = box.left + box.width / 2 - frame.left;
+  list.style.left = `${Math.min(Math.max(centre, edge), frame.width - edge)}px`;
+};
+
 /** Today's activities for a foal; choosing one grooms. */
 const FoalActivityPicker: React.FC<{
+  listRef: React.Ref<HTMLDivElement>;
   foal: Foal;
   horseName: string;
   disabled: boolean;
   onChoose: (activityId: string) => void;
-}> = ({ foal, horseName, disabled, onChoose }) => (
+}> = ({ listRef, foal, horseName, disabled, onChoose }) => (
   <div
+    ref={listRef}
     className="groom-action__picker"
     role="group"
     aria-label={`Today's activity for ${horseName}`}
@@ -82,8 +99,13 @@ const GroomHorseAction: React.FC<{ horseId: number; className?: string }> = ({
   const groom = useGroomHorse(horseId);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pressRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const { hash } = useLocation();
   const careReady = care.isSuccess;
+
+  useLayoutEffect(() => {
+    if (listRef.current && pressRef.current) placeOverButton(listRef.current, pressRef.current);
+  });
 
   // A home reminder opens this horse with #care: move focus to the press.
   useEffect(() => {
@@ -134,6 +156,7 @@ const GroomHorseAction: React.FC<{ horseId: number; className?: string }> = ({
     <div className="groom-action">
       {pickerOpen && foal && canGroom && (
         <FoalActivityPicker
+          listRef={listRef}
           foal={foal}
           horseName={status?.horseName ?? ''}
           disabled={groom.isPending}
@@ -166,7 +189,11 @@ const GroomHorseAction: React.FC<{ horseId: number; className?: string }> = ({
           Try Again
         </button>
       )}
-      {groomError && <InlineError message={groomError} className="groom-action__error" />}
+      {groomError && (
+        <span ref={showRefusal} className="flex-shrink-0">
+          <InlineError message={groomError} className="groom-action__error" />
+        </span>
+      )}
     </div>
   );
 };

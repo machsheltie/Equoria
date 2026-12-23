@@ -189,6 +189,35 @@ describe('Groom Horse in Quick Actions (Equoria-7dje4)', () => {
     expect(screen.queryByText(/activityNotOffered/)).not.toBeInTheDocument();
   });
 
+  it('brings a refused press into view, as Feed and Delist do (Equoria-3cju5)', async () => {
+    serveStatus(adultOpen);
+    server.use(
+      http.post(`${careUrl}/groom`, () =>
+        HttpResponse.json(
+          { success: false, message: 'server words', data: { code: 'groomCannotWork' } },
+          { status: 400 }
+        )
+      )
+    );
+    const original = Element.prototype.scrollIntoView;
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      shown.push(this);
+    };
+    try {
+      const user = userEvent.setup();
+      renderAction();
+      const button = await screen.findByRole('button', { name: 'Groom Horse' });
+      await waitFor(() => expect(button).toBeEnabled());
+      await user.click(button);
+
+      const refusal = await screen.findByRole('alert');
+      expect(shown.some((element) => element.contains(refusal))).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('offers Assign Groom for this horse when it has no groom', async () => {
     serveStatus({
       ...adultOpen,

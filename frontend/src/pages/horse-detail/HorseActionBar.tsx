@@ -39,6 +39,7 @@ import { useFeedHorse } from '../../hooks/api/useFeedHorse';
 import { useDelistHorse } from '@/hooks/api/useMarketplace';
 import type { Horse } from './HorseDetailPageTypes';
 import GroomHorseAction from './GroomHorseAction';
+import { showRefusal } from '@/lib/utils/showRefusal';
 import '@/styles/horseCare.css';
 
 interface HorseActionBarProps {
@@ -48,13 +49,15 @@ interface HorseActionBarProps {
   refetch: () => void;
 }
 
-/** The keyboard's button comes wholly into the row; a browser may leave it cut off. */
-const showInRow = (event: React.FocusEvent<HTMLElement>) =>
-  event.target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-
-/** A refusal arrives beside its button, which on a phone may be off the screen. */
-const showRefusal = (refusal: HTMLElement | null) =>
-  refusal?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+/**
+ * The keyboard's button comes wholly into the row; a browser may leave it cut
+ * off. Keyboard only: a finger or mouse also focuses the button it presses, and
+ * a row that moves under the press loses it.
+ */
+const showInRow = (event: React.FocusEvent<HTMLElement>) => {
+  if (event.target.matches(':focus-visible'))
+    event.target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+};
 
 const HorseActionBar: React.FC<HorseActionBarProps> = ({
   horse,
