@@ -91,7 +91,7 @@ const RidersPage: React.FC = () => {
             hidden strengths and weaknesses
           </li>
           <li>
-            <strong>Level = visibility, not quality</strong> — a rookie rider may secretly excel
+            <strong>A higher level costs more each week</strong> and helps a little in shows
           </li>
           <li>Each rider costs a weekly fee at their star level, charged one week at a time</li>
         </ul>

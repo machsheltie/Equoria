@@ -75,3 +75,14 @@ describe('Staff "About" panels follow the owner rulings (Equoria-6xm6b)', () => 
     expect(text).not.toMatch(/revealed through training sessions/i);
   });
 });
+
+describe('About Riders tells what a rider level does (Equoria-iok8g)', () => {
+  it('says a higher level costs more and helps in shows, never that it is not quality', () => {
+    renderPage(<RidersPage />);
+    const text = aboutPanel('About Riders');
+
+    expect(text).toContain('A higher level costs more each week and helps a little in shows');
+    expect(text).not.toMatch(/visibility, not quality|secretly/i);
+    expect(text).not.toContain('%');
+  });
+});

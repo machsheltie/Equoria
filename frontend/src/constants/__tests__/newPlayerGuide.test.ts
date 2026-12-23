@@ -362,6 +362,19 @@ describe('NEW_PLAYER_GUIDE staff rulings of 2026-10-28', () => {
     expect(joined).not.toMatch(/don't level up|keeps the skill they came with/);
   });
 
+  it('says what a star level and hidden likes do for each kind of staff (Equoria-iok8g)', () => {
+    const staff = blocksOf('staff-levels').flatMap(textOf).join(' ');
+    expect(staff).toContain(
+      "A rider's stars set the weekly price, and more stars help a little in shows."
+    );
+    expect(staff).toContain("A groom's stars set the weekly price.");
+    expect(staff).toContain("A trainer's stars set the session fee.");
+    expect(staff).toContain(
+      "Likes and dislikes count even before you have seen them: a rider's in ridden shows, and a groom's in the horse's bond and in Conformation Shows."
+    );
+    expect(staff).not.toMatch(/only sets the price|don't change a score/);
+  });
+
   it('states the trainer limit, the rider horse limit and the one weekly groom fee', () => {
     expect(joined).toContain(
       '2 at player level 1, and one more for each level after that, up to 10'

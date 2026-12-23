@@ -330,7 +330,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "For now, a star level only sets the price, and the hidden likes and dislikes don't change a score yet.",
+        text: "A rider's stars set the weekly price, and more stars help a little in shows. A groom's stars set the weekly price. A trainer's stars set the session fee. Likes and dislikes count even before you have seen them: a rider's in ridden shows, and a groom's in the horse's bond and in Conformation Shows.",
       },
     ],
   },
