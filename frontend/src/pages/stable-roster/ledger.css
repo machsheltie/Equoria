@@ -381,11 +381,11 @@
   place-items: center;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: clip; /* not hidden: nothing may scroll the horse in its arch */
   background: var(--roster-ledger-sky);
 }
 
-/* Her paintings are whole horses facing right: this frames the head and neck. */
+/* Her paintings are whole horses: this frames the head and neck, at the right. */
 .roster-ledger__night img {
   position: absolute;
   top: 12%;
@@ -393,6 +393,11 @@
   width: 206%;
   max-width: none;
   height: auto;
+}
+
+.roster-ledger__night img[data-faces='left'] {
+  right: -113%;
+  left: auto;
 }
 
 .roster-ledger__crest {

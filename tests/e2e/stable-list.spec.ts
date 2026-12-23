@@ -182,6 +182,56 @@ test('eight-figure earnings stay apart from Focus on a small laptop', async ({ p
   expect((await sideways(page)).over).toBe(0);
 });
 
+test('the arch shows the head, whichever way the painting looks, and holds it still', async ({
+  page,
+}) => {
+  const breeds = [
+    ...['Arabian', 'Lusitano', 'Morgan', 'American Bashkir Curly', 'American Cream Draft'],
+    ...['American Saddlebred', 'Friesian', 'Thoroughbred'],
+  ];
+  const stable = makeStable(breeds.length);
+  stable.horses.forEach((horse, index) =>
+    Object.assign(horse, { breed: { id: index + 1, name: breeds[index] } })
+  );
+  await openRosterHarness(page, computers[0], 'mountStableList', stable);
+  const pictures = page.locator('.roster-ledger__night img');
+  await expect(pictures).toHaveCount(breeds.length);
+  await expect
+    .poll(() =>
+      pictures.evaluateAll((all) =>
+        all.every((each) => (each as HTMLImageElement).naturalWidth > 0)
+      )
+    )
+    .toBe(true);
+  const headAt = () =>
+    pictures.evaluateAll((all) =>
+      all.map((each) => {
+        const arch = each.parentElement!.getBoundingClientRect();
+        const picture = each.getBoundingClientRect();
+        // The painting reaches past the arch at the tail; its other end is the head's.
+        return arch.left - picture.left > picture.right - arch.right ? 'right' : 'left';
+      })
+    );
+  const painted = breeds.map((_, index) => (index < 5 ? 'left' : 'right'));
+  expect(await headAt()).toEqual(painted);
+
+  // Bringing a picture into view, or marking text past it, must not move it in its arch.
+  const moved = await pictures.evaluateAll((all) => {
+    const placeOf = (each: Element) => {
+      const arch = each.parentElement!.getBoundingClientRect();
+      const { x, y } = each.getBoundingClientRect();
+      return { x: x - arch.x, y: y - arch.y };
+    };
+    return all.map((each) => {
+      const before = placeOf(each);
+      each.scrollIntoView({ block: 'center', inline: 'center' });
+      const after = placeOf(each);
+      return Math.round(Math.hypot(after.x - before.x, after.y - before.y));
+    });
+  });
+  expect(moved).toEqual(breeds.map(() => 0));
+});
+
 test.describe('for a finger', () => {
   test.use({ hasTouch: true, isMobile: true });
 

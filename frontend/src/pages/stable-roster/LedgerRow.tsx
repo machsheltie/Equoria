@@ -12,6 +12,7 @@ import { isUnnamed } from '@/lib/horseNamePolicy';
 import { ledgerFact, type LedgerColumn } from '@/lib/rosterOrder';
 import type { RosterStates } from '@/lib/rosterStates';
 import { ledgerColumnLooks } from './ledgerColumnLooks';
+import { archCrop } from '../stable/archCrop';
 import { crestInitial, useStallPicture } from './stallPicture';
 
 /** The horse's head and neck in a small gold arch, as on the cards. */
@@ -23,6 +24,7 @@ function RowPicture({ horse }: { horse: HorseCardData }) {
         {isCutOut && src ? (
           <img
             key={src}
+            data-faces={archCrop(src).faces}
             src={src}
             alt=""
             loading="lazy"
