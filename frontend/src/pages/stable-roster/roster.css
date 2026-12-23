@@ -566,6 +566,45 @@
   background: var(--roster-sill);
 }
 
+/* ── Beside the Refine board (refine.css) ──────────────────────────── */
+
+/*
+ * The board takes the place of one bay, so the others keep the width they had:
+ * three at 1280 px, four from 1600, five from 1920. The columns are the
+ * roster's own (tokens.css), as a share of what is left.
+ */
+.roster-barn[data-board] {
+  --refine-board-share: 25%;
+  --roster-column-min: max(8.5rem, 28%);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--refine-board-share);
+}
+
+@media (min-width: 1600px) {
+  .roster-barn[data-board] {
+    --refine-board-share: 20%;
+    --roster-column-min: max(8.5rem, 21.5%);
+  }
+}
+
+@media (min-width: 1920px) {
+  .roster-barn[data-board] {
+    --refine-board-share: calc(100% / 6);
+    --roster-column-min: max(8.5rem, 17.5%);
+  }
+}
+
+.roster-barn[data-board] > .roster-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+/* The board's widest leaf covers a bay's post, but it would cover a column. */
+.roster-barn[data-board] > .roster-panel:has(.roster-ledger) {
+  margin-right: calc(var(--roster-bay-gap) / 2);
+}
+
 /* ── Hung board: could not load, no horses ─────────────────────────── */
 
 .roster-board-wall {

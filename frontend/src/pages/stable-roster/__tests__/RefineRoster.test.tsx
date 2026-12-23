@@ -288,7 +288,8 @@ describe('its look', () => {
     const read = (file: string) => readFileSync(path.resolve(process.cwd(), 'src', file), 'utf8');
     const folder = 'pages/stable-roster/';
     const css = read(`${folder}refine.css`);
-    const defined = css + read(`${folder}roster.css`) + read('styles/horsePage.css');
+    const rosterCss = read(`${folder}roster.css`); // sets the heights the frame measures
+    const defined = css + rosterCss + read('styles/horsePage.css');
     const markup = ['RefineRoster.tsx', 'RefineControls.tsx', 'RosterNoMatch.tsx']
       .map((file) => read(folder + file))
       .join('\n');
@@ -298,7 +299,7 @@ describe('its look', () => {
     expect(used.length).toBeGreaterThan(20);
     expect([...new Set(used)].filter((name) => !defined.includes(`.${name}`))).toEqual([]);
     const settings = [...css.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]);
-    const tokens = read('styles/tokens.css') + css;
+    const tokens = read('styles/tokens.css') + rosterCss + css;
     expect(settings.filter((name) => !tokens.includes(`${name}:`))).toEqual([]);
   });
 });
