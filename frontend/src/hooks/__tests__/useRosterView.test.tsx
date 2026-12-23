@@ -18,6 +18,9 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 function open(link: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The player is known, so no test leaves the profile request behind: its late answer
+  // would name another player in the middle of a later test (Equoria-he6m1).
+  client.setQueryData(['profile'], { user: { id: '1' } });
   return renderHook(() => ({ view: useRosterView([]), link: useLocation().search }), {
     wrapper: ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>
