@@ -28,7 +28,12 @@ import {
   buildSignedTokenPair,
   persistRefreshTokenWithRetry,
 } from './tokenCryptoHelpers.mjs';
-import { accessForConcurrentRotation, forgetSessions } from './sessionFamilies.mjs';
+import {
+  accessForConcurrentRotation,
+  endNowAndUnderLock,
+  forgetSessions,
+  lockSessionOwnerTx,
+} from './sessionFamilies.mjs';
 
 // Re-export the token-crypto surface so existing consumers
 // (authController, cron tokenCleanupJob, the auth/groom/
@@ -337,6 +342,10 @@ export async function rotateRefreshToken(oldToken) {
     // isActive:true→false; if `count` is 0, another request already rotated
     // this token and we must abort to preserve the rotation/reuse contract.
     //
+    // Equoria-5mp0l: the player's User row is locked before any token row, like
+    // every change that ends sessions. Such a change either finds this renewal's
+    // new token and ends it, or commits first and leaves no token to renew.
+    //
     // Equoria-2ksil: /api/v1/auth/refresh is a user-facing mutation. A transient
     // P2028 interactive-transaction timeout under contention is retryable and
     // should reach the client as a 503 (RetryableTransactionError, extends
@@ -349,6 +358,7 @@ export async function rotateRefreshToken(oldToken) {
     // genuine faults keep their existing {success:false} handling intact.
     const result = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
+        await lockSessionOwnerTx(tx, validation.decoded.userId);
         const upd = await tx.refreshToken.updateMany({
           where: { tokenHash: hashRefreshToken(oldToken), isActive: true },
           data: { isActive: false },
@@ -468,19 +478,32 @@ export async function rotateRefreshToken(oldToken) {
 
 /**
  * Invalidate Token Family
- * Marks all tokens in a family as invalid (security breach response)
+ * Marks all tokens in a family as invalid (security breach response): at once,
+ * then again under the owner's lock for a renewal in flight (Equoria-5mp0l).
  */
 export async function invalidateTokenFamily(familyId) {
   try {
-    const updateResult = await prisma.refreshToken.updateMany({
-      where: { familyId },
-      data: {
-        isActive: false,
-        isInvalidated: true,
+    // The second pass matches every row of the family again, plus any a renewal
+    // added in between, so its count is the family's.
+    const { second: invalidatedCount } = await endNowAndUnderLock({
+      end: client =>
+        client.refreshToken.updateMany({
+          where: { familyId },
+          data: { isActive: false, isInvalidated: true },
+        }),
+      lockTx: async tx => {
+        const row = await tx.refreshToken.findFirst({
+          where: { familyId },
+          select: { userId: true },
+        });
+        if (row) {
+          await lockSessionOwnerTx(tx, row.userId);
+        }
       },
+      // Equoria-wj4bc: the family's access tokens are refused from the next request.
+      forget: () => forgetSessions([familyId]),
+      message: 'The server is busy refreshing your session, please retry in a moment.',
     });
-    // Equoria-wj4bc: the family's access tokens are refused from the next request.
-    forgetSessions([familyId]);
 
     // Get user info for logging
     const tokenRecord = await prisma.refreshToken.findFirst({
@@ -490,7 +513,7 @@ export async function invalidateTokenFamily(familyId) {
 
     logger.warn('[TokenRotation] Token family invalidated', {
       familyId,
-      invalidatedCount: updateResult.count,
+      invalidatedCount,
       userId: tokenRecord?.user?.id,
       email: maskEmailAddress(tokenRecord?.user?.email), // Equoria-5vyuh
       reason: 'Security violation - token reuse detected',
@@ -498,10 +521,14 @@ export async function invalidateTokenFamily(familyId) {
 
     return {
       success: true,
-      invalidatedCount: updateResult.count,
+      invalidatedCount,
       familyId,
     };
   } catch (error) {
+    // The first pass ended the family; the second could not get the row in time.
+    if (error instanceof RetryableTransactionError) {
+      throw error;
+    }
     logger.error('[TokenRotation] Error invalidating token family:', error);
     return {
       success: false,

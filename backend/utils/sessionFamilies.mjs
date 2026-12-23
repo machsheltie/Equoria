@@ -16,6 +16,17 @@
  * a session ends its 15-minute access tokens too, not only its refresh token.
  * The answer is cached per family for 30 seconds, like passwordChangedAt;
  * every path in this module that ends a family evicts it at once.
+ *
+ * Lock order (Equoria-5mp0l): the player's User row first, then token rows.
+ * A sign-in, a renewal and every change that ends sessions (password reset or
+ * change, email change, ban, freeze) keep to it, so each waits for the other
+ * and none can leave a session the other should have ended.
+ *
+ * Log-out and the answer to a token used twice end their rows in two passes
+ * (endNowAndUnderLock). The first is one plain statement that commits at once
+ * and waits for no User row, so a busy account never keeps the session usable.
+ * It cannot see the row a renewal in flight is about to commit; the second
+ * pass, under the owner's lock, can.
  */
 
 import prisma from '../../packages/database/prismaClient.mjs';
@@ -70,6 +81,41 @@ export function forgetSessions(familyIds) {
   for (const familyId of familyIds) {
     sessionOpenCache.delete(familyId);
   }
+}
+
+/**
+ * Lock the player's User row before touching their tokens (Equoria-5mp0l).
+ * FOR NO KEY UPDATE conflicts with every lock used on that row to start or end
+ * sessions, yet lets an insert that only references the player through.
+ */
+export function lockSessionOwnerTx(tx, userId) {
+  return tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+}
+
+/**
+ * End rows now; then again under the owner's lock, for a renewal in flight.
+ *
+ * @param {object} options
+ * @param {(client: object) => Promise<{ count: number }>} options.end the one
+ *   statement that ends the rows, run on `prisma` first and on `tx` second
+ * @param {(tx: object) => Promise<unknown>} options.lockTx locks the owner's row
+ * @param {() => void} options.forget drops the cached answers, after each pass
+ * @param {string} options.message what a 503 says when the second pass cannot
+ *   get the row in time; the first pass has already committed
+ * @returns {Promise<{ first: number, second: number }>} rows matched per pass
+ */
+export async function endNowAndUnderLock({ end, lockTx, forget, message }) {
+  const first = await end(prisma);
+  forget();
+  const second = await withRetryableTxMapping(
+    prisma.$transaction(async tx => {
+      await lockTx(tx);
+      return end(tx);
+    }),
+    { message },
+  );
+  forget();
+  return { first: first.count, second: second.count };
 }
 
 /**
@@ -202,6 +248,10 @@ export async function startSession(userId, admitTx, { presentedRefreshToken } = 
  * stamped into it, and no refresh cookie) ends all of the player's sessions,
  * as logout always did, rather than leaving the unnamed one open.
  *
+ * The rows go at once and once more under the player's lock (Equoria-5mp0l).
+ * A row that stays busy makes this a retryable 503, with the session it named
+ * already ended.
+ *
  * @returns {Promise<number>} refresh-token rows removed
  */
 export async function endSession(userId, { accessFamilyId, presentedRefreshToken } = {}) {
@@ -220,16 +270,25 @@ export async function endSession(userId, { accessFamilyId, presentedRefreshToken
       distinct: ['familyId'],
       select: { familyId: true },
     });
-    const removed = await prisma.refreshToken.deleteMany({ where: { userId } });
-    forgetSessions(ownFamilies.map(row => row.familyId));
-    return removed.count;
+    return removeSessionRows(userId, { userId }, () =>
+      forgetSessions(ownFamilies.map(row => row.familyId)),
+    );
   }
 
-  const removed = await prisma.refreshToken.deleteMany({
-    where: { userId, familyId: { in: [...families] } },
+  return removeSessionRows(userId, { userId, familyId: { in: [...families] } }, () =>
+    forgetSessions(families),
+  );
+}
+
+/** Delete the player's token rows matching `where`, in both passes. */
+async function removeSessionRows(userId, where, forget) {
+  const { first, second } = await endNowAndUnderLock({
+    end: client => client.refreshToken.deleteMany({ where }),
+    lockTx: tx => lockSessionOwnerTx(tx, userId),
+    forget,
+    message: 'The server is busy logging you out, please retry in a moment.',
   });
-  forgetSessions(families);
-  return removed.count;
+  return first + second;
 }
 
 /**

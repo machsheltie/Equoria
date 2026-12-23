@@ -495,6 +495,16 @@ export {
 
 export const logout = async (req, res, next) => {
   try {
+    // Clear httpOnly cookies
+    // Using centralized clear cookie options for consistency. Equoria-5mp0l:
+    // before the session ends, because errorHandler answers on this same
+    // response, so this browser is signed out even when ending it fails.
+    res.clearCookie('accessToken', clearCookieOptions.accessToken);
+    res.clearCookie('refreshToken', clearCookieOptions.refreshToken);
+    // Equoria-uxh1l: also clear the CSRF cookie on session end. Uses the guarded
+    // clear options so a `__Host-csrf` cookie is deleted with no Domain / Path=/.
+    res.clearCookie(csrfCookieName, clearCsrfCookieOptions);
+
     // Equoria-wj4bc / Equoria-yrixa: end THIS session only — its refresh
     // family and, through authenticateToken's session check, its access
     // tokens. The player's other devices stay signed in.
@@ -505,20 +515,15 @@ export const logout = async (req, res, next) => {
       });
     }
 
-    // Clear httpOnly cookies
-    // Using centralized clear cookie options for consistency
-    res.clearCookie('accessToken', clearCookieOptions.accessToken);
-    res.clearCookie('refreshToken', clearCookieOptions.refreshToken);
-    // Equoria-uxh1l: also clear the CSRF cookie on session end. Uses the guarded
-    // clear options so a `__Host-csrf` cookie is deleted with no Domain / Path=/.
-    res.clearCookie(csrfCookieName, clearCsrfCookieOptions);
-
     res.status(200).json({
       success: true,
       message: 'Logout successful',
     });
   } catch (error) {
     logger.error('[authController.logout] Error logging out user:', maskEmailsInError(error));
+    if (AppError.isAppError(error)) {
+      return next(error);
+    }
     next(new AppError('Logout failed due to an unexpected error.', 500));
   }
 };
