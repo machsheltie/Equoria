@@ -7,9 +7,12 @@
 -- D/nd2 0.095, nd2/nd2 0.90 (no nd1); Roan rn/rn 0.95, Rn/rn 0.05; and the shades of the 21 new
 -- dun and roan colors.
 --
--- Only this breed changes. Every key is written whole, and the shade entries are merged into the
--- breed's own list, so running it again changes nothing. No horse changes: until now no
--- Abyssinian could be dun or roan, so none needs a new picture.
+-- Only this breed and its horses change. Every key is written whole, and the shade entries are
+-- merged into the breed's own list, so running it again changes nothing.
+--
+-- Horses: no founder could be dun until now, but the breed rolled roan before the 2026-12-10 list
+-- (Rn/rn 0.04), and that change left existing horses their coats. So an Abyssinian with no picture
+-- whose color now has a painting gets it. A picture already there stays.
 
 BEGIN;
 
@@ -34,5 +37,38 @@ SET "breedGeneticProfile" = target."profile"
 FROM target
 WHERE b."id" = target."id"
   AND b."breedGeneticProfile" IS DISTINCT FROM target."profile";
+
+-- A horse with no picture whose color now has a painting gets it. A picture already there stays.
+WITH portraits("colorName", "imageName") AS (VALUES
+  ('Bay Dun', 'baydun'),
+  ('Bay Dun Roan', 'baydunroan'),
+  ('Bay Roan', 'bayroan'),
+  ('Blue Roan', 'blueroan'),
+  ('Buckskin Roan', 'buckskinroan'),
+  ('Cremello Dun', 'cremellodun'),
+  ('Dunalino', 'dunalino'),
+  ('Dunskin', 'dunskin'),
+  ('Grulla', 'grulla'),
+  ('Grulla Roan', 'grullaroan'),
+  ('Palomino Roan', 'palominoroan'),
+  ('Perlino Dun', 'perlinodun'),
+  ('Perlino Roan', 'perlinoroan'),
+  ('Red Dun', 'reddun'),
+  ('Red Dun Roan', 'reddunroan'),
+  ('Red Roan', 'redroan'),
+  ('Seal Brown Dunskin', 'sealbrowndunskin'),
+  ('Seal Brown Roan', 'sealbrownroan'),
+  ('Seal Dun', 'sealdun'),
+  ('Smoky Cream Dun', 'smokycreamdun'),
+  ('Smoky Grulla', 'smokygrulla')
+)
+UPDATE "horses" AS h
+SET "imageUrl" = '/images/breeds/abyssinian/' || p."imageName" || '1.webp'
+FROM "breeds" AS b, portraits AS p
+WHERE h."breedId" = b."id"
+  AND b."name" = 'Abyssinian'
+  AND jsonb_typeof(h."phenotype") = 'object'
+  AND h."phenotype" ->> 'colorName' = p."colorName"
+  AND (h."imageUrl" IS NULL OR h."imageUrl" IN ('/images/samplehorse.JPG', '/images/samplehorse.jpg'));
 
 COMMIT;

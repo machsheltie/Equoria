@@ -33,11 +33,177 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Abyssinian.txt');
-const rolls = 200000;
+const rolls = 600000;
+const forcedRolls = 200000;
+const sigmas = 4.2;
+
+// Shade shares within one color family, in percent (hard-coded engine shares: a list of 0.05 steps is cut into slots).
+const equalSix = names => Object.fromEntries(names.map(name => [`standard|${name}`, 100 / 6]));
+const usual = name => ({ [`light|${name}`]: 30, [`standard|${name}`]: 40, [`dark|${name}`]: 30 });
+const halfDark = name => ({ [`standard|${name}`]: 50, [`dark|${name}`]: 50 });
+
+// family: its share of ALL horses (percent, gray taken out), the loci that make it (E, A, Cr, D, Rn) and its
+// outcomes as `shade|name`. Every number is typed here, never read from the seed.
+const families = [
+  [
+    'Bay',
+    28.9126,
+    'E/e A/a n/n nd2/nd2 rn/rn',
+    equalSix(['Standard Bay', 'Mahogany Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay']),
+  ],
+  [
+    'Chestnut',
+    19.0928,
+    'e/e A/a n/n nd2/nd2 rn/rn',
+    {
+      'standard|Standard Chestnut': 20,
+      'standard|Red Chestnut': 20,
+      'standard|Light Chestnut': 20,
+      'standard|Golden Chestnut': 20,
+      // one shade with two names, half each
+      'standard|Dark Chestnut': 10,
+      'standard|Liver Chestnut': 10,
+    },
+  ],
+  ['Black', 13.0399, 'E/e a/a n/n nd2/nd2 rn/rn', { 'standard|Nonfading Black': 50, 'standard|Fading Black': 50 }],
+  [
+    'Seal Brown',
+    4.8703,
+    'E/e At/a n/n nd2/nd2 rn/rn',
+    equalSix([
+      'Standard Seal Brown',
+      'Dark Seal Brown',
+      'Light Seal Brown',
+      'Black Seal Brown',
+      'Mahogany Seal Brown',
+      'Chocolate Seal Brown',
+    ]),
+  ],
+  ['Bay Dun', 3.4651, 'E/e A/a n/n D/nd2 rn/rn', usual('Bay Dun')],
+  [
+    'Buckskin',
+    2.4696,
+    'E/e A/a n/Cr nd2/nd2 rn/rn',
+    {
+      'standard|Classic Buckskin': 25,
+      'standard|Golden Buckskin': 25,
+      'standard|Buttermilk Buckskin': 25,
+      'standard|Copper Buckskin': 25,
+    },
+  ],
+  ['Red Dun', 2.1214, 'e/e A/a n/n D/nd2 rn/rn', { 'light|Red Dun': 40, 'standard|Red Dun': 30, 'dark|Red Dun': 30 }],
+  ['Bay Roan', 1.6569, 'E/e A/a n/n nd2/nd2 Rn/rn', usual('Bay Roan')],
+  [
+    'Palomino',
+    1.6308,
+    'e/e A/a n/Cr nd2/nd2 rn/rn',
+    equalSix([
+      'Classic Palomino',
+      'Golden Palomino',
+      'Light Palomino',
+      'Dark Palomino',
+      'Chocolate Palomino',
+      'Isabella Palomino',
+    ]),
+  ],
+  [
+    'Grulla',
+    1.4489,
+    'E/e a/a n/n D/nd2 rn/rn',
+    {
+      'light|Grulla': 20,
+      'standard|Grulla': 20,
+      'mouse|Grulla': 20,
+      'slate|Grulla': 20,
+      'dark|Grulla': 20,
+    },
+  ],
+  ['Smoky Black', 1.1138, 'E/e a/a n/Cr nd2/nd2 rn/rn', { 'standard|Smoky Black': 100 }],
+  // 0.45, 0.35 and 0.2 are cut into 5, 4 and 2 slots of 11
+  [
+    'Red Roan',
+    1.0144,
+    'e/e A/a n/n nd2/nd2 Rn/rn',
+    { 'light|Red Roan': 500 / 11, 'standard|Red Roan': 400 / 11, 'dark|Red Roan': 200 / 11 },
+  ],
+  [
+    'Blue Roan',
+    0.7514,
+    'E/e a/a n/n nd2/nd2 Rn/rn',
+    { 'light|Blue Roan': 40, 'standard|Blue Roan': 40, 'dark|Blue Roan': 20 },
+  ],
+  ['Seal Dun', 0.5411, 'E/e At/a n/n D/nd2 rn/rn', usual('Seal Dun')],
+  [
+    'Seal Buckskin',
+    0.416,
+    'E/e At/a n/Cr nd2/nd2 rn/rn',
+    {
+      'light|Seal Buckskin': 25,
+      'standard|Seal Buckskin': 25,
+      'dark|Seal Buckskin': 25,
+      'standard|Sealskin': 25,
+    },
+  ],
+  ['Seal Brown Roan', 0.3091, 'E/e At/a n/n nd2/nd2 Rn/rn', usual('Seal Brown Roan')],
+  ['Dunskin', 0.296, 'E/e A/a n/Cr D/nd2 rn/rn', usual('Dunskin')],
+  ['Wild Buckskin', 0.1942, 'E/e A+/a n/Cr nd2/nd2 rn/rn', usual('Wild Buckskin')],
+  ['Bay Dun Roan', 0.1824, 'E/e A/a n/n D/nd2 Rn/rn', usual('Bay Dun Roan')],
+  ['Dunalino', 0.1812, 'e/e A/a n/Cr D/nd2 rn/rn', usual('Dunalino')],
+  ['Perlino', 0.1577, 'E/e A/a Cr/Cr nd2/nd2 rn/rn', usual('Perlino')],
+  ['Buckskin Roan', 0.1402, 'E/e A/a n/Cr nd2/nd2 Rn/rn', usual('Buckskin Roan')],
+  ['Smoky Grulla', 0.1238, 'E/e a/a n/Cr D/nd2 rn/rn', usual('Smoky Grulla')],
+  ['Red Dun Roan', 0.1117, 'e/e A/a n/n D/nd2 Rn/rn', usual('Red Dun Roan')],
+  ['Cremello', 0.1096, 'e/e A/a Cr/Cr nd2/nd2 rn/rn', usual('Cremello')],
+  ['Palomino Roan', 0.0858, 'e/e A/a n/Cr nd2/nd2 Rn/rn', usual('Palomino Roan')],
+  ['Grulla Roan', 0.0763, 'E/e a/a n/n D/nd2 Rn/rn', usual('Grulla Roan')],
+  ['Smoky Cream', 0.0749, 'E/e a/a Cr/Cr nd2/nd2 rn/rn', halfDark('Smoky Cream')],
+  ['Seal Brown Dunskin', 0.0462, 'E/e At/a n/Cr D/nd2 rn/rn', usual('Seal Brown Dunskin')],
+  ['Seal Perlino', 0.0311, 'E/e At/a Cr/Cr nd2/nd2 rn/rn', usual('Seal Perlino')],
+  ['Perlino Dun', 0.0199, 'E/e A/a Cr/Cr D/nd2 rn/rn', usual('Perlino Dun')],
+  ['Wild Perlino', 0.0124, 'E/e A+/a Cr/Cr nd2/nd2 rn/rn', usual('Wild Perlino')],
+  ['Cremello Dun', 0.0122, 'e/e A/a Cr/Cr D/nd2 rn/rn', usual('Cremello Dun')],
+  ['Perlino Roan', 0.009, 'E/e A/a Cr/Cr nd2/nd2 Rn/rn', usual('Perlino Roan')],
+  ['Smoky Cream Dun', 0.0083, 'E/e a/a Cr/Cr D/nd2 rn/rn', usual('Smoky Cream Dun')],
+].map(([family, percent, loci, outcomes], index) => {
+  const [E_Extension, A_Agouti, Cr_Cream, D_Dun, Rn_Roan] = loci.split(' ');
+  return {
+    family,
+    percent,
+    outcomes,
+    seed: 2026122300 + index,
+    loci: { E_Extension, A_Agouti, Cr_Cream, D_Dun, Rn_Roan, G_Gray: 'g/g' },
+  };
+});
+// Wild Bay has no shade list: one name, 2.2731 of all horses.
+const wildBayPercent = 2.2731;
+
+// Every name a seal brown base can show (its roans, with or without cream or dun, are all Seal Brown Roan).
+const sealNames = [
+  'Standard Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Black Seal Brown',
+  'Mahogany Seal Brown',
+  'Chocolate Seal Brown',
+  'Seal Brown Roan',
+  'Seal Dun',
+  'Seal Brown Dunskin',
+  'Seal Buckskin',
+  'Sealskin',
+  'Seal Perlino',
+];
+
+const sampleDeviation = (percent, n) => Math.sqrt(Math.max(0, (percent / 100) * (1 - percent / 100)) / n) * 100;
+// whole stream: 4.2 sampling deviations of the family's share, never above 0.3 points
+const wholeTolerance = percent => Math.min(0.3, sigmas * sampleDeviation(percent, rolls));
+// forced stream: 4.2 deviations of the outcome's share within its family, in points of the family
+const forcedTolerance = percent => sigmas * sampleDeviation(percent, forcedRolls);
 
 // The owner's list, every shade of each family by its owner name (gray names are any gray).
 const allowedNames = [
@@ -120,6 +286,8 @@ describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
   let sealBased = 0;
   let wildBayBase = 0;
   let grayHorses = 0;
+  let space;
+  const forced = new Map();
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Abyssinian.txt'));
@@ -149,7 +317,18 @@ describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
         bump(names, phenotype.colorName);
       }
     }
-  }, 120000);
+    space = allowedGenotypeSpace(profile);
+    for (const { family, loci: forcedLoci, seed } of families) {
+      const familyRng = seededRng(seed);
+      const genotype = { ...space.genotypes[0], ...forcedLoci };
+      const tallies = new Map();
+      for (let i = 0; i < forcedRolls; i++) {
+        const { shade, colorName } = calculateBreedPhenotype(genotype, profile, familyRng);
+        bump(tallies, `${shade}|${colorName}`);
+      }
+      forced.set(family, tallies);
+    }
+  }, 150000);
 
   const share = count => (count / rolls) * 100;
 
@@ -247,5 +426,67 @@ describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
       expect([color, Object.keys(profile.shadeBias[color] ?? {}).length >= 3]).toEqual([color, true]);
     }
     expect(keys('Grulla')).toEqual(['dark', 'light', 'mouse', 'slate', 'standard']);
+  });
+
+  it('rolls every color family at its share of all horses', () => {
+    for (const { family, percent, outcomes } of families) {
+      // one name can cover several shades, so each name is counted once
+      const familyNames = new Set(Object.keys(outcomes).map(key => key.split('|')[1]));
+      const measured = [...familyNames].reduce((sum, name) => sum + share(names.get(name) ?? 0), 0);
+      expect([family, Math.abs(measured - percent) < wholeTolerance(percent)]).toEqual([family, true]);
+    }
+    expect(Math.abs(share(names.get('Wild Bay')) - wildBayPercent)).toBeLessThan(wholeTolerance(wildBayPercent));
+    const everyFamily = families.reduce((sum, { percent }) => sum + percent, wildBayPercent);
+    expect(Math.abs(everyFamily - 87)).toBeLessThan(0.01);
+  });
+
+  it('rolls every shade of every family at its share, and no other shade', () => {
+    for (const { family, outcomes } of families) {
+      const tallies = forced.get(family);
+      expect([family, [...tallies.keys()].sort()]).toEqual([family, Object.keys(outcomes).sort()]);
+      for (const [key, percent] of Object.entries(outcomes)) {
+        const measured = (tallies.get(key) / forcedRolls) * 100;
+        expect([family, key, Math.abs(measured - percent) <= forcedTolerance(percent)]).toEqual([family, key, true]);
+      }
+    }
+  });
+
+  it('has a shade check for every shade list in the seed', () => {
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(families.map(({ family }) => family).sort());
+  });
+
+  it('keeps every shade check within 0.15 points of all horses', () => {
+    for (const { family, percent, outcomes } of families) {
+      for (const outcome of Object.values(outcomes)) {
+        expect([family, (forcedTolerance(outcome) * percent) / 100 <= 0.15]).toEqual([family, true]);
+      }
+    }
+  });
+
+  const namesOfSpace = genotypes => {
+    const rng = seededRng(20261223);
+    const found = new Set();
+    for (const genotype of genotypes) {
+      for (let i = 0; i < 60; i++) {
+        found.add(calculateBreedPhenotype(genotype, profile, rng).colorName);
+      }
+    }
+    return [...found].sort();
+  };
+
+  it('names every genotype the breed allows within the owner list, gray aside', () => {
+    expect(namesOfSpace(space.genotypes.filter(genotype => genotype.G_Gray === 'g/g'))).toEqual(allowedNames);
+  });
+
+  it('rolls every seal brown name, and a seal brown base shows no other', () => {
+    const sealGenotypes = space.genotypes.filter(
+      genotype =>
+        genotype.G_Gray === 'g/g' &&
+        getBaseColor({ E_Extension: genotype.E_Extension, A_Agouti: genotype.A_Agouti }) === 'sealBrown',
+    );
+    expect(namesOfSpace(sealGenotypes)).toEqual([...sealNames].sort());
+    for (const name of sealNames) {
+      expect([name, names.get(name) > 0]).toEqual([name, true]);
+    }
   });
 });

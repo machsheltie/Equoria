@@ -252,6 +252,49 @@ describe('portrait migrations', () => {
     }
   }, 120000);
 
+  it('gives an Abyssinian with no picture the new dun or roan painting of its color (Equoria-r8khw)', async () => {
+    // Before 2026-12-10 the breed rolled roan, so such horses can exist with no picture for their color.
+    const migration = '20261223100000_abyssinian_dun_and_roan';
+    const folder = '/images/breeds/abyssinian';
+    const chosen = '/images/breeds/arabian.png';
+    const painted = [
+      ['Bay Dun', 'baydun'],
+      ['Bay Dun Roan', 'baydunroan'],
+      ['Bay Roan', 'bayroan'],
+      ['Blue Roan', 'blueroan'],
+      ['Buckskin Roan', 'buckskinroan'],
+      ['Cremello Dun', 'cremellodun'],
+      ['Dunalino', 'dunalino'],
+      ['Dunskin', 'dunskin'],
+      ['Grulla', 'grulla'],
+      ['Grulla Roan', 'grullaroan'],
+      ['Palomino Roan', 'palominoroan'],
+      ['Perlino Dun', 'perlinodun'],
+      ['Perlino Roan', 'perlinoroan'],
+      ['Red Dun', 'reddun'],
+      ['Red Dun Roan', 'reddunroan'],
+      ['Red Roan', 'redroan'],
+      ['Seal Brown Dunskin', 'sealbrowndunskin'],
+      ['Seal Brown Roan', 'sealbrownroan'],
+      ['Seal Dun', 'sealdun'],
+      ['Smoky Cream Dun', 'smokycreamdun'],
+      ['Smoky Grulla', 'smokygrulla'],
+    ];
+    const pictures = await migrate(migration, 'Abyssinian', [
+      ...painted.map(([color], index) => [color, index % 2 ? defaultHorseImageUrl : null]),
+      ['Bay Roan', chosen],
+      ['Red Roan', `${folder}/bloodbay1.webp`],
+      ['An Older Color Name', null],
+    ]);
+    const expected = painted.map(([, name]) => `${folder}/${name}1.webp`);
+    expect(pictures).toEqual([...expected, chosen, `${folder}/bloodbay1.webp`, null]);
+    for (const picture of expected) {
+      expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
+    }
+    // another breed's horse of the same color keeps having no picture
+    expect(await migrate(migration, 'Adaev', [['Bay Roan', null]])).toEqual([null]);
+  }, 120000);
+
   /** Breeds that had no coat pictures before. */
   it.each([
     ['Abaga', 'Fading Black', 'Nonfading Black'],
