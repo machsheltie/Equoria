@@ -58,6 +58,7 @@ import emailService from '../../../utils/emailService.mjs';
 import { clearCookieOptions } from '../../../utils/cookieConfig.mjs';
 import { csrfCookieName, clearCsrfCookieOptions } from '../../../middleware/csrf.mjs';
 import { evictPasswordChangedAtCache } from '../../../middleware/auth.mjs';
+import { forgetSessionsOfUser } from '../../../utils/sessionFamilies.mjs';
 import { revokePendingEmailChanges } from '../services/emailChangeService.mjs';
 import { retirePlayerLoginCodesTx } from '../services/playerLoginCodeRetirement.mjs';
 import { retireStaffCheckinCodesTx, revokeStaffTrustedDevicesTx } from '../../staff/index.mjs';
@@ -280,6 +281,8 @@ export const changePassword = async (req, res, next) => {
     // waiting up to ~30s for TTL expiry. After the commit — an aborted
     // transaction must not evict a cache entry that is still correct.
     evictPasswordChangedAtCache(req.user.id);
+    // Equoria-4f8ul: and what is remembered about the sessions just ended.
+    forgetSessionsOfUser(req.user.id);
 
     logger.info('[passwordController.changePassword] Password changed successfully', {
       userId: req.user.id,
@@ -565,6 +568,8 @@ export const resetPassword = async (req, res, next) => {
     // Equoria-2bbf: evict the per-user passwordChangedAt cache so the next
     // authenticated request reads the fresh DB value immediately.
     evictPasswordChangedAtCache(resetToken.userId);
+    // Equoria-4f8ul: and what is remembered about the sessions just ended.
+    forgetSessionsOfUser(resetToken.userId);
 
     res.clearCookie('accessToken', clearCookieOptions.accessToken);
     res.clearCookie('refreshToken', clearCookieOptions.refreshToken);

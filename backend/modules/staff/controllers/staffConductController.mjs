@@ -17,6 +17,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { forgetSessionsOfUser } from '../../../utils/sessionFamilies.mjs';
 import {
   createNotificationTx,
   finalizeNotificationAfterCommit,
@@ -158,6 +159,10 @@ async function runAction(req, res, next, { capability, targetType = 'player', in
       return { target, result };
     });
     evictStandingCache(outcome.target.id);
+    // Equoria-4f8ul: a ban or freeze ended the player's sessions; a warning did not.
+    if (outcome.result.revokeSessions) {
+      forgetSessionsOfUser(outcome.target.id);
+    }
     if (outcome.result.notify) {
       finalizeNotificationAfterCommit(
         outcome.target.id,

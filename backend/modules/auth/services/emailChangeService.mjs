@@ -65,6 +65,7 @@ import {
 import { retirePlayerLoginCodesTx } from './playerLoginCodeRetirement.mjs';
 import { retireStaffCheckinCodesTx, revokeStaffTrustedDevicesTx } from '../../staff/index.mjs';
 import { evictPasswordChangedAtCache } from '../../../middleware/auth.mjs';
+import { forgetSessionsOfUser } from '../../../utils/sessionFamilies.mjs';
 
 /** Pending changes expire on the same 24h clock as signup verification. */
 export const pendingEmailChangeTtlMs = 24 * 60 * 60 * 1000;
@@ -425,6 +426,8 @@ export async function confirmEmailChange({ rawToken, metadata = {} }) {
   // authenticated request sees the fresh stamp now, not after the ~30s TTL.
   // After the commit — an aborted transaction must not evict a correct entry.
   evictPasswordChangedAtCache(updated.id);
+  // Equoria-4f8ul: and what is remembered about the sessions ended in (h).
+  forgetSessionsOfUser(updated.id);
 
   logger.info('[emailChangeService] Recovery address changed', {
     userId: updated.id,

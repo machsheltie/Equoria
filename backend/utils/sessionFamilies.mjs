@@ -15,7 +15,9 @@
  * refuses one whose family has no live refresh token (Equoria-yrixa), so ending
  * a session ends its 15-minute access tokens too, not only its refresh token.
  * The answer is cached per family for 30 seconds, like passwordChangedAt;
- * every path in this module that ends a family evicts it at once.
+ * every path that ends a family evicts it at once, in this module and in the
+ * password, email-change and conduct code (forgetSessionsOfUser), and an answer
+ * still being read at that moment is not kept (Equoria-4f8ul).
  *
  * Lock order (Equoria-5mp0l): the player's User row first, then token rows.
  * A sign-in, a renewal and every change that ends sessions (password reset or
@@ -50,6 +52,8 @@ const refreshLifetimeMs = msPerWeek;
 const sessionOpenCacheTtlMs = 30_000;
 /** familyId -> { userId, open, expiresAt } */
 const sessionOpenCache = new Map();
+/** Raised whenever sessions are forgotten; see isSessionOpen. */
+let endings = 0;
 
 /** A refresh-token row that can still be renewed. */
 const liveTokenWhere = () => ({
@@ -67,19 +71,38 @@ export async function isSessionOpen(familyId, userId) {
   if (entry && entry.expiresAt > Date.now() && entry.userId === userId) {
     return entry.open;
   }
+  // Equoria-4f8ul: a session that ends while this read is under way may still
+  // look open to it, so the answer is kept only when nothing ended meanwhile.
+  const endingsBefore = endings;
   const live = await prisma.refreshToken.findFirst({
     where: { familyId, userId, ...liveTokenWhere() },
     select: { id: true },
   });
   const open = live !== null;
-  sessionOpenCache.set(familyId, { userId, open, expiresAt: Date.now() + sessionOpenCacheTtlMs });
+  if (endings === endingsBefore) {
+    sessionOpenCache.set(familyId, { userId, open, expiresAt: Date.now() + sessionOpenCacheTtlMs });
+  }
   return open;
 }
 
 /** Forget cached answers for families that were just ended. */
 export function forgetSessions(familyIds) {
+  endings += 1;
   for (const familyId of familyIds) {
     sessionOpenCache.delete(familyId);
+  }
+}
+
+/**
+ * Forget every cached answer about one player. For a change that ends all of
+ * the player's sessions; call it after the change has committed.
+ */
+export function forgetSessionsOfUser(userId) {
+  endings += 1;
+  for (const [familyId, entry] of sessionOpenCache) {
+    if (entry.userId === userId) {
+      sessionOpenCache.delete(familyId);
+    }
   }
 }
 
@@ -265,14 +288,7 @@ export async function endSession(userId, { accessFamilyId, presentedRefreshToken
   }
 
   if (families.size === 0) {
-    const ownFamilies = await prisma.refreshToken.findMany({
-      where: { userId, familyId: { not: null } },
-      distinct: ['familyId'],
-      select: { familyId: true },
-    });
-    return removeSessionRows(userId, { userId }, () =>
-      forgetSessions(ownFamilies.map(row => row.familyId)),
-    );
+    return removeSessionRows(userId, { userId }, () => forgetSessionsOfUser(userId));
   }
 
   return removeSessionRows(userId, { userId, familyId: { in: [...families] } }, () =>
