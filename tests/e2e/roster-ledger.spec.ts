@@ -5,7 +5,8 @@
  *
  * The Ledger is on no live page yet (Equoria-1sx3d.9 puts it on /stable), so the
  * spec opens the public sign-in page and mounts the real frame and Ledger beside
- * it with frontend/src/test/rosterLedgerHarness.tsx. No route is added for it.
+ * it with rosterLedgerHarness.tsx from the roster's __tests__ folder. No route
+ * is added for it.
  */
 import { test, expect, type Page } from '@playwright/test';
 
@@ -84,7 +85,7 @@ async function openLedger(page: Page, stable: ReturnType<typeof makeStable>, scr
   await page.goto('/login');
   // A string, so the test runner leaves the import for the browser and Vite.
   await page.evaluate(
-    `import('/src/test/rosterLedgerHarness.tsx').then((harness) =>
+    `import('/src/pages/stable-roster/__tests__/rosterLedgerHarness.tsx').then((harness) =>
       harness.mountRosterLedger(${JSON.stringify(stable)}))`
   );
   await expect(page.getByRole('table', { name: 'Horse ledger' })).toBeVisible();
