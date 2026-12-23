@@ -1,0 +1,253 @@
+/**
+ * Horse page on a phone: every Quick Actions button can be reached (Equoria-3cju5).
+ *
+ * The row was centred and scrolled sideways, so where it did not fit its left
+ * end (Feed, Train) lay before the start of the scroll and no swipe reached it.
+ *
+ * Each button is reached by a real touch swipe and by Tab and Shift+Tab, on a
+ * real horse page against the real backend, at three phone widths with normal
+ * and double text size. A foal's list of activities, which opens above Groom
+ * Horse, is measured too.
+ */
+import { test as base, expect, type Page } from '@playwright/test';
+import { seedOwnedHorse } from './fixtures/ownedHorses';
+import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
+import { csrfMutate } from './helpers/api';
+import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
+
+interface Horses {
+  /** Has feed named but none in stock (Feed is refused), and no groom. */
+  adultId: number;
+  /** Has a groom, so Groom Horse opens the day's activities. */
+  foalId: number;
+}
+
+const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }>({
+  player: [
+    async ({ browser }, use) => {
+      const player = await createSeededPlayerSession(browser);
+      await use(player);
+      await player.context.close();
+    },
+    { scope: 'worker' },
+  ],
+  horses: [
+    async ({ player }, use) => {
+      const prisma = await loadE2ePrisma();
+      const adultId = player.starterHorseId;
+      await prisma.horse.update({ where: { id: adultId }, data: { equippedFeedType: 'basic' } });
+      const { breedId } = await prisma.horse.findUniqueOrThrow({ where: { id: adultId } });
+      const foal = await seedOwnedHorse(
+        player,
+        { breedId: breedId!, name: `Bar Foal ${adultId}`, sex: 'mare', age: 0 },
+        { requireHorseListVisibility: false }
+      );
+
+      const market = await (await player.request.get('/api/v1/groom-marketplace')).json();
+      const hired = await csrfMutate(player, 'POST', '/api/v1/groom-marketplace/hire', {
+        marketplaceId: market.data.grooms[0].marketplaceId,
+      });
+      expect(hired.ok(), await hired.text()).toBe(true);
+      const assigned = await csrfMutate(player, 'POST', '/api/v1/groom-assignments', {
+        groomId: (await hired.json()).data.groom.id,
+        horseId: foal.id,
+        replacePrimary: true,
+      });
+      expect(assigned.ok(), await assigned.text()).toBe(true);
+
+      await use({ adultId, foalId: foal.id });
+    },
+    { scope: 'worker' },
+  ],
+  storageState: async ({ player, horses: _horses }, use) => {
+    await use(player.storageStatePath);
+  },
+});
+
+test.use({ hasTouch: true });
+
+const row = '[data-testid="horse-action-bar"] > div';
+const buttons = `${row} button`;
+
+async function open(page: Page, horseId: number, width: number, text: number): Promise<void> {
+  await page.setViewportSize({ width, height: 667 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const session = await page.context().newCDPSession(page);
+  await session.send('Page.setFontSizes', { fontSizes: { standard: text } });
+  await page.goto(`/horses/${horseId}`, { waitUntil: 'domcontentloaded' });
+  // The last button of the row, and the care read that names the groom press.
+  await expect(page.getByTestId('action-list-for-sale')).toBeAttached({ timeout: 20_000 });
+  await expect(
+    page.locator('[data-testid="action-assign-groom"], [data-testid="action-groom-horse"]:enabled')
+  ).toBeAttached();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
+/** The buttons that stand wholly on the screen and are what a finger would hit. */
+const inSight = (page: Page) =>
+  page.locator(buttons).evaluateAll((all) =>
+    all
+      .filter((button) => {
+        const box = button.getBoundingClientRect();
+        if (box.left < -0.5 || box.right > window.innerWidth + 0.5) return false;
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        // A disabled button lets the pointer through to the row.
+        if ((button as HTMLButtonElement).disabled) return box.width > 0;
+        return button.contains(document.elementFromPoint(x, y));
+      })
+      .map((button) => (button as HTMLElement).dataset.testid!)
+  );
+
+const allButtons = (page: Page) =>
+  page
+    .locator(buttons)
+    .evaluateAll((all) => all.map((button) => (button as HTMLElement).dataset.testid!));
+
+const scrolled = (page: Page) => page.locator(row).evaluate((element) => element.scrollLeft);
+
+/** A finger dragged along the row: positive moves on to the later buttons. */
+async function swipe(page: Page, distance: number): Promise<void> {
+  const box = (await page.locator(row).boundingBox())!;
+  const width = page.viewportSize()!.width;
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.synthesizeScrollGesture', {
+    x: Math.round(distance > 0 ? width * 0.9 : width * 0.1),
+    y: Math.round(box.y + box.height / 2),
+    xDistance: -distance,
+    gestureSourceType: 'touch',
+    preventFling: true,
+    speed: 2000,
+  });
+  await session.detach();
+}
+
+/** Swipe to one end, gathering every button that comes wholly into sight. */
+async function swipeThrough(page: Page, direction: 1 | -1, seen: Set<string>): Promise<void> {
+  const step = direction * Math.round(page.viewportSize()!.width * 0.2);
+  for (let press = 0; press < 60; press += 1) {
+    (await inSight(page)).forEach((id) => seen.add(id));
+    const before = await scrolled(page);
+    await swipe(page, step);
+    await page.waitForTimeout(100);
+    if ((await scrolled(page)) === before) return;
+  }
+  throw new Error('the row never stopped scrolling');
+}
+
+test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cju5)', () => {
+  for (const width of [320, 375, 390]) {
+    for (const text of [16, 32]) {
+      const screen = `${width} px, ${text} px text`;
+
+      test(`by touch at ${screen}`, async ({ page, horses }, testInfo) => {
+        test.setTimeout(90_000);
+        await open(page, horses.adultId, width, text);
+        await page.screenshot({ path: testInfo.outputPath('first.png') });
+
+        expect.soft(await inSight(page), 'Feed is in sight first').toContain('action-feed');
+
+        const all = await allButtons(page);
+        const seen = new Set<string>();
+        await swipeThrough(page, 1, seen);
+        await swipeThrough(page, -1, seen);
+        expect
+          .soft(
+            all.filter((id) => !seen.has(id)),
+            'never wholly in sight'
+          )
+          .toEqual([]);
+
+        // One row: no taller than its tallest button, the row's padding and a scroll bar.
+        const height = await page.getByTestId('contextual-bottom-actions').evaluate((bar) => ({
+          bar: bar.getBoundingClientRect().height,
+          button: Math.max(
+            ...[...bar.querySelectorAll('button')].map((b) => b.getBoundingClientRect().height)
+          ),
+        }));
+        console.log(`action bar at ${screen}: ${height.bar} px (button ${height.button} px)`);
+        expect.soft(height.bar).toBeLessThanOrEqual(height.button + 24 + 1 + 16);
+      });
+
+      test(`by keyboard at ${screen}`, async ({ page, horses }) => {
+        await open(page, horses.adultId, width, text);
+        const enabled = await page
+          .locator(`${buttons}:enabled`)
+          .evaluateAll((all) => all.map((button) => (button as HTMLElement).dataset.testid!));
+        expect(enabled).toContain('action-feed');
+        const focused = () =>
+          page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid ?? '');
+
+        await page.getByTestId(enabled[0]).focus();
+        const cutOff: string[] = [];
+        for (const [index, id] of enabled.entries()) {
+          if (index > 0) await page.keyboard.press('Tab');
+          expect(await focused()).toBe(id);
+          if (!(await inSight(page)).includes(id)) cutOff.push(`Tab ${id}`);
+        }
+        for (const id of enabled.slice(0, -1).reverse()) {
+          await page.keyboard.press('Shift+Tab');
+          expect(await focused()).toBe(id);
+          if (!(await inSight(page)).includes(id)) cutOff.push(`Shift+Tab ${id}`);
+        }
+        expect(cutOff).toEqual([]);
+      });
+
+      test(`a refused Feed says so on screen at ${screen}`, async ({ page, horses }, testInfo) => {
+        await open(page, horses.adultId, width, text);
+        await page.getByTestId('action-feed').tap();
+        const refusal = page.locator(row).getByRole('alert');
+        await expect(refusal).toContainText('couldn');
+        await page.screenshot({ path: testInfo.outputPath('refused.png') });
+        // Its first words are on the screen without a swipe.
+        await expect
+          .poll(() =>
+            refusal.evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              return Math.min(box.right, window.innerWidth) - Math.max(box.left, 0);
+            })
+          )
+          .toBeGreaterThanOrEqual(width * 0.6);
+      });
+
+      test(`a foal's activities can all be chosen at ${screen}`, async ({
+        page,
+        horses,
+      }, testInfo) => {
+        await open(page, horses.foalId, width, text);
+        await page.getByTestId('action-groom-horse').tap();
+        const picker = page.getByTestId('groom-activity-picker');
+        await expect(picker).toBeAttached();
+        await page.screenshot({ path: testInfo.outputPath('activities.png') });
+        const hidden = await picker.locator('button').evaluateAll((all) =>
+          all
+            .filter((button) => {
+              const box = button.getBoundingClientRect();
+              const hit = document.elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2
+              );
+              return (
+                box.left < -0.5 || box.right > window.innerWidth + 0.5 || !button.contains(hit)
+              );
+            })
+            .map((button) => button.textContent)
+        );
+        expect(hidden).toEqual([]);
+      });
+    }
+  }
+
+  test('on a computer the row stays in the middle', async ({ page, horses }) => {
+    await open(page, horses.adultId, 1280, 16);
+    const gaps = await page.locator(row).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        left: element.firstElementChild!.getBoundingClientRect().left - box.left,
+        right: box.right - element.lastElementChild!.getBoundingClientRect().right,
+      };
+    });
+    expect(gaps.left).toBeGreaterThan(16);
+    expect(Math.abs(gaps.left - gaps.right)).toBeLessThanOrEqual(1);
+  });
+});
