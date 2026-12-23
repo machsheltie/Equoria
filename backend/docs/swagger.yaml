@@ -160,6 +160,11 @@ paths:
       responses:
         '200': { description: 'New access token returned' }
         '401': { description: 'Invalid refresh token' }
+        '403': { description: 'The account is banned or frozen' }
+        '503':
+          {
+            description: 'The server could not renew the sign-in just now; retry with the same token',
+          }
 
   /auth/verify-email:
     get:

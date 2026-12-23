@@ -20,7 +20,7 @@ import { msPerWeek } from '../constants/time.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import logger from './logger.mjs';
 import { maskEmailAddress } from './emailIdentityPolicy.mjs';
-import { withRetryableTxMapping, RetryableTransactionError } from './retryableTransaction.mjs';
+import { withRetryableTxMapping } from './retryableTransaction.mjs';
 import {
   tokenConfig,
   hashRefreshToken,
@@ -109,182 +109,115 @@ export async function createTokenPair(userId, familyId, role) {
 /**
  * Validate Refresh Token
  * Verifies token signature and database state
+ *
+ * `isValid: false` is a refusal: the token itself is no good. A database fault
+ * is not one, so it propagates (Equoria-eqpyu); answering it as a refusal would
+ * sign the player out over a moment's trouble on the server.
  */
 export async function validateRefreshToken(token) {
-  try {
-    // Basic token format validation
-    if (!token || typeof token !== 'string') {
-      return {
-        isValid: false,
-        error: 'Invalid token format',
-        decoded: null,
-      };
-    }
-
-    // Verify JWT signature and expiration.
-    // Equoria-gjdj: verify against the refresh key ring (current secret first,
-    // then optional JWT_REFRESH_SECRET_PREVIOUS during a rotation overlap
-    // window). Refresh tokens are still SIGNED with the current secret only.
-    let decoded;
-    try {
-      decoded = verifyWithKeyRing(token, 'refresh');
-    } catch (jwtError) {
-      return {
-        isValid: false,
-        error: jwtError.message,
-        decoded: null,
-      };
-    }
-
-    // Check token type
-    if (decoded.type !== 'refresh') {
-      return {
-        isValid: false,
-        error: 'Invalid token type',
-        decoded: null,
-      };
-    }
-
-    // Check database for token status (look up by hash, not raw JWT — Equoria-uy73)
-    const tokenRecord = await prisma.refreshToken.findUnique({
-      where: { tokenHash: hashRefreshToken(token) },
-    });
-
-    if (!tokenRecord) {
-      // Distinguish "this user has zero tokens at all" (system-level purge —
-      // typically a destructive migration that wiped refresh tokens) from
-      // "this specific token is gone while others remain" (genuine reuse
-      // signal). The former is a session upgrade and must NOT poison the
-      // reuse-detection audit log. See `docs/migration-deploy-checklist.md`.
-      //
-      // Cost note: this branch fires only when (a) the JWT signature
-      // verifies AND (b) the tokenHash row is missing. That combination is
-      // already an exceptional path (forged token from a leaked secret,
-      // post-migration session, or post-logout-all). The extra count() is
-      // therefore O(rare-event), not a per-request 2x amplification on the
-      // hot path. Caching is rejected: a stale cache would mis-classify a
-      // new login during the rare-event window as a system purge.
-      const userTokenCount = await prisma.refreshToken.count({
-        where: { userId: decoded.userId },
-      });
-      return {
-        isValid: false,
-        error: userTokenCount === 0 ? 'sessionUpgradeRequired' : 'Token not found in database',
-        decoded: null,
-      };
-    }
-
-    if (!tokenRecord.isActive) {
-      return {
-        isValid: false,
-        error: 'Token is inactive',
-        decoded: null,
-      };
-    }
-
-    if (tokenRecord.isInvalidated) {
-      return {
-        isValid: false,
-        error: 'Token has been invalidated',
-        decoded: null,
-      };
-    }
-
-    // Check expiration in database (additional security layer)
-    if (new Date() > tokenRecord.expiresAt) {
-      return {
-        isValid: false,
-        error: 'Token has expired',
-        decoded: null,
-      };
-    }
-
-    return {
-      isValid: true,
-      error: null,
-      decoded,
-      tokenRecord,
-    };
-  } catch (error) {
-    logger.error('[TokenRotation] Error validating refresh token:', error);
+  // Basic token format validation
+  if (!token || typeof token !== 'string') {
     return {
       isValid: false,
-      error: 'Token validation failed',
+      error: 'Invalid token format',
       decoded: null,
     };
   }
+
+  // Verify JWT signature and expiration.
+  // Equoria-gjdj: verify against the refresh key ring (current secret first,
+  // then optional JWT_REFRESH_SECRET_PREVIOUS during a rotation overlap
+  // window). Refresh tokens are still SIGNED with the current secret only.
+  let decoded;
+  try {
+    decoded = verifyWithKeyRing(token, 'refresh');
+  } catch (jwtError) {
+    return {
+      isValid: false,
+      error: jwtError.message,
+      decoded: null,
+    };
+  }
+
+  // Check token type
+  if (decoded.type !== 'refresh') {
+    return {
+      isValid: false,
+      error: 'Invalid token type',
+      decoded: null,
+    };
+  }
+
+  // Check database for token status (look up by hash, not raw JWT — Equoria-uy73)
+  const tokenRecord = await prisma.refreshToken.findUnique({
+    where: { tokenHash: hashRefreshToken(token) },
+  });
+
+  if (!tokenRecord) {
+    // Distinguish "this user has zero tokens at all" (system-level purge —
+    // typically a destructive migration that wiped refresh tokens) from
+    // "this specific token is gone while others remain" (genuine reuse
+    // signal). The former is a session upgrade and must NOT poison the
+    // reuse-detection audit log. See `docs/migration-deploy-checklist.md`.
+    //
+    // Cost note: this branch fires only when (a) the JWT signature
+    // verifies AND (b) the tokenHash row is missing. That combination is
+    // already an exceptional path (forged token from a leaked secret,
+    // post-migration session, or post-logout-all). The extra count() is
+    // therefore O(rare-event), not a per-request 2x amplification on the
+    // hot path. Caching is rejected: a stale cache would mis-classify a
+    // new login during the rare-event window as a system purge.
+    const userTokenCount = await prisma.refreshToken.count({
+      where: { userId: decoded.userId },
+    });
+    return {
+      isValid: false,
+      error: userTokenCount === 0 ? 'sessionUpgradeRequired' : 'Token not found in database',
+      decoded: null,
+    };
+  }
+
+  if (!tokenRecord.isActive) {
+    return {
+      isValid: false,
+      error: 'Token is inactive',
+      decoded: null,
+    };
+  }
+
+  if (tokenRecord.isInvalidated) {
+    return {
+      isValid: false,
+      error: 'Token has been invalidated',
+      decoded: null,
+    };
+  }
+
+  // Check expiration in database (additional security layer)
+  if (new Date() > tokenRecord.expiresAt) {
+    return {
+      isValid: false,
+      error: 'Token has expired',
+      decoded: null,
+    };
+  }
+
+  return {
+    isValid: true,
+    error: null,
+    decoded,
+    tokenRecord,
+  };
 }
 
 /**
  * Detect Token Reuse
- * Identifies if a token has been used before (security violation)
+ * Identifies if a token has been used before (security violation).
+ * A database fault propagates: it says nothing about the token (Equoria-eqpyu).
  */
 export async function detectTokenReuse(token) {
-  try {
-    // First validate token structure. If validateRefreshToken signals a
-    // system-level session upgrade (zero tokens for this user — caused by
-    // a destructive migration), propagate that as a non-reuse signal so the
-    // audit log isn't poisoned with false reuse alerts.
-    const validation = await validateRefreshToken(token);
-    if (validation.error === 'sessionUpgradeRequired') {
-      return {
-        isReuse: false,
-        familyId: null,
-        shouldInvalidateFamily: false,
-        reason: 'sessionUpgradeRequired',
-      };
-    }
-
-    // If token is inactive, it might be reuse (look up by hash, not raw JWT)
-    const tokenHash = hashRefreshToken(token);
-    const tokenRecord = await prisma.refreshToken.findUnique({
-      where: { tokenHash },
-    });
-
-    if (!tokenRecord) {
-      return {
-        isReuse: true,
-        familyId: null,
-        shouldInvalidateFamily: false,
-        reason: 'Token not found',
-      };
-    }
-
-    // If token is inactive but not invalidated, it's been used
-    if (!tokenRecord.isActive && !tokenRecord.isInvalidated) {
-      logger.warn('[TokenRotation] Token reuse detected', {
-        userId: tokenRecord.userId,
-        familyId: tokenRecord.familyId,
-        // Log a hash prefix, never the raw token. Prior code logged 20 chars
-        // of raw JWT — an attacker with log access could have exfiltrated
-        // session material.
-        tokenHashPrefix: tokenHash.substring(0, 12),
-      });
-
-      // Find all tokens in the same family for invalidation diagnostics.
-      // Returns tokenHashes (never raw tokens — Equoria-uy73).
-      const familyTokens = await prisma.refreshToken.findMany({
-        where: { familyId: tokenRecord.familyId },
-        select: { tokenHash: true },
-      });
-
-      return {
-        isReuse: true,
-        familyId: tokenRecord.familyId,
-        shouldInvalidateFamily: true,
-        reason: 'Token already used',
-        affectedTokenHashes: familyTokens.map(t => t.tokenHash),
-      };
-    }
-
-    return {
-      isReuse: false,
-      familyId: tokenRecord.familyId,
-      shouldInvalidateFamily: false,
-      reason: 'First use',
-    };
-  } catch (error) {
-    logger.error('[TokenRotation] Error detecting token reuse:', error);
+  // The refresh route has no body validator, so anything can arrive here.
+  if (typeof token !== 'string') {
     return {
       isReuse: true,
       familyId: null,
@@ -292,13 +225,88 @@ export async function detectTokenReuse(token) {
       reason: 'Detection error',
     };
   }
+
+  // First validate token structure. If validateRefreshToken signals a
+  // system-level session upgrade (zero tokens for this user — caused by
+  // a destructive migration), propagate that as a non-reuse signal so the
+  // audit log isn't poisoned with false reuse alerts.
+  const validation = await validateRefreshToken(token);
+  if (validation.error === 'sessionUpgradeRequired') {
+    return {
+      isReuse: false,
+      familyId: null,
+      shouldInvalidateFamily: false,
+      reason: 'sessionUpgradeRequired',
+    };
+  }
+
+  // If token is inactive, it might be reuse (look up by hash, not raw JWT)
+  const tokenHash = hashRefreshToken(token);
+  const tokenRecord = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+  });
+
+  if (!tokenRecord) {
+    return {
+      isReuse: true,
+      familyId: null,
+      shouldInvalidateFamily: false,
+      reason: 'Token not found',
+    };
+  }
+
+  // If token is inactive but not invalidated, it's been used
+  if (!tokenRecord.isActive && !tokenRecord.isInvalidated) {
+    logger.warn('[TokenRotation] Token reuse detected', {
+      userId: tokenRecord.userId,
+      familyId: tokenRecord.familyId,
+      // Log a hash prefix, never the raw token. Prior code logged 20 chars
+      // of raw JWT — an attacker with log access could have exfiltrated
+      // session material.
+      tokenHashPrefix: tokenHash.substring(0, 12),
+    });
+
+    // Find all tokens in the same family for invalidation diagnostics.
+    // Returns tokenHashes (never raw tokens — Equoria-uy73).
+    const familyTokens = await prisma.refreshToken.findMany({
+      where: { familyId: tokenRecord.familyId },
+      select: { tokenHash: true },
+    });
+
+    return {
+      isReuse: true,
+      familyId: tokenRecord.familyId,
+      shouldInvalidateFamily: true,
+      reason: 'Token already used',
+      affectedTokenHashes: familyTokens.map(t => t.tokenHash),
+    };
+  }
+
+  return {
+    isReuse: false,
+    familyId: tokenRecord.familyId,
+    shouldInvalidateFamily: false,
+    reason: 'First use',
+  };
 }
 
 /**
  * Rotate Refresh Token
  * Creates new token and invalidates old one
+ *
+ * `success: false` means the token was refused. A server fault throws instead,
+ * and because everything happens in one transaction the old token is then still
+ * good (Equoria-eqpyu).
+ *
+ * @param {string} oldToken
+ * @param {object} [options]
+ * @param {(tx: object, userId: string) => Promise<unknown>} [options.admitTx]
+ *   decides, inside the transaction and under the player's lock, whether the
+ *   account may still renew; it throws to refuse, which leaves the old token as
+ *   it was. It runs after the old token is spent, so a renewal whose session
+ *   has just ended is refused for that, like one sent a moment later.
  */
-export async function rotateRefreshToken(oldToken) {
+export async function rotateRefreshToken(oldToken, { admitTx } = {}) {
   let validation = null;
   try {
     // First check for reuse
@@ -349,13 +357,10 @@ export async function rotateRefreshToken(oldToken) {
     // Equoria-2ksil: /api/v1/auth/refresh is a user-facing mutation. A transient
     // P2028 interactive-transaction timeout under contention is retryable and
     // should reach the client as a 503 (RetryableTransactionError, extends
-    // AppError), NOT be folded by the catch below into the generic
-    // {success:false} shape that the controller maps to a flat 401
+    // AppError), never as a {success:false} the controller maps to a flat 401
     // "Invalid refresh token" — that would tell a client whose token is FINE to
-    // re-login over a momentary busy server. The catch re-throws the 503 past
-    // the {success:false} fold. NB the wrap is INSIDE the function's own
-    // try/catch, but only the retryable case re-throws; concurrentRotation and
-    // genuine faults keep their existing {success:false} handling intact.
+    // re-login over a momentary busy server. The catch below handles only
+    // concurrentRotation; every fault passes through it (Equoria-eqpyu).
     const result = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
         await lockSessionOwnerTx(tx, validation.decoded.userId);
@@ -369,11 +374,13 @@ export async function rotateRefreshToken(oldToken) {
           throw concurrentError;
         }
 
+        const userId = validation.decoded.userId;
+        await admitTx?.(tx, userId);
+
         // Create new token pair with same family ID. Persist via the shared
         // retry helper so a tokenHash collision (P2002) — possible after a
         // partial migration leaves stale rows — regenerates the JWT pair
-        // automatically rather than surfacing a 500 to the user.
-        const userId = validation.decoded.userId;
+        // automatically rather than surfacing a fault to the user.
         const familyId = validation.decoded.familyId;
         const expiresAt = new Date(Date.now() + msPerWeek); // 7 days
         // Equoria-ovp9: look up the user's role so the rotated access token
@@ -419,13 +426,10 @@ export async function rotateRefreshToken(oldToken) {
       familyInvalidated: false,
     };
   } catch (error) {
-    // Equoria-2ksil: a transient transaction-timeout (RetryableTransactionError,
-    // 503) must reach the client as a retryable busy-signal, not be folded into
-    // the generic {success:false} 'Token rotation failed' shape below (which the
-    // controller maps to a flat 401). Re-throw it so the refresh controller's
-    // `AppError.isAppError -> next(error)` carries 503 through. Checked first so
-    // it is never mistaken for a genuine rotation failure.
-    if (error instanceof RetryableTransactionError) {
+    // Equoria-2ksil / Equoria-eqpyu: a busy row, a failed read or write and a
+    // refusal by admitTx are the caller's to answer. None of them says the token
+    // is bad, so none may become a {success:false}.
+    if (error?.code !== 'concurrentRotation') {
       throw error;
     }
 
@@ -436,40 +440,29 @@ export async function rotateRefreshToken(oldToken) {
     // new access token for the same family and no refresh token of its own.
     // Without a live successor it returns a clean 401-equivalent, without
     // poisoning the audit log or invalidating the family.
-    if (error?.code === 'concurrentRotation') {
-      const concurrent = await accessForConcurrentRotation(oldToken, validation?.decoded);
-      if (concurrent) {
-        logger.info('[TokenRotation] Concurrent rotation — the loser keeps its session', {
-          familyId: concurrent.familyId,
-        });
-        return {
-          success: true,
-          error: null,
-          newTokenPair: {
-            accessToken: concurrent.accessToken,
-            refreshToken: null,
-            familyId: concurrent.familyId,
-          },
-          userId: concurrent.userId,
-          familyInvalidated: false,
-        };
-      }
-      logger.info('[TokenRotation] Concurrent rotation detected — losing request returns failure', {
-        message: error.message,
+    const concurrent = await accessForConcurrentRotation(oldToken, validation?.decoded);
+    if (concurrent) {
+      logger.info('[TokenRotation] Concurrent rotation — the loser keeps its session', {
+        familyId: concurrent.familyId,
       });
       return {
-        success: false,
-        error: 'Concurrent token rotation — please retry',
-        newTokenPair: null,
+        success: true,
+        error: null,
+        newTokenPair: {
+          accessToken: concurrent.accessToken,
+          refreshToken: null,
+          familyId: concurrent.familyId,
+        },
+        userId: concurrent.userId,
         familyInvalidated: false,
       };
     }
-
-    logger.error('[TokenRotation] Error rotating refresh token:', error);
-
+    logger.info('[TokenRotation] Concurrent rotation detected — losing request returns failure', {
+      message: error.message,
+    });
     return {
       success: false,
-      error: 'Token rotation failed',
+      error: 'Concurrent token rotation — please retry',
       newTokenPair: null,
       familyInvalidated: false,
     };
@@ -480,63 +473,51 @@ export async function rotateRefreshToken(oldToken) {
  * Invalidate Token Family
  * Marks all tokens in a family as invalid (security breach response): at once,
  * then again under the owner's lock for a renewal in flight (Equoria-5mp0l).
+ * Throws when either pass fails, so nobody is told the family ended when it did
+ * not (Equoria-eqpyu).
  */
 export async function invalidateTokenFamily(familyId) {
-  try {
-    // The second pass matches every row of the family again, plus any a renewal
-    // added in between, so its count is the family's.
-    const { second: invalidatedCount } = await endNowAndUnderLock({
-      end: client =>
-        client.refreshToken.updateMany({
-          where: { familyId },
-          data: { isActive: false, isInvalidated: true },
-        }),
-      lockTx: async tx => {
-        const row = await tx.refreshToken.findFirst({
-          where: { familyId },
-          select: { userId: true },
-        });
-        if (row) {
-          await lockSessionOwnerTx(tx, row.userId);
-        }
-      },
-      // Equoria-wj4bc: the family's access tokens are refused from the next request.
-      forget: () => forgetSessions([familyId]),
-      message: 'The server is busy refreshing your session, please retry in a moment.',
-    });
+  // The second pass matches every row of the family again, plus any a renewal
+  // added in between, so its count is the family's.
+  const { second: invalidatedCount } = await endNowAndUnderLock({
+    end: client =>
+      client.refreshToken.updateMany({
+        where: { familyId },
+        data: { isActive: false, isInvalidated: true },
+      }),
+    lockTx: async tx => {
+      const row = await tx.refreshToken.findFirst({
+        where: { familyId },
+        select: { userId: true },
+      });
+      if (row) {
+        await lockSessionOwnerTx(tx, row.userId);
+      }
+    },
+    // Equoria-wj4bc: the family's access tokens are refused from the next request.
+    forget: () => forgetSessions([familyId]),
+    message: 'The server is busy refreshing your session, please retry in a moment.',
+  });
 
-    // Get user info for logging
-    const tokenRecord = await prisma.refreshToken.findFirst({
-      where: { familyId },
-      include: { user: { select: { id: true, email: true } } },
-    });
+  // Get user info for logging
+  const tokenRecord = await prisma.refreshToken.findFirst({
+    where: { familyId },
+    include: { user: { select: { id: true, email: true } } },
+  });
 
-    logger.warn('[TokenRotation] Token family invalidated', {
-      familyId,
-      invalidatedCount,
-      userId: tokenRecord?.user?.id,
-      email: maskEmailAddress(tokenRecord?.user?.email), // Equoria-5vyuh
-      reason: 'Security violation - token reuse detected',
-    });
+  logger.warn('[TokenRotation] Token family invalidated', {
+    familyId,
+    invalidatedCount,
+    userId: tokenRecord?.user?.id,
+    email: maskEmailAddress(tokenRecord?.user?.email), // Equoria-5vyuh
+    reason: 'Security violation - token reuse detected',
+  });
 
-    return {
-      success: true,
-      invalidatedCount,
-      familyId,
-    };
-  } catch (error) {
-    // The first pass ended the family; the second could not get the row in time.
-    if (error instanceof RetryableTransactionError) {
-      throw error;
-    }
-    logger.error('[TokenRotation] Error invalidating token family:', error);
-    return {
-      success: false,
-      invalidatedCount: 0,
-      familyId,
-      error: error.message,
-    };
-  }
+  return {
+    success: true,
+    invalidatedCount,
+    familyId,
+  };
 }
 
 /**

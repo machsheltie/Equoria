@@ -421,8 +421,18 @@ export const refreshToken = async (req, res, next) => {
       throw new AppError('Refresh token is required', 400);
     }
 
-    // Use token rotation service to handle the rotation
-    const rotationResult = await rotateRefreshToken(providedRefreshToken);
+    // Use token rotation service to handle the rotation. Equoria-w47x7: a frozen
+    // or banned account cannot refresh a session. Conduct actions also delete the
+    // account's refresh tokens, so this is the second lock. Equoria-eqpyu: read
+    // inside the renewal, so a failed read leaves the player's cookie good.
+    const rotationResult = await rotateRefreshToken(providedRefreshToken, {
+      admitTx: async (tx, userId) => {
+        const refusal = standingRefusal(await accountStanding(tx, userId));
+        if (refusal) {
+          throw new SignInRefusedError(refusal);
+        }
+      },
+    });
 
     if (!rotationResult.success) {
       // Handle different types of failures
@@ -437,19 +447,24 @@ export const refreshToken = async (req, res, next) => {
       throw new AppError('Invalid refresh token', 401);
     }
 
-    // Equoria-w47x7: a frozen or banned account cannot refresh a session. Conduct
-    // actions also delete the account's refresh tokens, so this is the second lock.
-    const standingRefused = standingRefusal(await accountStanding(prisma, rotationResult.userId));
-    if (standingRefused) {
-      return res.status(standingRefused.status).json(standingRefused.body);
-    }
-
     const { newTokenPair } = rotationResult;
+
+    // The slower of two tabs renewed nothing, so nothing checked its account yet.
+    // Only for that tab: after a renewal has committed, a fault in a second read
+    // would cost the player the new cookie (Equoria-eqpyu).
+    if (!newTokenPair.refreshToken) {
+      const standingRefused = standingRefusal(await accountStanding(prisma, rotationResult.userId));
+      if (standingRefused) {
+        return res.status(standingRefused.status).json(standingRefused.body);
+      }
+    }
 
     // Set new tokens in httpOnly cookies
     // Using centralized cookie configuration for consistency. Equoria-wj4bc:
     // the loser of a two-tab race gets an access token only; the winner's
     // response carries the rotated refresh token into the shared cookie jar.
+    // Keep these before issueCsrfToken (Equoria-eqpyu): the old cookie is spent,
+    // so a fault there must still deliver the new ones with its answer.
     res.cookie('accessToken', newTokenPair.accessToken, cookieOptions.accessToken);
     if (newTokenPair.refreshToken) {
       res.cookie('refreshToken', newTokenPair.refreshToken, cookieOptions.refreshToken);
@@ -473,11 +488,21 @@ export const refreshToken = async (req, res, next) => {
       },
     });
   } catch (error) {
+    if (error instanceof SignInRefusedError) {
+      return res.status(error.refusal.status).json(error.refusal.body);
+    }
     logger.error('[authController.refreshToken] Error refreshing token:', maskEmailsInError(error));
     if (AppError.isAppError(error)) {
       return next(error);
     }
-    next(new AppError('Token refresh failed due to an unexpected error.', 500));
+    // Equoria-eqpyu: never 400, 401 or 403 — the browser signs the player out on
+    // those. A fault here is the server's, and the same request may be repeated.
+    next(
+      new AppError(
+        'The server could not renew your sign-in just now, please retry in a moment.',
+        503,
+      ),
+    );
   }
 };
 // ─────────────────────────────────────────────────────────────────────────
