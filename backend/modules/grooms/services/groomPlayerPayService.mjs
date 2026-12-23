@@ -21,17 +21,26 @@
  * The hire fee is one week's pay (the star price), so a groom hired during a pay week
  * counts as paid for that week: the week-end job leaves them alone and Pay Groom says
  * the week is paid.
+ *
+ * Owner rulings 2026-12-22 (Equoria-c7zy5): a groom cannot work until every owed week is paid,
+ * even if this week is paid (Q-DESK-1017 B). Short of coins for both, a press takes this week
+ * alone and the groom does not leave this Sunday (Q-DESK-1075 A); with this week paid, a press
+ * takes the owed weeks, all or nothing.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { InsufficientFundsError } from '../../economy/index.mjs';
-import { collectGroomFeesTx } from './groomFeeCollection.mjs';
+import { collectGroomDebtTx, collectGroomFeesTx, readOwedWeeks } from './groomFeeCollection.mjs';
 import { handleUnpaidFees } from './groomFeeArrearsService.mjs';
-import { arrearsOwedStatuses, calculateWeeklyFee } from './groomFeeBasisService.mjs';
-import { getPayWeekStart } from './groomSalaryService.mjs';
+import { calculateWeeklyFee } from './groomFeeBasisService.mjs';
+import {
+  getPayWeekEnd,
+  getPayWeekStart,
+  getPreviousPayWeekStart,
+  payWeekKey,
+} from './groomPayWeek.mjs';
 import { groomPayrollFailureRecorder } from './groomPayrollFailures.mjs';
 
 /** A refused press of Pay Groom: the route answers with `status`, `code` and `message`. */
@@ -53,8 +62,11 @@ const groomSelect = {
 
 function payWeekBounds(now) {
   const payWeekStart = getPayWeekStart(now);
-  const payWeekEnd = startOfGameDayIndex(gameDayIndex(payWeekStart) + 7);
-  return { payWeekStart, payWeekEnd, weekKey: gameDateKey(payWeekStart) };
+  return {
+    payWeekStart,
+    payWeekEnd: getPayWeekEnd(payWeekStart),
+    weekKey: payWeekKey(payWeekStart),
+  };
 }
 
 /** Groom ids among `groomIds` whose open engagement with `userId` began at or after `since`. */
@@ -74,9 +86,9 @@ async function hiredSince(client, userId, groomIds, since) {
  *
  * `amountDue` is what one press takes: this week's fee plus any owed weeks when the
  * wallet covers both, else this week's fee alone (this week first, then the debt —
- * Equoria-bgdfb). When the week is already paid it is the weekly fee, for the label.
- * `owedDue` is the part of `amountDue` owed from earlier weeks: 0 unless the press takes
- * the debt.
+ * Equoria-bgdfb); with this week paid, all the owed weeks. `owedDue` is the part of it owed
+ * from earlier weeks: 0 unless the press takes the debt. `paidThisWeek` is true only when
+ * nothing at all is due; `amountDue` is then the weekly fee, for the label.
  *
  * @param {string} userId
  * @param {Date} [now]
@@ -89,7 +101,7 @@ export async function getGroomPayStatus(userId, now = new Date()) {
     orderBy: { id: 'asc' },
   });
   const groomIds = staff.map(groom => groom.id);
-  const [user, paidRows, owedRows, hired] = await Promise.all([
+  const [user, paidRows, owedWeeks, hired] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { money: true } }),
     prisma.groomSalaryPayment.findMany({
       where: {
@@ -101,39 +113,26 @@ export async function getGroomPayStatus(userId, now = new Date()) {
       },
       select: { groomId: true },
     }),
-    prisma.groomSalaryPayment.findMany({
-      where: {
-        userId,
-        groomId: { in: groomIds },
-        paymentType: 'weeklySalary',
-        status: { in: [...arrearsOwedStatuses] },
-        paymentDate: { lt: payWeekStart },
-      },
-      select: { groomId: true, amount: true },
-    }),
+    readOwedWeeks(prisma, { userId, groomIds, payWeekStart }),
     hiredSince(prisma, userId, groomIds, payWeekStart),
   ]);
   const money = user?.money ?? 0;
   const paid = new Set(paidRows.map(row => row.groomId));
-  const owedBy = new Map();
-  for (const row of owedRows) {
-    owedBy.set(row.groomId, (owedBy.get(row.groomId) ?? 0) + row.amount);
-  }
 
   const grooms = staff.map(groom => {
     const weeklyFee = calculateWeeklyFee(groom);
-    const owed = owedBy.get(groom.id) ?? 0;
-    const paidThisWeek = paid.has(groom.id) || hired.has(groom.id);
-    const takesDebt = !paidThisWeek && owed > 0 && money >= weeklyFee + owed;
-    const owedDue = takesDebt ? owed : 0;
-    const amountDue = weeklyFee + owedDue;
+    const owed = owedWeeks.get(groom.id)?.total ?? 0;
+    const weekPaid = paid.has(groom.id) || hired.has(groom.id);
+    const onlyDebtLeft = weekPaid && owed > 0;
+    const owedDue = onlyDebtLeft || money >= weeklyFee + owed ? owed : 0;
+    const amountDue = onlyDebtLeft ? owed : weeklyFee + owedDue;
     return {
       groomId: groom.id,
       weeklyFee,
       owed,
       owedDue,
       amountDue,
-      paidThisWeek,
+      paidThisWeek: weekPaid && owed === 0,
       canAfford: money >= amountDue,
       feeUnpaid: groom.feeUnpaidSince !== null,
     };
@@ -143,7 +142,9 @@ export async function getGroomPayStatus(userId, now = new Date()) {
 }
 
 /**
- * The player presses Pay Groom for one groom on their staff.
+ * The player presses Pay Groom for one groom on their staff: this week with any owed weeks, or
+ * this week alone when the coins cover only that; with this week already paid, the owed weeks.
+ * Whether the groom is still theirs and what is due are decided under the locks.
  *
  * @param {string} userId
  * @param {number} groomId
@@ -156,8 +157,9 @@ export async function payGroom(userId, groomId, now = new Date()) {
     where: { id: groomId, userId, retired: false, isActive: true },
     select: { ...groomSelect, user: { select: { username: true } } },
   });
+  const notFound = new GroomPayRefusal(404, 'groomNotFound', 'Groom not found');
   if (!groom) {
-    throw new GroomPayRefusal(404, 'groomNotFound', 'Groom not found');
+    throw notFound;
   }
   const alreadyPaid = new GroomPayRefusal(
     409,
@@ -165,26 +167,29 @@ export async function payGroom(userId, groomId, now = new Date()) {
     `${groom.name} is already paid for this week.`,
   );
   const { payWeekStart, payWeekEnd, weekKey } = payWeekBounds(now);
-  const hired = await hiredSince(prisma, userId, [groom.id], payWeekStart);
-  if (hired.has(groom.id)) {
-    throw alreadyPaid;
-  }
+  const description = `Groom weekly pay — ${groom.name}`;
 
   let outcome;
   try {
     outcome = await withRetryableTxMapping(
       prisma.$transaction(
-        tx =>
-          collectGroomFeesTx(tx, {
+        async tx => {
+          const week = await collectGroomFeesTx(tx, {
             userId,
             username: groom.user?.username ?? userId,
-            entries: [{ groom, salary: calculateWeeklyFee(groom) }],
+            entries: [{ groom }],
             payWeekStart,
             payWeekEnd,
             weekKey,
             now,
-            description: `Groom weekly pay — ${groom.name}`,
-          }),
+            description,
+          });
+          if (!week.skipped || week.reason === 'noLongerOnStaff') {
+            return week;
+          }
+          const debt = { userId, groomId: groom.id, payWeekStart, description };
+          return (await collectGroomDebtTx(tx, debt)) ?? week;
+        },
         { timeout: 30000 },
       ),
     );
@@ -200,6 +205,9 @@ export async function payGroom(userId, groomId, now = new Date()) {
       );
     }
     throw error;
+  }
+  if (outcome.reason === 'noLongerOnStaff') {
+    throw notFound;
   }
   if (outcome.skipped) {
     throw alreadyPaid;
@@ -218,7 +226,7 @@ export async function payGroom(userId, groomId, now = new Date()) {
  */
 export async function settleEndedGroomPayWeek(now = new Date(), { userId = null } = {}) {
   const weekEnd = getPayWeekStart(now);
-  const weekStart = startOfGameDayIndex(gameDayIndex(weekEnd) - 7);
+  const weekStart = getPreviousPayWeekStart(weekEnd);
   const results = { users: 0, graced: 0, released: 0, errors: [] };
   // Equoria-brh8c: each groom this pass could not settle is recorded for the owner.
   const recordFailure = groomPayrollFailureRecorder('weeklySettlement', weekStart);

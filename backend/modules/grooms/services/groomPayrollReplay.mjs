@@ -16,12 +16,11 @@
  *     take it twice.
  */
 
-import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { InsufficientFundsError } from '../../economy/index.mjs';
 import { collectGroomFeesTx } from './groomFeeCollection.mjs';
 import { resettleGroomWeekTx } from './groomFeeArrearsService.mjs';
 import { calculateWeeklyFee } from './groomFeeBasisService.mjs';
-import { getPayWeekStart } from './groomSalaryService.mjs';
+import { getPayWeekEnd, getPayWeekStart, payWeekKey } from './groomPayWeek.mjs';
 
 const nothing = outcome => ({ outcome, amount: 0, afterCommit: null });
 
@@ -63,7 +62,6 @@ export async function replayGroomPayrollTx(
   if (getPayWeekStart(now).getTime() !== payWeekStart.getTime()) {
     return nothing('weekEnded');
   }
-  const payWeekEnd = startOfGameDayIndex(gameDayIndex(payWeekStart) + 7);
   let collected;
   try {
     collected = await collectGroomFeesTx(tx, {
@@ -71,8 +69,8 @@ export async function replayGroomPayrollTx(
       username: groom.user?.username ?? userId,
       entries: [{ groom, salary }],
       payWeekStart,
-      payWeekEnd,
-      weekKey: gameDateKey(payWeekStart),
+      payWeekEnd: getPayWeekEnd(payWeekStart),
+      weekKey: payWeekKey(payWeekStart),
       now,
       description: `Groom weekly pay — ${groom.name}`,
     });
@@ -85,7 +83,7 @@ export async function replayGroomPayrollTx(
     throw error;
   }
   if (collected.skipped) {
-    return nothing('alreadyPaid');
+    return nothing(collected.reason);
   }
   // The failed payday may have recorded this week as owed; collectGroomFeesTx settles
   // that row in this same transaction (Equoria-lhoah), as it does for Pay Groom.

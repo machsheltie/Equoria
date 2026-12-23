@@ -154,8 +154,8 @@ export const salaryConfig = {
  * Equoria-icqqm — PAY-WEEK IDEMPOTENCY: a re-run in the same pay week is a
  * no-op for every groom that already has a `status: 'paid'` weeklySalary
  * payment row dated inside the pay week. Grooms without one (fresh run,
- * partial-run recovery, groom hired after the cron fired) are still paid,
- * and ONLY their fees are debited. A run in a NEW pay week always pays.
+ * partial-run recovery) are still paid, and ONLY their fees are debited. A
+ * groom hired this week is left alone: the hire fee paid it (Q-DESK-1050 A). A run in a NEW pay week always pays.
  * Guarded users are reported via `results.skipped`.
  *
  * Race safety: the "already paid?" read and the debit share a per-(user,
@@ -201,6 +201,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
         feeUnpaidSince: true,
         user: { select: { id: true, username: true } },
       },
+      orderBy: { id: 'asc' },
     });
 
     // Equoria-icqqm: pay-week window for the idempotency predicate.

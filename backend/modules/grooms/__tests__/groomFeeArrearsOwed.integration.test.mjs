@@ -22,8 +22,9 @@
  *      player no longer has would be charged for nothing
  *                                                    -> no debt existed either way
  *   4. THIS WEEK FIRST, THEN THE DEBT (fix round 1, review F2). A player who can
- *      afford this week but not the debt pays THIS WEEK: the groom keeps working,
- *      grace clears, and the arrears stay owed for a later week
+ *      afford this week but not the debt pays THIS WEEK: the groom stays, the
+ *      arrears stay owed for a later week, and the groom cannot work until they are
+ *      paid too (Q-DESK-1017 B; it used to go on working)
  *                                                    -> the first implementation of
  *                                                       this ruling charged both or
  *                                                       nothing, so that player paid
@@ -58,6 +59,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import {
   processWeeklySalaries,
   calculateWeeklyFee,
+  getPayWeekStart,
   arrearsSettledStatus,
   arrearsWrittenOffStatus,
 } from '../services/groomSalaryService.mjs';
@@ -314,7 +316,7 @@ describe('Equoria-bgdfb F2 — the debt never blocks the current week', () => {
 
   afterAll(() => cleanup.run(), 60000);
 
-  it('a wallet that covers this week but not the debt pays this week, and the groom works', async () => {
+  it('a wallet that covers this week but not the debt pays this week, and the groom waits for the older one', async () => {
     const graceRun = await processWeeklySalaries(weekOne, { userId: user.id });
     expect(graceRun.graced).toBe(1);
 
@@ -337,14 +339,15 @@ describe('Equoria-bgdfb F2 — the debt never blocks the current week', () => {
     expect(result.arrearsCollected).toBe(0);
     expect(result.totalAmount).toBe(oneGroomFee);
 
-    // The groom is paid up for the week they are working, so they work.
+    // Owner ruling Q-DESK-1017 B (Equoria-c7zy5): they stay, but cannot work until the older
+    // week is paid too. Old contract: paid up for this week, so they work.
     const row = await prisma.groom.findUnique({
       where: { id: groom.id },
       select: { feeUnpaidSince: true, userId: true },
     });
-    expect(row.feeUnpaidSince).toBeNull();
+    expect(row.feeUnpaidSince?.toISOString()).toBe(getPayWeekStart(weekOne).toISOString());
     expect(row.userId).toBe(user.id);
-    expect(checkGroomMayWork(row).allowed).toBe(true);
+    expect(checkGroomMayWork(row).allowed).toBe(false);
 
     // And the debt is still on the books, in the same owed state.
     const stillOwed = await prisma.groomSalaryPayment.findMany({

@@ -280,16 +280,16 @@ describe('Pay Groom: owedDue says how much of the button total is debt (Equoria-
     });
   });
 
-  it('this week already paid: the button takes nothing, so no debt is in the total', async () => {
+  it('this week already paid: the button takes the debt, so the total is all debt (Q-DESK-1017 B)', async () => {
     const { user, token } = await makeUser(1000);
     const groom = await makeGroom(user.id, new Date());
     await missedRow(user.id, groom.id);
 
     expect((await statusRoute(token)).body.data.grooms[0]).toMatchObject({
       owed: 100,
-      owedDue: 0,
+      owedDue: 100,
       amountDue: 100,
-      paidThisWeek: true,
+      paidThisWeek: false,
     });
   });
 });

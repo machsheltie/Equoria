@@ -1,11 +1,15 @@
 /**
- * Collect groom weekly fees inside a caller's transaction (Equoria-hc96y).
+ * Collect groom weekly fees inside a caller's transaction (Equoria-hc96y, Equoria-c7zy5).
  *
- * Moved verbatim out of `processWeeklySalaries` so the owner's manual payday
- * (q262) and the player's Pay Groom button (owner ruling 2026-10-28; q268) take
- * money by ONE definition: the per-(user, pay week) advisory lock first, the
- * paid-this-week idempotency read, this week first and then any owed weeks
- * (Equoria-bgdfb), the paid rows, and the grace marker cleared.
+ * The owner's manual payday (q262), its re-run and the player's Pay Groom button (owner ruling
+ * 2026-10-28; q268) take money by ONE definition: the locks first (lockGroomsForPayTx), who is
+ * still unpaid for the week, this week and any owed weeks in one debit, else this week alone
+ * (Equoria-bgdfb), the paid rows, and the unpaid mark.
+ *
+ * A groom hired inside the week is never charged for it: the hire fee paid it (Q-DESK-1050 A). A
+ * groom that still owes an older week after this one is paid stays marked, and cannot work
+ * (Q-DESK-1017 B, Q-DESK-1075 A). When this week is already paid, only Pay Groom goes on to take
+ * the older weeks (collectGroomDebtTx).
  *
  * Throws `InsufficientFundsError` when this week's fee itself cannot be paid.
  * `state.unpaid` is set to the entries still unpaid for the week (read under the
@@ -18,22 +22,123 @@ import {
   InsufficientFundsError,
   systemAccountBurn,
 } from '../../economy/index.mjs';
-import { acquirePayWeekLockTx, ensureEngagementsTx } from './groomEngagementService.mjs';
-import { arrearsOwedStatuses, arrearsSettledStatus } from './groomFeeBasisService.mjs';
+import { ensureEngagementsTx, lockGroomsForPayTx } from './groomEngagementService.mjs';
+import {
+  arrearsOwedStatuses,
+  arrearsSettledStatus,
+  calculateWeeklyFee,
+} from './groomFeeBasisService.mjs';
+import { isInPayWeek, owedWeeksByGroom } from './groomPayWeek.mjs';
+
+/** What each groom still owes this player for the pay weeks before `payWeekStart`. */
+export async function readOwedWeeks(client, { userId, groomIds, payWeekStart }) {
+  const rows = await client.groomSalaryPayment.findMany({
+    where: {
+      userId,
+      paymentType: 'weeklySalary',
+      status: { in: [...arrearsOwedStatuses] },
+      groomId: { in: groomIds },
+      // A missed row is dated with its own week, so this is exactly "an EARLIER week": a failure
+      // from THIS week is never taken for a debt, which would charge the week twice.
+      paymentDate: { lt: payWeekStart },
+    },
+    select: { id: true, groomId: true, amount: true, paymentDate: true },
+    orderBy: { id: 'asc' },
+  });
+  return owedWeeksByGroom(rows);
+}
+
+/** The owed weeks these rows record are now paid, by a debit in this same transaction. */
+async function settleOwedRowsTx(tx, rowIds) {
+  if (rowIds.length > 0) {
+    await tx.groomSalaryPayment.updateMany({
+      where: { id: { in: rowIds } },
+      data: { status: arrearsSettledStatus },
+    });
+  }
+}
+
+/**
+ * Bring the unpaid mark of these grooms (rows locked by the caller, ascending id) in line with
+ * what they still owe: the oldest owed week, or cleared. Then clear the player's own pointer,
+ * which the salary summary renders, once none of their grooms is marked.
+ */
+async function updateUnpaidMarksTx(tx, { userId, grooms, stillOwed }) {
+  for (const groom of grooms) {
+    const mark = stillOwed.get(groom.id)?.oldest ?? null;
+    if ((groom.feeUnpaidSince?.getTime() ?? null) !== (mark?.getTime() ?? null)) {
+      await tx.groom.update({ where: { id: groom.id }, data: { feeUnpaidSince: mark } });
+    }
+  }
+  const stillUnpaid = await tx.groom.count({
+    where: { userId, retired: false, feeUnpaidSince: { not: null } },
+  });
+  if (stillUnpaid === 0) {
+    await tx.user.updateMany({
+      where: { id: userId, groomSalaryGracePeriod: { not: null } },
+      data: { groomSalaryGracePeriod: null },
+    });
+  }
+}
+
+/**
+ * The entries still to pay for the week, each with its locked row and that row's price; and why
+ * the others are not.
+ */
+async function chooseUnpaidTx(tx, { userId, entries, payWeekStart, payWeekEnd }) {
+  const groomIds = entries.map(entry => entry.groom.id);
+  const locked = await lockGroomsForPayTx(tx, { userId, groomIds, payWeekStart, paying: true });
+  const working = locked.filter(groom => groom.isActive);
+  const workingIds = working.map(groom => groom.id);
+
+  // Per-groom granularity heals partial-run recovery: a re-run pays ONLY the grooms the crashed
+  // run never reached.
+  const paidRows = await tx.groomSalaryPayment.findMany({
+    where: {
+      userId,
+      paymentType: 'weeklySalary',
+      status: 'paid',
+      paymentDate: { gte: payWeekStart, lt: payWeekEnd },
+    },
+    select: { groomId: true },
+  });
+  const paid = new Set(paidRows.map(row => row.groomId));
+  const engagements = await tx.groomEngagement.findMany({
+    where: { groomId: { in: workingIds }, endedAt: null },
+    select: { groomId: true, startedAt: true },
+  });
+  // The week's end matters too: an engagement begun after it says nothing about this week.
+  const hired = new Set(
+    engagements.filter(row => isInPayWeek(row.startedAt, payWeekStart)).map(row => row.groomId),
+  );
+
+  const unpaid = working
+    .filter(groom => !paid.has(groom.id) && !hired.has(groom.id))
+    .map(groom => ({ groom, salary: calculateWeeklyFee(groom) }));
+  let reason = 'noLongerOnStaff';
+  if (workingIds.some(id => paid.has(id))) {
+    reason = 'alreadyPaid';
+  } else if (hired.size > 0) {
+    reason = 'hiredThatWeek';
+  }
+  return { unpaid, engagements, reason };
+}
 
 /**
  * @param {Object} tx - Prisma transaction client
  * @param {Object} params
  * @param {string} params.userId
  * @param {string} params.username - for the ledger description and logs
- * @param {Array<{groom: Object, salary: number}>} params.entries - grooms to pay
+ * @param {Array<{groom: {id: number}}>} params.entries - grooms to pay; the price and every
+ *   decision come from each groom's locked row
  * @param {Date} params.payWeekStart
  * @param {Date} params.payWeekEnd
  * @param {string} params.weekKey
  * @param {Date} params.now - the paid rows' paymentDate
  * @param {string} params.description - the ledger line
  * @param {{unpaid?: Array}} [params.state]
- * @returns {Promise<{skipped: boolean, amount: number, arrears?: number}>}
+ * @returns {Promise<{skipped: boolean, amount: number, arrears?: number,
+ *   reason?: 'noLongerOnStaff'|'hiredThatWeek'|'alreadyPaid'}>} `reason`: why nothing was due
  */
 export async function collectGroomFeesTx(tx, params) {
   const {
@@ -47,56 +152,24 @@ export async function collectGroomFeesTx(tx, params) {
     description,
     state = {},
   } = params;
-  let arrearsTotal;
 
-  // Equoria-icqqm: serialize concurrent runs per (user, payWeek).
-  // MUST be the first statement — the idempotency read below is
-  // only race-safe while this xact-scoped lock is held.
-  // Equoria-ypb7d.3 fix round 1 (F2): the key is now built in ONE
-  // place, `acquirePayWeekLockTx`, because the arrears handler has to
-  // take the SAME lock and a restated key string would drift.
-  await acquirePayWeekLockTx(tx, userId, payWeekStart);
-
-  // Idempotency predicate: which grooms already have a committed
-  // 'paid' weekly-salary row inside this pay week? Per-groom
-  // granularity heals partial-run recovery: a re-run pays ONLY
-  // the grooms the crashed run never reached.
-  const paidRows = await tx.groomSalaryPayment.findMany({
-    where: {
-      userId,
-      paymentType: 'weeklySalary',
-      status: 'paid',
-      paymentDate: { gte: payWeekStart, lt: payWeekEnd },
-    },
-    select: { groomId: true },
-  });
-  const paidGroomIds = new Set(paidRows.map(row => row.groomId));
-
-  const unpaidAssignments = entries.filter(({ groom }) => !paidGroomIds.has(groom.id));
+  const {
+    unpaid: unpaidAssignments,
+    engagements,
+    reason,
+  } = await chooseUnpaidTx(tx, { userId, entries, payWeekStart, payWeekEnd });
   state.unpaid = unpaidAssignments;
   if (unpaidAssignments.length === 0) {
-    // Everything already paid for this pay week — a re-run must
-    // be a no-op, not a second debit.
-    return { skipped: true, amount: 0 };
+    // Nothing due for this pay week: a re-run must be a no-op, not a second debit.
+    return { skipped: true, reason, amount: 0 };
   }
+  const groomIds = unpaidAssignments.map(entry => entry.groom.id);
   const unpaidTotal = unpaidAssignments.reduce((sum, entry) => sum + entry.salary, 0);
 
-  // Equoria-bgdfb: what these grooms still OWE from earlier pay weeks.
-  // `paymentDate` on a missed row is that week's start (see
-  // groomFeeArrearsService), so `lt: payWeekStart` is an exact "an
-  // EARLIER week" test and can never pick up a failure from THIS week —
-  // which would charge the same week twice.
-  const owedRows = await tx.groomSalaryPayment.findMany({
-    where: {
-      userId,
-      paymentType: 'weeklySalary',
-      status: { in: [...arrearsOwedStatuses] },
-      groomId: { in: unpaidAssignments.map(entry => entry.groom.id) },
-      paymentDate: { lt: payWeekStart },
-    },
-    select: { id: true, amount: true },
-  });
-  arrearsTotal = owedRows.reduce((sum, row) => sum + row.amount, 0);
+  // Equoria-bgdfb: what these grooms still OWE from earlier pay weeks, each week once.
+  const owedWeeks = await readOwedWeeks(tx, { userId, groomIds, payWeekStart });
+  const owed = [...owedWeeks.values()];
+  let arrearsTotal = owed.reduce((sum, groomOwes) => sum + groomOwes.total, 0);
 
   // Equoria-kl16c: the SystemAccount.burn credit is now PAIRED
   // INTERNALLY by debitMoneyOrThrow (systemAccount/category
@@ -113,9 +186,10 @@ export async function collectGroomFeesTx(tx, params) {
   //
   // Equoria-bgdfb (F2): THIS WEEK FIRST, THEN THE DEBT. Try week + arrears in
   // ONE debit (it cannot half-succeed); if the wallet cannot cover both, fall
-  // back to this week alone so the groom keeps working and the arrears stay
-  // owed. The fallback is legal inside this transaction: debitMoneyOrThrow
-  // throws on a zero-row updateMany (a JS decision), so the tx is not aborted.
+  // back to this week alone: the arrears stay owed, and the groom cannot work
+  // but does not leave this Sunday (Q-DESK-1075 A). The fallback is legal inside
+  // this transaction: debitMoneyOrThrow throws on a zero-row updateMany (a JS
+  // decision), so the tx is not aborted.
   const chargeAttempts = [];
   if (unpaidTotal + arrearsTotal > 0) {
     chargeAttempts.push({ amount: unpaidTotal + arrearsTotal, withArrears: true });
@@ -160,11 +234,11 @@ export async function collectGroomFeesTx(tx, params) {
   // transaction as the debit, so a rollback leaves them owed — a week can
   // be settled only by money actually having moved. Skipped entirely when
   // only the current week was affordable: those weeks are still owed.
-  if (arrearsSettledNow && owedRows.length > 0) {
-    await tx.groomSalaryPayment.updateMany({
-      where: { id: { in: owedRows.map(row => row.id) } },
-      data: { status: arrearsSettledStatus },
-    });
+  if (arrearsSettledNow) {
+    await settleOwedRowsTx(
+      tx,
+      owed.flatMap(groomOwes => groomOwes.rowIds),
+    );
   }
 
   // Equoria-lhoah: a failed payday earlier in THIS week may have recorded the week as
@@ -177,7 +251,7 @@ export async function collectGroomFeesTx(tx, params) {
       userId,
       paymentType: 'weeklySalary',
       status: { in: [...arrearsOwedStatuses] },
-      groomId: { in: unpaidAssignments.map(entry => entry.groom.id) },
+      groomId: { in: groomIds },
       paymentDate: { gte: payWeekStart, lt: payWeekEnd },
     },
     data: { status: arrearsSettledStatus },
@@ -199,11 +273,7 @@ export async function collectGroomFeesTx(tx, params) {
   // fee transaction that proves the engagement is live. Idempotent,
   // and the partial unique index means a concurrent second attempt
   // aborts this transaction rather than creating a second open row.
-  await ensureEngagementsTx(
-    tx,
-    unpaidAssignments.map(({ groom }) => groom.id),
-    userId,
-  );
+  await ensureEngagementsTx(tx, groomIds, userId, engagements);
 
   await tx.groomSalaryPayment.createMany({
     data: unpaidAssignments.map(({ groom, salary }) => ({
@@ -223,32 +293,57 @@ export async function collectGroomFeesTx(tx, params) {
     );
   }
 
-  // Equoria-ypb7d.3: paying clears the grace marker, so a groom who
-  // could not work last week works again this week. Guarded on
-  // `not: null` so the statement is a no-op in the ordinary case.
-  await tx.groom.updateMany({
-    where: {
-      id: { in: unpaidAssignments.map(entry => entry.groom.id) },
-      feeUnpaidSince: { not: null },
-    },
-    data: { feeUnpaidSince: null },
+  // Equoria-ypb7d.3, Q-DESK-1017 B: a groom that owes nothing any more works again; one that
+  // still owes an older week stays marked with it.
+  await updateUnpaidMarksTx(tx, {
+    userId,
+    grooms: unpaidAssignments.map(entry => entry.groom),
+    stillOwed: arrearsSettledNow ? new Map() : owedWeeks,
   });
-
-  // And the user-level pointer the salary summary renders
-  // (`inGracePeriod`) is cleared once NOTHING of theirs is in arrears.
-  const stillUnpaid = await tx.groom.count({
-    where: { userId, retired: false, feeUnpaidSince: { not: null } },
-  });
-  if (stillUnpaid === 0) {
-    await tx.user.updateMany({
-      where: { id: userId, groomSalaryGracePeriod: { not: null } },
-      data: { groomSalaryGracePeriod: null },
-    });
-  }
 
   return {
     skipped: false,
     amount: unpaidTotal + arrearsTotal,
     arrears: arrearsTotal,
   };
+}
+
+/**
+ * Pay Groom when this week is already paid: every older owed week in one debit, all or nothing
+ * (Q-DESK-1017 B: the groom cannot work until they are). Runs after `collectGroomFeesTx` in the
+ * same transaction, which holds every lock this needs. Never called by a payday: older weeks
+ * alone are the player's to pay.
+ *
+ * @param {Object} tx
+ * @param {{userId: string, groomId: number, payWeekStart: Date, description: string}} params
+ * @returns {Promise<{amount: number}|null>} null when nothing is owed
+ * @throws {InsufficientFundsError}
+ */
+export async function collectGroomDebtTx(tx, { userId, groomId, payWeekStart, description }) {
+  const owedWeeks = await readOwedWeeks(tx, { userId, groomIds: [groomId], payWeekStart });
+  const owed = owedWeeks.get(groomId);
+  if (!owed) {
+    return null;
+  }
+  await debitMoneyOrThrow(tx, {
+    userId,
+    amount: owed.total,
+    systemAccount: systemAccountBurn,
+    category: 'groomSalaryBurn',
+    description,
+    metadata: {
+      groomCount: 1,
+      totalSalary: 0,
+      arrears: owed.total,
+      paymentType: 'weeklySalary',
+      payWeekStart: payWeekStart.toISOString(),
+    },
+  });
+  await settleOwedRowsTx(tx, owed.rowIds);
+  const groom = await tx.groom.findUnique({
+    where: { id: groomId },
+    select: { id: true, feeUnpaidSince: true },
+  });
+  await updateUnpaidMarksTx(tx, { userId, grooms: [groom], stillOwed: new Map() });
+  return { amount: owed.total };
 }
