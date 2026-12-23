@@ -30,8 +30,8 @@
 -- allele still split 0.8/0.2 Hardy-Weinberg: A/A 0.0865, A/At 0.0432, At/At 0.0054, A/a 0.3719, At/a 0.093. About 16.4 percent of
 -- the bay family is seal brown. Shade weights are unchanged. The figures in the text above are the bead estimates before this step.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Neapolitan horse', 'Dressage', $json${

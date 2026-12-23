@@ -5,8 +5,8 @@
 -- the other agouti weights scaled by 0.25 (they sum to 0.01; proportions unchanged). Founder Black 94.08% -> 99.00% (+4.92), Bay
 -- family 3.2928% -> 0.84%, Seal Brown 0.6272% -> 0.16%, Chestnut 2% -> 0. No Grey, no marking change. e/e stays an allowed genotype.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Nivernais', 'Pleasure Driving', $json${

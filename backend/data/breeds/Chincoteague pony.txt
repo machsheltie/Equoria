@@ -26,8 +26,8 @@
 -- chestnut shade Dark or Liver by genotype, so the bead's 2.4 + 0.96 is one 0.21 weight. Not gaited.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Chincoteague pony', 'Hunter', $json${
@@ -102,7 +102,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Black": {"standard": 0.77, "faded": 0.23},
     "Palomino": {"standard": 0.35, "golden": 0.25, "light": 0.15, "dark": 0.12, "chocolate": 0.08, "isabella": 0.05},
     "Buckskin": {"standard": 0.45, "golden": 0.28, "cream": 0.17, "copper": 0.1},
-    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Seal Buckskin": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Smoky Cream": {"standard": 0.5, "dark": 0.5},
     "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},

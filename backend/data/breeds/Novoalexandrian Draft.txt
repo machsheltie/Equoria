@@ -6,8 +6,8 @@
 -- Seal Brown share of the Bay family stays as it was. Roan (Rn/rn 0.05), Grey (G/g 0.03), Dun (nd1 and nd2 only, neither is Dun), markings, modifiers, shade maps,
 -- ratings and temperaments are unchanged: the sources give no figure for them and savrasa is not established as true Dun. Existing horses keep their coats.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Novoalexandrian Draft', 'Pleasure Driving', $json${

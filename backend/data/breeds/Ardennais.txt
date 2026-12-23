@@ -5,8 +5,8 @@
 -- Grey and Roan reweighting is held for an owner ruling (Q-DESK-682). Breeding keeps any non-lethal genotype whose
 -- alleles belong to the breed; this note covers starting horses only.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Ardennais', 'Combined Driving', $json${
@@ -181,7 +181,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
     "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
     "Smoky Black": {"standard": 1},
-    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Seal Buckskin": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Palomino Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Smoky Cream": {"standard": 0.5, "dark": 0.5},

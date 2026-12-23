@@ -3,8 +3,8 @@
 -- stated and no horse is named, so it is a few known carriers, not a breed rate: one-copy SB1/n rolls at about 1 in 200 founders (0.005, n/n 0.995), never
 -- two copies at the start. Chestnut, the light mane and tail (flaxen 0.98) and every white marking are unchanged; SB1 adds no painted coat of its own here.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Haflinger', 'Vaulting', $json${

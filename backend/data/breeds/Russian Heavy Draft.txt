@@ -4,8 +4,8 @@
 -- (37.5%: the other A_Agouti genotypes scaled together by 1.11111, so the A/a and At/a split stays 0.8/0.2), classic Roan 35% -> 30% (Rn/rn 0.35 -> 0.30).
 -- No Grey, Dun, Cream, marking, modifier, shade, rating or temperament moves. Existing horses keep their coats.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Russian Heavy Draft', 'Pleasure Driving', $json${

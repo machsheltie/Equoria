@@ -3,8 +3,8 @@
 -- starter roll, about 1 in 200 (0.005); never two copies. Cream and pinto are not added: no named, registered purebred
 -- Hanoverian record is cited (left for Dot's research). No other locus or weight changes.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Hanoverian horse', 'Dressage', $json${

@@ -6,8 +6,8 @@
 -- belong to the breed. Champagne 1 percent and Pearl 1 percent are not changed (0 of 44 in Avila, no counted Mustang source).
 -- Every other weight, marking, modifier, shade and rating is unchanged, and existing horses keep their coats.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mustang', 'Endurance', $json${
@@ -233,7 +233,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Palomino Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Buckskin Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Smoky Black Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Seal Buckskin": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Red Dun Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Chestnut Pearl Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Gold Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},

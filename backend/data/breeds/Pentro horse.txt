@@ -6,8 +6,8 @@
 -- standard omits it, so Grey takes one 5-point step down (Q-DESK-682 B): G/g 0.07 -> 0.02 and g/g 0.93 -> 0.98, Grey kept allowed.
 -- Nothing else moves. Existing horses keep their genes (data migration only rewrites the breed row).
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Pentro horse', 'Gymkhana', $json${

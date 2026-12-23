@@ -2,8 +2,8 @@
 -- (Q-DESK-760, 681 A). W22/w stays allowed, so a horse that already carries it still passes it on.
 -- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise. This breed's shades are all equal (owner ruling q296).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Saddlebred', 'Gaited', $json${
@@ -90,7 +90,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Gold Cream Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Amber Cream Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Classic Cream Champagne": {"light": 0.333, "standard": 0.333, "dark": 0.333},
-    "Seal Buckskin": {"cream": 0.25, "golden": 0.25, "burnished": 0.25, "sealskin": 0.25},
+    "Seal Buckskin": {"cream": 0.333, "golden": 0.333, "burnished": 0.333},
     "Seal Perlino": {"cream": 0.5, "peachy": 0.5},
     "Sable Champagne": {"faded": 0.333, "standard": 0.333, "rich": 0.333},
     "Sable Cream Champagne": {"light": 0.333, "rich": 0.333, "dark": 0.333},

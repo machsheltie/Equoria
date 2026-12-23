@@ -1,6 +1,6 @@
 -- Equoria-8tm3u. Abyssinian founder colors are the owner's allowed list (chat 2026-12-10): every
 -- chestnut, bay, black and seal brown shade; every palomino and buckskin shade; every gray; nd2;
--- Smoky Black, Smoky Cream, Cremello, Perlino, Seal Perlino, Wild Perlino, Sealskin. Anything else
+-- Smoky Black, Smoky Cream, Cremello, Perlino, Seal Perlino, Wild Perlino, Seal Buckskin. Anything else
 -- does not belong. Q-DESK-648 A: Seal Buckskin and Wild Buckskin follow from the list. Q-DESK-649 A:
 -- about 1 in 12 carries cream (n/Cr 0.0783 + Cr/Cr 0.0050), 1 in 14 is seal based (At/At + At/a
 -- 0.0992 of the agouti locus), 1 in 30 is wild bay (the A+ pairs total 0.0463). Q-DESK-650
@@ -9,8 +9,8 @@
 -- A+ allele, so Bay lists its other six shades. Targets are game estimates, never shown to players.
 -- Breeding keeps any non-lethal genotype whose alleles belong to the breed.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 -- Owner ruling 2026-12-23 (chat): "irl abyssinisns come in roan and dun. fix it". Dun (D with nd2, no
 -- nd1) and Roan (Rn/rn) are back, replacing the nd2/nd2-only and rn/rn-only lines above. Game
@@ -92,7 +92,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Cremello": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Smoky Cream": {"standard": 0.5, "dark": 0.5},
-    "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
+    "Seal Buckskin": {"light": 0.333, "standard": 0.333, "dark": 0.333},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},

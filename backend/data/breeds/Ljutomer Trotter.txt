@@ -2,8 +2,8 @@
 -- (60% -> 55%: star 0.24 -> 0.22, strip 0.16 -> 0.15, blaze 0.10 -> 0.09, snip 0.10 -> 0.09) and the per-leg chance 0.35 -> 0.30; the leg type mix,
 -- the cap of four legs and the colors are unchanged.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
--- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
--- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
+-- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
+-- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Ljutomer Trotter', 'Harness Racing', $json${
