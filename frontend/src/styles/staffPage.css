@@ -1,0 +1,37 @@
+/*
+ * One line of the Staff roll (Equoria-fg5s6): the person, their pay, then any warning under both.
+ * A name is never cut off; it wraps. When the pay cannot sit beside 12rem of name (large text),
+ * it goes under the name instead of squeezing it.
+ */
+
+.staff-row {
+  overflow-wrap: anywhere;
+}
+
+.staff-row > .staff-row__pay {
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .staff-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: 1.5rem;
+  }
+
+  .staff-row > .staff-row__who {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .staff-row > .staff-row__pay {
+    margin-top: 0;
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .staff-row > .staff-row__note {
+    flex-basis: 100%;
+  }
+}

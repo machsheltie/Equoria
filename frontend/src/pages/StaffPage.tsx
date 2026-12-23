@@ -39,6 +39,7 @@ import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor } from '@/lib/http/actionMessage';
+import '@/styles/staffPage.css';
 
 function coins(amount: number): string {
   return amount.toLocaleString();
@@ -89,14 +90,14 @@ function Row({
   return (
     <li
       data-testid={testId}
-      className="border-b border-[var(--glass-border)] py-4 last:border-b-0 sm:flex sm:items-start sm:justify-between sm:gap-6"
+      className="staff-row border-b border-[var(--glass-border)] py-4 last:border-b-0"
     >
-      <div className="min-w-0">
-        <p className="truncate text-base font-semibold text-[var(--text-primary)]">{name}</p>
+      <div className="staff-row__who">
+        <p className="text-base font-semibold text-[var(--text-primary)]">{name}</p>
         <div className="text-sm text-[var(--text-secondary)]">{line}</div>
       </div>
-      <div className="mt-2 text-sm sm:mt-0 sm:text-right">{side}</div>
-      {note && <div className="mt-2 w-full sm:basis-full">{note}</div>}
+      <div className="staff-row__pay text-sm">{side}</div>
+      {note && <div className="staff-row__note mt-2">{note}</div>}
     </li>
   );
 }
