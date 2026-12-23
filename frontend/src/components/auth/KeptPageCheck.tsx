@@ -6,6 +6,9 @@
  * hidden before the browser draws it and the page is loaded again for whoever is
  * signed in now. It stays hidden until then, however slow the connection is.
  *
+ * So is a page that was left before it knew its player and still waits for an
+ * answer, unless the player who opened it is still signed in (lib/keptPage.ts).
+ *
  * If she is still the one signed in, the page is left exactly as it is, and the
  * server is asked too. A refused sign-in ends the session as on any other page
  * (lib/queryClient.ts); a lost connection or a busy server changes nothing.
@@ -28,7 +31,8 @@ export function KeptPageCheck(): null {
     };
     const handlePageShow = async (event: PageTransitionEvent) => {
       if (!event.persisted) return;
-      if (isAnotherPlayersPage()) {
+      const waiting = queryClient.isFetching() + queryClient.isMutating() > 0;
+      if (isAnotherPlayersPage(waiting)) {
         loadAgain();
         return;
       }

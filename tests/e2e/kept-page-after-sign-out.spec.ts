@@ -9,24 +9,33 @@
  *
  * Real log-in page, server, database and sign-in ends. Two things are not the
  * player's browser as it is: Vite's own live-reload socket is never opened (an
- * open socket keeps a page from being kept; the built game has none), and two
- * tests delay or drop requests to stand for a slow or lost connection. No answer
- * is ever made up.
+ * open socket keeps a page from being kept; the built game has none), and some
+ * tests delay or drop requests to stand for a slow or lost connection
+ * (fixtures/connection.ts). No answer is ever made up.
  */
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import { banPlayer, endRenewals } from './fixtures/accountStanding';
+import { openConnection, type Connection } from './fixtures/connection';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { fillTopBar } from './fixtures/topBarPlayer';
 
 const firstCoins = '734,512';
 const secondCoins = '291,846';
+const profile = '/api/v1/auth/profile';
 
 interface Players {
   first: SeededPlayerSession;
   second: SeededPlayerSession;
 }
 
-const test = base.extend<{ players: Players }>({
+const test = base.extend<{ players: Players; connection: Connection }>({
+  // eslint-disable-next-line no-empty-pattern -- Playwright asks for the braces
+  connection: async ({}, use) => {
+    const connection = await openConnection();
+    await use(connection);
+    await connection.close();
+  },
+  proxy: async ({ connection }, use) => use({ server: connection.url }),
   // Empty jar: these players sign in themselves (see session-lifetime.spec.ts).
   storageState: { cookies: [], origins: [] },
   // Per test: a ban outlives the test that made it.
@@ -132,29 +141,29 @@ async function leaveTheBankBehind(page: Page) {
 }
 
 /** 'restored', or the browser's own reasons for having loaded the page instead. */
-const cameBack = (page: Page) =>
-  page.evaluate(() => {
+const cameBack = (page: Page, kept: string) =>
+  page.evaluate((address) => {
     const seen: Seen[] = JSON.parse(sessionStorage.getItem('spec:seen') ?? '[]');
-    if (seen.some(({ at, path }) => at === 'restored' && path === '/bank')) return 'restored';
+    if (seen.some(({ at, path }) => at === 'restored' && path === address)) return 'restored';
     const [load] = performance.getEntriesByType('navigation');
     const why = (load as unknown as { notRestoredReasons?: unknown }).notRestoredReasons;
     return `${location.pathname} was loaded: ${JSON.stringify(why)}`;
-  });
+  }, kept);
 
 /** Back, as many steps as it takes, and proof that the browser had kept the page. */
-async function backTo(page: Page, bank: number) {
-  const steps = bank - (await placeInHistory(page));
+async function backTo(page: Page, place: number, kept = '/bank') {
+  const steps = place - (await placeInHistory(page));
   expect(steps).toBeLessThan(0);
   // Not page.goBack(): it waits for a load, and a kept page does not load.
   await page.evaluate((by) => void setTimeout(() => history.go(by), 0), steps);
   await expect
-    .poll(() => cameBack(page).catch(() => 'on its way'), {
-      message: 'the browser must bring /bank back from its own memory',
+    .poll(() => cameBack(page, kept).catch(() => 'on its way'), {
+      message: `the browser must bring ${kept} back from its own memory`,
     })
     .toBe('restored');
 }
 
-/** The frames of the kept Bank since it came back. */
+/** The frames of the kept page since it came back. */
 async function framesSinceReturn(page: Page): Promise<Seen[]> {
   const seen = await seenOn(page);
   const back = seen.findIndex(({ at }) => at === 'restored');
@@ -174,26 +183,40 @@ const expectAddress = (page: Page, path: string) =>
     })
     .toBe(path);
 
+/** The player every page and tab of this browser takes to be signed in. */
+const namedInBrowser = (page: Page) =>
+  page.evaluate(() => localStorage.getItem('equoria:signedInPlayer'));
+
+async function logOut(page: Page) {
+  await page.getByTestId('logout-button').click();
+  await page.waitForURL('**/login', { timeout: 15_000 });
+}
+
 type Ending = [string, (_page: Page, _first: SeededPlayerSession) => Promise<void>];
 /** Something on the page asks the server, which then says the sign-in is over. */
 const askTheServer = (page: Page) => page.getByTestId('top-hud-messages').click();
-const endings: Ending[] = [
-  ['she logged out', (page) => page.getByTestId('logout-button').click()],
+/** Endings the open page does not know of until something asks the server. */
+const endingsOnTheServer: Ending[] = [
   [
     'her sign-in ran out',
     async (page, first) => {
       await endRenewals(first.userId);
       await page.context().clearCookies({ name: 'accessToken' });
-      await askTheServer(page);
     },
   ],
-  [
-    'staff banned her',
-    async (page, first) => {
-      await banPlayer(first.userId, page.request);
-      await askTheServer(page);
-    },
-  ],
+  ['staff banned her', (page, first) => banPlayer(first.userId, page.request)],
+];
+const endings: Ending[] = [
+  ['she logged out', (page) => page.getByTestId('logout-button').click()],
+  ...endingsOnTheServer.map(
+    ([name, end]): Ending => [
+      name,
+      async (page, first) => {
+        await end(page, first);
+        await askTheServer(page);
+      },
+    ]
+  ),
 ];
 
 for (const [name, end] of endings) {
@@ -283,23 +306,186 @@ test('a ban nobody has met yet: the page that comes back asks, and lets go of he
   page,
   context,
   players,
+  connection,
 }) => {
   await prepare(context);
   await signIn(page, players.first, firstCoins);
   const bank = await leaveTheBankBehind(page);
   await banPlayer(players.first.userId, page.request);
+  // Nothing else on the page may be what tells it.
+  connection.lose(profile);
 
   await backTo(page, bank);
 
   await expectAddress(page, '/login');
   await expect(page.getByText(firstCoins)).toHaveCount(0);
+  expect(connection.asked).toContain(profile);
 });
 
-for (const connection of ['working', 'lost'] as const) {
-  test(`the same player, connection ${connection}: her page as she left it, in every frame`, async ({
+for (const [name, end] of endingsOnTheServer) {
+  for (const answers of ['answers', 'cannot be reached'] as const) {
+    test(`${name}, a page she then opened met it, the server ${answers}: Back shows nothing of hers`, async ({
+      page,
+      context,
+      players,
+      connection,
+    }) => {
+      await prepare(context);
+      await signIn(page, players.first, firstCoins);
+      const bank = await leaveTheBankBehind(page);
+      await end(page, players.first);
+      await page.goto('/inventory');
+      await expectAddress(page, '/login');
+      await expect(page.locator('#email')).toBeVisible();
+      if (answers === 'cannot be reached') connection.lose();
+
+      await backTo(page, bank);
+
+      if (answers === 'answers') await expectAddress(page, '/login');
+      else await expect.poll(() => connection.asked).toContain(profile);
+      await expectNothingWasShown(page);
+      await expect(page.getByText(firstCoins)).toHaveCount(0);
+      expect(await namedInBrowser(page)).toBeNull();
+    });
+  }
+}
+
+/** She opens the Bank and leaves it before the browser has been told who she is. */
+async function leaveTheBankWaiting(page: Page, connection: Connection) {
+  const answer = connection.holdNextAnswer(profile);
+  await page.goto('/bank');
+  await answer.arrived;
+  await expect(page.getByText('Verifying session...')).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { keptMark: string }).keptMark = 'same page'));
+  const bank = await placeInHistory(page);
+  await page.goto('/inventory');
+  await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
+  return { bank, answer };
+}
+
+for (const next of ['another player signs in', 'nobody signs in'] as const) {
+  test(`a page left before it knew its player, she logged out, ${next}: Back shows nothing of hers`, async ({
     page,
     context,
     players,
+    connection,
+  }) => {
+    await prepare(context);
+    await signIn(page, players.first, firstCoins);
+    const { bank, answer } = await leaveTheBankWaiting(page, connection);
+    await logOut(page);
+    if (next === 'another player signs in') await signIn(page, players.second, secondCoins);
+
+    await backTo(page, bank);
+    answer.release();
+
+    if (next === 'another player signs in') {
+      await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
+      expect(new URL(page.url()).pathname).toBe('/bank');
+      expect(await namedInBrowser(page)).toBe(players.second.userId);
+    } else {
+      await expectAddress(page, '/login');
+      await expect(page.locator('#email')).toBeVisible();
+      expect(await namedInBrowser(page)).toBeNull();
+    }
+    await expectNothingWasShown(page);
+  });
+}
+
+test('a page left before it knew its player, who is still signed in: it goes on where it was', async ({
+  page,
+  context,
+  players,
+  connection,
+}) => {
+  await prepare(context);
+  await signIn(page, players.first, firstCoins);
+  const { bank, answer } = await leaveTheBankWaiting(page, connection);
+
+  await backTo(page, bank);
+  answer.release();
+
+  await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
+  await expect(page.getByRole('button', { name: /^Collect/ })).toBeVisible();
+  expect((await framesSinceReturn(page)).filter(({ blank }) => blank)).toEqual([]);
+  expect(await page.evaluate(() => (window as unknown as { keptMark?: string }).keptMark)).toBe(
+    'same page'
+  );
+});
+
+test('a login page left before its log in was answered: Back does not sign the first player in', async ({
+  page,
+  context,
+  players,
+  connection,
+}) => {
+  await prepare(context);
+  await page.goto('/login');
+  await expect(page.locator('#email')).toBeVisible();
+  const login = await placeInHistory(page);
+  const answer = connection.holdNextAnswer('/api/v1/auth/login');
+  await page.locator('#email').fill(players.first.email);
+  await page.locator('#password').fill('Password123!');
+  await page.getByRole('button', { name: 'Enter', exact: true }).click();
+  await answer.arrived;
+  await page.goto('/verify-email');
+  answer.release();
+  await expect
+    .poll(async () => (await context.cookies()).some(({ name }) => name === 'accessToken'))
+    .toBe(true);
+  await page.goto('/inventory');
+  await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
+  await logOut(page);
+  await signIn(page, players.second, secondCoins);
+
+  await backTo(page, login, '/login');
+
+  // An empty login page: loaded again, and the first player's log in thrown away.
+  await expect(page.locator('#email')).toHaveValue('');
+  await page.waitForLoadState('networkidle');
+  expect(new URL(page.url()).pathname).toBe('/login');
+  expect(await namedInBrowser(page)).toBe(players.second.userId);
+  await expectNothingWasShown(page);
+  await page.goto('/bank');
+  await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
+});
+
+test('another player signed in in another tab while a page waited: it never shows the first', async ({
+  page,
+  context,
+  players,
+  connection,
+}) => {
+  await prepare(context);
+  await signIn(page, players.first, firstCoins);
+  const answer = connection.holdNextAnswer(profile);
+  await page.goto('/bank');
+  await answer.arrived;
+  await page.evaluate((privateText) => {
+    const marks = window as unknown as { sawHer: boolean };
+    marks.sawHer = false;
+    new MutationObserver(() => {
+      if (document.body.innerText.includes(privateText)) marks.sawHer = true;
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, firstCoins);
+  const other = await context.newPage();
+  await other.goto('/inventory');
+  await logOut(other);
+  await signIn(other, players.second, secondCoins);
+
+  answer.release();
+
+  await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
+  expect(await page.evaluate(() => (window as unknown as { sawHer: boolean }).sawHer)).toBe(false);
+  expect(await namedInBrowser(page)).toBe(players.second.userId);
+});
+
+for (const state of ['working', 'lost'] as const) {
+  test(`the same player, connection ${state}: her page as she left it, in every frame`, async ({
+    page,
+    context,
+    players,
+    connection,
   }) => {
     await prepare(context);
     await page.setViewportSize({ width: 1024, height: 400 });
@@ -315,13 +501,15 @@ for (const connection of ['working', 'lost'] as const) {
     const bank = await placeInHistory(page);
     await page.goto('/inventory');
     await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
-    if (connection === 'lost') await page.route('**/api/**', (route) => route.abort());
+    if (state === 'lost') connection.lose();
 
     await backTo(page, bank);
 
     await expect
       .poll(async () => (await framesSinceReturn(page)).length)
       .toBeGreaterThanOrEqual(50);
+    // The page that came back did ask, and got no answer.
+    if (state === 'lost') await expect.poll(() => connection.asked).toContain(profile);
     expect((await framesSinceReturn(page)).filter(({ hers }) => !hers)).toEqual([]);
     expect(
       await page.evaluate(() => [

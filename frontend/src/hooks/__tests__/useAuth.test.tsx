@@ -409,6 +409,25 @@ describe('useAuth Hooks - Cookie-Based Authentication', () => {
       expect(cached?.user.username).toBe('renamed-user');
       expect(cached?.user.bio).toBe('Updated bio');
     });
+
+    it.each([
+      ['another player is signed in', { user: { id: 'bea', username: 'bea', money: 7 } }],
+      ['nobody is signed in', undefined],
+    ])(
+      '%s when the answer arrives: nothing of the first is drawn (Equoria-qzsgh)',
+      async (_name, now) => {
+        server.use(
+          http.put(`${base}/api/v1/auth/profile`, () =>
+            HttpResponse.json({ data: { user: { id: 'ada', username: 'ada', bio: 'Mine' } } })
+          )
+        );
+        queryClient.setQueryData(['profile'], now);
+        const { result } = renderHook(() => useUpdateProfile(), { wrapper });
+        result.current.mutate({ bio: 'Mine' });
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        expect(queryClient.getQueryData(['profile'])).toEqual(now);
+      }
+    );
   });
 
   describe('Security: No Token Storage', () => {

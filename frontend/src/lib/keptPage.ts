@@ -8,6 +8,10 @@
  * therefore kept where every page and tab can read it at once, without asking
  * the server: a page that comes back to its own player is not disturbed.
  *
+ * The one rule: a page, and every answer it waits for, belongs to the sign-in it
+ * was asked under. When that is no longer the one the browser names, the page is
+ * loaded again and the answer is thrown away.
+ *
  * Only a player id is kept, and only while she is signed in. Blocked storage
  * reads as "nobody", which costs a reload and never shows a page.
  */
@@ -26,7 +30,8 @@ interface PageOwner {
 /** The player this document was drawn for. */
 let drawnFor: PageOwner | null = null;
 
-function signedInPlayer(): string | null {
+/** The player this browser names as signed in, or null. */
+export function signedInPlayer(): string | null {
   try {
     return window.localStorage.getItem(signedInKey);
   } catch {
@@ -34,6 +39,10 @@ function signedInPlayer(): string | null {
     return null;
   }
 }
+
+/** Who was signed in when this document was loaded: all there is until its player is known. */
+let openedFor = signedInPlayer();
+const openedInTabOf = rosterOwner();
 
 /** Call whenever the server says who is signed in. */
 export function noteSignedIn(playerId: string): void {
@@ -49,12 +58,23 @@ export function noteSignedIn(playerId: string): void {
   }
 }
 
-/** Call when this document's sign-in ends. Another player's name stays. */
-export function noteSignedOut(): void {
-  if (!drawnFor) return;
-  const { playerId } = drawnFor;
-  drawnFor = { ...drawnFor, signedOut: true };
-  if (signedInPlayer() !== playerId) return;
+/**
+ * Call when a player who came by another way than the profile read (log in,
+ * register) is on the page. One already on it is not named again: somebody else
+ * may have signed in in another tab since.
+ */
+export function noteOnPage(playerId: string): void {
+  if (drawnFor?.playerId !== playerId || drawnFor.signedOut) noteSignedIn(playerId);
+}
+
+/**
+ * Call when a sign-in ends: this document's, or that of the player the server has
+ * just refused. Anybody else's name stays.
+ */
+export function noteSignedOut(playerId = drawnFor ? drawnFor.playerId : openedFor): void {
+  if (drawnFor) drawnFor = { ...drawnFor, signedOut: true };
+  else openedFor = null;
+  if (playerId === null || signedInPlayer() !== playerId) return;
   try {
     window.localStorage.removeItem(signedInKey);
   } catch {
@@ -66,12 +86,33 @@ export function noteSignedOut(): void {
 export const pagePlayer = (): string | null => drawnFor?.playerId ?? null;
 
 /**
+ * True when the answer to a question asked while `asker` was signed in, naming
+ * `answered` if anybody, is about a sign-in that has ended since.
+ */
+export function isOldAnswer(asker: string | null, answered?: string): boolean {
+  const now = signedInPlayer();
+  return now !== asker && now !== answered;
+}
+
+/**
  * True when this page was drawn for a player who is not the one signed in now.
  * Both stores must name her: the tab's own is written by every sign-in in this
  * tab, the browser's also by those in other tabs.
+ *
+ * A page without a player shows nothing of anybody. If it is still `waiting` for
+ * the server, what comes may be for the player who opened it, so she must still
+ * be the one signed in; not knowing who she was is not enough.
  */
-export function isAnotherPlayersPage(): boolean {
-  if (!drawnFor) return false;
+export function isAnotherPlayersPage(waiting: boolean): boolean {
+  if (!drawnFor) {
+    if (!waiting) return false;
+    const tab = rosterOwner();
+    return (
+      openedFor === null ||
+      signedInPlayer() !== openedFor ||
+      (tab !== openedInTabOf && tab !== openedFor)
+    );
+  }
   const { playerId, signedOut, changedHands } = drawnFor;
   return signedOut || changedHands || signedInPlayer() !== playerId || rosterOwner() !== playerId;
 }

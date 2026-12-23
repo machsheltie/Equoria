@@ -7,9 +7,10 @@
 
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { QueryClient } from '@tanstack/react-query';
-import { noteSignedIn, noteSignedOut } from '@/lib/keptPage';
+import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
+import { isOldAnswer, noteSignedIn, noteSignedOut, signedInPlayer } from '@/lib/keptPage';
 import { claimRosterPlace, forgetRosterPlace } from '@/lib/rosterPlace';
+import { isSignInOverError } from '@/lib/sessionEnd';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -95,10 +96,47 @@ export interface RegisterData {
   dateOfBirth?: string;
 }
 
-/** The server named the signed-in player: tell all that is kept for one player only. */
-function claimForPlayer(userId: string): void {
-  claimRosterPlace(userId);
-  noteSignedIn(userId);
+/**
+ * Ask the server who is signed in, and tell all that is kept for one player only.
+ *
+ * An answer, or a refusal, that arrives after somebody signed in or out in another
+ * tab is about the sign-in before: it is thrown away with all else this page has
+ * read, and the server is asked again (Equoria-qzsgh). That needs the name to have
+ * changed meanwhile, so it ends.
+ *
+ * The signal is read only after the answer: read earlier it would cancel the
+ * request on unmount. Aborted means she was signed out on this page.
+ */
+async function readProfile(context: QueryFunctionContext): Promise<{ user: User }> {
+  const startAgain = () =>
+    context.client.resetQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'profile' });
+  for (;;) {
+    const asker = signedInPlayer();
+    try {
+      const profile = await authApi.getProfile();
+      if (context.signal.aborted) return profile;
+      const playerId = profile?.user?.id;
+      if (isOldAnswer(asker, playerId)) {
+        void startAgain();
+        continue;
+      }
+      if (playerId) {
+        claimRosterPlace(playerId);
+        noteSignedIn(playerId);
+      }
+      return profile;
+    } catch (error) {
+      if (context.signal.aborted) throw error;
+      if (isOldAnswer(asker)) {
+        // With no asker she has just signed in here: nothing read before is another's.
+        if (asker !== null) void startAgain();
+        continue;
+      }
+      // Also on a page that never had a player: the browser must not go on naming her.
+      if (isSignInOverError(error)) noteSignedOut(asker);
+      throw error;
+    }
+  }
 }
 
 /**
@@ -108,12 +146,7 @@ function claimForPlayer(userId: string): void {
 export function useProfile() {
   return useQuery<{ user: User }, ApiError>({
     queryKey: ['profile'],
-    queryFn: async (context) => {
-      const profile = await authApi.getProfile();
-      // Aborted: she was signed out while this was on its way (Equoria-qzsgh).
-      if (profile?.user && !context.signal.aborted) claimForPlayer(profile.user.id);
-      return profile;
-    },
+    queryFn: readProfile,
     retry: false, // Don't retry on 401
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
@@ -126,7 +159,8 @@ async function seedAuthenticatedSession(
 ): Promise<void> {
   // Synchronously replace cached profile/verification truth before a page
   // navigates so guards never act on a prior account in the same tab.
-  claimForPlayer(result.user.id);
+  // AuthProvider names her in the browser as soon as she is on the page.
+  claimRosterPlace(result.user.id);
   queryClient.setQueryData<{ user: User } | undefined>(['profile'], (prev) =>
     prev?.user?.id === result.user.id
       ? { ...prev, user: { ...prev.user, ...result.user } }
@@ -197,7 +231,7 @@ export function useRegister() {
     onSuccess: (result) => {
       // Equoria-nqky1: only seed cached profile when registration opened a session.
       if (result.sessionIssued !== false && result.user) {
-        claimForPlayer(result.user.id);
+        claimRosterPlace(result.user.id);
         queryClient.setQueryData<{ user: User } | undefined>(['profile'], { user: result.user });
       }
       queryClient.setQueryData(['verificationStatus'], undefined);
@@ -245,8 +279,11 @@ export function useUpdateProfile() {
       // 5-minute refetch (Equoria-bvddn.28). Merge the response fields into the
       // existing cached user instead, so fields the endpoint doesn't return
       // survive untouched.
+      // Saved by a player who is gone since (Equoria-qzsgh): nothing to merge into.
       queryClient.setQueryData<{ user: User } | undefined>(['profile'], (old) =>
-        old?.user ? { ...old, user: { ...old.user, ...data.user } } : data
+        old?.user && old.user.id === data.user.id
+          ? { ...old, user: { ...old.user, ...data.user } }
+          : old
       );
       // q173: the saved values on the page are the feedback; no pop-up. Each
       // consumer shows a refusal beside its own Save button.

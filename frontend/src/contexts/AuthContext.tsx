@@ -26,6 +26,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useProfile, useLogout, useVerificationStatus, User, UserRole } from '../hooks/useAuth';
 import { useRenewalHold } from '../hooks/useRenewalHold';
 import type { ApiError } from '../lib/api-client';
+import { noteOnPage } from '../lib/keptPage';
 import { endSession, forceLogoutStorageKey, subscribeSessionEnd } from '../lib/sessionEnd';
 
 /**
@@ -217,6 +218,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Derived state
   const user = profileData?.user ?? null;
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) noteOnPage(userId); // for Back to a kept page (Equoria-qzsgh)
+  }, [userId]);
   const isAuthenticated = !!user;
   const renewalError = useRenewalHold(isAuthenticated, profileError);
   const isRenewing = renewalError !== null && isProfileFetching;
