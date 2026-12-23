@@ -44,3 +44,31 @@ export async function fillTopBar(userId: string, money: number, unread: number):
     });
   });
 }
+
+type NewsPrisma = {
+  newsItem: {
+    create: (_a: { data: Record<string, unknown> }) => Promise<{ id: number }>;
+    deleteMany: (_a: { where: { id: number } }) => Promise<{ count: number }>;
+  };
+};
+
+/**
+ * Publish a long seasonal event, so the News page has a ribbon whose link has
+ * somewhere to travel. Staff write these from the news desk; no player route
+ * does. Returns the call that takes it down again.
+ */
+export async function postSeasonalEvent(): Promise<() => Promise<void>> {
+  const prisma = (await loadE2ePrisma()) as NewsPrisma;
+  const { id } = await prisma.newsItem.create({
+    data: {
+      postType: 'seasonalEvent',
+      title: 'The lantern month',
+      body: Array.from({ length: 20 }, () => 'A long evening at the barn.').join('\n\n'),
+      publishAt: new Date(Date.now() - 60_000),
+      endsAt: new Date(Date.now() + 3 * 86_400_000),
+    },
+  });
+  return async () => {
+    await prisma.newsItem.deleteMany({ where: { id } });
+  };
+}

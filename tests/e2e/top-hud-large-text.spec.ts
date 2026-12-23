@@ -5,12 +5,16 @@
  * buttons lay on top of the coins and Messages. Every control must stay clear
  * of the others, inside the screen, and reachable by touch and by keyboard.
  *
+ * The taller bar must also not cover what a link brings the player to (a Guide
+ * chapter, the month's post in the News), and a phone held sideways keeps one
+ * row for an ordinary balance.
+ *
  * The text size is the browser's own default font size (what a player changes
  * in the browser's settings), set through Chromium's DevTools protocol.
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
-import { fillTopBar } from './fixtures/topBarPlayer';
+import { fillTopBar, postSeasonalEvent } from './fixtures/topBarPlayer';
 
 const money = 123_456_789;
 const unread = 12;
@@ -41,12 +45,21 @@ const controls = [
   'logout-button',
 ];
 
-async function openWithText(page: Page, path: string, textSize: number): Promise<void> {
+async function openWithText(
+  page: Page,
+  path: string,
+  textSize: number,
+  shown = { money, unread }
+): Promise<void> {
   const session = await page.context().newCDPSession(page);
   await session.send('Page.setFontSizes', { fontSizes: { standard: textSize } });
   await page.goto(path, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByTestId('coins-display')).toHaveText(`${money.toLocaleString('en-US')} EQ`);
-  await expect(page.getByTestId('top-hud-messages-badge')).toHaveText(String(unread));
+  await expect(page.getByTestId('coins-display')).toHaveText(
+    `${shown.money.toLocaleString('en-US')} EQ`
+  );
+  if (shown.unread > 0) {
+    await expect(page.getByTestId('top-hud-messages-badge')).toHaveText(String(shown.unread));
+  }
   await page.evaluate(() => document.fonts.ready);
   // The setting reached the page; otherwise every size below would be 16 px.
   expect(
@@ -129,4 +142,133 @@ test.describe('Top bar with large browser text (Equoria-0uou6)', () => {
     const wide = (await header.boundingBox())!.height;
     await expect.poll(pinTop).toBeCloseTo(wide, 1);
   });
+});
+
+/** How many rows the bar's controls stand in. */
+async function topBarRows(page: Page): Promise<number> {
+  return page.evaluate((testIds) => {
+    const centers = testIds
+      .map((id) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect())
+      .map((box) => (box.top + box.bottom) / 2)
+      .sort((a, b) => a - b);
+    return centers.filter((center, i) => i === 0 || center - centers[i - 1] > 12).length;
+  }, controls);
+}
+
+/** Wait until the page has stood still for half a second (a smooth scroll is over). */
+async function scrollSettled(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = -1;
+        let still = 0;
+        const tick = () => {
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still >= 30) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })
+  );
+}
+
+/** Where a heading or a post stands against the bar and the screen, after a link. */
+async function expectLandedBelowTopBar(page: Page, selector: string): Promise<void> {
+  await scrollSettled(page);
+  const place = () =>
+    page.evaluate((target) => {
+      const box = document.querySelector(target)!.getBoundingClientRect();
+      const bar = document.querySelector('[data-testid="main-navigation"]')!;
+      if (box.top < bar.getBoundingClientRect().bottom) return 'under the top bar';
+      return box.top < window.innerHeight ? 'in view' : 'below the screen';
+    }, selector);
+  await expect.poll(place).toBe('in view');
+}
+
+/** Width, height and text size where a link left its target under the two-row bar. */
+const landings = [
+  [320, 800, 16],
+  [360, 800, 16],
+  [390, 800, 20],
+  [320, 800, 24],
+  [640, 360, 24],
+] as const;
+
+test.describe('Links land below the top bar (Equoria-0uou6)', () => {
+  let takeDown: () => Promise<void>;
+  test.beforeAll(async () => {
+    takeDown = await postSeasonalEvent();
+  });
+  test.afterAll(async () => {
+    await takeDown();
+  });
+
+  for (const [width, height, textSize] of landings) {
+    const size = `${width}x${height}, ${textSize} px text`;
+
+    test(`${size}: a Guide chapter heading is below the bar`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openWithText(page, '/guide#your-stable', textSize);
+      await expectLandedBelowTopBar(page, '#your-stable-title');
+
+      // The first chapter has no space above its heading; choose it from the list.
+      const index = page.locator('#guide-index');
+      await index.locator('summary').click();
+      await index.locator('a[href$="#welcome"]').click();
+      await expectLandedBelowTopBar(page, '#welcome-title');
+    });
+
+    test(`${size}: the News ribbon link shows the month's post below the bar`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height });
+      await openWithText(page, '/news', textSize);
+
+      const link = page.locator('.news-ribbon__link');
+      const target = (await link.getAttribute('href'))!;
+      await link.click();
+      await expectLandedBelowTopBar(page, target);
+    });
+  }
+});
+
+test('320 px wide, 24 px text: Messages does not stand alone on a row', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openWithText(page, '/bank', 24);
+
+  expect(await topBarRows(page)).toBe(2);
+});
+
+const ordinary = { money: 10_000, unread: 0 };
+
+const ordinaryTest = base.extend<object, { ordinaryPlayer: SeededPlayerSession }>({
+  ordinaryPlayer: [
+    async ({ browser }, use) => {
+      const player = await createSeededPlayerSession(browser);
+      await fillTopBar(player.userId, ordinary.money, ordinary.unread);
+      await use(player);
+      await player.context.close();
+    },
+    { scope: 'worker' },
+  ],
+  storageState: async ({ ordinaryPlayer }, use) => {
+    await use(ordinaryPlayer.storageStatePath);
+  },
+});
+
+ordinaryTest.describe('Top bar on a phone held sideways (Equoria-0uou6)', () => {
+  for (const [width, height] of [
+    [568, 320],
+    [640, 360],
+    [667, 375],
+    [740, 360],
+  ]) {
+    ordinaryTest(`${width}x${height}, 24 px text: one row`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openWithText(page, '/bank', 24, ordinary);
+
+      expect(await topBarProblems(page)).toEqual([]);
+      expect(await topBarRows(page)).toBe(1);
+    });
+  }
 });
