@@ -10,7 +10,8 @@
  *   Rail     roster-rail, roster-fixture (__count), roster-emblem
  *   Controls roster-utility, roster-control, roster-switch, roster-search,
  *            roster-refine
- *   Barn     roster-bays (--one-row), roster-bay (__canopy, __opening, __sill)
+ *   Barn     roster-barn (the horses, and the Refine board beside them),
+ *            roster-bays (--one-row), roster-bay (__canopy, __opening, __sill)
  *   Board    roster-board-wall, roster-board
  */
 
@@ -352,6 +353,7 @@
 
 .roster-utility__sort,
 .roster-utility__hint,
+.roster-utility__narrowed,
 .roster-utility__title {
   margin: 0;
   color: var(--text-secondary);
@@ -371,6 +373,28 @@
 
 .roster-utility__hint {
   color: var(--text-muted);
+}
+
+/* What is narrowing the roster. A long line wraps; nothing in it is cut. */
+.roster-utility__summary {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  order: 1;
+  padding: calc(var(--roster-control-reach) * 2) 0 var(--roster-control-reach);
+}
+
+.roster-utility__narrowed {
+  min-width: 0;
+  color: var(--gold-light);
+  overflow-wrap: anywhere;
+}
+
+.roster-utility__summary .roster-control {
+  flex: none;
 }
 
 /* The order comes first when there is no room for both. */
@@ -418,6 +442,15 @@
 
   .roster-utility__order {
     flex: 0 1 auto;
+    order: 0;
+    padding: 0;
+  }
+
+  /* Beside the search, wrapping in its own space, so Refine never moves. */
+  .roster-utility__summary {
+    flex: 1 1 0;
+    justify-content: flex-start;
+    min-width: 16rem;
     order: 0;
     padding: 0;
   }
@@ -674,6 +707,7 @@
   .roster-title__count,
   .roster-utility__sort,
   .roster-utility__hint,
+  .roster-utility__narrowed,
   .roster-utility__title {
     color: CanvasText;
   }

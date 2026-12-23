@@ -38,6 +38,7 @@ import {
   readRosterLink,
   rosterSearchLinkMax,
   type LedgerOrder,
+  type RosterChoices,
   type RosterFilterValues,
   type RosterLinkChange,
   type RosterMode,
@@ -410,6 +411,16 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
       setTyped(value);
       setPage(1);
       if (!value) write({ search: null });
+    },
+
+    /** Filters, search and Portrait's order in one go, as Refine Roster sets them. */
+    setChoices: ({ filters: chosen, search: words, order }: RosterChoices) => {
+      setTyped(words);
+      choose({
+        ...filtersLinkChange(chosen),
+        search: searchForLink(words),
+        order: order === 'roster' ? null : order,
+      });
     },
 
     refineOpen: link.refineOpen,

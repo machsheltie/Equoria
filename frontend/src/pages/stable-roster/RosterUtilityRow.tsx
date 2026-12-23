@@ -23,10 +23,12 @@ export interface RosterUtilityRowProps {
     open: boolean;
     onToggle: () => void;
     controlsId?: string;
-    buttonRef?: React.Ref<HTMLButtonElement>;
+    buttonRef?: React.RefObject<HTMLButtonElement | null>;
   };
   /** The Ledger's order in words: "Sorted: Speed, high to low". */
   sortWords?: string;
+  /** What is narrowing the roster: "Mares · Arabian: 6 of 22", and how to stop it. */
+  summary?: { words: string; onClear: () => void };
   /** The page title in short, shown only once the real title has scrolled away. */
   scrolledTitle?: string;
 }
@@ -37,6 +39,7 @@ export function RosterUtilityRow({
   search,
   refine,
   sortWords,
+  summary,
   scrolledTitle,
 }: RosterUtilityRowProps) {
   return (
@@ -80,7 +83,25 @@ export function RosterUtilityRow({
         </div>
       )}
 
-      {scrolledTitle && (
+      {summary && (
+        <div className="roster-utility__summary">
+          <p className="roster-utility__narrowed">{summary.words}</p>
+          <button
+            type="button"
+            className="roster-control"
+            onClick={() => {
+              // This button leaves with the line: hand focus to its neighbor.
+              refine?.buttonRef?.current?.focus({ preventScroll: true });
+              summary.onClear();
+            }}
+          >
+            Clear All
+          </button>
+        </div>
+      )}
+
+      {/* The summary names the barn and its count already. */}
+      {scrolledTitle && !summary && (
         <span className="roster-utility__title" aria-hidden="true">
           {scrolledTitle}
         </span>

@@ -1,8 +1,9 @@
 /**
- * Puts the Horse Roster's Ledger on an empty part of a running dev page, for
- * tests/e2e/roster-ledger.spec.ts (Equoria-1sx3d.7). The Ledger is on no live page
- * yet, and layout can only be checked in a real browser. Nothing in the app
- * imports this file, so it is not in the build and has no route.
+ * Puts the Horse Roster's Ledger or Refine Roster on an empty part of a running
+ * dev page, for tests/e2e/roster-ledger.spec.ts (Equoria-1sx3d.7) and
+ * roster-refine.spec.ts (Equoria-1sx3d.8). They are on no live page yet, and
+ * layout can only be checked in a real browser. Nothing in the app imports this
+ * file, so it is not in the build and has no route.
  *
  * The frame, the Ledger, its words and its order are the real ones; only the
  * horses are made up.
@@ -15,6 +16,7 @@ import { ledgerSortWords, type LedgerOrder } from '@/lib/rosterOrder';
 import { rosterStateRanks, rosterStates, type RosterTrainableHorse } from '@/lib/rosterStates';
 import { RosterFrame } from '@/pages/stable-roster/RosterFrame';
 import { RosterLedger } from '@/pages/stable-roster/RosterLedger';
+import { RefinePage, type RefineStable } from './rosterRefinePage';
 
 export interface HarnessStable {
   horses: HorseCardData[];
@@ -60,20 +62,19 @@ function Ledger({ horses, trainable }: HarnessStable) {
 
 const standIn: React.CSSProperties = { zIndex: 1000, background: 'var(--bg-midnight)' };
 
-export function mountRosterLedger(stable: HarnessStable) {
+function mountPage(roster: React.ReactNode, sides: string) {
   const app = document.getElementById('root');
   if (app) app.style.display = 'none';
   const page = document.createElement('div');
   page.dataset.harness = 'page';
-  // Room below for the ribbon, and a margin at each side, so that the Ledger is
-  // narrower than the screen: a width in percent of the two is then not the same.
-  page.style.padding = '0 32px calc(var(--bottom-nav-height) + var(--safe-area-bottom))';
+  // Room below for the ribbon.
+  page.style.padding = `0 ${sides} calc(var(--bottom-nav-height) + var(--safe-area-bottom))`;
   document.body.append(page);
   createRoot(page).render(
-    <MemoryRouter>
+    <>
       {/* Stand-ins the size of the top bar and the ribbon, where they cover. */}
       <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
-      <Ledger {...stable} />
+      {roster}
       <div
         style={{
           ...standIn,
@@ -84,6 +85,30 @@ export function mountRosterLedger(stable: HarnessStable) {
           height: 'calc(var(--bottom-nav-height) + var(--safe-area-bottom))',
         }}
       />
-    </MemoryRouter>
+    </>
+  );
+}
+
+export function mountRosterLedger(stable: HarnessStable) {
+  // A margin at each side, so that the Ledger is narrower than the screen: a
+  // width in percent of the two is then not the same.
+  mountPage(
+    <MemoryRouter>
+      <Ledger {...stable} />
+    </MemoryRouter>,
+    '32px'
+  );
+}
+
+/** Edge to edge, as the page will be, with the page's foot below it. */
+export function mountRefineRoster(stable: RefineStable) {
+  mountPage(
+    <>
+      <RefinePage {...stable} />
+      <footer style={{ position: 'relative', zIndex: 'var(--z-raised)', height: 120 }}>
+        <a href="#foot">The page&apos;s foot</a>
+      </footer>
+    </>,
+    '0px'
   );
 }

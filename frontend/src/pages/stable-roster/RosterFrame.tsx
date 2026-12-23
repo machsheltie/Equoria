@@ -14,6 +14,7 @@ import { Link } from 'react-router';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { LoadingRegion } from '@/components/ui/state';
 import { BarnRail, isRosterBarn, type RosterCounts } from './BarnRail';
+import { useRefineIsBoard } from './RefineRoster';
 import { RosterUtilityRow, type RosterUtilityRowProps } from './RosterUtilityRow';
 import '@/styles/horsePage.css';
 import './roster.css';
@@ -37,6 +38,11 @@ export interface RosterFrameProps extends Omit<RosterUtilityRowProps, 'scrolledT
   announcement?: string;
   /** What went wrong and how to try again, for `failed`. */
   failure?: { message: string; onRetry: () => void };
+  /**
+   * The Refine Roster, always given: it draws itself while `refine.open`. It
+   * stands beside the horses, or covers the roster, by the size of the screen.
+   */
+  refineRoster?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -160,7 +166,7 @@ function EmptyBays({ count, oneRow }: { count: number; oneRow?: boolean }) {
 }
 
 /** A slate board hung from the canopy, with the unlit bays behind it. */
-function HungBoard({ children }: { children: React.ReactNode }) {
+export function HungBoard({ children }: { children: React.ReactNode }) {
   return (
     <>
       <div className="roster-board-wall">
@@ -181,6 +187,7 @@ export function RosterFrame({
   banner,
   announcement,
   failure,
+  refineRoster,
   children,
   search,
   ...utility
@@ -193,6 +200,11 @@ export function RosterFrame({
   const pinTopRef = React.useRef<HTMLSpanElement>(null);
   const scrolledAway = useTitleScrolledAway(titleRef, pinTopRef);
   useMeasuredHeights(frameRef, pinnedRef, aboveRef);
+
+  const isBoard = useRefineIsBoard();
+  const isRefining = status === 'ready' && !!refineRoster && !!utility.refine?.open;
+  // Under the phone's view nothing can be pressed, reached or read.
+  const isCovered = isRefining && !isBoard;
 
   const shownCounts = status === 'ready' ? counts : status === 'noHorses' ? noHorseCounts : null;
   const total = shownCounts?.all;
@@ -250,7 +262,7 @@ export function RosterFrame({
   return (
     <Tabs ref={frameRef} value={barn} onValueChange={onBarnChange} className="roster-frame">
       <span ref={pinTopRef} className="roster-pin-probe" aria-hidden="true" />
-      <div ref={aboveRef}>
+      <div ref={aboveRef} inert={isCovered}>
         <div className="roster-title" ref={titleRef}>
           <h1 className="roster-title__name">
             <span className="roster-spoken">Stable:</span> Horse Roster
@@ -269,6 +281,7 @@ export function RosterFrame({
       <div
         ref={pinnedRef}
         className="roster-pinned"
+        inert={isCovered}
         data-scrolled={scrolledAway || undefined}
         data-no-horses={status === 'noHorses' || undefined}
       >
@@ -291,21 +304,25 @@ export function RosterFrame({
         {status === 'ready' ? announcement : ''}
       </p>
 
-      {isRosterBarn(barn) ? (
-        <TabsContent ref={panelRef} value={barn} className="roster-panel">
-          {collection}
-        </TabsContent>
-      ) : (
-        <div
-          ref={panelRef}
-          className="roster-panel"
-          role="region"
-          aria-label={ownBarnName ?? 'Your barn'}
-          tabIndex={-1}
-        >
-          {collection}
-        </div>
-      )}
+      <div className="roster-barn" data-board={(isRefining && isBoard) || undefined}>
+        {status === 'ready' && refineRoster}
+        {isRosterBarn(barn) ? (
+          <TabsContent ref={panelRef} value={barn} className="roster-panel" inert={isCovered}>
+            {collection}
+          </TabsContent>
+        ) : (
+          <div
+            ref={panelRef}
+            className="roster-panel"
+            role="region"
+            aria-label={ownBarnName ?? 'Your barn'}
+            tabIndex={-1}
+            inert={isCovered}
+          >
+            {collection}
+          </div>
+        )}
+      </div>
     </Tabs>
   );
 }
