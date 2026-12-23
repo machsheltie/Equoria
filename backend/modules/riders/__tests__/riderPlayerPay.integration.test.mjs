@@ -278,7 +278,9 @@ describe('the show refusal for an unpaid rider (q268)', () => {
 
     expect(message).not.toMatch(/monday|pay day|morning/i);
     expect(message).toMatch(/Press Pay Rider on the Staff page/);
-    expect(message).toMatch(/A new pay week starts every Sunday, Eastern time/);
+    // Owner ruling Q-DESK-1077 A (2026-12-23, Equoria-q1tr2): the refusal names the moment
+    // the pay week ends. Old contract: 'A new pay week starts every Sunday, Eastern time'.
+    expect(message).toContain('The pay week ends Saturday night at midnight (Eastern).');
   });
 });
 

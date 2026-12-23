@@ -120,6 +120,17 @@ function serveStaff({
 }
 
 describe('StaffPage', () => {
+  it('says when the groom and rider pay week ends (Q-DESK-1077 A)', async () => {
+    serveStaff();
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        'The pay week for grooms and riders ends Saturday night at midnight (Eastern).'
+      )
+    ).toBeInTheDocument();
+  });
+
   it('shows a paid groom as paid, with the fee still on its disabled Pay Groom button', async () => {
     serveStaff({
       grooms: [groom(1, 'Alice Thornton')],

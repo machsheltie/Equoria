@@ -9,7 +9,7 @@
  *  - Payday is the player's job (owner rulings 2026-10-28; q268, Equoria-hc96y): each
  *    groom and rider has a Pay button with the fee on it, pressed any time during the
  *    week. One click pays; the row updates in place, with no receipt or confirm step.
- *    The week ends Sunday midnight Eastern. A groom or rider left unpaid then cannot
+ *    The week ends Saturday night at midnight Eastern (Q-DESK-1077 A). A groom or rider left unpaid then cannot
  *    work or ride until paid, and leaves if the next week ends unpaid as well. Missed
  *    weeks are owed and are paid with the next press (GET /groom-salaries/pay-status,
  *    GET /riders/pay-status).
@@ -206,6 +206,10 @@ const StaffPage: React.FC = () => {
         subtitle="The grooms, riders and trainers who work for your stable"
         icon={<UsersRound className="h-6 w-6 text-[var(--gold-primary)]" aria-hidden="true" />}
       />
+
+      <p className="mt-4 text-sm text-[var(--text-secondary)]">
+        The pay week for grooms and riders ends Saturday night at midnight (Eastern).
+      </p>
 
       {(leavingSoon.length > 0 || ridersLeavingSoon.length > 0) && (
         <div

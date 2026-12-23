@@ -290,10 +290,14 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23 to 2026-10-28', () => {
   // (2026-10-28) a neutral "Staff are paid each week" while the due window was open.
   // Owner ruling 2026-10-29 (q268, Equoria-hc96y): players press Pay Groom / Pay Rider any
   // time during the week; the week ends Sunday midnight Eastern.
-  it('names the Pay Groom / Pay Rider buttons and the Sunday-midnight week end (q268)', () => {
+  // Owner ruling Q-DESK-1077 A (2026-12-23, Equoria-q1tr2): same moment, worded so it
+  // has one reading. Old contract: 'Sunday midnight (Eastern)'. New: 'Saturday night at
+  // midnight (Eastern)'.
+  it('names the Pay Groom / Pay Rider buttons and the Saturday-night week end (q268)', () => {
     expect(joined).toContain('**Pay Groom**');
     expect(joined).toContain('**Press Pay Rider on the Staff page once a week**');
-    expect(joined).toContain('Sunday midnight (Eastern)');
+    expect(joined.match(/week ends on Saturday night at midnight \(Eastern\)/g)).toHaveLength(2);
+    expect(joined).not.toMatch(/Sunday midnight/i);
     expect(joined).toContain('every owed week');
     expect(joined).not.toMatch(/Monday|payday/i);
   });
