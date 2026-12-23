@@ -9,7 +9,6 @@
  * for. The caller draws the dash; a server code is never shown.
  */
 import { horseNeedsCare, type CareStatusFields } from './utils/care-status-utils';
-import { isBadHealth } from './healthWords';
 import { getPregnancyProgress } from './utils/pregnancyChances';
 import { gameDayIndex } from './gameTime';
 import { minActiveAgeYears, retirementAgeYears } from './horseAgePolicy';
@@ -45,7 +44,7 @@ const dayCount = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`;
  * spells that out, in a line beside the word.
  */
 function showsNeedsCare(horse: RosterCareHorse): boolean {
-  return horseNeedsCare(horse) || isBadHealth(horse.displayedHealth);
+  return horseNeedsCare(horse);
 }
 
 export function rosterCareWord(horse: RosterCareHorse): string {

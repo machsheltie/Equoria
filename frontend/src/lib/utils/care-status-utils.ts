@@ -95,15 +95,19 @@ export interface CareStatusFields {
   lastShod?: unknown;
   lastGroomed?: unknown;
   lastVettedDate?: unknown;
+  displayedHealth?: string | null;
   trainingCooldown?: unknown;
 }
 
 /** Check if a horse needs any care (for summary counts).
  *  Horses with no care data (never fed/shod/etc.) are counted as needing care.
  *  A retired horse cannot be fed and is not listed at the vet or farrier, so she
- *  needs care only while in foal (Equoria-1sx3d.3). */
+ *  needs care only while in foal (Equoria-1sx3d.3).
+ *  A horse in Bad health always needs care, whatever her care dates say (owner
+ *  ruling Q-DESK-1093 A). */
 export function horseNeedsCare(horse: CareStatusFields): boolean {
   if ((horse.ageYears ?? 0) >= retirementAgeYears && !horse.inFoalSinceDate) return false;
+  if (isBadHealth(horse.displayedHealth)) return true;
   const statuses = [
     careChipStatus(horse.lastFedDate, 1, 3),
     careChipStatus(horse.lastShod, 7, 14),
