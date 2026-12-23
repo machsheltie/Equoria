@@ -34,12 +34,19 @@ interface SelectedEntry {
 const ConformationShowsPanel = (): JSX.Element => {
   const {
     data: competitions = [],
-    isLoading,
+    isPending: showsPending,
     error,
     refetch: refetchCompetitions,
     isFetching,
   } = useCompetitions();
-  const { data: horses = [], isLoading: horsesLoading, error: horsesError } = useHorses();
+  // isPending, not isLoading: a paused fetch (offline, hidden tab) has no list yet either.
+  const {
+    data: horses = [],
+    isPending: horsesPending,
+    error: horsesError,
+    refetch: refetchHorses,
+    isFetching: horsesFetching,
+  } = useHorses();
   const { data: customBarnRoster, isError: customBarnRosterFailed } = useCustomBarns();
   const entryHorses = useMemo(
     () => horsesForActiveBarn(horses, customBarnRoster, customBarnRosterFailed),
@@ -62,7 +69,7 @@ const ConformationShowsPanel = (): JSX.Element => {
   const noHorseReason = (): string | null => {
     if (entryHorses.length > 0) return null;
     if (horsesError) return 'Your horses did not load.';
-    if (horsesLoading) return 'Your horses are still loading.';
+    if (horsesPending) return 'Your horses are still loading.';
     if (horses.length === 0) return 'You have no horses to enter.';
     const activeBarn = customBarnRoster?.barns.find((barn) => barn.isActive);
     return activeBarn
@@ -71,7 +78,7 @@ const ConformationShowsPanel = (): JSX.Element => {
   };
   const noShowReason = (): string | null => {
     if (conformationShows.length > 0) return null;
-    if (isLoading) return 'The shows are still loading.';
+    if (showsPending) return 'The shows are still loading.';
     return error ? 'The shows did not load.' : 'There is no open show to enter.';
   };
   // With nothing to pick from, say only that; otherwise name what is still to be chosen.
@@ -125,7 +132,7 @@ const ConformationShowsPanel = (): JSX.Element => {
           <select
             value={selectedShowId === '' ? '' : String(selectedShowId)}
             onChange={(e) => setSelectedShowId(e.target.value === '' ? '' : Number(e.target.value))}
-            disabled={isLoading || conformationShows.length === 0}
+            disabled={showsPending || conformationShows.length === 0}
             className="conformation-tab__select"
             data-testid="conformation-show-select"
           >
@@ -156,6 +163,24 @@ const ConformationShowsPanel = (): JSX.Element => {
         </div>
       )}
 
+      {horsesError && entryHorses.length === 0 && (
+        <div className="conformation-tab__error">
+          <InlineError
+            message={`Couldn't load your horses. ${userMessageFor(horsesError).message}`}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Try again: horses"
+            onClick={() => void refetchHorses()}
+            pending={horsesFetching}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
       <div className="conformation-tab__enter">
         <Button
           type="button"
@@ -166,27 +191,30 @@ const ConformationShowsPanel = (): JSX.Element => {
         >
           Enter Show
         </Button>
-        {enterReason && (
-          <p
-            id="conformation-enter-reason"
-            className="conformation-tab__quiet conformation-tab__reason"
-            data-testid="conformation-enter-reason"
-          >
-            {enterReason}
-          </p>
-        )}
+        {/* Always on the page, so a screen reader hears the words change. */}
+        <div role="status" className="conformation-tab__reason">
+          {enterReason && (
+            <p
+              id="conformation-enter-reason"
+              className="conformation-tab__quiet"
+              data-testid="conformation-enter-reason"
+            >
+              {enterReason}
+            </p>
+          )}
+        </div>
       </div>
 
       <section aria-label="Open conformation shows">
         <h2 className="conformation-tab__heading">Open Shows</h2>
-        {isLoading && <SectionLoading label="Loading conformation shows" minHeight="80px" />}
+        {showsPending && <SectionLoading label="Loading conformation shows" minHeight="80px" />}
         {/* EMPTY only via a successful fetch — never over a failed one. */}
-        {!isLoading && !error && conformationShows.length === 0 && (
+        {!showsPending && !error && conformationShows.length === 0 && (
           <p className="conformation-tab__quiet" data-testid="conformation-empty-state">
             No open conformation shows. Check back later.
           </p>
         )}
-        {!isLoading && conformationShows.length > 0 && (
+        {!showsPending && conformationShows.length > 0 && (
           <ul className="conformation-tab__shows">
             {conformationShows.map((s) => (
               <li
