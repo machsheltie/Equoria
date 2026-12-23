@@ -20,7 +20,7 @@ import DisciplineScoresSection from './DisciplineScoresSection';
 import type { Horse } from './HorseDetailPageTypes';
 
 const ProgressionTab: React.FC<{ horse: Horse }> = ({ horse }) => (
-  <div className="space-y-8" data-testid="progression-tab">
+  <div data-testid="progression-tab">
     <XpProgressBar horseId={horse.id} />
     <DisciplineScoresSection horseId={horse.id} />
   </div>

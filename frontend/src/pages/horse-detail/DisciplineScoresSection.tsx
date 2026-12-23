@@ -7,45 +7,62 @@
  * plus the horse's training in that discipline, plus its saddle and bridle.
  * Health, temperament, rider and luck are show-day modifiers and are not in
  * it. The page shows the numbers only — no ranking, no advice (owner ruling
- * 2026-10-07). A quiet ledger reusing the Horse Details rows.
+ * 2026-10-07). The horse page's shared ledger rows (Equoria-mz0at.9).
  */
 
 import React from 'react';
-import { InlineError, SectionLoading } from '@/components/ui/state';
+import { AlertCircle } from 'lucide-react';
 import { useHorseDisciplineScores } from '@/hooks/api/useHorses';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
-import '@/styles/horseCare.css';
+import '@/styles/horsePage.css';
 import '@/styles/horseProgression.css';
 
 const DisciplineScoresSection: React.FC<{ horseId: number }> = ({ horseId }) => {
   const scores = useHorseDisciplineScores(horseId);
 
   return (
-    <section aria-labelledby="discipline-scores-heading" data-testid="discipline-scores">
-      <h3 id="discipline-scores-heading" className="type-section-heading mb-3">
+    <section
+      className="horse-page-section"
+      aria-labelledby="discipline-scores-heading"
+      data-testid="discipline-scores"
+    >
+      <h3 id="discipline-scores-heading" className="horse-page-title">
         Discipline Scores
       </h3>
-      {scores.isPending && <SectionLoading label="Loading discipline scores" minHeight="64px" />}
+      {scores.isPending && (
+        <div className="horse-page-loading" role="status" aria-live="polite">
+          Loading discipline scores
+        </div>
+      )}
       {scores.isError && (
-        <div className="flex items-center gap-3" data-testid="discipline-scores-error">
-          <InlineError message={userMessageFor(scores.error).message} />
-          <button
-            type="button"
-            className="fantasy-caption underline text-[var(--text-secondary)]"
-            onClick={() => scores.refetch()}
-          >
-            Try Again
-          </button>
+        <div
+          className="horse-page-notice horse-page-notice--danger"
+          data-testid="discipline-scores-error"
+          role="alert"
+        >
+          <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+          <div className="horse-page-notice__body">
+            <p className="horse-page-text">{userMessageFor(scores.error).message}</p>
+            <div className="horse-page-actions">
+              <button
+                type="button"
+                className="horse-page-button horse-page-button--quiet"
+                onClick={() => scores.refetch()}
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {scores.isSuccess && (
-        <dl className="horse-status__record">
+        <dl className="horse-page-ledger horse-page-ledger--paired">
           {scores.data.map(({ discipline, score, level }) => (
-            <div key={discipline} className="horse-status__row">
-              <dt>{competitionDisciplineLabel(discipline)}</dt>
+            <div key={discipline} className="horse-page-ledger__row">
+              <dt className="horse-page-ledger__label">{competitionDisciplineLabel(discipline)}</dt>
               <dd
-                className="discipline-scores__value"
+                className="horse-page-ledger__value discipline-scores__value"
                 data-testid={`discipline-score-${discipline}`}
               >
                 <span>{score}</span>

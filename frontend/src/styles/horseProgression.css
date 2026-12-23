@@ -1,8 +1,8 @@
 /**
  * The horse page's Progression section (Equoria-a0fim; owner request
  * 2026-10-28): the Points bar toward the next stat with Allocate Stats, and
- * the Discipline Scores ledger (which reuses the Horse Details ledger rows in
- * horseCare.css). Authored CSS over the Celestial Night tokens; no tiles.
+ * the Discipline Scores ledger (the shared rows in horsePage.css). Also the
+ * Allocate Stats page. Authored CSS over the Celestial Night tokens; no tiles.
  */
 
 .horse-points__count {
@@ -42,9 +42,10 @@
 }
 
 .discipline-scores__value {
-  display: inline-flex;
+  display: flex;
   gap: var(--space-3);
   align-items: baseline;
+  justify-content: flex-end;
 }
 
 .discipline-scores__level {

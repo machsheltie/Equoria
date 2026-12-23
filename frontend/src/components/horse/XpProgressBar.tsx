@@ -14,13 +14,17 @@
  *
  * The threshold comes from the server (`pointsPerStatPoint`); the bar holds no
  * number of its own (Equoria-576c0 B13).
+ *
+ * Equoria-mz0at.9: the horse page's shared authored look. The fence-jump bar
+ * is the shared one and keeps its own.
  */
 
+import { AlertCircle } from 'lucide-react';
 import { Link } from 'react-router';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useHorseXP } from '@/hooks/api/useHorseXP';
 import FenceJumpBar from '@/components/ui/FenceJumpBar';
-import { InlineError, SectionLoading } from '@/components/ui/state';
+import '@/styles/horsePage.css';
 import '@/styles/horseProgression.css';
 
 interface XpProgressBarProps {
@@ -36,20 +40,33 @@ const XpProgressBar = ({ horseId }: XpProgressBarProps) => {
   const { data: xpData, isPending, error, isError, refetch } = useHorseXP(horseId);
 
   if (isPending) {
-    return <SectionLoading label="Loading Points" minHeight="64px" />;
+    return (
+      <div className="horse-page-section horse-page-loading" role="status" aria-live="polite">
+        Loading Points
+      </div>
+    );
   }
 
   if (isError || !xpData) {
     return (
-      <div className="flex items-center gap-3" data-testid="horse-points-error">
-        <InlineError message={userMessageFor(error).message} />
-        <button
-          type="button"
-          className="fantasy-caption underline text-[var(--text-secondary)]"
-          onClick={() => refetch()}
-        >
-          Try Again
-        </button>
+      <div
+        className="horse-page-section horse-page-notice horse-page-notice--danger"
+        data-testid="horse-points-error"
+        role="alert"
+      >
+        <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+        <div className="horse-page-notice__body">
+          <p className="horse-page-text">{userMessageFor(error).message}</p>
+          <div className="horse-page-actions">
+            <button
+              type="button"
+              className="horse-page-button horse-page-button--quiet"
+              onClick={() => refetch()}
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -60,23 +77,26 @@ const XpProgressBar = ({ horseId }: XpProgressBarProps) => {
   const ready = xpData.availableStatPoints;
 
   return (
-    <section className="horse-points" aria-labelledby="horse-points-heading">
-      <h3 id="horse-points-heading" className="type-section-heading mb-3">
+    <section className="horse-page-section horse-points" aria-labelledby="horse-points-heading">
+      <h3 id="horse-points-heading" className="horse-page-title">
         Points
       </h3>
       <FenceJumpBar
         value={percent}
         label={`${towardNext} of ${perStat} Points toward the next stat`}
       />
-      <p className="horse-points__count fantasy-body" data-testid="horse-points-count">
+      <p className="horse-page-text horse-points__count" data-testid="horse-points-count">
         {towardNext} / {perStat} Points
       </p>
       {ready > 0 && (
         <>
-          <p className="fantasy-body text-[var(--text-primary)]" data-testid="stats-ready">
+          <p className="horse-page-text" data-testid="stats-ready">
             {statsReadyLine(ready)}
           </p>
-          <Link to={`/horses/${horseId}/allocate-stats`} className="horse-points__link">
+          <Link
+            to={`/horses/${horseId}/allocate-stats`}
+            className="horse-page-link horse-page-link--standalone"
+          >
             Allocate Stats
           </Link>
         </>

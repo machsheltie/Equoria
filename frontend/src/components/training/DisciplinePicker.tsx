@@ -4,9 +4,10 @@
  * Grid-based interface for selecting training disciplines with:
  * - 24 disciplines organized into 4 categories (Western, English, Specialized, Racing)
  * - Current score display for each discipline
- * - Visual feedback for selection (blue background)
+ * - The picked one is a pressed choice with a gilt tick (the horse page's
+ *   shared horse-page-choice; styles/horsePage.css, horseTraining.css)
  * - Disabled state for cooldown disciplines
- * - Responsive grid: 1 col mobile, 2 cols tablet, 4 cols desktop
+ * - Columns: 1 on a phone, 2 on a tablet, 4 on a computer
  *
  * Story 4-1: Training Session Interface - Task 3
  *
@@ -25,6 +26,8 @@
  */
 
 import { getDisciplinesByCategory, scoreForDiscipline } from '../../lib/utils/training-utils.js';
+import '@/styles/horsePage.css';
+import '@/styles/horseTraining.css';
 
 export interface DisciplinePickerProps {
   /**
@@ -81,58 +84,36 @@ const DisciplineCategory = ({
   const disciplines = getDisciplinesByCategory(title);
 
   return (
-    <div className="space-y-3">
+    <div>
       {/* Category Header */}
-      <h3 className="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-wider">
-        {title}
-      </h3>
+      <h3 className="horse-page-subtitle">{title}</h3>
 
       {/* Discipline Buttons */}
-      <div className="space-y-2">
+      <ul className="horse-page-choices">
         {disciplines.map((discipline) => {
           const isSelected = selectedDiscipline === discipline.id;
           const isDisabled = disabledDisciplines.includes(discipline.id) || isLoading;
           const score = scoreForDiscipline(disciplineScores, discipline.id);
 
           return (
-            <button
-              key={discipline.id}
-              type="button"
-              onClick={() => !isDisabled && onSelectDiscipline(discipline.id)}
-              disabled={isDisabled}
-              aria-label={`Select ${discipline.name} discipline, current score: ${score}`}
-              aria-pressed={isSelected}
-              aria-disabled={isDisabled}
-              className={`
-                w-full px-3 py-2 text-left rounded-lg border transition-all
-                focus:outline-none focus:ring-2 focus:ring-[var(--celestial-primary)] focus:ring-offset-1
-                ${
-                  isSelected
-                    ? 'bg-[var(--electric-blue-700)] text-[var(--text-primary)] border-[var(--gold-primary)] shadow-md'
-                    : isDisabled
-                      ? 'bg-[var(--role-neutral-bg)] text-[var(--text-muted)] border-[var(--glass-border)] cursor-not-allowed'
-                      : 'bg-[var(--role-neutral-bg)] text-[var(--text-primary)] border-[var(--glass-border)] hover:border-[var(--gold-light)] hover:bg-[var(--glass-glow)] cursor-pointer'
-                }
-              `}
-            >
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">{discipline.name}</span>
-                <span
-                  className={`text-xs font-semibold ${
-                    isSelected
-                      ? 'text-[var(--gold-light)]'
-                      : isDisabled
-                        ? 'text-[var(--text-muted)]'
-                        : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  Score: {score}
-                </span>
-              </div>
-            </button>
+            <li key={discipline.id}>
+              <button
+                type="button"
+                onClick={() => !isDisabled && onSelectDiscipline(discipline.id)}
+                disabled={isDisabled}
+                aria-label={`Select ${discipline.name} discipline, current score: ${score}`}
+                aria-pressed={isSelected}
+                aria-disabled={isDisabled}
+                aria-busy={(isSelected && isLoading) || undefined}
+                className="horse-page-choice"
+              >
+                {discipline.name}
+                <span className="horse-page-choice__note">Score: {score}</span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 };
@@ -149,9 +130,8 @@ const DisciplinePicker = ({
   className = '',
 }: DisciplinePickerProps) => {
   return (
-    <div className={`${className}`} data-testid="discipline-picker">
-      {/* Grid Layout - Responsive */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div className={`discipline-picker ${className}`.trim()} data-testid="discipline-picker">
+      <div className="discipline-picker__groups">
         <DisciplineCategory
           title="Western"
           selectedDiscipline={selectedDiscipline}
@@ -188,11 +168,7 @@ const DisciplinePicker = ({
 
       {/* Loading Overlay */}
       {isLoading && (
-        <div
-          className="mt-4 text-center text-sm text-[var(--text-muted)]"
-          role="status"
-          aria-live="polite"
-        >
+        <div className="horse-page-loading" role="status" aria-live="polite">
           Loading disciplines...
         </div>
       )}

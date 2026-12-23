@@ -19,15 +19,16 @@
  * changing, no popup and no log. The discipline's score and the Training
  * Status update in place from the refetched horse and overview. Old contract:
  * a "Training Complete" result dialog (TrainingResultModal, removed).
+ *
+ * Equoria-mz0at.9: the horse page's shared authored look (styles/horsePage.css
+ * and horseTraining.css). The flow, fee, refusals and result are unchanged.
  */
 
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { AlertCircle, Loader2, Dumbbell, Clock, CheckCircle } from 'lucide-react';
+import { AlertCircle, Clock, CheckCircle } from 'lucide-react';
 import DisciplinePicker from '../../components/training/DisciplinePicker';
-import { ErrorState } from '@/components/ui/state';
-import { Button } from '@/components/ui/button';
 import Currency from '@/components/ui/Currency';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useTrainHorse, useTrainingOverview } from '../../hooks/api/useTraining';
@@ -36,6 +37,8 @@ import { isBadHealth } from '../../lib/healthWords';
 import { useHorseTrainer } from '../../hooks/api/useTrainers';
 import HorseTrainerPanel from './HorseTrainerPanel';
 import type { Horse } from './HorseDetailPageTypes';
+import '@/styles/horsePage.css';
+import '@/styles/horseTraining.css';
 
 const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   // Training flow state
@@ -155,38 +158,31 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   const isRefused = !eligibility.eligible && !isIneligibleDueToCooldown;
 
   return (
-    <div className="space-y-6" data-testid="training-tab">
+    <div data-testid="training-tab">
       <HorseTrainerPanel horseId={horse.id} />
 
       {/* Training Status Section */}
-      <div className="bg-[rgba(15,35,70,0.4)] rounded-lg border border-[rgba(37,99,235,0.2)] p-6">
-        <h3 className="type-section-heading mb-3 flex items-center">
-          <Clock className="w-5 h-5 mr-2 text-[rgb(160,175,200)]" />
-          Training Status
-        </h3>
+      <section className="horse-page-section">
+        <h3 className="horse-page-title">Training Status</h3>
 
         {isStatusLoading ? (
-          <div
-            className="flex items-center text-[rgb(160,175,200)]"
-            data-testid="training-status-loading"
-          >
-            <Loader2 className="w-4 h-4 animate-spin mr-2" />
+          <div className="horse-page-loading" data-testid="training-status-loading">
             Loading training status...
           </div>
         ) : isRefused ? (
           <div
-            className="flex items-center text-[var(--status-danger)]"
+            className="horse-training__status horse-page-tone--danger"
             data-testid="training-status-ineligible"
           >
-            <AlertCircle className="w-5 h-5 mr-2" />
+            <AlertCircle className="horse-training__mark" aria-hidden="true" />
             <span>{eligibility.reason}</span>
           </div>
         ) : isOnCooldown || isIneligibleDueToCooldown ? (
           <div
-            className="flex items-center text-[var(--gold-primary)]"
+            className="horse-training__status horse-page-tone--gold"
             data-testid="training-status-cooldown"
           >
-            <Clock className="w-5 h-5 mr-2" />
+            <Clock className="horse-training__mark" aria-hidden="true" />
             <span>
               Next training available in:{' '}
               {formatCooldownDate(
@@ -208,51 +204,62 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
           ((): React.ReactElement => {
             const { title, message, retryable } = userMessageFor(overviewError);
             return (
-              <div data-testid="training-status-error">
-                <ErrorState
-                  title={title ?? 'Training status unavailable'}
-                  message={message}
-                  retry={
-                    retryable
-                      ? { label: 'Try Again', onClick: () => void refetchOverview() }
-                      : undefined
-                  }
-                />
+              <div
+                className="horse-page-notice horse-page-notice--danger"
+                data-testid="training-status-error"
+                role="alert"
+              >
+                <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+                <div className="horse-page-notice__body">
+                  <h4 className="horse-page-notice__title">
+                    {title ?? 'Training status unavailable'}
+                  </h4>
+                  <p className="horse-page-text">{message}</p>
+                  {retryable && (
+                    <div className="horse-page-actions">
+                      <button
+                        type="button"
+                        className="horse-page-button horse-page-button--quiet"
+                        onClick={() => void refetchOverview()}
+                      >
+                        Try Again
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })()
         ) : (
           <div
-            className="flex items-center text-[var(--status-success)]"
+            className="horse-training__status horse-page-tone--good"
             data-testid="training-status-ready"
           >
-            <CheckCircle className="w-5 h-5 mr-2" />
+            <CheckCircle className="horse-training__mark" aria-hidden="true" />
             <span>Ready to train!</span>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Eligibility Warning - for a standing refusal (age, health), not a cooldown */}
       {isRefused && (
         <div
-          className="glass-panel border border-[var(--role-danger-border)] rounded-lg p-4"
+          className="horse-page-section horse-page-notice horse-page-notice--danger"
           data-testid="training-eligibility-warning"
         >
-          <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 text-[var(--status-danger)] mr-2 mt-0.5 flex-shrink-0" />
-            <div>
-              <h4 className="font-semibold text-[var(--status-danger)]">Training Not Available</h4>
-              <p className="text-sm text-[var(--status-danger)] mt-1">{eligibility.reason}</p>
-              {needsTrainer && (
-                <Link
-                  to={`/trainers?horseId=${horse.id}`}
-                  className="inline-block mt-2 text-sm text-[var(--gold-400)] hover:underline"
-                  data-testid="training-assign-trainer"
-                >
-                  Assign Trainer
-                </Link>
-              )}
-            </div>
+          <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+          <div className="horse-page-notice__body">
+            <h4 className="horse-page-notice__title">Training Not Available</h4>
+            <p className="horse-page-text">{eligibility.reason}</p>
+            {needsTrainer && (
+              <Link
+                to={`/trainers?horseId=${horse.id}`}
+                className="horse-page-link horse-page-link--standalone"
+                data-testid="training-assign-trainer"
+              >
+                Assign Trainer
+              </Link>
+            )}
           </div>
         </div>
       )}
@@ -266,11 +273,8 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
       {!isOverviewError &&
         !isTrainerLoading &&
         (eligibility.eligible || isIneligibleDueToCooldown) && (
-          <div className="glass-panel rounded-lg p-6">
-            <h3 className="type-section-heading mb-4 flex items-center">
-              <Dumbbell className="w-5 h-5 mr-2 text-[rgb(160,175,200)]" />
-              Select Discipline
-            </h3>
+          <section className="horse-page-section">
+            <h3 className="horse-page-title">Select Discipline</h3>
 
             <DisciplinePicker
               selectedDiscipline={selectedDiscipline}
@@ -281,38 +285,39 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
             />
 
             {selectedDiscipline && eligibility.eligible && (
-              <div className="mt-4 flex justify-center">
-                <Button
+              <div className="horse-page-actions horse-training__train">
+                <button
                   type="button"
+                  className="horse-page-button horse-page-button--primary"
                   data-testid="train-button"
-                  pending={trainHorse.isPending}
+                  disabled={trainHorse.isPending}
+                  aria-busy={trainHorse.isPending || undefined}
                   onClick={() => void handleTrain()}
                 >
                   {trainerFee > 0 ? (
-                    <span className="inline-flex items-center gap-1.5">
+                    <span>
                       Train — <Currency amount={trainerFee} />
                     </span>
                   ) : (
                     'Train'
                   )}
-                </Button>
+                </button>
               </div>
             )}
-          </div>
+          </section>
         )}
 
       {/* Training Error Display */}
       {trainingError && (
         <div
-          className="glass-panel border border-[var(--role-danger-border)] rounded-lg p-4"
+          className="horse-page-section horse-page-notice horse-page-notice--danger"
           data-testid="training-error"
+          role="alert"
         >
-          <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 text-[var(--status-danger)] mr-2 mt-0.5 flex-shrink-0" />
-            <div>
-              <h4 className="font-semibold text-[var(--status-danger)]">Training Error</h4>
-              <p className="text-sm text-[var(--status-danger)] mt-1">{trainingError}</p>
-            </div>
+          <AlertCircle className="horse-page-notice__mark" aria-hidden="true" />
+          <div className="horse-page-notice__body">
+            <h4 className="horse-page-notice__title">Training Error</h4>
+            <p className="horse-page-text">{trainingError}</p>
           </div>
         </div>
       )}

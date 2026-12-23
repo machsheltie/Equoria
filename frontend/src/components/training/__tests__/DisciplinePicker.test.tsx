@@ -184,13 +184,13 @@ describe('DisciplinePicker', () => {
       expect(picker).toHaveClass('custom-test-class');
     });
 
-    it('should have responsive grid layout classes', () => {
+    // UI-OVERHAUL-2026-12-04 (no Tailwind): the columns are authored CSS in
+    // styles/horseTraining.css. Old contract: Tailwind grid classes.
+    it('should lay the four categories out in the authored grid', () => {
       const { container } = render(<DisciplinePicker {...mockProps} />);
 
-      const grid = container.querySelector('.grid');
-      expect(grid).toHaveClass('grid-cols-1');
-      expect(grid).toHaveClass('md:grid-cols-2');
-      expect(grid).toHaveClass('lg:grid-cols-4');
+      const grid = container.querySelector('.discipline-picker__groups');
+      expect(grid?.children).toHaveLength(4);
     });
   });
 
@@ -221,17 +221,16 @@ describe('DisciplinePicker', () => {
       expect(mockProps.onSelectDiscipline).toHaveBeenCalledWith('western-pleasure');
     });
 
-    it('should highlight selected discipline with blue background', () => {
+    // UI-OVERHAUL-2026-12-04: the picked look is the shared choice's
+    // [aria-pressed] style. Old contract: Tailwind color classes.
+    it('should highlight the selected discipline as a pressed authored choice', () => {
       render(<DisciplinePicker {...mockProps} selectedDiscipline="racing" />);
 
       const racingButton = screen.getByRole('button', {
         name: /Select Racing discipline.*score:/i,
       });
-      expect(racingButton).toHaveClass(
-        'bg-[var(--electric-blue-700)]',
-        'text-[var(--text-primary)]',
-        'border-[var(--gold-primary)]'
-      );
+      expect(racingButton).toHaveClass('horse-page-choice');
+      expect(racingButton).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('should show aria-pressed=true for selected discipline', () => {
@@ -278,11 +277,10 @@ describe('DisciplinePicker', () => {
       const racingButton = screen.getByRole('button', {
         name: /Select Racing discipline.*score:/i,
       });
-      expect(racingButton).toHaveClass(
-        'bg-[var(--role-neutral-bg)]',
-        'text-[var(--text-muted)]',
-        'cursor-not-allowed'
-      );
+      // UI-OVERHAUL-2026-12-04: the dimmed look is the shared choice's
+      // :disabled style. Old contract: Tailwind color and cursor classes.
+      expect(racingButton).toHaveClass('horse-page-choice');
+      expect(racingButton).toBeDisabled();
     });
 
     it('should handle multiple clicks on same discipline', async () => {
@@ -320,10 +318,10 @@ describe('DisciplinePicker', () => {
       const racingButton = screen.getByRole('button', {
         name: /Select Racing discipline.*score:/i,
       });
-      expect(racingButton).toHaveClass(
-        'hover:border-[var(--gold-light)]',
-        'hover:bg-[var(--glass-glow)]'
-      );
+      // UI-OVERHAUL-2026-12-04: hover and the focus ring belong to the shared
+      // choice. Old contract: Tailwind hover and focus classes.
+      expect(racingButton).toHaveClass('horse-page-choice');
+      expect(racingButton).toBeEnabled();
     });
   });
 
@@ -412,10 +410,11 @@ describe('DisciplinePicker', () => {
       const racingButton = screen.getByRole('button', {
         name: /Select Racing discipline.*score:/i,
       });
-      const classList = racingButton.className;
-      expect(classList).toContain('focus:outline-none');
-      expect(classList).toContain('focus:ring-2');
-      expect(classList).toContain('focus:ring-[var(--celestial-primary)]');
+      // UI-OVERHAUL-2026-12-04: the gold focus ring is the shared choice's
+      // :focus-visible style. Old contract: Tailwind focus ring classes.
+      expect(racingButton).toHaveClass('horse-page-choice');
+      racingButton.focus();
+      expect(racingButton).toHaveFocus();
     });
 
     it('should prevent keyboard activation of disabled buttons', async () => {
@@ -559,7 +558,8 @@ describe('DisciplinePicker', () => {
       const racingButton = screen.getByRole('button', {
         name: /Select Racing discipline.*score:/i,
       });
-      expect(racingButton).toHaveClass('bg-[var(--electric-blue-700)]');
+      expect(racingButton).toHaveClass('horse-page-choice');
+      expect(racingButton).toHaveAttribute('aria-pressed', 'true');
       expect(racingButton).toHaveAttribute('aria-pressed', 'true');
     });
 
