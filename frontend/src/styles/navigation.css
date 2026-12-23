@@ -44,8 +44,9 @@
    row (large browser text, a long balance) they take a second one, in the same
    order, instead of covering each other (Equoria-0uou6). The row gap keeps the
    44px touch areas of the two rows apart.
-   The bar's wide layout starts at 48em, not 768px: the same place at normal
-   text size, and later when the player's text is larger. */
+   The bar's breakpoints are in em (the wordmark and the word "Messages" at
+   40em, the wide layout at 48em): 640px and 768px at normal text size, and
+   later when the player's text is larger. */
 .equoria-top-hud__bar {
   position: relative;
   display: flex;
@@ -55,6 +56,16 @@
   max-width: 1440px;
   margin: 0 auto;
   padding: 0.45rem 0.5rem;
+}
+
+/* A very narrow screen for its text (320px with 24px text): the controls stand
+   closer, so Messages does not take a row to itself. The gap never lets two
+   44px touch areas meet. */
+@media (max-width: 14em) {
+  .equoria-top-hud__bar {
+    column-gap: max(var(--space-1), calc(var(--touch-target-min) - 1.95rem));
+    padding-inline: var(--space-2);
+  }
 }
 
 @media (min-width: 48em) {
@@ -71,8 +82,8 @@
   display: contents;
 }
 
-/* Center wordmark hides on <640px phones (codex2.png §6 compact mobile HUD)
-   so all left/right HUD controls stay cleanly inside 375px. */
+/* Center wordmark hides below 40em (codex2.png §6 compact mobile HUD) so all
+   left/right HUD controls stay cleanly inside 375px. */
 .equoria-top-hud__center {
   display: none;
   align-items: center;
@@ -81,9 +92,23 @@
   margin-left: auto;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 40em) {
   .equoria-top-hud__center {
     display: flex;
+  }
+}
+
+/* The word beside the Messages envelope, from the same width as the wordmark.
+   The link's own label names it at every width. */
+.equoria-hud-pill__label {
+  display: none;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+@media (min-width: 40em) {
+  .equoria-hud-pill__label {
+    display: inline;
   }
 }
 

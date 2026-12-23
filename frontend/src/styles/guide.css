@@ -145,8 +145,8 @@
 /* ── Chapters ──────────────────────────────────────────────────────────── */
 
 .guide-section {
-  /* Anchor landings are not hidden behind a fixed header. */
-  scroll-margin-top: var(--space-6);
+  /* A chapter link lands below the top bar, however tall it is (Equoria-0uou6). */
+  scroll-margin-top: calc(var(--roster-pin-top) + var(--space-3));
   max-width: 44rem;
 }
 

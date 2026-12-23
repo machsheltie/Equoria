@@ -214,11 +214,33 @@ function ChapterIndex({ compact }: { compact: boolean }) {
   );
 }
 
+/**
+ * The top bar can grow after a chapter link has landed (the unread count arrives
+ * late) and cover the heading; land again when it does. A heading the player has
+ * scrolled elsewhere was not just covered, so it is left alone (Equoria-0uou6).
+ */
+function keepClearOfTopBar(target: HTMLElement, heading: HTMLElement) {
+  const bar = document.querySelector('.equoria-top-hud');
+  if (!bar) return undefined;
+  let barHeight = bar.getBoundingClientRect().height;
+  const observer = new ResizeObserver(() => {
+    const grown = bar.getBoundingClientRect().height;
+    const { top } = heading.getBoundingClientRect();
+    if (top >= barHeight && top < grown) {
+      target.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+    barHeight = grown;
+  });
+  observer.observe(bar, { box: 'border-box' });
+  return () => observer.disconnect();
+}
+
 /* ─── Page ───────────────────────────────────────────────────────────────── */
 
 export default function GuidePage() {
   // `key` changes on every navigation, so choosing the chapter already in the URL still scrolls.
   const { hash, key } = useLocation();
+  const [arrivalKey] = useState(key);
   const isWide = useMediaQuery('(min-width: 1024px)');
 
   // Land on the chapter named by the URL hash and give its heading focus.
@@ -229,9 +251,13 @@ export default function GuidePage() {
     if (!target) return;
     const heading = id === topId ? target : document.getElementById(`${id}-title`);
     const reduceMotion = prefersReducedMotion();
-    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    // Arriving jumps: fonts and pictures are still settling, and a smooth scroll
+    // keeps the place it aimed for, leaving the heading behind the top bar.
+    const jump = reduceMotion || key === arrivalKey;
+    target.scrollIntoView({ behavior: jump ? 'auto' : 'smooth', block: 'start' });
     heading?.focus({ preventScroll: true });
-  }, [hash, key]);
+    return heading ? keepClearOfTopBar(target, heading) : undefined;
+  }, [hash, key, arrivalKey]);
 
   return (
     <div className="guide" data-testid="guide-page">

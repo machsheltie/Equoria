@@ -127,6 +127,17 @@ describe('GuidePage (Equoria-kd2dd)', () => {
     expect(document.activeElement).toBe(heading);
   });
 
+  it('jumps to the chapter on arrival and glides to one chosen afterwards', async () => {
+    const user = userEvent.setup();
+    renderGuide('/guide#breeding');
+    // A glide keeps the place it aimed for while fonts and pictures still move it.
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: 'auto', block: 'start' });
+
+    const index = screen.getByRole('navigation', { name: 'Guide sections' });
+    await user.click(within(index).getByRole('link', { name: 'Retirement at 21' }));
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: 'smooth', block: 'start' });
+  });
+
   it('choosing an index link moves to that section', async () => {
     const user = userEvent.setup();
     renderGuide();

@@ -39,18 +39,22 @@ interface MainNavigationProps {
 
 /**
  * Publishes the header's real height as --roster-pin-top, where the stable's
- * barns pin below it: with large browser text the bar can take a second row
- * (Equoria-0uou6). tokens.css holds the value until the first measurement.
+ * barns pin below it and chapter and news links land: with large browser text
+ * the bar can take a second row (Equoria-0uou6). tokens.css holds the value
+ * until the first measurement.
  */
 function useRosterPinTop(headerRef: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
     const root = document.documentElement.style;
-    const observer = new ResizeObserver(() => {
+    const publish = () => {
       const { height } = header.getBoundingClientRect();
       if (height > 0) root.setProperty('--roster-pin-top', `${height}px`);
-    });
+    };
+    // Once at once: a page below (the Guide) may scroll by it before the observer's first call.
+    publish();
+    const observer = new ResizeObserver(publish);
     observer.observe(header, { box: 'border-box' });
     return () => {
       observer.disconnect();
@@ -117,7 +121,7 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
             data-testid="top-hud-messages"
           >
             <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline uppercase tracking-wider">Messages</span>
+            <span className="equoria-hud-pill__label">Messages</span>
             {dmUnread > 0 && (
               <span className="equoria-hud-pill__badge" data-testid="top-hud-messages-badge">
                 {dmUnread}
