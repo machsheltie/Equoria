@@ -394,9 +394,13 @@ model SeasonalTheme {
   /// When the game opened the set. Null until then; the set opens once.
   paradesOpenedAt   DateTime?
   createdAt      DateTime            @default(now())
+  /// Equoria-hmm14.1: the month's crafting material, one of the twelve monthly codes (CHECK), or null.
+  craftingMaterial  String?
   updatedAt      DateTime            @updatedAt
   items          SeasonalThemeItem[]
   weeklyTaskSets WeeklyTaskSet[]
+  crafts         SeasonalCraft[]
+  shows          SeasonalThemeShow[]
 
   @@unique([id, monthKey])
 }
@@ -409,6 +413,52 @@ model SeasonalThemeItem {
   itemId  String
 
   @@unique([themeId, itemId])
+}
+
+/// Equoria-4m2ca.3: a craft planned for a theme, from and to an Eastern 'YYYY-MM-DD' day
+/// (CHECKs: the form, and the end not before the start).
+model SeasonalCraft {
+  id       Int           @id @default(autoincrement())
+  themeId  Int
+  theme    SeasonalTheme @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  name     String
+  details  String
+  startsOn String
+  endsOn   String
+
+  @@index([themeId])
+}
+
+/// Equoria-4m2ca.3: one show a theme plans, and what came of it. Values are held by CHECKs.
+model SeasonalThemeShow {
+  id              Int           @id @default(autoincrement())
+  themeId         Int
+  theme           SeasonalTheme @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  /// The day of the month it opens: 1 or 15
+  openingDay      Int
+  /// ridden, conformation, parade or team
+  showType        String
+  discipline      String
+  /// Tells apart two shows of one kind on one day
+  position        Int           @default(1)
+  levelMin        Int
+  levelMax        Int
+  entryFee        Int
+  /// The piece first place wins, or null for none
+  prizeItemId     String?
+  /// The show the game opened for this row. Null until then, and again if that show is deleted
+  showId          Int?          @unique
+  show            Show?         @relation(fields: [showId], references: [id], onDelete: SetNull)
+  /// The winner as the show settled. No foreign keys on purpose: the record outlives both
+  winnerUserId    String?
+  winnerHorseId   Int?
+  winnerHorseName String?
+  /// Needs a winner and a piece
+  prizeGivenAt    DateTime?
+  /// Needs a winner
+  tokenGivenAt    DateTime?
+
+  @@unique([themeId, openingDay, showType, discipline, levelMin, position], map: "SeasonalThemeShow_slot_key")
 }
 
 /// One week's shared task list (Q-DESK-571), created when its month's theme is published.

@@ -78,6 +78,7 @@ model Show {
   competitionResults CompetitionResult[]
   prestigeEvents     HorsePrestigeEvent[]
   entries            ShowEntry[]
+  themeShow          SeasonalThemeShow?
   hostUser           User?               @relation(fields: [hostUserId], references: [id])
   createdByUser      User?               @relation("ShowCreator", fields: [createdByUserId], references: [id])
 

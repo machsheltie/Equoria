@@ -275,6 +275,9 @@ export const neverMovedFields = Object.freeze([
   'SeasonalTheme.paradesOpenedAt',
   'SeasonalTheme.createdAt',
   'SeasonalTheme.updatedAt',
+  // Equoria-0p4lt (for Equoria-4m2ca.3): when a theme show's piece and token were given.
+  'SeasonalThemeShow.prizeGivenAt',
+  'SeasonalThemeShow.tokenGivenAt',
   'WeeklyTaskSet.createdAt',
   'WeeklyTaskProgress.occurredAt',
   'WeeklyTaskProgress.createdAt',
