@@ -27,6 +27,15 @@ export function gameDayIndex(date: Date | string | number): number {
   return Date.parse(`${gameDateKey(date)}T00:00:00Z`) / 86_400_000;
 }
 
+/**
+ * Day index of a date-only value (a `@db.Date` column such as lastVettedDate,
+ * sent as midnight UTC of its date), comparable with gameDayIndex. It already is
+ * a calendar date: read on the Eastern clock it would fall on the evening before.
+ */
+export function calendarDateDayIndex(value: Date | string | number): number {
+  return Math.floor(new Date(value).getTime() / 86_400_000);
+}
+
 const wallFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: gameTimeZone,
   year: 'numeric',

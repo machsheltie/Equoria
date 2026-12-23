@@ -10,41 +10,35 @@
  * count comes from the server's verdict — useReadyToTrainCount.
  */
 
+import { canBeShod, careDays, careMarks, vetDays, type CareMarkFields } from '../careMarks';
 import { isBadHealth } from '../healthWords';
-import { retirementAgeYears } from '../horseAgePolicy';
 
-/** Determine care urgency from a date field and day thresholds.
+type ChipStatus = 'good' | 'warn' | 'bad' | 'none';
+
+function chipStatusOf(days: number | null, warnDays: number, errorDays: number): ChipStatus {
+  if (days === null || days >= errorDays) return 'bad';
+  return days >= warnDays ? 'warn' : 'good';
+}
+
+/** Determine care urgency from a care moment and thresholds in Eastern days.
  *  Returns 'bad' if the field was never set (horse needs care). */
-export function careChipStatus(
-  dateStr: unknown,
-  warnDays: number,
-  errorDays: number
-): 'good' | 'warn' | 'bad' | 'none' {
-  if (!dateStr) return 'bad';
-  const ts =
-    typeof dateStr === 'string'
-      ? new Date(dateStr).getTime()
-      : typeof dateStr === 'number'
-        ? dateStr
-        : typeof dateStr === 'object' && dateStr !== null
-          ? new Date(String(dateStr)).getTime()
-          : 0;
-  if (!ts) return 'bad';
-  const daysAgo = Math.floor((Date.now() - ts) / (1000 * 60 * 60 * 24));
-  if (daysAgo >= errorDays) return 'bad';
-  if (daysAgo >= warnDays) return 'warn';
-  return 'good';
+export function careChipStatus(date: unknown, warnDays: number, errorDays: number): ChipStatus {
+  return chipStatusOf(careDays(date), warnDays, errorDays);
+}
+
+/** The Shod mark; none at 21 or over, whom the farrier never lists. */
+export function shodChipStatus(horse: CareMarkFields): ChipStatus {
+  return canBeShod(horse) ? chipStatusOf(careDays(horse.lastShod), 7, 14) : 'none';
 }
 
 /**
- * The Vetted mark. A stored vet finding keeps a horse's vet health Bad however
- * recent the visit, so the server's word decides before the date does.
+ * The Vetted mark, due from day 8: the vet refuses a horse through day 7. A
+ * stored vet finding keeps a horse's vet health Bad however recent the visit, so
+ * the server's word decides before the date does.
  */
-export function vettedChipStatus(horse: {
-  lastVettedDate?: unknown;
-  vetHealth?: string | null;
-}): 'good' | 'warn' | 'bad' | 'none' {
-  return isBadHealth(horse.vetHealth) ? 'bad' : careChipStatus(horse.lastVettedDate, 7, 14);
+export function vettedChipStatus(horse: CareMarkFields): ChipStatus {
+  if (isBadHealth(horse.vetHealth)) return 'bad';
+  return chipStatusOf(vetDays(horse.lastVettedDate), 8, 14);
 }
 
 /**
@@ -53,31 +47,18 @@ export function vettedChipStatus(horse: {
  * needing care (Equoria-q4uem.12: callers used to cast their typed horse to
  * `Record<string, unknown>` to reach these).
  */
-export interface CareStatusFields {
-  ageYears?: number;
-  inFoalSinceDate?: unknown;
-  lastFedDate?: unknown;
-  lastShod?: unknown;
-  lastGroomed?: unknown;
-  lastVettedDate?: unknown;
+export interface CareStatusFields extends CareMarkFields {
   displayedHealth?: string | null;
   trainingCooldown?: unknown;
 }
 
-/** Check if a horse needs any care (for summary counts).
- *  Horses with no care data (never fed/shod/etc.) are counted as needing care.
- *  A retired horse cannot be fed and is not listed at the vet or farrier, so she
- *  needs care only while in foal (Equoria-1sx3d.3).
+/** Check if a horse needs any care (for summary counts): any care mark is due
+ *  (lib/careMarks.ts). A horse with no care data (never fed, shod and so on)
+ *  needs care. A retired horse has no marks, so she needs care only while in
+ *  foal (Equoria-1sx3d.3).
  *  A horse in Bad health always needs care, whatever her care dates say (owner
  *  ruling Q-DESK-1093 A). */
 export function horseNeedsCare(horse: CareStatusFields): boolean {
-  if ((horse.ageYears ?? 0) >= retirementAgeYears && !horse.inFoalSinceDate) return false;
-  if (isBadHealth(horse.displayedHealth)) return true;
-  const statuses = [
-    careChipStatus(horse.lastFedDate, 1, 3),
-    careChipStatus(horse.lastShod, 7, 14),
-    careChipStatus(horse.lastGroomed, 3, 7),
-    careChipStatus(horse.lastVettedDate, 7, 14),
-  ];
-  return statuses.some((s) => s === 'warn' || s === 'bad');
+  const marks = careMarks(horse);
+  return marks.length > 0 && (isBadHealth(horse.displayedHealth) || marks.some((m) => m.isDue));
 }

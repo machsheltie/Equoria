@@ -13,7 +13,7 @@
  */
 
 import { cn, getBreedName } from '@/lib/utils';
-import { careChipStatus, vettedChipStatus } from '@/lib/utils/care-status-utils';
+import { careChipStatus, shodChipStatus, vettedChipStatus } from '@/lib/utils/care-status-utils';
 import { trainingMarks } from '@/lib/utils/training-marks';
 import type { RosterTrainableHorse } from '@/lib/rosterStates';
 import { getPregnancyProgress, gestationDays } from '@/lib/utils/pregnancyChances';
@@ -211,7 +211,7 @@ export function HorseCard({
       {!hideCareStrip && (
         <div className="horse-card__care flex flex-wrap gap-1 px-3 py-3 mt-2 border-t border-[var(--glass-border)]">
           <CareChip label="Fed" status={careChipStatus(horse.lastFedDate, 1, 3)} />
-          <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
+          <CareChip label="Shod" status={shodChipStatus(horse)} />
           <CareChip label="Groomed" status={careChipStatus(horse.lastGroomed, 3, 7)} />
           <CareChip label="Vetted" status={vettedChipStatus(horse)} />
           <CareChip label={training.label} status={training.status} />

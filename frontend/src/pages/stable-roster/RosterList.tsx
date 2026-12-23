@@ -10,7 +10,7 @@ import { HorsePicture } from '@/components/horse/HorsePicture';
 import type { HorseCardData } from '@/lib/api-client';
 import type { SimpleHorseStats } from '@/lib/api/types';
 import { rosterTrainingWords, type RosterTrainableHorse } from '@/lib/rosterStates';
-import { careChipStatus } from '@/lib/utils/care-status-utils';
+import { careChipStatus, shodChipStatus } from '@/lib/utils/care-status-utils';
 import { trainingMarks, type TrainingMarks } from '@/lib/utils/training-marks';
 import './rosterList.css';
 
@@ -74,7 +74,7 @@ function RosterListRow({ horse, trainable, onOpen }: RosterListRowProps) {
       </span>
       <span className="roster-list__care">
         <CareChip label="Fed" status={careChipStatus(horse.lastFedDate, 1, 3)} />
-        <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
+        <CareChip label="Shod" status={shodChipStatus(horse)} />
         <CareChip label={training.label} status={training.status} />
       </span>
       <span className="roster-list__cooldown">{cooldownWords(training, trainable)}</span>

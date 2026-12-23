@@ -33,7 +33,12 @@ import { getBreedName } from '@/lib/utils';
 import { CooldownTimer } from '@/components/common/CooldownTimer';
 import { CareChip } from '@/components/common/CareChip';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
-import { careChipStatus, horseNeedsCare, vettedChipStatus } from '@/lib/utils/care-status-utils';
+import {
+  careChipStatus,
+  horseNeedsCare,
+  shodChipStatus,
+  vettedChipStatus,
+} from '@/lib/utils/care-status-utils';
 import { trainingMarks } from '@/lib/utils/training-marks';
 import { useReadyToTrainCount, useTrainableRows } from '@/hooks/api/useTraining';
 import type { RosterTrainableHorse } from '@/lib/rosterStates';
@@ -169,7 +174,7 @@ function HorseCard({
       {/* Care strip: five marks are wider than a narrow card, so they wrap */}
       <div className="flex flex-wrap gap-1 px-3 py-3 mt-2 border-t border-[var(--glass-border)]">
         <CareChip label="Fed" status={careChipStatus(horse.lastFedDate, 1, 3)} />
-        <CareChip label="Shod" status={careChipStatus(horse.lastShod, 7, 14)} />
+        <CareChip label="Shod" status={shodChipStatus(horse)} />
         <CareChip label="Groomed" status={careChipStatus(horse.lastGroomed, 3, 7)} />
         <CareChip label="Vetted" status={vettedChipStatus(horse)} />
         <CareChip label={training.chip.label} status={training.chip.status} />
