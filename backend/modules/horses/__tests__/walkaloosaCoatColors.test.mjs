@@ -374,7 +374,7 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     expect(Object.keys(nonLeopardShares)).toHaveLength(91);
     expect(Object.keys(sealBrownShares)).toHaveLength(18);
     expect(Object.keys(modifierShares)).toHaveLength(4);
-    expect(checks).toHaveLength(25 + 20 + 92 + 19 + 4);
+    expect(checks).toHaveLength(25 + 20 + 91 + 18 + 4);
     expect(checks.filter(([p, n]) => tolerance < 4 * sdPoints(p, n))).toEqual([]);
   });
 
