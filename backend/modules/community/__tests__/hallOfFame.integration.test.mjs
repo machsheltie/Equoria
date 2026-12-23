@@ -172,6 +172,46 @@ describe('Hall of Fame (Equoria-vb1n0)', () => {
     expect(round.candidates.map(c => c.nomination.horseId).sort()).toEqual([early.id, lastHour.id].sort());
   }, 60000);
 
+  it("nominees and inducted horses carry the horse's stored picture and no other new field (Q-DESK-1035)", async () => {
+    f = fixtures();
+    const { user, token } = await f.player();
+    const pictured = await f.horse(user, 22);
+    const bare = await f.horse(user, 22);
+    const picture = '/images/breeds/hallOfFameTestPicture.png';
+    await prisma.horse.update({ where: { id: pictured.id }, data: { imageUrl: picture } });
+    await prisma.horse.update({ where: { id: bare.id }, data: { imageUrl: null } });
+    const nominations = await Promise.all(
+      [pictured, bare].map(h =>
+        prisma.hallOfFameNomination.create({
+          data: { horseId: h.id, nominatedById: user.id, weekStart: syntheticWeek() },
+        }),
+      ),
+    );
+    const now = Date.now();
+    const round = await prisma.hallOfFameRound.create({
+      data: {
+        startsAt: new Date(now - HOUR),
+        endsAt: new Date(now + 24 * HOUR),
+        candidates: { create: nominations.map(n => ({ nominationId: n.id })) },
+      },
+      select: { id: true },
+    });
+    await prisma.hallOfFameInduction.create({
+      data: { horseId: pictured.id, roundId: round.id, inductedAt: new Date(now) },
+    });
+
+    const page = await get(token);
+    expect(page.status).toBe(200);
+    const horseFields = ['breedName', 'horseId', 'horseName', 'imageUrl', 'ownerName'];
+    const [first, second] = page.body.data.rounds.find(r => r.roundId === round.id).nominees;
+    expect(first).toMatchObject({ horseId: pictured.id, imageUrl: picture });
+    expect(second).toMatchObject({ horseId: bare.id, imageUrl: null });
+    expect(Object.keys(first).sort()).toEqual([...horseFields, 'candidateId'].sort());
+    const inducted = page.body.data.inductees.find(i => i.horseId === pictured.id);
+    expect(inducted.imageUrl).toBe(picture);
+    expect(Object.keys(inducted).sort()).toEqual([...horseFields, 'inductedAt'].sort());
+  }, 60000);
+
   it('one vote per player per round, and a player may vote for her own horse', async () => {
     f = fixtures();
     const { user, token } = await f.player();

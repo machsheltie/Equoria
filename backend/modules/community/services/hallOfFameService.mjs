@@ -195,6 +195,7 @@ export async function getHallOfFame(userId, now = new Date()) {
                 select: {
                   id: true,
                   name: true,
+                  imageUrl: true,
                   breed: { select: { name: true } },
                   user: { select: { username: true } },
                 },
@@ -213,6 +214,7 @@ export async function getHallOfFame(userId, now = new Date()) {
         select: {
           id: true,
           name: true,
+          imageUrl: true,
           breed: { select: { name: true } },
           user: { select: { username: true } },
         },
@@ -225,6 +227,8 @@ export async function getHallOfFame(userId, now = new Date()) {
     horseName: horse.name,
     breedName: horse.breed?.name ?? null,
     ownerName: horse.user?.username ?? null,
+    // The stored value as it is (Q-DESK-1035): the page's picture reader handles the default.
+    imageUrl: horse.imageUrl ?? null,
   });
 
   return {

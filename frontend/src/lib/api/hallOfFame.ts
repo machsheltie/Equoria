@@ -14,6 +14,8 @@ export interface HallOfFameHorse {
   horseName: string;
   breedName: string | null;
   ownerName: string | null;
+  /** The horse's stored picture; the column default means none (getHorseImage reads it). */
+  imageUrl: string | null;
 }
 
 export interface HallOfFameNominee extends HallOfFameHorse {
