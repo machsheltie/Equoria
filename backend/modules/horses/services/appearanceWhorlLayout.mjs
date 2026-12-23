@@ -9,7 +9,8 @@
 import { readHairBlock } from './appearanceHairModel.mjs';
 import { observeRegionalWhorls } from './appearanceRegionalWhorls.mjs';
 
-export function readWhorlLayout({ hairBlock, regionalWhorls } = {}) {
+export function readWhorlLayout(options) {
+  const { hairBlock, regionalWhorls } = options ?? {};
   const hair = readHairBlock(hairBlock);
   return {
     headAndCrest:

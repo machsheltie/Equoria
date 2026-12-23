@@ -47,5 +47,9 @@ describe('Equoria-8xxnf.44 | source-independent whorl layout', () => {
       headAndCrest: null,
       bodyNeckPresence: null,
     });
+    expect(readWhorlLayout(null)).toEqual({
+      headAndCrest: null,
+      bodyNeckPresence: null,
+    });
   });
 });
