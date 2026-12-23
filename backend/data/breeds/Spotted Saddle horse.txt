@@ -1,3 +1,6 @@
+-- Colors (Equoria-fxaht, 2026-12-23): Champagne Ch/n starts at 0.005, about 1 horse in 200; one lab-typed horse of
+-- the breed is known (Q-DESK-681 A, Q-DESK-969 A). Rabicano stays until Q-DESK-1091 is answered. Game estimates,
+-- never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -24,7 +27,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "Ch_Champagne": [
-      "n/n"
+      "n/n",
+      "Ch/n"
     ],
     "G_Gray": [
       "g/g",
@@ -94,7 +98,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "Ch_Champagne": {
-      "n/n": 1
+      "n/n": 0.995,
+      "Ch/n": 0.005
     },
     "G_Gray": {
       "g/g": 0.94,
@@ -186,7 +191,18 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Champagne": {"light": 0.3, "standard": 0.7},
+    "Gold Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Ivory Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

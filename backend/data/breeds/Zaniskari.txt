@@ -1,3 +1,6 @@
+-- Colors (Equoria-gxyf1, 2026-12-23): rabicano comes out: no evidence in the breed (Q-DESK-760). Dun and the base
+-- colors stay: the sources say nothing about dun, which is no direction (Q-DESK-682). Game estimates, never shown to
+-- players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -152,7 +155,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.18,
     "flaxen": 0.06,
     "pangare": 0.1,
-    "rabicano": 0.04
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,

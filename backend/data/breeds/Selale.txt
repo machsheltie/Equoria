@@ -1,3 +1,6 @@
+-- Colors (Equoria-mkas3, 2026-12-23): Tobiano and rabicano come out: nothing shows either in the breed
+-- (Q-DESK-760, Q-DESK-684). Sabino 1 takes one small step down (Q-DESK-682 B). A horse that already carries tobiano
+-- keeps it but no longer passes it on. Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -36,8 +39,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w"
     ],
     "TO_Tobiano": [
-      "to/to",
-      "TO/to"
+      "to/to"
     ],
     "O_FrameOvero": [
       "n/n"
@@ -101,15 +103,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "w/w": 1
     },
     "TO_Tobiano": {
-      "to/to": 0.96,
-      "TO/to": 0.04
+      "to/to": 1
     },
     "O_FrameOvero": {
       "n/n": 1
     },
     "SB1_Sabino1": {
-      "n/n": 0.92,
-      "SB1/n": 0.08
+      "n/n": 0.97,
+      "SB1/n": 0.03
     },
     "SW_SplashWhite": {
       "n/n": 1
@@ -154,7 +155,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.12,
     "flaxen": 0.06,
     "pangare": 0.08,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
