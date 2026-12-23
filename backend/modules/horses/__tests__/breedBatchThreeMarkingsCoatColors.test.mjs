@@ -5,7 +5,7 @@
  *
  * Old contract -> new contract:
  *   rabicano: Rocky Mountain 5%, Senner and Spiti Horse 4% -> 0 (Q-DESK-760). Warlander keeps its 4% and the Spanish
- *   Jennet its 5% until the owner answers Q-DESK-1091.
+ *   Jennet its 5% (Q-DESK-1091 A).
  *   Spiti Horse: bare face 55% -> 60%, star 22% -> 20%, strip 12% -> 10%, blaze 4% -> 3%; leg white stays
  *   (Q-DESK-783 A).
  *   Senner parents with dun no longer pass it on (Q-DESK-760).

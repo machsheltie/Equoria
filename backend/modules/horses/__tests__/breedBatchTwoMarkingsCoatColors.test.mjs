@@ -4,7 +4,7 @@
  *
  * Old contract -> new contract:
  *   rabicano: South German Coldblood 5%, Standardbred, Ukrainian Riding, Wielkopolski and Tuva horse 4% -> 0
- *   (Q-DESK-760). The Spanish Trotter keeps its 4% until the owner answers Q-DESK-1091 (its society admits all coats).
+ *   (Q-DESK-760). The Spanish Trotter keeps its 4%: its society admits all coats (Q-DESK-1091 A).
  *   Spanish Trotter: bare face 35% -> 40%, strip 16% -> 14%, blaze 13% -> 10%, each leg 35% -> 30% (Q-DESK-783 A).
  *   Tuva horse: bare face 55% -> 60%, star 22% -> 17%, each leg 20% -> 15% (Q-DESK-783 A).
  *   South German Coldblood: flaxen chestnuts 22.76 -> 27.18 in 100 horses (Q-DESK-682 B).
