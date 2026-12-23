@@ -1,4 +1,6 @@
 -- Colors (Equoria-o6ofc, 2026-12-23): black takes one small step into bay (Q-DESK-682 B).
+-- Black comes out of new horses (Equoria-2b6fq, 2026-12-23): the breed's studbook rule names chestnut and bay only
+-- (Q-DESK-760), and the bay family takes its share. The hidden a stays, so two carriers can still have a black foal.
 -- Rabicano comes out: no pure-breed evidence (Q-DESK-760). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
@@ -8,7 +10,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Burguete horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
+    "A_Agouti": ["A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -30,7 +32,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.50, "E/e": 0.32, "E/E": 0.18},
-    "A_Agouti": {"a/a": 0.1, "A/a": 0.4009, "A/A": 0.2495, "A/At": 0.126, "At/At": 0.0157, "At/a": 0.1013, "A+/A": 0.0025, "A+/a": 0.0041},
+    "A_Agouti": {"A/a": 0.4454, "A/A": 0.2772, "A/At": 0.14, "At/At": 0.0175, "At/a": 0.1125, "A+/A": 0.0028, "A+/a": 0.0046},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -65,7 +67,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 535, "status": "derived"},
+    "bayBlackDistribution": {"value": 531, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 372, "status": "derived"},
     "flaxen": {"value": 475, "status": "derived"}

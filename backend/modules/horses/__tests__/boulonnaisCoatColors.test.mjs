@@ -13,38 +13,42 @@
  * contract: e/e 0.35, a/a 0.5153, so chestnut takes one small step up and black one small step down under the gray; the
  * bay family, gray and roan stay. Rabicano is out (Q-DESK-760; tested in breedBatchSevenMarkingsCoatColors.test.mjs).
  *
+ * Equoria-2b6fq (owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: e/e 0.35, a/a 0.5153. New
+ * contract: e/e 0.4, a/a 0.475: one more small step the same way, out of black alone.
+ *
  * Hard-coded percents of the whole breed (non-gray non-roan 33.999, roan 1.0010, E and A loci now give black : bay : seal
- * brown : chestnut = 0.3349 : 0.2688 : 0.0462 : 0.35 of each; Seal Brown is At/a and At/At on a bay base, Q-DESK-672):
- *                  Rn 0.10         Rn 0.0286       efu4n
- *   Grey           65              65              65
- *   Roan, all      3.5000          1.0010          1.0010
- *   Blue Roan      1.3475          0.3854          0.3353
- *   Bay Roan       0.9408          0.2691          0.2691
- *   Seal Brown Roan 0.1617         0.0462          0.0463
- *   Red Roan       1.0500          0.3003          0.3504
- *   Black (plain)  12.1275         13.0896         11.3878  (Nonfading 0.5, Fading 0.5 of it)
- *   Bay (plain)    8.4672          9.1389          9.1403
- *   Seal Brown     1.4553          1.5708          1.5713   (six shades, one sixth each)
- *   Chestnut       9.4500          10.1997         11.8996  (shares in wholeShadeTargets)
+ * brown : chestnut = 0.285 : 0.2688 : 0.0462 : 0.4 of each; Seal Brown is At/a and At/At on a bay base, Q-DESK-672):
+ *                  Rn 0.10         Rn 0.0286       efu4n     2b6fq
+ *   Grey           65              65              65        65
+ *   Roan, all      3.5000          1.0010          1.0010    1.0010
+ *   Blue Roan      1.3475          0.3854          0.3353    0.2853
+ *   Bay Roan       0.9408          0.2691          0.2691    0.2691
+ *   Seal Brown Roan 0.1617         0.0462          0.0463    0.0462
+ *   Red Roan       1.0500          0.3003          0.3504    0.4004
+ *   Black (plain)  12.1275         13.0896         11.3878   9.6897   (Nonfading 0.5, Fading 0.5 of it)
+ *   Bay (plain)    8.4672          9.1389          9.1403    9.1389
+ *   Seal Brown     1.4553          1.5708          1.5713    1.5708   (six shades, one sixth each)
+ *   Chestnut       9.4500          10.1997         11.8996   13.5996  (shares in wholeShadeTargets)
  *
  * Streams (every size is a hard-coded constant sized to the 4 sampling deviation need of its rarest check, and the last
  * tests read those same constants and fail below a literal 4):
  *   whole breed    one stream through the real generator and namer: every family, the roan names, the carrier shares
  *                  and the name set. 450,000 horses.
- *   shades         Seal Brown is the only shade family under 5 percent of the breed (1.5713), so it has a forced-loci
+ *   shades         Seal Brown is the only shade family under 5 percent of the breed (1.5708), so it has a forced-loci
  *                  stream (loci fixed, the engine's own selectShade roll, 4,000 rolls) with a lockstep of real horses
  *                  against a twin of the same seed. Black and Chestnut are above 5 percent and ride the whole stream.
  *   genotype space every genotype the generator can mint (324: E 3 x A 6 x D 3 x G 3 x Rn 2), enumerated through its
  *                  own rules and named through the real namer, so the absence checks cover the whole space.
  *
- * Coverage table (share and tolerance in points of the whole breed, sd multiple; measured for Equoria-efu4n):
- *   Grey 65 (0.3; 4.2)  Roan all 1.0010 (0.07; 4.7)  Blue Roan 0.3353 (0.05; 5.8)  Bay Roan 0.2691 (0.04; 5.2)
- *   Red Roan 0.3504 (0.045; 5.1)  Seal Brown Roan 0.0463 (0.015; 4.7)  Black 11.3878 (0.3; 6.3)  Bay 9.1403 (0.3; 7.0)
- *   Seal Brown 1.5713 (0.1; 5.4)  Chestnut 11.8996 (0.3; 6.2)  Rn carriers 2.86 (0.12; 4.8)  Grey carriers 65 (0.3; 4.2)
- *   Black shades 5.6939 (0.15; 4.3)  Chestnut shades 0.833-3.8079 (0.15; 5.3 or more)  Bay shades 0.453-4.4397 (0.15; 4.9 or
- *   more)  Wild Bay 0.0796 (0.03; 7.1)  Seal Brown shades 0.2619 each (0.05, forced stream; 5.4)
- * Five other seed sets (every seed + 11000 ... 55000) were run by script and none failed: the largest deviation used 74
- * percent of its tolerance (a seal brown shade, 0.037 points).
+ * Coverage table (share and tolerance in points of the whole breed, sd multiple; measured for Equoria-2b6fq):
+ *   Grey 65 (0.3; 4.2)  Roan all 1.0010 (0.07; 4.7)  Blue Roan 0.2853 (0.05; 6.3)  Bay Roan 0.2691 (0.04; 5.2)
+ *   Red Roan 0.4004 (0.045; 4.8)  Seal Brown Roan 0.0462 (0.015; 4.7)  Black 9.6897 (0.3; 6.8)  Bay 9.1389 (0.3; 7.0)
+ *   Seal Brown 1.5708 (0.1; 5.4)  Chestnut 13.5996 (0.3; 5.9)  Rn carriers 2.86 (0.12; 4.8)  Grey carriers 65 (0.3; 4.2)
+ *   Black shades 4.8449 (0.15; 4.7)  Chestnut shades 0.952-4.3519 (0.15; 4.9 or more)  Bay shades 0.453-4.4391 (0.15; 4.9 or
+ *   more)  Wild Bay 0.0796 (0.03; 7.1)  Seal Brown shades 0.2618 each (0.05, forced stream; 5.4)
+ * Five other seed sets (every seed + 11000 ... 55000) were run by script and none failed: on the whole stream the largest
+ * deviation used 48 percent of its tolerance (Red Roan, 0.022 points). The seal brown shade stream did not change (worst 74
+ * percent, 0.037 points).
  * Seeds (arbitrary, fixed before any run, none chosen to pass): whole 20261211, forced 20261215.
  * Seal brown modifiers (checked by name): Seal Brown Roan rolls at its share; Seal Dun, Seal Buckskin, Seal Brown Dunskin
  * and the rest never roll (no gene for them), enumerated against the real namer.
@@ -103,29 +107,29 @@ const patternFlags = ['isAppaloosa', 'isWhite', 'hasTobiano', 'hasFrameOvero', '
 const familyTargets = [
   { label: 'Grey', names: greyNames, percent: 65, tolerance: 0.3 },
   { label: 'Roan (every name)', names: roanNames, percent: 1.001, tolerance: 0.07 },
-  { label: 'Blue Roan', names: ['Blue Roan'], percent: 0.3353, tolerance: 0.05 },
+  { label: 'Blue Roan', names: ['Blue Roan'], percent: 0.2853, tolerance: 0.05 },
   { label: 'Bay Roan', names: ['Bay Roan'], percent: 0.2691, tolerance: 0.04 },
-  { label: 'Red Roan', names: ['Red Roan'], percent: 0.3504, tolerance: 0.045 },
-  { label: 'Seal Brown Roan', names: ['Seal Brown Roan'], percent: 0.0463, tolerance: 0.015 },
-  { label: 'Black (plain)', names: blackNames, percent: 11.3878, tolerance: 0.3 },
-  { label: 'Bay (plain)', names: bayNames, percent: 9.1403, tolerance: 0.3 },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 1.5713, tolerance: 0.1 },
-  { label: 'Chestnut', names: chestnutNames, percent: 11.8996, tolerance: 0.3 },
+  { label: 'Red Roan', names: ['Red Roan'], percent: 0.4004, tolerance: 0.045 },
+  { label: 'Seal Brown Roan', names: ['Seal Brown Roan'], percent: 0.0462, tolerance: 0.015 },
+  { label: 'Black (plain)', names: blackNames, percent: 9.6897, tolerance: 0.3 },
+  { label: 'Bay (plain)', names: bayNames, percent: 9.1389, tolerance: 0.3 },
+  { label: 'Seal Brown (plain)', names: sealNames, percent: 1.5708, tolerance: 0.1 },
+  { label: 'Chestnut', names: chestnutNames, percent: 13.5996, tolerance: 0.3 },
 ];
 // Shade checks riding the whole stream (the family is above 5 percent of the breed): whole-breed percent per shade.
 const wholeShadeTargets = [
-  { label: 'Black standard', names: ['Nonfading Black'], percent: 5.6939, tolerance: 0.15 },
-  { label: 'Black faded', names: ['Fading Black'], percent: 5.6939, tolerance: 0.15 },
-  { label: 'Chestnut standard', names: ['Standard Chestnut'], percent: 3.4509, tolerance: 0.15 },
-  { label: 'Chestnut medium', names: ['Red Chestnut'], percent: 3.8079, tolerance: 0.15 },
-  { label: 'Chestnut light', names: ['Light Chestnut'], percent: 1.309, tolerance: 0.15 },
-  { label: 'Chestnut golden', names: ['Golden Chestnut'], percent: 0.833, tolerance: 0.15 },
-  { label: 'Chestnut dark', names: ['Dark Chestnut', 'Liver Chestnut'], percent: 2.4989, tolerance: 0.15 },
-  { label: 'Bay standard', names: ['Standard Bay'], percent: 4.4397, tolerance: 0.15 },
-  { label: 'Bay light', names: ['Golden Bay'], percent: 0.8155, tolerance: 0.15 },
-  { label: 'Bay blood', names: ['Blood Bay'], percent: 1.0873, tolerance: 0.15 },
-  { label: 'Bay copper', names: ['Copper Bay'], percent: 0.8155, tolerance: 0.15 },
-  { label: 'Bay dark', names: ['Mahogany Bay'], percent: 1.4497, tolerance: 0.15 },
+  { label: 'Black standard', names: ['Nonfading Black'], percent: 4.8449, tolerance: 0.15 },
+  { label: 'Black faded', names: ['Fading Black'], percent: 4.8449, tolerance: 0.15 },
+  { label: 'Chestnut standard', names: ['Standard Chestnut'], percent: 3.9439, tolerance: 0.15 },
+  { label: 'Chestnut medium', names: ['Red Chestnut'], percent: 4.3519, tolerance: 0.15 },
+  { label: 'Chestnut light', names: ['Light Chestnut'], percent: 1.496, tolerance: 0.15 },
+  { label: 'Chestnut golden', names: ['Golden Chestnut'], percent: 0.952, tolerance: 0.15 },
+  { label: 'Chestnut dark', names: ['Dark Chestnut', 'Liver Chestnut'], percent: 2.8559, tolerance: 0.15 },
+  { label: 'Bay standard', names: ['Standard Bay'], percent: 4.4391, tolerance: 0.15 },
+  { label: 'Bay light', names: ['Golden Bay'], percent: 0.8153, tolerance: 0.15 },
+  { label: 'Bay blood', names: ['Blood Bay'], percent: 1.0871, tolerance: 0.15 },
+  { label: 'Bay copper', names: ['Copper Bay'], percent: 0.8153, tolerance: 0.15 },
+  { label: 'Bay dark', names: ['Mahogany Bay'], percent: 1.4495, tolerance: 0.15 },
   { label: 'Bay honey', names: ['Honey Bay'], percent: 0.453, tolerance: 0.15 },
   { label: 'Bay wild', names: ['Wild Bay'], percent: 0.0796, tolerance: 0.03 },
 ];
@@ -140,15 +144,15 @@ const sealStream = {
   rolls: sealRolls,
   seed: sealSeed,
   loci: { E_Extension: 'E/e', A_Agouti: 'At/a', Rn_Roan: 'rn/rn', G_Gray: 'g/g' },
-  familyPercent: 1.5713,
+  familyPercent: 1.5708,
   tolerance: 0.05,
   shades: {
-    standard: { names: ['Standard Seal Brown'], percent: 0.2619 },
-    dark: { names: ['Dark Seal Brown'], percent: 0.2619 },
-    light: { names: ['Light Seal Brown'], percent: 0.2619 },
-    black: { names: ['Black Seal Brown'], percent: 0.2619 },
-    mahogany: { names: ['Mahogany Seal Brown'], percent: 0.2619 },
-    chocolate: { names: ['Chocolate Seal Brown'], percent: 0.2619 },
+    standard: { names: ['Standard Seal Brown'], percent: 0.2618 },
+    dark: { names: ['Dark Seal Brown'], percent: 0.2618 },
+    light: { names: ['Light Seal Brown'], percent: 0.2618 },
+    black: { names: ['Black Seal Brown'], percent: 0.2618 },
+    mahogany: { names: ['Mahogany Seal Brown'], percent: 0.2618 },
+    chocolate: { names: ['Chocolate Seal Brown'], percent: 0.2618 },
   },
 };
 
@@ -300,16 +304,16 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9714, 'Rn/rn': 0.0286 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.35, 'G/g': 0.5, 'G/G': 0.15 });
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.35, 'E/e': 0.3714, 'E/E': 0.2786 });
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.4, 'E/e': 0.3428, 'E/E': 0.2572 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.5153,
-      'A/a': 0.2559,
-      'A/A': 0.1024,
-      'A/At': 0.0517,
-      'At/At': 0.0065,
-      'At/a': 0.0646,
-      'A+/A': 0.001,
-      'A+/a': 0.0026,
+      'a/a': 0.475,
+      'A/a': 0.2772,
+      'A/A': 0.1109,
+      'A/At': 0.056,
+      'At/At': 0.007,
+      'At/a': 0.07,
+      'A+/A': 0.0011,
+      'A+/a': 0.0028,
     });
     expect(profile.disallowedCombinations).toEqual({});
   });
@@ -475,7 +479,7 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
   it('rolls the one seal brown modifier it does have by its own name, Seal Brown Roan', () => {
     expect(rollingSealModifierNames).toEqual(['Seal Brown Roan']);
     expect(absentSealModifierNames).toHaveLength(32);
-    near(['Seal Brown Roan'], 0.0463, 0.015);
+    near(['Seal Brown Roan'], 0.0462, 0.015);
   });
 
   it('sizes every check at 4 sampling deviations or more, from the same constants and the tallied sizes', () => {
@@ -517,11 +521,11 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
       .reduce((sum, { percent }) => sum + percent, roanParts);
     expect(everyCoat).toBeCloseTo(100, 3);
     const blackParts = wholeShadeTargets.slice(0, 2).reduce((sum, { percent }) => sum + percent, 0);
-    expect(blackParts).toBeCloseTo(11.3878, 3);
+    expect(blackParts).toBeCloseTo(9.6897, 3);
     const chestnutParts = wholeShadeTargets.slice(2, 7).reduce((sum, { percent }) => sum + percent, 0);
-    expect(chestnutParts).toBeCloseTo(11.8996, 3);
+    expect(chestnutParts).toBeCloseTo(13.5996, 3);
     const bayParts = wholeShadeTargets.slice(7).reduce((sum, { percent }) => sum + percent, 0);
-    expect(bayParts).toBeCloseTo(9.1403, 3);
+    expect(bayParts).toBeCloseTo(9.1389, 3);
     const sealParts = Object.values(sealStream.shades).reduce((sum, shade) => sum + shade.percent, 0);
     expect(Math.abs(sealParts - sealStream.familyPercent)).toBeLessThan(0.001);
   });

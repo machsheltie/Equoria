@@ -105,8 +105,28 @@ const breeds = Object.keys(old);
 const seeds = Object.fromEntries(breeds.map(breed => [breed, readBreed(breed)]));
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
+// Equoria-2b6fq (owner rulings Q-DESK-682 B, 692 A and 760; they authorise changing this test). Old contract: this migration
+// leaves today's seed file. New contract: batch 9 moved the keys below again, so this one still ends at the values recorded
+// here, and breedColorBatch9.integration.test.mjs takes them on to the seed.
+const movedAgain = {
+  'Burguete horse': {
+    allowedAlleles: {
+      A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At'],
+    },
+    alleleWeights: approved['Burguete horse'].alleleWeights,
+    appearanceTendencyMeans: approved['Burguete horse'].appearanceTendencyMeans,
+  },
+};
+const replayed = breed => {
+  const profile = copyOf(seeds[breed].profile);
+  for (const [section, entries] of Object.entries(movedAgain[breed] ?? {})) {
+    Object.assign(profile[section], copyOf(entries));
+  }
+  return profile;
+};
+
 function priorProfile(breed) {
-  const previous = copyOf(seeds[breed].profile);
+  const previous = replayed(breed);
   for (const [section, entries] of Object.entries(old[breed])) {
     Object.assign(previous[section], copyOf(entries));
   }
@@ -142,14 +162,14 @@ describe('breed color batch 7b in the real database', () => {
     expect(statements[0]).not.toContain('"horses"');
   });
 
-  it.each(breeds)('%s: the database row is the seed file, with the approved values', breed => {
+  it.each(breeds)('%s: the database row is the seed file, and the migration ended at the approved values', breed => {
     const row = rows.find(({ name }) => name === breed);
     expect(row).toBeDefined();
     expect(row.breedGeneticProfile).toEqual(seeds[breed].profile);
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, entries] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(entries)) {
-        expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        expect([section, key, replayed(breed)[section][key]]).toEqual([section, key, value]);
       }
     }
   });
@@ -159,7 +179,7 @@ describe('breed color batch 7b in the real database', () => {
     expect(Object.keys(row.breedGeneticProfile.shadeBias).sort()).toEqual(burmeseShadeTables);
   });
 
-  it('turns the three old rows into the seeds, changes nothing on a second run, and leaves other rows alone', async () => {
+  it('turns the three old rows into what it wrote, changes nothing on a second run, and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       const stored = [
@@ -170,7 +190,7 @@ describe('breed color batch 7b in the real database', () => {
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
       }
       const wanted = [
-        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: seeds[name].profile })),
+        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: replayed(name) })),
         { id: breeds.length, name: 'Another Breed', breedGeneticProfile: priorProfile('Burmese Horse') },
       ];
       for (const changed of [breeds.length, 0]) {
@@ -214,12 +234,16 @@ describe('breed color batch 7b in the real database', () => {
     });
     horseIds.push(horse.id);
     await prisma.$transaction(async tx => {
-      // The row goes back to its old value and the migration returns it to the seed, so the breed ends as it began.
+      // The row goes back to its old value and the migration returns it to the seed. It also takes back the Burguete row,
+      // which batch 9 moved again (Equoria-2b6fq), so two rows change. Every row is then set to its seed, as it began.
       await tx.$executeRaw`UPDATE "breeds" SET "breedGeneticProfile" = ${JSON.stringify(priorProfile('Burmese Horse'))}::jsonb WHERE "id" = ${burmese.id}`;
-      expect(await tx.$executeRawUnsafe(statements[0])).toBe(1);
+      expect(await tx.$executeRawUnsafe(statements[0])).toBe(2);
       expect(await tx.horse.findUnique({ where: { id: horse.id } })).toEqual(horse);
       const breed = await tx.breed.findUnique({ where: { id: burmese.id } });
       expect(breed.breedGeneticProfile).toEqual(seeds['Burmese Horse'].profile);
+      for (const breedName of breeds) {
+        await tx.$executeRaw`UPDATE "breeds" SET "breedGeneticProfile" = ${JSON.stringify(seeds[breedName].profile)}::jsonb WHERE "name" = ${breedName}`;
+      }
     });
   }, 60000);
 });

@@ -10,6 +10,7 @@
  *   7b, rabicano: Burguete horse and Burmese Horse 5%, Bhutia Horse 4% -> 0 (Q-DESK-760).
  *   7b, Burmese Horse: cream and roan leave the breed (Q-DESK-760). Old contract: two carriers could pass them on. New
  *   contract: their foals have neither.
+ *   Equoria-2b6fq, Burguete horse: no new horse is black (Q-DESK-760), but two carriers can still have a black foal.
  */
 import { describe, it, expect } from '@jest/globals';
 import { foalPairs, readBreed, rollMarkings } from './coatStreamSuite.mjs';
@@ -35,6 +36,7 @@ describe('breed color batch 7: foals', () => {
   it.each([
     ['Breton horse', 'Rn_Roan', 'Rn/rn', ['Rn/Rn', 'Rn/rn', 'rn/rn']],
     ['Bosnian Mountain Horse', 'E_Extension', 'E/e', ['E/E', 'E/e', 'e/e']],
+    ['Burguete horse', 'A_Agouti', 'A/a', ['A/A', 'A/a', 'a/a']],
     ['Burmese Horse', 'Cr_Cream', 'n/Cr', ['n/n']],
     ['Burmese Horse', 'Rn_Roan', 'Rn/rn', ['rn/rn']],
   ])('%s: two parents with %s %s can have %j foals', (breed, locus, pair, pairs) => {
