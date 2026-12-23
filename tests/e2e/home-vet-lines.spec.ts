@@ -12,7 +12,7 @@ import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 
 const hourMs = 60 * 60 * 1000;
 const dayMs = 24 * hourMs;
-/** Never vetted, so in Bad health. */
+/** Horses in Bad health; every second one is hungry too. */
 const patients = Array.from({ length: 24 }, (_, i) => `Patient ${i + 1}`);
 
 interface HorseTable {
@@ -45,10 +45,20 @@ const test = base.extend<object, { player: SeededPlayerSession }>({
           lastShod: null,
         },
       });
-      await seedOwnedHorses(
+      // The list must not be read (and cached) until these are ill, so the
+      // fixture's own look at it is left out; every name is checked on the page.
+      const seeded = await seedOwnedHorses(
         player,
-        patients.map((name) => ({ breedId, name, sex: 'mare' as const, age: 5 }))
+        patients.map((name) => ({ breedId, name, sex: 'mare' as const, age: 5 })),
+        { requireHorseListVisibility: false }
       );
+      for (const [i, { id }] of seeded.entries()) {
+        const lastFedDate = i % 2 === 0 ? new Date(now - dayMs) : null;
+        await horse.update({
+          where: { id },
+          data: { lastVettedDate: null, lastFedDate, hungerSince: lastFedDate },
+        });
+      }
       await use(player);
       await player.context.close();
     },
