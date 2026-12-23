@@ -7,6 +7,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { refreshWhoCanTrain } from './useTraining';
 import { horseMarketplaceApi, breedsApi, type Breed } from '@/lib/api-client';
 
 export type { Breed };
@@ -36,7 +37,7 @@ export function useBuyStoreHorse() {
       );
       queryClient.invalidateQueries({ queryKey: ['horses'] }); // refresh My Stable
       queryClient.invalidateQueries({ queryKey: ['profile'] }); // background sync after instant update
-      queryClient.invalidateQueries({ queryKey: ['next-actions'] }); // refresh notification bar
+      refreshWhoCanTrain(queryClient);
     },
   });
 }

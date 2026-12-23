@@ -14,6 +14,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { horseMarketplaceApi, MarketplaceSearchFilters } from '@/lib/api-client';
+import { refreshWhoCanTrain } from './useTraining';
 import { refreshOnConflict } from '@/lib/http/conflict';
 
 export function useMarketplaceSearch(filters: MarketplaceSearchFilters, enabled = true) {
@@ -96,6 +97,7 @@ export function useBuyHorse() {
       });
       qc.invalidateQueries({ queryKey: ['marketplace'] });
       qc.invalidateQueries({ queryKey: ['horses'] });
+      refreshWhoCanTrain(qc);
       qc.invalidateQueries({ queryKey: ['profile'] }); // background sync after instant update
       qc.invalidateQueries({ queryKey: ['game-notifications'] });
     },

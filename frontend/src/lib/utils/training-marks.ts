@@ -1,15 +1,17 @@
 /**
  * What a card says about training one horse: its mark and its countdown.
  *
- * Nothing about age or trainers is decided here (Equoria-k219j): both are read
- * from the horse's own row of GET /training/trainable, through the same words
- * the Roster writes (rosterTrainingWords). Bad health and a running cooldown are
- * also on the horse list's own row, so they are said even before that answer.
+ * What the server refuses is read from the horse's own row of GET
+ * /training/trainable (Equoria-k219j), through the same words the Roster writes
+ * (rosterTrainingWords). Age, Bad health and a running cooldown are also on the
+ * horse list's own row, so they count even before that answer or without it: a
+ * foal or a retired horse never has a mark or a timer (Q-DESK-1112 A).
  *
  * Kept apart from care-status-utils, which rosterStates imports.
  */
 
 import { isBadHealth } from '../healthWords';
+import { minActiveAgeYears, retirementAgeYears } from '../horseAgePolicy';
 import { rosterTrainingWords, type RosterTrainableHorse } from '../rosterStates';
 
 /** What a card says in place of Can Train or Ready when the horse is refused. */
@@ -34,15 +36,21 @@ function restingUntil(times: unknown[], now: number): string | null {
 }
 
 export function trainingMarks(
-  horse: { trainingCooldown?: unknown; displayedHealth?: string | null },
+  horse: {
+    ageYears?: number | null;
+    trainingCooldown?: unknown;
+    displayedHealth?: string | null;
+  },
   trainable: RosterTrainableHorse | undefined,
   now: number = Date.now()
 ): TrainingMarks {
-  const words = rosterTrainingWords(trainable, now);
-  if (words === 'Too young' || words === 'Retired') {
+  // The answer's age is the live one the refusal was decided on.
+  const age = trainable?.age ?? horse.ageYears;
+  if (age != null && (age < minActiveAgeYears || age >= retirementAgeYears)) {
     return { chip: { label: '', status: 'none' }, timer: null };
   }
 
+  const words = rosterTrainingWords(trainable, now);
   const endsAt = restingUntil([horse.trainingCooldown, trainable?.nextEligibleAt], now);
   // What stands in the way apart from the wait; undefined when nothing does.
   let refusal: string | undefined;

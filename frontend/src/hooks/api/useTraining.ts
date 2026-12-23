@@ -12,7 +12,7 @@
  * Uses the real training backend via trainingApi.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   DisciplineStatus,
@@ -23,6 +23,7 @@ import {
   trainingApi,
 } from '@/lib/api-client';
 import { horseQueryKeys } from './useHorses';
+import { nextActionsKeys } from './useNextActions';
 
 // Query Keys
 const trainingKeys = {
@@ -34,6 +35,16 @@ const trainingKeys = {
   eligibility: (horseId: number, discipline: string) =>
     ['training', horseId, 'eligibility', discipline] as const,
 };
+
+/**
+ * Read again who can train, and the Next Actions that name them (Equoria-k219j).
+ * Call it after anything the server's training rule reads has changed: a horse's
+ * health or age, its trainer, its weekly rest, or which horses the player has.
+ */
+export function refreshWhoCanTrain(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+  void queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
+}
 
 /**
  * Get trainable horses for a user
@@ -54,25 +65,28 @@ export const useTrainableHorses = (userId: string) =>
 
 /**
  * How many of the player's horses can train right now (Equoria-aycdv), or null
- * while that is unknown (loading or failed). Counted from the server's own
+ * while that is unknown (loading, or the latest read failed). Counted from the server's own
  * verdict, `canTrain` on GET /training/trainable/:userId: the rules the train
  * call applies (age 3-20, health, an assigned trainer, the weekly cooldown).
  * Never re-derived on the client, so a foal, a retired horse, a horse in Bad
  * health or one with no trainer is never counted as ready.
  */
 export function useReadyToTrainCount(userId: string | undefined): number | null {
-  const { data } = useTrainableHorses(userId ?? '');
-  return Array.isArray(data) ? data.filter((horse) => horse.canTrain === true).length : null;
+  const { data, isError } = useTrainableHorses(userId ?? '');
+  return Array.isArray(data) && !isError
+    ? data.filter((horse) => horse.canTrain === true).length
+    : null;
 }
 
 /**
  * Each horse's own row of that verdict, for its card's mark and countdown
- * (Equoria-k219j); undefined while unknown (loading or failed).
+ * (Equoria-k219j); undefined while unknown (loading, or the latest read failed:
+ * an old answer may no longer be true).
  */
 export function useTrainableRows(userId: string | number | undefined) {
-  const { data } = useTrainableHorses(userId ? String(userId) : '');
+  const { data, isError } = useTrainableHorses(userId ? String(userId) : '');
   return (horseId: number): TrainableHorse | undefined =>
-    Array.isArray(data) ? data.find((horse) => horse.id === horseId) : undefined;
+    Array.isArray(data) && !isError ? data.find((horse) => horse.id === horseId) : undefined;
 }
 
 export const useTrainingStatus = (horseId: number, discipline: string) =>
@@ -180,8 +194,8 @@ export const useTrainHorse = (userIdForInvalidate?: string) => {
         });
       }
 
-      // Invalidate all training queries as fallback
-      queryClient.invalidateQueries({ queryKey: trainingKeys.all });
+      // Every training read, and the Next Actions that say who can train
+      refreshWhoCanTrain(queryClient);
 
       // Equoria-3kegj: a session with an assigned trainer charges its fee, so
       // every live balance consumer refreshes.

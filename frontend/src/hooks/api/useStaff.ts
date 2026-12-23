@@ -20,6 +20,7 @@ import {
   type TicketStatus,
 } from '@/lib/api/staff';
 import type { ApiError } from '@/lib/http/types';
+import { refreshWhoCanTrain } from './useTraining';
 
 export const staffKeys = {
   all: ['staff'] as const,
@@ -484,6 +485,7 @@ export function useSetHorseAge() {
       staffApi.setHorseAge(horseId, gameAge),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['horses'] });
+      refreshWhoCanTrain(queryClient);
     },
   });
 }
@@ -496,6 +498,7 @@ export function useAgeEveryHorse() {
     mutationFn: (_vars: void) => staffApi.ageEveryHorse(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['horses'] });
+      refreshWhoCanTrain(queryClient);
     },
   });
 }

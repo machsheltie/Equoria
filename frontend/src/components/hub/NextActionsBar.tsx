@@ -3,7 +3,9 @@
  *
  * Constellation-model suggestion bar at the top of the Hub dashboard.
  * Server seeds action types + priority; client provides narrative copy.
- * Horizontal scroll on mobile, grid on desktop (1024px+).
+ * Horizontal scroll on mobile, grid on desktop (1024px+). The horses that need
+ * the vet are names in a wrapping group below, never in that scroller: nobody
+ * swipes through horses (Stacey, 2026-12-23).
  * Gold accent on highest-priority (priority === 1) action.
  *
  * API: GET /api/v1/next-actions  → NextAction[]
@@ -82,6 +84,13 @@ const actionLinks: Record<NextAction['type'], string> = {
   feed: '/horses',
 };
 
+function hrefOf(action: NextAction): string {
+  if (!action.horseId) return actionLinks[action.type];
+  if (action.type === 'feed') return `/horses/${action.horseId}`;
+  if (action.type === 'groom-foal') return `/horses/${action.horseId}#care`;
+  return `${actionLinks[action.type]}?horseId=${action.horseId}`;
+}
+
 /* ─── ActionCard ────────────────────────────────────────────────────────── */
 interface ActionCardProps {
   action: NextAction;
@@ -91,17 +100,10 @@ interface ActionCardProps {
 function ActionCard({ action, isTopPriority }: ActionCardProps) {
   const narrative = NARRATIVES[action.type]?.(action) ?? action.type;
   const icon = ICONS[action.type];
-  const href = !action.horseId
-    ? actionLinks[action.type]
-    : action.type === 'feed'
-      ? `/horses/${action.horseId}`
-      : action.type === 'groom-foal'
-        ? `/horses/${action.horseId}#care`
-        : `${actionLinks[action.type]}?horseId=${action.horseId}`;
 
   return (
     <Link
-      to={href}
+      to={hrefOf(action)}
       className={cn(
         'flex-shrink-0 w-48 lg:w-auto',
         'flex flex-col items-start gap-2 p-4 rounded-xl',
@@ -146,6 +148,58 @@ function ActionCard({ action, isTopPriority }: ActionCardProps) {
         )}
       />
     </Link>
+  );
+}
+
+/* ─── Horses that need the vet ──────────────────────────────────────────── */
+/**
+ * Every horse that needs the vet, by name (Equoria-iua97). The owner's sentence
+ * (q28) is said once above the names it is true of, so a large stable stays
+ * short; each link still speaks the whole of it.
+ */
+function VetLines({ actions }: { actions: NextAction[] }) {
+  const isHungry = (action: NextAction) => action.metadata?.needsFeeding === true;
+  const groups = [
+    { need: 'to be vetted', horses: actions.filter((action) => !isHungry(action)) },
+    { need: 'to be vetted and fed', horses: actions.filter(isHungry) },
+  ].filter((group) => group.horses.length > 0);
+
+  return (
+    <div className="space-y-3">
+      {groups.map(({ need, horses }) => (
+        <div key={need}>
+          <p className="flex items-center gap-2 mb-2 text-sm text-[var(--text-primary)]">
+            <Stethoscope
+              className="w-4 h-4 flex-shrink-0 text-[var(--status-info)]"
+              aria-hidden="true"
+            />
+            In bad health and {horses.length === 1 ? 'needs' : 'need'} {need}
+          </p>
+          <ul className="flex flex-wrap gap-2">
+            {horses.map((action) => (
+              <li key={action.horseId ?? 'global'} className="max-w-full">
+                <Link
+                  to={hrefOf(action)}
+                  aria-label={NARRATIVES['visit-vet'](action)}
+                  className={cn(
+                    'inline-flex items-center justify-center min-h-11 min-w-11 max-w-full px-3 py-1',
+                    'rounded-lg text-sm transition-all duration-150',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-info)]',
+                    action.priority === 1
+                      ? 'border border-[var(--gold-primary)] bg-[var(--alpha-gold-primary-10)] text-[var(--gold-light)] hover:bg-[var(--alpha-gold-ember-18)]'
+                      : 'glass-panel-subtle text-[var(--text-primary)] hover:border-[var(--alpha-gold-ember-40)]'
+                  )}
+                >
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {action.horseName ?? 'A horse'}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -216,19 +270,27 @@ export function NextActionsBar({ vetOnly = false }: NextActionsBarProps) {
     );
   }
 
+  const vetLines = actions.filter((action) => action.type === 'visit-vet');
+  const cards = actions.filter((action) => action.type !== 'visit-vet');
+
   return (
     <section aria-label="Suggested next actions">
       <h2 className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)] mb-3 font-[var(--font-body)]">
         Next Actions
       </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2 scroll-area-celestial lg:grid lg:grid-cols-4 lg:overflow-visible">
-        {actions.map((action) => (
-          <ActionCard
-            key={`${action.type}-${action.horseId ?? 'global'}`}
-            action={action}
-            isTopPriority={action.priority === 1}
-          />
-        ))}
+      <div className="space-y-4">
+        {cards.length > 0 && (
+          <div className="flex gap-3 overflow-x-auto pb-2 scroll-area-celestial lg:grid lg:grid-cols-4 lg:overflow-visible">
+            {cards.map((action) => (
+              <ActionCard
+                key={`${action.type}-${action.horseId ?? 'global'}`}
+                action={action}
+                isTopPriority={action.priority === 1}
+              />
+            ))}
+          </div>
+        )}
+        {vetLines.length > 0 && <VetLines actions={vetLines} />}
       </div>
     </section>
   );

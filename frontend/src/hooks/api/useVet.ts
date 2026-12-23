@@ -7,6 +7,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { refreshWhoCanTrain } from './useTraining';
 import { vetApi, ApiError, VetService, VetHorse, VetAppointmentResult } from '@/lib/api-client';
 
 export type { VetService, VetHorse, VetAppointmentResult };
@@ -42,6 +43,8 @@ export function useBookVetAppointment() {
       queryClient.invalidateQueries({ queryKey: vetKeys.horses() });
       // Invalidate horse data so health / genetics refresh
       queryClient.invalidateQueries({ queryKey: ['horses'] });
+      // Bad health stops training
+      refreshWhoCanTrain(queryClient);
       // Invalidate profile so nav EQ balance updates after payment
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },

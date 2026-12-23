@@ -13,7 +13,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { invalidateStaffFamiliarity } from '@/hooks/api/useHorses';
-import { trainingQueryKeys } from '@/hooks/api/useTraining';
+import { refreshWhoCanTrain } from '@/hooks/api/useTraining';
 import {
   trainersApi,
   ApiError,
@@ -26,9 +26,6 @@ import { takeFromList } from './takeFromList';
 
 // Re-export types for convenience
 export type { TrainerEntry, TrainerAssignmentEntry, MarketplaceTrainer, TrainerMarketplaceData };
-
-// A trainer change changes who can train, so each mutation below also marks the
-// cards' training answers stale (Equoria-k219j).
 
 // Query Keys
 export const trainerKeys = {
@@ -130,7 +127,7 @@ export function useHireTrainer() {
       }));
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
       queryClient.invalidateQueries({ queryKey: ['profile'] });
-      queryClient.invalidateQueries({ queryKey: trainingQueryKeys.all });
+      refreshWhoCanTrain(queryClient);
       invalidateStaffFamiliarity(queryClient);
     },
   });
@@ -165,7 +162,7 @@ export function useAssignTrainer() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
-      queryClient.invalidateQueries({ queryKey: trainingQueryKeys.all });
+      refreshWhoCanTrain(queryClient);
       invalidateStaffFamiliarity(queryClient);
     },
     // NO hook onError on purpose: each consumer (MyTrainersDashboard's horse
@@ -182,7 +179,7 @@ export function useDeleteTrainerAssignment() {
     mutationFn: (assignmentId) => trainersApi.deleteAssignment(assignmentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
-      queryClient.invalidateQueries({ queryKey: trainingQueryKeys.all });
+      refreshWhoCanTrain(queryClient);
       invalidateStaffFamiliarity(queryClient);
     },
     // NO hook onError on purpose: MyTrainersDashboard shows a failed unassign
@@ -198,7 +195,7 @@ export function useDismissTrainer() {
     mutationFn: (trainerId) => trainersApi.dismissTrainer(trainerId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
-      queryClient.invalidateQueries({ queryKey: trainingQueryKeys.all });
+      refreshWhoCanTrain(queryClient);
     },
   });
 }

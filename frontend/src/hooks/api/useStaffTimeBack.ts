@@ -6,6 +6,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { refreshWhoCanTrain } from './useTraining';
 import {
   staffTimeBackApi,
   type TimeBackCodePurpose,
@@ -67,6 +68,7 @@ function useTimeBackWrite<TVars>(
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: timeBackKeys.list });
       queryClient.invalidateQueries({ queryKey: ['horses'] });
+      refreshWhoCanTrain(queryClient);
     },
   });
 }
@@ -92,6 +94,7 @@ export function useDeliverOverdueFoals() {
     mutationFn: (_vars: void) => staffTimeBackApi.deliverOverdueFoals(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['horses'] });
+      refreshWhoCanTrain(queryClient);
     },
   });
 }

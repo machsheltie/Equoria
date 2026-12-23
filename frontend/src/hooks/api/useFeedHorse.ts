@@ -16,6 +16,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { refreshWhoCanTrain } from './useTraining';
 import { horseFeedApi, ApiError, FeedHorseResponse, HorseSummary } from '@/lib/api-client';
 
 export function useFeedHorse(horseId: number) {
@@ -43,6 +44,8 @@ export function useFeedHorse(horseId: number) {
         if (data.statBoost) {
           void queryClient.refetchQueries({ queryKey: ['horses', data.horse.id], exact: true });
         }
+        // Hunger counts toward the Bad health that stops training.
+        refreshWhoCanTrain(queryClient);
       }
     },
     onSettled: () => {
