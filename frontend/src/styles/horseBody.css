@@ -290,7 +290,7 @@
 
 /* On the narrowest phones a long name and its rating word do not fit side by
    side, so the word goes under the name. */
-@media (max-width: 359px) {
+@media (max-width: 363px) {
   .horse-page-ledger__row.horse-body-row {
     grid-template-columns: minmax(0, 1fr) minmax(4.75rem, auto);
   }

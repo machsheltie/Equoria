@@ -12,7 +12,7 @@
  * Story 3-5: Conformation Scoring UI - Task 2
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ConformationScoreCard from '../ConformationScoreCard';
@@ -401,5 +401,92 @@ describe('ConformationScoreCard description tip and Escape', () => {
     await user.tab();
     await user.keyboard('{Escape}');
     expect(screen.getByText(/./, { selector: '[role="tooltip"]' })).toHaveAttribute('hidden');
+  });
+});
+
+// Pointer and focus each hold the tip open on their own (Equoria-mz0at.14).
+describe('ConformationScoreCard description tip held by pointer or focus', () => {
+  const aboutHead = () => screen.getByRole('button', { name: 'About Head' });
+  const headTip = () => aboutHead().nextElementSibling;
+  const twoRegions = () =>
+    render(
+      <>
+        <ConformationScoreCard region="head" score={85} />
+        <ConformationScoreCard region="neck" score={70} />
+      </>
+    );
+
+  it('hides a clicked tip on Escape after the pointer has moved away', async () => {
+    const user = userEvent.setup();
+    twoRegions();
+    await user.click(aboutHead());
+    await user.unhover(aboutHead());
+    expect(aboutHead()).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(headTip()).toHaveAttribute('hidden');
+  });
+
+  it('hides a focused tip on Escape after the pointer has passed over it', async () => {
+    const user = userEvent.setup();
+    twoRegions();
+    await user.tab();
+    await user.hover(aboutHead());
+    await user.unhover(aboutHead());
+    await user.keyboard('{Escape}');
+    expect(headTip()).toHaveAttribute('hidden');
+  });
+
+  it('hides a tip under a resting pointer on Escape after focus has moved on', async () => {
+    const user = userEvent.setup();
+    twoRegions();
+    await user.tab();
+    await user.hover(aboutHead());
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'About Neck' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(headTip()).toHaveAttribute('hidden');
+    expect(screen.getByRole('button', { name: 'About Neck' }).nextElementSibling).toHaveAttribute(
+      'hidden'
+    );
+  });
+});
+
+// One Escape closes the tip and nothing around it; with no tip open the card
+// leaves the key alone (Equoria-mz0at.14).
+describe('ConformationScoreCard Escape and what surrounds it', () => {
+  const closedAround = vi.fn();
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) closedAround();
+  };
+  beforeEach(() => {
+    closedAround.mockClear();
+    document.addEventListener('keydown', closeOnEscape);
+  });
+  afterEach(() => document.removeEventListener('keydown', closeOnEscape));
+
+  it('keeps the Escape that closes a tip from what surrounds it', async () => {
+    const user = userEvent.setup();
+    render(<ConformationScoreCard region="head" score={85} />);
+    await user.tab();
+    await user.keyboard('{Escape}');
+    expect(closedAround).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(closedAround).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Escape alone when no tip is open', async () => {
+    const user = userEvent.setup();
+    render(<ConformationScoreCard region="head" score={85} />);
+    await user.keyboard('{Escape}');
+    expect(closedAround).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Escape alone after a mouse click on an interactive row', async () => {
+    const user = userEvent.setup();
+    render(<ConformationScoreCard region="head" score={85} onRegionClick={vi.fn()} />);
+    await user.click(screen.getByRole('button'));
+    await user.unhover(screen.getByRole('button'));
+    await user.keyboard('{Escape}');
+    expect(closedAround).toHaveBeenCalledTimes(1);
   });
 });

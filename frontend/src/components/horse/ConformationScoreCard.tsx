@@ -10,7 +10,7 @@
  * Story 3-5: Conformation Scoring UI - Task 2
  */
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type FocusEvent } from 'react';
 import { Info } from 'lucide-react';
 import {
   getQualityRating,
@@ -45,23 +45,34 @@ const ConformationScoreCard = ({
   className = '',
 }: ConformationScoreCardProps) => {
   const tipId = useId();
-  // The description shows on hover or focus (CSS). Escape dismisses it without
-  // moving either (WCAG 1.4.13), until the pointer or focus comes back.
-  const [tipInUse, setTipInUse] = useState(false);
+  // The description shows while the pointer or focus is on it (CSS), each on
+  // its own. Escape dismisses it without moving either (WCAG 1.4.13), until one
+  // of them comes back, and that press does nothing else on the page.
+  const [tipHovered, setTipHovered] = useState(false);
+  const [tipFocused, setTipFocused] = useState(false);
   const [tipDismissed, setTipDismissed] = useState(false);
+  const tipOpen = (tipHovered || tipFocused) && !tipDismissed;
   useEffect(() => {
-    if (!tipInUse) return undefined;
+    if (!tipOpen) return undefined;
     const dismiss = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setTipDismissed(true);
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setTipDismissed(true);
     };
-    document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
-  }, [tipInUse]);
-  const showTipAgain = () => {
-    setTipInUse(true);
+    // Capture, so it is claimed before anything around the card hears it.
+    document.addEventListener('keydown', dismiss, true);
+    return () => document.removeEventListener('keydown', dismiss, true);
+  }, [tipOpen]);
+  const holdByPointer = () => {
+    setTipHovered(true);
     setTipDismissed(false);
   };
-  const releaseTip = () => setTipInUse(false);
+  const holdByFocus = (event: FocusEvent) => {
+    // A whole row shows its tip for keyboard focus only, as in horseBody.css.
+    setTipFocused(!onRegionClick || event.target.matches(':focus-visible'));
+    setTipDismissed(false);
+  };
   const qualityRating = getQualityRating(score);
   const ratingClass = `horse-body-rating--${qualityRating.label.toLowerCase().replace(' ', '-')}`;
   const displayName = getRegionDisplayName(region);
@@ -96,14 +107,18 @@ const ConformationScoreCard = ({
         .filter(Boolean)
         .join(' ')}
       onClick={handleClick}
-      onFocus={showTipAgain}
-      onBlur={releaseTip}
+      onFocus={holdByFocus}
+      onBlur={() => setTipFocused(false)}
       aria-label={`${displayName} conformation score: ${formatScore(score)}, ${qualityRating.label}`}
       data-testid={`conformation-score-card-${region}`}
     >
       <span className="horse-body-name">
         <Name className="horse-body-name__words">{displayName}</Name>
-        <span className="horse-body-info" onMouseEnter={showTipAgain} onMouseLeave={releaseTip}>
+        <span
+          className="horse-body-info"
+          onMouseEnter={holdByPointer}
+          onMouseLeave={() => setTipHovered(false)}
+        >
           {onRegionClick ? (
             <span className="horse-body-info__button">{infoIcon}</span>
           ) : (
