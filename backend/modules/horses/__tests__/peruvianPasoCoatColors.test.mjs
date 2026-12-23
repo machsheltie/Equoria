@@ -74,6 +74,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -134,9 +139,7 @@ const plainChecks = [
 const modifierChecks = [
   ['Seal Brown Roan', 'roan', 3.6667, 0.04, roanRolls, 0.15],
   ['Seal Dun', 'dun', 3.2148, 0.04, dunRolls, 0.15],
-  // Seal Buckskin is three quarters of the coat, Sealskin the fourth shade.
-  ['Seal Buckskin', 'cream', 5.7231, 0.09, creamRolls, 0.15],
-  ['Sealskin', 'cream', 1.9077, 0.09, creamRolls, 0.15],
+  ['Seal Buckskin', 'cream', 7.6308, 0.09, creamRolls, 0.15],
   ['Seal Brown Dunskin', 'cream', 0.3312, 0.09, creamRolls, 0.05],
 ];
 // Share checks on the genotype counts of the 500,000-roll stream of the first block, and the pooled Grey check on the
@@ -250,7 +253,7 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the four
 // the breed's Cream, Dun and Roan genes roll, and all the rest, which it has no gene for. The lockstep test keeps this
 // complete, so a name added to the namer fails here until it is listed.
-const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
+const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -560,7 +563,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     }
   });
 
-  it('names each seal-brown modifier: Seal Brown Roan 3.6667, Seal Dun 3.2148, Seal Buckskin 5.7231, Sealskin 1.9077, Dunskin 0.3312 of founders', () => {
+  it('names each seal-brown modifier: Seal Brown Roan 3.6667, Seal Dun 3.2148, Seal Buckskin 7.6308, Dunskin 0.3312 of founders', () => {
     // Per cent of Seal Brown founders, measured inside the stratum whose forced allele has the stated weight.
     const share = (names, name, weight) => {
       const total = [...names.values()].reduce((sum, count) => sum + count, 0);
@@ -618,7 +621,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
 
   it('rolls the seal brown modifiers it does have by their own names on the whole real profile', () => {
     expect(rollingSealModifierNames).toEqual(modifierChecks.map(([name]) => name));
-    for (const name of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin']) {
+    for (const name of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin']) {
       expect([name, fullSealNames.has(name)]).toEqual([name, true]);
     }
   });
@@ -626,8 +629,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     let notSealBase = 0;
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {

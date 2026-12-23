@@ -29,6 +29,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -152,8 +157,8 @@ describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
     nearTarget(chestnutNames, 23.06, 0.3);
     nearTarget([...blackNames, 'Smoky Black'], 27.15, 0.3);
     nearTarget(palominoNames, 3.45, 0.2);
-    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 3.58, 0.2);
-    nearTarget(['Seal Buckskin', 'Sealskin'], 3.58 * (1 - bayKept), 0.2);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 3.58, 0.2);
+    nearTarget(['Seal Buckskin'], 3.58 * (1 - bayKept), 0.2);
     nearTarget(['Smoky Black'], 3.51, 0.2);
     // the documented cream cost keeps each family within 0.7 points of the bead target
     nearTarget([...bayNames, ...sealBrownNames], 24, 0.7);
@@ -161,8 +166,8 @@ describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
     nearTarget(chestnutNames, 23, 0.7);
     nearTarget([...blackNames, 'Smoky Black'], 27, 0.5);
     nearTarget(palominoNames, 4, 0.7);
-    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 3, 0.7);
-    nearTarget(['Seal Buckskin', 'Sealskin'], 3 * (1 - bayKept), 0.7);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 3, 0.7);
+    nearTarget(['Seal Buckskin'], 3 * (1 - bayKept), 0.7);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -219,7 +224,6 @@ describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

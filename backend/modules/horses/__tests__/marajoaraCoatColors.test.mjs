@@ -36,6 +36,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -220,8 +225,8 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
   it('rolls chestnut 15.59 (bead 17), palomino 4.02 (unlisted), buckskin 9.2 with Seal Buckskin 0.99 (bead 11)', () => {
     near(chestnutNames, chestnutFit);
     near(palominoNames, paloFit);
-    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], buckskinFit);
-    near(['Seal Buckskin', 'Sealskin'], 0.99);
+    near([...buckskinNames, 'Seal Buckskin'], buckskinFit);
+    near(['Seal Buckskin'], 0.99);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -276,7 +281,6 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
-      'Sealskin',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...unexpected]).toEqual([]);

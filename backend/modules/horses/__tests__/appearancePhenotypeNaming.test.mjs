@@ -122,11 +122,15 @@ describe('Multidimensional BayAppearanceProfile (Master Spec §6.2.1, q325/q326,
     expect(darkSootyStandard.compositeName).toBe('Mahogany Bay');
     expect(darkSootyStandard.modifiers).toContain('sooty');
 
-    // extendedShading -> Seal Brown; nearBodyWide -> Sealskin.
+    // extendedShading and nearBodyWide -> Seal Brown. Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and
+    // Q-DESK-1084; they authorise changing this test). Old contract: nearBodyWide was Sealskin. New contract: it takes
+    // the six Seal Brown names, by the same axes as extendedShading.
     expect(buildBayAppearanceProfile({ bayBlackDistribution: 750, bodyToneScore: 500 }).compositeName).toBe(
       'Standard Seal Brown',
     );
-    expect(buildBayAppearanceProfile({ bayBlackDistribution: 900, bodyToneScore: 500 }).compositeName).toBe('Sealskin');
+    expect(buildBayAppearanceProfile({ bayBlackDistribution: 900, bodyToneScore: 500 }).compositeName).toBe(
+      'Standard Seal Brown',
+    );
   });
 
   it('produces Wild Bay and American Saddlebred seal brown from pure molecular bay DNA + bayBlackDistribution', () => {
@@ -154,15 +158,15 @@ describe('Multidimensional BayAppearanceProfile (Master Spec §6.2.1, q325/q326,
     expect(saddlebredSeal.phenotype.baseColorName).toBe('Standard Seal Brown');
     expect(saddlebredSeal.phenotype.bayAppearanceProfile.blackDistribution).toBe('extendedShading');
 
-    const saddlebredSealskin = resolveMolecularPhenotypeName(
+    const nearBodyWideSeal = resolveMolecularPhenotypeName(
       storedGenome,
       source,
       tendencyRecord({ bayBlackDistribution: 910 }),
       { breed: 'American Saddlebred' },
     );
-    expect(saddlebredSealskin.status).toBe('resolved');
-    expect(saddlebredSealskin.phenotype.baseColorName).toBe('Sealskin');
-    expect(saddlebredSealskin.phenotype.bayAppearanceProfile.blackDistribution).toBe('nearBodyWide');
+    expect(nearBodyWideSeal.status).toBe('resolved');
+    expect(nearBodyWideSeal.phenotype.baseColorName).toBe('Standard Seal Brown');
+    expect(nearBodyWideSeal.phenotype.bayAppearanceProfile.blackDistribution).toBe('nearBodyWide');
 
     // Saddlebred Seal Buckskin & Sable Cream Champagne from molecular bay DNA + EXTENDED_SHADING!
     const sealBuckskinRec = molecularRecordFor({ ...wildType, Cr_Cream: 'Cr/n' });

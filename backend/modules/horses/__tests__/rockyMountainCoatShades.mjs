@@ -1,6 +1,10 @@
 // Expected shade shares for rockyMountainCoatColors.test.mjs (Equoria-tdkbo): each color, a genotype that shows it, and the
 // percent of that color each shade takes. Hard-coded from the approved shade tables; never read from the seed under test.
 // Red Roan's table (0.45, 0.35, 0.2) is rounded to 5, 4 and 2 slots of 11 by coatShade.mjs, as in every breed that has it.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 export const shades = [
   [
     'Chestnut',
@@ -85,7 +89,11 @@ export const shades = [
   [
     'Seal Buckskin',
     { A_Agouti: 'At/At', Cr_Cream: 'n/Cr' },
-    { 'Seal Buckskin / light': 25, 'Seal Buckskin': 25, 'Seal Buckskin / dark': 25, Sealskin: 25 },
+    {
+      'Seal Buckskin / light': 33.33333,
+      'Seal Buckskin': 33.33333,
+      'Seal Buckskin / dark': 33.33333,
+    },
   ],
   [
     'Palomino Roan',

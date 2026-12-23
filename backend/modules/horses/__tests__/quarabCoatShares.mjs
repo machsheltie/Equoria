@@ -3,6 +3,10 @@
 // the same calculation reproduces the old tables from the old weights. Hard-coded from exact enumeration of the genotype weights through the real namer; never read from the seed.
 // Hard-coded expectations, percent of the stream (measured by exact enumeration of the genotype weights through the real
 // namer and the shade slots; never read from the seed under test).
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 export const grayShare = 17.73;
 
 export const wholeNames = [
@@ -37,7 +41,7 @@ export const wholeNames = [
   ['Golden Palomino', 0.62712],
   ['Bay Dun', 0.62627],
   ['Dominant White', 0.5],
-  ['Seal Buckskin', 0.44776],
+  ['Seal Buckskin', 0.59701],
   ['Red Dun', 0.41628],
   ['Blue Roan', 0.41211],
   ['Light Palomino', 0.37627],
@@ -49,7 +53,6 @@ export const wholeNames = [
   ['Seal Brown Roan', 0.17128],
   ['Amber Champagne', 0.15767],
   ['Silver Bay', 0.15421],
-  ['Sealskin', 0.14925],
   ['Isabella Palomino', 0.12542],
   ['Buckskin Roan', 0.11672],
   ['Gold Champagne', 0.10567],
@@ -135,7 +138,7 @@ export const rareNames = [
   ['Light Chestnut', 0.20625],
   ['Dark Chestnut', 0.19687],
   ['Liver Chestnut', 0.19687],
-  ['Seal Buckskin', 0.16734],
+  ['Seal Buckskin', 0.22312],
   ['Light Palomino', 0.14063],
   ['Honey Bay', 0.14055],
   ['Copper Buckskin', 0.14055],
@@ -148,7 +151,6 @@ export const rareNames = [
   ['Light Seal Brown', 0.07437],
   ['Mahogany Seal Brown', 0.07437],
   ['Standard Seal Brown', 0.07437],
-  ['Sealskin', 0.05578],
   ['Isabella Palomino', 0.04688],
   ['Wild Amber Champagne', 0.02406],
   ['Wild Bay', 0.02406],
@@ -210,12 +212,11 @@ export const silverNames = [
   ['Light Chestnut', 0.20625],
   ['Dark Chestnut', 0.19687],
   ['Liver Chestnut', 0.19687],
-  ['Seal Buckskin', 0.16734],
+  ['Seal Buckskin', 0.22312],
   ['Light Palomino', 0.14063],
   ['Golden Chestnut', 0.13125],
   ['Dark Palomino', 0.1125],
   ['Chocolate Palomino', 0.075],
-  ['Sealskin', 0.05578],
   ['Isabella Palomino', 0.04688],
 ];
 
@@ -377,7 +378,7 @@ export const families = [
   },
   {
     label: 'Seal Buckskin',
-    names: ['Seal Buckskin', 'Sealskin'],
+    names: ['Seal Buckskin'],
     percent: 0.597,
   },
   {
@@ -578,7 +579,6 @@ export const allRollingNames = [
   'Seal Brown Roan',
   'Seal Buckskin',
   'Seal Dun',
-  'Sealskin',
   'Silver Amber Champagne',
   'Silver Amber Cream Champagne',
   'Silver Amber Cream Dun Champagne',

@@ -65,6 +65,11 @@
  * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
  * contract: a new horse rolls them.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -123,7 +128,7 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 // Seal brown modifiers and the dun coats of every base (Dunalino is cream dun on chestnut, Dunskin on bay, Smoky Grulla on black).
-const sealModifierNames = ['Seal Buckskin', 'Sealskin', 'Seal Dun', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Buckskin', 'Seal Dun', 'Seal Brown Dunskin'];
 const dunNames = [
   'Bay Dun',
   'Red Dun',
@@ -145,7 +150,6 @@ const everyName = [
   ...buckskinNames,
   'Smoky Black',
   'Seal Buckskin',
-  'Sealskin',
   'Wild Buckskin',
   ...dunNames,
   ...greyNames,
@@ -181,11 +185,10 @@ const dunExpected = {
   'Smoky Grulla': 0.05835,
   'Seal Dun': 0.15671,
 };
-// Inside the forced seal brown population: no cream or dun 0.916416, cream 0.043584 (a quarter of it Sealskin), dun 0.038184, both 0.001816.
+// Inside the forced seal brown population: no cream or dun 0.916416, cream 0.043584, dun 0.038184, both 0.001816.
 const sealExpectedShare = {
   plain: 0.916416 / 6,
-  'Seal Buckskin': 0.032688,
-  Sealskin: 0.010896,
+  'Seal Buckskin': 0.043584,
   'Seal Dun': 0.038184,
   'Seal Brown Dunskin': 0.001816,
 };
@@ -494,7 +497,7 @@ function buildChecks(data) {
   checks.push(
     makeCheck(
       'Seal Buckskin inside Buckskin',
-      sumOf(data.buckskin, ['Seal Buckskin', 'Sealskin']),
+      sumOf(data.buckskin, ['Seal Buckskin']),
       buckskinRolls,
       sealShare,
       fitPercent.Buckskin,
@@ -681,9 +684,7 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
 
   it("rolls the buckskin shades at the bead's split, and Seal Buckskin inside it, on the forced buckskin stream", () => {
     expect(
-      [...data.buckskin.keys()].every(name =>
-        [...buckskinNames, 'Seal Buckskin', 'Sealskin', 'Wild Buckskin'].includes(name),
-      ),
+      [...data.buckskin.keys()].every(name => [...buckskinNames, 'Seal Buckskin', 'Wild Buckskin'].includes(name)),
     ).toBe(true);
     expectWithin(check => check.label.startsWith('shade ') && /Buckskin/.test(check.label));
     expectWithin(check => check.label === 'Seal Buckskin inside Buckskin');

@@ -67,6 +67,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -201,7 +206,7 @@ const nameTargets = {
   'Golden Palomino': 0.0282,
   'Silver Seal': 0.0248,
   'Buttermilk Buckskin': 0.0247,
-  'Seal Buckskin': 0.0178,
+  'Seal Buckskin': 0.0237,
   'Silver Bay Dun': 0.0172,
   'Light Palomino': 0.0169,
   Dunskin: 0.0163,
@@ -214,7 +219,6 @@ const nameTargets = {
   'Silver Bay Roan': 0.0077,
   'Buckskin Roan': 0.0077,
   'Palomino Roan': 0.0059,
-  Sealskin: 0.0059,
   'Isabella Palomino': 0.0056,
   'Silver Blue Roan': 0.0049,
   'Silver Seal Brown Dun': 0.0028,
@@ -283,7 +287,7 @@ const neverRollNames = [
 ];
 // Named forced-loci checks: [label, loci, the one name, or every shade name a plain coat rolls (Equoria-j6cg4)].
 const forcedNames = [
-  ['Seal Buckskin', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, ['Seal Buckskin', 'Sealskin']],
+  ['Seal Buckskin', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, 'Seal Buckskin'],
   [
     'Seal Brown Dunskin',
     { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' },
@@ -516,7 +520,7 @@ describe('Estonian Native coat colors (Equoria-yc3bp)', () => {
       'Seal Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
-      'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+      'Seal Buckskin': { light: 0.333, standard: 0.333, dark: 0.333 },
       'Smoky Cream': { standard: 0.5, dark: 0.5 },
       Palomino: { standard: 0.35, golden: 0.25, light: 0.15, dark: 0.12, chocolate: 0.08, isabella: 0.05 },
       Buckskin: { standard: 0.45, golden: 0.28, cream: 0.17, copper: 0.1 },
@@ -566,7 +570,6 @@ describe('Estonian Native coat colors (Equoria-yc3bp)', () => {
     'Seal Brown Roan',
     'Seal Dun',
     'Seal Buckskin',
-    'Sealskin',
     'Seal Brown Dunskin',
     'Silver Seal',
     'Silver Seal Brown Dun',

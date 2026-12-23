@@ -30,6 +30,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -88,7 +93,6 @@ const creamNames = [
   'Buttermilk Buckskin',
   'Copper Buckskin',
   'Seal Buckskin',
-  'Sealskin',
   'Smoky Black',
 ];
 const shadeTargets = [
@@ -107,7 +111,7 @@ const shadeTargets = [
   { names: ['Standard Chestnut'], percent: 7.1098 },
   { names: ['Golden Chestnut'], percent: 1.7162 },
   ...sealNames.map(name => ({ names: [name], percent: 1.0507 })),
-  { names: ['Seal Buckskin', 'Sealskin'], percent: 0.0317, cap: 0.0073 },
+  { names: ['Seal Buckskin'], percent: 0.0317, cap: 0.0073 },
 ];
 const familyTargets = [
   {
@@ -285,8 +289,7 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
   });
 
   it('checks every Seal Brown modifier name the real namer can produce', () => {
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     const choices = {
       A_Agouti: ['At/a', 'At/At'],
       Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
@@ -308,9 +311,9 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
         named.add(dilutedColorName(genotype, roanShows));
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Sealskin', ...absentSealModifierNames]);
+    const checked = new Set(['Seal Brown', 'Seal Buckskin', ...absentSealModifierNames]);
     expect(absentSealModifierNames).toHaveLength(32);
-    expect(checked.size).toBe(35);
+    expect(checked.size).toBe(34);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });

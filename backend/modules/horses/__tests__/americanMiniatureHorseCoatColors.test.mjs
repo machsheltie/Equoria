@@ -48,6 +48,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -79,7 +84,7 @@ const sealBrownNames = [
   'Chocolate Seal Brown',
 ];
 // every modifier on the seal brown base, by its own name
-const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -210,8 +215,8 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     near(family, chestnutNames, 17.25, familyTolerance);
     near(family, [...blackNames, 'Smoky Black'], 11.84, familyTolerance);
     near(family, palominoNames, 4.45, familyTolerance);
-    near(family, [...buckskinNames, 'Seal Buckskin', 'Sealskin'], 4.5, familyTolerance);
-    near(family, ['Seal Buckskin', 'Sealskin'], 0.72, familyTolerance);
+    near(family, [...buckskinNames, 'Seal Buckskin'], 4.5, familyTolerance);
+    near(family, ['Seal Buckskin'], 0.72, familyTolerance);
     near(family, ['Smoky Black'], 2.41, familyTolerance);
   });
 
@@ -291,7 +296,6 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

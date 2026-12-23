@@ -60,6 +60,11 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -159,7 +164,7 @@ const storedShadeWeights = {
   'Seal Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
   'Wild Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
   'Wild Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
-  'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+  'Seal Buckskin': { light: 0.333, standard: 0.333, dark: 0.333 },
   'Smoky Cream': { standard: 0.5, dark: 0.5 },
 };
 

@@ -119,10 +119,11 @@ describe('breed color batch 3: markings and modifiers of new horses', () => {
     expect(shown).toEqual([]);
   });
 
-  it.each(['Senner', 'Spiti Horse'])('%s: carries no cream, so no cream coat and no Sealskin', breed => {
+  it.each(['Senner', 'Spiti Horse'])('%s: carries no cream, so no cream coat', breed => {
+    // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise this change). Old
+    // contract: these breeds have no Sealskin table. New contract: no breed has (sealskinIsGone.test.mjs).
     const { profile } = readBreed(breed);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
-    expect(Object.values(profile.shadeBias).filter(shades => 'sealskin' in shades)).toEqual([]);
   });
 });
 

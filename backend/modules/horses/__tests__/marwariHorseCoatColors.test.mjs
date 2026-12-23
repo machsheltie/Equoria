@@ -85,6 +85,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -169,13 +174,12 @@ const shareTargets = [
   { key: 'Grulla', percent: 0.16934 },
   { key: 'Smoky Black', percent: 0.16934 },
   { key: 'Light Palomino', percent: 0.14918 },
-  { key: 'Seal Buckskin', percent: 0.13717 },
+  { key: 'Seal Buckskin', percent: 0.18289 },
   { key: 'Copper Buckskin', percent: 0.13302 },
   { key: 'Dark Palomino', percent: 0.11935 },
   { key: 'Chocolate Palomino', percent: 0.07956 },
   { key: 'Dunskin', percent: 0.05588 },
   { key: 'Isabella Palomino', percent: 0.04973 },
-  { key: 'Sealskin', percent: 0.04572 },
   { key: 'Dunalino', percent: 0.04144 },
   { key: 'Grulla|light', percent: 0.03387 },
   { key: 'Grulla|standard', percent: 0.03387 },
@@ -249,7 +253,6 @@ const creamAndDunNames = [
   'Copper Buckskin',
   'Wild Buckskin',
   'Seal Buckskin',
-  'Sealskin',
 ];
 const familyShareTargets = [
   {
@@ -303,7 +306,7 @@ const genotypeShareTargets = [
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the three the
 // breed's Cream and true Dun genes roll, and all the rest, which it has no gene for. The namer lockstep test keeps this
 // complete.
-const rollingSealModifierNames = ['Seal Buckskin', 'Sealskin', 'Seal Dun', 'Seal Brown Dunskin'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Seal Dun', 'Seal Brown Dunskin'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -507,11 +510,11 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
     }
   });
 
-  it('keeps the name lists complete: every rolled name with Grey, Dun, Palomino, Buckskin, Sealskin, Smoky or Dunalino in it is listed; no Roan, Silver, Cream or Champagne name rolls', () => {
+  it('keeps the name lists complete: every rolled name with Grey, Dun, Palomino, Buckskin, Smoky or Dunalino in it is listed; no Roan, Silver, Cream or Champagne name rolls', () => {
     expect([...knownNames].filter(name => /Grey$/.test(name)).sort()).toEqual([...greyNames].sort());
-    expect(
-      [...knownNames].filter(name => /Dun|Palomino|Buckskin|Sealskin|Smoky|Grulla|Dunalino/.test(name)).sort(),
-    ).toEqual([...creamAndDunNames].sort());
+    expect([...knownNames].filter(name => /Dun|Palomino|Buckskin|Smoky|Grulla|Dunalino/.test(name)).sort()).toEqual(
+      [...creamAndDunNames].sort(),
+    );
     expect(
       [...knownNames].filter(name => /Roan|Silver|Cream|Cremello|Perlino|Champagne|Pearl|Snowdrop|Sunshine/.test(name)),
     ).toEqual([]);
@@ -604,8 +607,7 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -643,6 +645,6 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
-    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(34);
+    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
   });
 });

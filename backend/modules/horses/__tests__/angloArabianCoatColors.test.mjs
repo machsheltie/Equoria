@@ -46,6 +46,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -91,7 +96,7 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
-const creamNames = [...palominoNames, ...buckskinNames, 'Smoky Black', 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'];
+const creamNames = [...palominoNames, ...buckskinNames, 'Smoky Black', 'Wild Buckskin', 'Seal Buckskin'];
 // Seal Brown modifiers this profile cannot roll: Roan is rn/rn only, Dun is nd1/nd2 only, there is no double Cream.
 const sealModifiersThatCannotRoll = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin'];
 
@@ -327,7 +332,7 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
       expect(sealNamesRolled.has(name)).toBe(false);
       expect(wholeNames.has(name)).toBe(false);
     }
-    expect([...creamClassNames.get('seal').keys()].sort()).toEqual(['Seal Buckskin', 'Sealskin']);
+    expect([...creamClassNames.get('seal').keys()].sort()).toEqual(['Seal Buckskin']);
   });
 
   it('every Grey genotype shows a Grey coat on every base, and single Cream gives each base its own named coats', () => {

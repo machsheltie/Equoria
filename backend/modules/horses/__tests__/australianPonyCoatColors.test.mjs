@@ -95,6 +95,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -492,8 +497,8 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
     near([...blackNames, 'Smoky Black'], 9);
     near(['Smoky Black'], 1.422);
     near(palominoNames, palominoShare);
-    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 3 * buckskinCream);
-    near(['Seal Buckskin', 'Sealskin'], 3 * buckskinCream * (1 - bayKept));
+    near([...buckskinNames, 'Seal Buckskin'], 3 * buckskinCream);
+    near(['Seal Buckskin'], 3 * buckskinCream * (1 - bayKept));
   });
 
   // The documented cost (owner question Q-DESK-721, still open): the bead target against the fitted
@@ -552,7 +557,6 @@ describe('Australian Pony coat colors (Equoria-qb08e)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

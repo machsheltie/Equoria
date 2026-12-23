@@ -81,6 +81,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -207,7 +212,7 @@ const forcedStreams = [
   },
 ];
 // Seal brown modifiers the profile can roll: Dun (D/nd1, D/nd2) and one Cream copy on the seal brown base.
-const rollingSealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
+const rollingSealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 // Every other name the namer gives a seal brown base: the profile has no gene (or no double Cream) for it.
 const absentSealModifierNames = [
   'Seal Brown Roan',
@@ -273,7 +278,7 @@ const shadeTargets = [
   { names: ['Classic Buckskin'], percent: 1.0809 },
   { names: ['Copper Buckskin'], percent: 0.2402 },
   { names: ['Wild Buckskin'], percent: 0.0199 },
-  { names: ['Seal Buckskin', 'Sealskin'], percent: 0.33005 },
+  { names: ['Seal Buckskin'], percent: 0.33005 },
   { names: ['Smoky Black'], percent: 0.12816 },
   { names: ['Golden Palomino'], percent: 0.08 },
   { names: ['Light Palomino'], percent: 0.048 },
@@ -316,7 +321,6 @@ const familyShareTargets = [
       'Copper Buckskin',
       'Wild Buckskin',
       'Seal Buckskin',
-      'Sealskin',
       'Smoky Black',
       'Golden Palomino',
       'Light Palomino',
@@ -515,7 +519,7 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
       'Seal Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
-      'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+      'Seal Buckskin': { light: 0.333, standard: 0.333, dark: 0.333 },
       'Smoky Cream': { standard: 0.5, dark: 0.5 },
       Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
     });
@@ -681,8 +685,7 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {

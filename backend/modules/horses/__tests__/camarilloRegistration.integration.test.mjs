@@ -183,7 +183,9 @@ describe('Camarillo registration eligibility integration (Equoria-5n9gq, Q-DESK-
     expect(nonWhiteFoal.breed.name).toBe('Camarillo White Horse');
     expect(nonWhiteFoal.phenotype.isWhite).toBe(false);
     expect(nonWhiteFoal.phenotype.colorName).not.toBe('Dominant White');
-    expect(nonWhiteFoal.phenotype.colorName).toMatch(/Bay|Chestnut|Black|Seal Brown|Sealskin/);
+    // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise this change).
+    // Old contract: Sealskin counted as a seal brown. New contract: the name is gone.
+    expect(nonWhiteFoal.phenotype.colorName).toMatch(/Bay|Chestnut|Black|Seal Brown/);
   });
 
   it('surfaces breedRegistrationStatus on GET /api/v1/horses/:id without leaking colorGenotype', async () => {

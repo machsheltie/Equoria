@@ -1,6 +1,10 @@
 // Expected founder shares and names for americanIndianHorseCoatColors.test.mjs (Equoria-eawdh). Hard-coded, in percent of
 // each stream, from exact enumeration of the approved genotype weights through the real namer and the shade slots; never
 // read from the seed under test.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 
 export const grayShare = 14;
 
@@ -126,7 +130,6 @@ export const families = [
       'Copper Buckskin',
       'Golden Buckskin',
       'Seal Buckskin',
-      'Sealskin',
       'Wild Buckskin',
     ],
   },
@@ -334,7 +337,7 @@ export const wholeNames = [
   ['Buckskin Roan', 0.3938979],
   ['Bay Dun Roan', 0.3796606],
   ['Smoky Grulla', 0.3697736],
-  ['Seal Buckskin', 0.3665028],
+  ['Seal Buckskin', 0.4886704],
   ['Black Seal Brown', 0.3641073],
   ['Chocolate Seal Brown', 0.3641073],
   ['Dark Seal Brown', 0.3641073],
@@ -358,7 +361,6 @@ export const wholeNames = [
   ['Silver Buckskin', 0.1520308],
   ['Cremello Dun', 0.1486766],
   ['Silver Seal', 0.1306605],
-  ['Sealskin', 0.1221676],
   ['Perlino Dun', 0.1186439],
   ['Seal Perlino', 0.1180667],
   ['Wild Bay', 0.1165143],
@@ -480,7 +482,7 @@ export const rareNames = [
   ['Dark Chestnut', 0.1785],
   ['Liver Chestnut', 0.1785],
   ['Blood Bay', 0.1698912],
-  ['Seal Buckskin', 0.1670625],
+  ['Seal Buckskin', 0.22275],
   ['Copper Buckskin', 0.137412],
   ['Chocolate Palomino', 0.132],
   ['Golden Bay', 0.1274184],
@@ -488,7 +490,6 @@ export const rareNames = [
   ['Golden Chestnut', 0.119],
   ['Isabella Palomino', 0.0825],
   ['Honey Bay', 0.070788],
-  ['Sealskin', 0.0556875],
   ['Black Seal Brown', 0.03825],
   ['Chocolate Seal Brown', 0.03825],
   ['Dark Seal Brown', 0.03825],
@@ -557,11 +558,10 @@ export const silverNames = [
   ['Light Chestnut', 0.187],
   ['Dark Chestnut', 0.1785],
   ['Liver Chestnut', 0.1785],
-  ['Seal Buckskin', 0.1670625],
+  ['Seal Buckskin', 0.22275],
   ['Chocolate Palomino', 0.132],
   ['Golden Chestnut', 0.119],
   ['Isabella Palomino', 0.0825],
-  ['Sealskin', 0.0556875],
 ];
 
 export const sealShades = [

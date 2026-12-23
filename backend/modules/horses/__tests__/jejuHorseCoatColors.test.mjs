@@ -69,6 +69,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -233,7 +238,7 @@ const forcedStreams = forcedStreamSpecs.map(spec => ({ ...spec, count: rollsFor(
 
 // Every name the namer gives a seal brown base with a modifier the Jeju profile has no gene for (the namer lockstep
 // test below keeps this list and rollingSealModifierNames complete).
-const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
+const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -314,8 +319,7 @@ const shadeTargets = [
   { names: ['Classic Palomino'], percent: 0.3647 },
   { names: ['Chocolate Palomino'], percent: 0.0834 },
   { names: ['Isabella Palomino'], percent: 0.0521 },
-  { names: ['Seal Buckskin'], percent: 0.1641 },
-  { names: ['Sealskin'], percent: 0.0547 },
+  { names: ['Seal Buckskin'], percent: 0.2188 },
   { names: ['Wild Buckskin'], percent: 0.0117 },
   { names: ['Bay Dun Roan'], percent: 0.2164 },
   { names: ['Red Dun Roan'], percent: 0.1656 },
@@ -525,7 +529,7 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       'Seal Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
-      'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+      'Seal Buckskin': { light: 0.333, standard: 0.333, dark: 0.333 },
       'Smoky Cream': { standard: 0.5, dark: 0.5 },
     });
   });
@@ -613,8 +617,8 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
 
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
-    // named by the real dilutedColorName. Sealskin is a shade of Seal Buckskin, so it is added by hand.
-    const named = new Set(['Sealskin']);
+    // named by the real dilutedColorName.
+    const named = new Set();
     const choices = {
       A_Agouti: ['At/a', 'At/At'],
       Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
@@ -638,7 +642,7 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
     }
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect(absentSealModifierNames).toHaveLength(29);
-    expect(checked.size).toBe(35);
+    expect(checked.size).toBe(34);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });

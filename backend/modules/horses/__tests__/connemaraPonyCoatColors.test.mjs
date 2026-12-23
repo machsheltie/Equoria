@@ -37,6 +37,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -143,8 +148,8 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
     nearTarget([...bayNames, ...sealBrownNames], 20, 0.3);
     nearTarget(sealBrownNames, 20 * (1 - bayKept), 0.3);
     nearTarget([...blackNames, 'Smoky Black'], 8, 0.3);
-    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 10, 0.3);
-    nearTarget(['Seal Buckskin', 'Sealskin'], 10 * (1 - bayKept), 0.3);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 10, 0.3);
+    nearTarget(['Seal Buckskin'], 10 * (1 - bayKept), 0.3);
     // the documented cream cost keeps these two within 0.4 points of the bead target
     nearTarget(chestnutNames, 3, 0.4);
     // palomino now sits 0.4 below the bead's 2 (documented cost, checked in its own test below)
@@ -201,7 +206,7 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
   it('documented cost: the double-cream coats take about 0.4 points from the base-colour targets (Q-DESK-752)', () => {
     // constants only: the base targets sum to 44 non-gray, non-roan points; double cream is the shortfall
     expect(Math.abs(share([...bayNames, ...sealBrownNames]) * 100 - 20)).toBeLessThan(0.3);
-    expect(Math.abs(share(buckskinNames) * 100 + share(['Seal Buckskin', 'Sealskin']) * 100 - 10)).toBeLessThan(0.3);
+    expect(Math.abs(share(buckskinNames) * 100 + share(['Seal Buckskin']) * 100 - 10)).toBeLessThan(0.3);
     expect(share(doubleCreamNames) * 100).toBeGreaterThan(0.25);
   });
 
@@ -237,7 +242,6 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

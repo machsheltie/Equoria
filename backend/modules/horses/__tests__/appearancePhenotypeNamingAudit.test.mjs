@@ -424,9 +424,16 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
       colorGenotype: sealGenotype,
       storedTendencies: tendencyRecord({ bayBlackDistribution: 900 }),
       family: 'Seal Brown',
-      explicitShade: 'sealskin',
+      explicitShade: 'dark',
     });
-    expect(sealAudit.outcome).toBe('match');
+    // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise changing this file).
+    // Old contract: near-body-wide black was Sealskin whatever the shade, and Sealskin elsewhere was a documented gap.
+    // New contract: Sealskin is gone, so near-body-wide black gets the asked Seal Brown shade and that gap is removed.
+    expect(sealAudit).toMatchObject({
+      outcome: 'match',
+      liveName: 'Dark Seal Brown',
+      molecularName: 'Dark Seal Brown',
+    });
     expect(unexpected).toEqual([]);
   });
 
@@ -456,15 +463,6 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
     expect(bayWildAudit.outcome).toBe('expectedMolecularGap');
     expect(bayWildAudit.reason).toBe('wildBayRequiresRestrictedPoints');
 
-    const sealSkinGap = auditMolecularPhenotypeNaming({
-      storedGenome: buildAppearanceGenomeRecord(genes('seal'), 'Mare'),
-      colorGenotype: genes('seal'),
-      family: 'Seal Brown',
-      explicitShade: 'sealskin',
-    });
-    expect(sealSkinGap.outcome).toBe('expectedMolecularGap');
-    expect(sealSkinGap.reason).toBe('sealskinRequiresNearBodyWide');
-
     const badEdxw = { ...wildType, E_Extension: 'e/e', EDXW: 'INVALID' };
     const badEdxwAudit = auditMolecularPhenotypeNaming({
       storedGenome: buildAppearanceGenomeRecord(badEdxw, 'Mare'),
@@ -473,7 +471,7 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
     expect(badEdxwAudit.outcome).toBe('notComparable');
     expect(badEdxwAudit.unresolvedChannels).toContain('edenWhite');
 
-    // Counterfactual guards prevent Bay/wild and Seal Brown/sealskin from masking M/N mismatches.
+    // Counterfactual guards prevent Bay/wild from masking M/N mismatches.
     const bayMHet = genes('bay mHet');
     const bayMHetWild = auditMolecularPhenotypeNaming({
       storedGenome: buildAppearanceGenomeRecord(bayMHet, 'Mare'),
@@ -482,15 +480,6 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
       explicitShade: 'wild',
     });
     expect(bayMHetWild.reason).not.toBe('wildBayRequiresRestrictedPoints');
-
-    const sealMHet = genes('seal mHet');
-    const sealMHetSkin = auditMolecularPhenotypeNaming({
-      storedGenome: buildAppearanceGenomeRecord(sealMHet, 'Mare'),
-      colorGenotype: sealMHet,
-      family: 'Seal Brown',
-      explicitShade: 'sealskin',
-    });
-    expect(sealMHetSkin.reason).not.toBe('sealskinRequiresNearBodyWide');
   });
 
   it('enforces Round 1 review invariants (unresolved channels, Seal Brown agreement, explicitShade guards, modifier hygiene)', () => {
@@ -533,17 +522,22 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
     expect(badShade.phenotype.baseColorName).toBe('Standard Bay');
     expect(badShade.phenotype.continuousShadeKey).toBe('standard');
 
-    // nearBodyWide stays Sealskin even when passed light, dark, or unknown/prototype explicitShade.
-    for (const shade of ['light', 'dark', '__proto__', 'unknownShade']) {
+    // nearBodyWide names the asked Seal Brown shade; an unknown or prototype explicitShade reads as standard.
+    for (const [shade, name, key] of [
+      ['light', 'Light Seal Brown', 'light'],
+      ['dark', 'Dark Seal Brown', 'dark'],
+      ['__proto__', 'Standard Seal Brown', 'standard'],
+      ['unknownShade', 'Standard Seal Brown', 'standard'],
+    ]) {
       const nbwRes = resolveMolecularPhenotypeName(
         bay.storedGenome,
         bay.source,
         tendencyRecord({ bayBlackDistribution: 900 }),
         { explicitShade: shade },
       );
-      expect(nbwRes.phenotype.baseColorName).toBe('Sealskin');
-      expect(nbwRes.phenotype.continuousShadeKey).toBe('sealskin');
-      expect(nbwRes.phenotype.bayAppearanceProfile.compositeName).toBe('Sealskin');
+      expect(nbwRes.phenotype.baseColorName).toBe(name);
+      expect(nbwRes.phenotype.continuousShadeKey).toBe(key);
+      expect(nbwRes.phenotype.bayAppearanceProfile.compositeName).toBe('Standard Seal Brown');
     }
 
     const wildBayRes = resolveMolecularPhenotypeName(

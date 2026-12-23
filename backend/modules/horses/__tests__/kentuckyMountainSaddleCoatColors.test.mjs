@@ -32,6 +32,11 @@
  * Other seeds tried by scratch script (whole stream, then forced stream): worst deviation 0.095 (Light Chestnut | standard) and
  * 0.082 (Classic Champagne) over seeds 1007, 2007, 3007, 4007, 5007; the shipped seeds pass at 0.15 as well.
  * Phenotype rolls use seeded streams of their own, never the genotype stream. Drives the real generator and color engine.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -107,10 +112,9 @@ const wholeShares = {
   'Silver Bay Roan | standard': 0.1356,
   'Silver Buckskin | light': 0.1175,
   'Silver Buckskin | dark': 0.1175,
-  'Seal Buckskin | light': 0.1049,
-  'Seal Buckskin | standard': 0.1049,
-  'Seal Buckskin | dark': 0.1049,
-  'Sealskin | standard': 0.1049,
+  'Seal Buckskin | light': 0.1399,
+  'Seal Buckskin | standard': 0.1399,
+  'Seal Buckskin | dark': 0.1399,
   'Seal Brown Roan | light': 0.1021,
   'Seal Brown Roan | dark': 0.1021,
   'Silver Bay Roan | light': 0.1017,

@@ -65,6 +65,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -206,7 +211,7 @@ const shadeChecks = [
 const sealShadeChecks = sealBrownNames.map(name => ({ names: [name], percent: sealBrownShare / 6 }));
 const otherNameChecks = [
   { names: ['Smoky Black'], percent: smokyBlack },
-  { names: ['Seal Buckskin', 'Sealskin'], percent: sealBuckskinShare },
+  { names: ['Seal Buckskin'], percent: sealBuckskinShare },
   ...roanNames.map(name => ({ names: [name], percent: roanShares[name] })),
 ];
 const familyChecks = [
@@ -217,7 +222,7 @@ const familyChecks = [
   { label: 'Palomino', names: palominoNames, percent: palominoFamily },
   {
     label: 'Buckskin with Seal Buckskin',
-    names: [...buckskinNames, 'Seal Buckskin', 'Sealskin'],
+    names: [...buckskinNames, 'Seal Buckskin'],
     percent: buckskinFamily,
   },
   { label: 'Roan', names: roanNames, percent: roanFamily },
@@ -241,7 +246,7 @@ const costOfFit = [
   ['roan', 2, roanFamily, -0.0013],
 ];
 
-const rollingSealModifierNames = ['Seal Buckskin', 'Sealskin', 'Seal Brown Roan'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Seal Brown Roan'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -284,7 +289,6 @@ const knownNames = new Set([
   ...buckskinNames,
   ...roanNames,
   'Seal Buckskin',
-  'Sealskin',
   'Wild Buckskin',
 ]);
 
@@ -467,8 +471,7 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -509,10 +512,10 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
   });
 
   it('rolls the two seal brown modifiers it has, Seal Buckskin and Seal Brown Roan, at their fitted shares', () => {
-    expect(rollingSealModifierNames).toEqual(['Seal Buckskin', 'Sealskin', 'Seal Brown Roan']);
+    expect(rollingSealModifierNames).toEqual(['Seal Buckskin', 'Seal Brown Roan']);
     expect(counts.get('Seal Buckskin')).toBeGreaterThan(0);
     expect(counts.get('Seal Brown Roan')).toBeGreaterThan(0);
-    near(['Seal Buckskin', 'Sealskin'], sealBuckskinShare, shadeCap);
+    near(['Seal Buckskin'], sealBuckskinShare, shadeCap);
     near(['Seal Brown Roan'], roanShares['Seal Brown Roan'], shadeCap);
   });
 

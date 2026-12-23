@@ -48,6 +48,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -131,7 +136,7 @@ const wholeTargets = [
   { names: ['Golden Palomino'], percent: 0.3362 },
   { names: ['Buckskin Roan'], percent: 0.3301 },
   { names: ['Smoky Cream'], percent: 0.3056 },
-  { names: ['Seal Buckskin'], percent: 0.3026 },
+  { names: ['Seal Buckskin'], percent: 0.4035 },
   { names: ['Copper Buckskin'], percent: 0.2399 },
   { names: ['Wild Bay'], percent: 0.2074 },
   { names: ['Light Palomino'], percent: 0.2017 },
@@ -142,7 +147,6 @@ const wholeTargets = [
   { names: ['Seal Brown Dunskin'], percent: 0.1205 },
   { names: ['Chocolate Palomino'], percent: 0.1076 },
   { names: ['Cremello Dun'], percent: 0.1014 },
-  { names: ['Sealskin'], percent: 0.1009 },
   { names: ['Smoky Cream Dun'], percent: 0.0913 },
   { names: ['Perlino Roan'], percent: 0.0733 },
   { names: ['Isabella Palomino'], percent: 0.0672 },
@@ -231,7 +235,6 @@ const wholeFamilies = [
       'Golden Palomino',
       'Perlino',
       'Seal Buckskin',
-      'Sealskin',
       'Light Palomino',
       'Dark Palomino',
       'Classic Palomino',
@@ -285,10 +288,9 @@ const sealTargets = [
   { names: ['Black Seal Brown'], percent: 9.85 },
   { names: ['Mahogany Seal Brown'], percent: 9.85 },
   { names: ['Chocolate Seal Brown'], percent: 9.85 },
-  { names: ['Seal Buckskin'], percent: 4.4823 },
+  { names: ['Seal Buckskin'], percent: 5.9764 },
   { names: ['Seal Perlino'], percent: 1.96 },
   { names: ['Seal Brown Dunskin'], percent: 1.7852 },
-  { names: ['Sealskin'], percent: 1.4941 },
   { names: ['Snowcap'], percent: 0.8096 },
   { names: ['Varnish Roan'], percent: 0.7749 },
   { names: ['Fewspot Leopard'], percent: 0.2554 },
@@ -326,7 +328,7 @@ const sealFamilies = [
   },
   {
     label: 'Cream (not Dun or Roan)',
-    names: ['Seal Buckskin', 'Sealskin', 'Seal Perlino'],
+    names: ['Seal Buckskin', 'Seal Perlino'],
     percent: 7.9364,
   },
   {
@@ -428,14 +430,7 @@ const genotypeTargets = {
   },
 };
 // Every seal-brown modifier name the namer produced on the seal-forced stream, each checked by its own name above.
-const sealModifierNames = [
-  'Seal Dun',
-  'Seal Brown Roan',
-  'Seal Buckskin',
-  'Sealskin',
-  'Seal Perlino',
-  'Seal Brown Dunskin',
-];
+const sealModifierNames = ['Seal Dun', 'Seal Brown Roan', 'Seal Buckskin', 'Seal Perlino', 'Seal Brown Dunskin'];
 
 describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
   let breedName;

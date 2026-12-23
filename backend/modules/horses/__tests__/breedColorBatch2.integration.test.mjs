@@ -104,7 +104,7 @@ const old = {
 const listA = {
   Palomino: { standard: 0.35, golden: 0.25, light: 0.15, dark: 0.12, chocolate: 0.08, isabella: 0.05 },
   Buckskin: { standard: 0.45, golden: 0.28, cream: 0.17, copper: 0.1 },
-  'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+  'Seal Buckskin': { light: 0.333, standard: 0.333, dark: 0.333 },
   'Smoky Black': { standard: 1 },
   'Smoky Cream': { standard: 0.5, dark: 0.5 },
   Cremello: three,
@@ -221,6 +221,18 @@ function priorProfile(breed) {
   return previous;
 }
 
+// Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise changing this test). Old
+// contract: Seal Buckskin rolled four even shades, one of them Sealskin, and this migration leaves today's seed file. New
+// contract: the live row has three even shades, because a later migration removed Sealskin; this one still writes the
+// table recorded here.
+const replayed = breed => {
+  const profile = copyOf(seeds[breed].profile);
+  if (newShadeTables[breed]?.['Seal Buckskin']) {
+    profile.shadeBias['Seal Buckskin'] = { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 };
+  }
+  return profile;
+};
+
 const inOrder = rows => [...rows].sort((a, b) => a.id - b.id);
 
 describe('breed color batch 2 in the real database', () => {
@@ -283,7 +295,7 @@ describe('breed color batch 2 in the real database', () => {
     ]);
   });
 
-  it('turns the six old rows into the seeds, changes nothing on a second run, and leaves other rows alone', async () => {
+  it('turns the six old rows into what it wrote, changes nothing on a second run, and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       const stored = [
@@ -294,7 +306,7 @@ describe('breed color batch 2 in the real database', () => {
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
       }
       const wanted = [
-        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: seeds[name].profile })),
+        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: replayed(name) })),
         { id: breeds.length, name: 'Another Breed', breedGeneticProfile: priorProfile('South German Coldblood') },
       ];
       for (const changed of [breeds.length, 0]) {

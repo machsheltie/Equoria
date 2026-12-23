@@ -29,6 +29,11 @@
  * the plain family percent), tolerance 0.15 or less (the Black shades, which need a stream of 420,000 rolls,
  * are in canadianHorseBlackShadeColors.test.mjs); the small Cream coats are checked on a stream
  * with Cream forced on and Grey off, in breed points (share within the stream times 0.985).
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -114,7 +119,7 @@ const palominoNames = [
   'Chocolate Palomino',
   'Isabella Palomino',
 ];
-const sealBuckskinNames = ['Seal Buckskin', 'Sealskin'];
+const sealBuckskinNames = ['Seal Buckskin'];
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin'];
 
 // Family targets, percent of the whole breed.
@@ -289,7 +294,7 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
     }
   });
 
-  it('rolls only Seal Buckskin and its Sealskin shade on a forced seal brown base with Cream', () => {
+  it('rolls only Seal Buckskin on a forced seal brown base with Cream', () => {
     expect([...sealCreamStream.counts.keys()].sort()).toEqual(sealBuckskinNames);
   });
 

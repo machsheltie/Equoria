@@ -39,6 +39,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -236,7 +241,6 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
       ...buckskinNames,
       ...dunNames,
       'Seal Buckskin',
-      'Sealskin',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
@@ -265,10 +269,10 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
     near(sealBrownNames, 28.9 * (1 - bayKept), 0.2);
     near(chestnutNames, 18, 0.3);
     near(blackNames, 27, 0.25);
-    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 0.77, 0.15);
+    near([...buckskinNames, 'Seal Buckskin'], 0.77, 0.15);
     near(palominoNames, 0.48, 0.1);
     // the documented cream cost keeps buckskin within a quarter point of the bead target
-    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 1, 0.3);
+    near([...buckskinNames, 'Seal Buckskin'], 1, 0.3);
   });
 
   it('rolls Smoky Black from cream on black: about 0.70 of the whole breed', () => {

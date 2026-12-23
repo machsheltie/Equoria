@@ -26,6 +26,11 @@
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
  * contract: a new horse rolls them.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -167,7 +172,7 @@ describe('Bidet horse coat colors (Equoria-xqf3y)', () => {
   it('carries seal brown (At) with the ruled 0.64 / 0.32 / 0.04 split and no black base', () => {
     expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
     expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/A': 0.6336, 'A/At': 0.32, 'At/At': 0.04, 'A+/A': 0.0064 });
-    expect(sumNames(/Seal Brown$|^Sealskin$/)).toBeGreaterThan(0);
+    expect(sumNames(/Seal Brown$/)).toBeGreaterThan(0);
     expect(Object.keys(profile.shadeBias.Chestnut)).toEqual(['standard', 'medium', 'light', 'golden', 'dark']);
     expect(Object.keys(profile.shadeBias['Seal Brown'])).toHaveLength(6);
   });

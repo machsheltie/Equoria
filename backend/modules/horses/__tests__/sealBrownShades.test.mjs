@@ -1,18 +1,23 @@
 /**
- * Seal Brown's seven shades (owner ruling 2026-12-08, Equoria-yi7o2).
+ * Seal Brown's six shades (owner ruling 2026-12-08, Equoria-yi7o2).
  *
  * Owner, in chat: "Since we have 6 shades of bay (plus wild bay) and six shades
  * of chestnut, I am adding 3 additional shades of seal brown. We need to update
  * it game-wide: black seal brown, mahogany seal brown and chocolate seal brown."
- * The four existing shades (Standard, Dark, Light, Sealskin) stay; Black,
- * Mahogany and Chocolate Seal Brown join them.
+ * The existing shades (Standard, Dark, Light) stay; Black, Mahogany and
+ * Chocolate Seal Brown join them.
  *
- *   1. The live naming table names all seven, and the four old names are unchanged.
+ * Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084:
+ * "sealskin goes away. All are seal buckskin"; they authorise changing this
+ * test). Old contract: Sealskin was a seventh name, and the dark pipeline gave it
+ * to near-body-wide black. New contract: six names, and near-body-wide black
+ * takes one of the six, by the same axes as extended shading.
+ *
+ *   1. The live naming table names all six, and the three old names are unchanged.
  *   2. Each breed that can be seal brown (American Saddlebred, Morgan) rolls
  *      every one of its shades from its real seed file: the Saddlebred all six
- *      plain shades equally (q270/q296), the Morgan all six too. The seventh name,
- *      Sealskin, needs cream since 2026-12-22 (Equoria-j6cg4).
- *   3. The dark appearance pipeline (Q-GEN-CUTOVER: still dark) names all seven
+ *      plain shades equally (q270/q296), the Morgan all six too.
+ *   3. The dark appearance pipeline (Q-GEN-CUTOVER: still dark) names all six
  *      consistently with the live table: continuous axes reach each name, a
  *      legacy name seeds pigment the dark classifier reads back as that name, and
  *      the equivalence audit matches live for every explicit shade.
@@ -55,7 +60,6 @@ const oldShades = {
   standard: 'Standard Seal Brown',
   dark: 'Dark Seal Brown',
   light: 'Light Seal Brown',
-  sealskin: 'Sealskin',
 };
 const newShades = {
   black: 'Black Seal Brown',
@@ -63,10 +67,7 @@ const newShades = {
   chocolate: 'Chocolate Seal Brown',
 };
 const newNames = Object.values(newShades);
-const allSevenNames = [...Object.values(oldShades), ...newNames];
-// Owner ruling 2026-12-22 (Equoria-j6cg4; authorises these changes to an existing test): Sealskin needs cream, so
-// it is a Seal Buckskin shade. Old contract: seven plain seal browns. New contract: six.
-const plainSealNames = allSevenNames.filter(name => name !== 'Sealskin');
+const plainSealNames = [...Object.values(oldShades), ...newNames];
 
 const sealGenotype = { E_Extension: 'E/e', A_Agouti: 'At/a' };
 
@@ -75,8 +76,8 @@ function seedProfile(breedName) {
   return parseBreedSourceFile(readFileSync(file, 'utf8'), `${breedName}.txt`).profile;
 }
 
-describe('the live naming table names seven Seal Brown shades (Equoria-yi7o2)', () => {
-  it('keeps the four old shades and adds Black, Mahogany and Chocolate Seal Brown', () => {
+describe('the live naming table names six Seal Brown shades (Equoria-yi7o2)', () => {
+  it('keeps the three old shades and adds Black, Mahogany and Chocolate Seal Brown', () => {
     expect(familyShadeNames['Seal Brown']).toEqual({ ...oldShades, ...newShades });
   });
 
@@ -88,7 +89,7 @@ describe('the live naming table names seven Seal Brown shades (Equoria-yi7o2)', 
     expect(phenotype.shade).toBe('standard');
   });
 
-  it('names the four old shades exactly as before', () => {
+  it('names the three old shades exactly as before', () => {
     for (const [shade, name] of Object.entries(oldShades)) {
       expect(calculatePhenotype(sealGenotype, { 'Seal Brown': { [shade]: 1 } }).colorName).toBe(name);
     }
@@ -203,7 +204,7 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
   });
 });
 
-describe('the dark appearance pipeline names all seven consistently (Q-GEN-CUTOVER: still dark)', () => {
+describe('the dark appearance pipeline names all six consistently (Q-GEN-CUTOVER: still dark)', () => {
   function tendencyRecord(values) {
     return {
       recordVersion: appearanceTendencyRecordVersion,
@@ -233,7 +234,7 @@ describe('the dark appearance pipeline names all seven consistently (Q-GEN-CUTOV
     BR1_Brindle1: 'n/n',
   };
 
-  it('continuous axes on extended shading reach every one of the seven names', () => {
+  it('continuous axes on extended shading and near-body-wide black alike reach every one of the six names', () => {
     const cases = [
       [{ pheomelaninDepth: 300, saturation: 500, eumelaninDepth: 500 }, 'Light Seal Brown'],
       [{ pheomelaninDepth: 600, saturation: 500, eumelaninDepth: 500 }, 'Standard Seal Brown'],
@@ -248,18 +249,18 @@ describe('the dark appearance pipeline names all seven consistently (Q-GEN-CUTOV
       expect([axes, cont.colorName]).toEqual([axes, name]);
       // The live table names that shade key the same way.
       expect(familyShadeName('Seal Brown', cont.shadeKey, 0).colorName).toBe(name);
-      const profile = buildBayAppearanceProfile({
-        bayBlackDistribution: 780,
-        bodyToneScore: axes.pheomelaninDepth,
-        saturation: axes.saturation,
-        eumelaninDepth: axes.eumelaninDepth,
-      });
-      expect(profile.compositeName).toBe(name);
+      for (const bayBlackDistribution of [780, 920]) {
+        const profile = buildBayAppearanceProfile({
+          bayBlackDistribution,
+          bodyToneScore: axes.pheomelaninDepth,
+          saturation: axes.saturation,
+          eumelaninDepth: axes.eumelaninDepth,
+        });
+        expect([bayBlackDistribution, profile.compositeName]).toEqual([bayBlackDistribution, name]);
+      }
       reached.add(name);
     }
-    const sealskin = buildBayAppearanceProfile({ bayBlackDistribution: 920, bodyToneScore: 900 });
-    reached.add(sealskin.compositeName);
-    expect([...reached].sort()).toEqual([...allSevenNames].sort());
+    expect([...reached].sort()).toEqual([...plainSealNames].sort());
   });
 
   it('a dark mahogany body on standard points is still Mahogany Bay, never a seal brown', () => {

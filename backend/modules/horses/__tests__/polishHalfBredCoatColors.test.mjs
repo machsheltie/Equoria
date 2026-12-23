@@ -35,6 +35,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -232,7 +237,7 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
     nearFamily([...blackNames, 'Smoky Black'], 11, 0.2);
     nearFamily(['Smoky Black'], 0.12, 0.06);
     nearFamily(palominoNames, 0.25, 0.08);
-    nearFamily([...buckskinNames, wildBuckskin, 'Seal Buckskin', 'Sealskin'], 0.51, 0.1);
+    nearFamily([...buckskinNames, wildBuckskin, 'Seal Buckskin'], 0.51, 0.1);
     // the documented cream cost keeps each listed family within 0.2 points of the bead target, except
     // palomino (0.75 short) and the unlisted buckskin (0.51 over)
     nearFamily([...bayNames, ...sealBrownNames], 46, 0.3);
@@ -297,7 +302,6 @@ describe('Polish Half-bred coat colors (Equoria-q4w64)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

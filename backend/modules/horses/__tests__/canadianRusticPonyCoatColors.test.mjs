@@ -37,6 +37,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -321,7 +326,7 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   it('rolls bay, buckskin, black, chestnut and palomino at the documented fit', () => {
     near(share([...bayNames, ...sealBrownNames]), fitted.bay, 0.2);
     near(share(sealBrownNames), sealTotal, 0.1);
-    near(share([...buckskinNames, 'Seal Buckskin', 'Sealskin']), fitted.buckskin, 0.2);
+    near(share([...buckskinNames, 'Seal Buckskin']), fitted.buckskin, 0.2);
     near(share([...blackNames, 'Smoky Black']), fitted.black, 0.1);
     near(share(chestnutNames), fitted.chestnut, 0.1);
     near(share(palominoNames), fitted.palomino, 0.08);
@@ -344,7 +349,7 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   );
 
   it('names the seal brown modifiers on their own and counts them in their modifier family', () => {
-    for (const name of ['Seal Dun', 'Seal Brown Dunskin', 'Seal Buckskin', 'Sealskin', 'Seal Brown Roan']) {
+    for (const name of ['Seal Dun', 'Seal Brown Dunskin', 'Seal Buckskin', 'Seal Brown Roan']) {
       expect([name, families.has(name)]).toEqual([name, true]);
     }
     expect(profile.shadeBias['Seal Brown']).toEqual({
@@ -418,7 +423,6 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       'Smoky Black',
       ...chestnutNames,

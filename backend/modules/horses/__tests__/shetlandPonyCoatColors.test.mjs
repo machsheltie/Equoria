@@ -53,6 +53,11 @@
  * forced to Cr/Cr, 450,000) Smoky Cream 39.965 (0.3, 4.1), Cremello 16.575 (0.237, 4.2), Perlino 14.757 (0.223, 4.2), Seal Perlino
  * 2.746 (0.105, 4.2). Their shades use evenly spaced rolls, exact to 0.024 points.
  * Five other seed sets were run by script over these new checks and none failed: worst 0.128 points, 2.43 deviations (Perlino).
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -245,11 +250,11 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
 
   it('rolls palomino and buckskin at the documented cream fit, short of palomino 3 and over buckskin 2', () => {
     near(family, palominoNames, palominoFamily, 0.3);
-    near(family, [...buckskinNames, 'Seal Buckskin', 'Sealskin'], buckskinFamily, 0.3);
+    near(family, [...buckskinNames, 'Seal Buckskin'], buckskinFamily, 0.3);
     near(family, ['Smoky Black'], 5.836, 0.3);
     // the cost: one cream rate serves both, so the bead's 3 : 2 cannot be met
     expect(share(family, palominoNames)).toBeLessThan(3);
-    expect(share(family, [...buckskinNames, 'Seal Buckskin', 'Sealskin'])).toBeGreaterThan(2);
+    expect(share(family, [...buckskinNames, 'Seal Buckskin'])).toBeGreaterThan(2);
   });
 
   it('rolls each bay shade at its bead share of the whole breed (seal brown taken out)', () => {
@@ -300,7 +305,7 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     near(shade, ['Golden Buckskin'], 0.28 * plainBuckskin, 0.1);
     near(shade, ['Buttermilk Buckskin'], 0.17 * plainBuckskin, 0.1);
     near(shade, ['Copper Buckskin'], 0.1 * plainBuckskin, 0.1);
-    near(shade, ['Seal Buckskin', 'Sealskin'], sealBuckskin, 0.1);
+    near(shade, ['Seal Buckskin'], sealBuckskin, 0.1);
   });
 
   it('keeps every shade tolerance below the shift a 0.05 change of its own weight would cause', () => {
@@ -340,7 +345,6 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

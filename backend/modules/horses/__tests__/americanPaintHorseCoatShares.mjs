@@ -1,5 +1,9 @@
 // Expected founder shares for americanPaintHorseCoatColors.test.mjs (Equoria-r7v45), percent of each stream. Hard-coded from
 // exact enumeration of the approved genotype weights through the real namer and shade slots; never read from the seed under test.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 export const grayShare = 4.955;
 
 export const wholeNames = [
@@ -43,7 +47,7 @@ export const wholeNames = [
   ['Black Seal Brown', 0.4674206],
   ['Mahogany Seal Brown', 0.4674206],
   ['Chocolate Seal Brown', 0.4674206],
-  ['Seal Buckskin', 0.4095902],
+  ['Seal Buckskin', 0.5461203],
   ['Perlino', 0.4074631],
   ['Smoky Cream', 0.3362392],
   ['Copper Buckskin', 0.3259705],
@@ -57,7 +61,6 @@ export const wholeNames = [
   ['Smoky Grulla', 0.1882939],
   ['Red Dun Roan', 0.1861139],
   ['Wild Bay', 0.1470904],
-  ['Sealskin', 0.1365301],
   ['Gold Cream Champagne', 0.1042253],
   ['Bay Dun Roan', 0.09614721],
   ['Silver Bay', 0.08528122],
@@ -182,7 +185,7 @@ export const rareNames = [
   ['Chocolate Palomino', 0.0825],
   ['Golden Bay', 0.07382728],
   ['Copper Bay', 0.07382728],
-  ['Seal Buckskin', 0.06636094],
+  ['Seal Buckskin', 0.08848125],
   ['Copper Buckskin', 0.05307844],
   ['Isabella Palomino', 0.0515625],
   ['Honey Bay', 0.04101516],
@@ -192,7 +195,6 @@ export const rareNames = [
   ['Black Seal Brown', 0.02279063],
   ['Mahogany Seal Brown', 0.02279063],
   ['Chocolate Seal Brown', 0.02279063],
-  ['Sealskin', 0.02212031],
   ['Wild Bay', 0.007171875],
   ['Wild Amber Champagne', 0.007171875],
   ['Wild Buckskin', 0.004640625],
@@ -279,9 +281,8 @@ export const silverNames = [
   ['Seal Pearl Dun', 0.0911625],
   ['Seal Brown Dunskin', 0.08848125],
   ['Chocolate Palomino', 0.0825],
-  ['Seal Buckskin', 0.06636094],
+  ['Seal Buckskin', 0.08848125],
   ['Isabella Palomino', 0.0515625],
-  ['Sealskin', 0.02212031],
 ];
 
 export const sealShades = [

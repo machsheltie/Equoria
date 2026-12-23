@@ -60,6 +60,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -121,7 +126,7 @@ const silverTargets = [
   { names: ['Silver Perlino'], percent: 0.7347 },
   { names: ['Golden Palomino'], percent: 0.7138 },
   { names: ['Silver Seal Brown Dun'], percent: 0.5257 },
-  { names: ['Seal Buckskin'], percent: 0.4996 },
+  { names: ['Seal Buckskin'], percent: 0.6661 },
   { names: ['Cremello'], percent: 0.4723 },
   { names: ['Silver Dunskin'], percent: 0.4441 },
   { names: ['Light Palomino'], percent: 0.4283 },
@@ -134,7 +139,6 @@ const silverTargets = [
   { names: ['Chocolate Palomino'], percent: 0.2284 },
   { names: ['Palomino Roan'], percent: 0.2149 },
   { names: ['Gold Champagne'], percent: 0.2048 },
-  { names: ['Sealskin'], percent: 0.1665 },
   { names: ['Red Dun Roan'], percent: 0.1577 },
   { names: ['Silver Classic Champagne'], percent: 0.1434 },
   { names: ['Isabella Palomino'], percent: 0.1428 },
@@ -354,7 +358,7 @@ const colourFamilies = {
   ),
   Grey: tail('Dapple Grey|Fleabitten Grey|Light Dapple Grey|Rose Grey|Steel Grey|White Grey'),
   'Cream (not Dun or Roan)': tail(
-    'Buttermilk Buckskin|Chocolate Palomino|Classic Buckskin|Classic Palomino|Copper Buckskin|Cremello|Dark Palomino|Golden Buckskin|Golden Palomino|Isabella Palomino|Light Palomino|Perlino|Seal Buckskin|Seal Perlino|Sealskin|Smoky Black|Smoky Cream|Wild Buckskin|Wild Perlino',
+    'Buttermilk Buckskin|Chocolate Palomino|Classic Buckskin|Classic Palomino|Copper Buckskin|Cremello|Dark Palomino|Golden Buckskin|Golden Palomino|Isabella Palomino|Light Palomino|Perlino|Seal Buckskin|Seal Perlino|Smoky Black|Smoky Cream|Wild Buckskin|Wild Perlino',
   ),
   'Seal Brown': tail(
     'Black Seal Brown|Chocolate Seal Brown|Dark Seal Brown|Light Seal Brown|Mahogany Seal Brown|Standard Seal Brown',

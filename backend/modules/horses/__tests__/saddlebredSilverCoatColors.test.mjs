@@ -16,6 +16,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,10 +37,7 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Saddl
 const breed = 'American Saddlebred';
 const { profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Saddlebred.txt');
 
-const buckskinShades = ['cream', 'golden', 'burnished', 'sealskin'];
-// One Seal Buckskin shade carries its own owner name; the namer folds the shade word into that name.
-const rolledShade = ({ colorName, shade }) => (colorName === 'Sealskin' ? 'sealskin' : shade);
-const nameOfShade = (colorName, shade) => (shade === 'sealskin' ? 'Sealskin' : colorName);
+const buckskinShades = ['cream', 'golden', 'burnished'];
 const perlinoShades = ['cream', 'peachy'];
 const classicChampagneShades = ['faded', 'standard', 'rich'];
 const amberCreamShades = ['light', 'rich', 'dark'];
@@ -146,8 +148,8 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
     const counts = new Map();
     for (let i = 0; i < total; i++) {
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
-      const shade = rolledShade(phenotype);
-      expect(phenotype.colorName).toBe(nameOfShade(colorName, shade));
+      const { shade } = phenotype;
+      expect(phenotype.colorName).toBe(colorName);
       counts.set(shade, (counts.get(shade) ?? 0) + 1);
     }
     expect([...counts.keys()].sort()).toEqual([...shades].sort());
@@ -217,7 +219,6 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
     }
     for (const colorName of [
       'Seal Buckskin',
-      'Sealskin',
       'Seal Perlino',
       'Sable Champagne',
       'Sable Cream Champagne',

@@ -32,6 +32,11 @@
  * plain seal browns with Sealskin, and only some shades of each color. New contract: six even plain seal browns,
  * because Sealskin needs cream, and every shade of each color rolls.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -138,8 +143,7 @@ const forcedNames = [
   ['Silver Bay', { A_Agouti: 'A/a', Z_Silver: 'Z/n' }],
   ['Silver Seal', { A_Agouti: 'At/a', Z_Silver: 'Z/n' }],
   ['Silver Seal', { A_Agouti: 'At/At', Z_Silver: 'Z/n' }],
-  // Sealskin is the fourth Seal Buckskin shade (owner 2026-12-22), so one cream on seal brown gives either name.
-  ['Seal Buckskin', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, ['Seal Buckskin', 'Sealskin']],
+  ['Seal Buckskin', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }],
   ['Seal Dun', { A_Agouti: 'At/a', D_Dun: 'D/nd1' }],
   ['Seal Brown Dunskin', { A_Agouti: 'At/a', D_Dun: 'D/nd1', Cr_Cream: 'n/Cr' }],
   ['Seal Brown Pearl Cream', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl' }],

@@ -51,6 +51,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -118,10 +123,9 @@ const wholeTargets = [
   { names: ['Buttermilk Buckskin'], percent: 0.3549 },
   { names: ['Smoky Black'], percent: 0.3395 },
   { names: ['Copper Buckskin'], percent: 0.2297 },
-  { names: ['Seal Buckskin'], percent: 0.2197 },
+  { names: ['Seal Buckskin'], percent: 0.2929 },
   { names: ['Dunskin'], percent: 0.1442 },
   { names: ['Classic Palomino'], percent: 0.1065 },
-  { names: ['Sealskin'], percent: 0.0732 },
   { names: ['Golden Palomino'], percent: 0.073 },
   { names: ['Light Palomino'], percent: 0.0456 },
   { names: ['Dark Palomino'], percent: 0.0365 },
@@ -185,7 +189,6 @@ const wholeFamilies = [
       'Buttermilk Buckskin',
       'Copper Buckskin',
       'Seal Buckskin',
-      'Sealskin',
       'Classic Palomino',
       'Golden Palomino',
       'Light Palomino',
@@ -207,8 +210,7 @@ const sealTargets = [
   { names: ['Mahogany Seal Brown'], percent: 14.9744 },
   { names: ['Chocolate Seal Brown'], percent: 14.9744 },
   { names: ['Seal Dun'], percent: 6.1536 },
-  { names: ['Seal Buckskin'], percent: 2.8077 },
-  { names: ['Sealskin'], percent: 0.9359 },
+  { names: ['Seal Buckskin'], percent: 3.7436 },
   { names: ['Seal Brown Dunskin'], percent: 0.2564 },
 ];
 const sealFamilies = [
@@ -231,7 +233,7 @@ const sealFamilies = [
   },
   {
     label: 'Cream',
-    names: ['Seal Buckskin', 'Sealskin'],
+    names: ['Seal Buckskin'],
     percent: 3.7436,
   },
 ];
@@ -242,10 +244,9 @@ const creamTargets = [
   { names: ['Buttermilk Buckskin'], percent: 10.9213 },
   { names: ['Smoky Black'], percent: 10.4446 },
   { names: ['Copper Buckskin'], percent: 7.0667 },
-  { names: ['Seal Buckskin'], percent: 6.7595 },
+  { names: ['Seal Buckskin'], percent: 9.0127 },
   { names: ['Dunskin'], percent: 4.4364 },
   { names: ['Classic Palomino'], percent: 3.2756 },
-  { names: ['Sealskin'], percent: 2.2532 },
   { names: ['Golden Palomino'], percent: 2.2462 },
   { names: ['Light Palomino'], percent: 1.4038 },
   { names: ['Dark Palomino'], percent: 1.1231 },
@@ -265,7 +266,6 @@ const creamFamilies = [
       'Buttermilk Buckskin',
       'Copper Buckskin',
       'Seal Buckskin',
-      'Sealskin',
       'Wild Buckskin',
     ],
     percent: 73.7864,
@@ -333,7 +333,6 @@ const knownNames = new Set([
   'Rose Grey',
   'Seal Brown Dunskin',
   'Seal Buckskin',
-  'Sealskin',
   'Seal Dun',
   'Smoky Black',
   'Smoky Grulla',
@@ -374,7 +373,7 @@ const genotypeTargets = {
   PATN1_Pattern1: { 'patn1/patn1': 100 },
 };
 // Every seal-brown modifier name the profile can produce, each checked by its own name on the seal-forced stream.
-const sealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const flagNames = ['hasTobiano', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isAppaloosa', 'isWhite', 'isBrindle'];
 
 describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4mw)', () => {

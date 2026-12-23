@@ -1,4 +1,8 @@
 // Coat name lists and shade splits for americanPaintHorseCoatColors.test.mjs (Equoria-r7v45). Hard-coded.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 export const families = [
   {
     label: 'Dun',
@@ -201,7 +205,7 @@ export const families = [
       'Standard Seal Brown',
     ],
   },
-  { label: 'Seal Buckskin', percent: 0.5461203, names: ['Seal Buckskin', 'Sealskin'] },
+  { label: 'Seal Buckskin', percent: 0.5461203, names: ['Seal Buckskin'] },
 ];
 
 export const sealRolling = [
@@ -327,7 +331,6 @@ export const allRollingNames = [
   'Seal Pearl Dun',
   'Seal Perlino',
   'Seal Perlino Pearl',
-  'Sealskin',
   'Silver Amber Champagne',
   'Silver Amber Cream Champagne',
   'Silver Amber Cream Dun Champagne',

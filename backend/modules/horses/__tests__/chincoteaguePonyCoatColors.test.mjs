@@ -28,6 +28,11 @@
  * Streams (each its own seed): family stream 450000 rolls, tolerance at most 0.3 and at least 4
  * sampling deviations; shade stream 650000 rolls, tolerance at most 0.15 and at least 4 deviations.
  * Five other seed pairs also passed (worst deviation in the bead report) before these were fixed.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -80,7 +85,7 @@ const familyTargets = [
   { label: 'plain Black', names: blackNames, percent: 8.832 },
   { label: 'Palomino', names: palominoNames, percent: 4.17 },
   { label: 'Buckskin', names: [...buckskinNames, 'Wild Buckskin'], percent: 3.893 },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.482 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.482 },
   { label: 'Smoky Black', names: ['Smoky Black'], percent: 2.012 },
   { label: 'double cream', names: doubleCreamNames, percent: 1.102 },
 ];
@@ -189,7 +194,6 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
         ...bayNames,
         ...sealNames,
         'Seal Buckskin',
-        'Sealskin',
         'Wild Buckskin',
         ...chestnutNames,
         ...blackNames,

@@ -50,10 +50,12 @@ const hiddenBase = genotype =>
         ? 'Seal Brown'
         : 'Bay';
 // The namer's own names for each hidden base (every shade of each family).
+// Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise this change).
+// Old contract: Sealskin counted as a seal brown. New contract: the name is gone.
 const baseNamePattern = {
   Chestnut: /Chestnut$/,
   Black: /^(Nonfading|Fading) Black$/,
-  'Seal Brown': /Seal Brown$|^Sealskin$/,
+  'Seal Brown': /Seal Brown$/,
   Bay: /Bay$/,
 };
 

@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { coatImages } from '../data/coatImages.mjs';
 import { loadBreedSourceRows } from '../../../seed/syncBreedGeneticProfiles.mjs';
 
 const migrationPath = fileURLToPath(
@@ -291,12 +292,16 @@ describe('stored horses', () => {
     expect(row.imageUrl).toBe(buckskinPicture);
   }, 120000);
 
-  it('has a Standard Seal Brown picture in every breed folder with a Seal Buckskin one', () => {
-    for (const folder of ['abyssinian', 'adaev', 'aegidienberger', 'akhal-teke', 'american_saddlebred', 'morgan']) {
-      for (const picture of ['sealbuckskin', 'standardsealbrown']) {
-        const file = `${publicDir}/images/breeds/${folder}/${picture}.webp`;
-        expect([folder, picture, existsSync(file)]).toEqual([folder, picture, true]);
-      }
+  it('has a Standard Seal Brown picture beside every Seal Buckskin one', () => {
+    const painted = Object.entries(coatImages).filter(([, { colors }]) => colors[sealBuckskin]);
+    expect(painted.length).toBeGreaterThan(3);
+    for (const [breed, { folder, colors }] of painted) {
+      expect([breed, colors[sealBuckskin], colors['Standard Seal Brown']]).toEqual([
+        breed,
+        'sealbuckskin.webp',
+        'standardsealbrown.webp',
+      ]);
+      expect([breed, existsSync(`${publicDir}${folder}/standardsealbrown.webp`)]).toEqual([breed, true]);
     }
   });
 });

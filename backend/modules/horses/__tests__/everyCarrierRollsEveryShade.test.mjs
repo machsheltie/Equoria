@@ -3,7 +3,11 @@
  *
  * Owner rulings: 2026-12-17 (all shades of chestnut, bay, grey and seal brown in every carrier),
  * Q-DESK-1052 (palomino and buckskin too) and 2026-12-22 (Wild Bay in every bay breed, Liver
- * Chestnut in every chestnut breed, Sealskin only with cream, and every combination a breed's genes can make).
+ * Chestnut in every chestnut breed, and every combination a breed's genes can make).
+ *
+ * Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away. All are seal
+ * buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, and plain seal browns never are.
  *
  * Reads the real seed files and drives the real color engine; the rolls are evenly spaced instead
  * of random, so a shade weighted 0.05 or more is always met. The names are written out here, never
@@ -190,25 +194,41 @@ describe('every carrier rolls every shade (Equoria-j6cg4)', () => {
     }
   });
 
-  it('Sealskin needs cream: seal horses with one cream roll it, plain seal browns never do', () => {
-    // Owner 2026-12-22: "Sealskin is basically the seal version of buckskin."
+  it('every seal horse with one cream is Seal Buckskin, in three even shades, and plain seal browns never are', () => {
+    const rolls = 300;
     const off = [];
+    let checked = 0;
     for (const [name, profile] of profiles) {
-      if (!carries(profile, 'E_Extension', 'E') || !carries(profile, 'A_Agouti', 'At') || alwaysDun(profile)) {
+      if (!carries(profile, 'E_Extension', 'E') || !carries(profile, 'A_Agouti', 'At')) {
         continue;
       }
-      const plainSeal = spread(sealBrown, profile, phenotype => phenotype.colorName);
-      if (plainSeal.includes('Sealskin')) {
-        off.push(`${name}: Sealskin without cream`);
+      if (spread(sealBrown, profile, phenotype => phenotype.colorName).includes('Seal Buckskin')) {
+        off.push(`${name}: Seal Buckskin without cream`);
       }
-      if (hasCream(profile)) {
-        const creamSeal = spread({ ...sealBrown, Cr_Cream: 'Cr/n' }, profile, phenotype => phenotype.colorName);
-        if (creamSeal.join() !== 'Seal Buckskin,Sealskin') {
-          off.push(`${name}: seal with one cream is ${creamSeal.join(', ')}`);
-        }
+      if (!hasCream(profile)) {
+        continue;
+      }
+      checked++;
+      const counts = new Map();
+      for (let i = 0; i < rolls; i++) {
+        const { colorName, shade } = calculatePhenotype(
+          { ...sealBrown, Cr_Cream: 'Cr/n' },
+          profile.shadeBias,
+          () => (i + 0.5) / rolls,
+        );
+        const coat = `${colorName}/${shade}`;
+        counts.set(coat, (counts.get(coat) ?? 0) + 1);
+      }
+      // The Saddlebred's three shades have their own words.
+      const words = name === 'American Saddlebred' ? ['burnished', 'cream', 'golden'] : three;
+      const wanted = words.map(word => `Seal Buckskin/${word}: 100`).join();
+      const got = [...counts].map(([coat, count]) => `${coat}: ${count}`).sort();
+      if (got.join() !== wanted) {
+        off.push(`${name}: seal with one cream is ${got.join(', ')}`);
       }
     }
     expect(off).toEqual([]);
+    expect(checked).toBeGreaterThan(100);
   });
 
   it('two cream carriers can have a cremello foal in every breed that carries cream and chestnut', () => {

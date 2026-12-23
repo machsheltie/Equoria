@@ -63,6 +63,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -179,8 +184,8 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: blackNames, percent: 9.0828 },
   { label: 'Chestnut (plain)', names: chestnutNames, percent: 4.77 },
 ];
-// The old Seal Brown had a seventh shade, Sealskin; it needs cream since 2026-12-22 (Equoria-j6cg4).
-const oldSealNames = [...sealNames, 'Sealskin'];
+// The old Seal Brown had a seventh shade; no plain seal brown has it since 2026-12-22 (Equoria-j6cg4).
+const oldSealNames = [...sealNames, 'old seventh shade'];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
 const oldShares = {
   'Bay Dun': 33.3446,
@@ -204,7 +209,7 @@ const oldShares = {
   'Grey (any)': 2,
 };
 const newShares = {
-  Sealskin: 0,
+  'old seventh shade': 0,
   ...Object.fromEntries(nameTargets.filter(t => t.names.length === 1).map(t => [t.names[0], t.percent])),
   'Dark Chestnut + Liver Chestnut': 1.0017,
   'Grey (any)': 0,

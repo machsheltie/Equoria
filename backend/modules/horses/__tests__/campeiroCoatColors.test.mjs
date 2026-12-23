@@ -32,6 +32,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -177,10 +182,10 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
   it('rolls bay (with seal brown), buckskin (with Seal Buckskin) and black (with Smoky Black) at the targets', () => {
     nearTarget([...bayNames, ...sealBrownNames], 40 / unknownKept, 0.25);
     nearTarget(sealBrownNames, (40 / unknownKept) * (1 - bayKept), 0.15);
-    nearTarget([...buckskinNames, 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'], 29 / unknownKept, 0.25);
+    nearTarget([...buckskinNames, 'Wild Buckskin', 'Seal Buckskin'], 29 / unknownKept, 0.25);
     nearTarget(['Wild Bay'], (40 / unknownKept) * bayKept * (1 - plainKept), 0.08);
     nearTarget(['Wild Buckskin'], (29 / unknownKept) * bayKept * (1 - plainKept), 0.08);
-    nearTarget(['Seal Buckskin', 'Sealskin'], (29 / unknownKept) * (1 - bayKept), 0.15);
+    nearTarget(['Seal Buckskin'], (29 / unknownKept) * (1 - bayKept), 0.15);
     nearTarget([...blackNames, 'Smoky Black'], blackFamily, 0.2);
     nearTarget(['Smoky Black'], blackFamily * creamShare, 0.15);
   });
@@ -250,7 +255,6 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...buckskinNames,
       'Smoky Black',

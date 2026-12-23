@@ -59,8 +59,10 @@ function expectedPicture(breedName, folder, { colorName }) {
   if (breedName === 'Alter Real' && colorName === 'White Grey') {
     return defaultHorseImageUrl; // not painted yet
   }
-  // Owner ruling 2026-12-23: Sealskin is Seal Buckskin. Dominant White Sabino has shared a picture since q315.
-  const shown = { Sealskin: 'Seal Buckskin', 'Dominant White Sabino': 'Dominant White' }[colorName] ?? colorName;
+  // Dominant White Sabino has shared a picture since q315. Equoria-jrqpy (owner rulings 2026-12-23,
+  // chat-1223-no-sealskin and Q-DESK-1084; they authorise this change). Old contract: a new horse could be named
+  // Sealskin and showed Seal Buckskin. New contract: no horse has that name.
+  const shown = colorName === 'Dominant White Sabino' ? 'Dominant White' : colorName;
   return `${folder}/${shown.toLowerCase().replaceAll(' ', '')}.webp`;
 }
 

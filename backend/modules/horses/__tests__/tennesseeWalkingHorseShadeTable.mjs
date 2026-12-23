@@ -1,5 +1,9 @@
 // Tennessee Walking Horse shade tables (Equoria-a44iv): [color, the loci that make it, percent of each name or of
 // "name / shade" where the shade is stored beside the name]. Hard-coded; never read from the seed under test.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 export const shades = [
   [
     'Chestnut',
@@ -117,7 +121,11 @@ export const shades = [
   [
     'Seal Buckskin',
     { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' },
-    { 'Seal Buckskin / light': 25, 'Seal Buckskin': 25, 'Seal Buckskin / dark': 25, Sealskin: 25 },
+    {
+      'Seal Buckskin / light': 33.33333,
+      'Seal Buckskin': 33.33333,
+      'Seal Buckskin / dark': 33.33333,
+    },
   ],
   [
     'Red Dun Roan',

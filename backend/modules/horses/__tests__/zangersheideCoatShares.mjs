@@ -1,6 +1,10 @@
 // Expected coat shares for zangersheideCoatColors.test.mjs (Equoria-tt8bz). Hard-coded, in percent of each
 // stream, from an exact enumeration of the approved genotype weights through the real namer; never read from the seed
 // under test.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 export const expected = {
   gray: 20,
   genotypes: [
@@ -54,19 +58,18 @@ export const expected = {
     ['Classic Palomino', 0.042],
     ['Buttermilk Buckskin', 0.032468],
     ['Golden Palomino', 0.03],
-    ['Seal Buckskin', 0.02352],
+    ['Seal Buckskin', 0.03136],
     ['Copper Buckskin', 0.0190988],
     ['Light Palomino', 0.018],
     ['Dark Palomino', 0.0144],
     ['Chocolate Palomino', 0.0096],
-    ['Sealskin', 0.00784],
   ],
   wholeRare: ['Isabella Palomino', 'Wild Buckskin'],
   forced: [
     ['Wild Buckskin', 9.375],
     ['Smoky Black', 9.375],
     ['Wild Bay', 9.375],
-    ['Seal Buckskin', 7.0313],
+    ['Seal Buckskin', 9.3751],
     ['Fading Black', 4.6875],
     ['Nonfading Black', 4.6875],
     ['Standard Bay', 4.5938],
@@ -76,7 +79,6 @@ export const expected = {
     ['Standard Chestnut', 3.625],
     ['Golden Palomino', 3.125],
     ['Golden Buckskin', 2.625],
-    ['Sealskin', 2.3438],
     ['Light Palomino', 1.875],
     ['Buttermilk Buckskin', 1.5938],
     ['Black Seal Brown', 1.5625],
@@ -185,10 +187,9 @@ export const expected = {
         Cr_Cream: 'n/Cr',
       },
       {
-        'Seal Buckskin / light': 25,
-        'Seal Buckskin': 25,
-        'Seal Buckskin / dark': 25,
-        Sealskin: 25,
+        'Seal Buckskin / light': 33.33333,
+        'Seal Buckskin': 33.33333,
+        'Seal Buckskin / dark': 33.33333,
       },
     ],
     [

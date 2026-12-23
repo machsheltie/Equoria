@@ -36,6 +36,11 @@
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
  * The Cream stream now rolls every palomino and buckskin shade, Wild Buckskin and Sealskin. The table above holds the
  * figures measured before these rulings.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
@@ -101,8 +106,7 @@ const creamChecks = [
   ['buckskin buttermilk', 4.3139, 0.15],
   ['buckskin copper', 2.5376, 0.15],
   ['Wild Buckskin', 0.224, 0.03],
-  ['Seal Buckskin', 3.3, 0.15],
-  ['Sealskin', 1.1, 0.15],
+  ['Seal Buckskin', 4.4, 0.15],
   ['Smoky Black', 10, 0.15],
 ];
 const sealChecks = sealBrownNames.map(name => [name, 100 / 6, 0.15]);
@@ -122,14 +126,7 @@ const buckskinShadeChecks = [
   ['Copper Buckskin', 10, 0.15],
 ];
 const namesOf = family => Object.values(family).flat();
-const creamNames = [
-  ...namesOf(palomino),
-  ...namesOf(buckskin),
-  'Wild Buckskin',
-  'Seal Buckskin',
-  'Sealskin',
-  'Smoky Black',
-];
+const creamNames = [...namesOf(palomino), ...namesOf(buckskin), 'Wild Buckskin', 'Seal Buckskin', 'Smoky Black'];
 const creamNamesByLabel = {
   ...Object.fromEntries(
     Object.entries({ palomino, buckskin }).flatMap(([family, shades]) =>
@@ -138,7 +135,6 @@ const creamNamesByLabel = {
   ),
   'Wild Buckskin': ['Wild Buckskin'],
   'Seal Buckskin': ['Seal Buckskin'],
-  Sealskin: ['Sealskin'],
   'Smoky Black': ['Smoky Black'],
 };
 
@@ -228,7 +224,7 @@ describe('Tori horse coat colors on forced streams (Equoria-3i8kk)', () => {
       ...palominoShadeChecks.map(check => [...check, familyShadeRolls]),
       ...buckskinShadeChecks.map(check => [...check, familyShadeRolls]),
     ];
-    expect(rows).toHaveLength(30);
+    expect(rows).toHaveLength(29);
     expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sdOfShare(share, rolls) < 4)).toEqual([]);
     expect(rows.filter(([, share, tolerance]) => tolerance >= share / 2)).toEqual([]);
   });

@@ -36,6 +36,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -265,7 +270,6 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
       ...palominoNames,
       ...buckskinNames,
       'Seal Buckskin',
-      'Sealskin',
       'Smoky Black',
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
@@ -310,7 +314,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealOf('Bay', sealBrownNames) - 37.0855 * sealShare)).toBeLessThan(0.1);
-    expect(Math.abs(sealOf('Buckskin', ['Seal Buckskin', 'Sealskin']) - 1.5452 * sealShare)).toBeLessThan(0.02);
+    expect(Math.abs(sealOf('Buckskin', ['Seal Buckskin']) - 1.5452 * sealShare)).toBeLessThan(0.02);
     // roan on a seal brown base (At/At or At/a on a non-chestnut base) is named Seal Brown Roan: the
     // roan family 5.0018 percent times 0.7 times 0.0578
     expect(

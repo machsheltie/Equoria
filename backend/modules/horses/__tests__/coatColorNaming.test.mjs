@@ -238,7 +238,6 @@ const familyShades = [
   ['seal', 'Seal Brown', 'standard', 'Standard Seal Brown'],
   ['seal', 'Seal Brown', 'dark', 'Dark Seal Brown'],
   ['seal', 'Seal Brown', 'light', 'Light Seal Brown'],
-  ['seal', 'Seal Brown', 'sealskin', 'Sealskin'],
 ];
 
 describe("owner's coat color names (Equoria-7woyj)", () => {
@@ -271,13 +270,11 @@ describe("owner's coat color names (Equoria-7woyj)", () => {
   it('every family shade has an owner name and no family word is ever a color', () => {
     for (const [family, shades] of Object.entries(familyShadeNames)) {
       expect(shades.standard).toBeTruthy();
-      // Seal Buckskin is the owner's own color name and a family since Sealskin joined it (owner ruling
-      // 2026-12-22, Equoria-j6cg4; authorises this change to an existing test).
-      if (family === 'Seal Buckskin') {
-        expect(shades).toEqual({ standard: 'Seal Buckskin', sealskin: 'Sealskin' });
-      } else {
-        expect(Object.values(shades).flat()).not.toContain(family);
-      }
+      // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away. All are seal buckskin";
+      // they authorise changing this test). Old contract: Sealskin was a shade name, so Seal Buckskin was a family
+      // that kept its own word. New contract: Sealskin is gone, Seal Buckskin is a plain name, and every family obeys
+      // this rule.
+      expect(Object.values(shades).flat()).not.toContain(family);
     }
   });
 

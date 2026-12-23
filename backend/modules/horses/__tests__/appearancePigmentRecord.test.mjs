@@ -268,8 +268,10 @@ describe('legacy shade labels seed bounded legacyInferred evidence (spec §17)',
     expect(blood.provenance.axes.pigmentSaturation).toBe('legacyInferred');
   });
 
-  it('Wild Bay and Sealskin state black distribution only, so they seed no pigment axis', () => {
-    for (const colorName of ['Wild Bay', 'Sealskin', 'Dapple Grey', 'Dominant White']) {
+  // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise this change). Old
+  // contract: Sealskin was a second name that seeded no axis. New contract: the name is gone.
+  it('Wild Bay states black distribution only, so it seeds no pigment axis', () => {
+    for (const colorName of ['Wild Bay', 'Dapple Grey', 'Dominant White']) {
       const block = legacy(3, { colorName });
       expect(Object.values(block.provenance.axes)).not.toContain('legacyInferred');
       expect(block.provenance.labelSource).toBe('none');

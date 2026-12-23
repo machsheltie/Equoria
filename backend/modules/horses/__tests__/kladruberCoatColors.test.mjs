@@ -57,6 +57,11 @@
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
  * contract: a new horse rolls them.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -169,8 +174,8 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 36.75 },
   { label: 'Grey (all names)', names: greyNames, percent: 50 },
 ];
-// The old Seal Brown had a seventh shade, Sealskin; it needs cream since 2026-12-22 (Equoria-j6cg4).
-const oldSealNames = [...sealNames, 'Sealskin'];
+// The old Seal Brown had a seventh shade; no plain seal brown has it since 2026-12-22 (Equoria-j6cg4).
+const oldSealNames = [...sealNames, 'old seventh shade'];
 // Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
 const oldShares = {
   'Standard Bay': 12.544,

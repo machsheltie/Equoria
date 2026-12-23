@@ -53,6 +53,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -143,7 +148,7 @@ const wholeNames = [
   ['Buttermilk Buckskin', 0.35548],
   ['Blue Roan', 0.3402],
   ['Light Palomino', 0.29094],
-  ['Seal Buckskin', 0.25503],
+  ['Seal Buckskin', 0.34004],
   ['Wild Bay', 0.24654],
   ['Dark Palomino', 0.23275],
   ['Copper Buckskin', 0.20911],
@@ -152,7 +157,6 @@ const wholeNames = [
   ['Seal Brown Roan', 0.10424],
   ['Isabella Palomino', 0.09698],
   ['Dunskin', 0.08789],
-  ['Sealskin', 0.08501],
   ['Dunalino', 0.08082],
   ['Smoky Grulla', 0.04803],
   ['Buckskin Roan', 0.04305],
@@ -210,7 +214,7 @@ const rareNames = [
   ['Seal Brown Dunskin', 0.3835],
   ['Light Palomino', 0.32812],
   ['Golden Chestnut', 0.30625],
-  ['Seal Buckskin', 0.28763],
+  ['Seal Buckskin', 0.38351],
   ['Dark Palomino', 0.2625],
   ['Honey Bay', 0.23583],
   ['Copper Buckskin', 0.23583],
@@ -222,7 +226,6 @@ const rareNames = [
   ['Mahogany Seal Brown', 0.12783],
   ['Standard Seal Brown', 0.12783],
   ['Isabella Palomino', 0.10937],
-  ['Sealskin', 0.09588],
   ['Wild Bay', 0.04144],
   ['Wild Buckskin', 0.02072],
   ['Wild Buckskin Pearl', 0.02072],
@@ -301,7 +304,7 @@ const wholeFamilies = [
     ],
     percent: 4.5634,
   },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.34 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.34 },
 ];
 const rareFamilies = [
   {
@@ -377,7 +380,7 @@ const rareFamilies = [
     ],
     percent: 0.767,
   },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.3835 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.3835 },
 ];
 
 const sealShades = [
@@ -423,14 +426,7 @@ const flagShares = [
   ['hasSabino', 6],
 ];
 const neverFlags = ['hasFrameOvero', 'hasSplash', 'isAppaloosa', 'isBrindle', 'isWhite'];
-const sealRolling = [
-  'Seal Brown Dunskin',
-  'Seal Brown Pearl Cream',
-  'Seal Brown Roan',
-  'Seal Buckskin',
-  'Sealskin',
-  'Seal Dun',
-];
+const sealRolling = ['Seal Brown Dunskin', 'Seal Brown Pearl Cream', 'Seal Brown Roan', 'Seal Buckskin', 'Seal Dun'];
 const allRollingNames = [...new Set([...wholeNames, ...rareNames].map(([name]) => name))];
 
 const forcedProfile = (profile, forced) => {
@@ -684,8 +680,7 @@ describe('Mangalarga coat colors (Equoria-doqnk)', () => {
   });
 
   it('names every Seal Brown coat the real namer can produce here: a name added to the namer fails until it is listed', () => {
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of profile.allowedAlleles.Cr_Cream) {
         for (const Prl_Pearl of profile.allowedAlleles.Prl_Pearl) {

@@ -53,6 +53,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -250,8 +255,7 @@ const nameChecks = [
   { names: ['Buckskin Roan'], percent: 0.056 },
   { names: ['Perlino Roan'], percent: 0.0631 },
   { names: ['Smoky Black'], percent: exact.smokyBlack },
-  { names: ['Seal Buckskin'], percent: 0.8578 },
-  { names: ['Sealskin'], percent: 0.2859 },
+  { names: ['Seal Buckskin'], percent: 1.1437 },
   // Wild Bay and its cream coats come from the A+ allele, not from a shade weight (Equoria-j6cg4).
   { names: ['Wild Bay'], percent: 0.24 },
   { names: ['Wild Buckskin'], percent: 0.0454 },
@@ -269,7 +273,7 @@ const familyChecks = [
   { label: 'palomino', names: palominoNames, percent: exact.palomino },
   {
     label: 'buckskin with Seal Buckskin',
-    names: [...buckskinNames, 'Seal Buckskin', 'Sealskin'],
+    names: [...buckskinNames, 'Seal Buckskin'],
     percent: buckskinFamily,
   },
   { label: 'plain buckskin', names: buckskinNames, percent: exact.buckskinPlain },
@@ -296,7 +300,7 @@ const locusChecks = [
 
 // Seal brown modifier names the real namer can produce besides the plain family (Seal Brown, named by shade): the
 // three the breed's cream and roan genes roll, and the 30 it has no gene for. The lockstep test keeps this complete.
-const rollingSealModifierNames = ['Seal Buckskin', 'Sealskin', 'Seal Perlino', 'Seal Brown Roan'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Seal Perlino', 'Seal Brown Roan'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -343,7 +347,6 @@ const knownNames = new Set([
   ...cremelloNames,
   ...roanNames,
   'Seal Buckskin',
-  'Sealskin',
 ]);
 
 const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
@@ -543,8 +546,7 @@ describe('Sandalwood Pony coat colors (Equoria-f9ys0)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin, so the shadeless namer below cannot say it.
-    const producedNames = new Set(['Sealskin']);
+    const producedNames = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -579,7 +581,7 @@ describe('Sandalwood Pony coat colors (Equoria-f9ys0)', () => {
         }
       }
     }
-    expect(rollingSealModifierNames).toHaveLength(4);
+    expect(rollingSealModifierNames).toHaveLength(3);
     expect(absentSealModifierNames).toHaveLength(30);
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...producedNames].filter(name => !checked.has(name)).sort()).toEqual([]);

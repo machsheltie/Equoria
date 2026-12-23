@@ -135,7 +135,11 @@ const familyOf = new Map(
 
 /**
  * Proves absences on the whole allowed list rather than on a sample: every coat name (before the shade roll, gray as one)
- * that any allowed genotype can be, and where Sealskin can come from.
+ * that any allowed genotype can be, and what Seal Buckskin needs.
+ *
+ * Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away. All are seal
+ * buckskin"; they authorise changing this suite). Old contract: Sealskin was a Seal Buckskin shade. New contract: no
+ * shade table has it.
  */
 export function describeAllowedCoats(breed, expected) {
   describe(`${breed}: every genotype the seed allows`, () => {
@@ -154,11 +158,9 @@ export function describeAllowedCoats(breed, expected) {
       expect([...new Set(named.map(([, name]) => name))].sort()).toEqual(expected.everyName);
     });
 
-    it('rolls Sealskin only as a Seal Buckskin shade, which needs cream', () => {
+    it('has no Sealskin in any shade table, and Seal Buckskin needs cream', () => {
       const tables = Object.entries(profile.shadeBias).filter(([, shades]) => 'sealskin' in shades);
-      expect(tables.map(([color]) => color)).toEqual(
-        expected.everyName.includes('Seal Buckskin') ? ['Seal Buckskin'] : [],
-      );
+      expect(tables.map(([color]) => color)).toEqual([]);
       const without = named.filter(
         ([genotype, name]) => name === 'Seal Buckskin' && genotype.Cr_Cream !== 'n/Cr',
       );

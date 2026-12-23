@@ -1,4 +1,8 @@
 // American Indian Horse: every combined or shaded coat, the loci that make it, and its shade shares in percent.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 import { threeShades } from './threeShades.mjs';
 
 // Every shade entry a horse of this breed can show: [color, the loci that make it over a plain base, expected percent of
@@ -188,7 +192,11 @@ export const shadeTable = [
   [
     'Seal Buckskin',
     { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' },
-    { 'Seal Buckskin / light': 25, 'Seal Buckskin': 25, 'Seal Buckskin / dark': 25, Sealskin: 25 },
+    {
+      'Seal Buckskin / light': 33.33333,
+      'Seal Buckskin': 33.33333,
+      'Seal Buckskin / dark': 33.33333,
+    },
   ],
   threeShades('Bay Roan', { E_Extension: 'E/e', A_Agouti: 'A/a', Rn_Roan: 'Rn/rn' }),
   threeShades('Seal Brown Roan', { E_Extension: 'E/e', A_Agouti: 'At/a', Rn_Roan: 'Rn/rn' }),

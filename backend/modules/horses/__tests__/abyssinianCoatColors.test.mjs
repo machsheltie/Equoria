@@ -69,6 +69,11 @@
  *   Smoky Cream Dun        0.0083   0.0049     0.460
  *   Wild Bay (no shade)    2.2731   0.0808         -
  * Worst deviation over five other seeds (11, 222, 3333, 44444, 555555): 2.94 deviations (whole), 3.06 (forced).
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -188,10 +193,9 @@ const families = [
     0.416,
     'E/e At/a n/Cr nd2/nd2 rn/rn',
     {
-      'light|Seal Buckskin': 25,
-      'standard|Seal Buckskin': 25,
-      'dark|Seal Buckskin': 25,
-      'standard|Sealskin': 25,
+      'light|Seal Buckskin': 100 / 3,
+      'standard|Seal Buckskin': 100 / 3,
+      'dark|Seal Buckskin': 100 / 3,
     },
   ],
   ['Seal Brown Roan', 0.3091, 'E/e At/a n/n nd2/nd2 Rn/rn', usual('Seal Brown Roan')],
@@ -239,7 +243,6 @@ const sealNames = [
   'Seal Dun',
   'Seal Brown Dunskin',
   'Seal Buckskin',
-  'Sealskin',
   'Seal Perlino',
 ];
 
@@ -269,11 +272,10 @@ const allowedNames = [
   // Black
   'Nonfading Black',
   'Fading Black',
-  // Seal Brown (7 shades)
+  // Seal Brown (6 shades)
   'Standard Seal Brown',
   'Dark Seal Brown',
   'Light Seal Brown',
-  'Sealskin',
   'Black Seal Brown',
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',

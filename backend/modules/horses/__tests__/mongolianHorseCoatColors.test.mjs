@@ -37,6 +37,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -128,7 +133,6 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       'Seal Brown Roan',
       ...chestnutNames,
       ...blackNames,
@@ -170,10 +174,10 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
   });
 
   it('rolls palomino and buckskin at 8.8 together (palomino measures 3.6, buckskin 5.5)', () => {
-    near([...palominoNames, ...buckskinNames, 'Seal Buckskin', 'Sealskin'], 8.8, 0.5);
+    near([...palominoNames, ...buckskinNames, 'Seal Buckskin'], 8.8, 0.5);
     near(palominoNames, 3.6, 0.4);
-    near([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 5.5, 0.4);
-    near(['Seal Buckskin', 'Sealskin'], 5.5 * (1 - bayKept), 0.4);
+    near([...buckskinNames, 'Seal Buckskin'], 5.5, 0.4);
+    near(['Seal Buckskin'], 5.5 * (1 - bayKept), 0.4);
   });
 
   it('rolls the bay shades at the research shares of the bay family', () => {

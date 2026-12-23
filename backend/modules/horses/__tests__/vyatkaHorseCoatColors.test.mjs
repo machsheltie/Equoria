@@ -59,6 +59,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -191,12 +196,11 @@ const nameTargets = {
   'Seal Brown Dunskin': 0.03025,
   'Golden Buckskin': 0.02266,
   'Buttermilk Buckskin': 0.01376,
-  'Seal Buckskin': 0.01117,
+  'Seal Buckskin': 0.01489,
   'Copper Buckskin': 0.00809,
   'Classic Palomino': 0.00658,
   'Golden Palomino': 0.0047,
   'Buckskin Roan': 0.0043,
-  Sealskin: 0.00372,
   'Light Palomino': 0.00282,
   'Dark Palomino': 0.00226,
   'Chocolate Palomino': 0.0015,
@@ -261,7 +265,7 @@ const palominoNames = [
 ];
 // Named forced-loci checks: [label, loci, the one name or every shade name the genotype can roll].
 const forcedNames = [
-  ['Seal Buckskin', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, ['Seal Buckskin', 'Sealskin']],
+  ['Seal Buckskin', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, 'Seal Buckskin'],
   [
     'Seal Brown Dunskin',
     { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' },
@@ -427,7 +431,7 @@ describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
       'Blue Roan': { light: 0.4, standard: 0.4, dark: 0.2 },
       Palomino: { standard: 0.35, golden: 0.25, light: 0.15, dark: 0.12, chocolate: 0.08, isabella: 0.05 },
       Buckskin: { standard: 0.45, golden: 0.28, cream: 0.17, copper: 0.1 },
-      'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+      'Seal Buckskin': { light: 0.333, standard: 0.333, dark: 0.333 },
       'Smoky Cream': { standard: 0.5, dark: 0.5 },
       'Red Dun Roan': { light: 0.3, standard: 0.4, dark: 0.3 },
       Dunalino: { light: 0.3, standard: 0.4, dark: 0.3 },
@@ -495,7 +499,7 @@ describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
     }
   });
 
-  it.each(['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Sealskin', 'Seal Brown Dunskin'])(
+  it.each(['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'])(
     'rolls %s by its own name (a modifier on the seal brown base)',
     name => {
       expect([name, (nameCounts.get(name) ?? 0) > 0]).toEqual([name, true]);

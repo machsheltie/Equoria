@@ -48,6 +48,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -146,8 +151,8 @@ const nameTargets = [
   { names: ['Golden Buckskin'], percent: 0.000512, cap: shadeCap },
   { names: ['Buttermilk Buckskin'], percent: 0.000311, cap: shadeCap },
   { names: ['Copper Buckskin'], percent: 0.000183, cap: shadeCap },
-  // Seal Buckskin with its Sealskin shade, and Wild Buckskin, are a handful of horses in a million: one check each group.
-  { names: ['Seal Buckskin', 'Sealskin'], percent: 0.0003, cap: shadeCap },
+  // Seal Buckskin and Wild Buckskin are a handful of horses in a million: one check each group.
+  { names: ['Seal Buckskin'], percent: 0.0003, cap: shadeCap },
   { names: ['Buttermilk Buckskin', 'Wild Buckskin'], percent: 0.00033, cap: shadeCap },
 ];
 const familyShareTargets = [
@@ -191,7 +196,6 @@ const familyShareTargets = [
       'Wild Buckskin',
       'Smoky Black',
       'Seal Buckskin',
-      'Sealskin',
     ],
     percent: 0.0399,
   },
@@ -208,7 +212,7 @@ const genotypeShareTargets = [
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the three the
 // breed's Champagne and Cream genes roll, and all the rest, which it has no gene for (Seal Dun and Seal Brown Roan among
 // them: no Dun or Roan gene). The namer lockstep test keeps this complete.
-const rollingSealModifierNames = ['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin', 'Sealskin'];
+const rollingSealModifierNames = ['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -495,8 +499,7 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -534,13 +537,12 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
-    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(34);
+    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
   });
 
   it('rolls the seal brown modifiers it does have by their own names, Sable Champagne, Sable Cream Champagne and Seal Buckskin', () => {
-    expect(rollingSealModifierNames).toEqual(['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin', 'Sealskin']);
+    expect(rollingSealModifierNames).toEqual(['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin']);
     for (const name of rollingSealModifierNames) {
-      // Sealskin is a shade of Seal Buckskin, so the two share one target.
       const { names, percent } = nameTargets.find(target => target.names.includes(name));
       near(names, percent, shadeCap);
     }

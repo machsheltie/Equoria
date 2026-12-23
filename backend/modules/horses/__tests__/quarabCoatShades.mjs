@@ -4,7 +4,11 @@
 // of "name / shade" where the shade is stored beside the name]. Dun is D/nd1, the pair a Quarab founder carries. Red
 // Roan's 0.45 / 0.35 / 0.2 weights round to 5 / 4 / 2 of 11 slots in the shared shade roll (coatShade.mjs).
 // Equoria-j6cg4 (owner rulings 2026-12-17 and 2026-12-22): every shade of every color the breed carries. Combination colors
-// that had no shades before take light 30, standard 40, dark 30; Seal Buckskin gives a quarter to Sealskin.
+// that had no shades before take light 30, standard 40, dark 30.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 const combinationColors = [
   ['Red Dun Roan', { E_Extension: 'e/e', D_Dun: 'D/nd1', Rn_Roan: 'Rn/rn' }],
   ['Chestnut Pearl Dun', { E_Extension: 'e/e', D_Dun: 'D/nd1', Prl_Pearl: 'prl/prl' }],
@@ -278,7 +282,11 @@ export const shadeTable = [
   [
     'Seal Buckskin',
     { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'n/Cr' },
-    { 'Seal Buckskin / light': 25, 'Seal Buckskin': 25, 'Seal Buckskin / dark': 25, Sealskin: 25 },
+    {
+      'Seal Buckskin / light': 33.33333,
+      'Seal Buckskin': 33.33333,
+      'Seal Buckskin / dark': 33.33333,
+    },
   ],
   [
     'Chestnut',

@@ -43,6 +43,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
@@ -112,7 +117,6 @@ const allNames = [
   ...[chestnut, bay, black, palomino, buckskin].flatMap(namesOf),
   ...sealBrownNames,
   'Seal Buckskin',
-  'Sealskin',
   'Smoky Black',
 ];
 
@@ -124,8 +128,7 @@ const wholeChecks = [
   ['bay family', 23.808, 0.15],
   ['buckskin family', 1.792, 0.15],
   ['seal brown family', 4.092, 0.15],
-  ['Seal Buckskin', 0.231, 0.05],
-  ['Sealskin', 0.077, 0.03],
+  ['Seal Buckskin', 0.308, 0.05],
   ['black family', 9.3, 0.15],
   ['Smoky Black', 0.7, 0.15],
   ['cream carriers', 7, 0.1],
@@ -162,7 +165,7 @@ const namesByLabel = {
       Object.entries(shades).map(([shade, names]) => [`${family} ${shade}`, names]),
     ),
   ),
-  ...Object.fromEntries([...sealBrownNames, 'Seal Buckskin', 'Sealskin', 'Smoky Black'].map(name => [name, [name]])),
+  ...Object.fromEntries([...sealBrownNames, 'Seal Buckskin', 'Smoky Black'].map(name => [name, [name]])),
 };
 
 // Every weight of the new seed, hard-coded: any other locus moving fails here.
@@ -323,7 +326,7 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
       ...wholeChecks.map(check => [...check, wholeRolls]),
       ...modifierChecks.map(check => [...check, modifierRolls]),
     ];
-    expect(rows).toHaveLength(28);
+    expect(rows).toHaveLength(27);
     expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sdOfShare(share, rolls) < 4)).toEqual([]);
     expect(rows.filter(([, share, tolerance]) => tolerance >= share / 2)).toEqual([]);
   });

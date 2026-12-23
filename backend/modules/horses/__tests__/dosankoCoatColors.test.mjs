@@ -42,6 +42,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -103,7 +108,7 @@ const shadeTargets = [
   { names: ['Buttermilk Buckskin'], percent: 0.272228 },
   { names: ['Copper Buckskin'], percent: 0.160134 },
   { names: ['Wild Buckskin'], percent: 0.014313 },
-  { names: ['Seal Buckskin', 'Sealskin'], percent: 0.293418 },
+  { names: ['Seal Buckskin'], percent: 0.293418 },
   { names: ['Classic Palomino'], percent: 0.407392 },
   { names: ['Golden Palomino'], percent: 0.290994 },
   { names: ['Light Palomino'], percent: 0.174596 },
@@ -141,7 +146,6 @@ const familyShareTargets = [
       'Copper Buckskin',
       'Wild Buckskin',
       'Seal Buckskin',
-      'Sealskin',
     ],
     percent: 1.90907,
   },
@@ -453,8 +457,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -489,7 +492,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
         }
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Sealskin', 'Seal Brown Roan', ...absentSealModifierNames]);
+    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Seal Brown Roan', ...absentSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });

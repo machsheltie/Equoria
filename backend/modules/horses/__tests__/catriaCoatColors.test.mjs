@@ -12,6 +12,11 @@
  * A forced-locus stream (every horse D/nd1) checks the split inside the Dun family.
  * Tolerances: families <= 0.3 points, shades <= 0.15 points; a 0.05 shift of the D/nd1 weight moves Dun by 5 points.
  * Every roll uses the real generator and color engine with the real seed profile and its own seeded RNGs.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,7 +52,7 @@ const roll = (profile, genotypeSeed, shadeSeed) => {
 const isGrey = n => n.endsWith('Grey');
 const isRoan = n => !isGrey(n) && n.includes('Roan');
 const isDun = n => !isGrey(n) && !isRoan(n) && /Dun|Grulla/.test(n);
-const isSeal = n => !isGrey(n) && !isRoan(n) && !isDun(n) && (n.includes('Seal') || n === 'Sealskin');
+const isSeal = n => !isGrey(n) && !isRoan(n) && !isDun(n) && n.includes('Seal');
 const isBay = n => !isGrey(n) && !isRoan(n) && !isDun(n) && !isSeal(n) && n.includes('Bay');
 const isChestnut = n => !isGrey(n) && !isRoan(n) && !isDun(n) && n.includes('Chestnut');
 const isBlack = n => !isGrey(n) && !isRoan(n) && !isDun(n) && !isSeal(n) && n.includes('Black');

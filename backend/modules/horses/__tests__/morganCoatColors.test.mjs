@@ -22,6 +22,11 @@
  *
  * Drives the real generator, inheritance and color engine with the breed's
  * seed file profile and a seeded RNG.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -84,7 +89,7 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
   });
 
   it('rolls every Seal Brown shade', () => {
-    for (const name of ['Standard Seal Brown', 'Dark Seal Brown', 'Light Seal Brown', 'Sealskin']) {
+    for (const name of ['Standard Seal Brown', 'Dark Seal Brown', 'Light Seal Brown']) {
       expect([name, colorCounts.get(name) > 0]).toEqual([name, true]);
     }
   });

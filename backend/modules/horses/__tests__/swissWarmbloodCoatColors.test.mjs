@@ -53,6 +53,11 @@
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
  * contract: a new horse rolls them.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -123,12 +128,11 @@ const nameTargets = {
   'Classic Palomino': 0.17052,
   'Buttermilk Buckskin': 0.15507,
   'Golden Palomino': 0.1218,
-  'Seal Buckskin': 0.10862,
+  'Seal Buckskin': 0.14483,
   'Copper Buckskin': 0.09122,
   'Light Palomino': 0.07308,
   'Dark Palomino': 0.05846,
   'Chocolate Palomino': 0.03898,
-  Sealskin: 0.03621,
   'Isabella Palomino': 0.02436,
   'Wild Buckskin': 0.00789,
 };
@@ -170,7 +174,7 @@ const familyTargets = [
     percent: 0.92006,
   },
   { label: 'Smoky Black', names: ['Smoky Black'], percent: 0.18792 },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin', 'Sealskin'], percent: 0.14482 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.14482 },
   { label: 'Grey', names: greyNames, percent: 13 },
 ];
 // Every family under 5% of founders that has a shade map: its own forced-loci stream, shares in percent of the family.

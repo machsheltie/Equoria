@@ -36,6 +36,11 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -91,7 +96,7 @@ const sealFamily = 5.8;
 const chestnutFamily = 28.607;
 const palominoFamily = 5.449;
 const buckskinFamily = 6.56;
-const sealBuckskin = 1.105; // three quarters Seal Buckskin, one quarter Sealskin
+const sealBuckskin = 1.105;
 // Wild Bay (A+) is counted inside bay, and Wild Buckskin inside buckskin; neither has a shade weight.
 const wildBay = 0.2673;
 const wildBuckskin = 0.0509;
@@ -168,10 +173,10 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
 
   it('rolls palomino and buckskin at the documented cream fit, over palomino 5 and short of buckskin 7', () => {
     near(family, palominoNames, palominoFamily, 0.3);
-    near(family, [...buckskinNames, 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'], buckskinFamily, 0.3);
+    near(family, [...buckskinNames, 'Wild Buckskin', 'Seal Buckskin'], buckskinFamily, 0.3);
     // the cost: one cream rate serves both, so the bead's 5 : 7 cannot be met
     expect(share(family, palominoNames)).toBeGreaterThan(5);
-    expect(share(family, [...buckskinNames, 'Wild Buckskin', 'Seal Buckskin', 'Sealskin'])).toBeLessThan(7);
+    expect(share(family, [...buckskinNames, 'Wild Buckskin', 'Seal Buckskin'])).toBeLessThan(7);
     expect(share(family, chestnutNames)).toBeLessThan(29);
     expect(share(family, [...bayNames, ...sealBrownNames])).toBeGreaterThan(34);
   });
@@ -223,8 +228,7 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
     near(shade, ['Golden Buckskin'], 0.28 * shadedBuckskin, 0.1);
     near(shade, ['Buttermilk Buckskin'], 0.17 * shadedBuckskin, 0.1);
     near(shade, ['Copper Buckskin'], 0.1 * shadedBuckskin, 0.1);
-    near(shade, ['Seal Buckskin'], 0.75 * sealBuckskin, 0.1);
-    near(shade, ['Sealskin'], 0.25 * sealBuckskin, 0.1);
+    near(shade, ['Seal Buckskin'], sealBuckskin, 0.1);
     near(shade, ['Wild Buckskin'], wildBuckskin, 0.025);
   });
 
@@ -256,7 +260,6 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

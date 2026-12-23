@@ -37,6 +37,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -89,11 +94,11 @@ const families = [
   { label: 'seal brown', names: sealBrownNames, expected: 1.1432, tolerance: 0.1 },
   {
     label: 'buckskin including seal buckskin',
-    names: [...buckskinNames, 'Seal Buckskin', 'Sealskin'],
+    names: [...buckskinNames, 'Seal Buckskin'],
     expected: 5.965,
     tolerance: 0.15,
   },
-  { label: 'seal buckskin', names: ['Seal Buckskin', 'Sealskin'], expected: 0.2385, tolerance: 0.06 },
+  { label: 'seal buckskin', names: ['Seal Buckskin'], expected: 0.2385, tolerance: 0.06 },
   { label: 'chestnut', names: chestnutNames, expected: 2.8621, tolerance: 0.1 },
   { label: 'palomino', names: palominoNames, expected: 0.5971, tolerance: 0.08 },
   { label: 'black including smoky black', names: [...blackNames, 'Smoky Black'], expected: 0.3315, tolerance: 0.03 },
@@ -205,7 +210,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
       grayPercent(),
       percent(families[0].names),
       roanPercent(),
-      percent([...buckskinNames, 'Seal Buckskin', 'Sealskin']),
+      percent([...buckskinNames, 'Seal Buckskin']),
       chestnutFamily,
       percent([...blackNames, 'Smoky Black']),
     ];
@@ -285,7 +290,6 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       'Smoky Black',
       ...chestnutNames,

@@ -1,6 +1,10 @@
 // Expected coat shares for rockyMountainCoatColors.test.mjs (Equoria-tdkbo). Hard-coded, in percent of each
 // stream, from an exact enumeration of the approved genotype weights through the real namer; never read from the seed
 // under test.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 import { shades } from './rockyMountainCoatShades.mjs';
 
 export const expected = {
@@ -69,7 +73,7 @@ export const expected = {
     ['Red Roan', 0.52745],
     ['Classic Palomino', 0.521648],
     ['Golden Buckskin', 0.496442],
-    ['Seal Buckskin', 0.447127],
+    ['Seal Buckskin', 0.596169],
     ['Golden Palomino', 0.372606],
     ['Blue Roan', 0.344127],
     ['Silver Blue Roan', 0.343988],
@@ -78,7 +82,6 @@ export const expected = {
     ['Dark Palomino', 0.178851],
     ['Copper Buckskin', 0.177301],
     ['Wild Bay', 0.177286],
-    ['Sealskin', 0.149042],
     ['Seal Brown Roan', 0.124504],
     ['Chocolate Palomino', 0.119234],
     ['Silver Perlino', 0.115818],
@@ -214,7 +217,7 @@ export const expected = {
     ['Silver Sable Cream Dun Champagne', 0.773438],
     ['Smoky Cream', 0.773438],
     ['Smoky Cream Dun', 0.773438],
-    ['Seal Buckskin', 0.580078],
+    ['Seal Buckskin', 0.773437],
     ['Classic Champagne', 0.398438],
     ['Classic Champagne Roan', 0.398438],
     ['Grulla', 0.398438],
@@ -237,7 +240,6 @@ export const expected = {
     ['Fading Black', 0.199219],
     ['Nonfading Black', 0.199219],
     ['Standard Bay', 0.195234],
-    ['Sealskin', 0.193359],
     ['Classic Buckskin', 0.174023],
     ['Light Palomino', 0.154688],
     ['Dark Palomino', 0.12375],

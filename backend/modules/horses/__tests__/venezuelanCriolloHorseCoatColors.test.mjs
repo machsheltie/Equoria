@@ -62,6 +62,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -143,7 +148,7 @@ const nameTargets = {
   'Copper Buckskin': 0.015455,
   'Golden Buckskin': 0.015455,
   'Smoky Black': 0.015003,
-  'Seal Buckskin': 0.00945,
+  'Seal Buckskin': 0.0126,
   'Smoky Grulla': 0.008078,
   'Seal Brown Dunskin': 0.006785,
   'Chocolate Palomino': 0.006667,
@@ -152,7 +157,6 @@ const nameTargets = {
   'Golden Palomino': 0.006667,
   'Isabella Palomino': 0.006667,
   'Light Palomino': 0.006667,
-  Sealskin: 0.00315,
   'Wild Buckskin': 0.000576,
 };
 // Dark Chestnut and Liver Chestnut split one shade weight, so they are checked together.
@@ -183,7 +187,7 @@ const familyTargets = [
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 2.985564 },
   {
     label: 'Cream',
-    names: [...palominoNames, ...buckskinNames, 'Wild Buckskin', 'Smoky Black', 'Seal Buckskin', 'Sealskin'],
+    names: [...palominoNames, ...buckskinNames, 'Wild Buckskin', 'Smoky Black', 'Seal Buckskin'],
     percent: 0.13,
   },
   { label: 'Dun with Cream', names: ['Dunalino', 'Dunskin', 'Smoky Grulla', 'Seal Brown Dunskin'], percent: 0.07 },
@@ -191,8 +195,7 @@ const familyTargets = [
 // Names on the seal brown base, as percent of not-gray At/At horses (every modifier the profile can give it).
 const sealModifierTargets = {
   'Seal Dun': 34.825,
-  'Seal Buckskin': 0.24375,
-  Sealskin: 0.08125,
+  'Seal Buckskin': 0.325,
   'Seal Brown Dunskin': 0.175,
 };
 const plainSealPercent = 64.675;
@@ -452,14 +455,14 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
     }
   });
 
-  it('names the forced Seal Buckskin genotype Seal Buckskin, or Sealskin for its fourth shade', () => {
+  it('names the forced Seal Buckskin genotype Seal Buckskin in every shade', () => {
     const rng = seededRng(shadeSeed);
     const genotype = forced({ ...fixed, ...sealBase, Cr_Cream: 'n/Cr' });
     const names = new Set();
     for (let i = 0; i < 200; i++) {
       names.add(calculateBreedPhenotype(genotype, profile, rng).colorName);
     }
-    expect([...names].sort()).toEqual(['Seal Buckskin', 'Sealskin']);
+    expect([...names].sort()).toEqual(['Seal Buckskin']);
   });
 
   it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {

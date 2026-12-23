@@ -50,6 +50,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -120,7 +125,7 @@ const shareTargets = [
   { key: 'Silver Bay|dark', percent: 0.1502 },
   { key: 'Silver Bay|light', percent: 0.1502 },
   { key: 'Silver Bay|standard', percent: 0.2002 },
-  { key: 'Seal Buckskin', percent: 0.3508 },
+  { key: 'Seal Buckskin', percent: 0.4677 },
   { key: 'Seal Dun', percent: 0.4607 },
   { key: 'Bay Roan', percent: 0.335 },
   { key: 'Silver Black', percent: 0.2735 },
@@ -170,7 +175,6 @@ const shareTargets = [
   { key: 'Copper Bay', percent: 2.9322 },
   { key: 'Honey Bay', percent: 1.629 },
   { key: 'Copper Buckskin', percent: 0.2833 },
-  { key: 'Sealskin', percent: 0.1169 },
   { key: 'Wild Bay', percent: 0.2862 },
   { key: 'Wild Buckskin', percent: 0.0249 },
 ];
@@ -250,7 +254,6 @@ const genotypeShareTargets = [
 // keeps this complete.
 const rollingSealModifierNames = [
   'Seal Buckskin',
-  'Sealskin',
   'Seal Dun',
   'Seal Brown Roan',
   'Seal Brown Dunskin',
@@ -452,8 +455,7 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -491,7 +493,7 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
-    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(34);
+    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
   });
 
   it('leaves Extension, Agouti, Cream, Dun, modifiers, markings and the derived mean unchanged', () => {

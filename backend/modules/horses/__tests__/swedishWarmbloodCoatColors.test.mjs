@@ -69,6 +69,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -145,7 +150,7 @@ const palominoNames = [
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const silverNames = ['Silver Bay', 'Silver Black', 'Silver Buckskin', 'Silver Seal', 'Silver Smoky Black'];
 // The only seal brown modifier the profile can produce: cream on the seal brown base. (No dun: nd1/nd2 are not dun.)
-const sealModifierNames = ['Seal Buckskin', 'Sealskin'];
+const sealModifierNames = ['Seal Buckskin'];
 // Every name any founder of this breed can be given on any seed (checked exhaustively over every allowed genotype).
 const everyName = [
   ...bayNames,
@@ -201,15 +206,13 @@ const silverPopulation = {
   'Silver Seal': 0.075986,
   'Silver Buckskin': 0.01493,
   'Silver Smoky Black': 0.00432,
-  'Seal Buckskin': 0.0017625,
-  Sealskin: 0.0005875,
+  'Seal Buckskin': 0.00235,
   hiddenChestnut: 0.2716,
   hiddenPalomino: 0.0084,
 };
-// Inside the forced seal brown base: cream (n/Cr 0.03) makes Seal Buckskin, the other 0.97 share the six shades. Sealskin
-// is the fourth of Seal Buckskin's four equal shades.
+// Inside the forced seal brown base: cream (n/Cr 0.03) makes Seal Buckskin, the other 0.97 share the six shades.
 const sealBuckskinInSeal = 0.03;
-const sealBuckskinSplit = { 'Seal Buckskin': 0.75, Sealskin: 0.25 };
+const sealBuckskinSplit = { 'Seal Buckskin': 1 };
 // Inside the forced buckskin population: seal brown share of the non-black agouti weights (At/At 0.0128, At/a 0.096 of 0.796).
 const sealInBuckskin = 0.1088 / 0.796;
 // The Wild Bay pairs (A+/A 0.002, A+/a 0.0038) make Wild Buckskin, which has no shade name.

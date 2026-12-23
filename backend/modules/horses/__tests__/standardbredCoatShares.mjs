@@ -1,6 +1,10 @@
 // Expected coat shares for standardbredCoatColors.test.mjs (Equoria-drutd). Hard-coded, in percent of each
 // stream, from an exact enumeration of the approved genotype weights through the real namer; never read from the seed
 // under test.
+// Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+// All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+// Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+// This replaces any line above that says otherwise.
 export const expected = {
   gray: 3,
   genotypes: [
@@ -58,12 +62,11 @@ export const expected = {
     ['Golden Buckskin', 0.0808712],
     ['Smoky Black', 0.059364],
     ['Buttermilk Buckskin', 0.0491004],
-    ['Seal Buckskin', 0.0338375],
+    ['Seal Buckskin', 0.0451167],
     ['Copper Buckskin', 0.0288826],
     ['Classic Palomino', 0.024444],
     ['Golden Palomino', 0.01746],
     ['Buckskin Roan', 0.0121366],
-    ['Sealskin', 0.0112792],
     ['Light Palomino', 0.010476],
     ['Dark Palomino', 0.0083808],
     ['Chocolate Palomino', 0.0055872],
@@ -79,7 +82,7 @@ export const expected = {
     ['Smoky Black', 4.6875],
     ['Wild Bay', 4.6875],
     ['Wild Buckskin', 4.6875],
-    ['Seal Buckskin', 3.51562],
+    ['Seal Buckskin', 4.68749],
     ['Fading Black', 2.34375],
     ['Nonfading Black', 2.34375],
     ['Standard Bay', 2.29687],
@@ -89,7 +92,6 @@ export const expected = {
     ['Standard Chestnut', 1.8125],
     ['Golden Palomino', 1.5625],
     ['Golden Buckskin', 1.3125],
-    ['Sealskin', 1.17187],
     ['Light Palomino', 0.9375],
     ['Buttermilk Buckskin', 0.796875],
     ['Dark Seal Brown', 0.781406],
@@ -197,10 +199,9 @@ export const expected = {
       'Seal Buckskin',
       { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' },
       {
-        'Seal Buckskin / light': 25,
-        'Seal Buckskin': 25,
-        'Seal Buckskin / dark': 25,
-        Sealskin: 25,
+        'Seal Buckskin / light': 33.33333,
+        'Seal Buckskin': 33.33333,
+        'Seal Buckskin / dark': 33.33333,
       },
     ],
     ['Smoky Black', { A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }, { 'Smoky Black': 100 }],

@@ -33,6 +33,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -73,7 +78,7 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
-const buckskinFamily = [...buckskinNames, 'Seal Buckskin', 'Sealskin'];
+const buckskinFamily = [...buckskinNames, 'Seal Buckskin'];
 
 // Bead targets versus the shipped fit, constants only (percent of the whole breed).
 const BEAD = { palomino: 1, buckskin: 1, smokyBlack: 0, nonfadingBlack: 6.93 };
@@ -217,7 +222,7 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
     near(creamStream, ['Golden Buckskin'], 0.3245, 0.03);
     near(creamStream, ['Buttermilk Buckskin'], 0.197, 0.025);
     near(creamStream, ['Copper Buckskin'], 0.1159, 0.02);
-    near(creamStream, ['Seal Buckskin', 'Sealskin'], 0.1241, 0.02);
+    near(creamStream, ['Seal Buckskin'], 0.1241, 0.02);
   });
 
   it('keeps every shade tolerance below the shift a 0.05 change of its own weight would cause', () => {

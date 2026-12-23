@@ -6,7 +6,8 @@
  * 1 variety of each horses named color instead of 2". Old contract: a color had one to six numbered
  * pictures (bloodbay1.webp) and a horse rolled one; five breeds. New: one picture per color (bloodbay.webp),
  * and ten breeds. Same day, second ruling: Sealskin is Seal Buckskin ("use seal buckskin. Eliminate sealskin").
- * Old: Sealskin had its own picture. New: a horse still named Sealskin shows Seal Buckskin.
+ * Old: Sealskin had its own picture. New: a horse still named Sealskin shows Seal Buckskin. Equoria-jrqpy (same
+ * rulings, with Q-DESK-1084) then took the name off every horse. New: no breed's list holds it.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readdirSync } from 'node:fs';
@@ -17,40 +18,31 @@ import { rollableCoatColors } from '../../../__tests__/helpers/rollableCoatColor
 
 const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.meta.url));
 
-/** Colors that show another color's picture. */
-const sealskin = { Sealskin: 'sealbuckskin' };
-
 /**
  * folder: hard-coded, because stored horses point at it. pictures: one per color she painted.
+ * borrowed: colors that show another color's picture.
  * unpainted: colors the breed can have that she has not painted. waiting: painted colors no new horse
  * of the breed comes in today.
  */
 const breeds = [
   { breed: 'Abaco Barb', folder: '/images/breeds/abacoBarb', pictures: 25 },
-  // No Abaga carries cream, so none is a Seal Buckskin: an old Sealskin one is a seal brown.
-  {
-    breed: 'Abaga',
-    folder: '/images/breeds/abaga',
-    pictures: 8,
-    borrowed: { Sealskin: 'standardsealbrown' },
-    waiting: ['Sealskin'],
-  },
-  { breed: 'Abyssinian', folder: '/images/breeds/abyssinian', pictures: 66, borrowed: sealskin },
-  { breed: 'Adaev', folder: '/images/breeds/adaev', pictures: 66, borrowed: sealskin },
-  { breed: 'Aegidienberger', folder: '/images/breeds/aegidienberger', pictures: 80, borrowed: sealskin },
-  { breed: 'Akhal-Teke', folder: '/images/breeds/akhal-teke', pictures: 45, borrowed: sealskin },
+  { breed: 'Abaga', folder: '/images/breeds/abaga', pictures: 8 },
+  { breed: 'Abyssinian', folder: '/images/breeds/abyssinian', pictures: 66 },
+  { breed: 'Adaev', folder: '/images/breeds/adaev', pictures: 66 },
+  { breed: 'Aegidienberger', folder: '/images/breeds/aegidienberger', pictures: 80 },
+  { breed: 'Akhal-Teke', folder: '/images/breeds/akhal-teke', pictures: 45 },
   { breed: 'Alter Real', folder: '/images/breeds/alterReal', pictures: 26, unpainted: ['White Grey'] },
   {
     breed: 'American Saddlebred',
     folder: '/images/breeds/american_saddlebred',
     pictures: 72,
-    borrowed: { ...sealskin, 'Dominant White Sabino': 'dominantwhite' },
+    borrowed: { 'Dominant White Sabino': 'dominantwhite' },
     // Only a foal of a W22 carrier is Dominant White (Equoria-3kb0q); the compound needs two W alleles
     // besides W20, which the breed does not carry (Equoria-a5x2w).
     waiting: ['Compound Dominant White', 'Dominant White', 'Dominant White Sabino'],
   },
   { breed: 'Hackney Pony', folder: '/images/breeds/hackneyPony', pictures: 21 },
-  { breed: 'Morgan', folder: '/images/breeds/morgan', pictures: 80, borrowed: sealskin },
+  { breed: 'Morgan', folder: '/images/breeds/morgan', pictures: 80 },
 ];
 
 it('covers every breed with coat pictures', () => {

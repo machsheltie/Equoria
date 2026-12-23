@@ -65,8 +65,6 @@ const profileAfterMigration = () => ({
   shadeBias: {
     ...profile.shadeBias,
     ...shadesWrittenByMigration,
-    // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Sealskin joined later.
-    'Seal Buckskin': { cream: 0.333, golden: 0.333, burnished: 0.333 },
   },
 });
 
@@ -96,15 +94,12 @@ describe('American Saddlebred silver in the real database (Equoria-ml2mc)', () =
     const stored = row.breedGeneticProfile;
     expect(stored.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(stored.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
-    expect(stored.shadeBias['Seal Buckskin']).toEqual({
-      cream: 0.25,
-      golden: 0.25,
-      burnished: 0.25,
-      sealskin: 0.25,
-    });
+    // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise changing this test).
+    // Old contract: four even shades, one of them Sealskin. New contract: three.
+    expect(stored.shadeBias['Seal Buckskin']).toEqual({ cream: 0.333, golden: 0.333, burnished: 0.333 });
     expect(stored.shadeBias['Ivory Champagne']).toEqual({ ice: 0.5, peachy: 0.5 });
     expect(stored.shadeBias['Silver Bay']).toBeDefined();
-    // The six plain Seal Brown shades (Sealskin is a Seal Buckskin shade since Equoria-j6cg4) and W20 is as it was.
+    // The six plain Seal Brown shades and W20 is as it was.
     expect(Object.keys(stored.shadeBias['Seal Brown'])).toHaveLength(6);
     // Old contract: w/w 0.985, W20/w 0.01, W22/w 0.005. New contract (Equoria-3kb0q, Q-DESK-760): no new horse starts with
     // W22, because no horse of the breed is typed with it; its share goes back to w/w.

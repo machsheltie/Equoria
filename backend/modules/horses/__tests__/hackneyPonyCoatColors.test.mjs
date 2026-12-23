@@ -38,6 +38,11 @@
  * game estimate), and SB1 is the one other locus with two pairs. No color share moves; roan stays out.
  * Sabino 0.5 percent of the 1,000,000 rolls, tolerance 0.0296 points (4.2 sampling deviations); worst of five
  * other seeds 0.0164 points.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -158,7 +163,6 @@ describe('Hackney Pony coat colors (Equoria-kur12)', () => {
   it('rolls Wild Bay rarely, from the A+ allele and not from a shade weight', () => {
     near(['Wild Bay'], wildBayPercent);
     expect(share(['Wild Bay'])).toBeGreaterThan(0);
-    expect(counts.has('Sealskin')).toBe(false);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

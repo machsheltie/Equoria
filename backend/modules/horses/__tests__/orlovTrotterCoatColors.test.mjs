@@ -34,6 +34,11 @@
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
  * contract: a new horse rolls them.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -98,7 +103,7 @@ const buckskinNames = [
   'Copper Buckskin',
   'Wild Buckskin',
 ];
-const creamNames = [...buckskinNames, ...palominoNames, 'Smoky Black', 'Seal Buckskin', 'Sealskin'];
+const creamNames = [...buckskinNames, ...palominoNames, 'Smoky Black', 'Seal Buckskin'];
 const shadeTargets = [
   { names: ['White Grey'], percent: 5.5556 },
   { names: ['Rose Grey'], percent: 16.6667 },
@@ -133,7 +138,7 @@ const shadeTargets = [
   { names: ['Buttermilk Buckskin'], percent: 0.0189 },
   // The rarest names are checked together: one alone would need far more rolls.
   { names: ['Copper Buckskin', 'Wild Buckskin'], percent: 0.0121 },
-  { names: ['Seal Buckskin', 'Sealskin'], percent: 0.0185 },
+  { names: ['Seal Buckskin'], percent: 0.0185 },
   { names: palominoNames, percent: 0.0125 },
 ];
 const familyTargets = [
@@ -320,8 +325,7 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
   });
 
   it('checks every Seal Brown modifier name the real namer can produce', () => {
-    // Sealskin is a rolled shade of Seal Buckskin (owner 2026-12-22), so the shadeless namer below cannot say it.
-    const named = new Set(['Sealskin']);
+    const named = new Set();
     const choices = {
       A_Agouti: ['At/a', 'At/At'],
       Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
@@ -343,9 +347,9 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
         named.add(dilutedColorName(genotype, roanShows));
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Sealskin', ...absentSealModifierNames]);
+    const checked = new Set(['Seal Brown', 'Seal Buckskin', ...absentSealModifierNames]);
     expect(absentSealModifierNames).toHaveLength(32);
-    expect(checked.size).toBe(35);
+    expect(checked.size).toBe(34);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });

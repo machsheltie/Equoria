@@ -29,7 +29,7 @@ const coatsOf = breed => {
   ];
 };
 const withWord = (names, word) => names.filter(name => new RegExp(`\\b${word}\\b`).test(name));
-const creamNames = /Palomino|Buckskin|Smoky|Cremello|Perlino|Cream|Sealskin/;
+const creamNames = /Palomino|Buckskin|Smoky|Cremello|Perlino|Cream/;
 
 describe('breed color batch 4: modifiers of new horses', () => {
   it.each([
@@ -58,11 +58,12 @@ describe('breed color batch 4: the coats each gene gives', () => {
     expect([...withWord(names, 'Dun'), ...withWord(names, 'Grulla'), ...withWord(names, 'Silver')]).toEqual([]);
   });
 
-  it.each(['Selale', 'Zaniskari'])('%s has no cream coat and no Sealskin', breed => {
+  it.each(['Selale', 'Zaniskari'])('%s has no cream coat', breed => {
+    // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise this change). Old
+    // contract: these breeds have no Sealskin. New contract: no breed has (sealskinIsGone.test.mjs).
     const names = coatsOf(breed);
     expect(names.length).toBeGreaterThan(3);
     expect(names.filter(name => creamNames.test(name))).toEqual([]);
-    expect(Object.keys(readBreed(breed).profile.shadeBias['Seal Brown'])).not.toContain('sealskin');
   });
 
   it('Zaniskari still has dun', () => {

@@ -57,6 +57,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -136,7 +141,6 @@ const nonDunNames = [
   ...palominoNames,
   'Smoky Black',
   'Seal Buckskin',
-  'Sealskin',
 ];
 const knownNames = new Set([...dunNames, ...nonDunNames]);
 // Seal brown names the namer has but the Henson profile cannot make (no Roan, Champagne, Silver, Pearl or second Cream copy).
@@ -217,7 +221,7 @@ const creamTargets = [
   { names: ['Dunskin'], percent: 41.664, cap: 0.3 },
   { names: ['Dunalino'], percent: 14, cap: 0.3 },
   { names: ['Smoky Grulla'], percent: 8.4, cap: 0.15 },
-  { names: ['Seal Buckskin', 'Sealskin'], percent: 2.544, cap: 0.15 },
+  { names: ['Seal Buckskin'], percent: 2.544, cap: 0.15 },
   { names: ['Seal Brown Dunskin'], percent: 5.936, cap: 0.15 },
 ];
 const sealWithin = 100 / 6;
@@ -371,7 +375,7 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
       'Seal Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
       'Wild Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
-      'Seal Buckskin': { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 },
+      'Seal Buckskin': { light: 0.333, standard: 0.333, dark: 0.333 },
       'Smoky Cream': { standard: 0.5, dark: 0.5 },
       Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
       Black: { standard: 0.5, faded: 0.5 },

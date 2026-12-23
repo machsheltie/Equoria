@@ -59,6 +59,11 @@
  *   Bay Roan 13.2381  Seal Brown Roan 1.3627  Red Roan 0.9708  Blue Roan 0.6084
  * Chestnut, Red Roan and all roans together keep their old shares; black and the added seal brown come out of bay.
  * The space is 48 founder genotypes (E 3 x A 8 weighted x Rn 2); Black and three more roans get forced streams (seeds 20261607-20261610).
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -523,11 +528,9 @@ describe('Abaco Barb coat colors (Equoria-oodgh fix round, Q-DESK-684, Q-DESK-66
     }
   });
 
-  it('rolls Wild Bay rarely, from the A+ allele and not from a shade weight, and never Sealskin', () => {
+  it('rolls Wild Bay rarely, from the A+ allele and not from a shade weight', () => {
     near(['Wild Bay'], exact.wildBay, shadeCap);
     expect(share(['Wild Bay'])).toBeLessThan(1);
-    expect(whole.counts.has('Sealskin')).toBe(false);
-    expect(named.names.has('Sealskin')).toBe(false);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 

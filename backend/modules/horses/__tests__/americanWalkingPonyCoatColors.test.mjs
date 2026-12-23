@@ -32,6 +32,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -154,8 +159,8 @@ describe('American Walking Pony coat colors (Equoria-rnx83)', () => {
     nearTarget(sealBrownNames, 21.5 * (1 - bayKept), 0.35);
     nearTarget([...blackNames, 'Smoky Black'], 14.9, 0.3);
     nearTarget(palominoNames, 8.9, 0.3);
-    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 7.3, 0.3);
-    nearTarget(['Seal Buckskin', 'Sealskin'], 7.3 * (1 - bayKept), 0.3);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 7.3, 0.3);
+    nearTarget(['Seal Buckskin'], 7.3 * (1 - bayKept), 0.3);
     nearTarget(['Smoky Black'], 3.8, 0.25);
     // the documented cream cost keeps each family within 1.5 points of the bead target
     nearTarget(chestnutNames, 26, 1.5);
@@ -163,8 +168,8 @@ describe('American Walking Pony coat colors (Equoria-rnx83)', () => {
     nearTarget(sealBrownNames, 22 * (1 - bayKept), 1.5);
     nearTarget([...blackNames, 'Smoky Black'], 15, 1.5);
     nearTarget(palominoNames, 10, 1.5);
-    nearTarget([...buckskinNames, 'Seal Buckskin', 'Sealskin'], 6, 1.5);
-    nearTarget(['Seal Buckskin', 'Sealskin'], 6 * (1 - bayKept), 1.5);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 6, 1.5);
+    nearTarget(['Seal Buckskin'], 6 * (1 - bayKept), 1.5);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -222,7 +227,6 @@ describe('American Walking Pony coat colors (Equoria-rnx83)', () => {
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
-      'Sealskin',
       ...blackNames,
       ...chestnutNames,
       ...palominoNames,

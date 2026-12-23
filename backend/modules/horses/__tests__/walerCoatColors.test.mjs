@@ -94,6 +94,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -182,9 +187,8 @@ const nameTargets = {
   'Rose Grey': 5,
   'Seal Brown Dunskin': 0.004942,
   'Seal Brown Roan': 0.318753,
-  'Seal Buckskin': 0.088954,
+  'Seal Buckskin': 0.118605,
   'Seal Dun': 0.23731,
-  Sealskin: 0.029651,
   'Silver Bay': 0.738425,
   'Silver Bay Dun': 0.032387,
   'Silver Bay Roan': 0.038864,
@@ -264,8 +268,7 @@ const sealTargets = {
   'Seal Brown Roan': 4.902,
   'Seal Dun': 3.64952,
   'Silver Seal': 1.8816,
-  'Seal Buckskin': 1.368,
-  Sealskin: 0.456,
+  'Seal Buckskin': 1.824,
   'Silver Seal Brown Dun': 0.0784,
   'Seal Brown Dunskin': 0.076,
 };

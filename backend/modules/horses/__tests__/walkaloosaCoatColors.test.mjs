@@ -24,6 +24,11 @@
  * contract: every shade of each color rolls, Wild Bay is rare and Sealskin needs cream: 92 and 19. Color totals are unchanged.
  * The deviations below were measured on the old contract.
  * Worst deviation over 6 seeds (the committed one and 5 others, scratch run): at most 0.083 (genotype pairs; leopard names 0.046, non-leopard 0.061, seal brown 0.082, modifiers 0.056) points.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -175,13 +180,12 @@ const nonLeopardShares = {
   'Seal Brown Roan|dark': 0.21,
   'Seal Brown Roan|light': 0.21,
   'Seal Brown Roan|standard': 0.28,
-  'Seal Buckskin|dark': 0.1496,
-  'Seal Buckskin|light': 0.1496,
-  'Seal Buckskin|standard': 0.1496,
+  'Seal Buckskin|dark': 0.1995,
+  'Seal Buckskin|light': 0.1995,
+  'Seal Buckskin|standard': 0.1995,
   'Seal Dun|dark': 0.0851,
   'Seal Dun|light': 0.0851,
   'Seal Dun|standard': 0.1134,
-  'Sealskin|standard': 0.1496,
   'Smoky Black|standard': 1.7955,
   'Smoky Grulla|dark': 0.0284,
   'Smoky Grulla|light': 0.0284,
@@ -207,13 +211,12 @@ const sealBrownShares = {
   'Seal Brown Roan|dark': 3,
   'Seal Brown Roan|light': 3,
   'Seal Brown Roan|standard': 4,
-  'Seal Buckskin|dark': 2.1375,
-  'Seal Buckskin|light': 2.1375,
-  'Seal Buckskin|standard': 2.1375,
+  'Seal Buckskin|dark': 2.85,
+  'Seal Buckskin|light': 2.85,
+  'Seal Buckskin|standard': 2.85,
   'Seal Dun|dark': 1.215,
   'Seal Dun|light': 1.215,
   'Seal Dun|standard': 1.62,
-  'Sealskin|standard': 2.1375,
   'Standard Seal Brown|standard': 12.825,
 };
 const modifierShares = { sooty: 15, pangare: 6, flaxen: 10, rabicano: 1 };
@@ -368,8 +371,8 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     ];
     expect(Object.keys(variedWeights)).toHaveLength(7);
     expect(Object.keys(leopardShares)).toHaveLength(20);
-    expect(Object.keys(nonLeopardShares)).toHaveLength(92);
-    expect(Object.keys(sealBrownShares)).toHaveLength(19);
+    expect(Object.keys(nonLeopardShares)).toHaveLength(91);
+    expect(Object.keys(sealBrownShares)).toHaveLength(18);
     expect(Object.keys(modifierShares)).toHaveLength(4);
     expect(checks).toHaveLength(25 + 20 + 92 + 19 + 4);
     expect(checks.filter(([p, n]) => tolerance < 4 * sdPoints(p, n))).toEqual([]);

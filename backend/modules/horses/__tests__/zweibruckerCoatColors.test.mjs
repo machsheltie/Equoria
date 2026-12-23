@@ -22,6 +22,11 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ *
+ * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
+ * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
+ * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -91,12 +96,11 @@ const creamTargets = {
   'Classic Palomino': 8.925,
   'Buttermilk Buckskin': 6.899,
   'Golden Palomino': 6.375,
-  'Seal Buckskin': 4.998,
+  'Seal Buckskin': 6.664,
   'Copper Buckskin': 4.058,
   'Light Palomino': 3.825,
   'Dark Palomino': 3.06,
   'Chocolate Palomino': 2.04,
-  Sealskin: 1.666,
   'Isabella Palomino': 1.275,
   'Wild Buckskin': 0.351,
   gray: 15,
@@ -218,6 +222,6 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
     const all = Object.keys(creamTargets);
     within(creamShare(all.filter(name => name.endsWith('Palomino'))), 25.5, 1);
     within(creamShare(all.filter(name => name.endsWith('Buckskin') && name !== 'Seal Buckskin')), 40.94, 1);
-    within(creamShare(['Seal Buckskin', 'Sealskin']), 6.66, 1);
+    within(creamShare(['Seal Buckskin']), 6.66, 1);
   });
 });
