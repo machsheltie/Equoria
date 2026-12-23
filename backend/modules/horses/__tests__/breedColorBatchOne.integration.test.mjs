@@ -180,7 +180,7 @@ const approved = {
       SB1_Sabino1: { ...rare, 'SB1/n': 0.005 },
       SW_SplashWhite: { ...rare, 'SW1/n': 0.005 },
     },
-    booleanModifiersPrevalence: { rabicano: 0 },
+    booleanModifiersPrevalence: { rabicano: 0.05 },
   },
   'Skyros Pony': {
     markingBias: {
@@ -221,7 +221,7 @@ const approved = {
       O_FrameOvero: { ...rare, 'O/n': 0.005 },
       SW_SplashWhite: { 'n/n': 1 },
     },
-    booleanModifiersPrevalence: { rabicano: 0 },
+    booleanModifiersPrevalence: { rabicano: 0.06 },
   },
 };
 

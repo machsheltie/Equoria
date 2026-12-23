@@ -3,7 +3,8 @@
  * Equoria-xs9v1, Equoria-swxqo, Equoria-a44iv), rolled through the real generators from the real seed files.
  *
  * Old contract -> new contract:
- *   rabicano: Shetland, Skyros and Pony Of The Americas 5%, Racking and Tennessee Walking Horse 6% -> 0 (Q-DESK-760).
+ *   rabicano: Skyros and Pony Of The Americas 5%, Racking 6% -> 0 (Q-DESK-760). The Shetland pony keeps its 5% and the
+ *   Tennessee Walking Horse its 6% until the owner answers Q-DESK-1091 (their societies allow it).
  *   The Hackney Pony keeps its 8% (owner 2026-12-22: the breed has rabicano).
  *   Skyros: bare face 55% -> 60%, strip 12% -> 7%, each leg 25% -> 20%, pangare 15% -> 20% (Q-DESK-682 B, Q-DESK-783 A).
  *   Racking and Tennessee Walking Horse parents with Splash White 1 no longer pass it on (Q-DESK-760).
@@ -47,11 +48,11 @@ function rollMarkings(profile, seed, forced = {}) {
 describe('breed color batch 1: markings and modifiers of new horses', () => {
   it.each([
     ['Hackney Pony', 8],
-    ['Shetland pony', 0],
+    ['Shetland pony', 5],
     ['Skyros Pony', 0],
     ['Pony Of The Americas', 0],
     ['Racking', 0],
-    ['Tennessee Walking Horse', 0],
+    ['Tennessee Walking Horse', 6],
   ])('%s: rabicano shows on %i in 100', (breed, percent) => {
     const counts = rollMarkings(readBreed(breed).profile, 20262301);
     expect(misses(counts, [['isRabicano', percent]], rolls, 0.4)).toEqual([]);

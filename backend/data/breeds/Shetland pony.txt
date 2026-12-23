@@ -49,7 +49,8 @@
 -- Splash 1 SW1/n each start at 0.005, about 1 pony in 200 (Q-DESK-681 A and Q-DESK-969 A: a lab count proves
 -- a gene is in the breed, never its rate). Frame is one copy only; O/O is lethal and is never listed. Double cream comes out
 -- of the ponies with no cream, so n/Cr stays 0.146 and the plain families above are each about 0.6 percent
--- of themselves smaller. Rabicano is 0: no pure-breed evidence (Q-DESK-760). Mushroom waits for the owner.
+-- of themselves smaller. Rabicano is unchanged and waits for the owner
+-- (Q-DESK-1091), because the society allows any color except spotted. Mushroom waits for the owner too.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -111,7 +112,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.25,
     "flaxen": 0.1,
     "pangare": 0.15,
-    "rabicano": 0
+    "rabicano": 0.05
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,

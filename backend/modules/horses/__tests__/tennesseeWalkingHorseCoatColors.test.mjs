@@ -2,9 +2,9 @@
  * Tennessee Walking Horse coat colors (Equoria-a44iv). Targets are game estimates, never observations, never shown to players.
  *
  * Old contract (seed before this bead): no Silver, W20 or frame, Splash White 1 on 5%, rabicano 6%. New contract: Silver Z/n,
- * W20/w and frame O/n at 0.005 each, about 1 horse in 200 (Q-DESK-681 A, Q-DESK-969 A); no Splash White 1 and no rabicano
- * (Q-DESK-760: no pure-breed evidence). Every other gene, marking and shade table stays; the leopard complex stays out
- * (Q-DESK-1014 C).
+ * W20/w and frame O/n at 0.005 each, about 1 horse in 200 (Q-DESK-681 A, Q-DESK-969 A); no Splash White 1
+ * (Q-DESK-760: no pure-breed evidence). Rabicano stays at 6% until the owner answers Q-DESK-1091. Every other gene,
+ * marking and shade table stays; the leopard complex stays out (Q-DESK-1014 C).
  * Markings, rabicano and foals are tested in breedColorBatchOneMarkings.test.mjs.
  *
  * Streams (coatStreamSuite.mjs), through the real generator and namer:
