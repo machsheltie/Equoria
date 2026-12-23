@@ -58,6 +58,13 @@ function handleRowClick(event: React.MouseEvent<HTMLTableRowElement>) {
   );
 }
 
+/** Holds the foot of a cell clear for the sentence in the horse's cell. */
+function WarningRoom({ sentence }: { sentence: string }) {
+  return (
+    <span className="roster-ledger__warning-room" aria-hidden="true" data-sentence={sentence} />
+  );
+}
+
 export interface LedgerRowProps {
   horse: HorseCardData;
   states: RosterStates;
@@ -103,10 +110,13 @@ export const LedgerRow = React.memo(function LedgerRow({
             </span>
           </span>
           {badHealth && (
-            // Hidden here because it is read in the Care column, and with the link.
-            <span className="roster-ledger__bad-health" aria-hidden="true">
-              {badHealth}
-            </span>
+            <>
+              <WarningRoom sentence={badHealth} />
+              {/* Hidden here because it is read in the Care column, and with the link. */}
+              <span className="roster-ledger__bad-health" aria-hidden="true">
+                {badHealth}
+              </span>
+            </>
           )}
         </Link>
       </th>
@@ -126,6 +136,7 @@ export const LedgerRow = React.memo(function LedgerRow({
                 </>
               )}
             </div>
+            {badHealth && <WarningRoom sentence={badHealth} />}
             {column === 'care' && badHealth && (
               <span id={badHealthId} className="roster-spoken">
                 {badHealth}

@@ -8,7 +8,8 @@
  *     __scroll, __table      scrolls both ways; headings and horses stay put
  *     __heading (--horse, --words, --number, --earnings), __sort, __mark
  *     __row, __horse, __link, __identity, __picture, __crest, __name (--unnamed)
- *     __bad-health           runs the width of the screen, under the horse's line
+ *     __bad-health           runs the width of the screen, at the foot of the line
+ *     __warning-room         keeps that foot clear in every cell of the line
  *     __cell (--words, --number, --earnings), __words
  */
 
@@ -352,16 +353,37 @@
   font-weight: 500;
 }
 
-/* Wider than its column on purpose: it takes the width of the screen, under the
-   other columns' words, and adds its own height to the line. */
+/* Wider than its column on purpose: it takes the width of the screen, at the
+   foot of the line. It is placed against the horse's cell, which is as tall as
+   the line, so it starts below the tallest cell whichever that is. */
 .roster-ledger__bad-health {
-  position: relative;
+  position: absolute;
+  bottom: 0;
+  left: 0;
   z-index: 1; /* over the timber upright */
-  display: block;
-  width: 100cqi;
   padding: 0 var(--roster-ledger-edge) var(--space-2) var(--roster-gutter);
   background: var(--roster-ledger-line);
   color: var(--status-danger);
+}
+
+/* Every cell of the line ends in an unseen copy of the sentence, as wide as the
+   real one, so it is as tall at every width and text size. The copy is clipped
+   to its cell and never widens the page. */
+.roster-ledger__warning-room {
+  display: block;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.roster-ledger__warning-room::before {
+  display: block;
+  content: attr(data-sentence);
+}
+
+.roster-ledger__bad-health,
+.roster-ledger__warning-room::before {
+  width: 100cqi;
+  padding: 0 var(--roster-ledger-edge) var(--space-2) var(--roster-gutter);
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
