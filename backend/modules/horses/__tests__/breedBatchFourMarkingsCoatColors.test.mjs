@@ -12,21 +12,19 @@
  * Shares are hard-coded, never read from the seed. A tolerance is at least 4.2 sampling deviations of its own share.
  */
 import { describe, it, expect } from '@jest/globals';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { everyAllowedGenotype, foalPairs, misses, readBreed, rollMarkings } from './coatStreamSuite.mjs';
 
 const rolls = 100000;
 
-/** Every coat name, gray set aside, that some genotype the seed allows can be. */
+/** Every coat name before the shade roll, gray set aside, that some genotype the seed allows can be. */
 const coatsOf = breed => {
   const { profile } = readBreed(breed);
   return [
     ...new Set(
-      everyAllowedGenotype(profile).map(
-        genotype => calculateBreedPhenotype({ ...genotype, G_Gray: 'g/g' }, profile, () => 0.5).colorName,
-      ),
+      everyAllowedGenotype(profile).map(genotype => calculatePhenotype({ ...genotype, G_Gray: 'g/g' }).colorName),
     ),
   ];
 };
@@ -97,7 +95,7 @@ describe('breed color batch 4: foals', () => {
 
   it.each([
     ['American Warmblood', 'W_DominantWhite', 'W22/w', ['W22/w', 'w/w']],
-    ['Selale', 'SB1_Sabino1', 'SB1/n', ['SB1/n', 'n/n']],
+    ['Selale', 'SB1_Sabino1', 'SB1/n', ['SB1/SB1', 'SB1/n', 'n/n']],
     ['Westphalian horse', 'TO_Tobiano', 'TO/to', ['TO/TO', 'TO/to', 'to/to']],
     ['Spotted Saddle horse', 'Ch_Champagne', 'Ch/n', ['Ch/Ch', 'Ch/n', 'n/n']],
   ])('%s: two %s %s carriers still pass it on', (breed, locus, pair, met) => {
