@@ -45,7 +45,8 @@ export const ledgerColumnLooks: Record<LedgerColumn, LedgerColumnLook> = {
   flexibility: stat('FLX'),
   obedience: stat('OBD'),
   focus: stat('FCS'),
-  earnings: { heading: 'Earnings', width: 4.4, phoneWidth: 5.5, kind: 'earnings' },
+  // Room for eight figures, clear of Focus.
+  earnings: { heading: 'Earnings', width: 4.9, phoneWidth: 5.5, kind: 'earnings' },
 };
 
 /** After the horse, the three states; what is looked up least comes after the stats. */

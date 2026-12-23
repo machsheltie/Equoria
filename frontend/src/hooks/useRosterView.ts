@@ -78,6 +78,14 @@ function saveMode(mode: RosterMode): void {
 const searchForLink = (typed: string) => (typed.length > rosterSearchLinkMax ? null : typed);
 const exceptRefine = (params: URLSearchParams) =>
   changeRosterLink(params, { refine: null }).toString();
+/** Which horses and Ledger order the player asked for, whatever the horses do meanwhile. */
+const listChoice = ({ params, since }: ShownEntry, search: string) =>
+  JSON.stringify([
+    // Raised when somebody else signs in, whose list is another one.
+    since,
+    search.trim(),
+    changeRosterLink(params, { refine: null, mode: null, order: null, search: null }).toString(),
+  ]);
 const isRefineOpen = (params: URLSearchParams) => params.get('refine') === 'open';
 
 /** What the roster puts in a history entry's state. */
@@ -176,6 +184,8 @@ interface Arrival {
 export interface ListPlaceKeeper {
   /** Raised by each return to a saved place while the page is open. */
   visit: number;
+  /** Changes only when the player asks for other horses, or somebody else signs in. */
+  choice: string;
   read: () => RosterListPlace | undefined;
   keep: (place: RosterListPlace) => void;
 }
@@ -187,7 +197,8 @@ function useKeptPlace(
   page: number,
   typed: string | undefined,
   ready: boolean,
-  arrival: Arrival
+  arrival: Arrival,
+  choice: string
 ) {
   const place = useRef<RosterPlace>({
     entry,
@@ -198,9 +209,15 @@ function useKeptPlace(
   });
   const toRestore = useRef(arrival.scroll);
   const visit = useRef(arrival.visit);
+  /** The choice the list's place was kept under: it is no place in another list. */
+  const listOf = useRef(choice);
   const saveSoon = useRef(() => {});
 
   useLayoutEffect(() => {
+    if (listOf.current !== choice) {
+      listOf.current = choice;
+      place.current.list = undefined;
+    }
     // Another entry: the old one keeps its figures.
     if (place.current.entry !== entry) {
       const { list } = place.current;
@@ -217,7 +234,7 @@ function useKeptPlace(
     place.current.typed = typed;
     // Not before the horses are drawn: a refresh would forget the scroll place.
     if (ready) saveRosterPlace(place.current, since);
-  }, [entry, search, page, typed, ready, arrival, since]);
+  }, [entry, search, page, typed, ready, arrival, since, choice]);
 
   useLayoutEffect(() => {
     if (!ready) return undefined;
@@ -256,14 +273,18 @@ function useKeptPlace(
   const listPlace = useMemo<ListPlaceKeeper>(
     () => ({
       visit: arrival.visit,
-      // The list is put back before this hook's own effects have taken the visit in.
-      read: () => (visit.current === arrival.visit ? place.current.list : arrival.list),
+      choice,
+      // The list is put back before this hook's own effects have taken these in.
+      read: () => {
+        if (visit.current !== arrival.visit) return arrival.list;
+        return listOf.current === choice ? place.current.list : undefined;
+      },
       keep: (list) => {
         place.current.list = list;
         saveSoon.current();
       },
     }),
-    [arrival]
+    [arrival, choice]
   );
 
   return { place, listPlace };
@@ -371,7 +392,8 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     page,
     typed !== null && typed !== link.search ? typed : undefined,
     !!horses && !isLoading && !arrival.error,
-    arrived
+    arrived,
+    listChoice(current, search)
   );
 
   useLayoutEffect(() => {

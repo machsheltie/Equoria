@@ -34,7 +34,8 @@
   --roster-ledger-foot: 0.625rem; /* between the board and the bottom menu */
   --roster-ledger-picture: 30px;
   --roster-ledger-row: 2.75rem;
-  --roster-ledger-heading: 2.75rem;
+  --roster-ledger-heading: calc(2.75rem + 1px); /* its button, and the rule under it */
+  --roster-ledger-least: 44px; /* no heading is narrower: a finger must hit it */
   --roster-ledger-pad: 6px;
   --roster-ledger-pad-first: 8px;
   --roster-ledger-gap: 6px; /* between the arch and the name */
@@ -110,6 +111,7 @@
   .roster-ledger {
     --roster-ledger-row: 2.125rem;
     --roster-ledger-heading: 2rem;
+    --roster-ledger-least: 0px;
   }
 }
 
@@ -319,7 +321,7 @@
 
 .roster-ledger__heading:last-child .roster-ledger__sort,
 .roster-ledger__cell:last-child .roster-ledger__words {
-  padding-right: 12px;
+  padding-right: 9px;
 }
 
 .roster-ledger__words[data-tone] {
@@ -428,7 +430,8 @@
 
 /* Every cell of the line ends in an unseen copy of the sentence, as wide as the
    real one, so it is as tall at every width and text size. The copy is clipped
-   to its cell and never widens the page. */
+   to its cell and never widens the page. As wide as what is seen: cqi counts the
+   scroll bar's room in, so that comes off, or the list would scroll sideways. */
 .roster-ledger__warning-room {
   display: block;
   overflow: hidden;
@@ -443,7 +446,7 @@
 .roster-ledger__bad-health,
 .roster-ledger__warning-room::before {
   box-sizing: border-box;
-  width: 100cqi;
+  width: calc(100cqi - var(--roster-ledger-bar));
   padding: 0 var(--roster-ledger-edge) 6px var(--roster-ledger-pad-first);
   font-weight: 600;
   line-height: 1.3;

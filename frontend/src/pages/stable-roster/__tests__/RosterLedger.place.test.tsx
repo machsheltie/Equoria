@@ -5,13 +5,15 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { useRosterView } from '@/hooks/useRosterView';
 import type { HorseListItemDto } from '@/lib/api-client';
+import { horseMatchesRosterSearch } from '@/lib/rosterOrder';
+import { claimRosterPlace } from '@/lib/rosterPlace';
 import { server } from '@/test/msw/server';
 import { RosterLedger } from '../RosterLedger';
 
@@ -25,8 +27,23 @@ const horses = Array.from({ length: 250 }, (_, index) => ({
 const statesOf = () => ({ care: 'Well', training: 'Ready', breeding: 'Breedable' });
 const ranksOf = () => ({ care: 1, training: 0, breeding: 0 });
 
+/** The server's last answer, kept while a horse is open, and a newer one coming in. */
+let answer: HorseListItemDto[];
+let giveAnswer: (next: HorseListItemDto[]) => void;
+let client: QueryClient;
+
 function Stable() {
-  const view = useRosterView(horses);
+  const [all, setAll] = React.useState(answer);
+  giveAnswer = (next) => {
+    answer = next;
+    setAll(next);
+  };
+  const view = useRosterView(all);
+  const { search } = view;
+  const found = React.useMemo(
+    () => all.filter((horse) => horseMatchesRosterSearch(horse, search)),
+    [all, search]
+  );
   if (view.isLoading) return <p>Loading</p>;
   return (
     <>
@@ -34,9 +51,17 @@ function Stable() {
         Grid or list
       </button>
       <button onClick={() => view.setBarn('mares')}>Mares</button>
+      <button onClick={() => view.setFilters({ ...view.filters, health: 'needsCare' })}>
+        Needs Care
+      </button>
+      <input
+        aria-label="Search"
+        value={search}
+        onChange={({ target }) => view.setSearch(target.value)}
+      />
       {view.mode === 'ledger' && (
         <RosterLedger
-          horses={horses}
+          horses={found}
           statesOf={statesOf}
           ranksOf={ranksOf}
           order={view.ledgerOrder}
@@ -81,8 +106,12 @@ beforeEach(() => {
       disconnect() {}
     }
   );
+  answer = horses;
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['profile'], { user: { id: '1' } });
   localStorage.clear();
   sessionStorage.clear();
+  claimRosterPlace('1');
   server.use(
     http.get(`${base}/api/v1/custom-barns`, () =>
       HttpResponse.json({ success: true, data: { slots: 0, horses: [], barns: [] } })
@@ -90,9 +119,7 @@ beforeEach(() => {
     http.get(`${base}/api/v1/riders/assignments`, () => HttpResponse.json([]))
   );
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/stable?mode=ledger']}>
         <Routes>
           <Route path="/stable" element={<Stable />} />
@@ -142,6 +169,80 @@ describe('the list keeps its place', () => {
     await scrollTo(900, 0);
     await press('Grid or list');
     await press('Mares');
+    await press('Grid or list');
+    expect(await place()).toEqual([0, 0]);
+  });
+
+  it('while horses leave it or join it', async () => {
+    await scrollTo(900, 120);
+    act(() => giveAnswer(horses.filter(({ id }) => id !== 30)));
+    expect(screen.queryByRole('link', { name: 'Horse 030' })).toBeNull();
+    expect(await place()).toEqual([900, 120]);
+    act(() => giveAnswer([...horses, { ...horses[0], id: 251, name: 'Horse 000' }]));
+    expect(screen.getByRole('link', { name: 'Horse 000' })).toBeInTheDocument();
+    expect(await place()).toEqual([900, 120]);
+  });
+
+  it('when the horse just cared for leaves Needs Care after Back, rows and all', async () => {
+    await list();
+    await press('Needs Care');
+    act(() => reachEnd());
+    await scrollTo(6000, 0);
+    await userEvent.click(screen.getByRole('link', { name: 'Horse 180' }));
+    await press('Back');
+    act(() => giveAnswer(horses.filter(({ id }) => id !== 180)));
+    expect(screen.queryByRole('link', { name: 'Horse 180' })).toBeNull();
+    expect(await place()).toEqual([6000, 0]);
+    expect(screen.getByRole('link', { name: 'Horse 181' })).toBeInTheDocument();
+  });
+
+  it('but starts at the top for a new filter, search or tab, even with the same horses', async () => {
+    await scrollTo(900, 0);
+    await press('Needs Care');
+    expect(await place()).toEqual([0, 0]);
+    await scrollTo(900, 0);
+    await userEvent.type(screen.getByLabelText('Search'), 'Horse');
+    expect(await place()).toEqual([0, 0]);
+    await scrollTo(900, 0);
+    await press('Mares');
+    expect(await place()).toEqual([0, 0]);
+  });
+
+  it('but starts at the top after a search made in the grid', async () => {
+    await scrollTo(900, 0);
+    await press('Grid or list');
+    await userEvent.type(screen.getByLabelText('Search'), 'Horse 1');
+    await press('Grid or list');
+    expect(await place()).toEqual([0, 0]);
+  });
+});
+
+describe('the next player starts at the top', () => {
+  // As the profile read does it (useAuth).
+  const signInAnother = () =>
+    act(async () => {
+      claimRosterPlace('2');
+      client.setQueryData(['profile'], { user: { id: '2' } });
+    });
+
+  const saved = () => sessionStorage.getItem('equoria:rosterPlace') ?? '';
+
+  it('with the list open', async () => {
+    // Pressed, so that the list is what this computer shows without a link too.
+    await press('Grid or list');
+    await press('Grid or list');
+    await scrollTo(900, 60);
+    await signInAnother();
+    await waitFor(async () => expect((await place())[0]).toBe(0));
+  });
+
+  it('when they come to it from the grid', async () => {
+    await scrollTo(900, 60);
+    await press('Grid or list');
+    await signInAnother();
+    // Their own plain roster, once it is drawn.
+    await waitFor(() => expect(saved()).toContain('"search":""'));
+    expect(saved()).not.toContain('900');
     await press('Grid or list');
     expect(await place()).toEqual([0, 0]);
   });

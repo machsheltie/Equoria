@@ -39,7 +39,10 @@ export interface RosterLedgerProps<Horse extends HorseCardData> {
   ranksOf: (horse: Horse) => RosterStateRanks;
   order: LedgerOrder;
   onOrderChange: (order: LedgerOrder) => void;
-  /** Where it was left, for a return to it; without this it starts at the top. */
+  /**
+   * Where it was left, for a return to it, and what the player asked to see.
+   * Without this it starts at the top, and again only for a new order.
+   */
   place?: ListPlaceKeeper;
 }
 
@@ -77,8 +80,9 @@ function useDrawnRows(
 }
 
 /**
- * Keeps where the list is scrolled to, and puts it back on a return. A new order,
- * or other horses, starts at the top. A refresh of the same ones does not.
+ * Keeps where the list is scrolled to, and puts it back on a return. What the
+ * player asks for anew (`listKey`) starts at the top; a horse that joins or leaves
+ * by itself, as one just fed leaves Needs Care, does not.
  */
 function useListPlace(
   place: ListPlaceKeeper | undefined,
@@ -156,10 +160,12 @@ function useSoftEdges(
     const scroll = scrollRef.current;
     if (!ledger || !scroll) return;
     const update = () => {
-      const { scrollLeft, clientWidth, scrollWidth, offsetWidth } = scroll;
+      // The bar's width first: the Bad-health line gives way to it (ledger.css).
+      const bar = scroll.offsetWidth - scroll.clientWidth;
+      ledger.style.setProperty('--roster-ledger-bar', `${bar}px`);
+      const { scrollLeft, clientWidth, scrollWidth } = scroll;
       ledger.toggleAttribute('data-more-left', scrollLeft > 1);
       ledger.toggleAttribute('data-more-right', scrollLeft + clientWidth < scrollWidth - 1);
-      ledger.style.setProperty('--roster-ledger-bar', `${offsetWidth - clientWidth}px`);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -235,7 +241,7 @@ function LedgerTable<Horse extends HorseCardData>({
     [horses, statesOf, ranksOf, sortedColumn, direction]
   );
 
-  const listKey = `${sortedColumn} ${direction} ${horses.map(({ id }) => id).join()}`;
+  const listKey = `${sortedColumn} ${direction} ${place?.choice ?? ''}`;
   const [drawn, drawAtLeast] = useDrawnRows(rows.length, listKey, scrollRef, endRef);
   useStart(ledgerRef);
   useListPlace(place, listKey, scrollRef, drawn, rows.length, drawAtLeast);
@@ -245,8 +251,10 @@ function LedgerTable<Horse extends HorseCardData>({
   const factColumns = React.useMemo(() => columns.slice(1), [columns]);
   const widthOf = (column: LedgerColumn) => {
     const { width, phoneWidth } = ledgerColumnLooks[column];
-    // With very large text no column is wider than the space beside the horse.
-    return `min(${isComputer ? width : (phoneWidth ?? width)}rem, 50cqi)`;
+    const drawnWidth = `${isComputer ? width : (phoneWidth ?? width)}rem`;
+    // Wide enough for a finger where there is one (ledger.css). With very large text
+    // no column is wider than the space beside the horse.
+    return `min(max(${drawnWidth}, var(--roster-ledger-least)), 50cqi)`;
   };
   const factsWidth = factColumns.map(widthOf).join(' + ');
 

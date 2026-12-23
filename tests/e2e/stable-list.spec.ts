@@ -10,7 +10,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { makeStable, openRosterHarness, screenName, type Screen } from './helpers/rosterPage';
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({
+  storageState: { cookies: [], origins: [] },
+  // With scroll bars that take room, as on Windows. Playwright hides them, and with
+  // them everything they push out of sight (Equoria-7ho8q.6.8 review-1).
+  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+});
 
 const computers: Screen[] = [
   { width: 1280, height: 720 },
@@ -106,6 +111,102 @@ test.describe('on a computer', () => {
       })
       .toBe(true);
   });
+});
+
+/** One horse in Bad health, whose sentence runs the width of the list. */
+function oneInBadHealth(count: number) {
+  const stable = makeStable(count);
+  Object.assign(stable.horses[1], { displayedHealth: 'Bad', feedHealth: 'Bad' });
+  return stable;
+}
+
+/** How far the list goes sideways, the width of its scroll bar, and the edge's shade. */
+const sideways = (page: Page) =>
+  list(page).evaluate((box) => ({
+    over: box.scrollWidth - box.clientWidth,
+    bar: (box as HTMLElement).offsetWidth - box.clientWidth,
+    shaded: box.closest('.roster-ledger')!.hasAttribute('data-more-right'),
+  }));
+
+test.describe('a horse in Bad health brings no sideways scroll bar', () => {
+  for (const screen of computers.slice(0, 3)) {
+    test(`at ${screenName(screen)}`, async ({ page }) => {
+      await openRosterHarness(page, screen, 'mountStableList', oneInBadHealth(60));
+      await expect(page.locator('.roster-ledger__bad-health')).toBeVisible();
+      const { over, bar, shaded } = await sideways(page);
+      expect(bar, 'the scroll bar takes room').toBeGreaterThan(0);
+      expect(over).toBe(0);
+      expect(shaded, 'no column is out of sight').toBe(false);
+    });
+  }
+
+  test('also when the scroll bar comes later', async ({ page }) => {
+    await openRosterHarness(
+      page,
+      { width: 1280, height: 1000 },
+      'mountStableList',
+      oneInBadHealth(12)
+    );
+    await expect(page.locator('.roster-ledger__bad-health')).toBeVisible();
+    expect(await sideways(page)).toEqual({ over: 0, bar: 0, shaded: false });
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await expect.poll(async () => (await sideways(page)).bar).toBeGreaterThan(0);
+    await expect
+      .poll(async () => {
+        const { over, shaded } = await sideways(page);
+        return { over, shaded };
+      })
+      .toEqual({ over: 0, shaded: false });
+  });
+});
+
+test('eight-figure earnings stay apart from Focus on a small laptop', async ({ page }) => {
+  const stable = makeStable(60);
+  stable.horses.forEach((horse) =>
+    Object.assign(horse, { focus: 1871, totalEarnings: 12_345_678 })
+  );
+  await openRosterHarness(page, computers[0], 'mountStableList', stable);
+  const apart = await page
+    .locator('.roster-ledger__row')
+    .first()
+    .evaluate((row) => {
+      const words = [...row.querySelectorAll('.roster-ledger__words')].slice(-2).map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return range.getBoundingClientRect();
+      });
+      return words[1].left - words[0].right;
+    });
+  // Clearly wider than the space between two figures.
+  expect(apart).toBeGreaterThanOrEqual(8);
+  expect((await sideways(page)).over).toBe(0);
+});
+
+test.describe('for a finger', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const [width, height] of [
+    [390, 844],
+    [1024, 768],
+    [1280, 800],
+  ]) {
+    test(`every heading and name is at least 44 px each way, at ${width} px`, async ({ page }) => {
+      await openRosterHarness(page, { width, height }, 'mountStableList', oneInBadHealth(20));
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+      const small = await page
+        .locator('.roster-ledger__sort, .roster-ledger__link')
+        .evaluateAll((controls) =>
+          controls
+            .map((control) => ({
+              name: control.textContent,
+              width: control.getBoundingClientRect().width,
+              height: control.getBoundingClientRect().height,
+            }))
+            .filter((size) => size.width < 43.99 || size.height < 43.99)
+        );
+      expect(small).toEqual([]);
+    });
+  }
 });
 
 test('the horses stay at the left and the headings at the top', async ({ page }) => {
