@@ -1,3 +1,8 @@
+-- Colors (Equoria-a44iv, 2026-12-22): Silver Z/n, W20/w and frame O/n each start at 0.005, about 1 horse in
+-- 200 (Q-DESK-681 A for Silver and frame, each with a named registered horse; Q-DESK-969 A for W20). Frame is one copy only; O/O is
+-- lethal and is never listed. Splash White 1 and rabicano come out: no pure-breed evidence (Q-DESK-760). A
+-- horse that already carries splash keeps it but no longer passes it on. The leopard complex stays out (Q-DESK-1014 C).
+-- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -22,9 +27,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd1/nd2",
       "nd2/nd2"
     ],
-    "Z_Silver": [
-      "n/n"
-    ],
+    "Z_Silver": ["n/n", "Z/n"],
     "Ch_Champagne": [
       "n/n",
       "Ch/n"
@@ -37,25 +40,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "rn/rn",
       "Rn/rn"
     ],
-    "W_DominantWhite": [
-      "w/w"
-    ],
+    "W_DominantWhite": ["w/w", "W20/w"],
     "TO_Tobiano": [
       "to/to",
       "TO/to"
     ],
-    "O_FrameOvero": [
-      "n/n"
-    ],
+    "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": [
       "n/n",
       "SB1/n"
     ],
-    "SW_SplashWhite": [
-      "n/n",
-      "SW1/n",
-      "SW1/SW1"
-    ],
+    "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": [
       "lp/lp"
     ],
@@ -94,9 +89,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd1/nd2": 0.15,
       "nd2/nd2": 0.73
     },
-    "Z_Silver": {
-      "n/n": 1
-    },
+    "Z_Silver": {"n/n": 0.995, "Z/n": 0.005},
     "Ch_Champagne": {
       "n/n": 0.97,
       "Ch/n": 0.03
@@ -109,24 +102,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "rn/rn": 0.92,
       "Rn/rn": 0.08
     },
-    "W_DominantWhite": {
-      "w/w": 1
-    },
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
     "TO_Tobiano": {
       "to/to": 0.85,
       "TO/to": 0.15
     },
-    "O_FrameOvero": {
-      "n/n": 1
-    },
+    "O_FrameOvero": {"n/n": 0.995, "O/n": 0.005},
     "SB1_Sabino1": {
       "n/n": 0.85,
       "SB1/n": 0.15
     },
-    "SW_SplashWhite": {
-      "n/n": 0.95,
-      "SW1/n": 0.05
-    },
+    "SW_SplashWhite": {"n/n": 1},
     "LP_LeopardComplex": {
       "lp/lp": 1
     },
@@ -167,7 +153,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.15,
     "flaxen": 0.1,
     "pangare": 0.06,
-    "rabicano": 0.06
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
@@ -232,7 +218,35 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Wild Amber Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Grulla": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Classic Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Blue Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Classic Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Dapple Grulla": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Classic Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Classic Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Smoky Cream": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Ivory Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Ivory Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Amber Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Amber Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Amber Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Seal Brown Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Sable Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Seal": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Sable Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Sable Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Sable Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

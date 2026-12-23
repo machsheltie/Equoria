@@ -1,3 +1,7 @@
+-- Colors (Equoria-swxqo, 2026-12-22): Champagne Ch/n starts at 0.005, about 1 horse in 200; the breed's rule
+-- book lists it and a registered amber champagne is known (Q-DESK-681 A). Splash White 1 and rabicano come out: no
+-- pure-breed evidence (Q-DESK-760). A horse that already carries splash keeps it but no longer passes it on.
+-- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -24,9 +28,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": [
       "n/n"
     ],
-    "Ch_Champagne": [
-      "n/n"
-    ],
+    "Ch_Champagne": ["n/n", "Ch/n"],
     "G_Gray": [
       "g/g",
       "G/g"
@@ -49,11 +51,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n",
       "SB1/n"
     ],
-    "SW_SplashWhite": [
-      "n/n",
-      "SW1/n",
-      "SW1/SW1"
-    ],
+    "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": [
       "lp/lp"
     ],
@@ -94,9 +92,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Z_Silver": {
       "n/n": 1
     },
-    "Ch_Champagne": {
-      "n/n": 1
-    },
+    "Ch_Champagne": {"n/n": 0.995, "Ch/n": 0.005},
     "G_Gray": {
       "g/g": 0.92,
       "G/g": 0.08
@@ -119,10 +115,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 0.92,
       "SB1/n": 0.08
     },
-    "SW_SplashWhite": {
-      "n/n": 0.96,
-      "SW1/n": 0.04
-    },
+    "SW_SplashWhite": {"n/n": 1},
     "LP_LeopardComplex": {
       "lp/lp": 1
     },
@@ -163,7 +156,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.15,
     "flaxen": 0.1,
     "pangare": 0.06,
-    "rabicano": 0.06
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
@@ -207,7 +200,28 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Seal Brown Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Ivory Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Ivory Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Champagne": {"light": 0.3, "standard": 0.7},
+    "Amber Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

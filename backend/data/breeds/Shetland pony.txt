@@ -7,7 +7,7 @@
 -- Coat targets (share of ALL horses, exclusive categories): Black 40 / Bay 15 / Chestnut 14 / Pinto 12 /
 -- Gray 6 / Dun 5 / Roan 3 / Palomino 3 / Buckskin 2 (sums to 100, so no unknown share and nothing is
 -- spread). The loci roll independently and the overlays are solved in this order, each from the horses
--- the earlier ones left: pinto (tobiano TO/to 0.12; tobiano is the only pinto pattern used, a flag shown
+-- the earlier ones left: pinto (tobiano TO/to 0.12; tobiano is the only common pinto pattern, a flag shown
 -- over any coat and counted apart), gray (G/g 0.0682 = 6 / 88, hides everything under it), roan (Rn/rn
 -- 0.0366 = 3 / 82) and dun (D/nd2 0.0633 = 5 / 79). What is left is the plain base mix over 74 of every
 -- 100 horses: chestnut family e/e 0.224, black a/a 0.696 and bay the rest, with cream n/Cr 0.146 landing
@@ -37,13 +37,19 @@
 -- buckskin /2, black /40).
 --
 -- Looks only: genetics carry no health effect here (owner ruling) and no foal dies. Only to/to and
--- TO/to, g/g and G/g, rn/rn and Rn/rn, nd2/nd2 and D/nd2, n/n and n/Cr are in the starting list;
+-- TO/to, g/g and G/g, rn/rn and Rn/rn, nd2/nd2 and D/nd2, n/n, n/Cr and (rarely) Cr/Cr are in the
+-- starting list, with the rare single white-pattern copies named below;
 -- breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two tobiano parents
 -- can foal a TO/TO tobiano, two grays a G/G gray, two roans a Rn/Rn roan, two duns a D/D dun and two
 -- cream carriers a Cr/Cr cremello (ordinary coats; this seed file does not rule any out). No leopard
--- complex (the studbook excludes spotted), silver, champagne, frame overo, sabino or splash. Not gaited
+-- complex (the studbook excludes spotted), silver or champagne. Not gaited
 -- (the research names no extra gait). Default discipline Pleasure Driving. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
+-- Rare genes (Equoria-rpdov, 2026-12-22): double cream Cr/Cr, W20/w, frame O/n, Sabino 1 SB1/n and
+-- Splash 1 SW1/n each start at 0.005, about 1 pony in 200 (Q-DESK-681 A and Q-DESK-969 A: a lab count proves
+-- a gene is in the breed, never its rate). Frame is one copy only; O/O is lethal and is never listed. Double cream comes out
+-- of the ponies with no cream, so n/Cr stays 0.146 and the plain families above are each about 0.6 percent
+-- of themselves smaller. Rabicano is 0: no pure-breed evidence (Q-DESK-760). Mushroom waits for the owner.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -53,17 +59,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
-    "Cr_Cream": ["n/n", "n/Cr"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w"],
+    "W_DominantWhite": ["w/w", "W20/w"],
     "TO_Tobiano": ["to/to", "TO/to"],
-    "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n"],
-    "SW_SplashWhite": ["n/n"],
+    "O_FrameOvero": ["n/n", "O/n"],
+    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
@@ -75,17 +81,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.224, "E/e": 0.3, "E/E": 0.476},
     "A_Agouti": {"a/a": 0.696, "A/a": 0.1616, "A/A": 0.0634, "A/At": 0.032, "At/At": 0.004, "At/a": 0.0408, "A+/A": 0.0006, "A+/a": 0.0016},
-    "Cr_Cream": {"n/n": 0.854, "n/Cr": 0.146},
+    "Cr_Cream": {"n/n": 0.849, "n/Cr": 0.146, "Cr/Cr": 0.005},
     "D_Dun": {"D/nd2": 0.0633, "nd2/nd2": 0.9367},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.9318, "G/g": 0.0682},
     "Rn_Roan": {"rn/rn": 0.9634, "Rn/rn": 0.0366},
-    "W_DominantWhite": {"w/w": 1.0},
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
     "TO_Tobiano": {"to/to": 0.88, "TO/to": 0.12},
-    "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 1.0},
-    "SW_SplashWhite": {"n/n": 1.0},
+    "O_FrameOvero": {"n/n": 0.995, "O/n": 0.005},
+    "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},
+    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},
@@ -105,7 +111,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.25,
     "flaxen": 0.1,
     "pangare": 0.15,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,

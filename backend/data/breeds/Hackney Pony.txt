@@ -2,8 +2,8 @@
 -- the Australian Pony Stud Book Society standard lists bay, dark brown, chestnut and black). This is a
 -- separate breed from the Hackney Horse and has its own profile; the horse seed is untouched. The bead's
 -- targets are game estimates, never observations and never shown to players: Bay 65, Black 24, Chestnut 11
--- (sum 100, no unknown share). Only base color rolls: no gray, dun, roan, cream, silver, champagne,
--- pinto, splash or leopard (each of those loci has one allowed pair). The E and A loci give the mix
+-- (sum 100, no unknown share). Only base color and a rare Sabino 1 roll: no gray, dun, roan, cream,
+-- silver, champagne, tobiano, frame, splash or leopard (each of those loci has one allowed pair). The E and A loci give the mix
 -- directly: e/e = 0.11 (chestnut) and a/a = 24 / 89 = 0.2697 of the E/- horses (black); the rest are
 -- bay. Wild Bay is 0 (no sourced low black-point evidence), so it has no shade weight. Shade weights
 -- are each target / family total (Bay /65, Chestnut /11, Black /24); the within-base splits are game
@@ -19,6 +19,11 @@
 -- all horses, and the other bay coats keep the rest. Seal brown has no modifier on it here (no roan,
 -- dun, cream or other allele is allowed), so there is no Seal Brown Roan or Seal Dun to name. a/a
 -- stays 0.2697 and e/e stays 0.11, so black and chestnut keep their targets.
+-- Sabino (Equoria-25hex, owner ruling 2026-12-22): the breed has rabicano and sabino, never true roan.
+-- Rabicano was already in; roan stays out. The owner named the look, not a gene, and no gene has been
+-- typed in the breed. Sabino 1 is used because it is the gene the game reads as sabino; W20 would only
+-- enlarge face and leg white, which most of these ponies have already. SB1/n 0.005 is a PROVISIONAL game
+-- estimate (the 1 in 200 of Q-DESK-681), not a Hackney figure and not the Hackney Horse's rate. No color moves.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -37,7 +42,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n"],
+    "SB1_Sabino1": ["n/n", "SB1/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -59,7 +64,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 1.0},
+    "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},

@@ -366,6 +366,8 @@ export const correctingMigrations = {
     'Yushu Horse',
   ],
   '20261222890000_abaco_barb_every_shade': ['Abaco Barb'],
+  // Breed color batch 1. Its other three breeds came with the base seed load, so no migration inserts them.
+  '20261222900000_breed_color_batch_1': ['Hackney Pony', 'Shetland pony', 'Skyros Pony'],
 };
 
 /**

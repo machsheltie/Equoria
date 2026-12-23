@@ -1,3 +1,8 @@
+-- Rare genes (Equoria-xs9v1, 2026-12-22): Silver Z/n and W20/w each start at 0.005, about 1 pony in 200; a
+-- lab study found both in ponies of this breed (Avila 2022; Q-DESK-969 A: a lab count proves a gene, never its rate).
+-- The leopard complex hides Silver on most of them. Rabicano is 0: the breed's rule book names no such
+-- pattern (Q-DESK-760). Sabino 1 and Splash 1 are left out until the owner answers. Tobiano and frame stay
+-- out (the registry refuses pinto and paint). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -21,9 +26,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd1/nd2",
       "nd2/nd2"
     ],
-    "Z_Silver": [
-      "n/n"
-    ],
+    "Z_Silver": ["n/n", "Z/n"],
     "Ch_Champagne": [
       "n/n"
     ],
@@ -34,9 +37,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": [
       "rn/rn"
     ],
-    "W_DominantWhite": [
-      "w/w"
-    ],
+    "W_DominantWhite": ["w/w", "W20/w"],
     "TO_Tobiano": [
       "to/to"
     ],
@@ -90,9 +91,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "nd1/nd2": 0.15,
       "nd2/nd2": 0.7
     },
-    "Z_Silver": {
-      "n/n": 1
-    },
+    "Z_Silver": {"n/n": 0.995, "Z/n": 0.005},
     "Ch_Champagne": {
       "n/n": 1
     },
@@ -103,9 +102,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": {
       "rn/rn": 1
     },
-    "W_DominantWhite": {
-      "w/w": 1
-    },
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
     "TO_Tobiano": {
       "to/to": 1
     },
@@ -162,7 +159,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.15,
     "flaxen": 0.1,
     "pangare": 0.06,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
@@ -207,7 +204,19 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Seal Brown Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Grulla": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Dapple Grulla": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Smoky Cream": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Bay": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Seal Brown Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Silver Seal": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,
