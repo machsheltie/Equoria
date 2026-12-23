@@ -25,7 +25,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { coatImageVariants } from '../services/coatImageService.mjs';
+import { coatImageUrl } from '../services/coatImageService.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Saddlebred.txt');
@@ -208,7 +208,7 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
   it('every silver color has a portrait to show, none broken', () => {
     for (const [colorName, , shades] of cases.filter(([name]) => name.startsWith('Silver'))) {
       for (const shade of shades) {
-        expect([colorName, shade, coatImageVariants(breed, { colorName, shade }).length > 0]).toEqual([
+        expect([colorName, shade, coatImageUrl(breed, { colorName, shade }) !== null]).toEqual([
           colorName,
           shade,
           true,
@@ -223,7 +223,7 @@ describe('American Saddlebred shade sets for the gap and silver colors (Equoria-
       'Sable Cream Champagne',
       'Ivory Champagne',
     ]) {
-      expect(coatImageVariants(breed, { colorName, shade: 'standard' }).length).toBeGreaterThan(0);
+      expect(coatImageUrl(breed, { colorName, shade: 'standard' })).not.toBeNull();
     }
   });
 });

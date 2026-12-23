@@ -25,7 +25,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
-import { coatImageVariants } from '../services/coatImageService.mjs';
+import { coatImageUrl } from '../services/coatImageService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
@@ -40,6 +40,8 @@ const saddlebred = 'American Saddlebred';
 const morgan = 'Morgan';
 const newNames = ['Black Seal Brown', 'Mahogany Seal Brown', 'Chocolate Seal Brown'];
 const portraitFolder = '/images/breeds/american_saddlebred';
+// Owner ruling 2026-12-23 (Equoria-6877c; authorises this change). Old: blacksealbrown1.webp. New: one picture per
+// color, blacksealbrown.webp.
 const sealBrownPortraits = {
   'Black Seal Brown': 'blacksealbrown',
   'Mahogany Seal Brown': 'mahoganysealbrown',
@@ -140,7 +142,7 @@ describe('Seal Brown shades in the real database (Equoria-yi7o2)', () => {
     for (const [colorName, color] of found) {
       const horse = await horseFor(saddlebred, colorName.replace(/ /g, ''), color);
       const stem = sealBrownPortraits[colorName];
-      expect(horse.imageUrl).toBe(`${portraitFolder}/${stem}1.webp`);
+      expect(horse.imageUrl).toBe(`${portraitFolder}/${stem}.webp`);
 
       const shown = await readAsOwner(horse.id);
       expect(shown.phenotype.colorName).toBe(colorName);
@@ -160,7 +162,7 @@ describe('Seal Brown shades in the real database (Equoria-yi7o2)', () => {
         select: { phenotype: true, imageUrl: true },
       });
       expect(stored.phenotype.colorName).toBe(colorName);
-      expect(stored.imageUrl).toBe(`/images/breeds/morgan/${sealBrownPortraits[colorName]}1.webp`);
+      expect(stored.imageUrl).toBe(`/images/breeds/morgan/${sealBrownPortraits[colorName]}.webp`);
     }
   }, 60000);
 
@@ -171,7 +173,7 @@ describe('Seal Brown shades in the real database (Equoria-yi7o2)', () => {
       A_Agouti: 'At/a',
     };
     const horse = await horseFor(saddlebred, 'OldShade', { colorGenotype, phenotype });
-    expect(coatImageVariants(saddlebred, phenotype)).toContain(horse.imageUrl);
+    expect(horse.imageUrl).toBe(coatImageUrl(saddlebred, phenotype));
     const shown = await readAsOwner(horse.id);
     expect(shown.phenotype).toMatchObject(phenotype);
     expect(shown.imageUrl).toBe(horse.imageUrl);

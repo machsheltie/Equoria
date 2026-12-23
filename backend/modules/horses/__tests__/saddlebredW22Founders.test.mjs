@@ -9,7 +9,7 @@ import { describe, it, expect } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
-import { rollCoatImageUrl } from '../services/coatImageService.mjs';
+import { coatImageUrl } from '../services/coatImageService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { foalPairs, misses, readBreed } from './coatStreamSuite.mjs';
 
@@ -50,7 +50,8 @@ describe('American Saddlebred W22 (Equoria-3kb0q)', () => {
     for (const foal of carriers) {
       const phenotype = calculateBreedPhenotype(foal, profile, rng);
       expect(phenotype).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true });
-      expect(rollCoatImageUrl(breed, phenotype, rng)).toMatch(/\/dominantwhite[12]\.webp$/);
+      // Owner ruling 2026-12-23 (Equoria-6877c; authorises this change): one picture per color, so dominantwhite1 and 2 became dominantwhite.
+      expect(coatImageUrl(breed, phenotype)).toMatch(/\/dominantwhite\.webp$/);
     }
   });
 });

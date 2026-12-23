@@ -1,8 +1,8 @@
 /**
  * assignClassicPalominoPortraits.test.mjs (Equoria-mxu1y, owner ruling q320)
  *
- * Existing Classic Palomino Saddlebreds with no picture get one of the two Classic
- * Palomino portraits; a horse with a picture, another color and another breed are
+ * Existing Classic Palomino Saddlebreds with no picture get the Classic Palomino
+ * portrait (one picture per color since Equoria-6877c, owner ruling 2026-12-23); a horse with a picture, another color and another breed are
  * left alone; the dry run writes nothing and a second run changes nothing.
  * Real database; the script is scoped to the horses this file creates.
  */
@@ -10,14 +10,14 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { assignClassicPalominoPortraits } from './assign-classic-palomino-portraits.mjs';
-import { coatImageVariants, defaultHorseImageUrl } from '../modules/horses/services/coatImageService.mjs';
+import { defaultHorseImageUrl } from '../modules/horses/services/coatImageService.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
 const saddlebred = 'American Saddlebred';
 const classicPalomino = { colorName: 'Classic Palomino', shade: 'standard', isGrey: false, isRoan: false };
-const chosenPicture = '/images/breeds/american_saddlebred/goldenpalomino1.webp';
+const chosenPicture = '/images/breeds/american_saddlebred/goldenpalomino.webp';
 
 describe('assignClassicPalominoPortraits (Equoria-mxu1y)', () => {
   const stamp = `mxu1y_${Date.now()}`;
@@ -84,11 +84,10 @@ describe('assignClassicPalominoPortraits (Equoria-mxu1y)', () => {
     const applied = await assignClassicPalominoPortraits({ apply: true, horseIds, log: () => {} });
     expect(applied).toEqual({ checked: 3, assigned: 2, kept: 1, skippedChanged: 0 });
     const after = await pictures();
-    const variants = coatImageVariants(saddlebred, classicPalomino);
-    expect(variants).toEqual(['/images/breeds/american_saddlebred/classicpalomino1.webp']);
-    expect(variants).toContain(after.default);
-    expect(variants).toContain(after.empty);
+    const portrait = '/images/breeds/american_saddlebred/classicpalomino.webp';
     expect(after).toMatchObject({
+      default: portrait,
+      empty: portrait,
       chosen: chosenPicture,
       golden: defaultHorseImageUrl,
       thoroughbred: defaultHorseImageUrl,

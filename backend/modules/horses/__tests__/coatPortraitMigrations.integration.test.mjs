@@ -3,20 +3,32 @@
  *
  * Runs each portrait migration's own SQL against real horses, inside a
  * transaction that is rolled back, so no other test's horses change.
+ *
+ * Owner ruling 2026-12-23 (Equoria-6877c), which authorises these changes: one picture per named color.
+ * Old contract: the earlier migrations ended at numbered pictures (bloodbay1.webp) that were on disk. New:
+ * the last one moves those on to the single picture (bloodbay.webp), so each is checked where the chain ends.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
-import { coatImageVariants, defaultHorseImageUrl } from '../services/coatImageService.mjs';
+import { defaultHorseImageUrl } from '../services/coatImageService.mjs';
+import { coatImages } from '../data/coatImages.mjs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const saddlebredFolder = '/images/breeds/american_saddlebred';
 const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.meta.url));
+const onePicture = '20261223110000_one_picture_per_coat_color';
+
+function expectOnDisk(pictures) {
+  for (const picture of pictures) {
+    expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
+  }
+}
 
 /** The migration's statements, without the BEGIN and COMMIT the test's own transaction replaces. */
 function statementsOf(migration) {
@@ -54,8 +66,11 @@ describe('portrait migrations', () => {
 
   afterAll(() => cleanup.run(), 60000);
 
-  /** Runs the migration twice over horses with these colors and pictures; returns their pictures. */
-  async function migrate(migration, breedName, horses) {
+  /**
+   * Runs the migrations, in order, twice over horses with these colors and pictures; returns
+   * their pictures. A null color is a horse with no recorded coat at all.
+   */
+  async function migrate(migrations, breedName, horses) {
     const breed = await prisma.breed.findUniqueOrThrow({ where: { name: breedName }, select: { id: true } });
     const ids = [];
     for (const [colorName, imageUrl] of horses) {
@@ -67,7 +82,7 @@ describe('portrait migrations', () => {
         breedId: breed.id,
         userId: user.id,
       });
-      const phenotype = { ...horse.phenotype, colorName, shade: 'standard' };
+      const phenotype = colorName === null ? Prisma.DbNull : { ...horse.phenotype, colorName, shade: 'standard' };
       await prisma.horse.update({ where: { id: horse.id }, data: { phenotype, imageUrl } });
       ids.push(horse.id);
     }
@@ -80,11 +95,11 @@ describe('portrait migrations', () => {
     await expect(
       prisma.$transaction(
         async tx => {
-          for (const statement of statementsOf(migration)) {
+          for (const statement of migrations.flatMap(statementsOf)) {
             await tx.$executeRawUnsafe(statement);
           }
           first = await pictures(tx);
-          for (const statement of statementsOf(migration)) {
+          for (const statement of migrations.flatMap(statementsOf)) {
             await tx.$executeRawUnsafe(statement);
           }
           second = await pictures(tx);
@@ -99,8 +114,8 @@ describe('portrait migrations', () => {
 
   it('Saddlebreds move to her new paintings, and no picture is left broken', async () => {
     const chosen = '/images/breeds/american_saddlebred.png';
-    const [none, byDefault, removed, borrowed, misspelled, kept, elsewhere, otherColor] = await migrate(
-      '20261222780000_saddlebred_new_portraits',
+    const [none, byDefault, removed, borrowed, misspelled, secondPicture, elsewhere, otherColor] = await migrate(
+      ['20261222780000_saddlebred_new_portraits', onePicture],
       'American Saddlebred',
       [
         ['Rose Grey', null],
@@ -113,23 +128,21 @@ describe('portrait migrations', () => {
         ['An Older Color Name', `${saddlebredFolder}/classsicchampagne1.webp`],
       ],
     );
-    expect(coatImageVariants('American Saddlebred', { colorName: 'Rose Grey' })).toContain(none);
-    expect(byDefault).toBe(`${saddlebredFolder}/honeybay1.webp`);
-    expect(removed).toBe(`${saddlebredFolder}/bloodbay1.webp`);
-    expect(borrowed).toBe(`${saddlebredFolder}/silverbay1.webp`);
-    expect(misspelled).toBe(`${saddlebredFolder}/classicchampagne1.webp`);
-    expect(kept).toBe(`${saddlebredFolder}/dapplegrey2.webp`);
+    expect(none).toBe(`${saddlebredFolder}/rosegrey.webp`);
+    expect(byDefault).toBe(`${saddlebredFolder}/honeybay.webp`);
+    expect(removed).toBe(`${saddlebredFolder}/bloodbay.webp`);
+    expect(borrowed).toBe(`${saddlebredFolder}/silverbay.webp`);
+    expect(misspelled).toBe(`${saddlebredFolder}/classicchampagne.webp`);
+    expect(secondPicture).toBe(`${saddlebredFolder}/dapplegrey.webp`);
     expect(elsewhere).toBe(chosen);
-    expect(otherColor).toBe(`${saddlebredFolder}/classicchampagne1.webp`);
-    for (const picture of [none, byDefault, removed, borrowed, misspelled, kept, otherColor]) {
-      expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
-    }
+    expect(otherColor).toBe(`${saddlebredFolder}/classicchampagne.webp`);
+    expectOnDisk([none, byDefault, removed, borrowed, misspelled, secondPicture, otherColor]);
   }, 120000);
 
   it('Abaco Barbs get her new colors, and none stays Sealskin (Equoria-vwqcr)', async () => {
     const folder = '/images/breeds/abacoBarb';
     const chosen = '/images/breeds/arabian.png';
-    const pictures = await migrate('20261222890000_abaco_barb_every_shade', 'Abaco Barb', [
+    const pictures = await migrate(['20261222890000_abaco_barb_every_shade', onePicture], 'Abaco Barb', [
       ['Wild Bay', null],
       ['Blue Roan', defaultHorseImageUrl],
       ['Standard Chestnut', chosen],
@@ -138,16 +151,14 @@ describe('portrait migrations', () => {
       ['Golden Bay', `${folder}/goldenbay1.webp`],
     ]);
     expect(pictures).toEqual([
-      `${folder}/wildbay1.webp`,
-      `${folder}/blueroan1.webp`,
+      `${folder}/wildbay.webp`,
+      `${folder}/blueroan.webp`,
       chosen,
-      `${folder}/standardsealbrown1.webp`,
-      `${folder}/standardsealbrown1.webp`,
-      `${folder}/goldenbay1.webp`,
+      `${folder}/standardsealbrown.webp`,
+      `${folder}/standardsealbrown.webp`,
+      `${folder}/goldenbay.webp`,
     ]);
-    for (const picture of pictures.filter(url => url !== chosen)) {
-      expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
-    }
+    expectOnDisk(pictures.filter(url => url !== chosen));
   }, 120000);
 
   it('the Abaco Barb migration ends at the same colors from any earlier state, and renames Sealskin', async () => {
@@ -254,7 +265,7 @@ describe('portrait migrations', () => {
 
   it('gives an Abyssinian with no picture the new dun or roan painting of its color (Equoria-r8khw)', async () => {
     // Before 2026-12-10 the breed rolled roan, so such horses can exist with no picture for their color.
-    const migration = '20261223100000_abyssinian_dun_and_roan';
+    const migrations = ['20261223100000_abyssinian_dun_and_roan', onePicture];
     const folder = '/images/breeds/abyssinian';
     const chosen = '/images/breeds/arabian.png';
     const painted = [
@@ -280,19 +291,17 @@ describe('portrait migrations', () => {
       ['Smoky Cream Dun', 'smokycreamdun'],
       ['Smoky Grulla', 'smokygrulla'],
     ];
-    const pictures = await migrate(migration, 'Abyssinian', [
+    const pictures = await migrate(migrations, 'Abyssinian', [
       ...painted.map(([color], index) => [color, index % 2 ? defaultHorseImageUrl : null]),
       ['Bay Roan', chosen],
       ['Red Roan', `${folder}/bloodbay1.webp`],
       ['An Older Color Name', null],
     ]);
-    const expected = painted.map(([, name]) => `${folder}/${name}1.webp`);
-    expect(pictures).toEqual([...expected, chosen, `${folder}/bloodbay1.webp`, null]);
-    for (const picture of expected) {
-      expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
-    }
-    // another breed's horse of the same color keeps having no picture
-    expect(await migrate(migration, 'Adaev', [['Bay Roan', null]])).toEqual([null]);
+    const expected = painted.map(([, name]) => `${folder}/${name}.webp`);
+    expect(pictures).toEqual([...expected, chosen, `${folder}/redroan.webp`, null]);
+    expectOnDisk(expected);
+    // The first of the two leaves another breed's horse of the same color alone.
+    expect(await migrate(migrations.slice(0, 1), 'Adaev', [['Bay Roan', null]])).toEqual([null]);
   }, 120000);
 
   /** Breeds that had no coat pictures before. */
@@ -307,7 +316,7 @@ describe('portrait migrations', () => {
     async (breedName, oneColor, otherColor) => {
       const chosen = '/images/breeds/arabian.png';
       const [none, byDefault, elsewhere, unpainted] = await migrate(
-        '20261222790000_finished_breed_portraits',
+        ['20261222790000_finished_breed_portraits', onePicture],
         breedName,
         [
           [oneColor, null],
@@ -316,14 +325,105 @@ describe('portrait migrations', () => {
           ['Compound Dominant White', defaultHorseImageUrl],
         ],
       );
-      expect(coatImageVariants(breedName, { colorName: oneColor })).toContain(none);
-      expect(coatImageVariants(breedName, { colorName: otherColor })).toContain(byDefault);
+      const { folder, colors } = coatImages[breedName];
+      expect(none).toBe(`${folder}/${colors[oneColor]}`);
+      expect(byDefault).toBe(`${folder}/${colors[otherColor]}`);
       expect(elsewhere).toBe(chosen);
       expect(unpainted).toBe(defaultHorseImageUrl);
-      for (const picture of [none, byDefault]) {
-        expect({ picture, exists: existsSync(`${publicDir}${picture}`) }).toEqual({ picture, exists: true });
-      }
+      expectOnDisk([none, byDefault]);
     },
     120000,
   );
+
+  describe('one picture per color (Equoria-6877c)', () => {
+    /** Runs the migration over [color, stored picture, expected picture] rows. */
+    async function expectMoves(breedName, rows) {
+      const pictures = await migrate(
+        [onePicture],
+        breedName,
+        rows.map(([colorName, stored]) => [colorName, stored]),
+      );
+      expect(rows.map(([colorName, stored], i) => [colorName, stored, pictures[i]])).toEqual(rows);
+    }
+
+    it('moves every horse to the picture of its color, and leaves a chosen picture alone', async () => {
+      const morgan = '/images/breeds/morgan';
+      const chosen = ['/images/breeds/arabian.png', '/uploads/horse-42.png', 'https://example.com/horse1.webp'];
+      await expectMoves('Morgan', [
+        ['Blood Bay', null, `${morgan}/bloodbay.webp`],
+        ['Blood Bay', '', `${morgan}/bloodbay.webp`],
+        ['Blood Bay', '/images/samplehorse.jpg', `${morgan}/bloodbay.webp`],
+        ['Blood Bay', defaultHorseImageUrl, `${morgan}/bloodbay.webp`],
+        ['Blood Bay', `${morgan}/bloodbay1.webp`, `${morgan}/bloodbay.webp`],
+        ['Blood Bay', `${morgan}/bloodbay2.png`, `${morgan}/bloodbay.webp`],
+        // Already on a new picture, its own or another color's: nothing to do.
+        ['Blood Bay', `${morgan}/bloodbay.webp`, `${morgan}/bloodbay.webp`],
+        ['Blood Bay', `${morgan}/wildbay.webp`, `${morgan}/wildbay.webp`],
+        // No recorded coat: its painting stays that painting, and nothing is invented.
+        [null, `${morgan}/wildbay1.webp`, `${morgan}/wildbay.webp`],
+        [null, `${morgan}/gonepainting1.webp`, defaultHorseImageUrl],
+        [null, defaultHorseImageUrl, defaultHorseImageUrl],
+        ['Classic Palomino', `${morgan}/classicpalomino3.webp`, `${morgan}/classicpalomino.webp`],
+        ['Rose Grey', `${morgan}/steelgrey1.webp`, `${morgan}/rosegrey.webp`],
+        // Sealskin is Seal Buckskin (owner ruling 2026-12-23).
+        ['Sealskin', `${morgan}/sealskin1.webp`, `${morgan}/sealbuckskin.webp`],
+        ['Sealskin', null, `${morgan}/sealbuckskin.webp`],
+        // A color name with no picture keeps the painting it showed, if that is still there.
+        ['An Older Color Name', `${morgan}/goldenbay1.webp`, `${morgan}/goldenbay.webp`],
+        ['An Older Color Name', `${morgan}/sealskin1.webp`, `${morgan}/sealbuckskin.webp`],
+        ['An Older Color Name', `${morgan}/gonepainting1.webp`, defaultHorseImageUrl],
+        ['An Older Color Name', null, null],
+        // Another breed's painting stays that painting.
+        ['Blood Bay', '/images/breeds/adaev/rosegrey1.webp', '/images/breeds/adaev/rosegrey.webp'],
+        ...chosen.map(url => ['Blood Bay', url, url]),
+      ]);
+    }, 120000);
+
+    it.each([
+      ['Abaga', 'Sealskin', '/images/breeds/abaga/sealskin1.webp', '/images/breeds/abaga/standardsealbrown.webp'],
+      ['Abaga', 'Dark Seal Brown', null, '/images/breeds/abaga/darksealbrown.webp'],
+      ['Abaga', 'Fading Black', '/images/breeds/abaga/fadingblack1.webp', '/images/breeds/abaga/fadingblack.webp'],
+      // A breed with no color pictures: only a painting it borrowed moves on.
+      ['Thoroughbred', 'Blood Bay', '/images/breeds/morgan/bloodbay1.webp', '/images/breeds/morgan/bloodbay.webp'],
+      ['Thoroughbred', 'Blood Bay', null, null],
+      ['Abyssinian', 'Red Roan', '/images/breeds/abyssinian/redroan1.webp', '/images/breeds/abyssinian/redroan.webp'],
+      ['Abyssinian', 'Grulla Roan', null, '/images/breeds/abyssinian/grullaroan.webp'],
+      ['Aegidienberger', 'Silver Dapple Grulla', null, '/images/breeds/aegidienberger/silverdapplegrulla.webp'],
+      ['Akhal-Teke', 'Golden Palomino', null, '/images/breeds/akhal-teke/goldenpalomino.webp'],
+      ['Alter Real', 'Dapple Grey', null, '/images/breeds/alterReal/dapplegrey.webp'],
+      ['Alter Real', 'White Grey', defaultHorseImageUrl, defaultHorseImageUrl],
+      ['Hackney Pony', 'Wild Bay', null, '/images/breeds/hackneyPony/wildbay.webp'],
+      [
+        'American Saddlebred',
+        'Dominant White Sabino',
+        `${saddlebredFolder}/dominantwhite2.webp`,
+        `${saddlebredFolder}/dominantwhite.webp`,
+      ],
+    ])(
+      '%s, %s',
+      (breedName, colorName, stored, expected) => expectMoves(breedName, [[colorName, stored, expected]]),
+      120000,
+    );
+
+    it('uses the same pictures as a new horse, for every breed and color, all of them on disk', async () => {
+      const statements = statementsOf(onePicture);
+      const firstUpdate = statements.findIndex(statement => statement.startsWith('UPDATE'));
+      let rows;
+      await expect(
+        prisma.$transaction(async tx => {
+          for (const statement of statements.slice(0, firstUpdate)) {
+            await tx.$executeRawUnsafe(statement);
+          }
+          rows = await tx.$queryRaw`SELECT "breedName", "colorName", url FROM "coatPictures"`;
+          throw keepsNothing;
+        }),
+      ).rejects.toBe(keepsNothing);
+      const inMigration = rows.map(row => `${row.breedName}|${row.colorName}|${row.url}`);
+      const inGame = Object.entries(coatImages).flatMap(([breedName, { folder, colors }]) =>
+        Object.entries(colors).map(([colorName, file]) => `${breedName}|${colorName}|${folder}/${file}`),
+      );
+      expect(inMigration.sort()).toEqual(inGame.sort());
+      expectOnDisk(rows.map(row => row.url));
+    }, 120000);
+  });
 });

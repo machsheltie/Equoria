@@ -31,7 +31,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { familyShadeName, familyShadeNames } from '../services/coatColorNaming.mjs';
 import { canonicalCoatColorName, coatColorNames } from '../services/coatColorNames.mjs';
-import { coatImageVariants, rollCoatImageUrl } from '../services/coatImageService.mjs';
+import { coatImageUrl } from '../services/coatImageService.mjs';
 import {
   buildBayAppearanceProfile,
   resolveContinuousFamilyShade,
@@ -352,25 +352,24 @@ describe('players see the new shades by name, with a portrait', () => {
     }
   });
 
+  // Owner ruling 2026-12-23 (Equoria-6877c; authorises these changes). Old: a list of numbered pictures
+  // (blacksealbrown1.webp). New: one picture per color (blacksealbrown.webp).
   it('gives each new shade its own portrait (Equoria-fowzj)', () => {
     const breed = 'American Saddlebred';
     const folder = '/images/breeds/american_saddlebred';
     const portraits = {
-      'Black Seal Brown': [`${folder}/blacksealbrown1.webp`],
-      'Mahogany Seal Brown': [`${folder}/mahoganysealbrown1.webp`],
-      'Chocolate Seal Brown': [`${folder}/chocolatesealbrown1.webp`],
+      'Black Seal Brown': `${folder}/blacksealbrown.webp`,
+      'Mahogany Seal Brown': `${folder}/mahoganysealbrown.webp`,
+      'Chocolate Seal Brown': `${folder}/chocolatesealbrown.webp`,
     };
-    for (const [colorName, urls] of Object.entries(portraits)) {
-      expect(coatImageVariants(breed, { colorName, shade: 'standard' })).toEqual(urls);
-      expect(urls).toContain(rollCoatImageUrl(breed, { colorName, shade: 'standard' }, () => 0.4));
+    for (const [colorName, url] of Object.entries(portraits)) {
+      expect(coatImageUrl(breed, { colorName, shade: 'standard' })).toBe(url);
     }
   });
 
   it('gives a Standard Seal Brown Saddlebred its own portrait (Equoria-ra3gs, Equoria-fowzj)', () => {
     const folder = '/images/breeds/american_saddlebred';
-    const urls = [`${folder}/standardsealbrown1.webp`];
     const phenotype = { colorName: 'Standard Seal Brown', shade: 'standard' };
-    expect(coatImageVariants('American Saddlebred', phenotype)).toEqual(urls);
-    expect(urls).toContain(rollCoatImageUrl('American Saddlebred', phenotype, () => 0.4));
+    expect(coatImageUrl('American Saddlebred', phenotype)).toBe(`${folder}/standardsealbrown.webp`);
   });
 });

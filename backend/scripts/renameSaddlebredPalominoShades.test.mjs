@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { renamedPalominoPhenotype, renameSaddlebredPalominoShades } from './rename-saddlebred-palomino-shades.mjs';
-import { coatImageVariants, defaultHorseImageUrl } from '../modules/horses/services/coatImageService.mjs';
+import { defaultHorseImageUrl } from '../modules/horses/services/coatImageService.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
@@ -19,7 +19,7 @@ import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 const saddlebred = 'American Saddlebred';
 const folder = '/images/breeds/american_saddlebred';
 const base = { isGrey: false, isRoan: false };
-const variantsOf = colorName => coatImageVariants(saddlebred, { colorName, shade: 'standard' });
+// One picture per color since Equoria-6877c (owner ruling 2026-12-23): lightpalomino1.webp is now lightpalomino.webp.
 
 describe('renamedPalominoPhenotype (q321)', () => {
   it.each([
@@ -73,7 +73,7 @@ describe('renameSaddlebredPalominoShades (Equoria-mxu1y)', () => {
   }
 
   beforeAll(async () => {
-    const chosen = '/images/breeds/american_saddlebred/goldenbay1.webp';
+    const chosen = '/images/breeds/american_saddlebred/goldenbay.webp';
     await createHorse('pale', saddlebred, { ...base, colorName: 'Palomino', shade: 'pale' }, defaultHorseImageUrl);
     await createHorse('copper', saddlebred, { ...base, colorName: 'Palomino', shade: 'copper' }, null);
     // Renamed, and its old palomino portrait is the wrong color: it gets a Dark Palomino one.
@@ -81,7 +81,7 @@ describe('renameSaddlebredPalominoShades (Equoria-mxu1y)', () => {
       'copperStalePortrait',
       saddlebred,
       { ...base, colorName: 'Palomino', shade: 'copper' },
-      `${folder}/goldenpalomino1.webp`,
+      `${folder}/goldenpalomino.webp`,
     );
     // Renamed; a picture that is not a palomino portrait is kept.
     await createHorse('paleChosen', saddlebred, { ...base, colorName: 'Palomino', shade: 'pale' }, chosen);
@@ -91,7 +91,7 @@ describe('renameSaddlebredPalominoShades (Equoria-mxu1y)', () => {
       'lightPictured',
       saddlebred,
       { ...base, colorName: 'Light Palomino', shade: 'standard' },
-      `${folder}/lightpalomino2.webp`,
+      `${folder}/lightpalomino.webp`,
     );
     await createHorse(
       'thoroughbred',
@@ -138,24 +138,22 @@ describe('renameSaddlebredPalominoShades (Equoria-mxu1y)', () => {
     expect(applied).toEqual(dry);
     const after = await rows();
     expect(after).toMatchObject({
-      pale: { colorName: 'Light Palomino', shade: 'standard' },
-      copper: { colorName: 'Dark Palomino', shade: 'standard' },
-      copperStalePortrait: { colorName: 'Dark Palomino', shade: 'standard' },
+      pale: { colorName: 'Light Palomino', shade: 'standard', imageUrl: `${folder}/lightpalomino.webp` },
+      copper: { colorName: 'Dark Palomino', shade: 'standard', imageUrl: `${folder}/darkpalomino.webp` },
+      copperStalePortrait: {
+        colorName: 'Dark Palomino',
+        shade: 'standard',
+        imageUrl: `${folder}/darkpalomino.webp`,
+      },
       paleChosen: {
         colorName: 'Light Palomino',
         shade: 'standard',
-        imageUrl: '/images/breeds/american_saddlebred/goldenbay1.webp',
+        imageUrl: '/images/breeds/american_saddlebred/goldenbay.webp',
       },
-      lightNoPicture: { colorName: 'Light Palomino', shade: 'standard' },
+      lightNoPicture: { colorName: 'Light Palomino', shade: 'standard', imageUrl: `${folder}/lightpalomino.webp` },
       lightPictured: before.lightPictured,
       thoroughbred: before.thoroughbred,
     });
-    expect(variantsOf('Light Palomino')).toEqual([`${folder}/lightpalomino1.webp`]);
-    expect(variantsOf('Dark Palomino')).toEqual([`${folder}/darkpalomino1.webp`]);
-    expect(variantsOf('Light Palomino')).toContain(after.pale.imageUrl);
-    expect(variantsOf('Light Palomino')).toContain(after.lightNoPicture.imageUrl);
-    expect(variantsOf('Dark Palomino')).toContain(after.copper.imageUrl);
-    expect(variantsOf('Dark Palomino')).toContain(after.copperStalePortrait.imageUrl);
 
     const again = await renameSaddlebredPalominoShades({ apply: true, horseIds, log: () => {} });
     expect(again).toEqual({ checked: 6, renamed: 0, portraits: 0, unchanged: 6, skippedChanged: 0, renames: {} });

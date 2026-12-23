@@ -1,10 +1,10 @@
 /**
  * assign-classic-palomino-portraits.mjs (Equoria-mxu1y)
  *
- * One-time data fix, owner ruling q320 (2026-10-30): the owner added two Classic
- * Palomino American Saddlebred portraits. A new Classic Palomino Saddlebred rolls
- * one when it is created (data/coatImages.mjs); this gives every EXISTING Classic
- * Palomino Saddlebred that has no picture yet one of the two, rolled once.
+ * One-time data fix, owner ruling q320 (2026-10-30): the owner added a Classic
+ * Palomino American Saddlebred portrait. A new Classic Palomino Saddlebred gets it
+ * when it is created (data/coatImages.mjs); this gives it to every EXISTING Classic
+ * Palomino Saddlebred that has no picture yet.
  *
  * Scope: breed American Saddlebred, phenotype colorName 'Classic Palomino', and
  * imageUrl empty or the column default (hasNoChosenPicture). A horse that already
@@ -20,24 +20,23 @@
 import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import {
+  coatImageUrl,
   defaultHorseImageUrl,
   hasNoChosenPicture,
-  rollCoatImageUrl,
 } from '../modules/horses/services/coatImageService.mjs';
 
 const breedName = 'American Saddlebred';
 const colorName = 'Classic Palomino';
 
 /**
- * Give each Classic Palomino Saddlebred with no picture one portrait.
+ * Give each Classic Palomino Saddlebred with no picture its portrait.
  *
- * @param {{ apply?: boolean, horseIds?: number[]|null, rng?: () => number, log?: (msg: string) => void }} [options]
+ * @param {{ apply?: boolean, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
  * @returns {Promise<{ checked: number, assigned: number, kept: number, skippedChanged: number }>}
  */
 export async function assignClassicPalominoPortraits({
   apply = false,
   horseIds = null,
-  rng = Math.random,
   log = console.log,
 } = {}) {
   const scoped = Array.isArray(horseIds);
@@ -51,7 +50,7 @@ export async function assignClassicPalominoPortraits({
   const result = { checked: horses.length, assigned: 0, kept: 0, skippedChanged: 0 };
   for (const horse of horses) {
     const url = hasNoChosenPicture(horse.imageUrl)
-      ? rollCoatImageUrl(breedName, horse.phenotype, rng)
+      ? coatImageUrl(breedName, horse.phenotype)
       : null;
     if (!url) {
       result.kept++;

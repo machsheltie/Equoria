@@ -12,7 +12,7 @@ import { generateTemperament } from './temperamentService.mjs';
 import { generateGenotype } from './genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { generateMarkings } from './markingGenerationService.mjs';
-import { hasNoChosenPicture, rollCoatImageUrl } from './coatImageService.mjs';
+import { coatImageUrl, hasNoChosenPicture } from './coatImageService.mjs';
 import { appearanceGenomeWriteFields } from './appearanceGenomeRecord.mjs';
 import {
   buildBreedSeedTendencyRecord,
@@ -34,9 +34,9 @@ function breedIdOf(breedId, breed) {
 }
 
 /**
- * Equoria-de7ts: a new horse of a breed with coat-color portraits rolls one
- * variant of its color's portrait and keeps it. A caller-chosen imageUrl wins;
- * a color with no portrait keeps the column default (the breed's one picture).
+ * Equoria-de7ts: a new horse of a breed with coat-color pictures gets the one of
+ * its color. A caller-chosen imageUrl wins; a color with no picture keeps the
+ * column default (the breed's one picture).
  */
 async function chooseCoatImageUrl(client, resolvedBreedId, phenotype, imageUrl) {
   if (!hasNoChosenPicture(imageUrl) || resolvedBreedId === null || !phenotype) {
@@ -46,7 +46,7 @@ async function chooseCoatImageUrl(client, resolvedBreedId, phenotype, imageUrl) 
     where: { id: resolvedBreedId },
     select: { name: true },
   });
-  return (breedRow && rollCoatImageUrl(breedRow.name, phenotype)) || imageUrl;
+  return (breedRow && coatImageUrl(breedRow.name, phenotype)) || imageUrl;
 }
 
 /**

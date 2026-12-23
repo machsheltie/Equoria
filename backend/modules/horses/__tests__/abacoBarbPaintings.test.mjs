@@ -2,7 +2,7 @@
  * Stacey's 25 Abaco Barb paintings (Equoria-vwqcr, owner 2026-12-22: "Ensure in game Abaco Barbs do
  * come in all colors in the folder"). New horses are rolled at the breed's own odds by the real
  * generator and named by the real color engine; each of the 25 colors must come up, show her painting
- * and have its stall cut-out on disk. Colors and file names are hard-coded.
+ * and be on disk. Colors and file names are hard-coded.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { existsSync, readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
-import { coatImageVariants } from '../services/coatImageService.mjs';
+import { coatImageUrl } from '../services/coatImageService.mjs';
 import { coatImages } from '../data/coatImages.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -65,11 +65,12 @@ describe('the 25 Abaco Barb paintings (Equoria-vwqcr)', () => {
 
   it.each(Object.entries(paintedColors))('%s: a new horse can be %s, and shows it', (file, color) => {
     expect(rolled.get(color) ?? 0).toBeGreaterThan(0);
-    expect(coatImageVariants(breedName, { colorName: color, shade: 'standard' })).toEqual([
-      `/images/breeds/abacoBarb/${file}1.webp`,
-    ]);
-    expect(existsSync(`${breedPictures}/abacoBarb/${file}1.webp`)).toBe(true);
-    expect(existsSync(`${breedPictures}/coatCutOuts/abacoBarb/${file}1.webp`)).toBe(true);
+    // Owner ruling 2026-12-23 (Equoria-6877c; authorises this change). Old: bloodbay1.webp on white, and a cut-out
+    // beside it. New: one transparent bloodbay.webp.
+    expect(coatImageUrl(breedName, { colorName: color, shade: 'standard' })).toBe(
+      `/images/breeds/abacoBarb/${file}.webp`,
+    );
+    expect(existsSync(`${breedPictures}/abacoBarb/${file}.webp`)).toBe(true);
   });
 
   it('comes in those 25 colors and no other', () => {

@@ -1,9 +1,9 @@
 /**
- * A horse's coat-color portrait (Equoria-de7ts).
+ * A horse's coat-color picture (Equoria-de7ts, Equoria-6877c).
  *
- * Pure functions over the per-breed table in data/coatImages.mjs. The variant is
- * rolled once, when the horse is created, and stored in horses.imageUrl; nothing
- * here re-rolls a stored picture.
+ * A pure lookup in data/coatImages.mjs: one picture per named color of a breed
+ * (owner ruling 2026-12-23). It is stored in horses.imageUrl when the horse is
+ * created.
  */
 import { coatImages } from '../data/coatImages.mjs';
 
@@ -18,58 +18,19 @@ export function hasNoChosenPicture(imageUrl) {
   return !imageUrl || noPictureUrls.has(imageUrl);
 }
 
-function asList(value) {
-  if (typeof value === 'string') {
-    return [value];
-  }
-  return Array.isArray(value) ? value : [];
-}
-
 /**
- * Every portrait URL a horse of this breed and color may have.
- * Empty when the breed or the color (or its shade) has no portrait yet.
- *
- * @param {string|null|undefined} breedName
- * @param {{ colorName?: string, shade?: string }|null|undefined} phenotype
- * @returns {string[]}
- */
-export function coatImageVariants(breedName, phenotype) {
-  const breedEntry = typeof breedName === 'string' ? coatImages[breedName] : undefined;
-  if (!breedEntry || !phenotype || typeof phenotype !== 'object' || Array.isArray(phenotype)) {
-    return [];
-  }
-  const colorEntry = Object.hasOwn(breedEntry.colors, phenotype.colorName)
-    ? breedEntry.colors[phenotype.colorName]
-    : undefined;
-  if (colorEntry === undefined) {
-    return [];
-  }
-  let imageNames;
-  if (typeof colorEntry === 'string' || Array.isArray(colorEntry)) {
-    imageNames = asList(colorEntry);
-  } else {
-    const shade = typeof phenotype.shade === 'string' ? phenotype.shade : 'standard';
-    imageNames = Object.hasOwn(colorEntry, shade) ? asList(colorEntry[shade]) : [];
-  }
-  return imageNames.flatMap(imageName =>
-    (breedEntry.images[imageName] ?? []).map(file => `${breedEntry.folder}/${file}`),
-  );
-}
-
-/**
- * Roll one portrait for a new horse, or null when its color has none (the page
+ * The picture of this breed in this color, or null when it has none yet (the page
  * then shows the breed's single picture).
  *
  * @param {string|null|undefined} breedName
- * @param {object|null|undefined} phenotype
- * @param {() => number} [rng]
+ * @param {{ colorName?: string }|null|undefined} phenotype
  * @returns {string|null}
  */
-export function rollCoatImageUrl(breedName, phenotype, rng = Math.random) {
-  const variants = coatImageVariants(breedName, phenotype);
-  if (variants.length === 0) {
+export function coatImageUrl(breedName, phenotype) {
+  const colorName = phenotype?.colorName;
+  if (typeof colorName !== 'string' || !Object.hasOwn(coatImages, breedName ?? '')) {
     return null;
   }
-  const index = Math.min(variants.length - 1, Math.floor(rng() * variants.length));
-  return variants[index];
+  const { folder, colors } = coatImages[breedName];
+  return Object.hasOwn(colors, colorName) ? `${folder}/${colors[colorName]}` : null;
 }

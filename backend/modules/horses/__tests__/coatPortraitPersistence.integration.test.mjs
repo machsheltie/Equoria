@@ -1,10 +1,13 @@
 /**
- * A Saddlebred's coat portrait is rolled once, when the horse is created, and
- * kept (Equoria-de7ts, owner request 2026-10-28).
+ * A horse gets the picture of its coat color when it is created, and keeps it
+ * (Equoria-de7ts, owner request 2026-10-28).
+ *
+ * Owner ruling 2026-12-23 (Equoria-6877c), which authorises these changes: one picture per named color.
+ * Old contract: a color could have several numbered pictures and the horse rolled one. New: the one of its color.
  *
  *   1. createHorse — the funnel the Horse Trader, foaling and POST /horses use —
- *      stores one variant of the horse's color in imageUrl; reading the horse
- *      again returns the same picture.
+ *      stores the picture of the horse's color in imageUrl; reading the horse
+ *      again returns the same picture. So do a founder and a foal of every painted breed.
  *   2. A color with no portrait, or a breed with no portraits, keeps the column
  *      default (the page shows the breed's single picture); a caller-chosen
  *      imageUrl is kept.
@@ -24,7 +27,8 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
-import { coatImageVariants, defaultHorseImageUrl } from '../services/coatImageService.mjs';
+import { createFoalFromPregnancy } from '../services/foalingService.mjs';
+import { coatImageUrl, defaultHorseImageUrl } from '../services/coatImageService.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -35,6 +39,30 @@ const here = dirname(fileURLToPath(import.meta.url));
 const origin = 'http://localhost:3000';
 const saddlebred = 'American Saddlebred';
 const tag = randomBytes(5).toString('hex');
+
+/** Every painted breed and its folder, hard-coded: stored horses point at these addresses. */
+const paintedBreeds = [
+  ['Abaco Barb', '/images/breeds/abacoBarb'],
+  ['Abaga', '/images/breeds/abaga'],
+  ['Abyssinian', '/images/breeds/abyssinian'],
+  ['Adaev', '/images/breeds/adaev'],
+  ['Aegidienberger', '/images/breeds/aegidienberger'],
+  ['Akhal-Teke', '/images/breeds/akhal-teke'],
+  ['Alter Real', '/images/breeds/alterReal'],
+  [saddlebred, '/images/breeds/american_saddlebred'],
+  ['Hackney Pony', '/images/breeds/hackneyPony'],
+  ['Morgan', '/images/breeds/morgan'],
+];
+
+/** The picture a new horse must have, from its color name alone. */
+function expectedPicture(breedName, folder, { colorName }) {
+  if (breedName === 'Alter Real' && colorName === 'White Grey') {
+    return defaultHorseImageUrl; // not painted yet
+  }
+  // Owner ruling 2026-12-23: Sealskin is Seal Buckskin. Dominant White Sabino has shared a picture since q315.
+  const shown = { Sealskin: 'Seal Buckskin', 'Dominant White Sabino': 'Dominant White' }[colorName] ?? colorName;
+  return `${folder}/${shown.toLowerCase().replaceAll(' ', '')}.webp`;
+}
 
 const bayDunGenotype = {
   E_Extension: 'E/e',
@@ -96,7 +124,7 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
   }
 
   beforeAll(async () => {
-    for (const name of [saddlebred, 'Thoroughbred']) {
+    for (const name of [...paintedBreeds.map(([breedName]) => breedName), 'Thoroughbred']) {
       const breed = await prisma.breed.findUnique({ where: { name }, select: { id: true } });
       if (!breed) {
         throw new Error(`Seeded breed "${name}" is missing; run npm run seed:breeds.`);
@@ -117,26 +145,39 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
   });
 
-  it('createHorse stores one variant of the color, and the horse keeps it', async () => {
+  it('createHorse stores the picture of the color, and the horse keeps it', async () => {
     const user = await fixtureUser('create');
     const phenotype = { colorName: 'Blood Bay', shade: 'standard' };
     const horse = await horseFor(user, saddlebred, { colorGenotype: bayDunGenotype, phenotype });
-    expect(coatImageVariants(saddlebred, phenotype)).toContain(horse.imageUrl);
+    expect(horse.imageUrl).toBe('/images/breeds/american_saddlebred/bloodbay.webp');
 
     const reread = await prisma.horse.findUnique({ where: { id: horse.id }, select: { imageUrl: true } });
     expect(reread.imageUrl).toBe(horse.imageUrl);
   }, 60000);
 
-  it('rolls the portrait from the generated coat when the caller passes none', async () => {
-    const user = await fixtureUser('generated');
-    const horse = await horseFor(user, saddlebred);
-    const variants = coatImageVariants(saddlebred, horse.phenotype);
-    if (variants.length > 0) {
-      expect(variants).toContain(horse.imageUrl);
-    } else {
-      expect(horse.imageUrl).toBe(defaultHorseImageUrl);
-    }
-  }, 60000);
+  it.each(paintedBreeds)(
+    'a new %s and a foal of the breed get the picture of their own color',
+    async (breedName, folder) => {
+      const user = await fixtureUser(`born${folder.replace(/\W|images|breeds/g, '')}`);
+      const sire = await horseFor(user, breedName, { sex: 'Stallion' });
+      const dam = await horseFor(user, breedName);
+      expect(sire.imageUrl).toBe(expectedPicture(breedName, folder, sire.phenotype));
+      expect(dam.imageUrl).toBe(expectedPicture(breedName, folder, dam.phenotype));
+
+      await prisma.horse.update({
+        where: { id: dam.id },
+        data: { inFoalSinceDate: birthDateForAge(1), pregnancySireId: sire.id, pregnancyFeedingsByTier: {} },
+      });
+      const { foal } = await createFoalFromPregnancy({ damId: dam.id, options: { userId: user.id } });
+      const stored = await prisma.horse.findUniqueOrThrow({
+        where: { id: foal.id },
+        select: { breedId: true, damId: true, phenotype: true, imageUrl: true },
+      });
+      expect(stored).toMatchObject({ breedId: breedIds[breedName], damId: dam.id });
+      expect(stored.imageUrl).toBe(expectedPicture(breedName, folder, stored.phenotype));
+    },
+    60000,
+  );
 
   it('keeps the column default for a color or breed with no portrait, and a chosen imageUrl', async () => {
     const user = await fixtureUser('fallback');
@@ -163,9 +204,9 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
   it('persists portraits for Seal Buckskin, Sable Cream Champagne, and Compound Dominant White', async () => {
     const user = await fixtureUser('new-saddlebred');
     for (const [colorName, expectedUrl] of [
-      ['Seal Buckskin', '/images/breeds/american_saddlebred/sealbuckskin1.webp'],
-      ['Sable Cream Champagne', '/images/breeds/american_saddlebred/sablecreamchampagne1.webp'],
-      ['Compound Dominant White', '/images/breeds/american_saddlebred/compounddominantwhite1.webp'],
+      ['Seal Buckskin', '/images/breeds/american_saddlebred/sealbuckskin.webp'],
+      ['Sable Cream Champagne', '/images/breeds/american_saddlebred/sablecreamchampagne.webp'],
+      ['Compound Dominant White', '/images/breeds/american_saddlebred/compounddominantwhite.webp'],
     ]) {
       const horse = await horseFor(user, saddlebred, {
         colorGenotype: bayDunGenotype,
@@ -206,11 +247,6 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
     expect(after.breedId).toBe(breedIds[saddlebred]);
     expect(after.colorGenotype.D_Dun).toBe('nd2/nd2');
     expect(after.phenotype.colorName).not.toMatch(/dun|grulla/i);
-    const variants = coatImageVariants(saddlebred, after.phenotype);
-    if (variants.length > 0) {
-      expect(variants).toContain(after.imageUrl);
-    } else {
-      expect(after.imageUrl).toBe(defaultHorseImageUrl);
-    }
+    expect(after.imageUrl).toBe(coatImageUrl(saddlebred, after.phenotype) ?? defaultHorseImageUrl);
   }, 60000);
 });

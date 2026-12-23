@@ -53,9 +53,8 @@ import {
   whiteEnhancementLevel,
 } from '../modules/horses/services/markingWhiteEnhancer.mjs';
 import {
-  coatImageVariants,
+  coatImageUrl,
   defaultHorseImageUrl,
-  rollCoatImageUrl,
 } from '../modules/horses/services/coatImageService.mjs';
 
 /** Phenotype keys calculatePhenotype owns (color name, shade and pattern flags). */
@@ -138,24 +137,20 @@ export function w20FixedPhenotype(phenotype, colorGenotype, breedGeneticProfile,
 
 /**
  * The picture the fixed horse should have, or null to keep the stored one: a
- * stored portrait of the old color that does not fit the new one is re-rolled.
+ * stored picture of the old color becomes the one of the new color.
  *
  * @param {string|null} breedName
  * @param {string|null} imageUrl
  * @param {object} oldPhenotype
  * @param {object} newPhenotype
- * @param {() => number} rng
  * @returns {string|null}
  */
-export function w20FixedPortrait(breedName, imageUrl, oldPhenotype, newPhenotype, rng) {
-  const fitsNew = coatImageVariants(breedName, newPhenotype);
-  if (
-    fitsNew.includes(imageUrl) ||
-    !coatImageVariants(breedName, oldPhenotype).includes(imageUrl)
-  ) {
+export function w20FixedPortrait(breedName, imageUrl, oldPhenotype, newPhenotype) {
+  const newPicture = coatImageUrl(breedName, newPhenotype);
+  if (!imageUrl || imageUrl === newPicture || imageUrl !== coatImageUrl(breedName, oldPhenotype)) {
     return null;
   }
-  return rollCoatImageUrl(breedName, newPhenotype, rng) ?? defaultHorseImageUrl;
+  return newPicture ?? defaultHorseImageUrl;
 }
 
 /**
@@ -198,7 +193,7 @@ export async function backfillW20CoatColors({
       result.unchanged++;
       continue;
     }
-    const portrait = w20FixedPortrait(horse.breedName, horse.imageUrl, horse.phenotype, next, rng);
+    const portrait = w20FixedPortrait(horse.breedName, horse.imageUrl, horse.phenotype, next);
     const key = `${horse.phenotype.colorName} -> ${next.colorName}`;
     result.renames[key] = (result.renames[key] ?? 0) + 1;
     if (!apply) {

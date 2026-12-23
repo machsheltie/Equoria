@@ -12,10 +12,9 @@
  * (Palomino/pale -> Light Palomino, Palomino/copper -> Dark Palomino, a plain
  * Palomino -> Classic Palomino).
  *
- * Portraits: a horse with no picture (empty or the column default) gets one of its
- * color's portraits. A renamed horse whose picture is a Saddlebred Palomino
- * portrait of another color gets one of its new color's portraits. Any other
- * picture is kept.
+ * Portraits: a horse with no picture (empty or the column default) gets the one of
+ * its color, and so does a renamed horse whose picture is a Saddlebred Palomino
+ * portrait of another color. Any other picture is kept.
  *
  * Each UPDATE is guarded on the phenotype and imageUrl it read, so a row changed
  * since it was read is left alone, and a second run changes nothing.
@@ -28,11 +27,7 @@
 import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { familyShadeName, familyShadeNames } from '../modules/horses/services/coatColorNaming.mjs';
-import {
-  coatImageVariants,
-  hasNoChosenPicture,
-  rollCoatImageUrl,
-} from '../modules/horses/services/coatImageService.mjs';
+import { coatImageUrl, hasNoChosenPicture } from '../modules/horses/services/coatImageService.mjs';
 import { coatImages } from '../modules/horses/data/coatImages.mjs';
 
 const breedName = 'American Saddlebred';
@@ -87,30 +82,25 @@ function isPalominoPortrait(imageUrl) {
  * @param {string|null} imageUrl - stored horses.imageUrl
  * @param {object} phenotype - the (renamed) phenotype
  * @param {boolean} renamed - whether this fix changed the color
- * @param {() => number} rng
  * @returns {string|null}
  */
-export function nextPortrait(imageUrl, phenotype, renamed, rng) {
-  const variants = coatImageVariants(breedName, phenotype);
-  if (variants.length === 0 || variants.includes(imageUrl)) {
+export function nextPortrait(imageUrl, phenotype, renamed) {
+  const picture = coatImageUrl(breedName, phenotype);
+  if (picture === imageUrl) {
     return null;
   }
-  if (hasNoChosenPicture(imageUrl) || (renamed && isPalominoPortrait(imageUrl))) {
-    return rollCoatImageUrl(breedName, phenotype, rng);
-  }
-  return null;
+  return hasNoChosenPicture(imageUrl) || (renamed && isPalominoPortrait(imageUrl)) ? picture : null;
 }
 
 /**
  * Rename every Saddlebred's old Palomino shade and give it the right portrait.
  *
- * @param {{ apply?: boolean, horseIds?: number[]|null, rng?: () => number, log?: (msg: string) => void }} [options]
+ * @param {{ apply?: boolean, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
  * @returns {Promise<{ checked: number, renamed: number, portraits: number, unchanged: number, skippedChanged: number, renames: Record<string, number> }>}
  */
 export async function renameSaddlebredPalominoShades({
   apply = false,
   horseIds = null,
-  rng = Math.random,
   log = console.log,
 } = {}) {
   const scoped = Array.isArray(horseIds);
@@ -132,7 +122,7 @@ export async function renameSaddlebredPalominoShades({
   for (const horse of horses) {
     const renamedPhenotype = renamedPalominoPhenotype(horse.phenotype);
     const phenotype = renamedPhenotype ?? horse.phenotype;
-    const imageUrl = nextPortrait(horse.imageUrl, phenotype, renamedPhenotype !== null, rng);
+    const imageUrl = nextPortrait(horse.imageUrl, phenotype, renamedPhenotype !== null);
     if (!renamedPhenotype && !imageUrl) {
       result.unchanged++;
       continue;

@@ -1,86 +1,105 @@
 /**
  * Stacey's finished breeds: every coat color the breed can have shows its own
- * painting (Equoria-fowzj). The American Saddlebred has its own file, coatImages.test.mjs.
+ * painting (Equoria-fowzj). The American Saddlebred has more checks in coatImages.test.mjs.
+ *
+ * Owner ruling 2026-12-23 (Equoria-6877c), which authorises these changes: "we are just going to have
+ * 1 variety of each horses named color instead of 2". Old contract: a color had one to six numbered
+ * pictures (bloodbay1.webp) and a horse rolled one; five breeds. New: one picture per color (bloodbay.webp),
+ * and ten breeds. Same day, second ruling: Sealskin is Seal Buckskin ("use seal buckskin. Eliminate sealskin").
+ * Old: Sealskin had its own picture. New: a horse still named Sealskin shows Seal Buckskin.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { coatImages } from '../data/coatImages.mjs';
-import { coatImageVariants, rollCoatImageUrl } from '../services/coatImageService.mjs';
+import { coatImageUrl } from '../services/coatImageService.mjs';
 import { rollableCoatColors } from '../../../__tests__/helpers/rollableCoatColors.mjs';
 
 const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.meta.url));
 
+/** Colors that show another color's picture. */
+const sealskin = { Sealskin: 'sealbuckskin' };
+
 /**
- * paintings: how many she delivered that match a color of the breed.
- * several: the colors with more than one. notRolledYet: colors in the breed's own
- * shade list that no horse of it comes out as today (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22,
- * which authorise this change to an existing test: every shade in every carrier, and Sealskin only with
- * cream, so the Abaga's Sealskin painting waits unused).
+ * folder: hard-coded, because stored horses point at it. pictures: one per color she painted.
+ * unpainted: colors the breed can have that she has not painted. waiting: painted colors no new horse
+ * of the breed comes in today.
  */
 const breeds = [
+  { breed: 'Abaco Barb', folder: '/images/breeds/abacoBarb', pictures: 25 },
+  // No Abaga carries cream, so none is a Seal Buckskin: an old Sealskin one is a seal brown.
   {
-    breed: 'Morgan',
-    paintings: 91,
-    several: {
-      'Dapple Grey': 2,
-      'Chocolate Palomino': 2,
-      'Classic Palomino': 3,
-      'Dark Palomino': 2,
-      'Golden Palomino': 2,
-      'Isabella Palomino': 2,
-      'Light Palomino': 2,
-      'Silver Bay Roan': 2,
-      'Silver Blue Roan': 2,
-    },
-    notRolledYet: [],
+    breed: 'Abaga',
+    folder: '/images/breeds/abaga',
+    pictures: 8,
+    borrowed: { Sealskin: 'standardsealbrown' },
+    waiting: ['Sealskin'],
   },
-  { breed: 'Adaev', paintings: 67, several: {}, notRolledYet: [] },
-  // Equoria-r8khw, owner 2026-12-23: "irl abyssinisns come in roan and dun. fix it". Old: 46 paintings, no dun
-  // or roan. New: 67, her 21 dun and roan paintings added, and every one rolls.
-  { breed: 'Abyssinian', paintings: 67, several: {}, notRolledYet: [] },
-  // Equoria-vwqcr, owner 2026-12-22. Old: 20 paintings, Liver Chestnut never rolled. New: 25, and every one rolls.
-  { breed: 'Abaco Barb', paintings: 25, several: {}, notRolledYet: [] },
-  { breed: 'Abaga', paintings: 9, several: {}, notRolledYet: ['Sealskin'] },
+  { breed: 'Abyssinian', folder: '/images/breeds/abyssinian', pictures: 66, borrowed: sealskin },
+  { breed: 'Adaev', folder: '/images/breeds/adaev', pictures: 66, borrowed: sealskin },
+  { breed: 'Aegidienberger', folder: '/images/breeds/aegidienberger', pictures: 80, borrowed: sealskin },
+  { breed: 'Akhal-Teke', folder: '/images/breeds/akhal-teke', pictures: 45, borrowed: sealskin },
+  { breed: 'Alter Real', folder: '/images/breeds/alterReal', pictures: 26, unpainted: ['White Grey'] },
+  {
+    breed: 'American Saddlebred',
+    folder: '/images/breeds/american_saddlebred',
+    pictures: 72,
+    borrowed: { ...sealskin, 'Dominant White Sabino': 'dominantwhite' },
+    // Only a foal of a W22 carrier is Dominant White (Equoria-3kb0q); the compound needs two W alleles
+    // besides W20, which the breed does not carry (Equoria-a5x2w).
+    waiting: ['Compound Dominant White', 'Dominant White', 'Dominant White Sabino'],
+  },
+  { breed: 'Hackney Pony', folder: '/images/breeds/hackneyPony', pictures: 21 },
+  { breed: 'Morgan', folder: '/images/breeds/morgan', pictures: 80, borrowed: sealskin },
 ];
 
-describe.each(breeds)('$breed coat portraits', ({ breed, paintings, several, notRolledYet }) => {
-  const entry = coatImages[breed];
-  const variantsOf = colorName => coatImageVariants(breed, { colorName, shade: 'standard' });
-  let rolled;
+it('covers every breed with coat pictures', () => {
+  expect(Object.keys(coatImages).sort()).toEqual(breeds.map(({ breed }) => breed).sort());
+});
 
-  beforeAll(() => {
-    rolled = [...new Set([...rollableCoatColors(breed)].map(key => key.split('|')[0]))].sort();
-  });
+describe.each(breeds)(
+  '$breed coat pictures',
+  ({ breed, folder, pictures, borrowed = {}, unpainted = [], waiting = [] }) => {
+    const colorNames = Object.keys(coatImages[breed].colors);
+    const pictureOf = colorName => coatImageUrl(breed, { colorName, shade: 'standard' });
+    let rolled;
 
-  it('uses every painting in its folder, web copies only, and names no other', () => {
-    const named = Object.values(entry.images).flat().sort();
-    expect(named).toHaveLength(paintings);
-    expect(readdirSync(`${publicDir}${entry.folder}`).sort()).toEqual(named);
-    expect(named.filter(file => !file.endsWith('.webp'))).toEqual([]);
-  });
+    beforeAll(() => {
+      rolled = [...new Set([...rollableCoatColors(breed)].map(key => key.split('|')[0]))].sort();
+    });
 
-  it('has a painting for every color the breed can roll, and for no other color but the ones named as waiting', () => {
-    expect(rolled.length).toBeGreaterThan(5);
-    expect(Object.keys(entry.colors).sort()).toEqual([...rolled, ...notRolledYet].sort());
-  });
+    it('has one picture per color, named after the color, and only those files', () => {
+      const painted = colorNames.filter(colorName => !Object.hasOwn(borrowed, colorName));
+      const files = painted.map(colorName => `${colorName.toLowerCase().replaceAll(' ', '')}.webp`);
+      expect(new Set(files).size).toBe(pictures);
+      expect(painted.map(pictureOf)).toEqual(files.map(file => `${folder}/${file}`));
+      // A second picture of a color (bloodbay2.webp, bloodbay.png) is a file no color names.
+      expect(readdirSync(`${publicDir}${folder}`).sort()).toEqual(files.sort());
+    });
 
-  it('shows each color its own paintings, all of them', () => {
-    for (const colorName of Object.keys(entry.colors)) {
-      const name = colorName.toLowerCase().replaceAll(' ', '');
-      const expected = Array.from(
-        { length: several[colorName] ?? 1 },
-        (_, i) => `${entry.folder}/${name}${i + 1}.webp`,
-      );
-      expect({ colorName, urls: variantsOf(colorName) }).toEqual({ colorName, urls: expected });
-      const phenotype = { colorName, shade: 'standard' };
-      expect(rollCoatImageUrl(breed, phenotype, () => 0)).toBe(expected[0]);
-      expect(rollCoatImageUrl(breed, phenotype, () => 0.999)).toBe(expected.at(-1));
-    }
-  });
+    it('has a picture for every color the breed can have, but the ones named as unpainted', () => {
+      expect(rolled.length).toBeGreaterThan(5);
+      expect(rolled.filter(colorName => pictureOf(colorName) === null)).toEqual(unpainted);
+      expect(colorNames.filter(colorName => !rolled.includes(colorName)).sort()).toEqual(waiting);
+    });
 
-  it('gives a color without a painting none, as before', () => {
-    expect(variantsOf('Compound Dominant White')).toEqual([]);
-    expect(rollCoatImageUrl(breed, { colorName: 'Compound Dominant White' })).toBeNull();
-  });
+    it('borrows a picture only where named', () => {
+      for (const [colorName, imageName] of Object.entries(borrowed)) {
+        expect(pictureOf(colorName)).toBe(`/images/breeds/${folder}/${imageName}.webp`);
+      }
+    });
+
+    it('gives a color without a picture none', () => {
+      for (const colorName of ['Bay', 'No Such Color', 'constructor', ...unpainted]) {
+        expect(pictureOf(colorName)).toBeNull();
+      }
+      expect(coatImageUrl(breed, null)).toBeNull();
+    });
+  },
+);
+
+it('gives a breed without coat pictures none', () => {
+  for (const breed of ['Arabian', 'constructor', '', null, undefined]) {
+    expect(coatImageUrl(breed, { colorName: 'Blood Bay', shade: 'standard' })).toBeNull();
+  }
 });

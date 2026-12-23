@@ -117,7 +117,7 @@ export {
 // Equoria-merxy: every coat color in the game, for the Marketplace color dropdown.
 export { coatColorNames, canonicalCoatColorName } from './services/coatColorNames.mjs';
 // Equoria-de7ts: a breed's coat-color portrait, rolled once when the horse is created.
-export { defaultHorseImageUrl, rollCoatImageUrl } from './services/coatImageService.mjs';
+export { coatImageUrl, defaultHorseImageUrl } from './services/coatImageService.mjs';
 export {
   defaultTemperamentBreed,
   generateTemperament,

@@ -55,7 +55,7 @@ import {
   generateStoreStats,
   generateBreedPhysiqueOrRefuse,
   breedBirthDisciplineScores,
-  rollCoatImageUrl,
+  coatImageUrl,
   defaultHorseImageUrl,
   appearanceGenomeWriteFields,
   buildBreedSeedTendencyRecord,
@@ -412,7 +412,7 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
             disciplineScores: breedBirthDisciplineScores(breed) ?? {},
             // Equoria-de7ts: the coat comes from the CHOSEN breed's genetics in both
             // branches (the registration horse's coat was rolled before any breed was
-            // picked), and a breed with coat portraits rolls the horse's one portrait.
+            // picked), and a breed with coat pictures gives the one of that color.
             // A color with no portrait keeps the column default (the breed picture).
             colorGenotype: starterColorGenotype,
             ...starterAppearanceGenome,
@@ -431,7 +431,7 @@ async function advanceOnboardingDrawing(tendencyRng, req, res, next) {
               rng: tendencyRng,
             }),
             phenotype: starterPhenotype,
-            imageUrl: rollCoatImageUrl(breed.name, starterPhenotype) ?? defaultHorseImageUrl,
+            imageUrl: coatImageUrl(breed.name, starterPhenotype) ?? defaultHorseImageUrl,
           };
 
           const starterHorse = await tx.horse.findFirst({

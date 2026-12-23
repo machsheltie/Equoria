@@ -266,16 +266,17 @@ describe('backfillW20CoatColors on stored horses (Equoria-a5x2w)', () => {
     return horse.id;
   }
 
+  // Picture names lost their number with Equoria-6877c (owner ruling 2026-12-23: one picture per color).
   beforeAll(async () => {
     const saddlebred = await prisma.breed.findFirst({ where: { name: 'American Saddlebred' } });
     saddlebredId = saddlebred.id;
     await createHorse(`${stamp}_one`, genes({ W_DominantWhite: 'W20/w' }), storedWhite('Dominant White'), {
       breedId: saddlebredId,
-      imageUrl: '/images/breeds/american_saddlebred/dominantwhite1.webp',
+      imageUrl: '/images/breeds/american_saddlebred/dominantwhite.webp',
     });
     await createHorse(`${stamp}_w22`, genes({ W_DominantWhite: 'W22/W20' }), storedWhite('Compound Dominant White'), {
       breedId: saddlebredId,
-      imageUrl: '/images/breeds/american_saddlebred/compounddominantwhite1.webp',
+      imageUrl: '/images/breeds/american_saddlebred/compounddominantwhite.webp',
     });
     await createHorse(`${stamp}_plain`, genes({ W_DominantWhite: 'W4/w' }), storedWhite('Dominant White'));
   });
@@ -305,7 +306,7 @@ describe('backfillW20CoatColors on stored horses (Equoria-a5x2w)', () => {
     expect(one.imageUrl).not.toContain('dominantwhite');
     expect(w22.phenotype).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true });
     expect(w22.phenotype).not.toHaveProperty('hasWhiteEnhancer');
-    expect(w22.imageUrl).toBe('/images/breeds/american_saddlebred/dominantwhite1.webp');
+    expect(w22.imageUrl).toBe('/images/breeds/american_saddlebred/dominantwhite.webp');
     expect(plain.phenotype).toEqual(before[2].phenotype);
 
     const again = await backfillW20CoatColors({ apply: true, horseIds: ids, log: () => {} });

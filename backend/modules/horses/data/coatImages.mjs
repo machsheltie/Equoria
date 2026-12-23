@@ -1,415 +1,223 @@
 /**
- * Coat-color portraits per breed (Equoria-de7ts, Equoria-fowzj).
+ * Coat-color pictures per breed (Equoria-de7ts, Equoria-fowzj, Equoria-6877c).
  *
- * Owner request 2026-10-28: a breed's portrait follows the horse's coat color.
- * Each color name maps to one image name; an image name has one or more files
- * (variants). When a horse is created it rolls ONE variant of its color and keeps
- * it in horses.imageUrl.
+ * Owner ruling 2026-12-23: every named color of a breed has ONE picture, always on
+ * a transparent background. A horse's stored picture (horses.imageUrl) is the one
+ * of its color.
  *
  * Shape, per breed name:
  *   folder: the public URL folder the files live in (frontend/public/...).
- *   images: image name -> its files in that folder. The files are ~1024px WebP
- *           copies of the owner's originals (q275, 2026-10-29: the originals stay
- *           out of the repo).
- *   colors: colorName -> either
- *             - an image name, or a list of image names (any shade), or
- *             - { shade: image name | image names } (one entry per shade).
- *           Every file of every listed image name is one variant.
- * A color, or a shade of a color, that is not listed has no portrait yet: the
- * horse keeps no stored image and the page shows the breed's single picture.
+ *   colors: colorName -> its file in that folder.
+ * A color that is not listed has no picture yet: the horse keeps no stored image
+ * and the page shows the breed's single picture.
  *
- * The owner names each painting after its color, so a breed's entry is made from
- * its color names: Blood Bay is bloodbay1.webp. To give another breed portraits,
- * add its files and their transparent copies (frontend/src/lib/horseStallImage.ts),
- * then its color names here. A color with several paintings goes in the second
- * argument with how many it has.
+ * The owner names each picture after its color, so a breed's entry is made from
+ * its color names: Blood Bay is bloodbay.webp. The groups below are the folders she
+ * sorts her originals into. To give another breed pictures, add its files and name
+ * its groups here; frontend/src/lib/breed-images.ts needs a line only for the
+ * breed's own picture.
  */
 
-/** Blood Bay -> bloodbay. */
-function imageNameOf(colorName) {
-  return colorName.toLowerCase().replaceAll(' ', '');
+const bays = [
+  'Blood Bay',
+  'Copper Bay',
+  'Golden Bay',
+  'Honey Bay',
+  'Mahogany Bay',
+  'Standard Bay',
+  'Wild Bay',
+];
+const blacks = ['Fading Black', 'Nonfading Black'];
+const buckskins = [
+  'Buttermilk Buckskin',
+  'Classic Buckskin',
+  'Copper Buckskin',
+  'Golden Buckskin',
+  'Seal Buckskin',
+  'Wild Buckskin',
+];
+const chestnuts = [
+  'Dark Chestnut',
+  'Golden Chestnut',
+  'Light Chestnut',
+  'Liver Chestnut',
+  'Red Chestnut',
+  'Standard Chestnut',
+];
+const creams = [
+  'Cremello',
+  'Perlino',
+  'Seal Perlino',
+  'Smoky Black',
+  'Smoky Cream',
+  'Wild Perlino',
+];
+const duns = [
+  'Bay Dun',
+  'Cremello Dun',
+  'Dunalino',
+  'Dunskin',
+  'Grulla',
+  'Perlino Dun',
+  'Red Dun',
+  'Seal Brown Dunskin',
+  'Seal Dun',
+  'Smoky Cream Dun',
+  'Smoky Grulla',
+];
+/** The Alter Real's White Grey has not been painted yet. */
+const greysButWhite = [
+  'Dapple Grey',
+  'Fleabitten Grey',
+  'Light Dapple Grey',
+  'Rose Grey',
+  'Steel Grey',
+];
+const greys = [...greysButWhite, 'White Grey'];
+const palominos = [
+  'Chocolate Palomino',
+  'Classic Palomino',
+  'Dark Palomino',
+  'Golden Palomino',
+  'Isabella Palomino',
+  'Light Palomino',
+];
+const plainRoans = ['Bay Roan', 'Blue Roan', 'Red Roan', 'Seal Brown Roan'];
+const roans = [
+  ...plainRoans,
+  'Bay Dun Roan',
+  'Buckskin Roan',
+  'Grulla Roan',
+  'Palomino Roan',
+  'Perlino Roan',
+  'Red Dun Roan',
+];
+const seals = [
+  'Black Seal Brown',
+  'Chocolate Seal Brown',
+  'Dark Seal Brown',
+  'Light Seal Brown',
+  'Mahogany Seal Brown',
+  'Standard Seal Brown',
+];
+const silvers = [
+  'Silver Bay',
+  'Silver Black',
+  'Silver Buckskin',
+  'Silver Perlino',
+  'Silver Seal',
+  'Silver Smoky Black',
+  'Silver Smoky Cream',
+];
+const silverDunsAndRoans = [
+  'Silver Bay Dun',
+  'Silver Bay Roan',
+  'Silver Blue Roan',
+  'Silver Dapple Grulla',
+  'Silver Dunskin',
+  'Silver Grulla',
+  'Silver Seal Brown Dun',
+];
+// Seal Brown + Champagne is Sable Champagne (owner ruling q276, 2026-10-29).
+const champagnes = [
+  'Amber Champagne',
+  'Amber Cream Champagne',
+  'Classic Champagne',
+  'Classic Cream Champagne',
+  'Gold Champagne',
+  'Gold Cream Champagne',
+  'Ivory Champagne',
+  'Sable Champagne',
+  'Sable Cream Champagne',
+  'Wild Amber Champagne',
+  'Wild Amber Cream Champagne',
+];
+const silverChampagnes = [
+  'Silver Amber Champagne',
+  'Silver Amber Cream Champagne',
+  'Silver Classic Champagne',
+  'Silver Classic Cream Champagne',
+  'Silver Ivory Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+];
+
+const everyPlainColor = [
+  ...bays,
+  ...blacks,
+  ...buckskins,
+  ...chestnuts,
+  ...creams,
+  ...greys,
+  ...palominos,
+  ...seals,
+];
+const everyDunAndRoan = [...everyPlainColor, ...duns, ...roans];
+const everySilver = [...everyDunAndRoan, ...silvers, ...silverDunsAndRoans];
+
+/** Blood Bay -> bloodbay.webp */
+function pictureOf(colorName) {
+  return `${colorName.toLowerCase().replaceAll(' ', '')}.webp`;
 }
 
-/** One breed's entry: its colors with one painting, and those with several. */
-function paintedBreed(folder, onePainting, severalPaintings = {}, borrowed = {}) {
-  const counts = {
-    ...Object.fromEntries(onePainting.map(colorName => [colorName, 1])),
-    ...severalPaintings,
-  };
-  const images = {};
-  const colors = {};
-  for (const [colorName, count] of Object.entries(counts)) {
-    const imageName = imageNameOf(colorName);
-    images[imageName] = Array.from({ length: count }, (_, i) => `${imageName}${i + 1}.webp`);
-    colors[colorName] = imageName;
-  }
+/** One breed's entry: its painted colors, and any color that borrows another's picture. */
+function paintedBreed(folder, colorNames, borrowed = {}) {
   return Object.freeze({
     folder,
-    images,
-    colors: { ...colors, ...borrowed },
+    colors: Object.freeze({
+      ...Object.fromEntries(colorNames.map(colorName => [colorName, pictureOf(colorName)])),
+      ...borrowed,
+    }),
   });
 }
 
-const americanSaddlebred = paintedBreed(
-  '/images/breeds/american_saddlebred',
-  [
-    'Standard Bay',
-    'Mahogany Bay',
-    'Golden Bay',
-    'Blood Bay',
-    'Copper Bay',
-    'Honey Bay',
-    'Wild Bay',
-    'Standard Chestnut',
-    'Red Chestnut',
-    'Dark Chestnut',
-    'Liver Chestnut',
-    'Light Chestnut',
-    'Golden Chestnut',
-    'Nonfading Black',
-    'Fading Black',
-    'Smoky Black',
-    'Golden Buckskin',
-    'Classic Buckskin',
-    'Buttermilk Buckskin',
-    'Copper Buckskin',
-    'Seal Buckskin',
-    'Wild Buckskin',
-    'Classic Palomino',
-    'Golden Palomino',
-    'Light Palomino',
-    'Dark Palomino',
-    'Chocolate Palomino',
-    'Isabella Palomino',
-    'Cremello',
-    'Perlino',
-    'Seal Perlino',
-    'Wild Perlino',
-    'Smoky Cream',
-    'Standard Seal Brown',
-    'Dark Seal Brown',
-    'Light Seal Brown',
-    'Black Seal Brown',
-    'Mahogany Seal Brown',
-    'Chocolate Seal Brown',
-    'Sealskin',
-    'Gold Champagne',
-    'Classic Champagne',
-    'Amber Champagne',
-    'Wild Amber Champagne',
-    // Seal Brown + Champagne is Sable Champagne (owner ruling q276, 2026-10-29).
-    'Sable Champagne',
-    'Gold Cream Champagne',
-    'Classic Cream Champagne',
-    'Amber Cream Champagne',
-    'Wild Amber Cream Champagne',
-    'Sable Cream Champagne',
-    'Ivory Champagne',
-    'Silver Bay',
-    'Silver Black',
-    'Silver Buckskin',
-    'Silver Seal',
-    'Silver Smoky Black',
-    'Silver Perlino',
-    'Silver Smoky Cream',
-    'Silver Amber Champagne',
-    'Silver Classic Champagne',
-    'Silver Sable Champagne',
-    'Silver Amber Cream Champagne',
-    'Silver Classic Cream Champagne',
-    'Silver Sable Cream Champagne',
-    'Silver Ivory Champagne',
-    'Compound Dominant White',
-  ],
-  {
-    'Dapple Grey': 4,
-    'Light Dapple Grey': 4,
-    'Fleabitten Grey': 4,
-    'White Grey': 4,
-    'Rose Grey': 6,
-    'Steel Grey': 2,
-    'Dominant White': 2,
-  },
-  // One W22 copy was plain Dominant White before the owner's names (q315); it keeps the picture.
-  { 'Dominant White Sabino': 'dominantwhite' },
-);
-
-const morgan = paintedBreed(
-  '/images/breeds/morgan',
-  [
-    'Blood Bay',
-    'Copper Bay',
-    'Golden Bay',
-    'Honey Bay',
-    'Mahogany Bay',
-    'Standard Bay',
-    'Wild Bay',
-    'Fading Black',
-    'Nonfading Black',
-    'Buttermilk Buckskin',
-    'Classic Buckskin',
-    'Copper Buckskin',
-    'Golden Buckskin',
-    'Seal Buckskin',
-    'Wild Buckskin',
-    'Dark Chestnut',
-    'Golden Chestnut',
-    'Light Chestnut',
-    'Liver Chestnut',
-    'Red Chestnut',
-    'Standard Chestnut',
-    'Cremello',
-    'Perlino',
-    'Seal Perlino',
-    'Sealskin',
-    'Smoky Black',
-    'Smoky Cream',
-    'Wild Perlino',
-    'Bay Dun',
-    'Cremello Dun',
-    'Dunalino',
-    'Dunskin',
-    'Grulla',
-    'Perlino Dun',
-    'Red Dun',
-    'Seal Brown Dunskin',
-    'Seal Dun',
-    'Smoky Cream Dun',
-    'Smoky Grulla',
-    'Fleabitten Grey',
-    'Light Dapple Grey',
-    'Rose Grey',
-    'Steel Grey',
-    'White Grey',
-    'Bay Dun Roan',
-    'Bay Roan',
-    'Blue Roan',
-    'Buckskin Roan',
-    'Grulla Roan',
-    'Palomino Roan',
-    'Perlino Roan',
-    'Red Dun Roan',
-    'Red Roan',
-    'Seal Brown Roan',
-    'Black Seal Brown',
-    'Chocolate Seal Brown',
-    'Dark Seal Brown',
-    'Light Seal Brown',
-    'Mahogany Seal Brown',
-    'Standard Seal Brown',
-    'Silver Bay',
-    'Silver Bay Dun',
-    'Silver Black',
-    'Silver Buckskin',
-    'Silver Dapple Grulla',
-    'Silver Dunskin',
-    'Silver Grulla',
-    'Silver Perlino',
-    'Silver Seal',
-    'Silver Seal Brown Dun',
-    'Silver Smoky Black',
-    'Silver Smoky Cream',
-  ],
-  {
-    'Dapple Grey': 2,
-    'Chocolate Palomino': 2,
-    // Owner ruling 2026-12-22: a painting she named Standard Palomino is the regular palomino.
-    'Classic Palomino': 3,
-    'Dark Palomino': 2,
-    'Golden Palomino': 2,
-    'Isabella Palomino': 2,
-    'Light Palomino': 2,
-    'Silver Bay Roan': 2,
-    'Silver Blue Roan': 2,
-  },
-);
-
-const adaev = paintedBreed('/images/breeds/adaev', [
-  'Blood Bay',
-  'Copper Bay',
-  'Golden Bay',
-  'Honey Bay',
-  'Mahogany Bay',
-  'Standard Bay',
-  'Wild Bay',
-  'Fading Black',
-  'Nonfading Black',
-  'Buttermilk Buckskin',
-  'Classic Buckskin',
-  'Copper Buckskin',
-  'Golden Buckskin',
-  'Seal Buckskin',
-  'Wild Buckskin',
-  'Dark Chestnut',
-  'Golden Chestnut',
-  'Light Chestnut',
-  'Liver Chestnut',
-  'Red Chestnut',
-  'Standard Chestnut',
-  'Cremello',
-  'Perlino',
-  'Seal Perlino',
-  'Sealskin',
-  'Smoky Black',
-  'Smoky Cream',
-  'Wild Perlino',
-  'Bay Dun',
-  'Cremello Dun',
-  'Dunalino',
-  'Dunskin',
-  'Grulla',
-  'Perlino Dun',
-  'Red Dun',
-  'Seal Brown Dunskin',
-  'Seal Dun',
-  'Smoky Cream Dun',
-  'Smoky Grulla',
-  'Dapple Grey',
-  'Fleabitten Grey',
-  'Light Dapple Grey',
-  'Rose Grey',
-  'Steel Grey',
-  'White Grey',
-  'Chocolate Palomino',
-  'Classic Palomino',
-  'Dark Palomino',
-  'Golden Palomino',
-  'Isabella Palomino',
-  'Light Palomino',
-  'Bay Dun Roan',
-  'Bay Roan',
-  'Blue Roan',
-  'Buckskin Roan',
-  'Grulla Roan',
-  'Palomino Roan',
-  'Perlino Roan',
-  'Red Dun Roan',
-  'Red Roan',
-  'Seal Brown Roan',
-  'Black Seal Brown',
-  'Chocolate Seal Brown',
-  'Dark Seal Brown',
-  'Light Seal Brown',
-  'Mahogany Seal Brown',
-  'Standard Seal Brown',
-]);
-
-const abyssinian = paintedBreed('/images/breeds/abyssinian', [
-  'Blood Bay',
-  'Copper Bay',
-  'Golden Bay',
-  'Honey Bay',
-  'Mahogany Bay',
-  'Standard Bay',
-  'Wild Bay',
-  'Fading Black',
-  'Nonfading Black',
-  'Buttermilk Buckskin',
-  'Classic Buckskin',
-  'Copper Buckskin',
-  'Golden Buckskin',
-  'Seal Buckskin',
-  'Wild Buckskin',
-  'Dark Chestnut',
-  'Golden Chestnut',
-  'Light Chestnut',
-  'Liver Chestnut',
-  'Red Chestnut',
-  'Standard Chestnut',
-  'Cremello',
-  'Perlino',
-  'Seal Perlino',
-  'Sealskin',
-  'Smoky Black',
-  'Smoky Cream',
-  'Wild Perlino',
-  'Dapple Grey',
-  'Fleabitten Grey',
-  'Light Dapple Grey',
-  'Rose Grey',
-  'Steel Grey',
-  'White Grey',
-  'Chocolate Palomino',
-  'Classic Palomino',
-  'Dark Palomino',
-  'Golden Palomino',
-  'Isabella Palomino',
-  'Light Palomino',
-  'Black Seal Brown',
-  'Chocolate Seal Brown',
-  'Dark Seal Brown',
-  'Light Seal Brown',
-  'Mahogany Seal Brown',
-  'Standard Seal Brown',
-  // Dun and roan (Equoria-r8khw, owner ruling 2026-12-23)
-  'Bay Dun',
-  'Cremello Dun',
-  'Dunalino',
-  'Dunskin',
-  'Grulla',
-  'Perlino Dun',
-  'Red Dun',
-  'Seal Brown Dunskin',
-  'Seal Dun',
-  'Smoky Cream Dun',
-  'Smoky Grulla',
-  'Bay Dun Roan',
-  'Bay Roan',
-  'Blue Roan',
-  'Buckskin Roan',
-  'Grulla Roan',
-  'Palomino Roan',
-  'Perlino Roan',
-  'Red Dun Roan',
-  'Red Roan',
-  'Seal Brown Roan',
-]);
-
-const abacoBarb = paintedBreed('/images/breeds/abacoBarb', [
-  'Blood Bay',
-  'Copper Bay',
-  'Golden Bay',
-  'Honey Bay',
-  'Mahogany Bay',
-  'Standard Bay',
-  'Wild Bay',
-  'Fading Black',
-  'Nonfading Black',
-  'Dark Chestnut',
-  'Golden Chestnut',
-  'Light Chestnut',
-  'Liver Chestnut',
-  'Red Chestnut',
-  'Standard Chestnut',
-  'Bay Roan',
-  'Blue Roan',
-  'Red Roan',
-  'Seal Brown Roan',
-  'Black Seal Brown',
-  'Chocolate Seal Brown',
-  'Dark Seal Brown',
-  'Light Seal Brown',
-  'Mahogany Seal Brown',
-  'Standard Seal Brown',
-]);
-
-const abaga = paintedBreed('/images/breeds/abaga', [
-  'Fading Black',
-  'Nonfading Black',
-  'Sealskin',
-  'Black Seal Brown',
-  'Chocolate Seal Brown',
-  'Dark Seal Brown',
-  'Light Seal Brown',
-  'Mahogany Seal Brown',
-  'Standard Seal Brown',
-]);
+/**
+ * Owner ruling 2026-12-23: Sealskin is Seal Buckskin, and its pictures are gone. Horses
+ * still named Sealskin show Seal Buckskin until the name goes too.
+ */
+const sealskin = { Sealskin: 'sealbuckskin.webp' };
 
 export const coatImages = Object.freeze({
-  'American Saddlebred': americanSaddlebred,
-  Morgan: morgan,
-  Adaev: adaev,
-  Abyssinian: abyssinian,
-  'Abaco Barb': abacoBarb,
-  Abaga: abaga,
+  'Abaco Barb': paintedBreed('/images/breeds/abacoBarb', [
+    ...bays,
+    ...blacks,
+    ...chestnuts,
+    ...plainRoans,
+    ...seals,
+  ]),
+  // No Abaga carries cream, so it has no Seal Buckskin: an old Sealskin one is a seal brown.
+  Abaga: paintedBreed('/images/breeds/abaga', [...blacks, ...seals], {
+    Sealskin: 'standardsealbrown.webp',
+  }),
+  Abyssinian: paintedBreed('/images/breeds/abyssinian', everyDunAndRoan, sealskin),
+  Adaev: paintedBreed('/images/breeds/adaev', everyDunAndRoan, sealskin),
+  Aegidienberger: paintedBreed('/images/breeds/aegidienberger', everySilver, sealskin),
+  'Akhal-Teke': paintedBreed('/images/breeds/akhal-teke', everyPlainColor, sealskin),
+  'Alter Real': paintedBreed('/images/breeds/alterReal', [
+    ...bays,
+    ...blacks,
+    ...chestnuts,
+    ...greysButWhite,
+    ...seals,
+  ]),
+  'American Saddlebred': paintedBreed(
+    '/images/breeds/american_saddlebred',
+    [
+      ...everyPlainColor,
+      ...champagnes,
+      ...silvers,
+      ...silverChampagnes,
+      'Dominant White',
+      'Compound Dominant White',
+    ],
+    // One W22 copy was plain Dominant White before the owner's names (q315); it keeps the picture.
+    { ...sealskin, 'Dominant White Sabino': 'dominantwhite.webp' },
+  ),
+  'Hackney Pony': paintedBreed('/images/breeds/hackneyPony', [
+    ...bays,
+    ...blacks,
+    ...chestnuts,
+    ...seals,
+  ]),
+  Morgan: paintedBreed('/images/breeds/morgan', everySilver, sealskin),
 });
