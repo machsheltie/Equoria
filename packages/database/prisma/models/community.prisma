@@ -24,9 +24,13 @@ model ForumThread {
   /// post waits for a moderator is held: only its author sees it until accepted.
   status         String       @default("published")
   posts          ForumPost[]
+  /// Equoria-m2jpv.1: the horse for sale this thread is about, or null.
+  horseId        Int?
+  horse          Horse?       @relation(fields: [horseId], references: [id], onDelete: SetNull)
 
   /// Equoria-lffdv: the author's threads (profile page, account erasure).
   @@index([authorId])
+  @@index([horseId])
 }
 
 model ForumPost {
@@ -125,6 +129,31 @@ model PlayerBlock {
   @@map("player_blocks")
 }
 
+/// Equoria-korit.1: two players' friendship, or the request for one. One row per pair, the lower
+/// user id (byte order, CHECK) as player A.
+model Friendship {
+  id            Int       @id @default(autoincrement())
+  playerAId     String
+  playerA       User      @relation("FriendshipsAsPlayerA", fields: [playerAId], references: [id], onDelete: Cascade)
+  playerBId     String
+  playerB       User      @relation("FriendshipsAsPlayerB", fields: [playerBId], references: [id], onDelete: Cascade)
+  /// One of the two (CHECK)
+  requestedById String
+  requestedBy   User      @relation("FriendshipsRequested", fields: [requestedById], references: [id], onDelete: Cascade)
+  /// pending, friends, declined or withdrawn (CHECK)
+  status        String
+  requestedAt   DateTime
+  /// Set exactly while the two are friends (CHECK)
+  friendsSince  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([playerAId, playerBId])
+  @@index([playerBId])
+  @@index([requestedById])
+  @@map("friendships")
+}
+
 model DirectMessage {
   id          Int      @id @default(autoincrement())
   senderId    String
@@ -204,6 +233,8 @@ model Club {
   /// 10,000 weekly pay this club received. Null for a club created since the last
   /// pay; its first pay comes at the first week that begins after its creation.
   treasuryPaidWeekStart DateTime?
+  /// Equoria-0npnn.1: the club's crest (opaque catalog ids), or null for none.
+  crest       Json?
   members     ClubMembership[]
   elections   ClubElection[]
 
@@ -247,6 +278,11 @@ model ClubElection {
   runoffOf          ClubElection?    @relation("ElectionRunoff", fields: [runoffOfId], references: [id], onDelete: SetNull)
   runoff            ClubElection?    @relation("ElectionRunoff")
 
+  /// Equoria-eg6wa: the Eastern 'YYYY-MM' (CHECK) a vote the game opened by itself belongs to; one
+  /// per club and month. Null for every other vote.
+  automaticMonth    String?
+
+  @@unique([clubId, automaticMonth])
   /// Equoria-lffdv: a club's elections.
   @@index([clubId])
 }

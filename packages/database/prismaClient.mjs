@@ -128,11 +128,15 @@ function applyHorseSexExtension(client) {
 // (Equoria-ay5wq). Code that needs one names it in a select.
 //
 // Equoria-0p4lt: a horse's part-point from trainer stars and who bred it are never sent to a player,
-// and whole horse rows are.
+// and whole horse rows are. Nor, until the code that uses them picks what to send, are the horse a
+// thread is about, a club's crest and the month of an automatic vote: their rows go out whole too.
 export const sharedClientOmit = {
   horse: { trait: true, trainerStarCarry: true, breederId: true },
   show: { weeklyConformationSlot: true, prestigeEventClass: true, prestigeOccurrenceKey: true },
   horsePrestigeEvent: { runOwnerId: true, runOwnerClubIds: true, ranAt: true },
+  forumThread: { horseId: true },
+  club: { crest: true },
+  clubElection: { automaticMonth: true },
 };
 
 // Connection pool configuration for Prisma

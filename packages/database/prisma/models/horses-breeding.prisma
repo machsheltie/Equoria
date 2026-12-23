@@ -50,6 +50,8 @@ model Horse {
   /// Equoria-xx1rz: who bred the horse, or null when not known. Never sent to a player.
   breederId               String?
   breeder                 User?                 @relation("HorseBreeder", fields: [breederId], references: [id], onDelete: SetNull)
+  /// Equoria-m2jpv.1: Sales Board threads about this horse.
+  salesThreads            ForumThread[]
   imageUrl                String?               @default("/images/samplehorse.JPG")
   /// Traits and characteristics
   trait                   String?
