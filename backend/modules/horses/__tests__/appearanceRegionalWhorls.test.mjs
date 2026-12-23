@@ -8,6 +8,7 @@ import {
 } from '../services/appearanceRegionalWhorls.mjs';
 
 const founder = id => founderRegionalWhorls('Andalusian', id);
+const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 describe('Equoria-8xxnf.44 | body and neck whorls', () => {
   it('pins the v1 replay stream to the regional model, not the unrelated hair-model version', () => {
@@ -20,8 +21,25 @@ describe('Equoria-8xxnf.44 | body and neck whorls', () => {
       expect(founderRegionalWhorls(name, 1)).toBeNull();
     }
     expect(inheritRegionalWhorls(3, founder(1), null)).toBeNull();
+    expect(inheritRegionalWhorls(3, null, founder(1))).toBeNull();
+    expect(inheritRegionalWhorls(3, null, null)).toBeNull();
     expect(observeRegionalWhorls(null)).toBeNull();
     expect(() => founder(null)).toThrow();
+  });
+
+  it('keeps PRE full siblings centered on their parents without cloning them', () => {
+    const sire = founder(1);
+    const dam = founder(2);
+    const siblings = Array.from({ length: 600 }, (_, index) => inheritRegionalWhorls(100001 + index, sire, dam));
+
+    expect(new Set(siblings.map(sibling => JSON.stringify(sibling.breedingValues))).size).toBe(siblings.length);
+    expect(new Set(siblings.map(sibling => JSON.stringify(observeRegionalWhorls(sibling)))).size).toBeGreaterThan(1);
+    for (const key of Object.keys(sire.breedingValues)) {
+      const parentalCenter = (sire.breedingValues[key] + dam.breedingValues[key]) / 2;
+      expect(Math.abs(average(siblings.map(sibling => sibling.breedingValues[key])) - parentalCenter)).toBeLessThan(
+        0.06,
+      );
+    }
   });
 
   it('replays a birth after serialization and ignores parental residuals', () => {
