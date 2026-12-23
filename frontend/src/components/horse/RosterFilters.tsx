@@ -11,8 +11,8 @@
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
 import {
-  noRiderValue,
   noRosterFilters,
+  rosterFilterOptions,
   rosterFiltersActive,
   type RosterFilterValues,
 } from '@/lib/rosterOrder';
@@ -22,25 +22,6 @@ import type { RiderAssignment } from '@/lib/api/types';
 // The rules moved to lib/rosterOrder.ts (Equoria-1sx3d.5).
 export { horseMatchesRosterFilters, noRosterFilters, rosterFiltersActive } from '@/lib/rosterOrder';
 export type { RosterFilterValues } from '@/lib/rosterOrder';
-
-const ageOptions = [
-  { value: '', label: 'Any age' },
-  { value: 'under3', label: 'Under 3' },
-  { value: '3to20', label: '3 to 20' },
-  { value: '21plus', label: '21 and older' },
-];
-
-const healthOptions = [
-  { value: '', label: 'Any' },
-  { value: 'needsCare', label: 'Needs care' },
-  { value: 'cared', label: 'Cared for' },
-];
-
-function uniqueSorted(values: (string | null | undefined)[]): string[] {
-  return [...new Set(values.filter((v): v is string => !!v))].sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: 'base' })
-  );
-}
 
 interface RosterFiltersProps {
   horses: HorseCardData[];
@@ -60,13 +41,7 @@ export function RosterFilters({
   open,
   onOpenChange,
 }: RosterFiltersProps) {
-  const breeds = uniqueSorted(horses.map((h) => h.breed?.name));
-  const temperaments = uniqueSorted(horses.map((h) => h.temperament));
-  const statuses = uniqueSorted(horses.map((h) => h.healthStatus));
-  const riders = new Map<number, string>();
-  for (const a of assignments ?? []) {
-    if (a.isActive && a.riderName) riders.set(a.riderId, a.riderName);
-  }
+  const options = rosterFilterOptions(horses, assignments);
   const set = (key: keyof RosterFilterValues, value: string) =>
     onChange({ ...filters, [key]: value });
   const field = 'grid min-w-40 flex-1 gap-1 text-sm text-role-secondary';
@@ -87,10 +62,7 @@ export function RosterFilters({
           Breed
           <Select
             value={filters.breed}
-            options={[
-              { value: '', label: 'Any breed' },
-              ...breeds.map((b) => ({ value: b, label: b })),
-            ]}
+            options={options.breed}
             onChange={(e) => set('breed', e.target.value)}
           />
         </label>
@@ -98,7 +70,7 @@ export function RosterFilters({
           Age
           <Select
             value={filters.age}
-            options={ageOptions}
+            options={options.age}
             onChange={(e) => set('age', e.target.value)}
           />
         </label>
@@ -106,10 +78,7 @@ export function RosterFilters({
           Health and care
           <Select
             value={filters.health}
-            options={[
-              ...healthOptions,
-              ...statuses.map((s) => ({ value: `status:${s}`, label: `Health: ${s}` })),
-            ]}
+            options={options.health}
             onChange={(e) => set('health', e.target.value)}
           />
         </label>
@@ -117,10 +86,7 @@ export function RosterFilters({
           Temperament
           <Select
             value={filters.temperament}
-            options={[
-              { value: '', label: 'Any temperament' },
-              ...temperaments.map((t) => ({ value: t, label: t })),
-            ]}
+            options={options.temperament}
             onChange={(e) => set('temperament', e.target.value)}
           />
         </label>
@@ -128,11 +94,7 @@ export function RosterFilters({
           Rider
           <Select
             value={filters.rider}
-            options={[
-              { value: '', label: 'Any rider' },
-              { value: noRiderValue, label: 'No rider assigned' },
-              ...[...riders].map(([id, name]) => ({ value: String(id), label: name })),
-            ]}
+            options={options.rider}
             onChange={(e) => set('rider', e.target.value)}
           />
         </label>

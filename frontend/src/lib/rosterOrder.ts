@@ -49,6 +49,12 @@ export function foldHorseSearchText(value: string): string {
     .normalize();
 }
 
+/** Does this horse's name hold the words typed? Nothing typed passes every horse. */
+export function horseMatchesRosterSearch(horse: HorseCardData, search: string): boolean {
+  const words = foldHorseSearchText(search.trim());
+  return !words || foldHorseSearchText(horse.name).includes(words);
+}
+
 /* ─── Order ──────────────────────────────────────────────────────────── */
 
 const horseNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -246,8 +252,68 @@ export const noRosterFilters: RosterFilterValues = {
   rider: '',
 };
 
+/** Everything Refine Roster sets. The order is Portrait's. */
+export interface RosterChoices {
+  filters: RosterFilterValues;
+  search: string;
+  order: string;
+}
+
 export const noRiderValue = 'none';
-const healthStatusPrefix = 'status:';
+export const healthStatusPrefix = 'status:';
+
+const uniqueSorted = (values: (string | null | undefined)[]) =>
+  [...new Set(values.filter((value): value is string => !!value))].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' })
+  );
+
+export interface RosterFilterOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * The choices in each of the five filters (Q-DESK-849), the "any" one first.
+ * They come from the horses and riders the player has.
+ */
+export function rosterFilterOptions(
+  horses: HorseCardData[],
+  assignments: RiderAssignment[] | undefined
+): Record<RosterFilterKey, RosterFilterOption[]> {
+  const same = (values: (string | null | undefined)[]) =>
+    uniqueSorted(values).map((value) => ({ value, label: value }));
+  const riders = new Map<number, string>();
+  for (const { isActive, riderId, riderName } of assignments ?? []) {
+    if (isActive && riderName) riders.set(riderId, riderName);
+  }
+  return {
+    breed: [{ value: '', label: 'Any breed' }, ...same(horses.map((h) => h.breed?.name))],
+    age: [
+      { value: '', label: 'Any age' },
+      { value: 'under3', label: 'Under 3' },
+      { value: '3to20', label: '3 to 20' },
+      { value: '21plus', label: '21 and older' },
+    ],
+    health: [
+      { value: '', label: 'Any' },
+      { value: 'needsCare', label: 'Needs care' },
+      { value: 'cared', label: 'Cared for' },
+      ...uniqueSorted(horses.map((h) => h.healthStatus)).map((status) => ({
+        value: `${healthStatusPrefix}${status}`,
+        label: `Health: ${status}`,
+      })),
+    ],
+    temperament: [
+      { value: '', label: 'Any temperament' },
+      ...same(horses.map((h) => h.temperament)),
+    ],
+    rider: [
+      { value: '', label: 'Any rider' },
+      { value: noRiderValue, label: 'No rider assigned' },
+      ...[...riders].map(([id, name]) => ({ value: String(id), label: name })),
+    ],
+  };
+}
 
 function activeRiderIds(assignments: RiderAssignment[] | undefined, horseId: number): number[] {
   return (assignments ?? [])

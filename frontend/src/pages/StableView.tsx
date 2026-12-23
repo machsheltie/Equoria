@@ -35,9 +35,9 @@ import { RosterFilters } from '@/components/horse/RosterFilters';
 import { rosterViewNames, rosterViewSpent } from '@/hooks/useRosterArrival';
 import { useRosterView } from '@/hooks/useRosterView';
 import {
-  foldHorseSearchText,
   getHorseCategory,
   horseMatchesRosterFilters,
+  horseMatchesRosterSearch,
   horseSortOptions,
   noRosterFilters,
   rosterFiltersActive,
@@ -92,7 +92,6 @@ const StableView = () => {
   const xpPercent = playerStats.xp === null ? 0 : getXPProgressPercent(playerStats.xp);
 
   const searchTerm = search.trim();
-  const foldedSearch = foldHorseSearchText(searchTerm);
   const showRosterControls = !isLoading && !isError && !!horsesData?.length;
 
   // Narrow and order the complete roster before slicing the visible page.
@@ -103,7 +102,7 @@ const StableView = () => {
           (selectedCustomBarnId !== null
             ? openBarn?.horses.some((barnHorse) => barnHorse.id === horse.id) === true
             : getHorseCategory(horse) === activeCategory)) &&
-        (!foldedSearch || foldHorseSearchText(horse.name).includes(foldedSearch)) &&
+        horseMatchesRosterSearch(horse, search) &&
         horseMatchesRosterFilters(horse, view.filters, riderAssignments)
     ),
     view.portraitOrder
