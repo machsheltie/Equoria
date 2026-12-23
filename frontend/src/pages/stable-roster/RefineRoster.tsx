@@ -4,7 +4,7 @@
  * One set of filters, shown two ways. On a computer a board hangs from the barn
  * wall beside the horses and each choice works at once. On a phone or tablet it
  * is a view of its own: nothing changes until "Show 6 of 22 horses", and Cancel,
- * "← Back" and the browser's Back leave the roster as it was, down to the scroll
+ * "← Back", Escape and the browser's Back leave the roster as it was, down to the scroll
  * place.
  *
  * Give it to RosterFrame as `refineRoster`; the frame places it and keeps what a
@@ -51,8 +51,8 @@ export interface RefineRosterProps {
    *  until the horses are read, and nothing is then counted as 0. */
   stable: HorseCardData[] | undefined;
   mode: RosterMode;
-  /** The screens with room for the board, where the page's own differ. */
-  boardMedia?: string;
+  /** Whether there is room for the board, where the page decides that itself. */
+  hasBoardRoom?: boolean;
   /** The page sorts from its own control, so no Order is offered here. */
   sortsElsewhere?: boolean;
   choices: RosterChoices;
@@ -63,8 +63,9 @@ export interface RefineRosterProps {
   onRetryRiders?: () => void;
 }
 
-export function RefineRoster({ open, boardMedia, ...props }: RefineRosterProps) {
-  const isBoard = useRefineIsBoard(boardMedia);
+export function RefineRoster({ open, hasBoardRoom, ...props }: RefineRosterProps) {
+  const isWide = useRefineIsBoard();
+  const isBoard = hasBoardRoom ?? isWide;
   const title = React.useRef<HTMLHeadingElement>(null);
   // The phone's choices before they are applied. Kept here, so that turning a
   // tablet round and back does not lose them, until something is chosen beside
@@ -98,7 +99,7 @@ export function RefineRoster({ open, boardMedia, ...props }: RefineRosterProps) 
   );
 }
 
-type PresentationProps = Omit<RefineRosterProps, 'open' | 'boardMedia'> & {
+type PresentationProps = Omit<RefineRosterProps, 'open' | 'hasBoardRoom'> & {
   title: React.RefObject<HTMLHeadingElement | null>;
 };
 
@@ -132,6 +133,22 @@ function useControls(
   };
 }
 
+/** Escape closes Refine from anywhere on the page: the horses beside the board are in use. */
+function useEscapeCloses(onClose: () => void) {
+  React.useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const { target } = event;
+      if (target instanceof Element && target.closest('[role="dialog"], [role="menu"]')) return;
+      // The first Escape empties a search field, as the browser does.
+      if (target instanceof HTMLInputElement && target.type === 'search' && target.value) return;
+      onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [onClose]);
+}
+
 /** The computer's board. `onChanged` hears of every new choice, made here or beside it. */
 function RefineBoard({ onChanged, ...props }: PresentationProps & { onChanged: () => void }) {
   const { id, title, onClose, choices, onChange } = props;
@@ -145,19 +162,7 @@ function RefineBoard({ onChanged, ...props }: PresentationProps & { onChanged: (
     if (chosen !== chosenAtFirst.current) onChanged();
   }, [chosen, onChanged]);
 
-  // Escape closes it from anywhere on the roster: the horses beside it are in use.
-  React.useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      const { target } = event;
-      if (target instanceof Element && target.closest('[role="dialog"], [role="menu"]')) return;
-      // The first Escape empties a search field, as the browser does.
-      if (target instanceof HTMLInputElement && target.type === 'search' && target.value) return;
-      onClose();
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose]);
+  useEscapeCloses(onClose);
 
   return (
     <section id={id} className="refine-board" aria-labelledby={titleId}>
@@ -203,6 +208,7 @@ function RefineView({
 
   // The roster stays where it is under this view, for Cancel to come back to.
   React.useLayoutEffect(() => lockBodyScroll(), []);
+  useEscapeCloses(onClose);
 
   return (
     <section id={id} className="refine-view" aria-labelledby={titleId}>

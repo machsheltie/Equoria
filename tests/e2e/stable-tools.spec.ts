@@ -122,7 +122,7 @@ test('one row of tabs and tools at 1440, as drawn', async ({ page }) => {
 });
 
 // With the 17px a Windows scroll bar takes, which this browser does not draw.
-for (const width of [1280, 1366, 1440]) {
+for (const width of [1260, 1280, 1366, 1440]) {
   test(`one row at ${width} px, whichever way it is sorted and with a filter on`, async ({
     page,
   }) => {
@@ -152,6 +152,31 @@ for (const width of [1280, 1366, 1440]) {
     }
   });
 }
+
+// Small words are the price of one line; a row that wraps anyway keeps the drawn size.
+test('the words of the row are small only where that makes it one line', async ({ page }) => {
+  await openTools(page, { width: 1440, height: 768 }, '?breed=Morgan');
+  await page.evaluate(() => {
+    document.documentElement.style.paddingRight = '17px';
+  });
+  const wasted: string[] = [];
+  for (let width = 1200; width <= 1440; width += 8) {
+    await page.setViewportSize({ width, height: 768 });
+    const row = await page.evaluate(() => {
+      const parts = [...document.querySelectorAll('.stable-tabs__tab, .stable-tools > *')];
+      const middles = parts.map((part) => {
+        const box = part.getBoundingClientRect();
+        return box.top + box.height / 2;
+      });
+      return {
+        isOneLine: Math.max(...middles) - Math.min(...middles) <= 2,
+        words: parseFloat(getComputedStyle(parts[0]).fontSize),
+      };
+    });
+    if (!row.isOneLine && row.words < 13) wasted.push(`${width} px: ${row.words} px words`);
+  }
+  expect(wasted).toEqual([]);
+});
 
 /** The bars the horses pass under: the pinned row's foot and the real menu's top. */
 const openRoom = (page: Page) =>
@@ -230,11 +255,20 @@ for (const screen of [
   { width: 1920, height: 1080 },
   { width: 1536, height: 864, text: 20 },
   { width: 390, height: 844 },
-]) {
-  test(`Refine ends at the bottom menu, hides no control and Clear All works, at ${screenName(screen)}, ${screen.height} px tall`, async ({
+  { width: 1200, height: 800, view: 'list' },
+  { width: 1280, height: 720, view: 'list' },
+  { width: 1366, height: 768, view: 'list' },
+  { width: 1440, height: 900, view: 'list' },
+  { width: 1920, height: 1080, view: 'list' },
+] as (Screen & { view?: 'list' })[]) {
+  const isList = screen.view === 'list';
+  test(`Refine ends at the bottom menu, hides no control and Clear All works, at ${screenName(screen)}, ${screen.height} px tall${isList ? ', in the list view' : ''}`, async ({
     page,
   }, info) => {
-    await openTools(page, screen, '?breed=Morgan&refine=open');
+    await openTools(page, screen, `?breed=Morgan&refine=open${isList ? '&mode=ledger' : ''}`);
+    // The care side stands beside the grid only; the list has the whole width.
+    const stable = (await page.locator('[data-harness-stable]').boundingBox())!;
+    expect(stable.width).toBe(screen.width - (screen.width >= 1200 && !isList ? 320 : 0));
     const panel = page.locator('.refine-board, .refine-view');
     await expect(panel).toBeVisible();
     await page.screenshot({ path: info.outputPath('refine.png') });
@@ -264,7 +298,7 @@ for (const screen of [
 
     // Its last control is reached by scrolling the panel itself, not the page.
     const isPanel = await panel.evaluate((region) => region.matches('.refine-board'));
-    expect(isPanel).toBe(screen.width >= 1200);
+    expect(isPanel).toBe(screen.width >= 1200 && !isList);
     const clear = panel.getByRole('button', { name: /^Clear/ });
     const last = isPanel ? clear : panel.getByRole('button', { name: 'Cancel' });
     await panel.hover({ position: { x: box.width / 2, y: box.height / 2 } });
@@ -360,3 +394,113 @@ for (const screen of [
     await expect(refine).toBeFocused();
   });
 }
+
+for (const width of [1440, 1024, 390]) {
+  test(`the mouse picks words in Find a horse, and its x empties it, at ${width} px`, async ({
+    page,
+  }) => {
+    await openTools(page, { width, height: 844 });
+    const search = page.getByRole('searchbox', { name: 'Find a horse' });
+    await search.fill('Horse 12');
+    const box = (await search.boundingBox())!;
+    const middle = box.y + box.height / 2;
+    await page.mouse.dblclick(box.x + 10, middle);
+    const picked = await search.evaluate((field: HTMLInputElement) =>
+      field.value.slice(field.selectionStart!, field.selectionEnd!).trim()
+    );
+    expect(picked).toBe('Horse');
+    // The browser draws its x at the very end of the field.
+    await page.mouse.click(box.x + box.width - 6, middle);
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(page).not.toHaveURL(/search=/);
+
+    // The pill's edge, 20 px off its middle, still reaches the field.
+    await search.evaluate((field: HTMLElement) => field.blur());
+    await page.mouse.click(box.x + 10, middle + 20);
+    await expect(search).toBeFocused();
+  });
+}
+
+for (const { width, link } of [
+  { width: 1024, link: '' },
+  { width: 390, link: '' },
+  { width: 1440, link: '?mode=ledger' },
+]) {
+  test(`Escape leaves the full Refine view with nothing changed, at ${width} px${link && ', in the list view'}`, async ({
+    page,
+  }) => {
+    await openTools(page, { width, height: 844 }, link);
+    const refine = page.getByRole('button', { name: /^Refine/ });
+    await refine.click();
+    const view = page.locator('.refine-view');
+    await view.getByLabel('Breed').selectOption('Morgan');
+    // As in the panel, the first Escape empties a search with words in it.
+    await view.getByRole('searchbox').fill('Horse');
+    await page.keyboard.press('Escape');
+    await expect(view.getByRole('searchbox')).toHaveValue('');
+    await expect(view).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(view).toBeHidden();
+    await expect(refine).toBeFocused();
+    await expect(refine).toHaveAccessibleName('Refine');
+    await expect(page).not.toHaveURL(/breed=|refine=/);
+  });
+}
+
+test('List view, pressed beside the open Refine panel, shows the list', async ({ page }) => {
+  await openTools(page, { width: 1440, height: 900 }, '?mode=portrait');
+  await page.getByRole('button', { name: 'Refine' }).click();
+  await page.locator('.refine-board').getByLabel('Breed').selectOption('Morgan');
+  const list = page.getByRole('button', { name: 'List view' });
+  await list.click();
+  await expect(page).toHaveURL(/mode=ledger/);
+  await expect(page).not.toHaveURL(/refine=/);
+  await expect(page.locator('.refine-board, .refine-view')).toHaveCount(0);
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toBeFocused();
+  await expect(page.locator('[inert]')).toHaveCount(0);
+  await expect(page).toHaveURL(/breed=Morgan/);
+  // Refine opens again from there, as a view of its own.
+  await page.getByRole('button', { name: /^Refine/ }).click();
+  await expect(page.locator('.refine-view')).toBeVisible();
+});
+
+for (const width of [320, 768, 1200]) {
+  test(`every tab and tool is pressed 44px tall where the row wraps, at ${width} px`, async ({
+    page,
+  }) => {
+    await openTools(page, { width, height: 844 });
+    const short = await page.evaluate(() =>
+      [...document.querySelectorAll('.stable-bar :is([role="tab"], button, input, select)')]
+        .filter((control) => {
+          const reach = control.closest('.stable-search') ?? control;
+          const box = reach.getBoundingClientRect();
+          const middle = box.top + box.height / 2;
+          return ![-21, 21].every((dy) =>
+            reach.contains(document.elementFromPoint(box.left + box.width / 2, middle + dy))
+          );
+        })
+        .map((control) => control.textContent || control.getAttribute('aria-label'))
+    );
+    expect(short).toEqual([]);
+  });
+}
+
+test('no horse shows beside the bottom menu under the full Refine view, at 1024 px', async ({
+  page,
+}) => {
+  await openTools(page, { width: 1024, height: 768 }, '?refine=open');
+  await expect(page.locator('.refine-view')).toBeVisible();
+  const { foot } = await openRoom(page);
+  const seen = await page.evaluate((top) => {
+    const at = (x: number, y: number) => document.elementFromPoint(x, y)!;
+    return {
+      beside: [2, 100, innerWidth - 100, innerWidth - 2].flatMap((x) =>
+        [top + 2, innerHeight - 2].map((y) => !!at(x, y).closest('.refine-view'))
+      ),
+      isMenuOnTop: !!at(innerWidth / 2, top + 30).closest('nav'),
+    };
+  }, foot);
+  expect(seen).toEqual({ beside: Array(8).fill(true), isMenuOnTop: true });
+});

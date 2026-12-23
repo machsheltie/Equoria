@@ -328,6 +328,33 @@ describe('Refine', () => {
     expect(document.querySelectorAll('[inert]')).toHaveLength(0);
   });
 
+  it('is a view of its own in the list view, which has no care side', () => {
+    show('?refine=open&mode=ledger', 1440);
+    expect(within(board()).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(document.querySelector('.stable-bar')!.closest('[inert]')).not.toBeNull();
+  });
+
+  it.each(['', '?mode=portrait'])(
+    'closes for List view pressed beside the panel, and keeps the filters (%s)',
+    async (link) => {
+      const user = userEvent.setup();
+      show(link);
+      await user.click(refine());
+      await user.selectOptions(within(board()).getByLabelText('Breed'), 'Morgan');
+      await user.click(screen.getByRole('button', { name: 'List view' }));
+      await noBoard();
+      await waitFor(() => expect(window.location.search).not.toContain('refine'));
+      expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(screen.getByRole('button', { name: 'List view' })).toHaveFocus();
+      expect(window.location.search).toContain('breed=Morgan');
+      await user.click(refine());
+      expect(within(board()).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    }
+  );
+
   it.each([390, 1440])('never says 0 before the horses have arrived, at %i px', async (width) => {
     const user = userEvent.setup();
     show('?refine=open', width, null);

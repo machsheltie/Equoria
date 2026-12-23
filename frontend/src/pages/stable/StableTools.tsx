@@ -53,8 +53,9 @@ export function stableCardOrder(order: string): string {
 }
 
 /**
- * Refine is a panel only where Tonight's Care stands for it to lie over; on
- * anything narrower it would lie over the tools. Very large text gets the view.
+ * Refine is a panel only where Tonight's Care stands for it to lie over: beside
+ * the grid on a wide screen. On anything narrower, and in the list view, which has
+ * the whole width, it would lie over the tools. Very large text gets the view.
  */
 const refinePanelMedia = `${careSideMedia} and ${refineBoardMedia}`;
 
@@ -255,6 +256,27 @@ function useBarHeight() {
   return bar;
 }
 
+/**
+ * List view pressed beside the open panel: the list has no room for the panel, and
+ * the player asked for the list, so Refine closes instead of covering it. It closes
+ * once the list is drawn, since both write the page's address.
+ */
+function usePanelLeaves(view: View, isList: boolean) {
+  const [isLeaving, setIsLeaving] = React.useState(false);
+  const isOpen = view.refineOpen;
+  const { setRefineOpen } = view;
+  const close = React.useRef(setRefineOpen);
+  React.useLayoutEffect(() => {
+    close.current = setRefineOpen;
+  });
+  React.useEffect(() => {
+    if (!isLeaving) return;
+    if (!isOpen) setIsLeaving(false);
+    else if (isList) close.current(false);
+  }, [isLeaving, isOpen, isList]);
+  return { refineOpen: isOpen && !isLeaving, leavePanel: () => setIsLeaving(true) };
+}
+
 export function StableTools({
   view,
   stable,
@@ -264,11 +286,14 @@ export function StableTools({
   onRetryRiders,
 }: StableToolsProps) {
   const isPhone = useMediaQuery(phoneSceneMedia);
-  const isBoard = useRefineIsBoard(refinePanelMedia);
+  const isList = view.mode === 'ledger';
+  const hasPanelWidth = useRefineIsBoard(refinePanelMedia);
+  const isPanel = hasPanelWidth && !isList;
+  const { refineOpen, leavePanel } = usePanelLeaves(view, isList);
   const bar = useBarHeight();
   const refineButton = React.useRef<HTMLButtonElement>(null);
   const refineId = React.useId();
-  const refineWrapper = useCovered(view.refineOpen && !isBoard);
+  const refineWrapper = useCovered(refineOpen && !isPanel);
 
   const choices: RosterChoices = {
     filters: view.filters,
@@ -277,7 +302,6 @@ export function StableTools({
   };
   const filtersOn = rosterFilterKeys.filter((key) => view.filters[key]).length;
   const needsCare = view.filters.health === 'needsCare';
-  const isList = view.mode === 'ledger';
 
   const listOrder = view.ledgerOrder;
   const current = !isList
@@ -321,9 +345,9 @@ export function StableTools({
       aria-label={
         filtersOn ? `Refine, ${filtersOn} ${filtersOn === 1 ? 'filter' : 'filters'} on` : 'Refine'
       }
-      aria-expanded={view.refineOpen}
-      aria-controls={view.refineOpen ? refineId : undefined}
-      onClick={() => view.setRefineOpen(!view.refineOpen)}
+      aria-expanded={refineOpen}
+      aria-controls={refineOpen ? refineId : undefined}
+      onClick={() => view.setRefineOpen(!refineOpen)}
     >
       Refine
       {filtersOn > 0 && <span className="stable-refine-pill__count">{filtersOn}</span>}
@@ -377,7 +401,9 @@ export function StableTools({
                 aria-label={label}
                 aria-pressed={view.mode === mode}
                 onClick={() => {
-                  if (view.mode !== mode) view.setMode(mode);
+                  if (view.mode === mode) return;
+                  if (refineOpen) leavePanel();
+                  view.setMode(mode);
                 }}
               >
                 <Icon aria-hidden="true" />
@@ -424,14 +450,14 @@ export function StableTools({
       <div ref={refineWrapper} className="stable-refine">
         <RefineRoster
           id={refineId}
-          open={view.refineOpen}
+          open={refineOpen}
           onClose={() => view.setRefineOpen(false)}
           refineButton={refineButton}
           barn={rosterBarnWords(view.barn, barnName)}
           horses={horses}
           stable={stable}
           mode={view.mode}
-          boardMedia={refinePanelMedia}
+          hasBoardRoom={isPanel}
           sortsElsewhere
           choices={choices}
           onChange={view.setChoices}

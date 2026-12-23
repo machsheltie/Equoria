@@ -14,6 +14,7 @@ import { BottomNav } from '@/components/layout/BottomNav';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { customBarnKeys } from '@/hooks/api/useCustomBarns';
 import { riderKeys } from '@/hooks/api/useRiders';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRosterView } from '@/hooks/useRosterView';
 import type { HorseListItemDto } from '@/lib/api-client';
 import type { RiderAssignment } from '@/lib/api/types';
@@ -45,8 +46,11 @@ const card: React.CSSProperties = {
   borderRadius: 12,
 };
 
-function Stable({ horses }: ToolsStable) {
+function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }) {
   const view = useRosterView(horses);
+  // As the page lays it out: the list has the full width, no painting and no care side.
+  const isGrid = view.mode === 'portrait';
+  const hasCareSide = useMediaQuery(careSideMedia) && isGrid;
   const inBarn =
     view.barn === 'all' ? horses : horses?.filter((horse) => getHorseCategory(horse) === view.barn);
   const choices = {
@@ -59,7 +63,7 @@ function Stable({ horses }: ToolsStable) {
     choices.order
   );
 
-  return (
+  const tabs = (
     <Tabs value={view.barn} onValueChange={view.setBarn}>
       <StableTools view={view} stable={horses} horses={inBarn} />
       <TabsContent value={view.barn} className="stable-harness__panel">
@@ -85,9 +89,23 @@ function Stable({ horses }: ToolsStable) {
       </TabsContent>
     </Tabs>
   );
+  if (!isWholePage) return tabs;
+  return (
+    <main data-harness-stable style={{ marginRight: hasCareSide ? 320 : 0 }}>
+      <StablePlate
+        stableName="Starlight Meadows"
+        level={18}
+        horseCount={horses?.length}
+        fed={{ fedToday: 78, canBeFed: 99 }}
+        onOpenCare={() => {}}
+      />
+      {isGrid && <StableScene />}
+      {tabs}
+    </main>
+  );
 }
 
-export function ToolsPage(stable: ToolsStable) {
+export function ToolsPage(stable: ToolsStable & { isWholePage?: boolean }) {
   const [client] = React.useState(() => {
     const queries = new QueryClient();
     queries.setQueryData(customBarnKeys.all, { slots: 0, horses: [], barns: [] });
@@ -108,7 +126,8 @@ const standIn: React.CSSProperties = { zIndex: 1000, background: 'var(--bg-midni
 /**
  * For a real browser: the name plate and painting above, as the page will have
  * them, between a stand-in the size of the top bar and the real bottom menu.
- * Tonight's Care (Equoria-7ho8q.6.7) is an empty 320px where it will be.
+ * Tonight's Care (Equoria-7ho8q.6.7) is an empty 320px where it will be: beside
+ * the grid on a wide screen, never beside the list.
  */
 export function mountStableTools(stable: ToolsStable) {
   const app = document.getElementById('root');
@@ -119,23 +138,10 @@ export function mountStableTools(stable: ToolsStable) {
   page.style.background = 'var(--stable-night)';
   page.style.minHeight = '100vh';
   document.body.append(page);
-  const beside = window.matchMedia(careSideMedia).matches;
   createRoot(page).render(
     <>
       <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
-      <div data-harness-stable style={{ marginRight: beside ? 320 : 0 }}>
-        <BrowserRouter>
-          <StablePlate
-            stableName="Starlight Meadows"
-            level={18}
-            horseCount={stable.horses?.length}
-            fed={{ fedToday: 78, canBeFed: 99 }}
-            onOpenCare={() => {}}
-          />
-        </BrowserRouter>
-        <StableScene />
-        <ToolsPage {...stable} />
-      </div>
+      <ToolsPage {...stable} isWholePage />
       <BrowserRouter>
         <BottomNav openRealm={null} onRealmClick={() => {}} />
       </BrowserRouter>
