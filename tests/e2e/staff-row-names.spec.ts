@@ -107,6 +107,9 @@ async function rowProblems(row: Locator, name: string, wide: boolean, normalText
       if (note && box(note).top < Math.max(box(who).bottom, box(pay).bottom) - 1) {
         problems.push('warning is beside the name or pay, not under them');
       }
+      if (box(li).left < -1 || box(li).right > window.innerWidth + 1) {
+        problems.push(`row runs off the screen: ${box(li).right} of ${window.innerWidth}px`);
+      }
       for (const el of Array.from(li.querySelectorAll('p, button'))) {
         const r = box(el);
         if (r.left < box(li).left - 1 || r.right > box(li).right + 1) {
