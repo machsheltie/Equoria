@@ -40,6 +40,16 @@ describe('HorseCard training mark (Equoria-k219j)', () => {
     expect(trainingMark()).not.toBeInTheDocument();
   });
 
+  // Q-DESK-1112 A holds while the answer is loading or failed too.
+  it.each([
+    ['a foal', { ageYears: 1, displayedHealth: 'Bad' }],
+    ['a retired horse', { ageYears: 22, displayedHealth: 'Bad' }],
+  ])('gives %s in Bad health no training mark before the answer', (_who, horse) => {
+    card(undefined, horse);
+    expect(screen.getByText(/Vetted$/)).toBeInTheDocument();
+    expect(trainingMark()).not.toBeInTheDocument();
+  });
+
   it('says No trainer on a horse with no trainer', () => {
     card({ canTrain: false, age: 6, ineligibleCode: 'trainerRequired' });
     expect(screen.getByText('✗ No trainer')).toBeInTheDocument();

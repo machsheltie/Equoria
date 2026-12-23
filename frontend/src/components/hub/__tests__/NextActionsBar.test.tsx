@@ -47,14 +47,14 @@ function stubNextActions(actions: NextAction[]) {
   );
 }
 
-function renderBar() {
+function renderBar(props: { vetOnly?: boolean } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <NextActionsBar />
+        <NextActionsBar {...props} />
       </BrowserRouter>
     </QueryClientProvider>
   );
@@ -227,6 +227,34 @@ describe('NextActionsBar', () => {
       await screen.findByLabelText('Blaze is in bad health and needs to be vetted and fed')
     ).toBeInTheDocument();
   });
+
+  // Stacey, 2026-12-23: nobody swipes through horses. Old contract: the vet
+  // lines were cards in the row that scrolls sideways below 1024 px.
+  it.each([{ vetOnly: false }, { vetOnly: true }])(
+    'names every horse that needs the vet outside the sideways row (%o)',
+    async (props) => {
+      const sick = Array.from({ length: 12 }, (_, i) => ({
+        type: 'visit-vet' as const,
+        priority: i + 2,
+        horseId: 100 + i,
+        horseName: `Patient ${i + 1}`,
+        metadata: { needsFeeding: i % 2 === 1 },
+      }));
+      stubNextActions([{ type: 'train', priority: 1, horseId: 1, horseName: 'Thunder' }, ...sick]);
+
+      renderBar(props);
+      for (const { horseId, horseName, metadata } of sick) {
+        const name = `${horseName} is in bad health and needs to be vetted${metadata.needsFeeding ? ' and fed' : ''}`;
+        const link = await screen.findByRole('link', { name });
+        expect(link).toHaveAttribute('href', `/vet?horseId=${horseId}`);
+        expect(link).toHaveTextContent(horseName);
+        expect(link.closest('.overflow-x-auto')).toBeNull();
+      }
+      expect(screen.queryAllByText('Thunder is ready to train!')).toHaveLength(
+        props.vetOnly ? 0 : 1
+      );
+    }
+  );
 
   // Equoria-cn6kt (owner ruling 2026-10-22): a horse in critical health gets
   // a feed suggestion beside the vet visit. Feeding happens on the horse page.

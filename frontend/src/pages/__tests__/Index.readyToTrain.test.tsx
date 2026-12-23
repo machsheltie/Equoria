@@ -115,7 +115,7 @@ describe('Training marks and timers on Home (Equoria-k219j)', () => {
     { id: 44, canTrain: true, age: 6 },
   ];
 
-  function stubStable(trainable: () => Response) {
+  function stubStable(trainable: () => Response | Promise<Response>) {
     server.use(
       http.get(`${base}/api/v1/horses`, () => HttpResponse.json({ success: true, data: stable })),
       http.get(`${base}/api/v1/training/trainable/:userId`, () => trainable())
@@ -159,6 +159,26 @@ describe('Training marks and timers on Home (Equoria-k219j)', () => {
     await screen.findByTestId('dashboard-horse-card-44');
     expect(within(cardOf(44)).getByLabelText('Training: —')).toBeInTheDocument();
     expect(cardOf(44)).not.toHaveTextContent(/can train|ready/i);
+  });
+
+  it.each([
+    ['is loading', () => new Promise<Response>(() => {})],
+    ['failed', failed],
+  ])('a foal and a retired horse have no timer while the verdict %s', async (_state, reply) => {
+    stubStable(reply);
+    renderHub(
+      <>
+        <Index />
+        <AsidePanel />
+      </>
+    );
+
+    // The cards' own row and the side panel's: a dash for the grown horse only.
+    await waitFor(() => expect(screen.getAllByLabelText('Training: —')).toHaveLength(4));
+    for (const id of [41, 42]) {
+      expect(within(cardOf(id)).queryByLabelText(/^Training/)).not.toBeInTheDocument();
+    }
+    expect(within(cardOf(44)).getByLabelText('Training: —')).toBeInTheDocument();
   });
 
   it('a failed verdict shows a dash in the side panel', async () => {
