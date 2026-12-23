@@ -1,82 +1,129 @@
 /**
- * The Horse Roster's Ledger (Equoria-1sx3d.7; wireframe F3): a slate record board
- * under the barn's beam, with ruled lines cut into it. Quiet on purpose: the
- * numbers are the picture here.
+ * The stable page's list view (Equoria-7ho8q.6.8), measured from Stacey's approved
+ * picture of it (Q-DESK-1108 A): a night-blue board ruled in a finer blue, gilt
+ * headings, and each horse in a small gold arch. The colors shared with the name
+ * plate are stableScene.css's; the ones only used here are --roster-ledger-*.
  *
- *   roster-ledger            the board; as tall as the space between rail and ribbon
- *     __beam                 the timber along the top
+ *   roster-ledger            the board; as tall as the space down to the bottom menu
  *     __scroll, __table      scrolls both ways; headings and horses stay put
  *     __heading (--horse, --words, --number, --earnings), __sort, __mark
- *     __row, __horse, __link, __identity, __picture, __crest, __name (--unnamed)
+ *     __row, __horse, __link, __identity, __name (--unnamed)
+ *     __picture, __night, __crest   the arch, the sky in it, an initial for a picture
  *     __bad-health           runs the width of the screen, at the foot of the line
  *     __warning-room         keeps that foot clear in every cell of the line
  *     __cell (--words, --number, --earnings), __words
  */
 
 .roster-ledger {
-  /* Pieces and sizes that approved art replaces (Equoria-1sx3d.10). */
-  --roster-ledger-slate: #0e172a;
-  --roster-ledger-slate-lit: #18233d; /* under the pointer or the focus */
-  --roster-ledger-headings: linear-gradient(180deg, #1c2947 0%, #131d34 100%);
-  --roster-ledger-picture: 34px;
-  --roster-ledger-row: 52px;
+  --roster-ledger-ground: #081b3f;
+  --roster-ledger-ground-even: #0b234f;
+  --roster-ledger-ground-lit: #14376f; /* under the pointer or the focus */
+  --roster-ledger-headings: #0d2a5c;
+  --roster-ledger-ruling: rgba(86, 140, 226, 0.2);
+  --roster-ledger-words: #d7e5ff;
+  --roster-ledger-care: #6bb8ff;
+  --roster-ledger-ready: #6fe0b0;
+  --roster-ledger-foal: #c9b3ff;
+  --roster-ledger-shadow: rgba(2, 8, 26, 0.8);
+  --roster-ledger-gold: linear-gradient(#ffe39a, #d9a544 45%, #a87322);
+  --roster-ledger-sky:
+    radial-gradient(70% 55% at 66% 62%, #17459c, transparent),
+    linear-gradient(#041238, #0a2866 70%, #0a2050);
+
+  --roster-ledger-side: 0.625rem; /* beside the board, as the pinned row has */
+  --roster-ledger-foot: 0.625rem; /* between the board and the bottom menu */
+  --roster-ledger-picture: 30px;
+  --roster-ledger-row: 2.75rem;
   --roster-ledger-heading: 2.75rem;
   --roster-ledger-pad: 6px;
+  --roster-ledger-pad-first: 10px;
   --roster-ledger-edge: 14px; /* the soft edge where columns go out of sight */
-  --roster-ledger-text: 0.8125rem;
-  --roster-ledger-horse: min(8.25rem, 45cqi);
+  --roster-ledger-text: 0.78125rem;
+  --roster-ledger-horse: min(7.75rem, 45cqi);
   /* The same width for the scroll box's own padding, where cqi would be read
      from the screen and a percent is read from the box. */
-  --roster-ledger-horse-clear: min(8.25rem, 45%);
+  --roster-ledger-horse-clear: min(7.75rem, 45%);
   --roster-ledger-bar: 0px; /* a scroll bar's width; RosterLedger measures it */
-  --roster-ledger-mark: 8px;
+  --roster-ledger-mark: 6px;
 
-  /* Between the top bar and the ribbon, less the rows above the Ledger; on a
-     short screen a few lines' height, which always fits once the page is scrolled. */
+  /* From where the board starts, which RosterLedger measures, down to the bottom
+     menu. On a short screen a few lines' height, which always fits under the pinned
+     row once the page is scrolled. */
+  --roster-ledger-start: 20rem;
+  --roster-ledger-cover: var(--stable-bar-height, var(--roster-pinned-cover, 0px));
   --roster-ledger-room: calc(
-    100dvh - var(--roster-pin-top) - var(--bottom-nav-height) - var(--safe-area-bottom)
+    100dvh - var(--bottom-nav-height) - var(--safe-area-bottom) - var(--shell-actions-height, 0px) -
+      var(--roster-ledger-foot)
   );
   --roster-ledger-height: max(
-    min(13rem, var(--roster-ledger-room) - var(--roster-pinned-cover)),
-    var(--roster-ledger-room) - var(--roster-above-height) - var(--roster-pinned-height)
+    min(13rem, var(--roster-ledger-room) - var(--roster-pin-top) - var(--roster-ledger-cover)),
+    var(--roster-ledger-room) - var(--roster-ledger-start)
   );
 
   position: relative;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   max-height: var(--roster-ledger-height);
+  margin: 0 var(--roster-ledger-side) var(--roster-ledger-foot);
+  overflow: clip;
+  border: 1px solid var(--stable-line);
+  border-radius: 12px;
+  background: var(--roster-ledger-ground);
+  color: var(--roster-ledger-words);
+  font-family: var(--font-body);
   isolation: isolate;
-  /* Flush under the rail and above the ribbon. The page keeps the bars' room and
+  /* Flush under the pinned row and above the menu. The page keeps the bars' room and
      a small gap (navigation.css); the board is as tall as there is room for. */
-  scroll-margin-top: calc(var(--roster-pinned-cover) - var(--shell-scroll-gap));
+  scroll-margin-top: calc(var(--roster-ledger-cover) - var(--shell-scroll-gap));
   scroll-margin-bottom: calc(-1 * var(--shell-scroll-gap));
 }
 
+/* All 20 columns, on a laptop too. */
 @media (min-width: 1024px) {
   .roster-ledger {
-    --roster-ledger-picture: 40px;
-    --roster-ledger-row: 56px;
-    --roster-ledger-pad: 8px;
+    --roster-ledger-side: 1rem;
     --roster-ledger-edge: 28px;
-    --roster-ledger-text: 0.875rem;
-    --roster-ledger-horse: 14rem;
-    --roster-ledger-horse-clear: 14rem;
+    --roster-ledger-text: 0.75rem;
+    --roster-ledger-horse: 9.2rem;
+    --roster-ledger-horse-clear: 9.2rem;
   }
 }
 
+@media (min-width: 1360px) {
+  .roster-ledger {
+    --roster-ledger-text: 0.78125rem;
+  }
+}
+
+@media (min-width: 1440px) {
+  .roster-ledger {
+    --roster-ledger-side: 1.5rem;
+  }
+}
+
+/* The drawn heights, for a mouse; a finger gets 44 px. */
 @media (min-width: 1024px) and (pointer: fine) {
   .roster-ledger {
-    --roster-ledger-heading: 2.25rem;
+    --roster-ledger-row: 2.125rem;
+    --roster-ledger-heading: 2rem;
   }
 }
 
-.roster-ledger__beam {
-  position: relative;
-  z-index: 4;
-  flex: none;
-  height: var(--roster-canopy-height);
-  background: var(--roster-canopy);
-  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.45);
+/* Too short for a pinned row: the stable page's goes by with the horses. */
+@media (max-height: 29.99em) {
+  .roster-ledger {
+    --roster-ledger-cover: var(--roster-pinned-cover, 0px);
+  }
+}
+
+.roster-ledger .roster-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ── The scrolling space ───────────────────────────────────────────── */
@@ -93,12 +140,13 @@
   container-type: inline-size;
   /* The odd pixels: a scroll stops on a whole one, and a column may not start there. */
   scroll-padding: var(--roster-ledger-heading) var(--roster-ledger-edge) 1px
-    calc(var(--roster-ledger-horse-clear) + 1px);
-  scrollbar-color: var(--gold-dim) var(--roster-ledger-slate);
-  background: var(--roster-ledger-slate);
+    calc(var(--roster-ledger-horse-clear) + 2px);
+  scrollbar-color: var(--stable-line) var(--roster-ledger-ground);
+  scrollbar-width: thin;
 }
 
 .roster-ledger__scroll:focus-visible {
+  border-radius: 11px;
   outline: 2px solid var(--gold-bright);
   outline-offset: -2px;
 }
@@ -109,10 +157,9 @@
   border-spacing: 0;
   border-collapse: separate;
   table-layout: fixed;
-  color: var(--text-primary);
   font-size: var(--roster-ledger-text);
   font-variant-numeric: tabular-nums;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .roster-ledger__horse-column {
@@ -131,37 +178,34 @@
   z-index: 2;
   height: var(--roster-ledger-heading);
   padding: 0;
-  border-bottom: 1px solid var(--gold-dim);
+  border-bottom: 1px solid var(--stable-gilt);
   background: var(--roster-ledger-headings);
-  box-shadow: inset 1px 0 0 var(--horse-page-groove);
 }
 
 .roster-ledger__heading--horse {
   left: 0;
   z-index: 3;
-  box-shadow: none;
 }
 
 .roster-ledger__sort {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
   height: 100%;
   padding: 0 var(--roster-ledger-pad);
   border: 0;
   background: none;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
+  color: var(--stable-name);
+  font: 600 0.75rem / 1.2 var(--font-body);
   text-align: left;
-  text-shadow: var(--horse-page-engraved);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .roster-ledger__heading--horse .roster-ledger__sort {
-  padding-left: var(--roster-gutter);
+  padding-left: var(--roster-ledger-pad-first);
 }
 
 .roster-ledger__heading--number .roster-ledger__sort,
@@ -174,23 +218,22 @@
   color: var(--gold-bright);
 }
 
-.roster-ledger__heading[aria-sort] {
-  border-bottom-color: var(--gold-primary);
-  box-shadow:
-    inset 1px 0 0 var(--horse-page-groove),
-    inset 0 -2px 0 var(--gold-primary);
-}
-
 .roster-ledger__sort:focus-visible {
   border-radius: 0;
   outline: 2px solid var(--gold-bright);
   outline-offset: -3px;
 }
 
-/* Always in view already: without these, focus would scroll the table to clear
-   the space these headings and names themselves take up. */
-.roster-ledger__sort {
+/* Always in view already: without these, focus would scroll the table to clear the
+   space these headings and names themselves take up. Three times over, to win from
+   the page's own rule for what stands under its pinned row (stableTools.css), which
+   is about the page's scroll, not this one. */
+.roster-ledger.roster-ledger.roster-ledger .roster-ledger__sort {
   scroll-margin-top: calc(-1 * var(--roster-ledger-heading));
+}
+
+.roster-ledger.roster-ledger.roster-ledger .roster-ledger__link {
+  scroll-margin-top: 0;
 }
 
 .roster-ledger__heading--horse .roster-ledger__sort,
@@ -198,81 +241,60 @@
   scroll-margin-left: calc(-1 * var(--roster-ledger-horse));
 }
 
-/* Two small points; the way the column runs is the one that is lit. */
+/* One gold point, on the sorted column only, the way it runs. */
 .roster-ledger__mark {
-  position: relative;
+  display: none;
   flex: none;
   width: var(--roster-ledger-mark);
-  height: 12px;
+  height: 6px;
+  background: var(--stable-gilt);
 }
 
-.roster-ledger__mark::before,
-.roster-ledger__mark::after {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: 5px;
-  background: var(--text-muted);
-  opacity: 0.6;
-  content: '';
-}
-
-.roster-ledger__mark::before {
-  top: 0;
+.roster-ledger__mark[data-direction='ascending'] {
+  display: block;
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-.roster-ledger__mark::after {
-  bottom: 0;
+.roster-ledger__mark[data-direction='descending'] {
+  display: block;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
-.roster-ledger__mark[data-direction='ascending']::before,
-.roster-ledger__mark[data-direction='descending']::after {
-  height: 7px;
-  background: var(--gold-bright);
-  opacity: 1;
-}
-
-.roster-ledger__mark[data-direction='ascending']::after,
-.roster-ledger__mark[data-direction='descending']::before {
-  content: none;
-}
-
-.roster-ledger__mark[data-direction='ascending']::before {
-  top: 2px;
-}
-
-.roster-ledger__mark[data-direction='descending']::after {
-  bottom: 2px;
+/* Over numbers it stands before the word, whose end stays over theirs. */
+.roster-ledger__heading--number .roster-ledger__mark,
+.roster-ledger__heading--earnings .roster-ledger__mark {
+  position: absolute;
+  left: 1px;
 }
 
 /* ── A horse's line ────────────────────────────────────────────────── */
 
 .roster-ledger__row {
-  --roster-ledger-line: var(--roster-ledger-slate);
+  --roster-ledger-line: var(--roster-ledger-ground);
 
   cursor: pointer;
 }
 
+.roster-ledger__row:nth-child(even) {
+  --roster-ledger-line: var(--roster-ledger-ground-even);
+}
+
 .roster-ledger__row:hover,
 .roster-ledger__row:has(:focus-visible) {
-  --roster-ledger-line: var(--roster-ledger-slate-lit);
+  --roster-ledger-line: var(--roster-ledger-ground-lit);
 }
 
 .roster-ledger__horse,
 .roster-ledger__cell {
   padding: 0;
-  border-bottom: 1px solid var(--horse-page-groove);
+  border-bottom: 1px solid var(--roster-ledger-ruling);
   background: var(--roster-ledger-line);
-  box-shadow: inset 0 1px 0 var(--horse-page-ridge);
   font-weight: 400;
   text-align: left;
   vertical-align: top;
 }
 
 .roster-ledger__cell {
-  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -280,8 +302,9 @@
 .roster-ledger__words {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
   min-height: var(--roster-ledger-row);
-  padding: var(--space-1) var(--roster-ledger-pad);
+  padding: 2px var(--roster-ledger-pad);
 }
 
 /* Numbers end under the last letter of their heading. */
@@ -289,11 +312,27 @@
 .roster-ledger__cell--earnings .roster-ledger__words {
   justify-content: flex-end;
   white-space: nowrap;
-  padding-right: calc(var(--roster-ledger-pad) + var(--roster-ledger-mark) + 4px);
 }
 
-.roster-ledger__cell--earnings {
-  color: var(--text-muted);
+.roster-ledger__heading:last-child .roster-ledger__sort,
+.roster-ledger__cell:last-child .roster-ledger__words {
+  padding-right: 12px;
+}
+
+.roster-ledger__words[data-tone] {
+  font-weight: 600;
+}
+
+.roster-ledger__words[data-tone='care'] {
+  color: var(--roster-ledger-care);
+}
+
+.roster-ledger__words[data-tone='ready'] {
+  color: var(--roster-ledger-ready);
+}
+
+.roster-ledger__words[data-tone='foal'] {
+  color: var(--roster-ledger-foal);
 }
 
 .roster-ledger__horse {
@@ -311,47 +350,64 @@
 .roster-ledger__identity {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
+  box-sizing: border-box;
   min-height: var(--roster-ledger-row);
-  padding: var(--space-1) var(--roster-ledger-pad) var(--space-1) var(--roster-gutter);
+  padding: 2px var(--roster-ledger-pad) 2px var(--roster-ledger-pad-first);
 }
 
-/* A small stall of its own, with the same lamp and worn timber lip as a bay. */
+.roster-ledger__picture,
+.roster-ledger__night {
+  box-sizing: border-box;
+  border-radius: 50% 50% 4px 4px / 50% 50% 4px 4px;
+}
+
 .roster-ledger__picture {
-  display: grid;
   flex: none;
-  place-items: center;
-  width: var(--roster-ledger-picture);
+  width: calc(var(--roster-ledger-picture) - 1px);
   height: var(--roster-ledger-picture);
-  border-bottom: 2px solid var(--roster-sill-edge);
-  background: var(--roster-bay-wall);
+  padding: 1.2px;
+  background: var(--roster-ledger-gold);
 }
 
-.roster-ledger__picture img {
+.roster-ledger__night {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  min-height: 0;
-  object-fit: contain;
-  object-position: center bottom;
+  overflow: hidden;
+  background: var(--roster-ledger-sky);
+}
+
+/* Her paintings are whole horses facing right: this frames the head and neck. */
+.roster-ledger__night img {
+  position: absolute;
+  top: 12%;
+  left: -113%;
+  width: 206%;
+  max-width: none;
+  height: auto;
 }
 
 .roster-ledger__crest {
-  color: var(--gold-light);
+  color: var(--stable-name);
   font-family: var(--font-entity);
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-synthesis: none;
   line-height: 1;
-  text-shadow: var(--horse-page-engraved);
+  transform: translateY(2px); /* the arch is narrow at the top */
 }
 
 .roster-ledger__name {
   min-width: 0;
+  font-size: 1.04em;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .roster-ledger__name--unnamed {
-  color: var(--text-secondary);
+  color: var(--stable-words);
   font-weight: 500;
 }
 
@@ -362,8 +418,7 @@
   position: absolute;
   bottom: 0;
   left: 0;
-  z-index: 1; /* over the timber upright */
-  padding: 0 var(--roster-ledger-edge) var(--space-2) var(--roster-gutter);
+  z-index: 1; /* over the horse column's edge */
   background: var(--roster-ledger-line);
   color: var(--status-danger);
 }
@@ -384,8 +439,9 @@
 
 .roster-ledger__bad-health,
 .roster-ledger__warning-room::before {
+  box-sizing: border-box;
   width: 100cqi;
-  padding: 0 var(--roster-ledger-edge) var(--space-2) var(--roster-gutter);
+  padding: 0 var(--roster-ledger-edge) 6px var(--roster-ledger-pad-first);
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -401,8 +457,8 @@
   color: var(--gold-bright);
 }
 
-/* Round the horse, over the upright; a warning under the line would hide the
-   lower edge of a ring round the whole link. */
+/* Round the horse; a warning under the line would hide the lower edge of a ring
+   round the whole link. */
 .roster-ledger__link:focus-visible {
   outline: none;
 }
@@ -415,18 +471,6 @@
 }
 
 /* ── Edges ─────────────────────────────────────────────────────────── */
-
-/* The horse column ends in a slim timber upright. */
-.roster-ledger__horse::before,
-.roster-ledger__heading--horse::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--roster-post-left);
-  content: '';
-}
 
 /* Decoration only: columns run on past a soft edge. */
 .roster-ledger__horse::after,
@@ -445,7 +489,8 @@
   top: 0;
   left: 100%;
   height: var(--roster-ledger-row);
-  background: linear-gradient(90deg, rgba(3, 6, 14, 0.75), transparent);
+  border-left: 1px solid var(--stable-line-soft);
+  background: linear-gradient(90deg, var(--roster-ledger-shadow), transparent);
 }
 
 .roster-ledger__heading--horse::after {
@@ -453,10 +498,10 @@
 }
 
 .roster-ledger::after {
-  top: var(--roster-canopy-height);
+  top: 0;
   right: var(--roster-ledger-bar);
   bottom: 0;
-  background: linear-gradient(270deg, var(--roster-ledger-slate), transparent);
+  background: linear-gradient(270deg, var(--roster-ledger-shadow), transparent);
 }
 
 .roster-ledger[data-more-left] .roster-ledger__horse::after,
@@ -491,11 +536,6 @@
 /* ── Forced colors (Windows contrast themes) ───────────────────────── */
 
 @media (forced-colors: active) {
-  .roster-ledger__beam {
-    border-bottom: 1px solid CanvasText;
-    background: Canvas;
-  }
-
   .roster-ledger .roster-ledger__scroll,
   .roster-ledger .roster-ledger__horse,
   .roster-ledger .roster-ledger__bad-health,
@@ -522,17 +562,9 @@
     border-bottom: 3px solid Highlight;
   }
 
-  .roster-ledger__mark::before,
-  .roster-ledger__mark::after,
-  .roster-ledger__horse::before,
-  .roster-ledger__heading--horse::before {
+  .roster-ledger__mark {
     background: ButtonText;
     forced-color-adjust: none;
-  }
-
-  .roster-ledger__mark[data-direction='ascending']::before,
-  .roster-ledger__mark[data-direction='descending']::after {
-    background: Highlight;
   }
 
   .roster-ledger__horse::after,

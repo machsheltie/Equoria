@@ -11,6 +11,13 @@ const storageKey = 'equoria:rosterPlace';
 const ownerKey = 'equoria:rosterOwner';
 const placesKept = 20;
 
+/** How far the list view is scrolled inside itself, and how many rows it had drawn. */
+export interface RosterListPlace {
+  top: number;
+  left: number;
+  rows: number;
+}
+
 export interface RosterPlace {
   /** The history entry it belongs to: two entries may hold the same address. */
   entry?: string;
@@ -18,6 +25,8 @@ export interface RosterPlace {
   search: string;
   page: number;
   scroll: number;
+  /** Left out when the list view was not scrolled, or not looked at. */
+  list?: RosterListPlace;
   /** Search words typed but not yet in the address. */
   typed?: string;
 }
@@ -28,14 +37,22 @@ let generation = 0;
 const wholeNumber = (value: unknown, least: number) =>
   typeof value === 'number' && Number.isFinite(value) && value >= least ? Math.floor(value) : least;
 
+function checkedList(value: unknown): RosterListPlace | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { top, left, rows } = value as Record<string, unknown>;
+  return { top: wholeNumber(top, 0), left: wholeNumber(left, 0), rows: wholeNumber(rows, 0) };
+}
+
 function checked(value: unknown): RosterPlace | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { entry, search, page, scroll, typed } = value as Record<string, unknown>;
+  const { entry, search, page, scroll, list, typed } = value as Record<string, unknown>;
   if (typeof search !== 'string') return null;
+  const listPlace = checkedList(list);
   return {
     search,
     page: wholeNumber(page, 1),
     scroll: wholeNumber(scroll, 0),
+    ...(listPlace ? { list: listPlace } : {}),
     ...(typeof entry === 'string' ? { entry } : {}),
     ...(typeof typed === 'string' ? { typed } : {}),
   };

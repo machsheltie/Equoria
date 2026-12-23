@@ -1,5 +1,6 @@
 /**
- * LedgerRow — one horse's line in the Ledger (Equoria-1sx3d.7; wireframe F3).
+ * LedgerRow — one horse's line in the list view (Equoria-1sx3d.7; drawn look
+ * Equoria-7ho8q.6.8).
  *
  * The name is the link; pressing anywhere on the line follows it too.
  */
@@ -13,23 +14,26 @@ import type { RosterStates } from '@/lib/rosterStates';
 import { ledgerColumnLooks } from './ledgerColumnLooks';
 import { crestInitial, useStallPicture } from './stallPicture';
 
+/** The horse's head and neck in a small gold arch, as on the cards. */
 function RowPicture({ horse }: { horse: HorseCardData }) {
   const { src, isCutOut, handleError } = useStallPicture(horse);
   return (
     <span className="roster-ledger__picture" aria-hidden="true">
-      {isCutOut && src ? (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          onError={handleError}
-        />
-      ) : (
-        <span className="roster-ledger__crest">{crestInitial(horse.name)}</span>
-      )}
+      <span className="roster-ledger__night">
+        {isCutOut && src ? (
+          <img
+            key={src}
+            src={src}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onError={handleError}
+          />
+        ) : (
+          <span className="roster-ledger__crest">{crestInitial(horse.name)}</span>
+        )}
+      </span>
     </span>
   );
 }
@@ -38,6 +42,14 @@ function cellWords(horse: HorseCardData, states: RosterStates, column: LedgerCol
   if (column === 'care' || column === 'training' || column === 'breeding') return states[column];
   const fact = ledgerFact(horse, column);
   return typeof fact === 'number' ? fact.toLocaleString() : fact;
+}
+
+/** The three answers drawn in a color of their own. */
+function toneOf(words: string | null, column: LedgerColumn) {
+  if (column === 'care' && words === 'Needs Care') return 'care';
+  if (column === 'training' && words === 'Ready') return 'ready';
+  if (column === 'breeding' && words?.startsWith('In Foal')) return 'foal';
+  return undefined;
 }
 
 /** Follows the row's link, keeping Ctrl, Shift and the rest for a new tab. */
@@ -112,8 +124,8 @@ export const LedgerRow = React.memo(function LedgerRow({
           {badHealth && (
             <>
               <WarningRoom sentence={badHealth} />
-              {/* Hidden here because it is read in the Care column, and with the link. */}
-              <span className="roster-ledger__bad-health" aria-hidden="true">
+              {/* Read as the link's description, and kept out of its name and the row's. */}
+              <span id={badHealthId} className="roster-ledger__bad-health" aria-hidden="true">
                 {badHealth}
               </span>
             </>
@@ -128,7 +140,7 @@ export const LedgerRow = React.memo(function LedgerRow({
             className={`roster-ledger__cell roster-ledger__cell--${ledgerColumnLooks[column].kind}`}
             data-sorted={sortedColumn === column || undefined}
           >
-            <div className="roster-ledger__words">
+            <div className="roster-ledger__words" data-tone={toneOf(words, column)}>
               {words ?? (
                 <>
                   <span aria-hidden="true">—</span>
@@ -137,11 +149,6 @@ export const LedgerRow = React.memo(function LedgerRow({
               )}
             </div>
             {badHealth && <WarningRoom sentence={badHealth} />}
-            {column === 'care' && badHealth && (
-              <span id={badHealthId} className="roster-spoken">
-                {badHealth}
-              </span>
-            )}
           </td>
         );
       })}

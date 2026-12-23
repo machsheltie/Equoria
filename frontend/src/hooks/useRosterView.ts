@@ -49,6 +49,7 @@ import {
   rosterOwner,
   rosterPlaceGeneration,
   saveRosterPlace,
+  type RosterListPlace,
   type RosterPlace,
 } from '@/lib/rosterPlace';
 
@@ -167,6 +168,16 @@ const gaveUp = (query: { data?: unknown; isError: boolean; fetchStatus: string }
 interface Arrival {
   visit: number;
   scroll: number | null;
+  /** The list view's own scroll, which is not the page's. */
+  list?: RosterListPlace;
+}
+
+/** What the list view needs to come back to where it was left (RosterLedger). */
+export interface ListPlaceKeeper {
+  /** Raised by each return to a saved place while the page is open. */
+  visit: number;
+  read: () => RosterListPlace | undefined;
+  keep: (place: RosterListPlace) => void;
 }
 
 /** Keeps the page, scroll place and waiting letters; puts the scroll back once. */
@@ -178,19 +189,28 @@ function useKeptPlace(
   ready: boolean,
   arrival: Arrival
 ) {
-  const place = useRef<RosterPlace>({ entry, search, page, scroll: arrival.scroll ?? 0 });
+  const place = useRef<RosterPlace>({
+    entry,
+    search,
+    page,
+    scroll: arrival.scroll ?? 0,
+    list: arrival.list,
+  });
   const toRestore = useRef(arrival.scroll);
   const visit = useRef(arrival.visit);
+  const saveSoon = useRef(() => {});
 
   useLayoutEffect(() => {
     // Another entry: the old one keeps its figures.
     if (place.current.entry !== entry) {
-      place.current = { entry, search, page, scroll: window.scrollY };
+      const { list } = place.current;
+      place.current = { entry, search, page, scroll: window.scrollY, list };
     }
     if (visit.current !== arrival.visit) {
       visit.current = arrival.visit;
       toRestore.current = arrival.scroll;
       place.current.scroll = arrival.scroll ?? window.scrollY;
+      place.current.list = arrival.list;
     }
     place.current.search = search;
     place.current.page = page;
@@ -204,10 +224,13 @@ function useKeptPlace(
     let timer = 0;
     let frame = 0;
     const save = () => saveRosterPlace(place.current, since);
-    const handleScroll = () => {
-      place.current.scroll = window.scrollY;
+    saveSoon.current = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(save, 150);
+    };
+    const handleScroll = () => {
+      place.current.scroll = window.scrollY;
+      saveSoon.current();
     };
     if (toRestore.current === null) place.current.scroll = window.scrollY;
     // After the browser's own try, which ran while the last page was still up.
@@ -225,11 +248,25 @@ function useKeptPlace(
       window.clearTimeout(timer);
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('pagehide', save);
+      saveSoon.current = () => {};
       save();
     };
   }, [ready, arrival, since]);
 
-  return place;
+  const listPlace = useMemo<ListPlaceKeeper>(
+    () => ({
+      visit: arrival.visit,
+      // The list is put back before this hook's own effects have taken the visit in.
+      read: () => (visit.current === arrival.visit ? place.current.list : arrival.list),
+      keep: (list) => {
+        place.current.list = list;
+        saveSoon.current();
+      },
+    }),
+    [arrival]
+  );
+
+  return { place, listPlace };
 }
 
 export function useRosterView(horses: HorseListItemDto[] | undefined) {
@@ -253,7 +290,11 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   const [page, setPage] = useState(returned?.page ?? 1);
   // What is in the search field, ahead of the link; null until it is typed in.
   const [typed, setTyped] = useState<string | null>(returned?.typed ?? null);
-  const [arrived, setArrived] = useState<Arrival>({ visit: 0, scroll: returned?.scroll ?? null });
+  const [arrived, setArrived] = useState<Arrival>({
+    visit: 0,
+    scroll: returned?.scroll ?? null,
+    list: returned?.list,
+  });
   const [savedMode, setSavedMode] = useState<RosterMode>(readSavedMode);
   // The drawing Refine was pressed open on. The router draws its new address in its
   // own time, and a big roster could scroll away first; the board opens in the press
@@ -295,7 +336,9 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
         : null;
       setTyped(saved?.typed ?? null);
       setPage(saved?.page ?? 1);
-      if (saved) setArrived({ visit: arrived.visit + 1, scroll: saved.scroll });
+      if (saved) {
+        setArrived({ visit: arrived.visit + 1, scroll: saved.scroll, list: saved.list });
+      }
     }
   } else if (shown.owner !== owner) {
     current = { ...shown, owner };
@@ -322,7 +365,7 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   const awaitingRiders = filters.rider !== '' && !riders.data;
   const isLoading = arrival.isLoading || awaitingBarn || awaitingRiders;
 
-  const place = useKeptPlace(
+  const { place, listPlace } = useKeptPlace(
     current,
     current.params.toString(),
     page,
@@ -393,9 +436,10 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     return () => window.clearTimeout(timer);
   }, [typed, write, drawnKey]);
 
-  /** A change of which horses, or their order: start at the first page. */
+  /** A change of which horses, or their order: start at the first page, and the top of the list. */
   const choose = (change: RosterLinkChange) => {
     setPage(1);
+    place.current.list = undefined;
     write(change);
   };
 
@@ -472,6 +516,8 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
 
     page,
     setPage,
+    /** For the list view, which scrolls inside itself. */
+    listPlace,
 
     openHorse: (horseId: number) => {
       write({}); // the last letters typed

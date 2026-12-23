@@ -380,7 +380,10 @@ describe('a stable of 300', () => {
 });
 
 describe('bad health', () => {
-  it('is said in the approved words, with the link and in the Care column, and only then', () => {
+  // Contract changed by the owner's review (Equoria-1sx3d.7 review-3, bead 7ho8q.6.8).
+  // Old: the sentence stood in the line twice, seen under the name and unseen in Care.
+  // New: once, where it is seen; the link's description points at it.
+  it('is said once, in the approved words and with the link, and only then', () => {
     // Every care date is today, so only the health itself stands against "Well".
     const today = new Date().toISOString();
     const cared = {
@@ -404,10 +407,34 @@ describe('bad health', () => {
     });
     const sentence = 'Moonflower is in bad health and needs to be vetted and fed.';
     expect(screen.getByRole('link', { name: 'Moonflower' })).toHaveAccessibleDescription(sentence);
-    expect(cell('Care')).toHaveTextContent(`Needs Care${sentence}`);
+    expect(cell('Care')).toHaveTextContent(/^Needs Care$/);
+    // What find-in-page and copy meet.
+    expect(screen.getByRole('table').textContent?.split(sentence)).toHaveLength(2);
     expect(document.querySelector('.roster-ledger__bad-health')).toHaveTextContent(sentence);
-    expect(document.querySelectorAll('.roster-ledger__bad-health')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Oakhollow' })).not.toHaveAccessibleDescription();
+  });
+});
+
+describe('the words that take a color', () => {
+  it('are Needs Care, Ready and In Foal, and no others', () => {
+    const words: Record<number, RosterStates> = {
+      1: { care: 'Needs Care', training: 'Ready', breeding: 'In Foal, 3 days' },
+      2: { care: 'Well', training: '5 days', breeding: 'Breedable' },
+      3: { care: null, training: null, breeding: null },
+    };
+    renderLedger({
+      horses: [1, 2, 3].map((id) => makeHorse({ id, name: `Horse ${id}` })),
+      statesOf: ({ id }) => words[id],
+    });
+    const colored = [...document.querySelectorAll('[data-tone]')].map((node) => [
+      node.getAttribute('data-tone'),
+      node.textContent,
+    ]);
+    expect(colored).toEqual([
+      ['care', 'Needs Care'],
+      ['ready', 'Ready'],
+      ['foal', 'In Foal, 3 days'],
+    ]);
   });
 });
 
@@ -422,6 +449,14 @@ describe('the picture', () => {
     expect(document.querySelector('.roster-ledger__picture img')).toBeNull();
     expect(document.querySelector('.roster-ledger__crest')).toHaveTextContent(/^E$/);
     expect(screen.getByRole('link', { name: 'Emberdawn' })).toBeInTheDocument();
+  });
+
+  it('is tried again when the connection comes back', () => {
+    renderLedger({ horses: [makeHorse()] });
+    fireEvent.error(document.querySelector('.roster-ledger__picture img')!);
+    expect(document.querySelector('.roster-ledger__picture img')).toBeNull();
+    fireEvent(window, new Event('online'));
+    expect(document.querySelector('.roster-ledger__picture img')).toBeInTheDocument();
   });
 });
 
@@ -439,7 +474,8 @@ describe('authored, not stock', () => {
     expect(ledger.querySelector('svg')).toBeNull();
 
     const read = (file: string) => readFileSync(path.resolve(process.cwd(), 'src', file), 'utf8');
-    const css = read('pages/stable-roster/ledger.css') + read('pages/stable-roster/roster.css');
+    // Without roster.css: the stable page has no barn frame round the list.
+    const css = read('pages/stable-roster/ledger.css') + read('pages/stable/stableScene.css');
     expect(used).toContain('roster-ledger__name--unnamed');
     // `--words` cells need no rule of their own.
     const plain = ['roster-ledger__cell--words', 'roster-ledger__heading--words'];
@@ -449,9 +485,20 @@ describe('authored, not stock', () => {
 
     const tokens = read('styles/tokens.css') + css;
     const settings = [...css.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]);
-    // The width of the fact columns is set by RosterLedger.
+    // RosterLedger sets the first; the others come from what is round the list, if it has them.
+    const given = [
+      ...['--roster-ledger-facts', '--shell-actions-height'],
+      ...['--stable-bar-height', '--roster-pinned-cover'],
+    ];
     expect(
-      settings.filter((name) => !tokens.includes(`${name}:`) && name !== '--roster-ledger-facts')
+      settings.filter((name) => !tokens.includes(`${name}:`) && !given.includes(name))
     ).toEqual([]);
+  });
+
+  it('wears the night colors of the stable page, with no barn timber left', () => {
+    const file = path.resolve(process.cwd(), 'src/pages/stable-roster/ledger.css');
+    const css = readFileSync(file, 'utf8');
+    expect(css).toContain('var(--stable-line)');
+    expect(css).not.toMatch(/--roster-(?:canopy|post|sill|bay|gutter)|--horse-page|slate/);
   });
 });

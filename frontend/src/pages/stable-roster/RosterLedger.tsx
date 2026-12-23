@@ -1,17 +1,18 @@
 /**
- * RosterLedger — the barn's record book: every horse a line, every fact a column
- * (Equoria-1sx3d.7; wireframe F3). A real table at every size, never cards.
+ * RosterLedger — the stable page's list view (Q-DESK-1108 A; Equoria-7ho8q.6.8):
+ * every horse a line, every fact a column. A real table at every size, never cards.
  *
- * It scrolls inside its own space, between the pinned rail and the ribbon. The
- * headings stay at the top and the horse at the left. Rows are drawn a hundred at
- * a time as they come near; sorting always covers all of them.
+ * It scrolls inside its own space, from wherever it stands down to the bottom menu.
+ * The headings stay at the top and the horse at the left. Rows are drawn a hundred
+ * at a time as they come near; sorting always covers all of them.
  *
- * Give it the horses of the open barn, inside RosterFrame, with `ledgerSortWords`
- * as the frame's `sortWords`. With no horses it draws nothing: the page says why.
- * Not used by the live page yet; Equoria-1sx3d.9 puts it on /stable.
+ * Give it the horses of the open tab, after filters and search, in any order, and
+ * `place` from useRosterView. With no horses it draws nothing: the page says why.
+ * No live page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import React from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import type { ListPlaceKeeper } from '@/hooks/useRosterView';
 import type { HorseCardData } from '@/lib/api-client';
 import {
   ledgerColumnNames,
@@ -21,9 +22,11 @@ import {
   type LedgerColumn,
   type LedgerOrder,
 } from '@/lib/rosterOrder';
+import type { RosterListPlace } from '@/lib/rosterPlace';
 import type { RosterStateRanks, RosterStates } from '@/lib/rosterStates';
 import { ledgerColumnLooks, ledgerPhoneColumns } from './ledgerColumnLooks';
 import { LedgerRow } from './LedgerRow';
+import '../stable/stableScene.css';
 import './ledger.css';
 
 const rowsPerStep = 100;
@@ -36,6 +39,8 @@ export interface RosterLedgerProps<Horse extends HorseCardData> {
   ranksOf: (horse: Horse) => RosterStateRanks;
   order: LedgerOrder;
   onOrderChange: (order: LedgerOrder) => void;
+  /** Where it was left, for a return to it; without this it starts at the top. */
+  place?: ListPlaceKeeper;
 }
 
 /** How many rows to draw: a step at first, and one more each time the end comes near. */
@@ -44,7 +49,7 @@ function useDrawnRows(
   listKey: string,
   scrollRef: React.RefObject<HTMLElement | null>,
   endRef: React.RefObject<HTMLElement | null>
-): number {
+): [number, (rows: number) => void] {
   const [drawn, setDrawn] = React.useState({ listKey, rows: rowsPerStep });
   const rows = drawn.listKey === listKey ? drawn.rows : rowsPerStep;
   const hasMore = rows < total;
@@ -65,7 +70,80 @@ function useDrawnRows(
     return () => observer.disconnect();
   }, [hasMore, listKey, rows, scrollRef, endRef]);
 
-  return Math.min(rows, total);
+  const drawAtLeast = (least: number) => {
+    if (least > rows) setDrawn({ listKey, rows: least });
+  };
+  return [Math.min(rows, total), drawAtLeast];
+}
+
+/**
+ * Keeps where the list is scrolled to, and puts it back on a return. A new order,
+ * or other horses, starts at the top. A refresh of the same ones does not.
+ */
+function useListPlace(
+  place: ListPlaceKeeper | undefined,
+  listKey: string,
+  scrollRef: React.RefObject<HTMLElement | null>,
+  drawn: number,
+  total: number,
+  drawAtLeast: (rows: number) => void
+) {
+  const seen = React.useRef<{ listKey: string; visit?: number }>(null);
+  const wanted = React.useRef<RosterListPlace>(undefined);
+  const visit = place?.visit;
+
+  React.useLayoutEffect(() => {
+    const before = seen.current;
+    seen.current = { listKey, visit };
+    if (!before || before.visit !== visit) wanted.current = place?.read();
+    else if (before.listKey !== listKey) {
+      wanted.current = undefined;
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }
+    if (!wanted.current || !scrollRef.current) return;
+    // The rows it was scrolled down to come first; this runs again once they are drawn.
+    const { top, left, rows } = wanted.current;
+    if (drawn < Math.min(rows, total)) {
+      drawAtLeast(rows);
+      return;
+    }
+    wanted.current = undefined;
+    scrollRef.current.scrollTop = top;
+    scrollRef.current.scrollLeft = left;
+  });
+
+  React.useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!place || !scroll) return undefined;
+    const keep = () => place.keep({ top: scroll.scrollTop, left: scroll.scrollLeft, rows: drawn });
+    scroll.addEventListener('scroll', keep, { passive: true });
+    return () => scroll.removeEventListener('scroll', keep);
+  }, [place, scrollRef, drawn]);
+}
+
+/**
+ * Tells ledger.css how far down the page the list starts, so that it can end above
+ * the bottom menu whatever stands over it and however large the player's text is.
+ */
+function useStart(ledgerRef: React.RefObject<HTMLElement | null>) {
+  // After every drawing: the page may have put another line above the list.
+  React.useLayoutEffect(() => {
+    const ledger = ledgerRef.current;
+    if (!ledger) return undefined;
+    const measure = () => {
+      const start = ledger.getBoundingClientRect().top + window.scrollY;
+      ledger.style.setProperty('--roster-ledger-start', `${Math.ceil(start)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    let part: Element | null = ledger;
+    while (part && part !== document.body) {
+      let above = part.previousElementSibling;
+      for (; above; above = above.previousElementSibling) observer.observe(above);
+      part = part.parentElement;
+    }
+    return () => observer.disconnect();
+  });
 }
 
 /** Marks which sides have columns out of sight, for the soft edges in ledger.css. */
@@ -139,6 +217,7 @@ function LedgerTable<Horse extends HorseCardData>({
   ranksOf,
   order,
   onOrderChange,
+  place,
 }: RosterLedgerProps<Horse>) {
   const ledgerRef = React.useRef<HTMLDivElement>(null);
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -156,16 +235,10 @@ function LedgerTable<Horse extends HorseCardData>({
     [horses, statesOf, ranksOf, sortedColumn, direction]
   );
 
-  // A new order, or other horses, starts at the top. A refresh of the same ones does not.
   const listKey = `${sortedColumn} ${direction} ${horses.map(({ id }) => id).join()}`;
-  const drawn = useDrawnRows(rows.length, listKey, scrollRef, endRef);
-  const topKey = React.useRef(listKey);
-  React.useLayoutEffect(() => {
-    if (topKey.current === listKey) return;
-    topKey.current = listKey;
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [listKey]);
-
+  const [drawn, drawAtLeast] = useDrawnRows(rows.length, listKey, scrollRef, endRef);
+  useStart(ledgerRef);
+  useListPlace(place, listKey, scrollRef, drawn, rows.length, drawAtLeast);
   useSoftEdges(ledgerRef, scrollRef);
 
   const columns = isComputer ? ledgerColumns : ledgerPhoneColumns;
@@ -179,7 +252,7 @@ function LedgerTable<Horse extends HorseCardData>({
 
   // Left to itself the browser leaves a heading half behind the horse column. So:
   // first the line or heading clear inside the Ledger, then the Ledger itself
-  // clear of the rail and the ribbon.
+  // clear of the pinned row and the bottom menu.
   const handleFocus = ({ target }: React.FocusEvent<HTMLDivElement>) => {
     if (!target.matches(':focus-visible')) return;
     const nearest: ScrollIntoViewOptions = { block: 'nearest', inline: 'nearest' };
@@ -196,7 +269,6 @@ function LedgerTable<Horse extends HorseCardData>({
       style={{ '--roster-ledger-facts': factsWidth } as React.CSSProperties}
       onFocus={handleFocus}
     >
-      <div className="roster-ledger__beam" aria-hidden="true" />
       <div
         ref={scrollRef}
         className="roster-ledger__scroll"
