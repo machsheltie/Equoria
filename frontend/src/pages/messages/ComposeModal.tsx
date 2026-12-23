@@ -17,6 +17,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Send, User, X, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -55,6 +56,7 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const [subject, setSubject] = useState('');
   const [content, setContent] = useState('');
   const sendMessage = useSendMessage();
+  const queryClient = useQueryClient();
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -71,7 +73,12 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
     searchTimeout.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const data = await usersApi.search(searchQuery);
+        const data = await queryClient.fetchQuery({
+          // Through the app QueryClient, so an ended sign-in is noticed here too.
+          queryKey: ['users', 'search', searchQuery, 1],
+          queryFn: () => usersApi.search(searchQuery),
+          retry: false,
+        });
         if (stale) return;
         const users = data.users ?? [];
         setSearchResults(users);
@@ -88,7 +95,7 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       stale = true;
       if (searchTimeout.current) clearTimeout(searchTimeout.current);
     };
-  }, [searchQuery]);
+  }, [searchQuery, queryClient]);
 
   const selectRecipient = (user: { id: string; username: string }) => {
     setRecipientId(user.id);

@@ -31,6 +31,7 @@ import {
 } from '@/lib/sessionEnd';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { ComposeModal } from '@/pages/messages/ComposeModal';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const player = { id: 'user-1', username: 'rider', email: 'rider@example.com', role: 'user' };
@@ -42,6 +43,8 @@ let accessValid: boolean;
 let refreshAnswer: RefreshAnswer;
 /** What stands between the page and GET /auth/profile, before any sign-in check. */
 let profileFault: RefreshAnswer | null;
+/** The server's 403 to every request that carries a sign-in, or null. */
+let forbidden: Record<string, unknown> | null;
 let refreshCalls: number;
 let profileCalls: number;
 let loginVisits: number;
@@ -51,6 +54,7 @@ let sessionEnds: string[];
 let unsubscribe: () => void;
 
 function guarded(body: Record<string, unknown>) {
+  if (accessValid && forbidden) return HttpResponse.json(forbidden, { status: 403 });
   return accessValid
     ? HttpResponse.json({ success: true, data: body })
     : HttpResponse.json(
@@ -63,6 +67,7 @@ beforeEach(() => {
   accessValid = true;
   refreshAnswer = 200;
   profileFault = null;
+  forbidden = null;
   refreshCalls = 0;
   profileCalls = 0;
   loginVisits = 0;
@@ -90,6 +95,7 @@ beforeEach(() => {
       return guarded({ hay: 12 });
     }),
     http.post(`${base}/api/v1/stable-ledger/feed`, () => guarded({ fed: true })),
+    http.get(`${base}/api/v1/users/search`, () => guarded({ users: [] })),
     http.post(`${base}/api/v1/auth/refresh-token`, async () => {
       refreshCalls += 1;
       const answer = refreshAnswer;
@@ -154,11 +160,11 @@ function StablePage() {
   );
 }
 
-function openStable() {
+function openStable(address = '/stable?view=barn') {
   render(
     <QueryClientProvider client={client}>
       <AuthProvider>
-        <MemoryRouter initialEntries={['/stable?view=barn']}>
+        <MemoryRouter initialEntries={[address]}>
           <AddressProbe />
           <Routes>
             <Route path="/login" element={<LoginProbe />} />
@@ -167,6 +173,14 @@ function openStable() {
               element={
                 <ProtectedRoute>
                   <div data-testid="barn-page" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/letters"
+              element={
+                <ProtectedRoute>
+                  <ComposeModal onClose={() => {}} />
                 </ProtectedRoute>
               }
             />
@@ -506,4 +520,148 @@ describe('once the Try Again card is up', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(await screen.findByTestId('login-page')).toBeInTheDocument();
   });
+});
+
+/** What backend/modules/staff conductEnforcementService standingRefusal sends. */
+const accountRefusals = [
+  {
+    success: false,
+    status: 'error',
+    code: 'accountBanned',
+    message: 'This account has been banned.',
+  },
+  {
+    success: false,
+    status: 'error',
+    code: 'accountFrozen',
+    message: 'Your account is frozen until January 2, 2027.',
+    until: '2027-01-02T17:00:00.000Z',
+  },
+].map((body) => [body.code, body] as const);
+
+/** Every other 403 a signed-in player can meet: about this request, not the account. */
+const ordinaryRefusals = [
+  'emailNotVerified',
+  'invalidCsrfToken',
+  'originNotAllowed',
+  'noOriginBlocked',
+  'staffCheckinRequired',
+  'staffCapabilityRequired',
+  'staffEmailUnverified',
+  'staffFreshCodeInvalid',
+  'staffTargetOwner',
+  'forumPostingCooldown',
+  'messageBlockedByRecipient',
+  // About the browser, sent only to a sign-in or a sign-up.
+  'accessBlocked',
+  'accountLimitReached',
+];
+
+describe('staff end the account while a page is open', () => {
+  const refetch = (key: string) => client.refetchQueries({ queryKey: [key] });
+  const feed = () => fireEvent.click(screen.getByRole('button', { name: 'feed' }));
+  const triggers: [string, () => unknown][] = [
+    ['the profile is read again', () => refetch('profile')],
+    ['another read', () => refetch('stable-ledger')],
+    ['an action', feed],
+    [
+      'all of them at once',
+      () => {
+        feed();
+        return Promise.all([
+          refetch('profile'),
+          refetch('stable-ledger'),
+          refetch('verificationStatus'),
+        ]);
+      },
+    ],
+  ];
+  const cases = accountRefusals.flatMap(([code, body]) =>
+    triggers.map(([name, trigger]) => [code, name, body, trigger] as const)
+  );
+
+  it.each(cases)('%s, met by: %s: signed out once', async (_code, _name, body, trigger) => {
+    openStable();
+    await screen.findByText('hay 12');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    forbidden = body;
+    await act(async () => {
+      await trigger();
+    });
+
+    // The very screen a refused renewal gives.
+    const login = await screen.findByTestId('login-page');
+    expect(JSON.parse(login.textContent || 'null')).toMatchObject({
+      from: '/stable?view=barn',
+      message: 'Your session has expired. Please log in again.',
+    });
+    await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+    expect(client.getQueryData(['profile'])).toBeUndefined();
+    expect(client.getQueryData(['stable-ledger'])).toBeUndefined();
+    expect(screen.queryByText('hay 12')).not.toBeInTheDocument();
+
+    // Left alone, nothing asks again and nobody is sent anywhere twice.
+    const settled = profileCalls + ledgerCalls;
+    await act(async () => {
+      await delay(100);
+    });
+    expect(profileCalls + ledgerCalls).toBe(settled);
+    expect(refreshCalls).toBe(0);
+    expect(sessionEnds).toEqual(['expired']);
+    expect(loginVisits).toBe(1);
+  });
+
+  it.each(accountRefusals)('%s, met by the search in a letter: signed out', async (_c, body) => {
+    openStable('/letters');
+    const search = await screen.findByPlaceholderText(/search by username/i);
+    forbidden = body;
+    fireEvent.change(search, { target: { value: 'ada' } });
+    expect(await screen.findByTestId('login-page')).toBeInTheDocument();
+    expect(sessionEnds).toEqual(['expired']);
+  });
+
+  it.each([...ordinaryRefusals, undefined])(
+    'an ordinary 403 (%s) signs nobody out',
+    async (code) => {
+      openStable();
+      await screen.findByText('hay 12');
+
+      // The words alone decide nothing.
+      forbidden = { success: false, code, message: 'This account has been banned.' };
+      await act(async () => {
+        await Promise.all(['profile', 'stable-ledger', 'verificationStatus'].map(refetch));
+      });
+      feed();
+      await waitFor(() => expect(screen.getByTestId('feed-status')).toHaveTextContent('error'));
+
+      expect(screen.getByText('hay 12')).toBeInTheDocument();
+      expect(client.getQueryData(['profile'])).toEqual({ user: player });
+      expect(sessionEnds).toEqual([]);
+      expect(loginVisits).toBe(0);
+    }
+  );
+
+  it.each(accountRefusals)(
+    '%s, answered to a log-in with another account, leaves this one signed in',
+    async (code, body) => {
+      server.use(
+        http.post(`${base}/api/v1/auth/login`, () => HttpResponse.json(body, { status: 403 }))
+      );
+      openStable();
+      await screen.findByText('hay 12');
+
+      const login = client.getMutationCache().build(client, {
+        mutationFn: () => apiClient.post('/api/v1/auth/login', {}),
+      });
+      let error: unknown;
+      await act(async () => {
+        error = await failureOf(login.execute(undefined));
+      });
+
+      expect(error).toMatchObject({ statusCode: 403, code });
+      expect(screen.getByText('hay 12')).toBeInTheDocument();
+      expect(sessionEnds).toEqual([]);
+    }
+  );
 });

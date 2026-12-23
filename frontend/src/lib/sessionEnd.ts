@@ -45,10 +45,21 @@ export function isSessionExpiredError(error: unknown): boolean {
 }
 
 /**
+ * The server's own word that this sign-in is over, however it was met: a refused
+ * renewal, or the 403 of a banned or frozen account on any request
+ * (`ApiError.accountRefused`, Equoria-zvgzh). An ordinary 403 is neither.
+ */
+export function isSignInOverError(error: unknown): boolean {
+  if (isSessionExpiredError(error)) return true;
+  if (typeof error !== 'object' || error === null) return false;
+  return (error as { accountRefused?: unknown }).accountRefused === true;
+}
+
+/**
  * "The sign-in could not be renewed just now": the connection or the server was
  * unavailable at that moment (`ApiError.renewalUnavailable`, Equoria-zvgzh). The
  * player stays signed in and the next request tries again. Never true together
- * with `isSessionExpiredError`; any other error says nothing about the sign-in.
+ * with `isSignInOverError`; any other error says nothing about the sign-in.
  */
 export function isRenewalUnavailableError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;

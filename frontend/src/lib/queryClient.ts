@@ -11,14 +11,18 @@
  * status instead of 401 and never ends the session (Equoria-zvgzh); as a network
  * error or 5xx it gets the same three retries as any other read, then stops.
  *
+ * A 403 that says staff banned or froze the account ends it the same way, on
+ * whatever request it comes: the access token is good for up to 15 more minutes,
+ * so no renewal is refused until then (Equoria-zvgzh). Any other 403 does not.
+ *
  * `hasCachedSession` gates the end: a signed-out visitor (no profile in the
  * cache) has no session to end, and once the cache is cleared the follow-up
- * profile refetch cannot re-trigger it — no clear -> refetch -> 401 loop.
+ * profile refetch cannot re-trigger it — no clear -> refetch -> refusal loop.
  */
 
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import type { ApiError } from './http/types';
-import { endSession, hasCachedSession, isSessionExpiredError } from './sessionEnd';
+import { endSession, hasCachedSession, isSignInOverError } from './sessionEnd';
 
 /**
  * Equoria-bvddn.37: the default retry (3x for every error, including 4xx)
@@ -53,7 +57,7 @@ export function retryOnMountUnlessClientError(query: { state: { error: unknown }
 
 export function createAppQueryClient(): QueryClient {
   const handleError = (error: unknown) => {
-    if (isSessionExpiredError(error) && hasCachedSession(client)) {
+    if (isSignInOverError(error) && hasCachedSession(client)) {
       endSession(client, 'expired');
     }
   };

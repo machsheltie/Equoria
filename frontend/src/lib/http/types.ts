@@ -33,6 +33,12 @@ export interface ApiError {
    * again. `statusCode` is that cause (0, 429 or 5xx), never 401.
    */
   renewalUnavailable?: boolean;
+  /**
+   * True only on the 403 that says staff banned or froze the signed-in account
+   * itself (Equoria-zvgzh): the sign-in is over. Any other 403 is about that one
+   * request, and a refused log-in is about the account named in the form.
+   */
+  accountRefused?: boolean;
   /** How many the player may hold, on a full-roster refusal. Shown only as a number. */
   maxAllowed?: number;
 }

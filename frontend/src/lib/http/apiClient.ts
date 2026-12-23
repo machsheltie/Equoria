@@ -39,6 +39,14 @@ let refreshPromise: Promise<RenewalOutcome> | null = null;
  */
 const refusedRenewalStatuses = [400, 401, 403];
 
+/**
+ * The codes of a 403 that is about the signed-in account, not the request
+ * (Equoria-zvgzh): `standingRefusal` in the backend's
+ * conductEnforcementService.mjs, which its auth middleware sends to every
+ * request of a banned or frozen player whose access token has not run out yet.
+ */
+const accountRefusalCodes: unknown[] = ['accountBanned', 'accountFrozen'];
+
 /** A renewal that could not be done, as the error of the request that needed it. */
 function renewalUnavailable(
   cause: Pick<ApiError, 'message' | 'statusCode' | 'retryAfter'>
@@ -313,6 +321,13 @@ export async function fetchWithAuth<T>(
         statusCode: response.status,
       }));
 
+      const accountRefused =
+        response.status === 403 &&
+        accountRefusalCodes.includes(errorData.code) &&
+        !isPreSessionAuthEndpoint(endpoint);
+      // As after a refused renewal: nothing of this sign-in is used again.
+      if (accountRefused) authSessionState.clear();
+
       throw {
         message: errorData.message || 'An error occurred',
         status: errorData.status || 'error',
@@ -325,6 +340,7 @@ export async function fetchWithAuth<T>(
           : typeof errorData.data?.code === 'string'
             ? { code: errorData.data.code }
             : {}),
+        ...(accountRefused ? { accountRefused } : {}),
         ...(typeof errorData.until === 'string' ? { until: errorData.until } : {}),
         // A full-roster refusal names how many the player may hold (rosterCapReached).
         ...(Number.isInteger(errorData.data?.maxAllowed)
