@@ -1,3 +1,7 @@
+-- Colors (Equoria-5npvh, 2026-12-22): rabicano and classic roan come out: no pure-breed evidence
+-- (Q-DESK-760). The breeding programme still lists leopard, so it stays but is now rare. Black takes one
+-- small step into bay, and light manes one step up (Q-DESK-682 B). A horse that already carries roan keeps
+-- it but no longer passes it on. Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -29,10 +33,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "g/g",
       "G/g"
     ],
-    "Rn_Roan": [
-      "rn/rn",
-      "Rn/rn"
-    ],
+    "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": [
       "w/w"
     ],
@@ -78,7 +79,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e": 0.28,
       "E/E": 0.07
     },
-    "A_Agouti": {"a/a": 0.3, "A/a": 0.3564, "A/A": 0.1584, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09, "A+/A": 0.0016, "A+/a": 0.0036},
+    "A_Agouti": {"a/a": 0.22, "A/a": 0.4198, "A/A": 0.1584, "A/At": 0.08, "At/At": 0.01, "At/a": 0.106, "A+/A": 0.0016, "A+/a": 0.0042},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -97,10 +98,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "g/g": 0.96,
       "G/g": 0.04
     },
-    "Rn_Roan": {
-      "rn/rn": 0.97,
-      "Rn/rn": 0.03
-    },
+    "Rn_Roan": {"rn/rn": 1},
     "W_DominantWhite": {
       "w/w": 1
     },
@@ -116,11 +114,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "SW_SplashWhite": {
       "n/n": 1
     },
-    "LP_LeopardComplex": {
-      "lp/lp": 0.94,
-      "LP/lp": 0.05,
-      "LP/LP": 0.01
-    },
+    "LP_LeopardComplex": {"lp/lp": 0.99, "LP/lp": 0.01},
     "PATN1_Pattern1": {
       "patn1/patn1": 0.85,
       "PATN1/patn1": 0.13,
@@ -158,23 +152,22 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "booleanModifiersPrevalence": {
     "sooty": 0.15,
-    "flaxen": 0.4,
+    "flaxen": 0.44,
     "pangare": 0.08,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 543, "status": "derived"},
+    "bayBlackDistribution": {"value": 541, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
-    "flaxen": {"value": 475, "status": "derived"}
+    "flaxen": {"value": 485, "status": "derived"}
   },
   "shadeBias": {
     "Chestnut": {"standard": 0.29, "medium": 0.32, "light": 0.11, "golden": 0.07, "dark": 0.21},
     "Bay": {"standard": 0.49, "light": 0.09, "blood": 0.12, "copper": 0.09, "dark": 0.16, "honey": 0.05},
     "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.5, "faded": 0.5},
-    "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
     "Fewspot Leopard": {"porcelain": 0.6, "frosted": 0.4},
     "Snowcap": {"cream": 0.4, "porcelain": 0.4, "ivory": 0.2},
     "Leopard": {"light spotted": 0.4, "freckled": 0.4, "bold spotted": 0.2},
@@ -185,10 +178,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Heavy Snowflake Leopard": {"heavy snowflake": 1},
     "Light Frost Roan Varnish": {"light frost": 1},
     "Moderate Frost Roan Varnish": {"moderate frost": 1},
-    "Heavy Frost Roan Varnish": {"heavy frost": 1},
-    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
-    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Heavy Frost Roan Varnish": {"heavy frost": 1}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,

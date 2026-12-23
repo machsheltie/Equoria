@@ -1,3 +1,5 @@
+-- Colors (Equoria-mf18a, 2026-12-22): black takes one small step into bay (Q-DESK-682 B). Rabicano is 0:
+-- no pure-breed evidence (Q-DESK-760). Grey waits for a later round. Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
@@ -73,7 +75,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "E/e": 0.45,
       "E/E": 0.3
     },
-    "A_Agouti": {"a/a": 0.2, "A/a": 0.396, "A/A": 0.1901, "A/At": 0.096, "At/At": 0.012, "At/a": 0.1, "A+/A": 0.0019, "A+/a": 0.004},
+    "A_Agouti": {"a/a": 0.1334, "A/a": 0.429, "A/A": 0.2059, "A/At": 0.104, "At/At": 0.013, "At/a": 0.1083, "A+/A": 0.0021, "A+/a": 0.0043},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -150,11 +152,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.12,
     "flaxen": 0.06,
     "pangare": 0.05,
-    "rabicano": 0.04
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 540, "status": "derived"},
+    "bayBlackDistribution": {"value": 537, "status": "derived"},
     "sooty": {"value": 383, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 345, "status": "derived"}
