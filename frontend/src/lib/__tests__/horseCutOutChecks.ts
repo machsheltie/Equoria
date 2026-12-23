@@ -27,7 +27,9 @@ export const paintedBreeds: [folder: string, paintings: number][] = [
   ['/images/breeds/american_saddlebred', 92],
   ['/images/breeds/morgan', 91],
   ['/images/breeds/adaev', 67],
-  ['/images/breeds/abyssinian', 46],
+  // Equoria-r8khw, owner ruling 2026-12-23 ("irl abyssinisns come in roan and dun. fix it").
+  // Old: 46 paintings. New: 67, her 21 dun and roan paintings added.
+  ['/images/breeds/abyssinian', 67],
   ['/images/breeds/abacoBarb', 25],
   ['/images/breeds/abaga', 9],
 ];

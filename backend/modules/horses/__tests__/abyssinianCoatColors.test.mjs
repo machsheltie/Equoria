@@ -19,6 +19,12 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ *
+ * Owner ruling 2026-12-23 (Equoria-r8khw, chat; authorises changing this test), her words: "irl abyssinisns come in
+ * roan and dun. fix it". Old contract (the 2026-12-10 list): Dun nd2/nd2 only and Roan rn/rn only, so no dun or roan
+ * color and no roan shade. New contract: Dun D/D, D/nd2 and nd2/nd2 (still no nd1) and Roan Rn/rn, and the 21 dun
+ * and roan colors of her paintings roll as well. Her words give no odds, so these are game estimates (hard-coded):
+ * dun D/D 0.5 + D/nd2 9.5 = 10 (1 in 10); roan Rn/rn 5 (1 in 20).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -81,6 +87,29 @@ const allowedNames = [
   'Perlino',
   'Seal Perlino',
   'Wild Perlino',
+  // Dun (Equoria-r8khw): her 11 dun paintings
+  'Bay Dun',
+  'Red Dun',
+  'Grulla',
+  'Dunskin',
+  'Seal Dun',
+  'Seal Brown Dunskin',
+  'Dunalino',
+  'Cremello Dun',
+  'Perlino Dun',
+  'Smoky Grulla',
+  'Smoky Cream Dun',
+  // Roan (Equoria-r8khw): her 10 roan paintings
+  'Bay Roan',
+  'Red Roan',
+  'Blue Roan',
+  'Seal Brown Roan',
+  'Buckskin Roan',
+  'Palomino Roan',
+  'Perlino Roan',
+  'Bay Dun Roan',
+  'Red Dun Roan',
+  'Grulla Roan',
 ].sort();
 
 describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
@@ -137,19 +166,28 @@ describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
       'A+/a',
     ]);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
-    expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['D/D', 'D/nd2', 'nd2/nd2']);
+    expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
     expect(profile.booleanModifiersPrevalence.rabicano).toBe(0);
     expect(offList).toBe(0);
   });
 
-  it('never rolls nd1, roan or sabino', () => {
+  it('rolls dun and roan, but never nd1 or sabino (Equoria-r8khw)', () => {
     expect([...loci.keys()].filter(k => /^(D_Dun|Rn_Roan|SB1_Sabino1):/.test(k)).sort()).toEqual([
+      'D_Dun:D/D',
+      'D_Dun:D/nd2',
       'D_Dun:nd2/nd2',
+      'Rn_Roan:Rn/rn',
       'Rn_Roan:rn/rn',
       'SB1_Sabino1:n/n',
     ]);
+  });
+
+  it('is dun in about 1 in 10 and roan in about 1 in 20 (Equoria-r8khw)', () => {
+    expect(Math.abs(share(loci.get('D_Dun:D/D')) - 0.5)).toBeLessThan(0.1);
+    expect(Math.abs(share(loci.get('D_Dun:D/D') + loci.get('D_Dun:D/nd2')) - 10)).toBeLessThan(0.3);
+    expect(Math.abs(share(loci.get('Rn_Roan:Rn/rn')) - 5)).toBeLessThan(0.3);
   });
 
   it('rolls exactly the owner list (no other color, and every listed one)', () => {
@@ -187,10 +225,12 @@ describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
       'A+/a': 0.0323,
     });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9167, 'n/Cr': 0.0783, 'Cr/Cr': 0.005 });
+    expect(profile.alleleWeights.D_Dun).toEqual({ 'D/D': 0.005, 'D/nd2': 0.095, 'nd2/nd2': 0.9 });
+    expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.95, 'Rn/rn': 0.05 });
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 522, status: 'derived' });
   });
 
-  it('lists every shade of each family and no roan shade', () => {
+  it('lists every shade of each family, with a shade list for each dun and roan color', () => {
     const keys = family => Object.keys(profile.shadeBias[family]).sort();
     expect(keys('Chestnut')).toEqual(['dark', 'golden', 'light', 'medium', 'standard']);
     expect(keys('Bay')).toEqual(['blood', 'copper', 'dark', 'honey', 'light', 'standard']);
@@ -198,6 +238,14 @@ describe('Abyssinian coat colors (Equoria-8tm3u)', () => {
     expect(keys('Seal Brown')).toEqual(['black', 'chocolate', 'dark', 'light', 'mahogany', 'standard']);
     expect(keys('Palomino')).toEqual(['chocolate', 'classic', 'dark', 'golden', 'isabella', 'light']);
     expect(keys('Buckskin')).toEqual(['copper', 'cream', 'golden', 'standard']);
-    expect(Object.keys(profile.shadeBias).some(family => /Roan/.test(family))).toBe(false);
+    // Old contract: no roan shade at all. New (Equoria-r8khw): each of the 21 dun and roan colors has its shades.
+    const duns = ['Grulla', 'Red Dun', 'Bay Dun', 'Dunalino', 'Cremello Dun', 'Smoky Grulla', 'Smoky Cream Dun'];
+    const moreDuns = ['Dunskin', 'Perlino Dun', 'Seal Dun', 'Seal Brown Dunskin'];
+    const roans = ['Red Roan', 'Blue Roan', 'Red Dun Roan', 'Palomino Roan', 'Grulla Roan', 'Bay Dun Roan'];
+    const moreRoans = ['Bay Roan', 'Buckskin Roan', 'Perlino Roan', 'Seal Brown Roan'];
+    for (const color of [...duns, ...moreDuns, ...roans, ...moreRoans]) {
+      expect([color, Object.keys(profile.shadeBias[color] ?? {}).length >= 3]).toEqual([color, true]);
+    }
+    expect(keys('Grulla')).toEqual(['dark', 'light', 'mouse', 'slate', 'standard']);
   });
 });

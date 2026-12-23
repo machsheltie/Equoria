@@ -12,17 +12,20 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Sealskin
 -- needs cream: it is a Seal Buckskin shade, never a plain Seal Brown one. This replaces any line
 -- above that says otherwise.
+-- Owner ruling 2026-12-23 (chat): "irl abyssinisns come in roan and dun. fix it". Dun (D with nd2, no
+-- nd1) and Roan (Rn/rn) are back, replacing the nd2/nd2-only and rn/rn-only lines above. Game
+-- estimates: about 1 in 10 is dun (D/D 0.005 + D/nd2 0.095) and 1 in 20 is roan (Rn/rn 0.05).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Abyssinian', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/A", "A+/a"],
     "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
-    "D_Dun": ["nd2/nd2"],
+    "D_Dun": ["D/D", "D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g", "G/G"],
-    "Rn_Roan": ["rn/rn"],
+    "Rn_Roan": ["rn/rn", "Rn/rn"],
     "W_DominantWhite": ["w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
@@ -40,11 +43,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": {"e/e": 0.28, "E/e": 0.44, "E/E": 0.28},
     "A_Agouti": {"a/a": 0.2656, "A/a": 0.3584, "A/A": 0.1537, "A/At": 0.0768, "At/At": 0.0096, "At/a": 0.0896, "A+/A+": 0.0020, "A+/A": 0.0120, "A+/a": 0.0323},
     "Cr_Cream": {"n/n": 0.9167, "n/Cr": 0.0783, "Cr/Cr": 0.0050},
-    "D_Dun": {"nd2/nd2": 1.0},
+    "D_Dun": {"D/D": 0.005, "D/nd2": 0.095, "nd2/nd2": 0.90},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.870, "G/g": 0.110, "G/G": 0.020},
-    "Rn_Roan": {"rn/rn": 1.0},
+    "Rn_Roan": {"rn/rn": 0.95, "Rn/rn": 0.05},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
@@ -92,7 +95,28 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Seal Buckskin": {"light": 0.25, "standard": 0.25, "dark": 0.25, "sealskin": 0.25},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Grulla": {"light": 0.2, "standard": 0.2, "mouse": 0.2, "slate": 0.2, "dark": 0.2},
+    "Red Dun": {"light": 0.4, "standard": 0.3, "dark": 0.3},
+    "Bay Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Red Roan": {"light": 0.45, "standard": 0.35, "dark": 0.2},
+    "Blue Roan": {"light": 0.4, "standard": 0.4, "dark": 0.2},
+    "Red Dun Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Dunalino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Palomino Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Cremello Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Grulla Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Grulla": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Cream Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Bay Dun Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Bay Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Buckskin Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,
