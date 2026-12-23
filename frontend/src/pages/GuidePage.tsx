@@ -214,22 +214,35 @@ function ChapterIndex({ compact }: { compact: boolean }) {
   );
 }
 
+/** Where a chapter lands (the page's room for the top bar), and the size of a line of text. */
+function landingPlace() {
+  const root = getComputedStyle(document.documentElement);
+  return { top: parseFloat(root.scrollPaddingTop), line: parseFloat(root.fontSize) };
+}
+
 /**
- * The top bar can grow after a chapter link has landed (the unread count arrives
- * late) and cover the heading; land again when it does. A heading the player has
- * scrolled elsewhere was not just covered, so it is left alone (Equoria-0uou6).
+ * The top bar can change height after a chapter link has landed; land again when it does.
+ * It grows when the unread count arrives late, and would cover the heading (Equoria-0uou6).
+ * It loses a row when its own font replaces a wider fallback one: the browser holds the
+ * chapter where it was, a row's height too low (Equoria-15h6t). A chapter the player has
+ * scrolled elsewhere is left alone; the line's leeway is for text that moved as the font came.
  */
 function keepClearOfTopBar(target: HTMLElement, heading: HTMLElement) {
   const bar = document.querySelector('.equoria-top-hud');
   if (!bar) return undefined;
   let barHeight = bar.getBoundingClientRect().height;
+  let place = landingPlace();
   const observer = new ResizeObserver(() => {
-    const grown = bar.getBoundingClientRect().height;
+    const height = bar.getBoundingClientRect().height;
     const { top } = heading.getBoundingClientRect();
-    if (top >= barHeight && top < grown) {
+    const covered = top >= barHeight && top < height;
+    const leftLow =
+      height < barHeight && Math.abs(target.getBoundingClientRect().top - place.top) < place.line;
+    if (covered || leftLow) {
       target.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
-    barHeight = grown;
+    barHeight = height;
+    place = landingPlace();
   });
   observer.observe(bar, { box: 'border-box' });
   return () => observer.disconnect();

@@ -56,12 +56,16 @@ const pages = [
   { name: 'Settings', path: () => '/settings', ready: 'main input, main [role="switch"]' },
 ];
 
-async function open(page: Page, path: string, ready: string, screen: Screen): Promise<void> {
+async function useScreen(page: Page, screen: Screen): Promise<void> {
   await page.setViewportSize({ width: screen.width, height: screen.height });
   // Nothing glides, so a box can be measured as soon as the key is up.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const session = await page.context().newCDPSession(page);
   await session.send('Page.setFontSizes', { fontSizes: { standard: screen.text } });
+}
+
+async function open(page: Page, path: string, ready: string, screen: Screen): Promise<void> {
+  await useScreen(page, screen);
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.locator(ready).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -235,6 +239,82 @@ test.describe('A linked chapter lands just below the top bar (Equoria-15h6t)', (
       // A scroll stops on a whole pixel.
       expect(gap).toBeGreaterThanOrEqual(10.5);
       expect(gap).toBeLessThanOrEqual(13.5);
+    });
+  }
+});
+
+/**
+ * Until its own font arrives, the bar stands in a fallback one. Where that is a
+ * wide one (DejaVu Sans on Linux; Verdana has the same widths) the coins and
+ * the buttons need two rows at 320 px, and one row less once the font is there.
+ * A chapter that landed below the taller bar must not be left short of it. The
+ * font is held back here until the chapter has landed.
+ */
+test.describe('A bar that loses a row after a chapter has landed (Equoria-15h6t)', () => {
+  /** Opens the chapter in the wide fallback font; the call it returns lets the font through. */
+  async function landBeforeTheFont(page: Page, screen: Screen): Promise<() => Promise<void>> {
+    await useScreen(page, screen);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/fonts/proda-sans-600.woff2', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      document.addEventListener(
+        'readystatechange',
+        () =>
+          document.documentElement.style.setProperty(
+            '--font-body',
+            "'Proda Sans', Verdana, 'DejaVu Sans', sans-serif"
+          ),
+        { once: true }
+      );
+    });
+    await page.goto('/guide#your-stable', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#your-stable-title')).toBeFocused();
+    await settled(page);
+    return async () => {
+      release();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await settled(page);
+    };
+  }
+
+  const measure = (page: Page) =>
+    page.evaluate(() => {
+      const bar = document.querySelector('.equoria-top-hud')!.getBoundingClientRect();
+      const chapter = document.querySelector('#your-stable')!.getBoundingClientRect().top;
+      return { bar: bar.height, chapter, gap: chapter - bar.bottom };
+    });
+
+  for (const text of [16, 32]) {
+    const screen = { width: 320, height: 568, text };
+
+    test(`the chapter moves up with it at ${screenName(screen)}`, async ({ page }) => {
+      const letFontIn = await landBeforeTheFont(page, screen);
+      const before = await measure(page);
+      expect(before.gap).toBeGreaterThanOrEqual(10.5);
+
+      await letFontIn();
+      const after = await measure(page);
+      expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+      expect(after.gap).toBeGreaterThanOrEqual(10.5);
+      expect(after.gap).toBeLessThanOrEqual(13.5);
+    });
+
+    test(`a player who has read on stays there at ${screenName(screen)}`, async ({ page }) => {
+      const letFontIn = await landBeforeTheFont(page, screen);
+      await page.mouse.move(160, 350);
+      await page.mouse.wheel(0, 300);
+      await expect.poll(async () => (await measure(page)).gap).toBeLessThan(-200);
+      await settled(page);
+      const before = await measure(page);
+
+      await letFontIn();
+      const after = await measure(page);
+      expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+      expect(after.gap, 'not brought back to the heading').toBeLessThan(-100);
     });
   }
 });
