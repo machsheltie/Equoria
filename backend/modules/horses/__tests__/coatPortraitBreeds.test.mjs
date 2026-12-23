@@ -85,7 +85,7 @@ describe.each(breeds)(
 
     it('borrows a picture only where named', () => {
       for (const [colorName, imageName] of Object.entries(borrowed)) {
-        expect(pictureOf(colorName)).toBe(`/images/breeds/${folder}/${imageName}.webp`);
+        expect(pictureOf(colorName)).toBe(`${folder}/${imageName}.webp`);
       }
     });
 
