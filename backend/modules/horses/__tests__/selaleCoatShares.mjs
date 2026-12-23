@@ -7,8 +7,6 @@ export const expected = {
     ['D_Dun nd1/nd1', 10],
     ['D_Dun nd1/nd2', 15],
     ['D_Dun nd2/nd2', 75],
-    ['SB1_Sabino1 n/n', 97],
-    ['SB1_Sabino1 SB1/n', 3],
     ['E_Extension e/e', 30],
     ['E_Extension E/e', 42],
     ['E_Extension E/E', 28],
@@ -23,7 +21,7 @@ export const expected = {
     ['G_Gray g/g', 80],
     ['G_Gray G/g', 20],
   ],
-  flags: [['hasSabino', 3]],
+  flags: [],
   whole: [
     ['Standard Bay', 17.6302],
     ['Red Chestnut', 7.68],

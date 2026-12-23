@@ -1,7 +1,7 @@
 -- Colors (Equoria-dd3o3, 2026-12-22): chestnut takes one small step into bay (Q-DESK-682 B), and face and
--- leg white one small step down: the standard calls them discreet (Q-DESK-783 A). Rabicano stays as it was
--- until the owner answers Q-DESK-1091 (the society admits all coats). Grey and roan wait for a later round.
--- Game estimates, never shown to players.
+-- leg white one small step down: the standard calls them discreet (Q-DESK-783 A).
+-- Colors (Equoria-ncpkv, 2026-12-23): grey becomes very rare (Q-DESK-681 A) and roan takes one small step down
+-- (Q-DESK-682 B). Rabicano stays: the society admits all coats (Q-DESK-1091 A). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -90,12 +90,12 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.96,
-      "G/g": 0.04
+      "g/g": 0.995,
+      "G/g": 0.005
     },
     "Rn_Roan": {
-      "rn/rn": 0.9,
-      "Rn/rn": 0.1
+      "rn/rn": 0.95,
+      "Rn/rn": 0.05
     },
     "W_DominantWhite": {
       "w/w": 1

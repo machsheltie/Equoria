@@ -1,6 +1,7 @@
 -- Colors (Equoria-s10kg, 2026-12-23): dun and rabicano come out: no pure-breed evidence (Q-DESK-760). Chestnut
 -- takes one small step up and black one down (Q-DESK-682 B). A horse that already carries dun keeps it but no
--- longer passes it on. Gray waits for a later round. Game estimates, never shown to players.
+-- longer passes it on.
+-- Colors (Equoria-m2q36, 2026-12-23): gray takes one small step down (Q-DESK-682 B). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -80,8 +81,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.65,
-      "G/g": 0.35
+      "g/g": 0.7,
+      "G/g": 0.3
     },
     "Rn_Roan": {
       "rn/rn": 1

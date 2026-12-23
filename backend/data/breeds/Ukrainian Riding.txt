@@ -1,5 +1,6 @@
 -- Colors (Equoria-mf18a, 2026-12-22): black takes one small step into bay (Q-DESK-682 B). Rabicano is 0:
--- no pure-breed evidence (Q-DESK-760). Grey waits for a later round. Game estimates, never shown to players.
+-- no pure-breed evidence (Q-DESK-760).
+-- Colors (Equoria-ncpkv, 2026-12-23): grey takes one small step down (Q-DESK-682 B). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -91,8 +92,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.93,
-      "G/g": 0.07
+      "g/g": 0.95,
+      "G/g": 0.05
     },
     "Rn_Roan": {
       "rn/rn": 1

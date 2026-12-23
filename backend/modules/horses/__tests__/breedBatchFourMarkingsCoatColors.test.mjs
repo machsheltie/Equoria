@@ -6,7 +6,9 @@
  *   rabicano: Zangersheide and Zaniskari 4%, Selale 5% -> 0 (Q-DESK-760). The Spotted Saddle horse keeps its 6% and the
  *   Westphalian horse its 4% until the owner answers Q-DESK-1091.
  *   American Warmblood parents with W4, Zangersheide parents with sabino and Selale parents with tobiano no longer pass
- *   that gene on (Q-DESK-760). W22 and Selale sabino still pass.
+ *   that gene on (Q-DESK-760). W22 still passes.
+ *   Equoria-983tc (Q-DESK-682 B and 760, which authorise changing this test). Old contract: two Selale sabino carriers
+ *   can have a sabino foal. New contract: Selale sabino is out, so their foals have none.
  *   Zangersheide cream, Spotted Saddle champagne and Westphalian tobiano: two carriers can have a two-copy foal
  *   (owner q428).
  * Shares are hard-coded, never read from the seed. A tolerance is at least 4.2 sampling deviations of its own share.
@@ -89,6 +91,7 @@ describe('breed color batch 4: foals', () => {
   it.each([
     ['Zangersheide', 'SB1_Sabino1', 'SB1/n', ['n/n']],
     ['Selale', 'TO_Tobiano', 'TO/to', ['to/to']],
+    ['Selale', 'SB1_Sabino1', 'SB1/n', ['n/n']],
     ['American Warmblood', 'W_DominantWhite', 'W4/w', ['w/w']],
   ])('%s: two parents with a removed %s pair %s have no foal with it', (breed, locus, pair, met) => {
     expect(foals(breed, locus, pair)).toEqual(met);
@@ -96,7 +99,6 @@ describe('breed color batch 4: foals', () => {
 
   it.each([
     ['American Warmblood', 'W_DominantWhite', 'W22/w', ['W22/w', 'w/w']],
-    ['Selale', 'SB1_Sabino1', 'SB1/n', ['SB1/SB1', 'SB1/n', 'n/n']],
     ['Westphalian horse', 'TO_Tobiano', 'TO/to', ['TO/TO', 'TO/to', 'to/to']],
     ['Spotted Saddle horse', 'Ch_Champagne', 'Ch/n', ['Ch/Ch', 'Ch/n', 'n/n']],
   ])('%s: two %s %s carriers still pass it on', (breed, locus, pair, met) => {

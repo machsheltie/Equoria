@@ -259,7 +259,7 @@ const seeds = Object.fromEntries(breeds.map(breed => [breed, readBreed(breed)]))
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
 function priorProfile(breed) {
-  const previous = copyOf(seeds[breed].profile);
+  const previous = replayed(breed);
   for (const [section, values] of Object.entries(old[breed])) {
     Object.assign(previous[section], copyOf(values));
   }
@@ -269,6 +269,19 @@ function priorProfile(breed) {
   Object.assign(previous.shadeBias, copyOf(droppedShadeTables[breed] ?? {}));
   return previous;
 }
+
+// Equoria-m2q36 (owner rulings Q-DESK-682 B and 684, which authorise changing this test). Old contract: this migration
+// leaves today's seed file. New contract: batch 6 later lowered Senner gray and Spanish Jennet sabino, so this one
+// still writes the weights recorded here. The live rows are checked in breedColorBatch6.integration.test.mjs.
+const beforeBatchSix = {
+  Senner: { G_Gray: { 'g/g': 0.65, 'G/g': 0.35 } },
+  'Spanish Jennet': { SB1_Sabino1: { 'n/n': 0.9, 'SB1/n': 0.1 } },
+};
+const replayed = breed => {
+  const profile = copyOf(seeds[breed].profile);
+  Object.assign(profile.alleleWeights, copyOf(beforeBatchSix[breed] ?? {}));
+  return profile;
+};
 
 const inOrder = rows => [...rows].sort((a, b) => a.id - b.id);
 
@@ -299,7 +312,7 @@ describe('breed color batch 3 in the real database', () => {
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, values] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(values)) {
-        expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        expect([section, key, replayed(breed)[section][key]]).toEqual([section, key, value]);
       }
     }
   });
@@ -316,7 +329,7 @@ describe('breed color batch 3 in the real database', () => {
     expect(Object.keys(shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown']);
   });
 
-  it('turns the six old rows into the seeds, changes nothing on a second run, and leaves other rows alone', async () => {
+  it('turns the six old rows into what it wrote, changes nothing on a second run, and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       const stored = [...breeds.map(breed => [breed, priorProfile(breed)]), ['Another Breed', priorProfile('Senner')]];
@@ -324,7 +337,7 @@ describe('breed color batch 3 in the real database', () => {
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
       }
       const wanted = [
-        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: seeds[name].profile })),
+        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: replayed(name) })),
         { id: breeds.length, name: 'Another Breed', breedGeneticProfile: priorProfile('Senner') },
       ];
       for (const changed of [breeds.length, 0]) {

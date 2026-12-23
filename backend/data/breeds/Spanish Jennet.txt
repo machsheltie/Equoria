@@ -1,6 +1,8 @@
 -- Colors (Equoria-r1hmx, 2026-12-23): dun D/nd2 starts at 0.005, about 1 horse in 200, from registered horses
 -- (Q-DESK-681 A), with every dun shade. Frame and sabino take one small step down each: no typed horse is known
--- with either gene (Q-DESK-684, 760, 682 B). Rabicano stays as it was until the owner answers Q-DESK-1091.
+-- with either gene (Q-DESK-684, 760, 682 B).
+-- Colors (Equoria-m2q36, 2026-12-23): sabino takes one more small step down (Q-DESK-684, 682 B). Rabicano and frame
+-- stay: the society admits them (Q-DESK-1091 A).
 -- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
@@ -108,7 +110,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "TO/TO": 0.03
     },
     "O_FrameOvero": {"n/n": 0.93, "O/n": 0.07},
-    "SB1_Sabino1": {"n/n": 0.9, "SB1/n": 0.1},
+    "SB1_Sabino1": {"n/n": 0.95, "SB1/n": 0.05},
     "SW_SplashWhite": {
       "n/n": 1
     },

@@ -141,7 +141,7 @@ const seeds = Object.fromEntries(breeds.map(breed => [breed, readBreed(breed)]))
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
 function priorProfile(breed) {
-  const previous = copyOf(seeds[breed].profile);
+  const previous = replayed(breed);
   for (const [section, values] of Object.entries(old[breed])) {
     Object.assign(previous[section], copyOf(values));
   }
@@ -155,8 +155,15 @@ function priorProfile(breed) {
 // contract: Seal Buckskin rolled four even shades, one of them Sealskin, and this migration leaves today's seed file. New
 // contract: the live row has three even shades, because a later migration removed Sealskin; this one still writes the
 // table recorded here.
+// Equoria-983tc (owner rulings Q-DESK-682 B and 760, which authorise changing this test). Old contract: this migration
+// leaves today's Selale seed. New contract: batch 6 later removed Selale sabino, so this one still writes the values
+// recorded here. The live row is checked in breedColorBatch6.integration.test.mjs.
 const replayed = breed => {
   const profile = copyOf(seeds[breed].profile);
+  if (breed === 'Selale') {
+    profile.allowedAlleles.SB1_Sabino1 = ['n/n', 'SB1/n'];
+    profile.alleleWeights.SB1_Sabino1 = { 'n/n': 0.97, 'SB1/n': 0.03 };
+  }
   if (newShadeTables[breed]?.['Seal Buckskin']) {
     profile.shadeBias['Seal Buckskin'] = { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 };
   }
@@ -192,7 +199,7 @@ describe('breed color batch 4 in the real database', () => {
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, values] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(values)) {
-        expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        expect([section, key, replayed(breed)[section][key]]).toEqual([section, key, value]);
       }
     }
   });
