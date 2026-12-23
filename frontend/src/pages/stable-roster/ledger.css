@@ -36,13 +36,14 @@
   --roster-ledger-row: 2.75rem;
   --roster-ledger-heading: 2.75rem;
   --roster-ledger-pad: 6px;
-  --roster-ledger-pad-first: 10px;
+  --roster-ledger-pad-first: 8px;
+  --roster-ledger-gap: 6px; /* between the arch and the name */
   --roster-ledger-edge: 14px; /* the soft edge where columns go out of sight */
   --roster-ledger-text: 0.78125rem;
-  --roster-ledger-horse: min(7.75rem, 45cqi);
+  --roster-ledger-horse: min(8.25rem, 45cqi);
   /* The same width for the scroll box's own padding, where cqi would be read
      from the screen and a percent is read from the box. */
-  --roster-ledger-horse-clear: min(7.75rem, 45%);
+  --roster-ledger-horse-clear: min(8.25rem, 45%);
   --roster-ledger-bar: 0px; /* a scroll bar's width; RosterLedger measures it */
   --roster-ledger-mark: 6px;
 
@@ -84,6 +85,8 @@
   .roster-ledger {
     --roster-ledger-side: 1rem;
     --roster-ledger-edge: 28px;
+    --roster-ledger-pad-first: 10px;
+    --roster-ledger-gap: 8px;
     --roster-ledger-text: 0.75rem;
     --roster-ledger-horse: 9.2rem;
     --roster-ledger-horse-clear: 9.2rem;
@@ -138,9 +141,9 @@
   overflow: auto;
   overscroll-behavior-x: contain;
   container-type: inline-size;
-  /* The odd pixels: a scroll stops on a whole one, and a column may not start there. */
+  /* The odd pixels: a scroll stops on a whole one, and a table rounds its columns. */
   scroll-padding: var(--roster-ledger-heading) var(--roster-ledger-edge) 1px
-    calc(var(--roster-ledger-horse-clear) + 2px);
+    calc(var(--roster-ledger-horse-clear) + 3px);
   scrollbar-color: var(--stable-line) var(--roster-ledger-ground);
   scrollbar-width: thin;
 }
@@ -350,10 +353,10 @@
 .roster-ledger__identity {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--roster-ledger-gap);
   box-sizing: border-box;
   min-height: var(--roster-ledger-row);
-  padding: 2px var(--roster-ledger-pad) 2px var(--roster-ledger-pad-first);
+  padding: 2px 4px 2px var(--roster-ledger-pad-first);
 }
 
 .roster-ledger__picture,

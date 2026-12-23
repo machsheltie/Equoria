@@ -30,9 +30,9 @@ export const ledgerColumnLooks: Record<LedgerColumn, LedgerColumnLook> = {
   sex: { heading: 'Sex', width: 3.25, phoneWidth: 4, kind: 'words' },
   age: { heading: 'Age', width: 2.5, phoneWidth: 3, kind: 'number' },
   // Horse and these three fill a 375 px screen, so they need no swipe.
-  care: { heading: 'Care', width: 4.5, phoneWidth: 4.6, kind: 'words' },
-  training: { heading: 'Training', width: 4.25, phoneWidth: 4.5, kind: 'words' },
-  breeding: { heading: 'Breeding', width: 5.5, phoneWidth: 4.9, kind: 'words' },
+  care: { heading: 'Care', width: 4.5, phoneWidth: 4.5, kind: 'words' },
+  training: { heading: 'Training', width: 4.25, phoneWidth: 4.3, kind: 'words' },
+  breeding: { heading: 'Breeding', width: 5.5, phoneWidth: 4.8, kind: 'words' },
   color: { heading: 'Color', width: 6.8, phoneWidth: 7.5, kind: 'words' },
   temperament: { heading: 'Temperament', width: 5.7, phoneWidth: 6.5, kind: 'words' },
   precision: stat('PRC'),

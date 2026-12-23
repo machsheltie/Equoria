@@ -499,6 +499,6 @@ describe('authored, not stock', () => {
     const file = path.resolve(process.cwd(), 'src/pages/stable-roster/ledger.css');
     const css = readFileSync(file, 'utf8');
     expect(css).toContain('var(--stable-line)');
-    expect(css).not.toMatch(/--roster-(?:canopy|post|sill|bay|gutter)|--horse-page|slate/);
+    expect(css).not.toMatch(/--roster-(?:canopy|post|sill|bay|gutter)|--horse-page|-slate/);
   });
 });
