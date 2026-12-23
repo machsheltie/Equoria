@@ -621,6 +621,33 @@ describe('staff end the account while a page is open', () => {
     expect(sessionEnds).toEqual(['expired']);
   });
 
+  // AuthProvider sits above the pages and outlives them: it must let go of her too.
+  it.each([...accountRefusals, ['a refused renewal', null] as const])(
+    '%s, met by one read: going Back does not reopen a page of the game',
+    async (_name, body) => {
+      openStable();
+      await screen.findByText('hay 12');
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+
+      if (body) forbidden = body;
+      else {
+        accessValid = false;
+        refreshAnswer = 401;
+      }
+      await act(async () => {
+        await refetch('stable-ledger');
+      });
+      await screen.findByTestId('login-page');
+
+      fireEvent.click(screen.getByTestId('address'));
+      expect(screen.queryByTestId('barn-page')).not.toBeInTheDocument();
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(await screen.findByTestId('login-page')).toBeInTheDocument();
+      expect(screen.queryByTestId('barn-page')).not.toBeInTheDocument();
+      expect(sessionEnds).toEqual(['expired']);
+    }
+  );
+
   it.each(accountRefusals)('%s, met when the page opens: the same screen', async (_c, body) => {
     forbidden = body;
     openStable();

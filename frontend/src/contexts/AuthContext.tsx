@@ -13,12 +13,20 @@
  * - Role-based access helpers (hasRole, hasAnyRole, isAdmin, isModerator)
  */
 
-import { createContext, useContext, ReactNode, useMemo, useCallback, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  ReactNode,
+  useMemo,
+  useCallback,
+  useEffect,
+  useReducer,
+} from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useProfile, useLogout, useVerificationStatus, User, UserRole } from '../hooks/useAuth';
 import { useRenewalHold } from '../hooks/useRenewalHold';
 import type { ApiError } from '../lib/api-client';
-import { endSession, forceLogoutStorageKey } from '../lib/sessionEnd';
+import { endSession, forceLogoutStorageKey, subscribeSessionEnd } from '../lib/sessionEnd';
 
 /**
  * Local-dev auth bypass — isolated + statically tree-shaken from production
@@ -185,6 +193,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [queryClient]);
+
+  // Clearing the cache does not tell a mounted query: this provider outlives the
+  // page, so without a new render it would keep the ended player's profile and
+  // Back would reopen a page of the game (Equoria-zvgzh).
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => subscribeSessionEnd(renderAgain), []);
 
   // Fetch current user profile
   const {
