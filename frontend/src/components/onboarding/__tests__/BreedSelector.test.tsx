@@ -72,6 +72,7 @@ describe('BreedSelector', () => {
     ['Akhal-Teke', '/images/breeds/akhal-teke/standardbay.webp'],
     ['Alter Real', '/images/breeds/alterReal/standardbay.webp'],
     ['Morgan', '/images/breeds/morgan/standardbay.webp'],
+    ['Abaga', '/images/breeds/abaga/standardsealbrown.webp'],
   ])('shows a painted breed, %s, in cards and in the list (Equoria-6877c)', async (name, src) => {
     const breeds: Breed[] = [{ id: 9, name, description: '', loreBlurb: '' }];
     render(<BreedSelector breeds={breeds} value={{}} onChange={onChange} />);

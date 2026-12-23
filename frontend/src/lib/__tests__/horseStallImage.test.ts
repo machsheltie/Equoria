@@ -25,7 +25,10 @@ import {
   breeds,
   colorFolders,
   colorPictures,
+  countSeeThroughInside,
   cutOutParts,
+  isQuarters,
+  seeThroughLimit,
   hairGaps,
   paintedBreeds,
   pictures,
@@ -109,6 +112,24 @@ describe('every horse is whole and solid', () => {
   it('names hair gaps only for pictures that exist', () => {
     expect(Object.keys(hairGaps).filter((file) => !colorPictures.includes(file))).toEqual([]);
   });
+
+  // Equoria-emwin: the see-through check stopped at the front half.
+  it('counts a see-through patch planted in a real rump', () => {
+    const picture = readWebpAlpha(
+      readFileSync(join(publicFolder, `${breeds}/morgan/bloodbay.webp`))
+    );
+    const { width, height } = picture;
+    const [left, top] = [Math.round(width * 0.27), Math.round(height * 0.42)];
+    const alpha = picture.alpha.slice();
+    for (let y = top; y < top + 30; y++) {
+      for (let x = left; x < left + 30; x++) {
+        expect(alpha[y * width + x]).toBeGreaterThanOrEqual(204);
+        alpha[y * width + x] = 128;
+      }
+    }
+    expect(countSeeThroughInside(picture, isQuarters)).toBeLessThan(seeThroughLimit);
+    expect(countSeeThroughInside({ ...picture, alpha }, isQuarters)).toBeGreaterThanOrEqual(900);
+  });
 });
 
 describe('getHorseStallImage: every stored form', () => {
@@ -184,6 +205,16 @@ describe('roster and shop pictures', () => {
     expect(getHorseImage(null, breed)).toBe(picture);
     expect(existsSync(join(publicFolder, picture))).toBe(true);
     const others = breedNames.filter((name) => name !== breed);
+    expect(others.filter((name) => getHorseImage(null, name) === picture)).toEqual([]);
+  });
+
+  // No Abaga carries bay or chestnut: its chooser picture is a seal brown (Equoria-emwin).
+  it('a breed picture for the Abaga, which has no Standard Bay', () => {
+    const picture = `${breeds}/abaga/standardsealbrown.webp`;
+    expect(getBreedColorPicture('Abaga')).toBe(picture);
+    expect(getHorseImage(null, 'Abaga')).toBe(picture);
+    expect(existsSync(join(publicFolder, picture))).toBe(true);
+    const others = breedNames.filter((name) => name !== 'Abaga');
     expect(others.filter((name) => getHorseImage(null, name) === picture)).toEqual([]);
   });
 

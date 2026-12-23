@@ -127,6 +127,13 @@ function countLoosePixels(picture: AlphaPicture): number {
 const isFrontHalf = ({ width, height }: AlphaPicture, at: number) =>
   at % width > width * 0.36 && at < width * height * 0.7;
 
+/**
+ * The quarters, behind the front half and above the knees. The nearest fifth of the
+ * picture is left out: there the tail hangs clear of the leg, with ground between.
+ */
+export const isQuarters = ({ width, height }: AlphaPicture, at: number) =>
+  at % width > width * 0.2 && at % width <= width * 0.36 && at < width * height * 0.7;
+
 /** The same picture with the horse facing right, as the Saddlebreds do. */
 function facingRight(picture: AlphaPicture, facesLeft: boolean): AlphaPicture {
   if (!facesLeft) return picture;
@@ -194,18 +201,21 @@ function hasNear(
   return false;
 }
 
+/** The most see-through pixels the front half, or the quarters, of a picture may hold. */
+export const seeThroughLimit = 25;
+
 /**
- * Pixels in the front half that are not solid and lie more than 8 pixels inside the
- * horse: a see-through body. A gap between locks of hair lies at the outline, so this
- * holds for the named gaps too.
+ * Pixels of `part` of the picture that are not solid and lie more than 8 pixels inside
+ * the horse: a see-through body. A gap between locks of hair lies at the outline, so
+ * this holds for the named gaps too.
  */
-function countSeeThroughInside(picture: AlphaPicture): number {
+export function countSeeThroughInside(picture: AlphaPicture, part = isFrontHalf): number {
   const { alpha } = picture;
   // The first piece is the surroundings: every picture starts with a clear corner.
   const outside = new Set(findPieces(picture, (at) => !isHorse(alpha[at]), false)[0]);
   let count = 0;
   alpha.forEach((value, at) => {
-    if (value >= 204 || !isFrontHalf(picture, at) || outside.has(at)) return;
+    if (value >= 204 || !part(picture, at) || outside.has(at)) return;
     if (!hasNear(picture, at, 8, (near) => outside.has(near))) count++;
   });
   return count;
@@ -307,8 +317,9 @@ export const approvedCutOutShapes: Record<string, number[]> = approvedShapes;
 
 /**
  * Where a painting has loose locks of mane or forelock, the ground shows through
- * between them: horseCutOutGaps.json names a point in each such gap. They were
- * looked at beside the paintings; any other hole is damage.
+ * between them: horseCutOutGaps.json names a point in each such gap. A script listed
+ * them from the pictures; they were not each compared with a painting by eye. Any
+ * other hole is damage.
  */
 export const hairGaps: Record<string, number[][]> = paintedHairGaps;
 
@@ -358,7 +369,11 @@ export function describeCutOutPart(part: number) {
       // 96.56% (abacoBarb/fadingblack.webp); half of the pictures have 97.8% or more.
       expect.soft(measureSolidShare(picture), 'solid share').toBeGreaterThan(0.96);
       // 17 pixels (aegidienberger/silverblack.webp), and none more than 12 pixels deep.
-      expect.soft(countSeeThroughInside(picture), 'see-through body').toBeLessThan(25);
+      expect.soft(countSeeThroughInside(picture), 'see-through body').toBeLessThan(seeThroughLimit);
+      // 8 pixels (american_saddlebred/compounddominantwhite.webp).
+      expect
+        .soft(countSeeThroughInside(picture, isQuarters), 'see-through quarters')
+        .toBeLessThan(seeThroughLimit);
       expect.soft(countHaze(picture), 'haze round the horse').toBe(0);
       // 356 (aegidienberger/silversmokycream.webp), 2191 (aegidienberger/silverbayroan.webp)
       // and 41 (aegidienberger/goldenbuckskin.webp): long loose hair, over the ears as well.

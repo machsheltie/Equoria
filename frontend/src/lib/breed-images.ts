@@ -47,6 +47,7 @@ const breedPlaceholders: Record<string, string> = {
  */
 const colorPictureFolders = new Map([
   ['abaco barb', '/images/breeds/abacoBarb'],
+  ['abaga', '/images/breeds/abaga'],
   ['abyssinian', '/images/breeds/abyssinian'],
   ['adaev', '/images/breeds/adaev'],
   ['aegidienberger', '/images/breeds/aegidienberger'],
@@ -57,10 +58,17 @@ const colorPictureFolders = new Map([
   ['morgan', '/images/breeds/morgan'],
 ]);
 
-/** The Standard Bay of a breed painted in every color, or null for any other breed. */
+/** Painted breeds with no Standard Bay (no Abaga carries bay): the color shown in its place. */
+const colorPicturesWithoutBay = new Map([['abaga', 'standardsealbrown']]);
+
+/**
+ * The one picture that stands for a breed painted in every color, its Standard Bay
+ * where it has one; null for any other breed.
+ */
 export function getBreedColorPicture(breedName: string | null | undefined): string | null {
-  const folder = colorPictureFolders.get((breedName ?? '').toLowerCase().trim());
-  return folder ? `${folder}/standardbay.webp` : null;
+  const key = (breedName ?? '').toLowerCase().trim();
+  const folder = colorPictureFolders.get(key);
+  return folder ? `${folder}/${colorPicturesWithoutBay.get(key) ?? 'standardbay'}.webp` : null;
 }
 
 /**
