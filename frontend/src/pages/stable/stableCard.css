@@ -1,0 +1,487 @@
+/**
+ * The horses on the stable page (Equoria-7ho8q.6.5), measured from Stacey's approved
+ * pictures (Q-DESK-1108 A). The colors shared with the name plate are
+ * stableScene.css's; the ones only used here are --stable-card-* below.
+ *
+ *   stable-cards           the list the cards stand in; sets how many go across
+ *   stable-card (--winner) the link that is a card
+ *     __title, __name, __sex, __facts, __color, __heart
+ *     __frame, __arch, __pill       the arch and the one state on its foot
+ *     __marks, __mark, __label, __dots, __lit, __quiet     care, or a star when there is none
+ *     __spoken
+ *   stable-arch            a horse in a gold arch, as large as its other class says
+ *     __night, __horse, __crest
+ *
+ * Sizes are in rem, so a player's own text size carries through.
+ */
+
+:root {
+  --stable-card-ground: linear-gradient(#0c2550, #061a3c 30%, #04122c 75%, #051635);
+  --stable-card-top: linear-gradient(#0c2550, #081e45 3.25rem, transparent 4.625rem);
+  --stable-card-lip: rgba(160, 200, 255, 0.28);
+  --stable-card-depth: rgba(40, 100, 210, 0.3);
+  --stable-card-facts: #a9c6f7;
+  --stable-card-sign: #9dbdf3;
+  --stable-card-heart: #4aa8ff;
+  --stable-card-gold: linear-gradient(#ffe39a, #d9a544 45%, #a87322);
+  --stable-card-star: #ffe08a;
+  --stable-card-box: rgba(3, 13, 36, 0.45);
+  --stable-card-box-line: rgba(86, 140, 226, 0.3);
+  --stable-card-dot-out: #1d3b70;
+  --stable-card-fed: #f8b93c;
+  --stable-card-fed-words: #f8d489;
+  --stable-card-groomed: #45aaff;
+  --stable-card-shod: #5fdc7f;
+  --stable-card-marks-words: #b9d0f8;
+
+  --stable-arch-pines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M0 46Q50 34 100 44T200 40V60H0z' fill='%230a1c3f'/%3E%3Cpath d='M6 34 0 62h12zM18 42l-6 20h12zM30 30 20 62h20zM134 40l-7 22h14zM150 24l-12 38h24zM164 34l-9 28h18zM176 18l-14 44h28zM190 30l-10 32h20z' fill='%2307142e'/%3E%3C/svg%3E");
+  --stable-arch-stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='%23bcd4ff'%3E%3Ccircle cx='49' cy='90' r='.7' opacity='.8'/%3E%3Ccircle cx='24' cy='40' r='.7' opacity='.5'/%3E%3Ccircle cx='81' cy='73' r='.9' opacity='.75'/%3E%3Ccircle cx='38' cy='22' r='.9' opacity='.7'/%3E%3Ccircle cx='63' cy='24' r='.5' opacity='.6'/%3E%3Ccircle cx='100' cy='34' r='.7' opacity='.6'/%3E%3Ccircle cx='12' cy='66' r='.6' opacity='.6'/%3E%3C/g%3E%3Cpath d='m20 10 .7 4.3 4.3.7-4.3.7-.7 4.3-.7-4.3-4.3-.7 4.3-.7z' fill='%238fbcff' opacity='.8'/%3E%3C/svg%3E");
+  --stable-dot-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 12'%3E%3Ccircle cx='7.5' cy='6' r='5.4'/%3E%3C/svg%3E");
+  --stable-star-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0c.7 8.2 2.3 11 9 12-6.7 1-8.3 3.8-9 12-.7-8.2-2.3-11-9-12 6.7-1 8.3-3.8 9-12z'/%3E%3C/svg%3E");
+  --stable-mark-fed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12.7 22c-.2-6 .3-10 2.5-14.5l-1-.5C11.9 11.5 11 16 11.2 22zM15 7.2c-1.2-2.3-.6-4 1.5-5.7 1.3 2.2 1.1 4.2-1.5 5.7zM13.3 11c-2.7-.6-3.7-2-3.7-4.5 2.5.4 3.9 1.7 3.7 4.5zM14.3 11.2c.4-2.6 1.9-3.7 4.7-3.9-.4 2.7-1.8 4.1-4.7 3.9zM12 15.3c-2.8-.2-4.2-1.4-4.6-4 2.7 0 4.3 1.1 4.6 4zM12.9 15.5c.1-2.7 1.5-4 4.2-4.5-.1 2.8-1.4 4.4-4.2 4.5z'/%3E%3C/svg%3E");
+  --stable-mark-groomed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 12.5c0-4.5 3.5-6.5 9-6.5s9 2 9 6.5zM5 12.5V18M8.5 12.5V18M12 12.5V18M15.5 12.5V18M19 12.5V18'/%3E%3C/svg%3E");
+  --stable-mark-shod: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke-width='3.4' d='M6.2 20.3C3.2 13.5 4.2 4 12 4s8.8 9.5 5.8 16.3'/%3E%3Cpath stroke-width='1.6' d='M3.8 21h4.4M15.8 21h4.4'/%3E%3C/svg%3E");
+}
+
+/* ── Many horses ───────────────────────────────────────────────────── */
+
+/* Six across at 1440px beside Tonight's Care, two on a phone, one at 320px or with
+   very large text. Beside them the same room as the pinned row has. */
+.stable-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.25rem 0.625rem 1.875rem;
+  list-style: none;
+}
+
+.stable-cards > * {
+  display: grid;
+  min-width: 0;
+}
+
+@media (min-width: 720px) {
+  .stable-cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.25rem), 1fr));
+    padding-inline: 1rem;
+  }
+}
+
+@media (min-width: 1440px) {
+  .stable-cards {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* ── The card ──────────────────────────────────────────────────────── */
+
+/* A card off the screen is kept in the page but not drawn. The height is the usual
+   one, used until the card has been on screen once. */
+.stable-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  container-type: inline-size;
+  content-visibility: auto;
+  contain-intrinsic-height: auto 14.5rem;
+  min-width: 0;
+  padding: 0.5625rem 0.5rem 0.5rem;
+  border: 1px solid var(--stable-line);
+  border-radius: 12px;
+  background: var(--stable-card-top), var(--stable-stars), var(--stable-card-ground);
+  box-shadow:
+    inset 0 1px 0 var(--stable-card-lip),
+    inset 0 0 18px var(--stable-card-depth),
+    0 4px 12px var(--stable-shade);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+.stable-card:hover {
+  border-color: var(--stable-link);
+}
+
+.stable-card:focus-visible {
+  border-radius: 12px;
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* A show winner's gold edge */
+.stable-card--winner {
+  border-color: transparent;
+  background:
+    var(--stable-card-top) padding-box,
+    var(--stable-card-ground) padding-box,
+    var(--stable-card-gold) border-box;
+  box-shadow:
+    inset 0 0 0 1px var(--stable-gilt),
+    inset 0 0 18px var(--stable-card-depth),
+    0 0 12px var(--stable-gilt-glow);
+}
+
+.stable-card--winner:hover {
+  border-color: var(--gold-bright);
+}
+
+.stable-card__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Its words ─────────────────────────────────────────────────────── */
+
+.stable-card__title {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.3125rem;
+}
+
+/* A long name steps down in size to stay on one line, and past that takes more; it
+   is never cut. */
+.stable-card__name {
+  min-width: 0;
+  font-family: var(--font-entity);
+  font-size: clamp(0.75rem, calc((100cqi - 1.125rem) / var(--name-width)), 1.03125rem);
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.stable-card__name[data-unnamed] {
+  color: var(--stable-card-facts);
+}
+
+.stable-card__sex {
+  flex: none;
+  width: 0.8125rem;
+  height: 0.9rem;
+  overflow: visible;
+  fill: none;
+  stroke: var(--stable-card-sign);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.stable-card__facts {
+  display: grid;
+  color: var(--stable-card-facts);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+
+.stable-card__color {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  min-height: 1.28em;
+}
+
+.stable-card__heart {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  fill: var(--stable-card-heart);
+  filter: drop-shadow(0 0 5px var(--stable-card-heart));
+}
+
+/* ── The arch ──────────────────────────────────────────────────────── */
+
+.stable-card__frame {
+  position: relative;
+  align-self: center;
+  margin-top: auto; /* arches stay level along a row when a name takes two lines */
+  padding-top: 0.375rem;
+}
+
+.stable-card__frame::before {
+  position: absolute;
+  z-index: 1;
+  top: -0.03rem;
+  left: 50%;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  transform: translateX(-50%);
+  background: var(--stable-card-star);
+  mask: var(--stable-star-shape) center / contain no-repeat;
+  content: '';
+}
+
+.stable-card__arch {
+  width: 7.25rem;
+  height: 7rem;
+}
+
+.stable-arch {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  padding: 1.2px;
+  border-radius: 50% 50% 12px 12px / 52% 52% 12px 12px;
+  background: var(--stable-card-gold);
+  box-shadow: 0 0 6px rgba(240, 180, 70, 0.3);
+}
+
+.stable-arch__night {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: clip; /* not hidden: nothing may scroll the horse in its arch */
+  border-radius: inherit;
+  background:
+    var(--stable-arch-pines) 50% 100% / 100% 34% no-repeat,
+    var(--stable-arch-stars),
+    radial-gradient(70% 55% at 66% 62%, #17459c, transparent),
+    linear-gradient(#041238, #0a2866 70%, #0a2050);
+}
+
+/* Night falls over the foot of the arch, where the pill stands. */
+.stable-arch__night::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(transparent 62%, rgba(3, 12, 34, 0.62));
+  box-shadow: inset 0 0 14px rgba(2, 8, 26, 0.65);
+  content: '';
+}
+
+/* The whole painting, untouched, set so the arch looks onto its head and neck: the
+   nose stands 9% in from the side it looks to. A painting has six clear pixels
+   round the horse, about .7% of its width. */
+.stable-arch__horse {
+  --arch-picture: calc(100% / (var(--arch-neck) * 0.9));
+
+  position: absolute;
+  top: 12.6%;
+  right: calc(9% - var(--arch-picture) * 0.007);
+  width: var(--arch-picture);
+  max-width: none;
+  height: auto;
+}
+
+.stable-arch__horse[data-faces='left'] {
+  right: auto;
+  left: calc(9% - var(--arch-picture) * 0.007);
+}
+
+.stable-arch__crest {
+  color: var(--stable-name);
+  font-family: var(--font-entity);
+  font-size: 3rem;
+  font-synthesis: none;
+  line-height: 1;
+}
+
+/* ── The one state ─────────────────────────────────────────────────── */
+
+.stable-card__pill {
+  --pill-line: #5d9bff;
+  --pill-ground: linear-gradient(#1a4aa8, #0c2a68);
+  --pill-glow: rgba(60, 130, 255, 0.45);
+
+  position: absolute;
+  z-index: 1;
+  bottom: -0.3125rem;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--pill-line);
+  border-radius: 99px;
+  background: var(--pill-ground);
+  box-shadow:
+    0 0 9px var(--pill-glow),
+    0 2px 6px var(--stable-shade);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.stable-card__pill svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+
+.stable-card__pill[data-kind='foal'] {
+  --pill-line: #b79bff;
+  --pill-ground: linear-gradient(#43318f, #221858);
+  --pill-glow: rgba(160, 120, 255, 0.45);
+}
+
+.stable-card__pill[data-kind='train'] {
+  --pill-line: #4fce9a;
+  --pill-ground: linear-gradient(#14614f, #0a3437);
+  --pill-glow: rgba(60, 210, 150, 0.35);
+}
+
+.stable-card__pill[data-kind='retired'] {
+  --pill-line: #a9b7cf;
+  --pill-ground: linear-gradient(#39465f, #1c2740);
+  --pill-glow: transparent;
+}
+
+/* ── Fed, groomed and shod ─────────────────────────────────────────── */
+
+.stable-card__marks {
+  display: flex;
+  gap: 3px;
+  margin-top: 0.6875rem;
+}
+
+.stable-card__mark {
+  --mark-color: var(--stable-card-fed);
+  --mark-icon: var(--stable-mark-fed);
+
+  display: grid;
+  flex: 1 1 auto;
+  justify-items: center;
+  gap: 0.1875rem;
+  box-sizing: border-box;
+  min-height: 2.1875rem;
+  padding: 0.25rem 1px 0.3125rem;
+  border: 1px solid var(--stable-card-box-line);
+  border-radius: 9px;
+  background: var(--stable-card-box);
+}
+
+.stable-card__mark[data-kind='groomed'] {
+  --mark-color: var(--stable-card-groomed);
+  --mark-icon: var(--stable-mark-groomed);
+}
+
+.stable-card__mark[data-kind='shod'] {
+  --mark-color: var(--stable-card-shod);
+  --mark-icon: var(--stable-mark-shod);
+}
+
+.stable-card__label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--stable-card-marks-words);
+  font-size: 0.65625rem;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.stable-card__mark[data-kind='fed'] .stable-card__label {
+  color: var(--stable-card-fed-words);
+}
+
+.stable-card__label::before {
+  flex: none;
+  width: 0.65625rem;
+  height: 0.65625rem;
+  background: currentColor;
+  mask: var(--mark-icon) center / contain no-repeat;
+  content: '';
+}
+
+/* Five dots, and over them as many lit ones as the care has left. */
+.stable-card__dots {
+  --dot-step: 0.46875rem;
+
+  position: relative;
+  width: calc(var(--dot-step) * 5);
+  height: 0.375rem;
+}
+
+.stable-card__dots::before,
+.stable-card__lit::before {
+  position: absolute;
+  inset: 0;
+  background: var(--stable-card-dot-out);
+  mask: var(--stable-dot-shape) 0 0 / var(--dot-step) 100% repeat-x;
+  content: '';
+}
+
+.stable-card__lit {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--dot-step) * var(--dots));
+  filter: drop-shadow(0 0 2px var(--mark-color));
+}
+
+.stable-card__lit::before {
+  background: var(--mark-color);
+}
+
+/* A horse with no care left to give: a star on a fine line. */
+.stable-card__quiet {
+  position: relative;
+  height: 2.1875rem;
+  margin-top: 0.6875rem;
+  background:
+    linear-gradient(90deg, transparent, var(--stable-star-rule)) 0 50% / calc(50% - 0.75rem) 1px
+      no-repeat,
+    linear-gradient(-90deg, transparent, var(--stable-star-rule)) 100% 50% / calc(50% - 0.75rem) 1px
+      no-repeat;
+}
+
+.stable-card__quiet::before {
+  position: absolute;
+  inset: 0;
+  background: var(--stable-card-sign);
+  mask: var(--stable-star-shape) center / 0.5625rem no-repeat;
+  content: '';
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+@media (forced-colors: active) {
+  .stable-card__dots::before,
+  .stable-card__lit::before,
+  .stable-card__label::before,
+  .stable-card__frame::before,
+  .stable-card__quiet::before {
+    forced-color-adjust: none;
+  }
+
+  .stable-card__dots {
+    --stable-card-dot-out: GrayText;
+  }
+
+  .stable-card__lit {
+    --mark-color: CanvasText;
+  }
+
+  .stable-card__label::before,
+  .stable-card__frame::before,
+  .stable-card__quiet::before {
+    background: CanvasText;
+  }
+
+  .stable-card__heart {
+    fill: Highlight;
+  }
+
+  .stable-card--winner {
+    border: 3px double CanvasText;
+  }
+}
