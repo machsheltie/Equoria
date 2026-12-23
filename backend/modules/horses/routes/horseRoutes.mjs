@@ -17,7 +17,7 @@ import horseBirthCardRoutes from './horseBirthCardRoutes.mjs';
 import { maxPostgresInt, rejectPollutedRequest, validateHorseId } from './_validators.mjs';
 import {
   listHorses,
-  getRecentResultsForHorses,
+  getResultSummariesForHorses,
   getPendingStudRequestsForDams,
 } from '../services/horseRouteQueries.mjs';
 import { breedingStateFields } from '../services/breedingPairRules.mjs';
@@ -114,37 +114,11 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
       cursor: typeof cursor === 'string' && cursor ? cursor : null,
     });
 
-    // Equoria-55bo.5: attach a lightweight `latestEvent` (most-recent
-    // competition result) so NarrativeChip.deriveLatestChapter can surface
-    // competition narratives ("Won 1st in yesterday's show") WITHOUT an
-    // N+1 per-card fetch. One batched query for the whole page; the most
-    // recent result per horse is selected in JS (results are ordered by
-    // runDate desc so the first seen per horseId is the latest).
-    const horseIds = horses.map(h => h.id);
-    const latestEventByHorse = new Map();
-    // Equoria-55bo.6: real per-horse championship signal for GoldBorderFrame
-    // on the non-HoF stable/dashboard cards (Spec 11.3.13). Counted from the
-    // SAME single batched competitionResult query that powers latestEvent —
-    // no extra query, no N+1. `placement` is the Int rank (Equoria-f46tb), so a
-    // 1st-place win is `placement === 1`.
-    const firstPlaceWinsByHorse = new Map();
-    if (horseIds.length > 0) {
-      const recentResults = await getRecentResultsForHorses(horseIds);
-      for (const r of recentResults) {
-        if (!latestEventByHorse.has(r.horseId)) {
-          latestEventByHorse.set(r.horseId, {
-            type: 'competition',
-            showName: r.showName,
-            discipline: r.discipline,
-            placement: r.placement ?? null,
-            date: r.runDate ? new Date(r.runDate).toISOString() : null,
-          });
-        }
-        if (r.placement === 1) {
-          firstPlaceWinsByHorse.set(r.horseId, (firstPlaceWinsByHorse.get(r.horseId) ?? 0) + 1);
-        }
-      }
-    }
+    // Equoria-55bo.5/.6: each horse carries a lightweight `latestEvent` (its most
+    // recent competition result, for NarrativeChip.deriveLatestChapter) and its
+    // real 1st-place count (GoldBorderFrame, Spec 11.3.13). Both are read for the
+    // whole page at once, without the rest of the history (Equoria-90smo).
+    const { newestByHorse, winsByHorse } = await getResultSummariesForHorses(horses.map(h => h.id));
 
     // Equoria-q4uem.9 slice 6 (S-Q4): the pending stud request holding a mare
     // is shown to her OWNER only — an admin listing another player's horses
@@ -158,7 +132,8 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
       message: `Found ${horses.length} horses`,
       pageInfo,
       data: horses.map(h => {
-        const firstPlaceWins = firstPlaceWinsByHorse.get(h.id) ?? 0;
+        const firstPlaceWins = winsByHorse.get(h.id) ?? 0;
+        const newest = newestByHorse.get(h.id);
         return {
           ...withAgeYears(withHealth(h)),
           studFee: h.studFee ?? 0,
@@ -167,7 +142,15 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
           }),
           // Explicit null (not undefined) so the frontend key always exists
           // and deriveLatestChapter can branch on its presence.
-          latestEvent: latestEventByHorse.get(h.id) ?? null,
+          latestEvent: newest
+            ? {
+                type: 'competition',
+                showName: newest.showName,
+                discipline: newest.discipline,
+                placement: newest.placement ?? null,
+                date: newest.runDate ? new Date(newest.runDate).toISOString() : null,
+              }
+            : null,
           // Equoria-55bo.6: real championship signal derived from actual
           // 1st-place CompetitionResult rows (NOT a hardcoded flag). The
           // frontend wraps a qualifying card in GoldBorderFrame when

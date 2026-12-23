@@ -124,25 +124,46 @@ export async function getPendingStudRequestsForDams(damIds, client = prisma) {
 }
 
 /**
- * Batch fetch the recent-results stream for a page of horse ids
- * (Equoria-55bo.5/.6: one query feeds both latestEvent + firstPlaceWins
- * — no N+1).
+ * What the horse list shows of each listed horse's show history (Equoria-55bo.5/.6,
+ * Equoria-90smo): the newest result and the number of first places. Two reads for the
+ * whole page, each handing back at most one row per horse however long its history is.
+ *
+ * The newest result is a LATERAL LIMIT 1 per id, served by the [horseId, runDate desc]
+ * index. Prisma's `distinct` would read every row and filter it afterwards. Results at
+ * the same moment resolve to the higher result id.
  *
  * @param {number[]} horseIds
- * @returns {Promise<Array<{ horseId: number, showName: string|null, discipline: string|null, placement: number|null, runDate: Date|null }>>}
+ * @param {object} [client] - a Prisma or transaction client
+ * @returns {Promise<{
+ *   newestByHorse: Map<number, { horseId: number, showName: string, discipline: string, placement: number|null, runDate: Date }>,
+ *   winsByHorse: Map<number, number>
+ * }>} a horse with no results is in neither map; one with no first place is not in winsByHorse
  */
-export function getRecentResultsForHorses(horseIds) {
-  return prisma.competitionResult.findMany({
-    where: { horseId: { in: horseIds } },
-    orderBy: { runDate: 'desc' },
-    select: {
-      horseId: true,
-      showName: true,
-      discipline: true,
-      placement: true,
-      runDate: true,
-    },
-  });
+export async function getResultSummariesForHorses(horseIds, client = prisma) {
+  if (horseIds.length === 0) {
+    return { newestByHorse: new Map(), winsByHorse: new Map() };
+  }
+  const [newest, wins] = await Promise.all([
+    client.$queryRaw`
+      SELECT newest.*
+      FROM unnest(${horseIds}::int[]) AS listed("id")
+      CROSS JOIN LATERAL (
+        SELECT "horseId", "showName", "discipline", "placement", "runDate"
+        FROM "competition_results"
+        WHERE "horseId" = listed."id"
+        ORDER BY "runDate" DESC, "id" DESC
+        LIMIT 1
+      ) AS newest`,
+    client.competitionResult.groupBy({
+      by: ['horseId'],
+      where: { horseId: { in: horseIds }, placement: 1 },
+      _count: { _all: true },
+    }),
+  ]);
+  return {
+    newestByHorse: new Map(newest.map(r => [r.horseId, r])),
+    winsByHorse: new Map(wins.map(r => [r.horseId, r._count._all])),
+  };
 }
 
 /**
