@@ -17,6 +17,7 @@ import {
   type RegisterFormData,
 } from '../lib/validation-schemas';
 import { passwordPolicy } from '../lib/constants';
+import { registerRefusal } from '../lib/http/authErrorMessages';
 import { useRegister } from '../hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
@@ -93,23 +94,8 @@ const RegisterPage: React.FC = () => {
             ? navigate('/login', { state: { accountReady: true } })
             : navigate('/verify-email'),
         onError: (err) => {
-          // Story 21S-9: flattened branches. Server returns one of several
-          // duplicate phrasings ("already exists", "already in use",
-          // "already taken"/"is taken") — treat any of them as a duplicate
-          // signal, then route to the right inline field by which identifier
-          // the message mentions. Non-duplicate errors fall through to the
-          // top-level error banner.
-          const message = (err.message ?? '').toLowerCase();
-          const isDuplicate =
-            message.includes('already exists') ||
-            message.includes('already in use') ||
-            message.includes('taken');
-
-          if (isDuplicate && message.includes('email')) {
-            setValidationErrors({ email: 'This email address is already registered.' });
-          } else if (isDuplicate && message.includes('username')) {
-            setValidationErrors({ username: 'This username is already taken.' });
-          }
+          const { field, fieldMessage } = registerRefusal(err);
+          if (field && fieldMessage) setValidationErrors({ [field]: fieldMessage });
         },
       }
     );
@@ -131,8 +117,8 @@ const RegisterPage: React.FC = () => {
 
   return (
     <AuthLayout title="Join the Realm" subtitle="Create your account and begin your journey">
-      {/* API error — AuthError renders role="alert" with text-role-danger token */}
-      <AuthError error={error} fallbackMessage="Registration failed. Please try again." />
+      {/* The server's refusal in authored words (Equoria-abw20); AuthError is role="alert". */}
+      <AuthError error={error ? { message: registerRefusal(error).banner } : null} />
 
       <form onSubmit={handleSubmit} className="auth-form">
         {/* First + Last name — side by side (FormField + Input, Equoria-o5hub.12) */}

@@ -15,6 +15,7 @@
  * authenticator-app sign-in, owner ruling 2026-10-29, q305.)
  */
 
+import { passwordPolicy } from '../constants.js';
 import { formatDateTime } from '../formatDate.js';
 import type { ApiError } from './types.js';
 import { userMessageFor } from './userMessage.js';
@@ -269,4 +270,92 @@ export function resetPasswordMessage(error: ApiError | null | undefined): string
     return error.message;
   }
   return userMessageFor(error).message;
+}
+
+export interface RegisterRefusal {
+  banner: string;
+  field?: 'email' | 'username' | 'password' | 'firstName' | 'lastName' | 'dateOfBirth';
+  fieldMessage?: string;
+}
+
+/**
+ * The field a sign-up 400 is about, and what to say under it. Each key is how the
+ * server's validator message for that field begins (authRoutes.mjs).
+ */
+const registerFieldRefusals: Array<[string, NonNullable<RegisterRefusal['field']>, string]> = [
+  ['valid email is required', 'email', 'Enter a valid email address.'],
+  [
+    'username must be',
+    'username',
+    'Use 3 to 30 letters, numbers or underscores for your username.',
+  ],
+  [
+    'username can only',
+    'username',
+    'Use 3 to 30 letters, numbers or underscores for your username.',
+  ],
+  [
+    'password must',
+    'password',
+    `Use ${passwordPolicy.minLength} to ${passwordPolicy.maxLength} characters, with a lowercase letter, an uppercase letter, a number and a special character (@$!%*?&).`,
+  ],
+  ['first name must', 'firstName', 'Enter a first name of 1 to 50 characters.'],
+  ['last name must', 'lastName', 'Enter a last name of 1 to 50 characters.'],
+  ['date of birth', 'dateOfBirth', 'Enter your date of birth as a real date.'],
+];
+
+/**
+ * Copy for a refused sign-up (Equoria-abw20). The server sends no code for most
+ * of these, so its text is compared here and never shown.
+ */
+export function registerRefusal(error: ApiError): RegisterRefusal {
+  const status = error.statusCode;
+  const words = (error.message ?? '').toLowerCase();
+
+  if (status === 0) {
+    return { banner: "Can't reach the stable. Check your connection and try again." };
+  }
+  const conduct = conductRefusalMessage(error);
+  if (conduct) {
+    return { banner: conduct };
+  }
+  if (status === 403 && error.code === 'accountLimitReached') {
+    return {
+      banner: 'This device already has four Equoria accounts, the most one player may have.',
+    };
+  }
+  if (status === 429) {
+    return { banner: 'Too many tries. Wait a few minutes, then try again.' };
+  }
+  if (status >= 500) {
+    return { banner: 'Registration failed on our side. Try again in a moment.' };
+  }
+  if (status === 400 || status === 409) {
+    if (/already exists|already in use|taken/.test(words)) {
+      const banner =
+        'An account with those details already exists. Change the marked field, or sign in.';
+      if (words.includes('email')) {
+        return {
+          banner,
+          field: 'email',
+          fieldMessage: 'This email address is already registered.',
+        };
+      }
+      if (words.includes('username')) {
+        return { banner, field: 'username', fieldMessage: 'This username is already taken.' };
+      }
+    }
+  }
+  if (status === 400) {
+    // The server's own age gate (COPPA); its wording names the age.
+    if (words.startsWith('you must be 13 or older')) {
+      return { banner: 'You must be 13 or older to create an account.' };
+    }
+    const refusal = registerFieldRefusals.find(([start]) => words.startsWith(start));
+    if (refusal) {
+      const [, field, fieldMessage] = refusal;
+      return { banner: 'Check the marked field, then try again.', field, fieldMessage };
+    }
+  }
+  return { banner: 'Check your details, then try again.' };
 }
