@@ -215,6 +215,43 @@ describe('portrait migrations', () => {
     }
   }, 120000);
 
+  it('the Abyssinian migration brings dun and roan back, from the old list or run twice (Equoria-r8khw)', async () => {
+    // Owner ruling 2026-12-23 (chat): "irl abyssinisns come in roan and dun. fix it".
+    const file = new URL('../../../data/breeds/Abyssinian.txt', import.meta.url);
+    const { profile: seed } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Abyssinian.txt');
+    const duns = ['Grulla', 'Red Dun', 'Bay Dun', 'Dunalino', 'Cremello Dun', 'Smoky Grulla', 'Smoky Cream Dun'];
+    const moreDuns = ['Dunskin', 'Perlino Dun', 'Seal Dun', 'Seal Brown Dunskin'];
+    const roans = ['Red Roan', 'Blue Roan', 'Red Dun Roan', 'Palomino Roan', 'Grulla Roan', 'Bay Dun Roan'];
+    const moreRoans = ['Bay Roan', 'Buckskin Roan', 'Perlino Roan', 'Seal Brown Roan'];
+    const added = [...duns, ...moreDuns, ...roans, ...moreRoans];
+    expect(added.every(color => seed.shadeBias[color])).toBe(true);
+    // The list of 2026-12-10 (20261217540000): Dun nd2/nd2 only, Roan rn/rn only, no dun or roan shades.
+    const oldList = {
+      ...seed,
+      allowedAlleles: { ...seed.allowedAlleles, D_Dun: ['nd2/nd2'], Rn_Roan: ['rn/rn'] },
+      alleleWeights: { ...seed.alleleWeights, D_Dun: { 'nd2/nd2': 1.0 }, Rn_Roan: { 'rn/rn': 1.0 } },
+      shadeBias: Object.fromEntries(Object.entries(seed.shadeBias).filter(([color]) => !added.includes(color))),
+    };
+    const breed = await prisma.breed.findUniqueOrThrow({ where: { name: 'Abyssinian' }, select: { id: true } });
+    for (const before of [oldList, seed]) {
+      let after;
+      await expect(
+        prisma.$transaction(
+          async tx => {
+            await tx.breed.update({ where: { id: breed.id }, data: { breedGeneticProfile: before } });
+            for (const statement of statementsOf('20261223100000_abyssinian_dun_and_roan')) {
+              await tx.$executeRawUnsafe(statement);
+            }
+            after = (await tx.breed.findUniqueOrThrow({ where: { id: breed.id } })).breedGeneticProfile;
+            throw keepsNothing;
+          },
+          { timeout: 60000 },
+        ),
+      ).rejects.toBe(keepsNothing);
+      expect(after).toEqual(seed);
+    }
+  }, 120000);
+
   /** Breeds that had no coat pictures before. */
   it.each([
     ['Abaga', 'Fading Black', 'Nonfading Black'],

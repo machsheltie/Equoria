@@ -341,6 +341,28 @@ const abyssinian = paintedBreed('/images/breeds/abyssinian', [
   'Light Seal Brown',
   'Mahogany Seal Brown',
   'Standard Seal Brown',
+  // Dun and roan (Equoria-r8khw, owner ruling 2026-12-23)
+  'Bay Dun',
+  'Cremello Dun',
+  'Dunalino',
+  'Dunskin',
+  'Grulla',
+  'Perlino Dun',
+  'Red Dun',
+  'Seal Brown Dunskin',
+  'Seal Dun',
+  'Smoky Cream Dun',
+  'Smoky Grulla',
+  'Bay Dun Roan',
+  'Bay Roan',
+  'Blue Roan',
+  'Buckskin Roan',
+  'Grulla Roan',
+  'Palomino Roan',
+  'Perlino Roan',
+  'Red Dun Roan',
+  'Red Roan',
+  'Seal Brown Roan',
 ]);
 
 const abacoBarb = paintedBreed('/images/breeds/abacoBarb', [

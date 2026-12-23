@@ -36,7 +36,9 @@ const breeds = [
     notRolledYet: [],
   },
   { breed: 'Adaev', paintings: 67, several: {}, notRolledYet: [] },
-  { breed: 'Abyssinian', paintings: 46, several: {}, notRolledYet: [] },
+  // Equoria-r8khw, owner 2026-12-23: "irl abyssinisns come in roan and dun. fix it". Old: 46 paintings, no dun
+  // or roan. New: 67, her 21 dun and roan paintings added, and every one rolls.
+  { breed: 'Abyssinian', paintings: 67, several: {}, notRolledYet: [] },
   // Equoria-vwqcr, owner 2026-12-22. Old: 20 paintings, Liver Chestnut never rolled. New: 25, and every one rolls.
   { breed: 'Abaco Barb', paintings: 25, several: {}, notRolledYet: [] },
   { breed: 'Abaga', paintings: 9, several: {}, notRolledYet: ['Sealskin'] },
