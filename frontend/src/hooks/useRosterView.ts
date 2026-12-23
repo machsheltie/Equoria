@@ -255,12 +255,17 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   const [typed, setTyped] = useState<string | null>(returned?.typed ?? null);
   const [arrived, setArrived] = useState<Arrival>({ visit: 0, scroll: returned?.scroll ?? null });
   const [savedMode, setSavedMode] = useState<RosterMode>(readSavedMode);
+  // The drawing Refine was pressed open on. The router draws its new address in its
+  // own time, and a big roster could scroll away first; the board opens in the press
+  // itself and stands on this until any newer address is drawn (Equoria-ky6lx).
+  const [openedOn, setOpenedOn] = useState<Location | null>(null);
 
   let current = shown;
   if (shown.owner !== null && shown.owner !== owner) {
     // Somebody else signed in while the roster was open: nothing of it stays.
     current = plainEntry(location.key, owner);
     setShown(current);
+    setOpenedOn(null);
     setTyped(null);
     setPage(1);
   } else if (shown.key !== location.key) {
@@ -279,6 +284,7 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
       params: closedRefine ? changeRosterLink(shown.params, { refine: null }) : next.params,
     };
     setShown(current);
+    setOpenedOn(null);
     // The menu's Stable link, or Back to another roster entry: a new visit.
     const isBack = navigationType === 'POP';
     const otherEntry = isBack && next.name !== shown.name && !closedRefine && !openedRefine;
@@ -458,8 +464,9 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
       });
     },
 
-    refineOpen: link.refineOpen,
+    refineOpen: link.refineOpen || openedOn === location,
     setRefineOpen: (open: boolean) => {
+      setOpenedOn(open ? location : null);
       if (open) write({ refine: 'open' }, true);
       // Take back the entry that opening it added, or Back would do nothing once.
       else if (latest.current.state.openedFrom) navigate(-1);

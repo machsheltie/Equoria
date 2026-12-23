@@ -189,6 +189,34 @@ describe('a press the router has not drawn yet (Equoria-8qmc0)', () => {
     expect(address()).toBe('/stable?refine=open');
   });
 
+  it('opens and closes Refine in the press itself (Equoria-ky6lx)', async () => {
+    view.setRefineOpen(true);
+    drawAgain();
+    expect(view.refineOpen).toBe(true);
+    // Closed as soon: the address has yet to be drawn, and Back to come.
+    view.setRefineOpen(false);
+    drawAgain();
+    expect(view.refineOpen).toBe(false);
+
+    await waitFor(() => expect(address()).toBe('/stable'));
+    await new Promise((done) => setTimeout(done, 100));
+    expect(view.refineOpen).toBe(false);
+  });
+
+  it('keeps Refine open in every drawing until Back closes it (Equoria-ky6lx)', async () => {
+    const drawings: boolean[] = [];
+    onDrawn = () => drawings.push(view.refineOpen);
+    view.setRefineOpen(true);
+    drawAgain();
+    await waitFor(() => expect(mark()?.openedFrom).toBeDefined());
+    await new Promise((done) => setTimeout(done, 100));
+    expect(drawings.length).toBeGreaterThan(1);
+    expect(drawings).not.toContain(false);
+
+    window.history.back();
+    await waitFor(() => expect(view.refineOpen).toBe(false));
+  });
+
   it('writes nothing over the entry the game was opened on (Equoria-nm1ro)', async () => {
     // Back to it, not yet drawn: the router gives such an entry no key.
     window.history.replaceState({ idx: 0 }, '', '/bank');
