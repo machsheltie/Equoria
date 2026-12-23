@@ -19,6 +19,9 @@ import { payoutUserIds, planPlacementPayouts } from './showSettlementRecovery.mj
 
 const payoutCategory = 'showPayoutPrize';
 
+/** Most ledger rows the nightly XP repair checks for their XpEvent in one read. */
+const repairReadSize = 1000;
+
 /** The placings a show's payouts already reached a player for: `[{ userId, placement, horseGone }]`. */
 export async function readPaidPlacings(client, showId) {
   const rows = await client.userTransaction.findMany({
@@ -68,17 +71,23 @@ export function planVanishedPlacings({ show, ordering, results, entries, paidPla
 }
 
 /**
+ * The XpEvent reason of a vanished placing's owner XP. It is the once-only key, so its wording
+ * must never change: a changed text would give every past placing its XP again.
+ */
+const vanishedXpReason = ({ showId, placement, isParade }) =>
+  `${isParade ? 'Parade' : 'Show'} ${showId} placing ${placement}: owner XP for a placed horse that was gone before payout`;
+
+/**
  * The owner XP a normal placing earns (20/15/10, never doubled), once per show + placing: the
  * XpEvent row is the record, written in the caller's transaction under the entrant's row lock.
- * The reason text is the once-only key, so its wording must never change: a changed text would
- * give every past placing its XP again. Returns whether it granted the XP.
+ * Returns whether it granted the XP.
  */
 async function grantVanishedOwnerXpInTx(tx, { showId, userId, placement, isParade }) {
   const ownerXp = computePlacementAwards(placement).userXp;
   if (!(ownerXp > 0)) {
     return false;
   }
-  const reason = `${isParade ? 'Parade' : 'Show'} ${showId} placing ${placement}: owner XP for a placed horse that was gone before payout`;
+  const reason = vanishedXpReason({ showId, placement, isParade });
   const given = await tx.xpEvent.findFirst({ where: { userId, reason }, select: { id: true } });
   if (given) {
     return false;
@@ -177,13 +186,28 @@ export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeS
   return paid;
 }
 
+/** Of these placings, those whose owner XP has no XpEvent yet. One read for the whole group. */
+async function withoutTheirXpEvent(placings) {
+  const events = await prisma.xpEvent.findMany({
+    where: {
+      userId: { in: [...new Set(placings.map(p => p.userId))] },
+      reason: { in: placings.map(vanishedXpReason) },
+    },
+    select: { userId: true, reason: true },
+  });
+  const given = new Set(events.map(e => `${e.userId} ${e.reason}`));
+  return placings.filter(p => !given.has(`${p.userId} ${vanishedXpReason(p)}`));
+}
+
 /**
  * Repair (Equoria-3s28k, Codex r14; Equoria-74dda): the first deploy for Parades, and the first
  * for player-hosted and club shows (Equoria-0mnse), paid a vanished placing's coins (ledger row
  * with horseGone: true) without the owner XP, and a show it finished no longer holds the staged
  * ordering the recovery reads, so the nightly recovery never revisits it; the nightly show job calls this. This reads the ledger rows
  * instead and grants each missing XP once, one transaction per placing, under the entrant's lock.
- * Safe to run every night: a placing that has its XpEvent is skipped.
+ * Safe to run every night: a placing that has its XpEvent, or whose place earns no XP, opens no
+ * transaction. A placing that fails does not stop the others: each is tried, then one error names
+ * those that failed, and the next night tries them again (Equoria-zj74v).
  *
  * @returns {Promise<number>} how many placings it granted XP to
  */
@@ -191,22 +215,46 @@ export async function repairVanishedShareOwnerXp({ showIds = null } = {}) {
   const rows = await prisma.userTransaction.findMany({
     where: { category: payoutCategory, metadata: { path: ['horseGone'], equals: true } },
     select: { userId: true, metadata: true },
+    orderBy: { id: 'asc' },
   });
+  const placings = rows
+    .map(({ userId, metadata }) => ({
+      userId,
+      showId: metadata?.showId,
+      placement: metadata?.placement,
+      isParade: !metadata?.showType, // only a Parade's rows carry no showType
+    }))
+    .filter(
+      ({ showId, placement }) =>
+        Number.isInteger(showId) &&
+        Number.isInteger(placement) &&
+        (!showIds || showIds.includes(showId)) &&
+        computePlacementAwards(placement).userXp > 0,
+    );
   let granted = 0;
-  for (const { userId, metadata } of rows) {
-    const { showId, placement, showType } = metadata ?? {};
-    if (!Number.isInteger(showId) || !Number.isInteger(placement)) {
-      continue;
+  const failures = [];
+  for (let start = 0; start < placings.length; start += repairReadSize) {
+    const missing = await withoutTheirXpEvent(placings.slice(start, start + repairReadSize));
+    for (const placing of missing) {
+      try {
+        granted += await prisma.$transaction(async tx => {
+          await lockUserRowsTx(tx, [placing.userId]);
+          return (await grantVanishedOwnerXpInTx(tx, placing)) ? 1 : 0;
+        });
+      } catch (error) {
+        failures.push({ placing, error });
+      }
     }
-    if (showIds && !showIds.includes(showId)) {
-      continue;
-    }
-    granted += await prisma.$transaction(async tx => {
-      await lockUserRowsTx(tx, [userId]);
-      // Only a Parade's rows carry no showType.
-      const placing = { showId, userId, placement, isParade: !showType };
-      return (await grantVanishedOwnerXpInTx(tx, placing)) ? 1 : 0;
-    });
+  }
+  if (failures.length > 0) {
+    const named = failures.map(
+      ({ placing, error }) =>
+        `show ${placing.showId} placing ${placing.placement} (${error.message.trim()})`,
+    );
+    throw new AggregateError(
+      failures.map(f => f.error),
+      `Owner XP repair failed for ${failures.length} vanished placing(s), ${granted} repaired: ${named.join('; ')}`,
+    );
   }
   return granted;
 }

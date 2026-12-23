@@ -69,9 +69,13 @@ export async function executeOvernightShows() {
   // paths, so from cron the sends are skipped and a failed run rethrows,
   // which runWithHeartbeat records as an error.
   // Equoria-3s28k: owner XP the first Parade deploy left unpaid on finished shows, held so the shows still run.
+  // Logged here, because a show run that fails too is what this job then throws (Equoria-zj74v).
   const repair = await repairVanishedShareOwnerXp().then(
     () => null,
-    error => error,
+    error => {
+      logger.error(`[CronJobService.executeOvernightShows] ${error.message}`);
+      return error;
+    },
   );
   await executeClosedShows(undefined, undefined);
   if (repair) {

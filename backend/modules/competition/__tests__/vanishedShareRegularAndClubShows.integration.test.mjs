@@ -18,7 +18,7 @@
 
 import { describe, it, expect, afterAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { repairVanishedShareOwnerXp } from '../shows/vanishedShare.mjs';
+import { payVanishedShareInTx, repairVanishedShareOwnerXp } from '../shows/vanishedShare.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { testRunQuarantinedShow, runQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
 import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
@@ -484,3 +484,85 @@ describe.each(showTypes)(
     );
   },
 );
+
+/** A finished show whose vanished second place has its coins and ledger row but not the owner XP. */
+async function finishedWithoutOwnerXp() {
+  const show = await buildRegularShow();
+  const { first, second, third } = await payOnlyTheWinner(show);
+  const { stagedOrdering } = await readShow(show.showId);
+  await prisma.horse.delete({ where: { id: second.horse.id } });
+  await poison(third.horse.id, 0);
+  await run(show.showId);
+  await forgetOwnerXp(second.owner.id);
+  const stagedOf = entrant => stagedOrdering.find(s => s.horseId === entrant.horse.id);
+  return { show, first, second, stagedOf };
+}
+
+describe('the nightly owner XP repair (Equoria-zj74v)', () => {
+  it('a row that fails, with the lower ledger id, does not stop a later one; the error names it, and only it is tried again', async () => {
+    const failing = await finishedWithoutOwnerXp();
+    const later = await finishedWithoutOwnerXp();
+    await prisma.user.update({ where: { id: failing.second.owner.id }, data: { xp: intMax } });
+
+    // As the nightly job calls it: no show named, every ledger row.
+    const error = await repairVanishedShareOwnerXp().then(
+      () => null,
+      thrown => thrown,
+    );
+    expect(await ownerXp(later.second.owner.id)).toEqual(once(15));
+    expect(await ownerXp(failing.second.owner.id)).toEqual({ xp: intMax, events: [] });
+    expect(error?.message).toContain(`show ${failing.show.showId} placing 2`);
+    expect(error.message).not.toContain(`show ${later.show.showId} placing`);
+
+    await prisma.user.update({ where: { id: failing.second.owner.id }, data: { xp: 0 } });
+    await repairVanishedShareOwnerXp();
+    await repairVanishedShareOwnerXp();
+    expect(await ownerXp(failing.second.owner.id)).toEqual(once(15));
+    expect(await ownerXp(later.second.owner.id)).toEqual(once(15));
+    // The once-only key: this text must never change.
+    const { reason } = await prisma.xpEvent.findFirst({ where: { userId: later.second.owner.id } });
+    expect(reason).toBe(`Show ${later.show.showId} placing 2: owner XP for a placed horse that was gone before payout`);
+  }, 240_000);
+
+  it('a placing that already has its XP event is left alone: no transaction waits for its player', async () => {
+    const { show, second } = await finishedWithoutOwnerXp();
+    const repair = () => repairVanishedShareOwnerXp({ showIds: [show.showId] });
+    expect(await repair()).toBe(1);
+
+    const held = await holdLock(barrierClient, userRowLock(second.owner.id));
+    let again;
+    let firstToHappen;
+    try {
+      again = repair().catch(error => error);
+      firstToHappen = await Promise.race([
+        again,
+        held.waitForQueued(1, 10_000).then(
+          () => 'queued on the player',
+          () => 'neither',
+        ),
+      ]);
+    } finally {
+      await held.release();
+    }
+    await again;
+    expect(firstToHappen).toBe(0);
+    expect(await ownerXp(second.owner.id)).toEqual(once(15));
+  }, 180_000);
+
+  it('a payout that finds the placing already paid gives only the missing XP, once, and none to a place paid with its horse there', async () => {
+    const { show, first, second, stagedOf } = await finishedWithoutOwnerXp();
+    const row = await readShow(show.showId);
+    const pay = (entrant, prize) => prisma.$transaction(tx => payVanishedShareInTx(tx, row, stagedOf(entrant), prize));
+    const money = { first: await moneyOf(first.owner.id), second: await moneyOf(second.owner.id) };
+
+    expect(await pay(second, show.prize * 0.3)).toBe(0);
+    expect(await ownerXp(second.owner.id)).toEqual(once(15));
+    expect(await pay(second, show.prize * 0.3)).toBe(0);
+    expect(await ownerXp(second.owner.id)).toEqual(once(15));
+    expect(await moneyOf(second.owner.id)).toBe(money.second);
+
+    expect(await pay(first, show.prize * 0.5)).toBe(0);
+    expect(await ownerXp(first.owner.id)).toEqual(once(20));
+    expect(await moneyOf(first.owner.id)).toBe(money.first);
+  }, 180_000);
+});

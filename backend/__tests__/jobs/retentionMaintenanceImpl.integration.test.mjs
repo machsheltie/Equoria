@@ -29,9 +29,10 @@
  * @gameWideLock exclusive
  */
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { jest, describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../packages/database/prismaClient.mjs';
+import logger from '../../utils/logger.mjs';
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { releaseShowEscrow } from '../helpers/releaseShowEscrow.mjs';
@@ -206,5 +207,116 @@ describe('INTEGRATION: retentionMaintenance impl (Equoria-urqic.3.3) — real DB
       expect(results[0].placement).toBe(1);
       expect(Number(results[0].prizeWon)).toBe(500);
     }, 60000);
+
+    describe('when the owner XP repair fails first (Equoria-zj74v)', () => {
+      const intMax = 2147483647;
+      const lostShowId = intMax; // the ledger row's show is long gone; no real show has this id
+      const showIds = [];
+      let repairUser;
+
+      beforeAll(async () => {
+        const uid = randomBytes(4).toString('hex');
+        // At the Int maximum the XP the repair owes this player overflows inside Postgres.
+        repairUser = await prisma.user.create({
+          data: {
+            emailVerified: true,
+            email: `${fixturePrefix}-repair-${uid}@test.com`,
+            username: `${fixturePrefix}-rep-${uid}`,
+            password: 'irrelevant-hash',
+            firstName: 'Cron',
+            lastName: 'RetMaintImpl',
+            xp: intMax,
+          },
+        });
+        await prisma.userTransaction.create({
+          data: {
+            userId: repairUser.id,
+            type: 'credit',
+            amount: 1,
+            category: 'showPayoutPrize',
+            description: `${fixturePrefix} vanished share`,
+            metadata: { showId: lostShowId, placement: 1, horseGone: true, showType: 'ridden' },
+          },
+        });
+      }, 30000);
+
+      afterAll(async () => {
+        const repairCleanup = createCleanupTracker();
+        repairCleanup.add(
+          () => prisma.competitionResult.deleteMany({ where: { showId: { in: showIds } } }),
+          'competitionResult',
+        );
+        repairCleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'showEntry');
+        repairCleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'show');
+        repairCleanup.add(
+          () => prisma.userTransaction.deleteMany({ where: { userId: repairUser.id } }),
+          'userTransaction',
+        );
+        repairCleanup.add(() => prisma.user.delete({ where: { id: repairUser.id } }), 'repairUser');
+        await repairCleanup.run();
+      }, 30000);
+
+      /** A due free show with one entrant. */
+      async function dueShow() {
+        const due = new Date(Date.now() - 2 * 60 * 60 * 1000);
+        const show = await createEscrowedShowRow(prisma, {
+          name: `${fixturePrefix}-Show-${randomBytes(4).toString('hex')}`,
+          discipline: 'Dressage',
+          entryFee: 0,
+          levelMin: 1,
+          levelMax: 999,
+          prize: 0,
+          runDate: due,
+          status: 'open',
+          openDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+          closeDate: due,
+          createdByUserId: execUser.id,
+        });
+        showIds.push(show.id);
+        await prisma.showEntry.create({
+          data: { showId: show.id, horseId: execHorse.id, userId: execUser.id, feePaid: 0 },
+        });
+        return show.id;
+      }
+
+      /** Run the job; what it threw and every error line it logged. */
+      async function runAndListen() {
+        const errorLog = jest.spyOn(logger, 'error');
+        try {
+          const thrown = await executeOvernightShows().then(
+            () => null,
+            error => error,
+          );
+          return { thrown, logged: errorLog.mock.calls.map(([line]) => String(line)) };
+        } finally {
+          errorLog.mockRestore();
+        }
+      }
+
+      const names = `show ${lostShowId} placing 1`;
+
+      it('the shows still run, and the repair error is logged and thrown', async () => {
+        const showId = await dueShow();
+        const { thrown, logged } = await runAndListen();
+        expect((await prisma.show.findUnique({ where: { id: showId } })).status).toBe('completed');
+        expect(thrown?.message).toContain(names);
+        expect(logged.filter(line => line.includes(names))).toHaveLength(1);
+      }, 60000);
+
+      it('a show that fails in the same run is what the job throws, and the repair error is still logged', async () => {
+        const showId = await dueShow();
+        // Its horse's experience overflows too, so the show's only placing cannot be settled.
+        await prisma.horse.update({ where: { id: execHorse.id }, data: { horseXp: intMax } });
+        try {
+          const { thrown, logged } = await runAndListen();
+          expect(await prisma.competitionResult.count({ where: { showId } })).toBe(0);
+          expect(thrown?.message).toContain('integer out of range');
+          expect(thrown.message).not.toContain(names);
+          expect(logged.filter(line => line.includes(names))).toHaveLength(1);
+        } finally {
+          await prisma.horse.update({ where: { id: execHorse.id }, data: { horseXp: 0 } });
+        }
+      }, 60000);
+    });
   });
 });
