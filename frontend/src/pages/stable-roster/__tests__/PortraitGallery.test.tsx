@@ -230,6 +230,47 @@ describe('the gallery', () => {
     expect(first).toHaveTextContent('1 days');
     expect(second).toHaveTextContent('2 days');
   });
+
+  // Opening Refine waited for all 300 bays to be drawn again (Equoria-ky6lx).
+  it('draws a bay again only when its horse or its words change', () => {
+    const drawn: number[] = [];
+    // A bay that is drawn reads its horse's name.
+    const watched = (id: number, name = `Horse ${id}`) =>
+      Object.defineProperty(makeHorse({ id }), 'name', {
+        get: () => {
+          drawn.push(id);
+          return name;
+        },
+      });
+    const stable = [watched(1), watched(2), watched(3)];
+    const page = (horses: HorseListItemDto[], restingId?: number) => (
+      <MemoryRouter>
+        <PortraitGallery
+          horses={horses}
+          statesOf={({ id }) => ({
+            ...wellStates,
+            training: id === restingId ? '3 days' : 'Ready',
+          })}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page(stable));
+    expect(new Set(drawn)).toEqual(new Set([1, 2, 3]));
+
+    // The page makes the list and the words anew each time it draws.
+    drawn.length = 0;
+    rerender(page([...stable]));
+    expect(drawn).toEqual([]);
+
+    rerender(page([...stable], 2));
+    expect(new Set(drawn)).toEqual(new Set([2]));
+    expect(screen.getAllByTestId('horse-card')[1]).toHaveTextContent('3 days');
+
+    drawn.length = 0;
+    rerender(page([watched(1, 'Emberdawn'), stable[1], stable[2]], 2));
+    expect(new Set(drawn)).toEqual(new Set([1]));
+    expect(screen.getAllByTestId('horse-card')[0]).toHaveTextContent('Emberdawn');
+  });
 });
 
 describe('authored, not stock', () => {

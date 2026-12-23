@@ -6,6 +6,7 @@
  * Breeding, always written out. No stat, price, color or genetics here; those
  * are in the Ledger and on the horse's page.
  */
+import { memo } from 'react';
 import { Link } from 'react-router';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import { isUnnamed } from '@/lib/horseNamePolicy';
@@ -63,7 +64,21 @@ function BayPicture({ horse }: { horse: PortraitHorse }) {
   );
 }
 
-export function PortraitBay({ horse, states }: { horse: PortraitHorse; states: PortraitStates }) {
+interface PortraitBayProps {
+  horse: PortraitHorse;
+  states: PortraitStates;
+}
+
+/** The same horse under the same three words: the page makes the words anew each time. */
+const isSameBay = (before: PortraitBayProps, after: PortraitBayProps) =>
+  before.horse === after.horse &&
+  stateLabels.every(({ key }) => before.states[key] === after.states[key]);
+
+/**
+ * Drawn again only when it would look different. Every bay is in the page, and a
+ * press on the rail or on Refine waited for all 300 of them (Equoria-ky6lx).
+ */
+export const PortraitBay = memo(function PortraitBay({ horse, states }: PortraitBayProps) {
   const unnamed = isUnnamed(horse.name);
   const breed = horse.breed?.name ?? 'breed not recorded';
 
@@ -126,4 +141,4 @@ export function PortraitBay({ horse, states }: { horse: PortraitHorse; states: P
       </Link>
     </RosterBay>
   );
-}
+}, isSameBay);
