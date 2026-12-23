@@ -251,13 +251,13 @@ export async function releaseGroom(req, res) {
     });
     // Looked up first, so another stable's groom is refused before anything is locked; decided
     // again under the locks.
-    const gone =
+    const released =
       groom !== null &&
       (await withRetryableTxMapping(
         prisma.$transaction(tx => letGroomGoTx(tx, { groomId, userId })),
         { message: 'Grooms are busy right now, please retry in a moment.' },
       ));
-    if (!gone) {
+    if (!released) {
       return res.status(404).json({ success: false, message: 'Groom not found', data: null });
     }
     logger.info(`[groomController.releaseGroom] Groom ${groomId} released by user ${userId}`);

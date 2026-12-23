@@ -234,8 +234,8 @@ export async function validateConformationEntry(
  * User row and confirmed the horse is still theirs, and before any money moves.
  *
  * The groom row is locked so a release or an unpaid-fee marking cannot land
- * between this check and the entry's commit (both write the Groom row; neither
- * takes the User row, so User -> Groom here cannot deadlock with them). The
+ * between this check and the entry's commit (both write the Groom row; both take
+ * the User row before it, as here, so they cannot deadlock with this). The
  * entry has locked the show row before this, as the settlement takes the show
  * before the grooms (Equoria-qc7cx). Every
  * rule then reads the rows as they are now: the groom still on the entrant's

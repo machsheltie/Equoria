@@ -11,8 +11,9 @@
  *    week. One click pays; the row updates in place, with no receipt or confirm step.
  *    The week ends Saturday night at midnight Eastern (Q-DESK-1077 A). A groom or rider left unpaid then cannot
  *    work or ride until paid, and leaves if the next week ends unpaid as well. Missed
- *    weeks are owed and are paid with the next press (GET /groom-salaries/pay-status,
- *    GET /riders/pay-status).
+ *    weeks are owed and are paid with the next press the coins cover (GET
+ *    /groom-salaries/pay-status, GET /riders/pay-status); until then they cannot work,
+ *    even with this week paid.
  *  - Trainers are paid per training session, when the player presses Train Horse, so
  *    they have no weekly pay state and none is shown. Leaving warnings are for unpaid
  *    grooms and riders, and only here.
@@ -100,6 +101,41 @@ function Row({
   );
 }
 
+/** This week is paid and only older weeks are owed: the button takes just those. */
+const onlyOlderPayLeft = (line: StaffPayLine) =>
+  line.owedDue > 0 && line.owedDue === line.amountDue;
+
+/**
+ * What a groom's unpaid weeks mean for them. With only older weeks owed they cannot work but do
+ * not leave this Sunday (owner rulings Q-DESK-1017 B, Q-DESK-1075 A).
+ */
+function groomPayNote(name: string, line: StaffPayLine): React.ReactNode {
+  if (onlyOlderPayLeft(line)) {
+    return (
+      <p className="text-sm text-[var(--status-warning)]">
+        {name} cannot work until the older pay is paid.
+      </p>
+    );
+  }
+  const owedAfterThisPress = line.owed - line.owedDue;
+  if (!line.feeUnpaid && owedAfterThisPress <= 0) return undefined;
+  return (
+    <>
+      {line.feeUnpaid && (
+        <p className="text-sm text-[var(--status-warning)]">
+          {name} leaves if this week ends unpaid as well.
+        </p>
+      )}
+      {owedAfterThisPress > 0 && (
+        <p className="text-sm text-[var(--status-warning)]">
+          {coins(owedAfterThisPress)} EQ for older weeks is still owed. {name} cannot work until it
+          is paid.
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
  * One groom's or rider's weekly pay: the fee on the button, one click, no receipt.
  * Disabled once this week is paid or while the balance is short; the fee still shows.
@@ -181,7 +217,10 @@ const StaffPage: React.FC = () => {
   const riderPayFor = (riderId: number) =>
     riderPay.data?.riders.find((entry) => entry.riderId === riderId);
 
-  const leavingSoon = (grooms.data ?? []).filter((groom) => groomPayFor(groom.id)?.feeUnpaid);
+  const leavingSoon = (grooms.data ?? []).filter((groom) => {
+    const pay = groomPayFor(groom.id);
+    return pay?.feeUnpaid && !onlyOlderPayLeft(pay);
+  });
   const ridersLeavingSoon = (riders.data ?? []).filter((rider) => Boolean(rider.feeUnpaidSince));
 
   const emptyRoll = (title: string, description: string, label: string, to: string) => (
@@ -310,13 +349,7 @@ const StaffPage: React.FC = () => {
                           payUnavailable(groomPay.isPending)
                         )
                       }
-                      note={
-                        pay?.feeUnpaid ? (
-                          <p className="text-sm text-[var(--status-warning)]">
-                            {groom.name} leaves if this week ends unpaid as well.
-                          </p>
-                        ) : undefined
-                      }
+                      note={pay ? groomPayNote(groom.name, pay) : undefined}
                     />
                   );
                 })}

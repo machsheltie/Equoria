@@ -15,9 +15,10 @@
  * should report them:
  *   - retired      — the game ended their career (Equoria-m9lz1).
  *   - inactive     — `isActive: false`.
- *   - fee unpaid   — the player's grace period: "The groom can't groom horse until
- *                    paid for that week but they don't officially lose the groom
- *                    once until they fail to pay for a whole week."
+ *   - fee unpaid   — some week is owed: "The groom can't groom horse until paid for
+ *                    that week but they don't officially lose the groom once until
+ *                    they fail to pay for a whole week." Every owed week, even when
+ *                    this one is paid (owner ruling Q-DESK-1017 B).
  *
  * @param {{ retired?: boolean, isActive?: boolean, feeUnpaidSince?: Date|null, name?: string }} groom
  * @returns {{ allowed: boolean, reason: string|null, code: string|null }}
@@ -44,9 +45,8 @@ export function checkGroomMayWork(groom) {
     return {
       allowed: false,
       reason:
-        `${groom.name ?? 'This groom'} is waiting on this week's fee and cannot work until it ` +
-        'is paid. They stay on your staff for one week; after a full week unpaid they return to ' +
-        'the grooms for hire.',
+        `${groom.name ?? 'This groom'} cannot work: this week's fee or an older one is owed. ` +
+        'They work again once every owed week is paid.',
       code: 'feeUnpaid',
     };
   }

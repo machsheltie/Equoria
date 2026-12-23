@@ -250,6 +250,48 @@ describe('StaffPage', () => {
     expect(within(unpaidRow).getByText(/leaves if this week ends unpaid/)).toBeInTheDocument();
   });
 
+  // Equoria-c7zy5, owner rulings Q-DESK-1017 B and Q-DESK-1075 A: with this week paid and an
+  // older week owed, the groom cannot work but does not leave this Sunday.
+  it('only an older week left to pay: no leaving warning, and the row says why it cannot work', async () => {
+    serveStaff({
+      grooms: [groom(1, 'Alice Thornton'), groom(2, 'Ben Marsh')],
+      groomLines: [
+        groomPay(1, { weeklyFee: 300, owed: 300, owedDue: 300, amountDue: 300, feeUnpaid: true }),
+        groomPay(2, { weeklyFee: 100, owed: 100, feeUnpaid: true }),
+      ],
+    });
+    renderPage();
+
+    const row = await screen.findByTestId('staff-groom-1');
+    expect(
+      await within(row).findByText('Alice Thornton cannot work until the older pay is paid.')
+    ).toBeInTheDocument();
+    expect(within(row).queryByText(/leaves if/)).not.toBeInTheDocument();
+    expect(within(row).getByTestId('pay-groom-1')).toHaveTextContent('Pay Groom · 300 EQ');
+    expect(within(row).getByTestId('pay-groom-1')).toBeEnabled();
+    const warning = screen.getByTestId('staff-leaving-warning');
+    expect(warning).toHaveTextContent('Ben Marsh');
+    expect(warning).not.toHaveTextContent('Alice Thornton');
+  });
+
+  it('older weeks the button does not take are named, with what they mean', async () => {
+    serveStaff({
+      grooms: [groom(1, 'Alice Thornton')],
+      groomLines: [
+        groomPay(1, { weeklyFee: 100, owed: 200, owedDue: 0, amountDue: 100, feeUnpaid: true }),
+      ],
+    });
+    renderPage();
+
+    const row = await screen.findByTestId('staff-groom-1');
+    expect(
+      await within(row).findByText(
+        '200 EQ for older weeks is still owed. Alice Thornton cannot work until it is paid.'
+      )
+    ).toBeInTheDocument();
+    expect(within(row).getByText(/leaves if this week ends unpaid/)).toBeInTheDocument();
+  });
+
   // Old contract (Equoria-rdg0d): riders had no weekly pay. Owner ruling 2026-10-27 (q111):
   // riders are paid weekly like grooms; 2026-10-28/29: by the player's Pay Rider button.
   // Trainers are still paid per training session.

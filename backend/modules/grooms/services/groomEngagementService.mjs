@@ -28,9 +28,9 @@
  *                     partial unique index
  *                     `groom_engagements_active_groomId_key … WHERE "endedAt" IS
  *                     NULL`.
- *   `Groom.feeUnpaidSince` — non-NULL means the engagement is inside the one-week
- *                     grace period: the groom is still on staff and STILL
- *                     BELONGS TO NOBODY, but may not work. See
+ *   `Groom.feeUnpaidSince` — non-NULL means some pay week is owed: the groom is
+ *                     still on staff and STILL BELONGS TO NOBODY, but may not
+ *                     work until every owed week is paid. See
  *                     `checkGroomMayWork` below.
  *
  *   The live pointer and the history are written in the SAME transaction by every
