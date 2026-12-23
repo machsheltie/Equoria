@@ -105,6 +105,25 @@ describe('GuidePage (Equoria-kd2dd)', () => {
     expect(container.textContent).not.toMatch(/Equoria-[a-z0-9]{5}/);
   });
 
+  // No rule is undecided now, so this adds one for the test: the page must still know how.
+  it('shows an undecided rule as a quiet note and never the owner question', () => {
+    const { blocks } = newPlayerGuide[0];
+    const ownerQuestion = 'PENDING OWNER: which of the two rules applies?';
+    blocks.push({ kind: 'pending', topic: 'How something works', ownerQuestion });
+    try {
+      const { container } = renderGuide();
+      const notes = container.querySelectorAll('[data-guide-pending]');
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toHaveTextContent(/still being decided/i);
+      expect(notes[0].querySelector('.guide-pending__topic')).toHaveTextContent(
+        /^How something works$/
+      );
+      expect(container.textContent).not.toContain(ownerQuestion);
+    } finally {
+      blocks.pop();
+    }
+  });
+
   it('opening /guide#section scrolls to that section and puts focus on its heading', () => {
     renderGuide('/guide#breeding');
 

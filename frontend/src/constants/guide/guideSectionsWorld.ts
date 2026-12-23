@@ -243,7 +243,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**Traits** are hidden at birth, unless a parent passed one on already showing, and are revealed through a young horse's care (see [Grooms](#grooms)). There are 20: Brave, Confident, Outgoing, Affectionate, Resilient, Fearful, Insecure, Aloof, Fragile, Skittish, Eager Learner, People Trusting, Adaptable, Heart, Focused, Excitable, Curious, Playful, Biddable and Competitive. The game describes each trait when it comes to light.",
+        text: "**Traits** are hidden at birth, unless a parent passed one on already showing, and are revealed through a young horse's care (see [Grooms](#grooms)). There are 20: Brave, Confident, Outgoing, Affectionate, Resilient, Fearful, Insecure, Aloof, Fragile, Skittish, Eager Learner, People Trusting, Adaptable, Heart, Focused, Excitable, Curious, Playful, Biddable and Competitive.",
       },
       {
         kind: 'list',

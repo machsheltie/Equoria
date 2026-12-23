@@ -219,9 +219,8 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
       )
       .map((block) => block.topic);
     // Old contract: 'What each trait does' stayed open (q117). Stacey's ruling
-    // Q-DESK-1115 A: the box goes, and the game describes each trait as it comes to light.
+    // Q-DESK-1115 A: the box goes.
     expect(topics).toEqual([]);
-    expect(allText.join(' ')).toContain('The game describes each trait when it comes to light.');
   });
 
   it('no longer lists the settled questions as undecided', () => {
