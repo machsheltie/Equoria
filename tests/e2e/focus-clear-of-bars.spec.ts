@@ -320,11 +320,11 @@ test.describe('A bar that loses a row after a chapter has landed (Equoria-15h6t)
 });
 
 /**
- * The Horse Roster counts the bars in scroll margins of its own, under its
- * pinned rail. The page's room must not be added on top of them: going along the
- * Ledger's horses brings the board back, with the shell's room, to where it
- * stands without it: somewhere from flush under the rail to flush above the
- * ribbon (which of the two depends on how far the browser scrolled first). The
+ * The Horse Roster's scroll margins count only its own pinned rail; the bars are
+ * the page's room (navigation.css), and must not be added twice. Going along the
+ * Ledger's horses brings the board back to somewhere from flush under the rail to
+ * flush above the ribbon (which of the two depends on how far the browser scrolled
+ * first), as the bars and the rail are measured on the screen. The
  * Ledger is on no live page yet (Equoria-1sx3d.9), so its own
  * harness mounts it over a page of the shell, as roster-ledger.spec.ts does.
  */
@@ -338,8 +338,14 @@ test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', ()
     feedHealth: 'Good',
   }));
 
+  interface Place {
+    top: number;
+    /** Its top when it stands flush under the rail, and flush above the ribbon. */
+    flush: [number, number];
+  }
+
   /** Where the board stands after each Tab that had to bring it back into view. */
-  async function ledgerPlaces(page: Page, screen: Screen, shell: boolean): Promise<number[]> {
+  async function ledgerPlaces(page: Page, screen: Screen, shell: boolean): Promise<Place[]> {
     await open(page, '/bank', 'main h1', screen);
     if (!shell) {
       await page.evaluate(() =>
@@ -348,7 +354,7 @@ test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', ()
     }
     // A string, so the test runner leaves the import for the browser and Vite.
     await page.evaluate(
-      `import('/src/pages/stable-roster/__tests__/rosterLedgerHarness.tsx').then((harness) =>
+      `import('/src/pages/stable-roster/__tests__/rosterHarness.tsx').then((harness) =>
         harness.mountRosterLedger(${JSON.stringify({ horses, trainable: {} })}))`
     );
     await expect(page.getByRole('table', { name: 'Horse ledger' })).toBeVisible();
@@ -370,7 +376,7 @@ test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', ()
     }
     expect(await inARow(), 'the keyboard reaches a horse').toBe(true);
 
-    const places: number[] = [];
+    const places: Place[] = [];
     for (const push of [-200, 200, -200, 200]) {
       await page.evaluate((by) => window.scrollBy(0, by), push);
       await settled(page);
@@ -378,9 +384,21 @@ test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', ()
       expect(await inARow()).toBe(true);
       await settled(page);
       places.push(
-        await page.evaluate(() =>
-          Math.round(document.querySelector('.roster-ledger')!.getBoundingClientRect().top)
-        )
+        await page.evaluate(() => {
+          const box = (query: string) => document.querySelector(query)!.getBoundingClientRect();
+          const rail = document.querySelector('.roster-pinned')!;
+          const isPinned = getComputedStyle(rail).position === 'sticky';
+          const underRail =
+            box('.roster-pin-probe').bottom + (isPinned ? box('.roster-pinned').height : 0);
+          const ribbon = [...document.querySelectorAll('[data-harness] > div')].find(
+            (each) => getComputedStyle(each).position === 'fixed'
+          )!;
+          const board = box('.roster-ledger');
+          return {
+            top: Math.round(board.top),
+            flush: [underRail, ribbon.getBoundingClientRect().top - board.height],
+          };
+        })
       );
     }
     return places;
@@ -392,8 +410,9 @@ test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', ()
     { width: 1280, height: 650, text: 16 },
   ]) {
     test(`at ${screenName(screen)}`, async ({ page }) => {
-      const alone = await ledgerPlaces(page, screen, false);
-      const inShell = await ledgerPlaces(page, screen, true);
+      const alone = (await ledgerPlaces(page, screen, false)).map(({ top }) => top);
+      const places = await ledgerPlaces(page, screen, true);
+      const inShell = places.map(({ top }) => top);
 
       // The page's own small gap may show; a bar counted twice is 70 px or more.
       const highest = Math.min(...alone) - 13;
@@ -401,6 +420,13 @@ test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', ()
       expect(
         inShell.filter((top) => top < highest || top > lowest),
         `board tops ${inShell} in the shell, ${alone} without its room`
+      ).toEqual([]);
+      // The same, against the bars themselves: each is counted, and only once.
+      expect(
+        places.filter(
+          ({ top, flush }) => top < Math.min(...flush) - 13 || top > Math.max(...flush) + 13
+        ),
+        'board tops out of reach of flush'
       ).toEqual([]);
     });
   }

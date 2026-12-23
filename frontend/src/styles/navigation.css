@@ -32,27 +32,6 @@ html:has(.app-shell) {
   scroll-margin-top: calc(-1 * (var(--roster-pin-top) + var(--shell-scroll-gap, 0px)));
 }
 
-/* The Horse Roster's own margins (pages/stable-roster) count the bars as well.
-   Inside the shell the page's room already does, so they keep only what the
-   pinned rail adds; otherwise a focused horse would be pushed twice as far. */
-html:has(.app-shell) :is(.roster-bay, .roster-bay :is(a, button)) {
-  scroll-margin-top: calc(var(--roster-pinned-cover) + var(--space-2) - var(--shell-scroll-gap));
-  scroll-margin-bottom: calc(var(--space-2) - var(--shell-scroll-gap));
-}
-
-html:has(.app-shell) .roster-ledger {
-  scroll-margin-top: calc(var(--roster-pinned-cover) - var(--shell-scroll-gap));
-  scroll-margin-bottom: calc(-1 * var(--shell-scroll-gap));
-}
-
-/* The rail's own controls, while it is pinned (the screens roster.css pins it
-   on), are on screen already, like the top bar's. */
-@media (min-height: 30em) {
-  html:has(.app-shell) .roster-pinned :is(a[href], button, input, select) {
-    scroll-margin-top: calc(-1 * var(--shell-scroll-gap));
-  }
-}
-
 /* ── Touch targets ─────────────────────────────────────────────────────── */
 
 /* Every interactive nav control guarantees at least a 44px hit target without

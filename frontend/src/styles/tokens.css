@@ -1127,6 +1127,9 @@
 
   /* Where the pinned rail stops: the height of the top bar (navigation.css) */
   --roster-pin-top: calc(4.55rem + 2px);
+  /* What the page leaves between a bar and a control it scrolls into view. Set
+     where the bars are (navigation.css); no bars, no gap. */
+  --shell-scroll-gap: 0px;
   --roster-pinned-height: 136px; /* rail and utility row together */
 
   /* Bays */

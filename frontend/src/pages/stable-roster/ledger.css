@@ -46,8 +46,10 @@
   flex-direction: column;
   max-height: var(--roster-ledger-height);
   isolation: isolate;
-  scroll-margin-top: calc(var(--roster-pin-top) + var(--roster-pinned-cover));
-  scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+  /* Flush under the rail and above the ribbon. The page keeps the bars' room and
+     a small gap (navigation.css); the board is as tall as there is room for. */
+  scroll-margin-top: calc(var(--roster-pinned-cover) - var(--shell-scroll-gap));
+  scroll-margin-bottom: calc(-1 * var(--shell-scroll-gap));
 }
 
 @media (min-width: 1024px) {

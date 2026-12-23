@@ -119,6 +119,14 @@
   }
 }
 
+/* While pinned, its controls are on screen already: the page need not move to
+   give them the small gap it keeps under the top bar. */
+@media (min-height: 30em) {
+  .roster-pinned :is(a[href], button, input, select) {
+    scroll-margin-top: calc(-1 * var(--shell-scroll-gap));
+  }
+}
+
 /* After scrolling: the lamps go out and a shadow falls. The shape never changes. */
 .roster-pinned[data-scrolled] {
   background: var(--horse-page-ground);
@@ -493,11 +501,12 @@
   padding: 0 calc(var(--roster-bay-gap) / 2);
 }
 
-/* A focused horse is never left under the pinned rail or the ribbon. */
+/* A focused horse is never left under the pinned rail. The page keeps the room
+   for the bars and a small gap (navigation.css), so neither is counted here. */
 .roster-bay,
 .roster-bay :is(a, button) {
-  scroll-margin-top: calc(var(--roster-pin-top) + var(--roster-pinned-cover) + var(--space-2));
-  scroll-margin-bottom: calc(var(--bottom-nav-height) + var(--space-2));
+  scroll-margin-top: calc(var(--roster-pinned-cover) + var(--space-2) - var(--shell-scroll-gap));
+  scroll-margin-bottom: calc(var(--space-2) - var(--shell-scroll-gap));
 }
 
 .roster-bay__canopy {
