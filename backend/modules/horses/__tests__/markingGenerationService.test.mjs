@@ -28,11 +28,13 @@ import {
   generateMarkings,
   inheritMarkings,
   carriesAppaloosaGene,
+  limitFaceToSex,
 } from '../services/markingGenerationService.mjs';
 import { createHorseFromRequest } from '../services/createHorseService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import bcrypt from 'bcryptjs';
 import app from '../../../app.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 // ---------------------------------------------------------------------------
 // Deterministic RNG helper
 // ---------------------------------------------------------------------------
@@ -359,6 +361,86 @@ describe('founder leg limits (Q-DESK-701 B)', () => {
     expect(count(parent)).toBe(4);
     expect(count(inheritMarkings(parent, parent, profile, 'Bay', alwaysReturn(0.1)))).toBe(3);
     expect(count(inheritMarkings(null, null, profile, 'Bay', alwaysReturn(0.1)))).toBe(3);
+  });
+});
+
+describe('face white by sex (Q-DESK-964 A)', () => {
+  const plain = { none: 1, star: 0, strip: 0, blaze: 0, snip: 0 };
+  const allStar = { none: 0, star: 1, strip: 0, blaze: 0, snip: 0 };
+  const profile = { markingBias: { face: allStar, faceBySex: { male: plain } } };
+  const rolledFace = (source, sex) => generateMarkings(source, 'Bay', alwaysReturn(0.5), null, sex).faceMarking;
+
+  it.each([
+    ['Stallion', 'none'],
+    ['stallion', 'none'],
+    ['COLT', 'none'],
+    [' Colt ', 'none'],
+    ['Mare', 'star'],
+    ['MARE', 'star'],
+    ['filly', 'star'],
+    ['Gelding', 'star'],
+    ['', 'star'],
+    [null, 'star'],
+    [undefined, 'star'],
+  ])('a founder with sex %j rolls face %s when only males have a table of their own', (sex, face) => {
+    expect(rolledFace(profile, sex)).toBe(face);
+  });
+
+  it('reads the female table for mares and fillies only', () => {
+    const femaleTable = { markingBias: { face: plain, faceBySex: { female: allStar } } };
+    expect(['Mare', 'Filly', 'Stallion', 'Colt'].map(sex => rolledFace(femaleTable, sex))).toEqual([
+      'star',
+      'star',
+      'none',
+      'none',
+    ]);
+  });
+
+  it.each([
+    ['Colt', 'star', 'none'],
+    ['stallion', 'blaze', 'none'],
+    ['Colt', 'none', 'none'],
+    ['Filly', 'star', 'star'],
+    ['mare', 'star', 'star'],
+    ['Filly', 'strip', 'none'],
+    ['Gelding', 'star', 'star'],
+    [undefined, 'strip', 'none'],
+  ])('limitFaceToSex turns the inherited face of a %s from %s into %s', (sex, inherited, face) => {
+    const markings = { ...generateMarkings(null, 'Bay', alwaysReturn(0.1)), faceMarking: inherited };
+    const before = JSON.parse(JSON.stringify(markings));
+    expect(limitFaceToSex(markings, profile, sex)).toEqual({ ...before, faceMarking: face });
+    expect(markings).toEqual(before);
+  });
+
+  it('leaves a breed without the setting exactly as it was', () => {
+    const markings = generateMarkings(null, 'Bay', alwaysReturn(0));
+    for (const source of [null, {}, { markingBias: null }, { markingBias: { face: plain } }]) {
+      expect(limitFaceToSex({ ...markings, faceMarking: 'blaze' }, source, 'Colt').faceMarking).toBe('blaze');
+      expect(limitFaceToSex(markings, source, 'Colt')).toBe(markings);
+    }
+    const ordinary = { markingBias: { face: { none: 0.4, star: 0.3, strip: 0.1, blaze: 0.1, snip: 0.1 } } };
+    const roll = sex => {
+      const rng = seededRng(964);
+      return Array.from({ length: 200 }, () => generateMarkings(ordinary, 'Bay', rng, null, sex));
+    };
+    const unsexed = roll(undefined);
+    expect(new Set(unsexed.map(horse => horse.faceMarking)).size).toBe(5);
+    for (const sex of ['Stallion', 'Colt', 'Mare', 'Filly']) {
+      expect(roll(sex)).toEqual(unsexed);
+    }
+  });
+
+  it('draws the same number of face rolls for a stallion and a mare', () => {
+    const draws = sex => {
+      let count = 0;
+      const counting = () => {
+        count += 1;
+        return 0.5;
+      };
+      generateFaceMarking(profile.markingBias, counting, 0, sex);
+      return count;
+    };
+    expect([draws('Stallion'), draws('Mare')]).toEqual([1, 1]);
   });
 });
 

@@ -68,6 +68,8 @@ const APPYS = [
 const DWHITE = ['Dominant White'];
 const CHAMP = ['Gold Champagne', 'Amber Champagne', 'Classic Champagne'];
 
+const faceWords = ['none', 'star', 'strip', 'blaze', 'snip'];
+
 const has = (alleles, gene, pred) => (alleles[gene] || []).some(pred);
 const creamAllele = (a) => has(a, 'Cr_Cream', (x) => x.includes('Cr'));
 const dunAllele = (a) => has(a, 'D_Dun', (x) => x.includes('D/')); // D/nd1, D/nd2, D/D
@@ -155,6 +157,15 @@ for (const f of files.sort()) {
   const face = (j.markingBias || {}).face || {};
   const fsum = Object.values(face).reduce((x, y) => x + y, 0);
   if (Math.abs(fsum - 1) > 0.001) E.push(`face markings sum ${fsum.toFixed(3)} (≠1.0)`);
+  // The optional face tables by sex (Q-DESK-964 A) are whole tables too.
+  for (const [sex, table] of Object.entries((j.markingBias || {}).faceBySex || {})) {
+    if (sex !== 'male' && sex !== 'female') E.push(`faceBySex key "${sex}" (expect male/female)`);
+    for (const word of Object.keys(table))
+      if (!faceWords.includes(word))
+        E.push(`faceBySex.${sex} marking "${word}" is not a face marking`);
+    const sum = Object.values(table).reduce((x, y) => x + y, 0);
+    if (Math.abs(sum - 1) > 0.001) E.push(`faceBySex.${sex} sums ${sum.toFixed(3)} (≠1.0)`);
+  }
 
   // ---- SOFT (warn): allele present but no corresponding shade listed ----
   const W = [];

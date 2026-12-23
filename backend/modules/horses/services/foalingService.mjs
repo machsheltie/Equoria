@@ -48,7 +48,7 @@ import { generateTemperament } from './temperamentService.mjs';
 import { generateGenotype } from './genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from './breedingColorInheritanceService.mjs';
-import { generateMarkings, inheritMarkings } from './markingGenerationService.mjs';
+import { generateMarkings, inheritMarkings, limitFaceToSex } from './markingGenerationService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { calculatePregnancyEpigeneticChances } from './pregnancyBonus.mjs';
@@ -368,9 +368,10 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
         breedName,
       )
     : generateMarkings(...markingArgs, rolledSex, breedName);
-  const phenotype = { ...baseColor, ...markings };
 
   const resolvedSex = rolledSex ?? drawSex();
+  // Its face white follows the breed's table for its sex (Q-DESK-964 A); nothing is drawn.
+  const phenotype = { ...baseColor, ...limitFaceToSex(markings, breedGeneticProfile, resolvedSex) };
 
   // Equoria-tl5l8: birth discipline at +5; drawn last so seeded colour/sex rolls are unchanged.
   const birthDiscipline = await resolveFoalBirthDiscipline({

@@ -42,7 +42,7 @@ import { generateGenotype } from './genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from './breedingColorInheritanceService.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
-import { generateMarkings, inheritMarkings } from './markingGenerationService.mjs';
+import { generateMarkings, inheritMarkings, limitFaceToSex } from './markingGenerationService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -196,7 +196,11 @@ export async function createHorseFromRequest(reqBody, userId) {
       breedName,
     );
   }
-  const phenotype = { ...baseColor, ...markings };
+  // A foal's face white follows the breed's table for its sex (Q-DESK-964 A).
+  const phenotype = {
+    ...baseColor,
+    ...limitFaceToSex(markings, breedGeneticProfile, reqBody.sex),
+  };
 
   // Whitelist creation fields to prevent mass-assignment of protected fields
   // (e.g. totalEarnings, level, bondScore, epigeneticModifiers)

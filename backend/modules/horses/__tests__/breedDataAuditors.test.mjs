@@ -20,6 +20,8 @@
 
 import { describe, test, expect } from '@jest/globals';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -35,11 +37,11 @@ const repoRoot = join(HERE, '..', '..', '..', '..');
 const auditorScriptsDir = join(repoRoot, 'samples', 'Breeds');
 const breedsDataDir = join(repoRoot, 'backend', 'data', 'breeds');
 
-function runAuditor(scriptName) {
+function runAuditor(scriptName, breedDir = breedsDataDir) {
   const scriptPath = join(auditorScriptsDir, scriptName);
   return execFileSync(process.execPath, [scriptPath], {
     encoding: 'utf8',
-    env: { ...process.env, BREED_DIR: breedsDataDir },
+    env: { ...process.env, BREED_DIR: breedDir },
     maxBuffer: 10 * 1024 * 1024,
   });
 }
@@ -66,6 +68,41 @@ describe('breed-data auditors (Equoria-26qjf.4 AC3 — data guard)', () => {
     const m = out.match(/AUDIT:\s*(\d+)\s*hard errors/);
     expect(m).not.toBeNull();
     expect(Number(m[1])).toBe(0);
+  });
+
+  // Q-DESK-964 A (Equoria-hvo8m): markingBias.faceBySex holds a whole face table per sex.
+  describe('_audit_color_rules.mjs checks each face table by sex', () => {
+    const plain = { none: 1, star: 0, strip: 0, blaze: 0, snip: 0 };
+
+    function auditWithFaceBySex(faceBySex) {
+      const folder = mkdtempSync(join(tmpdir(), 'equoria-breed-audit-'));
+      try {
+        const source = readFileSync(join(breedsDataDir, 'Konik.txt'), 'utf8');
+        const [before, json, after] = source.split('$json$');
+        const profile = JSON.parse(json);
+        profile.markingBias.faceBySex = faceBySex;
+        writeFileSync(join(folder, 'Konik.txt'), [before, JSON.stringify(profile), after].join('$json$'));
+        return runAuditor('_audit_color_rules.mjs', folder);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    }
+
+    test('a whole table for each sex passes', () => {
+      expect(auditWithFaceBySex({ male: plain, female: { ...plain, none: 0.9, star: 0.1 } })).toMatch(
+        /AUDIT: 0 hard errors/,
+      );
+    });
+
+    test.each([
+      ['does not sum to 1', { male: { ...plain, none: 0.8 } }, /faceBySex\.male sums? 0\.800/],
+      ['names another sex', { stallion: plain }, /faceBySex key "stallion"/],
+      ['uses an unknown word', { male: { none: 0.9, bald: 0.1 } }, /faceBySex\.male marking "bald"/],
+    ])('a table that %s is one hard error', (_, faceBySex, message) => {
+      const out = auditWithFaceBySex(faceBySex);
+      expect(out).toMatch(/AUDIT: 1 hard errors/);
+      expect(out).toMatch(message);
+    });
   });
 
   test('_audit_base_color.mjs: 0 implausible, 0 map-keys-not-found', () => {

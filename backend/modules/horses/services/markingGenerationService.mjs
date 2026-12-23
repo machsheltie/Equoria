@@ -6,6 +6,7 @@
  *
  * All probabilities are driven by the breed's breedGeneticProfile JSONB:
  *   - markingBias.face                      — face marking weights
+ *   - markingBias.faceBySex               — optional male/female face weights
  *   - markingBias.legsGeneralProbability  — per-leg chance of any marking
  *   - markingBias.legSpecificProbabilities — type weights when a leg is marked
  *   - markingBias.maxLegsMarked           — cap on number of marked legs
@@ -159,6 +160,37 @@ export function sampleWeightedFromMap(weightMap, rng) {
 // Face marking
 // ---------------------------------------------------------------------------
 
+const sexLimitKeys = { Mare: 'female', Filly: 'female', Stallion: 'male', Colt: 'male' };
+
+/** 'male', 'female' or undefined, from a sex in any casing (the game has no geldings). */
+function sexLimitKey(sex) {
+  try {
+    return sexLimitKeys[canonicalizeHorseSexOrNull(sex)];
+  } catch {
+    return undefined; // Not one of the game's four sexes.
+  }
+}
+
+/** The face weights for a sex: its own table, else the breed's, else the defaults. */
+function faceWeightsFor(markingBias, sex) {
+  return markingBias?.faceBySex?.[sexLimitKey(sex)] ?? markingBias?.face ?? faceMarkingDefaults;
+}
+
+/**
+ * Clear a foal's face mark that its sex cannot have (Q-DESK-964 A). Draws nothing; a breed
+ * without faceBySex is returned as it came. W20 steps a mark up after the roll, so a larger mark
+ * of weight 0 would be cleared too: check that before giving faceBySex to a W20 breed.
+ */
+export function limitFaceToSex(markings, profile, sex) {
+  const bias = profile?.markingBias;
+  if (!bias?.faceBySex) {
+    return markings;
+  }
+  return faceWeightsFor(bias, sex)[markings.faceMarking] > 0
+    ? markings
+    : { ...markings, faceMarking: 'none' };
+}
+
 /**
  * Generate a face marking for a horse. A W20 horse (whiteLevel > 0) is less
  * often unmarked and its marking is `whiteLevel` steps bigger.
@@ -166,10 +198,11 @@ export function sampleWeightedFromMap(weightMap, rng) {
  * @param {Object|null} markingBias - breedGeneticProfile.markingBias
  * @param {Function} rng
  * @param {number} [whiteLevel=0] - whiteEnhancementLevel of the horse
+ * @param {string} [founderSex] - the horse's sex; omitted when markings are inherited
  * @returns {string} face marking: 'none'|'star'|'strip'|'blaze'|'snip'
  */
-export function generateFaceMarking(markingBias, rng, whiteLevel = 0) {
-  const faceWeights = enhancedFaceWeights(markingBias?.face ?? faceMarkingDefaults, whiteLevel);
+export function generateFaceMarking(markingBias, rng, whiteLevel = 0, founderSex) {
+  const faceWeights = enhancedFaceWeights(faceWeightsFor(markingBias, founderSex), whiteLevel);
   const face = sampleWeightedFromMap(faceWeights, rng) ?? 'none';
   return stepMarking(face, faceMarkingLadder, whiteLevel);
 }
@@ -177,8 +210,6 @@ export function generateFaceMarking(markingBias, rng, whiteLevel = 0) {
 // ---------------------------------------------------------------------------
 // Leg markings
 // ---------------------------------------------------------------------------
-
-const sexLimitKeys = { Mare: 'female', Filly: 'female', Stallion: 'male', Colt: 'male' };
 
 /**
  * Only horses whose markings are rolled from the breed (founders, and a foal whose
@@ -192,13 +223,7 @@ const sexLimitKeys = { Mare: 'female', Filly: 'female', Stallion: 'male', Colt: 
  */
 function maxMarkedLegs(markingBias, founderSex) {
   const limit = markingBias?.maxLegsMarked ?? legMarkingDefaults.maxLegsMarked;
-  let sex = null;
-  try {
-    sex = canonicalizeHorseSexOrNull(founderSex);
-  } catch {
-    // Not one of the game's four sexes.
-  }
-  return markingBias?.maxLegsMarkedBySex?.[sexLimitKeys[sex]] ?? limit;
+  return markingBias?.maxLegsMarkedBySex?.[sexLimitKey(founderSex)] ?? limit;
 }
 
 /**
@@ -310,7 +335,7 @@ export function generateMarkings(
   const whiteLevel = whiteEnhancementLevel(colorGenotype);
 
   const markings = {
-    faceMarking: generateFaceMarking(markingBias, rng, whiteLevel),
+    faceMarking: generateFaceMarking(markingBias, rng, whiteLevel, founderSex),
     legMarkings: generateLegMarkings(markingBias, rng, whiteLevel, founderSex),
     advancedMarkings: {
       ...generateAdvancedMarkings(advancedBias, rng, carriesAppaloosaGene(colorGenotype)),
