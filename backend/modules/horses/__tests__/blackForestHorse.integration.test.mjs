@@ -1,7 +1,11 @@
 /**
  * Black Forest Horse against the real database (Equoria-gfn41, Q-DESK-682 B): one breed data set. The database row is the
- * seed file; migration 20261217880000 turns the prior row into the seed, run twice. Real DB (equoria_test or its
- * private lane), no mocks.
+ * seed file; migration 20261217880000 turns the prior row into the values it wrote, run twice. Real DB (equoria_test or
+ * its private lane), no mocks.
+ *
+ * Equoria-0x7zy (owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: this migration ends at
+ * today's seed, e/e 0.85. New contract: batch 7a later took a second step to e/e 0.9, so the row holds 0.9 and this
+ * migration still writes the weights recorded in `replayed`.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -33,7 +37,13 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   'Black Forest Horse.txt',
 );
 
-// The row as it stood before this bead (the old contract).
+// What this migration writes: today's seed with the Extension weights of its own time.
+const replayed = {
+  ...profile,
+  alleleWeights: { ...profile.alleleWeights, E_Extension: { 'e/e': 0.85, 'E/e': 0.12, 'E/E': 0.03 } },
+};
+
+// The row as it stood before that bead (the old contract).
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.E_Extension = { 'e/e': 0.8, 'E/e': 0.16, 'E/E': 0.04 };
@@ -63,15 +73,15 @@ describe('Black Forest Horse in the real database (Equoria-gfn41)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores the one-step Chestnut mix and the lower Silver carriage, and leaves Agouti and the derived mean alone', () => {
+  it('stores the second-step Chestnut mix and the lower Silver carriage, and leaves Agouti and the derived mean alone', () => {
     const { alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
-    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.85, 'E/e': 0.12, 'E/E': 0.03 });
+    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.9, 'E/e': 0.08, 'E/E': 0.02 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.97, 'Z/n': 0.03 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.3);
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches what it wrote and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -80,7 +90,7 @@ describe('Black Forest Horse in the real database (Equoria-gfn41)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -97,7 +107,7 @@ describe('Black Forest Horse in the real database (Equoria-gfn41)', () => {
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights.E_Extension).toEqual(profile.alleleWeights.E_Extension);
+      expect(result.breedGeneticProfile.alleleWeights.E_Extension).toEqual(replayed.alleleWeights.E_Extension);
       expect(result.breedGeneticProfile.alleleWeights.Z_Silver).toEqual(profile.alleleWeights.Z_Silver);
     });
   });

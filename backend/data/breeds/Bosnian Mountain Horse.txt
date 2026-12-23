@@ -14,6 +14,9 @@
 -- strip only (blaze and snip dropped, the rest scaled up); per-leg white 0.28 -> 0.15 with coronet and pastern only (sock and
 -- stocking dropped), so leg white is small and uncommon. Breeding keeps any non-lethal genotype whose alleles belong to the
 -- breed; this note covers starting horses only.
+-- Second step (Equoria-6rvlc, 2026-12-23): e/e 0.15 -> 0.1 (Q-DESK-692 A) and a/a 0.35 -> 0.386 (Q-DESK-682 B), so chestnut
+-- takes one more small step down and black receives it; the bay family and true Dun stay. The steps above were the first.
+-- Rabicano comes out: no pure-breed evidence (Q-DESK-760). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -43,8 +46,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.15, "E/e": 0.48, "E/E": 0.37},
-    "A_Agouti": {"a/a": 0.35, "A/a": 0.3309, "A/A": 0.1471, "A/At": 0.0743, "At/At": 0.0093, "At/a": 0.0836, "A+/A": 0.0015, "A+/a": 0.0033},
+    "E_Extension": {"e/e": 0.1, "E/e": 0.5082, "E/E": 0.3918},
+    "A_Agouti": {"a/a": 0.386, "A/a": 0.3125, "A/A": 0.139, "A/At": 0.0702, "At/At": 0.0088, "At/a": 0.0789, "A+/A": 0.0014, "A+/a": 0.0032},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"D/nd1": 0.02, "D/nd2": 0.03, "nd1/nd1": 0.098, "nd1/nd2": 0.147, "nd2/nd2": 0.705},
     "Z_Silver": {"n/n": 1.0},
@@ -75,11 +78,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.25,
     "flaxen": 0.10,
     "pangare": 0.12,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 544, "status": "derived"},
+    "bayBlackDistribution": {"value": 545, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 383, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}

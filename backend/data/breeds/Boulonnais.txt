@@ -1,3 +1,6 @@
+-- Colors (Equoria-efu4n, 2026-12-23): chestnut takes one small step up and black one small step down (Q-DESK-682 B); the
+-- bay family, grey and roan stay (Q-DESK-688). Rabicano comes out: no pure-breed evidence (Q-DESK-760).
+-- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -27,8 +30,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.30, "E/e": 0.40, "E/E": 0.30},
-    "A_Agouti": {"a/a": 0.55, "A/a": 0.2376, "A/A": 0.095, "A/At": 0.048, "At/At": 0.006, "At/a": 0.06, "A+/A": 0.001, "A+/a": 0.0024},
+    "E_Extension": {"e/e": 0.35, "E/e": 0.3714, "E/E": 0.2786},
+    "A_Agouti": {"a/a": 0.5153, "A/a": 0.2559, "A/A": 0.1024, "A/At": 0.0517, "At/At": 0.0065, "At/a": 0.0646, "A+/A": 0.001, "A+/a": 0.0026},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -59,11 +62,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.20,
     "flaxen": 0.12,
     "pangare": 0.08,
-    "rabicano": 0.05
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 550, "status": "derived"},
+    "bayBlackDistribution": {"value": 549, "status": "derived"},
     "sooty": {"value": 416, "status": "derived"},
     "pangare": {"value": 359, "status": "derived"},
     "flaxen": {"value": 383, "status": "derived"}

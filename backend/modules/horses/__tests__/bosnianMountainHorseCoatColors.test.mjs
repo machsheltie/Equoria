@@ -15,32 +15,39 @@
  * Fix round 2 (Q-DESK-682 B, the dark-base direction in Dot's audit): A_Agouti a/a 0.30 -> 0.35, one 5-point step; the other
  * agouti alleles give up the 5 points in proportion (A/a 0.36 -> 0.3342, A/A 0.16 -> 0.1486, A/At 0.08 -> 0.0743, At/At 0.01
  * -> 0.0093, At/a 0.09 -> 0.0836). Dot's 60% is a genotype count of two recessive Black alleles, not a Black share, so no
- * quoted number is used. Bay is then 55.71% of non-Chestnut non-Dun founders, Black 35%, Seal Brown 9.29%.
+ * quoted number is used. Bay was then 55.71% of non-Chestnut non-Dun founders, Black 35%, Seal Brown 9.29%.
+ *
+ * Equoria-6rvlc (owner rulings Q-DESK-692 A, 682 B and 760, which authorise changing this test). Old contract: e/e 0.15,
+ * E/e 0.48, E/E 0.37; a/a 0.35 and the other agouti pairs in proportion; rabicano 0.05; derived mean 544. New contract:
+ * a second small step for each, e/e 0.1, E/e 0.5082, E/E 0.3918 and a/a 0.386, so plain Chestnut goes 14.25 -> 9.5 and
+ * Black 28.2625 -> 33.003 while the bay family and true Dun stay; rabicano 0; derived mean 545.
  *
  * Colors by name (the engine names them): Chestnut, Bay, Black and six Seal Brown shades, Bay Dun, Grulla, Red Dun and
  * Seal Dun. Every share below is a hard-coded percent of the whole breed (or of the family on a forced stream), enumerated
- * over all E, A and D genotypes through the real namer (Chestnut 14.25, Bay 44.984325, Black 28.2625, Seal Brown 7.501675, Bay
- * Dun 2.367675, Grulla 1.4875, Seal Dun 0.394825, Red Dun 0.75), with the engine's own shade slots (Chestnut 4-3-3 of 10, Bay 4-3-3,
- * Dun families 3-4-3, Black 5-5, Seal Brown 7 equal); never read from the seed. Every shade check is capped at 0.15 points,
+ * over all E, A and D genotypes through the real namer (Chestnut 9.5, Bay 44.99865, Black 33.003, Seal Brown 7.49835, Bay
+ * Dun 2.36835, Grulla 1.737, Seal Dun 0.39465, Red Dun 0.5), with the shade weights the seed states (Seal Brown six equal); never read from the seed. Every shade check is capped at 0.15 points,
  * every family check at 0.3, each at 4.2 sampling deviations of its own share.
  *
- * Coverage table (every family with a shadeBias entry in the seed, listed by script; rolls; tolerances in points; "worst
- * other" is the result of two other seed sets, offsets 11 and 22 added to every seed, run as scratch copies):
- *   family (shadeBias)  founder share  stream (rolls)                     tolerance      sd multiple  worst other
- *   Chestnut            14.25%         whole-breed shade, 3 shades (1.2M)  0.1070-0.1500  4.16-4.20    all pass
- *   Bay                 44.984325%      whole-breed shade, 3 shades (1.2M)  0.1310-0.1473 4.20         all pass
- *   Seal Brown           7.501675%      whole-breed shade, 7 names (1.2M)   0.0395         4.20         all pass
- *   Black               28.2625%       whole-breed shade, 2 shades (1.2M)  0.1336         4.20         all pass
- *   Grulla               1.4875%       whole-breed name (1.2M)             0.0464         4.20         all pass
- *                                      forced loci, within family (2.0M)   0.1245-0.1449  4.20         all pass
- *   Red Dun              0.75%         whole-breed name (1.2M)             0.0345         4.20         all pass
- *                                      forced loci, within family (2.0M)   0.1245-0.1449  4.20         all pass
- *   Bay Dun              2.367675%      whole-breed name and 3 shades (1.2M) 0.0583 / 0.0322-0.0371 4.20  all pass
- *                                      forced loci, within family (2.0M)   0.1245-0.1449  4.20         all pass
- *   (no shadeBias entry) Seal Dun 0.394825% is a named check on the whole-breed stream (0.0240). Families under 5% of founders
+ * Coverage table (every family with a shadeBias entry in the seed, listed by script; rolls; tolerances in points; measured
+ * for Equoria-6rvlc). Five other seed sets (every seed + 11000 ... 55000) were run by script and none failed: the largest
+ * deviation used 69 percent of its tolerance (a Bay Dun shade on its forced stream, 0.101 points).
+ *   family (shadeBias)  founder share stream (rolls)                       tolerance      sd multiple
+ *   Chestnut            9.5%          whole-breed shades (1.245M)          0.0306-0.0646  4.20
+ *   Bay                 44.9986%      whole-breed shades (1.245M)          0.0236-0.1500  4.05-4.20
+ *   Seal Brown          7.4984%       whole-breed, 6 names (1.245M)        0.0418         4.20
+ *   Black               33.003%       whole-breed, 2 shades (1.245M)       0.1397         4.20
+ *   Grulla              1.737%        whole-breed name (1.245M)            0.0492         4.20
+ *                                     forced loci, within family (2.0M)    0.1188         4.20
+ *   Red Dun             0.5%          whole-breed name (1.245M)            0.0265         4.20
+ *                                     forced loci, within family (2.0M)    0.1361-0.1455  4.20
+ *   Bay Dun             2.3684%       whole-breed name (1.245M)            0.0572         4.20
+ *                                     whole-breed, 3 shades (1.245M)       0.0316-0.0365  4.20
+ *                                     forced loci, within family (2.0M)    0.1361-0.1455  4.20
+ *   Seal Dun            0.3946%       whole-breed name (1.245M)            0.0236         4.20
+ *   Families under 5% of founders
  *   (Bay Dun, Grulla, Red Dun) get a forced-loci within-family stream; the engine's own shade is proved equal to the direct
  *   roll by a lockstep of 30,000 real horses per family (zero mismatches).
- *   Genotype shares on the whole stream, fixed 0.3 points: Chestnut carriers (e/e) 15%, E/e 48%, E/E 37%, true Dun carriers
+ *   Genotype shares on the whole stream, fixed 0.3 points: Chestnut carriers (e/e) 10%, E/e 50.82%, E/E 39.18%, true Dun carriers
  *   5% (D/nd1 2%, D/nd2 3%). Grey and Roan carriers never roll. White: the real face and leg generators on 500,000 horses
  *   (2,000,000 legs): face none 58, star 26, strip 16, blaze and snip never; per leg coronet 8.25, pastern 6.75, sock and
  *   stocking never (tolerance 4.2 sampling deviations, cap 0.3 points).
@@ -51,12 +58,11 @@
  * chosen to pass).
  *
  * Documented cost: the real breed's color frequencies are unpublished; one step is the most the evidence supports
- * (Q-DESK-682 B), so true Dun is 5% and visible Chestnut 15%; later steps await Stacey.
+ * (Q-DESK-682 B), so true Dun is 5% and visible Chestnut 10%; later steps await Stacey.
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
- * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -121,31 +127,31 @@ const forcedStreams = [
 ];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 21.8513 },
-  { names: ['Golden Bay'], percent: 4.0135 },
-  { names: ['Mahogany Bay'], percent: 7.1351 },
-  { names: ['Blood Bay'], percent: 5.3513 },
-  { names: ['Copper Bay'], percent: 4.0135 },
-  { names: ['Honey Bay'], percent: 2.2297 },
-  { names: ['Wild Bay'], percent: 0.3898 },
-  { names: ['Red Chestnut'], percent: 4.56 },
-  { names: ['Light Chestnut'], percent: 1.5675 },
-  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 2.9925 },
-  { names: ['Standard Chestnut'], percent: 4.1325 },
-  { names: ['Golden Chestnut'], percent: 0.9975 },
-  { names: ['Nonfading Black'], percent: 14.13125 },
-  { names: ['Fading Black'], percent: 14.13125 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.2503 })),
-  { names: ['Bay Dun'], percent: 2.367675 },
-  { names: ['Grulla'], percent: 1.4875 },
-  { names: ['Red Dun'], percent: 0.75 },
-  { names: ['Seal Dun'], percent: 0.394825 },
+  { names: ['Standard Bay'], percent: 21.8566 },
+  { names: ['Golden Bay'], percent: 4.0145 },
+  { names: ['Mahogany Bay'], percent: 7.1368 },
+  { names: ['Blood Bay'], percent: 5.3526 },
+  { names: ['Copper Bay'], percent: 4.0145 },
+  { names: ['Honey Bay'], percent: 2.2303 },
+  { names: ['Wild Bay'], percent: 0.3933 },
+  { names: ['Red Chestnut'], percent: 3.04 },
+  { names: ['Light Chestnut'], percent: 1.045 },
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 1.995 },
+  { names: ['Standard Chestnut'], percent: 2.755 },
+  { names: ['Golden Chestnut'], percent: 0.665 },
+  { names: ['Nonfading Black'], percent: 16.5015 },
+  { names: ['Fading Black'], percent: 16.5015 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.2497 })),
+  { names: ['Bay Dun'], percent: 2.3684 },
+  { names: ['Grulla'], percent: 1.737 },
+  { names: ['Red Dun'], percent: 0.5 },
+  { names: ['Seal Dun'], percent: 0.3946 },
 ];
-// Bay Dun's own three shades on the whole-breed stream (0.3 / 0.4 / 0.3 of 2.367675).
+// Bay Dun's own three shades on the whole-breed stream (0.3 / 0.4 / 0.3 of 2.36835).
 const bayDunShades = [
-  { shade: 'light', percent: 0.7103025 },
-  { shade: 'standard', percent: 0.94707 },
-  { shade: 'dark', percent: 0.7103025 },
+  { shade: 'light', percent: 0.7105 },
+  { shade: 'standard', percent: 0.9474 },
+  { shade: 'dark', percent: 0.7105 },
 ];
 const familyShareTargets = [
   {
@@ -158,15 +164,15 @@ const familyShareTargets = [
       'Standard Chestnut',
       'Golden Chestnut',
     ],
-    percent: 14.25,
+    percent: 9.5,
   },
   {
     label: 'Bay (plain)',
     names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
-    percent: 44.984325,
+    percent: 44.9986,
   },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 7.501675 },
-  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 28.2625 },
+  { label: 'Seal Brown (plain)', names: sealNames, percent: 7.4984 },
+  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 33.003 },
   { label: 'True Dun (all names)', names: ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun'], percent: 5 },
   {
     label: 'Visible Chestnut (plain and Red Dun)',
@@ -179,13 +185,13 @@ const familyShareTargets = [
       'Golden Chestnut',
       'Red Dun',
     ],
-    percent: 15,
+    percent: 10,
   },
 ];
 const genotypeShareTargets = [
-  { label: 'Chestnut carriers (e/e)', percent: 15 },
-  { label: 'Chestnut carrier E/e', percent: 48 },
-  { label: 'No Chestnut gene E/E', percent: 37 },
+  { label: 'Chestnut carriers (e/e)', percent: 10 },
+  { label: 'Chestnut carrier E/e', percent: 50.82 },
+  { label: 'No Chestnut gene E/E', percent: 39.18 },
   { label: 'Dun carriers', percent: 5 },
   { label: 'D/nd1', percent: 2 },
   { label: 'D/nd2', percent: 3 },
@@ -339,11 +345,11 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
   });
 
-  it('takes one 5-point step off the recessive Chestnut pair (Q-DESK-692 A) and keeps the Extension weights summing to 1', () => {
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.15, 'E/e': 0.48, 'E/E': 0.37 });
+  it('takes a second 5-point step off the recessive Chestnut pair (Q-DESK-692 A) and keeps the Extension weights summing to 1', () => {
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.1, 'E/e': 0.5082, 'E/E': 0.3918 });
     const sum = Object.values(profile.alleleWeights.E_Extension).reduce((a, b) => a + b, 0);
     expect(sum).toBeCloseTo(1, 10);
-    expect(0.2 - profile.alleleWeights.E_Extension['e/e']).toBeCloseTo(0.05, 12);
+    expect(0.15 - profile.alleleWeights.E_Extension['e/e']).toBeCloseTo(0.05, 12);
   });
 
   it('seeds true Dun on both documented pairing routes in one small step (Q-DESK-682 B), never a quoted number', () => {
@@ -388,7 +394,7 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
       'D/nd2': genotypeCounts['D/nd2'],
     })[label] / wholeRolls;
 
-  it('rolls the Extension and Dun genotypes at their seeded shares (Chestnut e/e 15%, true Dun 5%)', () => {
+  it('rolls the Extension and Dun genotypes at their seeded shares (Chestnut e/e 10%, true Dun 5%)', () => {
     for (const { label, percent } of genotypeShareTargets) {
       expect([label, Math.abs(genotypeShare(label) - percent / 100) < tolerance]).toEqual([label, true]);
     }
@@ -549,25 +555,25 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
 
   it('rolls the seal brown modifier it does have by its own name, Seal Dun', () => {
     expect(rollingSealModifierNames).toEqual(['Seal Dun']);
-    near(['Seal Dun'], 0.394825, shadeCap);
+    near(['Seal Dun'], 0.3946, shadeCap);
   });
 
-  it('moves Agouti one 5-point step (a/a 0.35) and the derived mean with it (545 -> 546), and leaves Cream and the modifiers unchanged', () => {
+  it('moves Agouti a second step (a/a 0.35 -> 0.386) and the derived mean with it (544 -> 545), takes rabicano out, and leaves Cream and the other modifiers unchanged', () => {
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.35,
-      'A/a': 0.3309,
-      'A/A': 0.1471,
-      'A/At': 0.0743,
-      'At/At': 0.0093,
-      'At/a': 0.0836,
-      'A+/A': 0.0015,
-      'A+/a': 0.0033,
+      'a/a': 0.386,
+      'A/a': 0.3125,
+      'A/A': 0.139,
+      'A/At': 0.0702,
+      'At/At': 0.0088,
+      'At/a': 0.0789,
+      'A+/A': 0.0014,
+      'A+/a': 0.0032,
     });
-    // One Q-DESK-682 B step (old a/a 0.30): exactly 5 points to a/a, the weights still summing to 1.
-    expect(profile.alleleWeights.A_Agouti['a/a'] - 0.3).toBeCloseTo(0.05, 12);
+    // The second Q-DESK-682 B step (old a/a 0.35): 3.6 points to a/a, the weights still summing to 1.
+    expect(profile.alleleWeights.A_Agouti['a/a'] - 0.35).toBeCloseTo(0.036, 12);
     expect(Object.values(profile.alleleWeights.A_Agouti).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
-    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.1, pangare: 0.12, rabicano: 0.05 });
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });
+    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.1, pangare: 0.12, rabicano: 0 });
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });
   });
 });

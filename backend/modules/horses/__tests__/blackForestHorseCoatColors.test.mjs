@@ -3,58 +3,48 @@
  *
  * Old contract (seed on master): E_Extension e/e 0.80, E/e 0.16, E/E 0.04, so before Grey masking about 80% of starters
  * were Chestnut, 14% Bay family (0.20 x 0.70) and 6% Black (0.20 x 0.30); Z_Silver Z/n 0.08.
- * New ruling (Q-DESK-682 B): the filial breeding program (Zuchtprogramm, section 5) and the Baden-Wuerttemberg conservation
+ * First ruling (Equoria-gfn41, Q-DESK-682 B): the filial breeding program (Zuchtprogramm, section 5) and the Baden-Wuerttemberg conservation
  * partnership report a recessive Chestnut base in about 98% of active stock while keeping Bay, Black and Grey lines alive,
  * so Chestnut takes one 5-point step, never the quoted 98%: e/e 0.80 -> 0.85, the 0.05 from the Bay and Black families in
  * proportion (E/e 0.16 -> 0.12, E/E 0.04 -> 0.03): about 85% Chestnut, 10.5% Bay family
  * and 4.5% Black. Silver: a 250-horse study of pale-maned Chestnuts (Moemke and others, 2013)
  * found two one-copy carriers and no visible Silver, so Z/n carriage takes one 5-point step down, 0.08 -> 0.03, never to the
  * quoted 0.8%. Agouti (so the derived mean 544), Grey, Dun, markings and modifiers do not move.
- * Phenotype checks (real generator and namer): Chestnut shades, Bay shades, Black shades and the 7 Seal Brown shades are
+ *
+ * Equoria-0x7zy (owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: E_Extension e/e 0.85,
+ * E/e 0.12, E/E 0.03. New contract: a second small step the same way, e/e 0.9, E/e 0.08, E/E 0.02, so about 90% Chestnut,
+ * 7% Bay family and 3% Black before Grey. Silver, Agouti and Grey stay. Rabicano is out (Q-DESK-760; tested in
+ * breedBatchSevenMarkingsCoatColors.test.mjs).
+ *
+ * Phenotype checks (real generator and namer): Chestnut shades, Bay shades, Black shades and the 6 Seal Brown shades are
  * checked within their family on forced-loci streams at 0.15 points; Silver shows only on a Bay, Black or Seal Brown base (Silver
  * Bay, Silver Black, Silver Seal) and never on Chestnut, and Silver Seal, the one seal brown modifier this profile can roll,
  * has its own named check. Roan, dun, buckskin, dunskin and cream modifiers cannot roll (no Rn, no Cr, nd1/nd2 only).
- * Documented cost: the shares stay short of the reported 98% Chestnut base and 0.8% Silver; later steps await Stacey, since
+ * Documented cost: the shares still stay short of the reported 98% Chestnut base and 0.8% Silver; later steps await Stacey, since
  * the figures come from one program and one sample, not a studbook count.
  *
  * Drives the real generator with the real seed profile and fixed seeds. Expected values are hard-coded and nothing in the seed
- * is tuned to a seed. What was measured (scratch run of the same stream code on the 6 seed sets: these committed seeds and
- * 5 others, 101, 20262101, 777000, 3141592, 910000, every check passed on all 6):
- * - Founder weights, 260,000 whole-generator rolls, tolerance 0.3 points: 4.3 sd for Chestnut (the smallest margin), more for
- *   the rest; worst deviation 0.13 points.
- * - Family shares of the whole breed, 260,000 whole-generator rolls, tolerance 0.3 points: 4.0 sd for Chestnut (the smallest
- *   margin), 5.5 sd for Bay, more for the rest; worst deviation 0.235 points on the 5 other seeds.
- * - Shades within a family, forced-loci streams (1,700,000 Chestnut, 1,800,000 Bay, 1,800,000 Black, 900,000 Seal Brown
- *   rolls), tolerance 0.15 points: 4.0 sd at the weakest check, 4.1 to 6.5 sd for the others; worst deviation 0.082 points
- *   on the 5 other seeds (0.086 on these seeds).
- * - Silver stream (250,000 forced-loci rolls): Silver Bay 5.2 sd, Silver Black 7.2 sd (tolerance 0.3), Silver Seal 6.3 sd
- *   (0.15), Chestnut staying at 85 4.2 sd (0.3).
- * Coverage table: EVERY family with a shadeBias entry in the seed (six), measured by script. Founder share is the share of
- * all starters (exact product of the seed weights); sd = sqrt(p x (1 - p) / rolls) at the expected share, in points; margin =
- * tolerance / sd. Shade checks are within-family shares on forced-loci streams through the real generator and namer.
- *   family        founder  stream (file)                  rolls      shade expected (%)             tol   sd      margin
- *   Chestnut      82.450%  chestnut (Coat Colors)         1,700,000  Red 36.364, Light 18.182,      0.15  0.0369  4.07
- *                                                                    Dark 35.354, Liver 10.101            0.0296  5.07
- *                                                                                                         0.0367  4.09
- *                                                                                                         0.0231  6.49
- *   Bay            8.536%  bay (Coat Colors)              1,800,000  Standard 40, Golden 30,        0.15  0.0365  4.11
- *                                                                    Mahogany 30                          0.0342  4.39
- *   Seal Brown     1.344%  seal (Coat Colors)               900,000  each of 7 shades 14.286        0.15  0.0369  4.07
- *   Black          4.234%  black (Coat Colors)            1,800,000  Nonfading 50, Fading 50        0.15  0.0373  4.02
- *   Silver Bay     0.264%  silverBay (Shade Families)     1,800,000  light 30, standard 40,        0.15  0.0342  4.39
- *                                                                    dark 30                              0.0365  4.11
- *   Silver Black   0.131%  silverBlack (Shade Families)   1,800,000  light 30, standard 40, dark 30  0.15  0.0373  4.02
- * Whole-breed family shares (main stream, 260,000 rolls, tolerance 0.3): Chestnut 4.02, Bay 5.47, Black 7.60, Seal Brown
- * 13.28, Grey 8.97 sd. Silver stream (250,000 forced-loci rolls): Silver Bay share of Silver 5.22, Silver Black 7.24
- * (tolerance 0.3), Silver Seal 6.32 (0.15), Chestnut staying at 85 4.20 (0.3). Silver Seal has no shadeBias entry (named
- * check). The whole-breed rows for Silver Bay, Silver Black and Silver Seal were dropped: their expected shares (0.264, 0.131,
- * 0.042) sit under the 0.3 tolerance and could not fail; the silver stream pins them.
- * sd is the sampling standard deviation of the share at its expected value for that stream's roll count.
+ * is tuned to a seed.
+ * Coverage table: EVERY family with a shadeBias entry in the seed (seven), measured by script for Equoria-0x7zy. Founder share
+ * is the share of all starters (exact product of the seed weights); margin = tolerance / sampling deviation (sd) at the
+ * expected share; worst is the largest deviation over five other seed sets (every seed + 11000 ... 55000; none failed).
+ *   family        founder  stream (file)                 rolls      shade expected (%)                     tol   margin  worst
+ *   Chestnut      87.300%  chestnut (Coat Colors)        1,700,000  29 / 22.4 / 12.8 / 7 / 14.4 / 14.4     0.15  4.31    0.072
+ *   Bay            5.691%  bay (Coat Colors)             1,800,000  49 / 9 / 12 / 9 / 16 / 5 and Wild Bay  0.15  4.03    0.053
+ *   Seal Brown     0.896%  seal (Coat Colors)              990,000  each of 6 shades 16.667                0.15  4.00    0.073
+ *   Black          2.823%  black (Coat Colors)           1,800,000  50 / 50                                0.15  4.02    0.058
+ *   Silver Bay     0.176%  silverBay (Shade Families)    1,800,000  light 30, standard 40, dark 30         0.15  4.11    0.055
+ *   Silver Black   0.087%  silverBlack (Shade Families)  1,800,000  light 30, standard 40, dark 30         0.15  4.11    0.058
+ *   Silver Seal    0.028%  silverSeal (Shade Families)   1,800,000  light 30, standard 40, dark 30         0.15  4.11    0.089
+ * Whole-breed family shares (main stream, 260,000 rolls, tolerance 0.3): Chestnut 4.59, Bay 6.60, Black 9.24, Seal Brown
+ * 16.24, Grey 8.97 sd; worst 0.077. Silver stream (250,000 forced-loci rolls, tolerance 0.3): Silver Bay 6.29,
+ * Silver Black 8.79, Silver Seal 7.72 (0.15), Chestnut staying at 90 5.00 sd; worst 0.128. The whole-breed shares of the silver coats sit under the
+ * 0.3 tolerance and could not fail, so the silver stream pins them.
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
- * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ * Equoria-0x7zy: six even seal browns need 990,000 rolls (was 900,000) to keep the 0.15 tolerance at 4 sd.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -93,7 +83,7 @@ const counts = {
   chestnut: 1700000,
   bay: 1800000,
   black: 1800000,
-  seal: 900000,
+  seal: 990000,
   silver: 250000,
   silverSeal: 15000,
   silverChestnut: 15000,
@@ -118,7 +108,7 @@ const sealNames = [
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const silverNames = ['Silver Bay', 'Silver Black', 'Silver Seal'];
 const greyName = name => name.endsWith('Grey');
-const bayExtension = { 'E/e': 0.12, 'E/E': 0.03 };
+const bayExtension = { 'E/e': 0.08, 'E/E': 0.02 };
 const noGrey = { G_Gray: { 'g/g': 1 } };
 const noSilver = { Z_Silver: { 'n/n': 1 } };
 const streams = {
@@ -210,10 +200,10 @@ const rollStreams = profile => ({
 
 // Every share check: [group, label, stream, which names count, hard-coded expected percent, tolerance in points].
 const shareChecks = [
-  ['families', 'Chestnut', 'main', n => chestnutNames.includes(n), 82.45, familyCap],
-  ['families', 'Bay', 'main', n => bayNames.includes(n), 8.536, familyCap],
-  ['families', 'Seal Brown', 'main', n => sealNames.includes(n), 1.344, familyCap],
-  ['families', 'Black', 'main', n => blackNames.includes(n), 4.234, familyCap],
+  ['families', 'Chestnut', 'main', n => chestnutNames.includes(n), 87.3, familyCap],
+  ['families', 'Bay', 'main', n => bayNames.includes(n), 5.6905, familyCap],
+  ['families', 'Seal Brown', 'main', n => sealNames.includes(n), 0.8957, familyCap],
+  ['families', 'Black', 'main', n => blackNames.includes(n), 2.8227, familyCap],
   ['families', 'Grey', 'main', greyName, 3.0, familyCap],
   ['chestnut', 'Red Chestnut', 'chestnut', n => n === 'Red Chestnut', 22.4, phenotypeCap],
   ['chestnut', 'Light Chestnut', 'chestnut', n => n === 'Light Chestnut', 12.8, phenotypeCap],
@@ -231,10 +221,10 @@ const shareChecks = [
   ['black', 'Nonfading Black', 'black', n => n === 'Nonfading Black', 50, phenotypeCap],
   ['black', 'Fading Black', 'black', n => n === 'Fading Black', 50, phenotypeCap],
   ...sealNames.map(name => ['seal', name, 'seal', n => n === name, 100 / 6, phenotypeCap]),
-  ['silver', 'Silver Bay', 'silver', n => n === 'Silver Bay', 9.072, familyCap],
-  ['silver', 'Silver Black', 'silver', n => n === 'Silver Black', 4.5, familyCap],
-  ['silver', 'Silver Seal', 'silver', n => n === 'Silver Seal', 1.428, phenotypeCap],
-  ['silver', 'Chestnut masks Silver (stays 85)', 'silver', n => chestnutNames.includes(n), 85, familyCap],
+  ['silver', 'Silver Bay', 'silver', n => n === 'Silver Bay', 6.048, familyCap],
+  ['silver', 'Silver Black', 'silver', n => n === 'Silver Black', 3, familyCap],
+  ['silver', 'Silver Seal', 'silver', n => n === 'Silver Seal', 0.952, phenotypeCap],
+  ['silver', 'Chestnut masks Silver (stays 90)', 'silver', n => chestnutNames.includes(n), 90, familyCap],
 ];
 const measureShares = rolled =>
   shareChecks.map(([group, label, stream, test, expected, cap]) => {
@@ -284,20 +274,20 @@ describe('Black Forest Horse coat colors (Equoria-gfn41)', () => {
     expect(offList).toBe(0);
   });
 
-  it('takes one 5-point step toward Chestnut in the Extension weights and one step down in Silver', () => {
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.85, 'E/e': 0.12, 'E/E': 0.03 });
+  it('takes a second 5-point step toward Chestnut in the Extension weights and keeps Silver at its one step down', () => {
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.9, 'E/e': 0.08, 'E/E': 0.02 });
     const sum = Object.values(profile.alleleWeights.E_Extension).reduce((a, b) => a + b, 0);
     expect(sum).toBeCloseTo(1, 10);
     expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.97, 'Z/n': 0.03 });
   });
 
-  it('rolls Chestnut about 85% of starters (was 80%), never the quoted 98%', () => {
-    expect(Math.abs(chestnut / rolls - 0.85)).toBeLessThan(tolerance);
+  it('rolls Chestnut about 90% of starters (was 85%), never the quoted 98%', () => {
+    expect(Math.abs(chestnut / rolls - 0.9)).toBeLessThan(tolerance);
   });
 
-  it('rolls the Bay family about 10.5% and Black about 4.5%, each one proportional share lower than before', () => {
-    expect(Math.abs(bayFamily / rolls - 0.105)).toBeLessThan(tolerance);
-    expect(Math.abs(black / rolls - 0.045)).toBeLessThan(tolerance);
+  it('rolls the Bay family about 7% and Black about 3%, each one proportional share lower than before', () => {
+    expect(Math.abs(bayFamily / rolls - 0.07)).toBeLessThan(tolerance);
+    expect(Math.abs(black / rolls - 0.03)).toBeLessThan(tolerance);
   });
 
   it('carries one Silver copy in about 3% of starters (was 8%), never the quoted 0.8%', () => {

@@ -1,9 +1,12 @@
--- Equoria-juw85. Founder mix before Grey: Chestnut 55, Bay 35, Black 10 (was 50 / 35 / 15); Grey 5 (was 10).
+-- Equoria-juw85, first step. Founder mix before Grey: Chestnut 55, Bay 35, Black 10 (was 50 / 35 / 15); Grey 5 (was 10).
 -- Direction per the All-Russian Horse Breeding Institute selection program 2015-24 (section 2.3, Tables 9-10): core
 -- herd mostly Chestnut, Black very rare, Grey outside the core only. One 5-point step per family (Q-DESK-682), never
 -- to a quoted number; the research figures are dated mare counts, not foal rates, and are not used as targets.
--- e/e = 0.55 gives Chestnut; a/a = 0.10 / 0.45 = 0.2223 of E_ horses gives Black; the Seal Brown (At) split
--- of the Bay family keeps its old proportions. Chestnut shade weights unchanged (no published shade figures).
+-- In that step e/e = 0.55 gave Chestnut and a/a = 0.10 / 0.45 = 0.2223 of E_ horses gave Black; the Seal Brown (At) split
+-- of the Bay family keeps its old proportions.
+-- Second step (Equoria-70csq, 2026-12-23, Q-DESK-682 B): Chestnut 60, Bay 35, Black 5 before Grey; Grey stays 5.
+-- e/e = 0.6 and a/a = 0.05 / 0.4 = 0.125. Rabicano comes out: no pure-breed evidence (Q-DESK-760).
+-- Chestnut shade weights unchanged (no published shade figures).
 -- Palomino (3 of 148 private mares in 2004) is not added: no usable share, left to Dot's color research.
 -- Breeding keeps any non-lethal genotype whose alleles belong to the breed.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
@@ -35,8 +38,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.55, "E/e": 0.315, "E/E": 0.135},
-    "A_Agouti": {"a/a": 0.2223, "A/a": 0.3696, "A/A": 0.1971, "A/At": 0.0996, "At/At": 0.0124, "At/a": 0.0933, "A+/A": 0.002, "A+/a": 0.0037},
+    "E_Extension": {"e/e": 0.6, "E/e": 0.28, "E/E": 0.12},
+    "A_Agouti": {"a/a": 0.125, "A/a": 0.4158, "A/A": 0.2218, "A/At": 0.112, "At/At": 0.014, "At/a": 0.105, "A+/A": 0.0022, "A+/a": 0.0042},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
@@ -67,11 +70,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.15,
     "flaxen": 0.10,
     "pangare": 0.05,
-    "rabicano": 0.04
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 540, "status": "derived"},
+    "bayBlackDistribution": {"value": 537, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}

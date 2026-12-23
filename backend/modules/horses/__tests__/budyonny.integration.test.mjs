@@ -13,10 +13,13 @@ const migration = new URL(
 
 // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
 // breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+// Equoria-70csq (owner ruling Q-DESK-682 B; authorises changing this test). Old contract: this migration leaves today's
+// Extension weights. New contract: batch 7a later moved them, so this one still writes the weights recorded here.
 const replayed = {
   ...profile,
   alleleWeights: {
     ...profile.alleleWeights,
+    E_Extension: { 'e/e': 0.55, 'E/e': 0.315, 'E/E': 0.135 },
     A_Agouti: { 'a/a': 0.2223, 'A/a': 0.3733, 'A/A': 0.1991, 'A/At': 0.0996, 'At/At': 0.0124, 'At/a': 0.0933 },
   },
   appearanceTendencyMeans: {

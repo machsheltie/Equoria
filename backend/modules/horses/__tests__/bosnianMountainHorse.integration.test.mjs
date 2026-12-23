@@ -4,6 +4,9 @@
  * Dot's color audit, then Q-DESK-692 A Chestnut and white and the Q-DESK-682 B Dun step), so the data migrations and the
  * seed cannot drift apart.
  *
+ * Equoria-6rvlc (owner rulings Q-DESK-692 A and 682 B, which authorise changing this test). Old contract: e/e 0.15,
+ * E/e 0.48, E/E 0.37. New contract: a second small step, e/e 0.1, E/e 0.5082, E/E 0.3918.
+ *
  * Real DB (equoria_test or a private lane copy), no mocks.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -41,7 +44,7 @@ describe('Bosnian Mountain Horse in the real database (Equoria-6q7fq)', () => {
   it('carries no Grey, true Dun in one small step, fewer Chestnuts and only small white in the stored profile', () => {
     const profile = row.breedGeneticProfile;
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.15, 'E/e': 0.48, 'E/E': 0.37 });
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.1, 'E/e': 0.5082, 'E/E': 0.3918 });
     expect(profile.alleleWeights.D_Dun['D/nd1']).toBeCloseTo(0.02, 4);
     expect(profile.alleleWeights.D_Dun['D/nd2']).toBeCloseTo(0.03, 4);
     expect(profile.markingBias.face).toEqual({ none: 0.58, star: 0.26, strip: 0.16 });

@@ -52,9 +52,11 @@ const corrected = {
 };
 // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: the means above are
 // today's. New contract: wild bay came out of plain bay in these breeds, which lowers the mean again.
+// Equoria-6rvlc (Q-DESK-682 B and 692 A; authorises changing this test): Bosnian Mountain Horse 544 -> 545, because
+// batch 7a gave it more black.
 // appearanceTendencyMeansMatchRule.test.mjs checks every breed file's mean against the rule.
 const wildBayMeans = {
-  'Bosnian Mountain Horse': 544,
+  'Bosnian Mountain Horse': 545,
   'Camargue horse': 557,
   'Estonian Draft': 538,
   'French Trotter': 541,

@@ -1,3 +1,6 @@
+-- Colors (Equoria-0x7zy, 2026-12-23): chestnut takes one more small step up, out of bay and black (Q-DESK-682 B); silver,
+-- grey and agouti stay. Rabicano comes out: no pure-breed evidence (Q-DESK-760).
+-- Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -27,7 +30,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.85, "E/e": 0.12, "E/E": 0.03},
+    "E_Extension": {"e/e": 0.9, "E/e": 0.08, "E/E": 0.02},
     "A_Agouti": {"a/a": 0.3, "A/a": 0.3326, "A/A": 0.1774, "A/At": 0.0896, "At/At": 0.0112, "At/a": 0.084, "A+/A": 0.0018, "A+/a": 0.0034},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
@@ -59,7 +62,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.20,
     "flaxen": 0.90,
     "pangare": 0.05,
-    "rabicano": 0.03
+    "rabicano": 0
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
