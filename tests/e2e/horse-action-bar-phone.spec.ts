@@ -8,6 +8,10 @@
  * real horse page against the real backend, at three phone widths with normal
  * and double text size. A foal's list of activities, which opens above Groom
  * Horse, is measured too.
+ *
+ * Each button that is safe to press is also really pressed, by finger and by
+ * mouse, while only part of it is on the screen: the row must not move from
+ * under the press.
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
@@ -72,14 +76,16 @@ const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }
 
 test.use({ hasTouch: true });
 
-// A refused Feed takes the feed off the horse, so each test puts it back.
-test.beforeEach(async ({ horses }) => {
+// A refused Feed takes the feed off the horse, so each press of it needs it back.
+async function restoreFeed({ adultId }: Horses): Promise<void> {
   const prisma = await loadE2ePrisma();
   await prisma.horse.update({
-    where: { id: horses.adultId },
+    where: { id: adultId },
     data: { equippedFeedType: 'basic', lastFedDate: null },
   });
-});
+}
+
+test.beforeEach(async ({ horses }) => restoreFeed(horses));
 
 const row = '[data-testid="horse-action-bar"] > div';
 const buttons = `${row} button`;
@@ -155,6 +161,50 @@ async function swipeThrough(page: Page, direction: 1 | -1, seen: Set<string>): P
   throw new Error('the row never stopped scrolling');
 }
 
+/** How much of a button is left on the screen for a press. */
+const sliver = 24;
+
+/** What pressing each button of the adult's row brings. None of them spends anything. */
+const presses: Record<string, (_page: Page) => Promise<void>> = {
+  // There is no feed in stock, so the server refuses: nothing is used up.
+  'action-feed': (page) =>
+    expect.soft(page.locator(row).getByRole('alert')).toContainText('couldn'),
+  'action-train': (page) => expect.soft(page).toHaveURL(/\/(training|trainers)\?horseId=/),
+  'action-enter-competition': (page) => expect.soft(page).toHaveURL(/\/competitions\?horseId=/),
+  'action-assign-rider': (page) => expect.soft(page.getByRole('dialog')).toBeVisible(),
+  'action-assign-groom': (page) => expect.soft(page).toHaveURL(/\/grooms\?horseId=/),
+  'action-equip': (page) => expect.soft(page).toHaveURL(/\/horses\/\d+\/equip/),
+  'action-shoe-horse': (page) => expect.soft(page).toHaveURL(/\/farrier\?horseId=/),
+  'action-list-for-sale': (page) => expect.soft(page.getByRole('dialog')).toBeVisible(),
+};
+
+/**
+ * Scroll the row until only a sliver of the button shows, at the right edge of
+ * the screen or, for the first buttons, at the left; give the sliver's middle.
+ */
+const cutOff = (page: Page, testId: string) =>
+  page.getByTestId(testId).evaluate(async (button, shows) => {
+    const strip = button.closest('.horse-action-row')!;
+    const frame = strip.getBoundingClientRect();
+    const left = Math.max(frame.left, 0);
+    const right = Math.min(frame.right, window.innerWidth);
+    const box = () => button.getBoundingClientRect();
+    strip.scrollLeft += box().left - (right - shows);
+    if (box().left < right - shows - 2) strip.scrollLeft += box().right - (left + shows);
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const from = Math.max(box().left, left);
+    const to = Math.min(box().right, right);
+    const x = (from + to) / 2;
+    const y = box().top + box().height / 2;
+    return {
+      x,
+      y,
+      shown: to - from,
+      width: box().width,
+      hit: button.contains(document.elementFromPoint(x, y)),
+    };
+  }, sliver);
+
 test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cju5)', () => {
   for (const width of [320, 375, 390]) {
     for (const text of [16, 32]) {
@@ -214,6 +264,24 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
         expect(cutOff).toEqual([]);
       });
 
+      test(`a press on a partly shown button lands at ${screen}`, async ({ page, horses }) => {
+        test.setTimeout(240_000);
+        for (const pointer of ['finger', 'mouse'] as const) {
+          for (const [testId, brings] of Object.entries(presses)) {
+            await test.step(`${testId} by ${pointer}`, async () => {
+              await restoreFeed(horses);
+              await open(page, horses.adultId, width, text);
+              const at = await cutOff(page, testId);
+              expect(at.hit, `${testId} is under the press`).toBe(true);
+              expect(at.shown, `${testId} is only partly shown`).toBeLessThan(at.width - 1);
+              if (pointer === 'finger') await page.touchscreen.tap(at.x, at.y);
+              else await page.mouse.click(at.x, at.y);
+              await brings(page);
+            });
+          }
+        }
+      });
+
       test(`a refused Feed says so on screen at ${screen}`, async ({ page, horses }, testInfo) => {
         await open(page, horses.adultId, width, text);
         await page.getByTestId('action-feed').tap();
@@ -260,6 +328,21 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
       });
     }
   }
+
+  test("on a computer a foal's activities open by Groom Horse", async ({ page, horses }) => {
+    await open(page, horses.foalId, 1280, 16);
+    const press = page.getByTestId('action-groom-horse');
+    await press.click();
+    const picker = page.getByTestId('groom-activity-picker');
+    await expect(picker).toBeVisible();
+    const list = (await picker.boundingBox())!;
+    const button = (await press.boundingBox())!;
+    expect(Math.abs(list.x + list.width / 2 - (button.x + button.width / 2))).toBeLessThanOrEqual(
+      2
+    );
+    // Choosing would groom the foal for the day, so each choice is only tried.
+    for (const choice of await picker.locator('button').all()) await choice.click({ trial: true });
+  });
 
   test('on a computer the row stays in the middle', async ({ page, horses }) => {
     await open(page, horses.adultId, 1280, 16);
