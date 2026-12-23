@@ -8,25 +8,10 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { productionFiles, relativeProductionPath as relativePath } from './appearanceNotLiveTestUtils.mjs';
 
-const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const darkRegistryModules = ['appearanceAssayRegistry', 'appearanceAssayData', 'appearanceResearchWatchRegistry'];
-const skippedDirs = new Set(['node_modules', '__tests__', 'tests', 'coverage', 'coverage-security', 'scripts']);
-
-function productionFiles(dir = backendDir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return skippedDirs.has(entry.name) ? [] : productionFiles(path);
-    }
-    return /\.(mjs|js|cjs)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
-  });
-}
-
-const relativePath = path => relative(backendDir, path).split(sep).join('/');
 
 describe('Equoria-8xxnf.10 assay and research-watch registries stay dark until cutover (q404 / q440)', () => {
   const files = productionFiles();

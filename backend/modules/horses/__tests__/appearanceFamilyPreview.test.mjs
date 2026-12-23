@@ -141,7 +141,12 @@ describe('Equoria-8xxnf.44 | dark family appearance preview', () => {
         }),
         regional: regionalWhorls({ circularRight: 4 }),
         irisPigmentation: 0.2,
-        eyeMasks: masks('partBlue', 'brown'),
+        eyeMasks: {
+          ...masks('partBlue', 'brown'),
+          hooves: {
+            frontLeft: { horn: 'striped', coronetCoverage: 0.4, leopardStripes: 0 },
+          },
+        },
       }),
     );
 
@@ -154,6 +159,8 @@ describe('Equoria-8xxnf.44 | dark family appearance preview', () => {
       'savedMasks',
       'maskSources',
       'irisPigmentation',
+      'coronetCoverage',
+      'curlType',
     ]) {
       expect(keys).not.toContain(hiddenKey);
     }
@@ -211,8 +218,18 @@ describe('Equoria-8xxnf.44 | dark family appearance preview', () => {
       hairBlock: familyInputs[2].hairBlock,
       interpretation: familyInputs[2].interpretation,
     });
-    const { facialFurnishings: _newFace, longHairDetail: _newLongHair, ...previewLegacyHair } = family[2].hair;
-    const { facialFurnishings: _oldFace, longHairDetail: _oldLongHair, ...legacyHair } = foalLegacy;
+    const {
+      facialFurnishings: _newFace,
+      longHairDetail: _newLongHair,
+      curlType: _hiddenPreviewCurl,
+      ...previewLegacyHair
+    } = family[2].hair;
+    const {
+      facialFurnishings: _oldFace,
+      longHairDetail: _oldLongHair,
+      curlType: _hiddenLegacyCurl,
+      ...legacyHair
+    } = foalLegacy;
     expect(previewLegacyHair).toEqual(legacyHair);
 
     const curlyInput = previewInput({
@@ -233,7 +250,8 @@ describe('Equoria-8xxnf.44 | dark family appearance preview', () => {
       regional: regionalWhorls({}),
     });
     const feathered = appearanceFamilyPreviewObservation(featheredInput);
-    expect(curly.hair).toMatchObject({ coatTexture: 'curly', curlType: 'krt25Like' });
+    expect(curly.hair).toMatchObject({ coatTexture: 'curly' });
+    expect(curly.hair).not.toHaveProperty('curlType');
     expect(feathered.hair).toMatchObject({ feathering: 'heavy', coatTexture: 'straight' });
 
     const dilute = appearanceFamilyPreviewObservation(

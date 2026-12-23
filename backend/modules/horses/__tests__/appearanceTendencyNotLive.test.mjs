@@ -13,33 +13,20 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  backendDir,
+  matchingProductionFiles,
+  moduleImportPattern,
+  productionFiles,
+  relativeProductionPath,
+} from './appearanceNotLiveTestUtils.mjs';
 
-const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const skippedDirs = new Set(['node_modules', '__tests__', 'tests', 'coverage', 'coverage-security', 'scripts']);
 const tendencyName = /appearanceTendenc|TendencyRecord|readBreedTendencyMeans|legacySeedEvidence/;
-const tendencyImport = /from\s+['"][^'"]*appearanceTendency(Record|Model)\.mjs['"]/;
-
-/** Every production source file under `dir`; tests and CLI scripts excluded. */
-function productionFiles(dir = backendDir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return skippedDirs.has(entry.name) ? [] : productionFiles(path);
-    }
-    return /\.(mjs|js|cjs)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
-  });
-}
-
-const relativePath = path => relative(backendDir, path).split(sep).join('/');
+const tendencyImport = moduleImportPattern('appearanceTendency(?:Record|Model)');
 const files = productionFiles();
-const matching = pattern =>
-  files
-    .filter(file => pattern.test(readFileSync(file, 'utf8')))
-    .map(relativePath)
-    .sort();
+const matching = pattern => matchingProductionFiles(files, pattern);
 
 describe('the hidden tendencies are never on a live colour or health path', () => {
   const liveColourFiles = [
@@ -58,7 +45,7 @@ describe('the hidden tendencies are never on a live colour or health path', () =
   ].map(name => `modules/horses/services/${name}`);
 
   it('scans the live colour files and the health module', () => {
-    const scanned = files.map(relativePath);
+    const scanned = files.map(relativeProductionPath);
     for (const live of liveColourFiles) {
       expect(scanned).toContain(live);
     }
@@ -67,7 +54,7 @@ describe('the hidden tendencies are never on a live colour or health path', () =
 
   it('no phenotype, marking, naming, shade, portrait, genotype or health file names them', () => {
     const offenders = files
-      .map(relativePath)
+      .map(relativeProductionPath)
       .filter(path => liveColourFiles.includes(path) || path.startsWith('modules/health/'))
       .filter(path => tendencyName.test(readFileSync(join(backendDir, path), 'utf8')));
     expect(offenders).toEqual([]);

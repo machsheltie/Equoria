@@ -7,26 +7,10 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { productionFiles, relativeProductionPath as relativePath } from './appearanceNotLiveTestUtils.mjs';
 
-const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const darkModules = ['appearanceMolecularResolver', 'appearanceLegacyEquivalence'];
-const skippedDirs = new Set(['node_modules', '__tests__', 'tests', 'coverage', 'coverage-security', 'scripts']);
-
-/** Every production source file under backend/; tests and CLI scripts excluded. */
-function productionFiles(dir = backendDir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return skippedDirs.has(entry.name) ? [] : productionFiles(path);
-    }
-    return /\.(mjs|js|cjs)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
-  });
-}
-
-const relativePath = path => relative(backendDir, path).split(sep).join('/');
 
 describe('the slice 3 resolver is never on a live path', () => {
   const files = productionFiles();

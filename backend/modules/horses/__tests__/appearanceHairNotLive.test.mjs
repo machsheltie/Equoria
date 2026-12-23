@@ -8,41 +8,21 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { importersOf, productionFiles, relativeProductionPath } from './appearanceNotLiveTestUtils.mjs';
 
-const backendDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const skippedDirs = new Set(['node_modules', '__tests__', 'tests', 'coverage', 'coverage-security', 'scripts']);
-
-function productionFiles(dir = backendDir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return skippedDirs.has(entry.name) ? [] : productionFiles(path);
-    }
-    return /\.(mjs|js|cjs)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
-  });
-}
-
-const relativePath = path => relative(backendDir, path).split(sep).join('/');
 const files = productionFiles();
-const importersOf = name =>
-  files
-    .filter(file => new RegExp(`from\\s+['"][^'"]*${name}\\.mjs['"]`).test(readFileSync(file, 'utf8')))
-    .map(relativePath)
-    .sort();
+const importers = name => importersOf(files, name);
 
 describe('the hair modules are never on a live path', () => {
   it('scans the live entry points', () => {
-    const scanned = new Set(files.map(relativePath));
+    const scanned = new Set(files.map(relativeProductionPath));
     for (const expected of ['app.mjs', 'modules/horses/index.mjs', 'modules/horses/services/horseCreation.mjs']) {
       expect(scanned.has(expected)).toBe(true);
     }
   });
 
   it('only the tendency record, its reader and the dark look module import the hair model', () => {
-    expect(importersOf('appearanceHairModel')).toEqual([
+    expect(importers('appearanceHairModel')).toEqual([
       'modules/horses/services/appearanceHairPhenotype.mjs',
       'modules/horses/services/appearanceTendencyRecord.mjs',
       // Equoria-8xxnf.16: the record's reading half, split out of it.
@@ -53,14 +33,33 @@ describe('the hair modules are never on a live path', () => {
   });
 
   it('nothing in production imports the hair look and disclosure yet', () => {
-    expect(importersOf('appearanceHairPhenotype')).toEqual([
+    expect(importers('appearanceHairPhenotype')).toEqual([
       // Equoria-8xxnf.44: the dark family preview composes observations only.
       'modules/horses/services/appearanceFamilyPreview.mjs',
     ]);
   });
 
   it('nothing in production imports the dark family preview', () => {
-    expect(importersOf('appearanceFamilyPreview')).toEqual([]);
+    expect(importers('appearanceFamilyPreview')).toEqual([]);
+  });
+
+  it('restricts the regional-whorl model to its exact dark readers', () => {
+    expect(importers('appearanceRegionalWhorls')).toEqual([
+      'modules/horses/services/appearanceTendencyRecordReader.mjs',
+      'modules/horses/services/appearanceWhorlLayout.mjs',
+    ]);
+  });
+
+  it('restricts the whorl layout to the dark family preview', () => {
+    expect(importers('appearanceWhorlLayout')).toEqual(['modules/horses/services/appearanceFamilyPreview.mjs']);
+  });
+
+  it('restricts the detail readers to their exact dark consumers', () => {
+    expect(importers('appearanceDetailReaders')).toEqual([
+      'modules/horses/services/appearanceHairPhenotype.mjs',
+      'modules/horses/services/appearanceLocalPigmentAnatomy.mjs',
+      'modules/horses/services/appearanceTendencyRecordReader.mjs',
+    ]);
   });
 
   it('the horses barrel exports none of it', async () => {
@@ -76,6 +75,26 @@ describe('the hair modules are never on a live path', () => {
       'playerHairDisclosure',
       'brindleStripeField',
       'appearanceFamilyPreviewObservation',
+      'seededRegionalWhorlRandom',
+      'validRegionalWhorls',
+      'founderRegionalWhorls',
+      'inheritRegionalWhorls',
+      'observeRegionalWhorls',
+      'readWhorlLayout',
+      'irisBackgroundVersion',
+      'coatStructureVersion',
+      'facialFurnishingsVersion',
+      'longHairDetailVersion',
+      'irisBackgroundTraits',
+      'coatStructureTraits',
+      'facialFurnishingInheritedTraits',
+      'facialFurnishingResidualTraits',
+      'longHairDetailInheritedTraits',
+      'longHairDetailResidualTraits',
+      'readIrisBackgroundBlock',
+      'readCoatStructureBlock',
+      'readFacialFurnishingsBlock',
+      'readLongHairDetailBlock',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }

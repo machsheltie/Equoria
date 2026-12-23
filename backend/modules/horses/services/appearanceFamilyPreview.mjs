@@ -19,8 +19,21 @@ function visibleLocalPigmentObservation(localPigment) {
         return [side, visibleEye];
       }),
     ),
+    hooves: Object.fromEntries(
+      Object.entries(localPigment.hooves).map(([position, hoof]) => {
+        const visibleHoof = { ...hoof };
+        delete visibleHoof.coronetCoverage;
+        return [position, visibleHoof];
+      }),
+    ),
   };
   delete visible.savedMasks;
+  return visible;
+}
+
+function visibleHairObservation(options) {
+  const visible = { ...hairObservation(options) };
+  delete visible.curlType;
   return visible;
 }
 
@@ -39,7 +52,7 @@ export function appearanceFamilyPreviewObservation(options = {}) {
   } = options;
 
   return {
-    hair: hairObservation({
+    hair: visibleHairObservation({
       hairBlock,
       facialFurnishingsBlock,
       longHairDetailBlock,
