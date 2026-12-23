@@ -56,6 +56,8 @@ import { horsesForActiveBarn } from '@/components/competition/activeBarnHorseFil
 type BrowserTab = 'ridden' | 'conformation' | 'parades';
 const otherTabs: readonly BrowserTab[] = ['conformation', 'parades'];
 const pageSize = 20;
+const uncheckedHorse =
+  "We haven't checked this horse for this show yet. Close this window and open it again.";
 
 const CompetitionBrowserPage = (): JSX.Element => {
   const [disciplineFilter, setDisciplineFilter] = useState<DisciplineFilter>('all');
@@ -182,22 +184,20 @@ const CompetitionBrowserPage = (): JSX.Element => {
 
   // Equoria-eb13w: the server's verdict per horse for the open show, read before
   // any coins move. The default is the first horse that can enter; a horse the
-  // player picked (or a link named) is kept, and its reason is shown.
+  // player picked (or a link named) is kept, and its reason is shown. A horse with
+  // no verdict (bought after the list was read) cannot enter and is never the default.
   const entryList = useShowEntryOptions(selectedCompetition?.id ?? null);
   const entryListState = entryList.data ? 'ready' : entryList.error ? 'error' : 'loading';
   const judgedHorses = useMemo(() => {
     const verdicts = new Map((entryList.data?.horses ?? []).map((h) => [h.horseId, h]));
-    return entryHorses.map((horse) => ({
-      id: horse.id,
-      name: horse.name,
-      eligible: verdicts.get(horse.id)?.eligible ?? true,
-      reason: verdicts.get(horse.id)?.reason ?? null,
-    }));
+    return entryHorses.map(({ id, name }) => {
+      const verdict = verdicts.get(id);
+      // While the list loads or has failed, the window says so once for every horse.
+      const reason = verdict ? verdict.reason : entryList.data ? uncheckedHorse : null;
+      return { id, name, judged: !!verdict, eligible: verdict?.eligible === true, reason };
+    });
   }, [entryHorses, entryList.data]);
-  const defaultHorse =
-    entryListState === 'loading'
-      ? undefined
-      : (judgedHorses.find((h) => h.eligible) ?? judgedHorses[0]);
+  const defaultHorse = judgedHorses.find((h) => h.eligible) ?? judgedHorses.find((h) => h.judged);
   const chosenHorseId: number | '' = judgedHorses.some((h) => h.id === selectedHorseId)
     ? selectedHorseId
     : (defaultHorse?.id ?? '');

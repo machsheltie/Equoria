@@ -20,7 +20,13 @@ function renderPage() {
   server.use(
     // Equoria-eb13w: the entry window asks which horses may enter; here all may.
     http.get(`${base}/api/v1/competition/show/1/entry-options`, () =>
-      HttpResponse.json({ success: true, data: { show: { id: 1 }, horses: [] } })
+      HttpResponse.json({
+        success: true,
+        data: {
+          show: { id: 1 },
+          horses: [1, 2].map((horseId) => ({ horseId, eligible: true, reason: null })),
+        },
+      })
     ),
     http.get(`${base}/api/v1/competition`, () =>
       HttpResponse.json({

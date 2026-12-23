@@ -208,7 +208,13 @@ describe('CompetitionBrowserPage — failed entry (Equoria-mr1kq)', () => {
       ),
       // Equoria-eb13w: the window reads which horses may enter before Enter works.
       http.get(`${base}/api/v1/competition/show/2/entry-options`, () =>
-        HttpResponse.json({ success: true, data: { show: { id: 2 }, horses: [] } })
+        HttpResponse.json({
+          success: true,
+          data: {
+            show: { id: 2 },
+            horses: [1, 2].map((horseId) => ({ horseId, eligible: true, reason: null })),
+          },
+        })
       )
     );
     const user = userEvent.setup();

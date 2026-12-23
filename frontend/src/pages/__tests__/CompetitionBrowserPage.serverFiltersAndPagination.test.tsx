@@ -259,7 +259,10 @@ describe('CompetitionBrowserPage — server filters & multi-page pagination (Equ
       http.get(`${base}/api/v1/competition/show/:showId/entry-options`, ({ params }) =>
         HttpResponse.json({
           success: true,
-          data: { show: { id: Number(params.showId) }, horses: [] },
+          data: {
+            show: { id: Number(params.showId) },
+            horses: [1, 2].map((horseId) => ({ horseId, eligible: true, reason: null })),
+          },
         })
       ),
       http.post(`${base}/api/v1/competition/enter`, async ({ request }) => {

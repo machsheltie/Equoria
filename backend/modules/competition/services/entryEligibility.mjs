@@ -58,10 +58,10 @@ export async function checkEntryEligibility(
   // entries for new types must not both read the same count. A guarded no-op
   // update of the owner's User row takes its row lock: every entry for the
   // horse (only its owner can enter it) serializes here, and the paid path's
-  // later User debit is already under this lock. No horse lock: a zero-prize
-  // settlement takes Horse -> User, so locking the horse after the User row
-  // here could deadlock with it. (Feeding was the other Horse -> User path
-  // until Equoria-lmer7 moved it to User first.)
+  // later User debit is already under this lock. No horse lock: the entry
+  // locks its show next (enterShowTx), and no place for the horse fits both of
+  // the others: a settlement takes the show, then the horse; the owner's
+  // time-back takes the horses, then the shows (Equoria-puj1e.5.2).
   const serialized = await tx.user.updateMany({
     where: { id: userId },
     data: { money: { increment: 0 } },
@@ -84,9 +84,17 @@ export async function checkEntryEligibility(
     select: { id: true },
   });
   const ridden = show.showType !== 'conformation';
-  // The level (Equoria-eb13w) is read here, inside the transaction. No extra lock:
-  // whichever of a training and an entry commits first, the result is allowed
-  // (a horse that outgrows a show it entered stays in).
+  const assignment = ridden ? (await loadActiveAssignments(tx, [horseId])).get(horseId) : null;
+  const activeTypes = (await loadActiveDisciplineTypes(tx, [horseId])).get(horseId);
+  const groomReady =
+    show.showType === 'parade' &&
+    (await loadHorsesWithConformationGroom(tx, [horseId], userId)).has(horseId);
+  // The horse, and with it the level (Equoria-eb13w), is read LAST, in one row. A
+  // settlement may raise a stat right after: the entry then stands as one made just
+  // before the gain (a horse that outgrows a show it entered stays in). Until this read
+  // the horse's active types can only shrink (its entries queue on the User row), so
+  // what they allowed is still allowed now. Read before them, an old level could pair
+  // with a type the same settlement freed, which no single moment allowed.
   const select = ridden
     ? { ...entryRuleHorseSelect, ...horseLevelSelect }
     : isLevelLimited(show)
@@ -94,11 +102,6 @@ export async function checkEntryEligibility(
       : null;
   const horse = select ? await tx.horse.findUnique({ where: { id: horseId }, select }) : null;
   const horseLevel = horse ? horseLevelForShow(show, horse) : null;
-  const assignment = ridden ? (await loadActiveAssignments(tx, [horseId])).get(horseId) : null;
-  const activeTypes = (await loadActiveDisciplineTypes(tx, [horseId])).get(horseId);
-  const groomReady =
-    show.showType === 'parade' &&
-    (await loadHorsesWithConformationGroom(tx, [horseId], userId)).has(horseId);
   const code = evaluateEntryRules({
     show,
     horse,
