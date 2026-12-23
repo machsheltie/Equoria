@@ -4,7 +4,7 @@
  * Old contract (seed before this bead): no Champagne, Splash White 1 on 4%, rabicano 6%. New contract: Champagne Ch/n at
  * 0.005, about 1 horse in 200 (Q-DESK-681 A: in the breed's rule book, with a known registered horse); no Splash White 1 and
  * no rabicano (Q-DESK-760: no pure-breed evidence). Every other gene, marking and shade table stays.
- * Markings, rabicano and foals are tested in breedColorBatchOneMarkings.test.mjs.
+ * Markings, rabicano and foals are tested in breedBatchOneMarkingsCoatColors.test.mjs.
  *
  * Streams (coatStreamSuite.mjs), through the real generator and namer:
  *   whole  1,050,000 rolls, the seed as it is;

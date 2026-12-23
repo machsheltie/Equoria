@@ -5,7 +5,7 @@
  * W20/w and frame O/n at 0.005 each, about 1 horse in 200 (Q-DESK-681 A, Q-DESK-969 A); no Splash White 1
  * (Q-DESK-760: no pure-breed evidence). Rabicano stays at 6% until the owner answers Q-DESK-1091. Every other gene,
  * marking and shade table stays; the leopard complex stays out (Q-DESK-1014 C).
- * Markings, rabicano and foals are tested in breedColorBatchOneMarkings.test.mjs.
+ * Markings, rabicano and foals are tested in breedBatchOneMarkingsCoatColors.test.mjs.
  *
  * Streams (coatStreamSuite.mjs), through the real generator and namer:
  *   whole  1,050,000 rolls, the seed as it is;

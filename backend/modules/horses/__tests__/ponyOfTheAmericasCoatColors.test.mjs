@@ -5,7 +5,7 @@
  * about 1 pony in 200 (Q-DESK-969 A: a lab study typed both in the breed; a count proves a gene, never its rate); rabicano
  * 0 (Q-DESK-760: the breed's rule book names no such pattern). Every other gene, marking and shade table stays. The leopard
  * complex hides Silver on most of its carriers. Sabino 1 and Splash White 1 are left out until the owner answers.
- * Markings, rabicano and foals are tested in breedColorBatchOneMarkings.test.mjs.
+ * Markings, rabicano and foals are tested in breedBatchOneMarkingsCoatColors.test.mjs.
  *
  * Streams (coatStreamSuite.mjs), through the real generator and namer:
  *   whole  1,050,000 rolls, the seed as it is;

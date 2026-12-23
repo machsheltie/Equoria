@@ -209,7 +209,7 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
 
   it('rolls plain double cream on 0.371 of all horses, split by base color', () => {
     near(shade, doubleCreamNames, doubleCream, 0.047);
-    // Every pony of this stream has two creams; a pinto, gray, roan or dun one is counted in its own category.
+    // Every pony of this stream has two creams; a pinto, gray or roan one is counted in its own category. A dun Seal Perlino keeps the plain name, so it is counted here.
     near(creamy, ['Smoky Cream'], 39.965, 0.3);
     near(creamy, ['Cremello'], 16.575, 0.237);
     near(creamy, ['Perlino'], 14.757, 0.223);
