@@ -5,7 +5,7 @@
  * has run out as well. The browser's own retry is then refused, and it never
  * tries again. Real browser, server, database and sign-ins; only the cut is made
  * by the spec (helpers/cuttableServer.ts), and the token's end by removing its
- * cookie.
+ * cookie. The page's clock runs at normal speed and jumps only for the idle proof.
  */
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -13,7 +13,6 @@ import { fillTopBar } from './fixtures/topBarPlayer';
 import { startCuttableServer, streamPath, type CuttableServer } from './helpers/cuttableServer';
 
 const refreshPath = '/api/v1/auth/refresh-token';
-const idleWatch = 60_000;
 /** The browser's own 3 s, our 1 to 5 s, and the answers. */
 const recovery = { timeout: 20_000 };
 
@@ -31,6 +30,8 @@ const test = base.extend<{
   },
   player: async ({ browser }, use) => {
     const player = await createSeededPlayerSession(browser);
+    // Before any page opens, so every timer of the page is on the clock the idle proof moves.
+    await player.context.clock.install();
     await fillTopBar(player.userId, 734_512, 0);
     await use(player);
     await player.context.close();
@@ -42,7 +43,7 @@ const test = base.extend<{
     await other.context.close();
   },
 });
-test.setTimeout(240_000);
+test.setTimeout(90_000);
 
 const coins = (page: Page) => page.getByTestId('coins-display');
 const statuses = (game: CuttableServer, path: string) =>
@@ -63,13 +64,20 @@ async function openTab(context: BrowserContext, game: CuttableServer) {
 /** The access token runs out; the sign-in itself is still good. */
 const endAccessToken = (context: BrowserContext) => context.clearCookies({ name: 'accessToken' });
 
-/** Lets the answers under way arrive, then sees no API request for a minute. */
-async function expectNoRequestsWhileIdle(game: CuttableServer) {
+/**
+ * Lets the answers under way arrive, then sees no API request while ten minutes
+ * pass for the page: longer than our longest wait (7.5 minutes), so any timer
+ * still set fires and shows here.
+ */
+async function expectNoRequestsWhileIdle(context: BrowserContext, game: CuttableServer) {
+  // Real time: the browser's own 3 s retry is not on the page's clock.
   await expect
     .poll(() => Date.now() - (game.requests.at(-1)?.at ?? 0), { timeout: 30_000 })
     .toBeGreaterThan(4_000);
   const before = game.requests.length;
-  await new Promise((resolve) => setTimeout(resolve, idleWatch));
+  await context.clock.fastForward('10:00');
+  // Real time again: a request that was due arrives.
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
   expect(game.requests.slice(before)).toEqual([]);
 }
 
@@ -96,7 +104,7 @@ test('a refused live connection: one renewal, one new stream, and new messages a
   expect(sent.status(), await sent.text()).toBe(201);
   await expect(page.getByRole('link', { name: 'Messages, 1 unread' })).toBeVisible();
   await expect(page.getByText('Hay', { exact: true })).toBeVisible();
-  await expectNoRequestsWhileIdle(game);
+  await expectNoRequestsWhileIdle(player.context, game);
 });
 
 test('two tabs whose connection and network both went away come back', async ({ player, game }) => {
@@ -121,7 +129,7 @@ test('two tabs whose connection and network both went away come back', async ({ 
     await expect(page).toHaveURL(`${game.origin}/messages`);
     await expect(coins(page)).toHaveText('734,512 EQ');
   }
-  await expectNoRequestsWhileIdle(game);
+  await expectNoRequestsWhileIdle(player.context, game);
   expect(reopened()).toBe(2);
 });
 
@@ -143,17 +151,20 @@ test('a page whose browser now holds another player loads the start page for the
   await page.goBack();
   await expect(page).toHaveURL(`${game.origin}/messages`);
   await expect(coins(page)).toHaveText('291,846 EQ');
-  await expectNoRequestsWhileIdle(game);
+  await expectNoRequestsWhileIdle(player.context, game);
 });
 
 test('Log Out during a recovery ends it', async ({ player, game }) => {
   const page = await openTab(player.context, game);
   await endAccessToken(player.context);
   game.cut();
-  await expect.poll(() => statuses(game, streamPath), recovery).toEqual([200, 401]);
+  // Looks often: the recovery may start 1 s after the refusal, and Log Out comes first.
+  await expect
+    .poll(() => statuses(game, streamPath), { ...recovery, intervals: [100] })
+    .toEqual([200, 401]);
   await page.getByRole('button', { name: 'Log out' }).click();
 
   await expect(page).toHaveURL(/\/login$/);
-  await expectNoRequestsWhileIdle(game);
+  await expectNoRequestsWhileIdle(player.context, game);
   expect(statuses(game, streamPath)).toEqual([200, 401]);
 });

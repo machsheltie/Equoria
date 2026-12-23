@@ -75,7 +75,15 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
   // Open the live event stream for the duration the nav (always-mounted in
   // the authenticated shell) is on screen, for the player it shows: Log Out and
   // the end of a session close it at once (Equoria-i949y).
-  useEventStream({ enabled: !isLoggingOut && Boolean(user), playerId: user?.id });
+  // Under the local sign-in bypass (AuthContext) the player shown is made up, so
+  // there is nobody to compare the stream's player with. Written out here so a
+  // production build drops it.
+  const isMadeUpPlayer =
+    import.meta.env.DEV === true && import.meta.env.VITE_DEV_BYPASS_AUTH === 'true';
+  useEventStream({
+    enabled: !isLoggingOut && Boolean(user),
+    playerId: isMadeUpPlayer ? undefined : user?.id,
+  });
 
   const dmUnread = unreadData?.count ?? 0;
   const gameUnread = gameNotifsData?.unreadCount ?? 0;

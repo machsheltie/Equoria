@@ -144,6 +144,7 @@ afterEach(async () => {
   Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 /** Lets every answer on its way arrive, without letting the page's clock move on. */
@@ -204,6 +205,8 @@ const nothing = { profile: 0, notifications: 0, unread: 0, inbox: 0 };
 function expectStartPageOnce() {
   expect(assign.mock.calls).toEqual([['/']]);
   expect(FakeEventSource.live).toHaveLength(0);
+  // Nothing of the first player is left to show.
+  expect(client.getQueryCache().getAll()).toEqual([]);
 }
 
 describe('a refused live connection', () => {
@@ -299,6 +302,25 @@ describe('a refused live connection', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it('asks once per check: a failed one waits for the next, without quick retries', async () => {
+    await openPage();
+    const asked = sinceNow();
+    profileAnswers = [503];
+    await refuse();
+    for (let waited = 0; asked().profile === 0 && waited < firstWait; waited += second / 2) {
+      await pass(second / 2);
+    }
+    expect(asked().profile).toBe(1);
+
+    // The next check comes 5 s after this one at the earliest.
+    await pass(4 * second);
+    expect(asked().profile).toBe(1);
+    expect(FakeEventSource.live).toHaveLength(0);
+    await pass(3.5 * second);
+    expect(asked().profile).toBe(2);
+    expect(FakeEventSource.live).toHaveLength(1);
+  });
+
   it('leaves loaded notices on the page while its checks fail', async () => {
     await openPage();
     fireEvent.mouseDown(screen.getByTestId('tab-notifications'));
@@ -385,6 +407,16 @@ describe('when another player is signed in on this browser', () => {
     expectStartPageOnce();
     expect(asked()).toEqual(nothing);
   });
+});
+
+it('under the local sign-in bypass, whose player is made up, any player may own the stream', async () => {
+  vi.stubEnv('VITE_DEV_BYPASS_AUTH', 'true');
+  await openPage();
+  await stream((source) => source.openFor(playerB.id));
+  await settle();
+
+  expect(assign).not.toHaveBeenCalled();
+  expect(FakeEventSource.live).toHaveLength(1);
 });
 
 it('the session ends while the top bar is still there: the stream closes and none opens', async () => {
