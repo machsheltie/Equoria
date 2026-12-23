@@ -402,7 +402,7 @@
 }
 
 .stall-nameplate__name--long {
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
 }
 
 .stall-nameplate__name--unnamed {
@@ -602,9 +602,17 @@
     font-size: var(--text-base);
   }
 
-  /* A long name needs the plate's width: the padding stops at the screws. */
+  /* A long name needs the plate's width: less padding, and the screws move out. */
   .stall-nameplate:has(.stall-nameplate__name--long) {
     padding-inline: 1.25rem;
+  }
+
+  .stall-nameplate:has(.stall-nameplate__name--long)::before {
+    left: 5px;
+  }
+
+  .stall-nameplate:has(.stall-nameplate__name--long)::after {
+    right: 5px;
   }
 
   .horse-stall__actions {
