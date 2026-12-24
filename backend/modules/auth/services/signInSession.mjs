@@ -1,9 +1,9 @@
 /**
- * The two ways a sign-in opens a session (Equoria-7gsqq): a password alone, or a
- * password followed by an emailed code. Each decides and creates the session
- * under one lock on the User row (startSession), so a password reset, an email
- * change, a ban or a setting change either commits first and is obeyed, or waits
- * and then ends the session it finds.
+ * The three ways a player's session opens (Equoria-7gsqq, Equoria-jqoh6): a
+ * password alone, a password followed by an emailed code, or a sign-up. Each
+ * decides and creates the session under one lock on the User row (startSession),
+ * so a password reset, an email change, a ban or a setting change either commits
+ * first and is obeyed, or waits and then ends the session it finds.
  *
  * LOCK ORDER: the User row, and that of the player whose session this browser
  * held, in id order (startSession); then code rows, then refresh tokens, as every
@@ -69,6 +69,22 @@ export function finishCodeSignIn(req, res, proof) {
     async tx => {
       await assertMaySignInTx(tx, req, res, proof.userId);
       return consumePlayerLoginCodeTx(tx, proof);
+    },
+    presented(req),
+  );
+}
+
+/**
+ * Finish a sign-up whose account was just created: open its first session, in
+ * place of any this browser held. The role comes from the locked row.
+ * @param {string} userId
+ */
+export function finishSignUp(req, res, userId) {
+  return startSession(
+    userId,
+    async tx => {
+      await assertMaySignInTx(tx, req, res, userId);
+      return tx.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
     },
     presented(req),
   );

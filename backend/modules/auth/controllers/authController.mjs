@@ -40,9 +40,9 @@ import {
   refuseSignIn,
   standingRefusal,
 } from '../../staff/index.mjs';
-import { createTokenPair, rotateRefreshToken } from '../../../utils/tokenRotationService.mjs';
+import { rotateRefreshToken } from '../../../utils/tokenRotationService.mjs';
 import { endSession } from '../../../utils/sessionFamilies.mjs';
-import { finishPasswordSignIn } from '../services/signInSession.mjs';
+import { finishPasswordSignIn, finishSignUp } from '../services/signInSession.mjs';
 // Equoria-vhv3i: starter-horse creation extracted into
 // services/onboardingService.mjs (AC item 2). register() now calls
 // createStarterHorseForNewUser() instead of inlining the breed lookup +
@@ -237,9 +237,8 @@ export const register = async (req, res, next) => {
 
     let tokenPair = null;
     try {
-      // Equoria-ovp9: pass role so the access token carries it and requireRole()
-      // can skip the per-request DB lookup. New users always start with 'user'.
-      tokenPair = await createTokenPair(user.id, undefined, user.role ?? 'user');
+      // Equoria-jqoh6: the same way a sign-in opens its session.
+      tokenPair = await finishSignUp(req, res, user.id);
     } catch (sessionError) {
       logger.error('[authController.register] Account created; session not opened:', {
         userId: user.id,
