@@ -76,6 +76,7 @@ import riderRoutes from '../modules/riders/routes/riderRoutes.mjs';
 import trainerRoutes from '../modules/trainers/routes/trainerRoutes.mjs';
 import vetRoutes from '../modules/economy/vet/routes/vetRoutes.mjs';
 import tackShopRoutes from '../modules/economy/tackShop/routes/tackShopRoutes.mjs';
+import shopShelfRoutes from '../modules/economy/shopShelf/routes/shopShelfRoutes.mjs';
 import clothiersRoutes from '../modules/economy/clothiers/routes/clothiersRoutes.mjs';
 import farrierRoutes from '../modules/economy/farrier/routes/farrierRoutes.mjs';
 // Equoria-m1wpx: the player's weekly tasks and reward claim.
@@ -299,6 +300,8 @@ export function buildRouters() {
   authRouter.use('/trainers', trainerRoutes);
   authRouter.use('/vet', vetRoutes);
   authRouter.use('/tack-shop', tackShopRoutes);
+  // Equoria-8o83w.1: crafted goods players put on the World shops' shelves.
+  authRouter.use('/shop-shelves', shopShelfRoutes);
   // Equoria-e31ko.4: Bridleway Clothiers, show pieces for the rider (Q-DESK-467).
   authRouter.use('/bridleway-clothiers', clothiersRoutes);
   authRouter.use('/farrier', farrierRoutes);

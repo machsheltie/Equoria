@@ -18,6 +18,9 @@
  *   - comingSoon: true for crafted items that do not score yet (owner ruling q32,
  *     2026-10-23); the client says "Coming soon" and no effect.
  *   - isCosmetic: true if no stat bonus
+ *   - homeShop: the one World shop whose shelf takes the item from players
+ *     (Q-DESK-955 A, Equoria-8o83w.1). A recipe that names none cannot be sold, and
+ *     neither can one with a rarity.
  *   - disciplines (saddles, bridles and halters only): the disciplines the item
  *     is made for, as in the tack shop catalogue; empty = All Purpose. Ridden show
  *     scoring reads it (owner decision A, Equoria-k1p62): discipline tack +5 in
@@ -37,6 +40,7 @@ const recipes = [
     cost: 75,
     materials: { leather: 1, cloth: 0, dye: 0, metal: 0, thread: 0 },
     result: 'crafted-basic-halter',
+    homeShop: 'tackShop',
     resultName: 'Handcrafted Halter',
     resultCategory: 'halter',
     isCosmetic: true,
@@ -52,6 +56,7 @@ const recipes = [
     cost: 120,
     materials: { leather: 0, cloth: 2, dye: 1, metal: 0, thread: 1 },
     result: 'crafted-cloth-blanket',
+    homeShop: 'tackShop',
     resultName: 'Handwoven Blanket',
     resultCategory: 'blanket',
     isCosmetic: true,
@@ -68,6 +73,7 @@ const recipes = [
     cost: 280,
     materials: { leather: 0, cloth: 3, dye: 2, metal: 0, thread: 2 },
     result: 'crafted-overlay-saddle-pad',
+    homeShop: 'tackShop',
     resultName: 'Artisan Saddle Pad',
     resultCategory: 'blanket',
     isCosmetic: false,
@@ -84,6 +90,7 @@ const recipes = [
     cost: 400,
     materials: { leather: 2, cloth: 0, dye: 1, metal: 2, thread: 0 },
     result: 'crafted-precision-bridle',
+    homeShop: 'tackShop',
     resultName: 'Artisan Precision Bridle',
     resultCategory: 'bridle',
     bonus: tackBonusLabel(['Dressage']),

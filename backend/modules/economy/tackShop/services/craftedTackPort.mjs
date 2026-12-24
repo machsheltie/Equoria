@@ -30,6 +30,24 @@ export function registerCraftedTackDefinitions(lookup) {
 }
 
 /**
+ * The crafting recipe that makes an item, or null for everything else: shop tack, event
+ * tack, feed, or an item the game no longer knows. The World shop shelves take only what a
+ * recipe makes (Equoria-8o83w.1), never by a record's `origin`, which a horse sale can lose.
+ *
+ * @param {unknown} itemId
+ * @returns {object|null}
+ */
+export function craftedGoodDefinition(itemId) {
+  if (typeof itemId !== 'string') {
+    return null;
+  }
+  if (!craftedTackDefinition) {
+    throw new Error('The crafted tack lookup was not registered at start-up');
+  }
+  return craftedTackDefinition(itemId) ?? null;
+}
+
+/**
  * The definition of an inventory item: its catalogue entry, else its crafting
  * recipe, else null (feed, or an item the game no longer knows).
  *
@@ -41,13 +59,7 @@ export function tackItemDefinition(itemId) {
     return null;
   }
   const catalogued = allTackItems().find(item => item.id === itemId);
-  if (catalogued) {
-    return catalogued;
-  }
-  if (!craftedTackDefinition) {
-    throw new Error('The crafted tack lookup was not registered at start-up');
-  }
-  return craftedTackDefinition(itemId) ?? null;
+  return catalogued ?? craftedGoodDefinition(itemId);
 }
 
 /**

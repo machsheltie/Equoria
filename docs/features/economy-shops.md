@@ -115,6 +115,29 @@ is a layout, a page structure or a copy deck.
   fields from the catalogue or recipe (`tackEffectFields`), so stale wording is
   never shown.
 
+## Crafted goods on a shop's shelf
+
+- A player puts a crafted piece on the shelf of its one home shop at a whole
+  price they name, from 1 to 9,999,999 EQ, and takes an unsold piece back at any
+  time (Q-DESK-951 B, 955 A, 996 A, 1000 A). Listing moves no coins. Buying is
+  not built yet (Equoria-8o83w.2), and no page shows the shelves.
+- A recipe names the home shop (`homeShop`). Shop tack, event tack, feed, a
+  recipe with no home shop and a recipe with a rarity are refused. So is a piece
+  a horse is wearing.
+- Anyone who owns a piece may list it, whether or not they made it (Q-DESK-999
+  A). Each player may have 20 of a good on the shelf (Q-DESK-998 A). Nothing
+  expires.
+- The piece leaves the inventory in the transaction that puts it on the shelf,
+  and comes back as the same piece under a new record id.
+- Lock order: User rows in ascending id order, then the piece row. The shelf row
+  is never locked. No User row, system account or horse may be locked after a
+  piece.
+- The read offers the cheapest piece that is not the viewer's own, the one listed
+  first at equal prices, and keeps a good in view when none is left (Q-DESK-957
+  A, 995 A). It never says who is selling or where a piece came from. A block
+  between two players changes nothing, and a frozen or banned player's pieces
+  stay on sale (Q-DESK-997 A).
+
 ## Vet
 
 - The Vet Clinic offers two services for one horse at a time. A General Health
@@ -183,6 +206,7 @@ owner decision and a fresh issue.
 - Feed catalog and purchase: `backend/modules/economy/feedShop/`
 - Tack catalog, purchase and decoration removal: `backend/modules/economy/tackShop/`
 - Inventory equip and unequip: `backend/modules/economy/inventory/`
+- Crafted goods on the World shops' shelves: `backend/modules/economy/shopShelf/`
 - Vet services: `backend/modules/economy/vet/`; the farrier:
   `backend/modules/economy/farrier/`
 - Crafting recipes and craft: `backend/modules/crafting/`
