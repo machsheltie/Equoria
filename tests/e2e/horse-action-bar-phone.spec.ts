@@ -19,7 +19,6 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
-import { makeHorseReadyToTrain, removeFixtureTrainer } from './fixtures/trainingReadiness';
 import { csrfMutate } from './helpers/api';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 
@@ -76,14 +75,23 @@ const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }
         { breedId: breedId!, name: `Bar Resting ${adultId}`, sex: 'mare', age: 5 },
         { requireHorseListVisibility: false }
       );
-      const trainerId = await makeHorseReadyToTrain(resting.id);
+      // The page shows only the player's own trainers, so one is really hired.
+      const trainers = await (await player.request.get('/api/v1/trainers/marketplace')).json();
+      const coach = await csrfMutate(player, 'POST', '/api/v1/trainers/marketplace/hire', {
+        marketplaceId: trainers.data.trainers[0].marketplaceId,
+      });
+      expect(coach.ok(), await coach.text()).toBe(true);
+      const coached = await csrfMutate(player, 'POST', '/api/v1/trainers/assignments', {
+        trainerId: (await coach.json()).data.trainer.id,
+        horseId: resting.id,
+      });
+      expect(coached.ok(), await coached.text()).toBe(true);
       await prisma.horse.update({
         where: { id: resting.id },
         data: { trainingCooldown: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
       });
 
       await use({ adultId, foalId: foal.id, restingId: resting.id });
-      await removeFixtureTrainer(trainerId);
     },
     { scope: 'worker' },
   ],
