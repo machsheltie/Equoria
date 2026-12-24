@@ -8,11 +8,18 @@
  * one is pending. A retry is safe even if that read came before the save: it carries the same
  * key, and the server does not charge for it again (Equoria-e31ko.18).
  *
- * No wait lasts longer than `longestWaitMs`, so a connection that goes silent cannot keep the
- * shop shut. A refusal is an answer: it is shown at once and waits for nothing.
+ * Neither wait, for the purchase or then for the wardrobe, lasts longer than `longestWaitMs`,
+ * so a connection that goes silent cannot keep the shop shut. A refusal is an answer: it is
+ * shown at once and waits for nothing.
  */
 
-import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  onlineManager,
+  useIsMutating,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { avatarApi } from '@/lib/api/avatar';
 import { clothiersApi } from '@/lib/api/clothiers';
@@ -26,6 +33,7 @@ export const clothiersKeys = {
   all: ['bridleway-clothiers'] as const,
   storefront: () => [...clothiersKeys.all, 'storefront'] as const,
   purchase: () => [...clothiersKeys.all, 'purchase'] as const,
+  wardrobeAfterRefusal: () => [...clothiersKeys.all, 'wardrobeAfterRefusal'] as const,
 };
 
 const longestWaitMs = 20_000;
@@ -54,33 +62,65 @@ async function answerInTime<T>(ask: (signal: AbortSignal) => Promise<T>): Promis
   }
 }
 
-/** The server said no, so this purchase was not saved. Any other failure leaves that open. */
+/** The server said no, so this request saved nothing. Any other failure leaves that open. */
 const isRefusal = ({ statusCode }: ApiError) =>
   statusCode >= 400 && statusCode < 500 && statusCode !== 408;
 
 /**
  * Reads the wardrobe anew. Never throws: after a failed read the page shows that her wardrobe
- * didn't load, and sells nothing. While the device is offline it waits, uncounted, and it
- * reads even if she has left the shop.
+ * didn't load, and sells nothing. It reads even if she has left the shop.
+ *
+ * One limit covers the whole wait, retries included. It stands outside the query, because a
+ * page that redraws or mounts gives the query its own read function in place of this one. It
+ * starts once the device is online; until then the wait is uncounted.
  */
-function readWardrobeAgain(queryClient: QueryClient): Promise<void> {
+async function readWardrobeAgain(queryClient: QueryClient): Promise<void> {
   const queryKey = avatarKeys.own();
-  const { retry = false } = queryClient.defaultQueryOptions<OwnAvatar, ApiError>({ queryKey });
-  let giveUpAt: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let gaveUp = false;
+  const startLimit = () => {
+    if (!onlineManager.isOnline()) return;
+    timer ??= setTimeout(() => {
+      gaveUp = true;
+      // Not reverted: the read ends as failed, whatever attempt it had reached.
+      void queryClient.cancelQueries({ queryKey }, { revert: false });
+    }, longestWaitMs);
+  };
+  const stopListening = onlineManager.subscribe(startLimit);
+  startLimit();
   // Drops any read that began before the purchase; the next line starts a new one.
   void queryClient.cancelQueries({ queryKey });
-  return queryClient.prefetchQuery<OwnAvatar, ApiError>({
+  await queryClient.prefetchQuery<OwnAvatar, ApiError>({ queryKey, queryFn: avatarApi.getOwn });
+  stopListening();
+  clearTimeout(timer);
+  if (gaveUp) {
+    const query = queryClient.getQueryCache().find<OwnAvatar, ApiError>({ queryKey });
+    query?.setState({ error: noAnswer });
+  }
+}
+
+/**
+ * After a refusal: an earlier press may have been saved after all, so the wardrobe is read
+ * behind the scenes. Nothing waits for it. It is a query of its own, so a failure leaves the
+ * rack and the refusal in view. The answer is dropped if the wardrobe was read, or began to
+ * be, in the meantime.
+ */
+async function refreshWardrobeQuietly(queryClient: QueryClient): Promise<void> {
+  const wardrobe = avatarKeys.own();
+  const queryKey = clothiersKeys.wardrobeAfterRefusal();
+  // Drops any read that began before the refusal.
+  void queryClient.cancelQueries({ queryKey: wardrobe });
+  void queryClient.cancelQueries({ queryKey });
+  const before = queryClient.getQueryState(wardrobe);
+  await queryClient.prefetchQuery<OwnAvatar, ApiError>({
     queryKey,
-    queryFn: () => {
-      giveUpAt ??= Date.now() + longestWaitMs;
-      return answerInTime(avatarApi.getOwn);
-    },
-    // The client's usual retries, but none after a silent connection or a long wait.
-    retry: (failures, error) =>
-      error !== noAnswer &&
-      Date.now() < (giveUpAt ?? 0) &&
-      (typeof retry === 'function' ? retry(failures, error) : failures < Number(retry)),
+    queryFn: avatarApi.getOwn,
+    gcTime: 0,
   });
+  const own = queryClient.getQueryData<OwnAvatar>(queryKey);
+  if (own && before && queryClient.getQueryState(wardrobe) === before) {
+    queryClient.setQueryData<OwnAvatar>(wardrobe, own);
+  }
 }
 
 export function useClothiersStorefront() {
@@ -115,7 +155,10 @@ export function usePurchaseClothiersPiece() {
       if (error && error.statusCode !== 400) {
         void queryClient.invalidateQueries({ queryKey: clothiersKeys.storefront() });
       }
-      if (error && isRefusal(error)) return;
+      if (error && isRefusal(error)) {
+        void refreshWardrobeQuietly(queryClient);
+        return;
+      }
       // Awaited: the purchase is settled only once the wardrobe is known again.
       await readWardrobeAgain(queryClient);
     },
