@@ -22,8 +22,8 @@
  * Existing horses keep their coats.
  *
  * Colors by name (the engine names them): every Chestnut shade, every Bay shade and Wild Bay, Nonfading and
- * Fading Black, six Seal Brown shades, Bay Dun, Red Dun, Grulla, Dunskin, Dunalino, Smoky Grulla, Smoky Black, three Buckskin
- * and three Palomino names, and on the seal brown base Seal Dun, Seal Buckskin and Seal Brown Dunskin, each checked by its own
+ * Fading Black, six Seal Brown shades, Bay Dun, Red Dun, Grulla, Dunskin, Dunalino, Smoky Grulla, Smoky Black, five Buckskin
+ * and six Palomino names, and on the seal brown base Seal Dun, Seal Buckskin and Seal Brown Dunskin, each checked by its own
  * name. The breed has no Grey, Roan, Silver, Champagne, Pearl, Mushroom or pattern gene and a single Cream copy only, so no
  * other name rolls; every other seal brown modifier the namer can produce has a never-rolls check.
  *
@@ -462,13 +462,11 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
     expect(profile.alleleWeights.A_Agouti['a/a']).not.toBe(0.1);
     expect(profile.alleleWeights.A_Agouti).not.toEqual({
       'a/a': 0.1,
-      'A/a': 0.3564,
-      'A/A': 0.2851,
+      'A/a': 0.36,
+      'A/A': 0.288,
       'A/At': 0.144,
       'At/At': 0.018,
       'At/a': 0.09,
-      'A+/A': 0.0029,
-      'A+/a': 0.0036,
     });
     expect(Math.abs((genotypeCounts.black / wholeRolls) * 100 - 9)).toBeGreaterThan(4);
     // The first round's Chestnut 5 (e/e 0.05) is not the seed either: Chestnut moves no step this round.

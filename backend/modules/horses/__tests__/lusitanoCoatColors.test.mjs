@@ -92,7 +92,7 @@ const families = {
     ['dark', 16],
     ['honey', 5],
   ],
-  'Seal Brown': ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(s => [s, 14.3]),
+  'Seal Brown': ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(s => [s, 16.6667]),
   Black: [
     ['standard', 50],
     ['faded', 50],

@@ -34,8 +34,8 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
- * The Cream stream now rolls every palomino and buckskin shade, Wild Buckskin and Sealskin. The table above holds the
- * figures measured before these rulings.
+ * The Cream stream now rolls every palomino and buckskin shade, Wild Buckskin and Sealskin. The six seal brown rows hold
+ * the new shares; every other row was measured before these rulings.
  *
  * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
