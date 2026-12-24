@@ -8,6 +8,7 @@
  *   useCraftItem          — mutation to craft an item
  *   useBuyMaterial        — mutation to buy materials from the Leathersmith
  *   useCraftingBusy       — whether a purchase or a craft is still running
+ *   useBuyingMaterial     — whether a purchase is still running
  */
 
 import {
@@ -108,6 +109,14 @@ export function useCraftItem() {
  */
 export function useCraftingBusy(): boolean {
   return useIsMutating({ mutationKey: craftingKeys.all }) > 0;
+}
+
+/**
+ * Whether a purchase is still running. Crafting waits for it: a craft that used the same
+ * material meanwhile would leave a count that cannot tell whether a lost answer bought it.
+ */
+export function useBuyingMaterial(): boolean {
+  return useIsMutating({ mutationKey: craftingKeys.buy() }) > 0;
 }
 
 /**

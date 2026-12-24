@@ -22,6 +22,17 @@ import '@/styles/leathersmith.css';
 /** The most of one material the server sells at once. */
 const maxQuantity = 99;
 
+/**
+ * What the quantity field keeps of what was typed into it. A decimal mark stays until the
+ * field is left: dropping it at once would turn 2.5 into 25.
+ */
+function quantityTyped(value: string): string {
+  const kept = value.replace(/[^\d.,]/g, '');
+  const whole = Number.parseInt(kept, 10);
+  if (whole > maxQuantity) return String(maxQuantity);
+  return /^\d+$/.test(kept) ? String(whole) : kept;
+}
+
 const shelf: { material: keyof CraftingMaterials; label: string; line: string }[] = [
   { material: 'leather', label: 'Leather', line: 'Bridle leather, oiled and ready to cut.' },
   {
@@ -48,8 +59,10 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
   const queryClient = useQueryClient();
   const purchase = useBuyMaterial();
   const busy = useCraftingBusy();
-  // As typed: a field may be empty for a moment.
+  // As typed: a field may be empty, or hold "2." for a moment.
   const [typed, setTyped] = useState<Partial<Record<keyof CraftingMaterials, string>>>({});
+  // For screen readers: the fee after plus or minus, and the count after a purchase.
+  const [said, setSaid] = useState('');
 
   const pressed = useRef<HTMLButtonElement | null>(null);
   const focusOwed = useRef(false);
@@ -69,7 +82,7 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
   };
 
   const buy = (
-    material: keyof CraftingMaterials,
+    { material, label }: (typeof shelf)[number],
     quantity: number,
     price: number,
     button: HTMLButtonElement
@@ -78,10 +91,15 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
     if (queryClient.isMutating({ mutationKey: craftingKeys.all }) > 0) return;
     pressed.current = button;
     focusOwed.current = true;
-    purchase.mutate({ material, quantity, have: materials[material], price });
+    setSaid('');
+    purchase.mutate(
+      { material, quantity, have: materials[material], price },
+      {
+        onSuccess: ({ have }) =>
+          setSaid(`You now have ${have.toLocaleString('en-US')} ${label.toLowerCase()}.`),
+      }
+    );
   };
-
-  const boughtLabel = shelf.find((entry) => entry.material === purchase.data?.material)?.label;
 
   return (
     <section className="leathersmith-counter" aria-labelledby="leathersmith-counter-title">
@@ -93,22 +111,29 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
         piece.
       </p>
       <p role="status" className="sr-only">
-        {purchase.isSuccess && boughtLabel
-          ? `You now have ${purchase.data.have.toLocaleString('en-US')} ${boughtLabel.toLowerCase()}.`
-          : ''}
+        {said}
       </p>
 
       <ul className="leathersmith-counter__shelf">
-        {shelf.map(({ material, label, line }) => {
+        {shelf.map((goods) => {
+          const { material, label, line } = goods;
           const price = forSale.find((entry) => entry.material === material)?.price;
           const name = label.toLowerCase();
           const text = typed[material] ?? '1';
-          const quantity = Number(text);
+          // The whole number at the front: none yet is 0, and "2.5" offers 2.
+          const quantity = Number.parseInt(text, 10) || 0;
           const isLast = purchase.variables?.material === material;
           const useless = !recipes.some(
             (recipe) => !recipe.locked && recipe.materials[material] > 0
           );
-          const offer = `Buy ${quantity} for ${((price ?? 0) * quantity).toLocaleString('en-US')} EQ`;
+          const fee = (count: number) => ((price ?? 0) * count).toLocaleString('en-US');
+          const offer = quantity
+            ? `Buy ${quantity} for ${fee(quantity)} EQ`
+            : `Buy for ${fee(1)} EQ each`;
+          const stepTo = (count: number) => {
+            choose(material, String(count));
+            setSaid(`${count} ${name} for ${fee(count)} EQ.`);
+          };
           return (
             <li key={material} className="leathersmith-material" aria-label={label}>
               <div className="leathersmith-material__goods">
@@ -132,7 +157,7 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
                       aria-label={`One less ${name}`}
                       // Not `disabled`: that would drop keyboard focus at the last step.
                       aria-disabled={quantity <= 1}
-                      onClick={() => choose(material, String(Math.max(1, quantity - 1)))}
+                      onClick={() => stepTo(Math.max(1, quantity - 1))}
                     >
                       −
                     </button>
@@ -143,12 +168,17 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
                       className="leathersmith-quantity__field"
                       aria-label={`How much ${name}`}
                       value={text}
+                      // What is typed next replaces what was there, so the 1 is not kept.
+                      onFocus={(event) => event.currentTarget.select()}
+                      // Letting go of the click that gave focus would drop that selection.
+                      onMouseUp={(event) => event.preventDefault()}
                       onChange={(event) => {
-                        const digits = event.target.value.replace(/\D/g, '');
-                        choose(material, digits && String(Math.min(maxQuantity, Number(digits))));
+                        setSaid('');
+                        choose(material, quantityTyped(event.target.value));
                       }}
                       onBlur={() => {
-                        if (quantity < 1) choose(material, '1');
+                        const whole = String(Math.max(1, quantity));
+                        if (text !== whole) choose(material, whole);
                       }}
                     />
                     <button
@@ -156,7 +186,7 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
                       className="leathersmith-quantity__step"
                       aria-label={`One more ${name}`}
                       aria-disabled={quantity >= maxQuantity}
-                      onClick={() => choose(material, String(Math.min(maxQuantity, quantity + 1)))}
+                      onClick={() => stepTo(Math.min(maxQuantity, quantity + 1))}
                     >
                       +
                     </button>
@@ -168,7 +198,7 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
                     aria-label={`${label}: ${offer}`}
                     disabled={busy || quantity < 1}
                     pending={isLast && purchase.isPending}
-                    onClick={(event) => buy(material, quantity, price, event.currentTarget)}
+                    onClick={(event) => buy(goods, quantity, price, event.currentTarget)}
                   >
                     {offer}
                   </Button>

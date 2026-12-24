@@ -26,7 +26,12 @@ import Currency from '@/components/ui/Currency';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import { actionMessageFor, craftItemRefused } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
-import { useCraftingMaterials, useCraftingRecipes, useCraftItem } from '@/hooks/api/useCrafting';
+import {
+  useBuyingMaterial,
+  useCraftingMaterials,
+  useCraftingRecipes,
+  useCraftItem,
+} from '@/hooks/api/useCrafting';
 import { useProfile } from '@/hooks/useAuth';
 import { MaterialCounter } from './crafting/MaterialCounter';
 import type { CraftingRecipe, CraftingMaterials } from '@/lib/api-client';
@@ -94,6 +99,7 @@ function RecipeCard({
   playerMaterials,
   onCraft,
   isCrafting,
+  isBuying,
   errorMessage,
   coins,
 }: {
@@ -101,6 +107,8 @@ function RecipeCard({
   playerMaterials: CraftingMaterials;
   onCraft: (_recipeId: string) => void;
   isCrafting: boolean;
+  /** A material purchase is running; crafting waits for its answer (Equoria-7apqc). */
+  isBuying: boolean;
   /** Authored copy for this recipe's refused craft (owner ruling 2026-10-28, q161). */
   errorMessage?: string;
   /** The player's EQ; undefined while unknown (the server still decides). */
@@ -192,7 +200,7 @@ function RecipeCard({
           size="sm"
           className="w-full"
           onClick={() => onCraft(recipe.id)}
-          disabled={!ready || isCrafting}
+          disabled={!ready || isCrafting || isBuying}
           pending={isCrafting}
         >
           Craft for {recipe.cost.toLocaleString('en-US')} EQ
@@ -217,6 +225,7 @@ const CraftingPage: React.FC = () => {
     refetch: refetchRecipes,
   } = useCraftingRecipes();
   const craftMutation = useCraftItem();
+  const buyingMaterial = useBuyingMaterial();
   const { data: profileData } = useProfile();
   const coins = profileData?.user?.money;
 
@@ -331,6 +340,7 @@ const CraftingPage: React.FC = () => {
                         playerMaterials={materials}
                         onCraft={(recipeId) => craftMutation.mutate(recipeId)}
                         coins={coins}
+                        isBuying={buyingMaterial}
                         isCrafting={
                           craftMutation.isPending && craftMutation.variables === recipe.id
                         }

@@ -109,6 +109,23 @@ test('a price changed since the page was read is not charged; the button then sh
   expect((await onTheBooks(page)).money).toBe(before.money - 20);
 });
 
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('tapping the quantity and typing replaces what was there', async ({ page }) => {
+    await openCounter(page);
+    const dye = page.getByRole('listitem', { name: 'Dye', exact: true });
+    const field = dye.getByRole('textbox', { name: 'How much dye' });
+    await field.tap();
+    await page.keyboard.type('3');
+    await expect(field).toHaveValue('3');
+    await page.getByRole('heading', { name: 'Materials' }).tap();
+    await field.click();
+    await page.keyboard.type('4');
+    await expect(field).toHaveValue('4');
+  });
+});
+
 for (const width of [320, 390, 768, 1366]) {
   test(`the counter fits and every control is 44px at ${width} px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });

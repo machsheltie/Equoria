@@ -1,160 +1,29 @@
 /**
- * The Leathersmith's materials counter (Equoria-8kwrq.2; owner rulings Q-DESK-994 A,
- * Q-DESK-1059 A, 2026-10-26).
- *
- * The real page, hooks and API client run; MSW is the HTTP boundary. The stubbed shop
- * keeps its own books by the server's rule: a purchase whose `have` is not the count on
- * the books, or whose `price` is not the price today, is refused, uncharged.
+ * The Leathersmith's materials counter (Equoria-8kwrq.2, Equoria-7apqc; owner rulings
+ * Q-DESK-994 A, Q-DESK-1059 A, 2026-10-26). The stubbed shop is in materialShop.testHelpers.
  */
 
 import { afterEach, describe, it, expect } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { onlineManager } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
-import CraftingPage from '../CraftingPage';
-
-const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const MATERIALS = `${base}/api/v1/crafting/materials`;
-const BUY = `${base}/api/v1/crafting/materials/buy`;
-const CRAFT = `${base}/api/v1/crafting/craft`;
-
-type Shelf = Record<'leather' | 'cloth' | 'dye' | 'metal' | 'thread', number>;
-interface Purchase {
-  material: keyof Shelf;
-  quantity: number;
-  have: number;
-  price: number;
-}
-
-const ruledPrices = [
-  { material: 'leather', price: 20 },
-  { material: 'cloth', price: 15 },
-  { material: 'dye', price: 10 },
-  { material: 'metal', price: 20 },
-  { material: 'thread', price: 5 },
-];
-
-const ok = (data: unknown) => HttpResponse.json({ success: true, data });
-const refused = (code: string, status: number) =>
-  HttpResponse.json({ success: false, message: 'server words', data: { code } }, { status });
-
-const recipe = (id: string, name: string, needs: Partial<Shelf>, locked = false) => ({
-  id,
-  name,
-  description: `${name} description`,
-  tier: locked ? 2 : 0,
-  cost: 75,
-  materials: { leather: 0, cloth: 0, dye: 0, metal: 0, thread: 0, ...needs },
-  result: id,
-  resultName: name,
-  resultCategory: 'halter',
-  bonus: '+2',
-  isCosmetic: false,
-  locked,
-});
-
-/** A shop with books. `answer` is what the browser hears after a purchase is saved. */
-function openShop({
-  shelf = {},
-  forSale = ruledPrices,
-  money = 1000,
-  answer,
-  metalUnlocked = false,
-}: {
-  shelf?: Partial<Shelf>;
-  forSale?: { material: string; price: number }[] | null;
-  money?: number;
-  answer?: (_saved: unknown) => Response | Promise<Response>;
-  metalUnlocked?: boolean;
-} = {}) {
-  const books = {
-    shelf: { leather: 2, cloth: 2, dye: 2, metal: 0, thread: 1, ...shelf } as Shelf,
-    money,
-    sent: [] as Purchase[],
-    charges: 0,
-    forSale: forSale?.map((entry) => ({ ...entry })),
-  };
-  server.use(
-    http.get(`${base}/api/v1/auth/profile`, () =>
-      HttpResponse.json({
-        status: 'success',
-        data: { user: { id: 'u1', money: books.money } },
-      })
-    ),
-    http.get(MATERIALS, () =>
-      ok({
-        materials: { ...books.shelf },
-        workshopTier: 0,
-        ...(books.forSale ? { forSale: books.forSale } : {}),
-      })
-    ),
-    http.get(`${base}/api/v1/crafting/recipes`, () =>
-      ok({
-        workshopTier: 0,
-        recipes: [
-          recipe('basic-halter', 'Basic Halter', { leather: 1 }),
-          recipe('precision-bridle', 'Precision Bridle', { metal: 2 }, !metalUnlocked),
-        ].map((entry) => ({
-          ...entry,
-          affordable:
-            !entry.locked &&
-            Object.entries(entry.materials).every(
-              ([name, need]) => books.shelf[name as keyof Shelf] >= need
-            ),
-        })),
-      })
-    ),
-    http.post(BUY, async ({ request }) => {
-      const purchase = (await request.json()) as Purchase;
-      books.sent.push(purchase);
-      const { price } = books.forSale!.find((entry) => entry.material === purchase.material)!;
-      if (books.shelf[purchase.material] !== purchase.have) return refused('stockChanged', 409);
-      if (purchase.price !== price) return refused('priceChanged', 409);
-      const cost = price * purchase.quantity;
-      if (books.money < cost) return refused('insufficientFunds', 400);
-      books.charges += 1;
-      books.money -= cost;
-      books.shelf[purchase.material] += purchase.quantity;
-      const saved = {
-        material: purchase.material,
-        have: books.shelf[purchase.material],
-        remainingMoney: books.money,
-      };
-      return answer ? answer(saved) : ok(saved);
-    })
-  );
-  return books;
-}
-
-const newClient = () =>
-  new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-
-function renderPage(qc = newClient()) {
-  return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter>
-        <CraftingPage />
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
-}
-
-/** A promise the test opens by hand, to hold a request in flight. */
-function gate() {
-  let open = () => {};
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { open: () => open(), opened };
-}
-
-const row = (name: string) => screen.findByRole('listitem', { name });
-const buyButton = (within_: HTMLElement) => within(within_).getByRole('button', { name: /buy/i });
+import {
+  base,
+  BUY,
+  buyButton,
+  CRAFT,
+  gate,
+  MATERIALS,
+  newClient,
+  ok,
+  openShop,
+  renderPage,
+  row,
+  ruledPrices,
+  TopBarEq,
+} from './__tests__/materialShop.testHelpers';
 
 afterEach(() => onlineManager.setOnline(true));
 
@@ -214,7 +83,8 @@ describe('the counter', () => {
     ['0', '1'],
     ['', '1'],
     ['250', '99'],
-    ['2.5', '25'],
+    ['2.5', '2'],
+    ['2,5', '2'],
   ])(
     'a typed quantity of "%s" becomes %s, never an amount the shop refuses',
     async (typed, kept) => {
@@ -228,6 +98,59 @@ describe('the counter', () => {
       expect(field).toHaveValue(kept);
     }
   );
+
+  it('replaces the 1 when the player taps the field and types', async () => {
+    openShop();
+    const user = userEvent.setup();
+    renderPage();
+    const field = within(await row('Dye')).getByRole('textbox', { name: 'How much dye' });
+    await user.click(field);
+    await user.keyboard('3');
+    expect(field).toHaveValue('3');
+  });
+
+  it('never turns 2.5 into 25: the button offers the whole number while it is typed', async () => {
+    const books = openShop();
+    const user = userEvent.setup();
+    renderPage();
+    const dye = await row('Dye');
+    const field = within(dye).getByRole('textbox');
+    await user.clear(field);
+    await user.type(field, '2.5');
+    expect(buyButton(dye)).toHaveTextContent('Buy 2 for 20 EQ');
+    await user.click(buyButton(dye));
+    await waitFor(() => expect(dye).toHaveTextContent('You have 4'));
+    expect(books.sent.map(({ quantity }) => quantity)).toEqual([2]);
+  });
+
+  it('never offers nothing for nothing while the field is empty', async () => {
+    openShop();
+    const user = userEvent.setup();
+    renderPage();
+    const dye = await row('Dye');
+    await user.clear(within(dye).getByRole('textbox'));
+    const button = buyButton(dye);
+    expect(button).toHaveTextContent('Buy for 10 EQ each');
+    expect(button).toHaveAccessibleName('Dye: Buy for 10 EQ each');
+    expect(button).toBeDisabled();
+  });
+
+  it('says the new quantity and fee aloud after plus and minus', async () => {
+    openShop();
+    const user = userEvent.setup();
+    renderPage();
+    const leather = await row('Leather');
+    const said = screen.getByRole('status');
+    await user.click(within(leather).getByRole('button', { name: 'One more leather' }));
+    expect(said).toHaveTextContent('2 leather for 40 EQ.');
+    await user.click(within(leather).getByRole('button', { name: 'One less leather' }));
+    expect(said).toHaveTextContent('1 leather for 20 EQ.');
+    await user.click(buyButton(leather));
+    await waitFor(() => expect(said).toHaveTextContent('You now have 3 leather.'));
+    // Typing is heard as it is typed; an old sentence does not stay behind.
+    await user.type(within(leather).getByRole('textbox'), '2');
+    expect(said).toHaveTextContent('');
+  });
 
   it('says metal has no use yet only while no open recipe needs it', async () => {
     openShop();
@@ -450,6 +373,101 @@ describe('a purchase is charged once', () => {
     await waitFor(() =>
       expect(books.sent).toEqual([{ material: 'leather', quantity: 1, have: 1, price: 20 }])
     );
+  });
+});
+
+describe('the workshop beside the counter', () => {
+  const craftButton = () => screen.getByRole('button', { name: 'Craft for 75 EQ' });
+
+  /** A craft that succeeds and uses one leather. */
+  function craftUsesLeather(books: ReturnType<typeof openShop>) {
+    const crafts = { count: 0 };
+    server.use(
+      http.post(CRAFT, () => {
+        crafts.count += 1;
+        books.shelf.leather -= 1;
+        return ok({ newBalance: books.money });
+      })
+    );
+    return crafts;
+  }
+
+  it('crafts nothing while a purchase is unanswered, so a lost answer still shows as bought', async () => {
+    const held = gate();
+    const books = openShop({
+      answer: async () => {
+        await held.opened;
+        return HttpResponse.error();
+      },
+    });
+    const crafts = craftUsesLeather(books);
+    const user = userEvent.setup();
+    renderPage();
+    const leather = await row('Leather');
+    await user.click(buyButton(leather));
+    await waitFor(() => expect(books.charges).toBe(1));
+    await user.click(craftButton());
+    held.open();
+    await waitFor(() => expect(buyButton(leather)).toBeEnabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('You now have 3 leather.');
+    expect(crafts.count).toBe(0);
+    await waitFor(() => expect(craftButton()).toBeEnabled());
+  });
+
+  it('sells nothing after a craft until the materials have been read again', async () => {
+    const books = openShop();
+    craftUsesLeather(books);
+    const user = userEvent.setup();
+    renderPage();
+    const leather = await row('Leather');
+    const reading = gate();
+    let reads = 0;
+    server.use(
+      http.get(MATERIALS, async () => {
+        reads += 1;
+        await reading.opened;
+        return ok({ materials: { ...books.shelf }, workshopTier: 0, forSale: ruledPrices });
+      })
+    );
+    await user.click(craftButton());
+    await waitFor(() => expect(reads).toBe(1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(buyButton(leather)).toBeDisabled();
+    reading.open();
+    await waitFor(() => expect(buyButton(leather)).toBeEnabled());
+    expect(leather).toHaveTextContent('You have 1');
+  });
+
+  const topBar = () => screen.getByTestId('top-bar-eq');
+
+  it('shows the EQ left in the top bar as soon as the shop answers', async () => {
+    openShop();
+    const user = userEvent.setup();
+    renderPage(newClient(), <TopBarEq />);
+    const leather = await row('Leather');
+    await waitFor(() => expect(topBar()).toHaveTextContent('1000'));
+    // The profile is not read again here: only the shop's answer can say it.
+    const held = gate();
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, async () => {
+        await held.opened;
+        return HttpResponse.error();
+      })
+    );
+    await user.click(buyButton(leather));
+    await waitFor(() => expect(topBar()).toHaveTextContent('980'));
+    held.open();
+  });
+
+  it('reads the top bar EQ again when the answer to a purchase was lost', async () => {
+    openShop({ answer: () => HttpResponse.error() });
+    const user = userEvent.setup();
+    renderPage(newClient(), <TopBarEq />);
+    const leather = await row('Leather');
+    await waitFor(() => expect(topBar()).toHaveTextContent('1000'));
+    await user.click(buyButton(leather));
+    await waitFor(() => expect(topBar()).toHaveTextContent('980'));
   });
 });
 
