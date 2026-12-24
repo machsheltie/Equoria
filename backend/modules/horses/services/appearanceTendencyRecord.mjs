@@ -59,6 +59,7 @@ import {
   legacyAgoutiBands,
   parentAverage,
   seededTendencyRandom,
+  tendencyExpressionScore,
   tendencyMax,
   tendencyMin,
   cryptoRandom,
@@ -72,6 +73,7 @@ import {
   buildFoundationPigmentBlock,
   buildInheritedPigmentBlock,
   buildLateInheritedPigmentBlock,
+  buildNamedPigmentBlock,
 } from './appearancePigmentRecord.mjs';
 import {
   buildFoundationOrdinaryWhite,
@@ -211,39 +213,60 @@ export function readBreedTendencyMeans(means) {
   return problems.length > 0 ? { values: null, problems } : { values, problems };
 }
 
-// Q-DESK-624 specifies "rarely". Estimate 1% of bay founders, below the
-// rare-shade cutoff in coatShade.mjs. This is not a breed prevalence.
-const wildBayFounderChance = 0.01;
-
-// The founder draw and its naming audit require explicit Extension, even
-// when the live name would default to E/e.
+// Founders born between Q-DESK-624 (2026-12-11) and Equoria-8xxnf.36 could draw a
+// hidden Wild Bay by chance on these genes; the naming audit still explains them.
+// It requires explicit Extension, even when the live name would default to E/e.
 export function canDrawWildBay(colorGenotype, band = legacyAgoutiAnchorAllele(colorGenotype)) {
   return band === 'A' && ['E/E', 'E/e', 'e/E'].includes(colorGenotype.E_Extension);
 }
 
-function drawFounderBlackDistribution(breedMean, colorGenotype, rng) {
-  let band = legacyAgoutiAnchorAllele(colorGenotype);
+/**
+ * A horse shown as Wild Bay, by gene or by its breed's shade roll (owner
+ * 2026-12-22), sits in the 0-349 band; any other horse in the band of its own
+ * Agouti pair. A+ here only labels that band: no allele is added to a genotype.
+ */
+function drawFounderBlackDistribution(breedMean, colorGenotype, phenotype, rng) {
+  const band = phenotype?.colorName === 'Wild Bay' ? 'A+' : legacyAgoutiAnchorAllele(colorGenotype);
   if (!band) {
     return drawTendencyAround(breedMean, rng);
-  }
-  // Only ordinary bay bases get the extra roll. At stays seal brown, and
-  // chestnut founders keep their hidden distribution. A+ here labels the
-  // existing 0–349 score band only. No allele is added to either genotype.
-  if (canDrawWildBay(colorGenotype, band)) {
-    const roll = rng();
-    if (roll > 0 && roll < wildBayFounderChance) {
-      band = 'A+';
-    }
   }
   const [low, high] = legacyAgoutiBands[band];
   return drawTendencyAround(legacyAgoutiAnchors[band], rng, { low, high });
 }
 
+/** Where a shown and a not-shown trait lie on the 0-1000 scale. */
+const shownFlagBounds = Object.freeze({
+  upper: Object.freeze({ low: tendencyExpressionScore, high: tendencyMax }),
+  lower: Object.freeze({ low: tendencyMin, high: tendencyExpressionScore - 1 }),
+});
+
+/**
+ * A founder's sooty, pangare or flaxen value, on the side of the expression score
+ * its coat shows. Only a `derived` mean stands for the share of horses that show
+ * the trait, so only there does the split leave the breed average in place; any
+ * other mean, no evidence, or a side the mean cannot reach takes the free draw.
+ */
+function drawFounderModifier({ value, status }, evidence, rng) {
+  const bounds = status === 'derived' ? shownFlagBounds[evidence] : undefined;
+  if (bounds) {
+    try {
+      return drawTendencyAround(value, rng, bounds);
+    } catch (error) {
+      if (error?.message !== 'tendencyDrawExhausted') {
+        throw error;
+      }
+    }
+  }
+  return drawTendencyAround(value, rng);
+}
+
 /**
  * A foundation horse (no parents): each tendency is its breed mean plus the
- * birth variation, except for black distribution on an anchored coat (including
- * the rare restricted-point draw). The pigment block follows the four tendencies
- * from the same source (Equoria-8xxnf.9), then the ordinary-white and development
+ * birth variation, fitted to the coat the horse is given (Equoria-8xxnf.36):
+ * black distribution to its Agouti pair or its Wild Bay name, the other three to
+ * what `phenotype` shows. The pigment block follows the four tendencies
+ * from the same source (Equoria-8xxnf.9), fitted to the color name when there is
+ * one, then the ordinary-white and development
  * blocks (Equoria-8xxnf.13): breed priors from `markingBias`, conditioned on
  * the live words of `phenotype` when it is given (a free draw when it is not).
  *
@@ -267,14 +290,19 @@ export function buildBreedSeedTendencyRecord({
     if (means.values === null) {
       return quarantinedTendencyRecord('breedSeed', means.problems);
     }
+    const evidence = legacySeedEvidence({ colorGenotype, phenotype });
     const values = {};
     for (const trait of appearanceTendencyTraits) {
       values[trait] =
         trait === 'bayBlackDistribution'
-          ? drawFounderBlackDistribution(means.values[trait], colorGenotype, rng)
-          : drawTendencyAround(means.values[trait], rng);
+          ? drawFounderBlackDistribution(means.values[trait], colorGenotype, phenotype, rng)
+          : drawFounderModifier(breedMeans[trait], evidence[trait], rng);
     }
-    const pigment = buildFoundationPigmentBlock({ rabicanoPrevalence, pigmentPriorScores, rng });
+    const priors = { rabicanoPrevalence, pigmentPriorScores, rng };
+    const pigment =
+      typeof phenotype?.colorName === 'string'
+        ? buildNamedPigmentBlock({ phenotype, ...priors })
+        : buildFoundationPigmentBlock(priors);
     const white = buildFoundationOrdinaryWhite({
       markingBias,
       colorGenotype,

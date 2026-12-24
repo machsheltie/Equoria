@@ -36,6 +36,12 @@ export const tendencyMin = 0;
 export const tendencyMax = 1000;
 export const birthVariationSd = 100;
 
+/**
+ * Sooty, pangare and flaxen show at this value or more. A `derived` breed mean
+ * puts the breed's share of horses that show the trait at or above it.
+ */
+export const tendencyExpressionScore = 500;
+
 /** A breed mean's status: derived by the conversion rule, a sourced override, or unknown. */
 export const breedTendencyMeanStatuses = Object.freeze(['derived', 'override', 'unknown']);
 
@@ -128,7 +134,7 @@ export function prevalenceToMean(p) {
   if (p === 1) {
     return tendencyMax;
   }
-  const raw = 500 + birthVariationSd * inverseStandardNormal(p);
+  const raw = tendencyExpressionScore + birthVariationSd * inverseStandardNormal(p);
   return Math.round(Math.min(tendencyMax, Math.max(tendencyMin, raw)));
 }
 

@@ -1266,6 +1266,7 @@
       "backend/modules/horses/services/appearanceMarkingGeometry.mjs",
       "backend/modules/horses/services/appearanceMarkingModel.mjs",
       "backend/modules/horses/services/appearanceMarkingRecord.mjs",
+      "backend/modules/horses/services/appearancePigmentConditionedDraw.mjs",
       "backend/modules/horses/services/appearancePigmentModel.mjs",
       "backend/modules/horses/services/appearancePigmentPedigree.mjs",
       "backend/modules/horses/services/appearancePigmentRecord.mjs",

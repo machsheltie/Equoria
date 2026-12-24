@@ -7,12 +7,14 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { createHash } from 'node:crypto';
 import {
   awaitsParentPigment,
   buildFoundationPigmentBlock,
   buildInheritedPigmentBlock,
   buildLateInheritedPigmentBlock,
   buildLegacySeedPigmentBlock,
+  buildNamedPigmentBlock,
   legacyPigmentEvidence,
   quarantinedPigmentBlock,
   readPigmentBlock,
@@ -109,6 +111,91 @@ describe('foundation and foal pigment blocks', () => {
     expect(buildFoundationPigmentBlock({ rng: failing })).toEqual(
       quarantinedPigmentBlock('breedSeed', [{ code: 'buildFailed', message: 'rng down' }]),
     );
+  });
+});
+
+describe('a new horse’s block fits the color it is given (Equoria-8xxnf.36)', () => {
+  const named = (phenotype, seed, extra = {}) =>
+    buildNamedPigmentBlock({ phenotype, rabicanoPrevalence: 0.05, rng: seededPigmentRandom(seed, 'named'), ...extra });
+
+  it('stays inside what the name states, and says which axes that name decided', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const block = named({ colorName: 'Blood Bay', modifiers: { isRabicano: false } }, seed);
+      const scores = realizedPigmentScoresOf(block);
+      expect(scores.pheomelaninDepth).toBeGreaterThanOrEqual(400);
+      expect(scores.pheomelaninDepth).toBeLessThanOrEqual(599);
+      expect(scores.pigmentSaturation).toBeGreaterThanOrEqual(700);
+      expect(scores.rabicanoLiability).toBeLessThanOrEqual(499);
+      expect(block.provenance).toEqual({
+        kind: 'breedSeed',
+        axes: {
+          pheomelaninDepth: 'legacyInferred',
+          pheomelaninHue: 'populationDefault',
+          eumelaninDepth: 'populationDefault',
+          pigmentSaturation: 'legacyInferred',
+          maneTailContrast: 'populationDefault',
+          sunFadeLiability: 'populationDefault',
+          rabicanoLiability: 'legacyInferred',
+        },
+      });
+    }
+  });
+
+  it('keeps a breed’s sourced average for the axes the name leaves open', () => {
+    const pigmentPriorScores = { eumelaninDepth: { value: 700 } };
+    const scores = Array.from(
+      { length: 1500 },
+      (_, seed) =>
+        realizedPigmentScoresOf(named({ colorName: 'Liver Chestnut' }, seed, { pigmentPriorScores })).eumelaninDepth,
+    );
+    const plain = Array.from(
+      { length: 1500 },
+      (_, seed) => realizedPigmentScoresOf(named({ colorName: 'Liver Chestnut' }, seed)).eumelaninDepth,
+    );
+    expect(average(scores) - average(plain)).toBeGreaterThan(190);
+    expect(average(scores) - average(plain)).toBeLessThan(210);
+    expect(named({ colorName: 'Liver Chestnut' }, 1, { pigmentPriorScores }).provenance.axes.eumelaninDepth).toBe(
+      'breedEvidence',
+    );
+  });
+
+  it('when no draw lands inside the bounds the horse gets the free draw, not a quarantined block', () => {
+    // This source always draws the lowest edge of the band, which rounds just outside it every time.
+    const lowest = () => 1e-6;
+    const block = named({ colorName: 'Golden Chestnut' }, 1, { rng: lowest });
+    expect(block).toEqual(buildFoundationPigmentBlock({ rabicanoPrevalence: 0.05, rng: lowest }));
+    expect(block.status).toBe('current');
+    expect(block.provenance.axes.pheomelaninDepth).toBe('populationDefault');
+  });
+
+  it('when the draw says the bounds cannot be reached the horse gets the free draw as well', () => {
+    // No breed average can put a name out of reach today, so the first roll raises the draw's own error.
+    const rolls = [
+      () => {
+        throw new Error('pigmentBoundsUnreachable');
+      },
+    ];
+    const block = named({ colorName: 'Liver Chestnut' }, 1, { rng: () => (rolls.pop() ?? (() => 0.5))() });
+    expect(block).toEqual(buildFoundationPigmentBlock({ rabicanoPrevalence: 0.05, rng: () => 0.5 }));
+    expect(block.status).toBe('current');
+  });
+
+  it('only a failing random source quarantines it', () => {
+    const failing = () => {
+      throw new Error('rng down');
+    };
+    // It fails once and works again: still a failure, never quietly a free draw.
+    const rolls = [failing];
+    const failingOnce = () => (rolls.pop() ?? (() => 0.5))();
+    for (const [rng, message] of [
+      [failing, 'rng down'],
+      [failingOnce, 'rng down'],
+      [() => Number.NaN, 'pigmentDrawExhausted'],
+    ]) {
+      expect(named({ colorName: 'Liver Chestnut' }, 1, { rng })).toEqual(
+        quarantinedPigmentBlock('breedSeed', [{ code: 'buildFailed', message }]),
+      );
+    }
   });
 });
 
@@ -276,6 +363,26 @@ describe('legacy shade labels seed bounded legacyInferred evidence (spec §17)',
       expect(Object.values(block.provenance.axes)).not.toContain('legacyInferred');
       expect(block.provenance.labelSource).toBe('none');
     }
+  });
+
+  // Recorded on 8df355c3d, before the new-horse block shared this loop (Equoria-8xxnf.36).
+  it('200 older horses keep exactly the block they always had', () => {
+    const names = [
+      'Liver Chestnut',
+      'Standard Bay',
+      'Blood Bay',
+      'Wild Bay',
+      'Black Seal Brown',
+      'Nonfading Black',
+      'Dapple Grey',
+      'Golden Buckskin',
+    ];
+    const blocks = Array.from({ length: 200 }, (_, i) =>
+      legacy(i + 1, { colorName: names[i % 8], shade: 'standard', modifiers: { isRabicano: i % 3 === 0 } }),
+    );
+    expect(createHash('sha256').update(JSON.stringify(blocks)).digest('hex')).toBe(
+      'c255d88ea14dbaf63cf63d2665f60a873e658cadb5c4ed805a68d140c68a5454',
+    );
   });
 
   it('is deterministic, and the bounded draws still vary between horses', () => {

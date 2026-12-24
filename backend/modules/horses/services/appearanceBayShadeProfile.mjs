@@ -17,7 +17,12 @@
  * Pure: no database access, never throws.
  */
 
-import { legacyAgoutiBands, tendencyMax, tendencyMin } from './appearanceTendencyModel.mjs';
+import {
+  legacyAgoutiBands,
+  tendencyExpressionScore,
+  tendencyMax,
+  tendencyMin,
+} from './appearanceTendencyModel.mjs';
 import { familyShadeNames } from './coatColorNaming.mjs';
 
 // v2 (Equoria-yi7o2): Seal Brown's Black, Mahogany and Chocolate shades.
@@ -25,7 +30,7 @@ import { familyShadeNames } from './coatColorNaming.mjs';
 export const bayProfileClassifierVersion = 'bay-profile-v3';
 
 /** Default quantitative expression threshold on the 0-1000 tendency scale (midpoint). */
-export const quantitativeModifierThreshold = 500;
+export const quantitativeModifierThreshold = tendencyExpressionScore;
 
 const neutralTendencyValue = 500;
 const nearBodyWideMin = 851;

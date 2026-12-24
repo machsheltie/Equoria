@@ -26,7 +26,9 @@
  * Legacy seeding (spec §17) recovers only what an existing label states: a
  * shade name bounds the realized score of the axis the dark classifier reads
  * for that name, so the horse keeps its name, and that axis is marked
- * `legacyInferred`. Nothing becomes an allele or a DNA result.
+ * `legacyInferred`. Nothing becomes an allele or a DNA result. A new horse is
+ * fitted to its own name the same way (Equoria-8xxnf.36, `breedSeed`), around
+ * its breed's sourced averages.
  *
  * Pure: no database access.
  */
@@ -65,7 +67,7 @@ const blockKeys = [
   'provenance',
   'problems',
 ];
-const maxLegacyAttempts = 50;
+const maxBoundedAttempts = 50;
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -324,30 +326,75 @@ function withinBounds(scores, bounds) {
 }
 
 /**
- * A horse that existed before this slice (the backfill). Deterministic per
- * horse id. The founder draw is conditioned on every stated bound
+ * A founder draw conditioned on everything the horse's coat states
  * (drawBoundedFoundationPigment), which keeps the axis correlations and
  * splits each bounded phenotype into a breeding value and a residual by its
- * heritability; a draw that rounds onto a band edge is drawn again.
+ * heritability; a draw that rounds onto a band edge is drawn again. `drawn` is
+ * null when no attempt fits.
+ */
+function drawFittingPigment({ phenotype, rabicanoPrevalence, pigmentPriorScores, rng }) {
+  const evidence = legacyPigmentEvidence({ phenotype });
+  const bounds = { ...evidence.bounds, ...rabicanoBounds(phenotype) };
+  const { means, sources } = pigmentPriorMeans({ rabicanoPrevalence, pigmentPriorScores });
+  const axes = { ...sources };
+  for (const trait of Object.keys(bounds)) {
+    axes[trait] = 'legacyInferred';
+  }
+  for (let attempt = 0; attempt < maxBoundedAttempts; attempt++) {
+    const drawn = drawBoundedFoundationPigment(means, bounds, rng);
+    if (withinBounds(realizedPigmentScores(drawn), bounds)) {
+      return { drawn, axes, labelSource: evidence.labelSource };
+    }
+  }
+  return { drawn: null, axes, labelSource: evidence.labelSource };
+}
+
+/**
+ * A foundation horse with a color name (Equoria-8xxnf.36): drawn around its
+ * breed's averages, inside what its name and rabicano flag state, so the hidden
+ * shade is the shade it shows. When those bounds cannot be reached the horse
+ * gets the free draw, never a quarantined block, which it could not pass on;
+ * only a failing random source quarantines.
+ *
+ * @param {{ phenotype: unknown, rabicanoPrevalence?: unknown, pigmentPriorScores?: unknown,
+ *   rng: () => number }} input
+ * @returns {object} the block; never throws
+ */
+export function buildNamedPigmentBlock({ phenotype, rabicanoPrevalence, pigmentPriorScores, rng }) {
+  try {
+    const { drawn, axes } = drawFittingPigment({
+      phenotype,
+      rabicanoPrevalence,
+      pigmentPriorScores,
+      rng,
+    });
+    if (drawn) {
+      return currentBlock({ kind: 'breedSeed', axes }, drawn);
+    }
+  } catch (error) {
+    if (error?.message !== 'pigmentBoundsUnreachable') {
+      return quarantinedPigmentBlock('breedSeed', [problemFrom(error)]);
+    }
+  }
+  return buildFoundationPigmentBlock({ rabicanoPrevalence, pigmentPriorScores, rng });
+}
+
+/**
+ * A horse that existed before this slice (the backfill). Deterministic per
+ * horse id; drawn like a new horse's block, but around the population averages.
  *
  * @param {{ horseId: number, phenotype: unknown, rabicanoPrevalence?: unknown }} input
  * @returns {object} the block; never throws
  */
 export function buildLegacySeedPigmentBlock({ horseId, phenotype, rabicanoPrevalence }) {
   try {
-    const evidence = legacyPigmentEvidence({ phenotype });
-    const bounds = { ...evidence.bounds, ...rabicanoBounds(phenotype) };
-    const { means, sources } = pigmentPriorMeans({ rabicanoPrevalence });
-    const axes = { ...sources };
-    for (const trait of Object.keys(bounds)) {
-      axes[trait] = 'legacyInferred';
-    }
-    const rng = seededPigmentRandom(horseId, 'legacySeed');
-    for (let attempt = 0; attempt < maxLegacyAttempts; attempt++) {
-      const drawn = drawBoundedFoundationPigment(means, bounds, rng);
-      if (withinBounds(realizedPigmentScores(drawn), bounds)) {
-        return currentBlock({ kind: 'legacySeed', axes, labelSource: evidence.labelSource }, drawn);
-      }
+    const { drawn, axes, labelSource } = drawFittingPigment({
+      phenotype,
+      rabicanoPrevalence,
+      rng: seededPigmentRandom(horseId, 'legacySeed'),
+    });
+    if (drawn) {
+      return currentBlock({ kind: 'legacySeed', axes, labelSource }, drawn);
     }
     return quarantinedPigmentBlock('legacySeed', [{ code: 'legacyBoundsUnreachable' }]);
   } catch (error) {

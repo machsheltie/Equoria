@@ -134,16 +134,16 @@ describe('a horse without parents is seeded from its breed', () => {
     );
   });
 
-  it('stores Wild Bay on a rare founder draw without changing the live bay coat or genotype', async () => {
-    const profile = breed.breedGeneticProfile;
-    const colorGenotype = generateGenotype(profile, () => 0.5);
-    const phenotype = calculateBreedPhenotype(colorGenotype, profile, () => 0.5);
+  // Equoria-8xxnf.36. Old contract (Q-DESK-624, 2026-12-11): a 1% roll of its own gave an ordinary bay
+  // a hidden Wild Bay value. New contract (owner 2026-12-22): the breed rolls the shade, the value follows.
+  it('a horse its breed rolled as Wild Bay stores that, with its live coat and genotype unchanged', async () => {
+    const colorGenotype = generateGenotype(breed.breedGeneticProfile, () => 0.5);
+    const phenotype = calculateBreedPhenotype(colorGenotype, { shadeBias: { Bay: { wild: 1 } } }, () => 0.5);
     expect(colorGenotype.A_Agouti).toBe('A/a');
-    expect(phenotype.colorName).not.toBe('Wild Bay');
-    const rolls = [0.005];
+    expect(phenotype.colorName).toBe('Wild Bay');
     const horse = await newHorse(
       { name: `Wild Bay ${tag}`, sex: 'Mare', colorGenotype, phenotype },
-      { tendencyRng: () => rolls.shift() ?? 0.5 },
+      { tendencyRng: () => 0.5 },
     );
     const stored = await prisma.horse.findUniqueOrThrow({
       where: { id: horse.id },
@@ -163,8 +163,8 @@ describe('a horse without parents is seeded from its breed', () => {
     ['At/a', 651, 1000],
   ])('an ordinary %s founder draw stays inside its band, however far the draw goes', async (agouti, low, high) => {
     for (const extreme of [0.0001, 0.9999]) {
-      // Q-DESK-624: select ordinary bay first for A/At, then force a score outside the band.
-      const rolls = agouti === 'A/At' ? [0.5, extreme] : [extreme];
+      // Force a first score outside the band.
+      const rolls = [extreme];
       const rest = seededTendencyRandom(agouti, extreme);
       const tendencyRng = () => rolls.shift() ?? rest();
       const horse = await newHorse(

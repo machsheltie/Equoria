@@ -24,8 +24,10 @@ let priorBreed;
 let priorBreedOriginalProfile;
 let neutralBreed;
 
+// Equoria-8xxnf.36. Old contract: every axis of a starter followed its breed's prior, whatever it showed. New: an
+// axis the horse's own color states is fitted to that color. No color states the hue, so the prior is set there.
 const priorScores = {
-  pheomelaninDepth: { value: 700, status: 'gameplayEstimate', source: 'TestFixture prior' },
+  pheomelaninHue: { value: 700, status: 'gameplayEstimate', source: 'TestFixture prior' },
 };
 
 async function makeUser(label, settings = {}, role = 'user') {
@@ -96,8 +98,8 @@ describe('starter horses start at the breed pigment prior (Equoria-8xxnf.23)', (
     const { user } = await makeUser('reg');
     await createStarterHorseForNewUser(user, { breedName: priorBreed.name });
     const axes = await pigmentAxes(user.id);
-    expect(axes.pheomelaninDepth).toBe('breedEvidence');
-    expect(axes.eumelaninDepth).toBe('populationDefault');
+    expect(axes.pheomelaninHue).toBe('breedEvidence');
+    expect(axes.maneTailContrast).toBe('populationDefault');
   });
 
   it('the registration starter of a breed without a prior stays neutral', async () => {
@@ -114,8 +116,8 @@ describe('starter horses start at the breed pigment prior (Equoria-8xxnf.23)', (
       gender: 'Stallion',
     });
     expect(res.status).toBe(200);
-    expect(JSON.stringify(res.body)).not.toMatch(/pigmentPrior|breedEvidence|pheomelaninDepth/);
-    expect((await pigmentAxes(user.id)).pheomelaninDepth).toBe('breedEvidence');
+    expect(JSON.stringify(res.body)).not.toMatch(/pigmentPrior|breedEvidence|pheomelaninDepth|pheomelaninHue/);
+    expect((await pigmentAxes(user.id)).pheomelaninHue).toBe('breedEvidence');
   });
 
   it('the wizard starter of a breed without a prior stays neutral', async () => {

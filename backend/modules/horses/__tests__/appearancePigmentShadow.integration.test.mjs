@@ -1,8 +1,8 @@
 /**
  * Equoria-8xxnf.9: createHorse (the insert every acquisition path uses)
  * writes the hidden pigment block in the same insert as the four slice 4
- * tendencies. A foundation horse samples its breed's priors (rabicano from
- * the breed's legacy prevalence); a foal inherits from its parents' stored
+ * tendencies. A foundation horse is fitted to its own coat and samples its
+ * breed's priors for the rest; a foal inherits from its parents' stored
  * breeding values with Mendelian sampling reduced for an inbred parent; and
  * no response carries any of it, to the owner of a tested horse or the game
  * admin (dark until cutover, Q-GEN-VET-DISPLAY: never exact values).
@@ -22,6 +22,7 @@ import { createHorse } from '../services/horseCreation.mjs';
 import { buildInheritedTendencyRecord, readAppearanceTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
 import { seededTendencyRandom } from '../services/appearanceTendencyModel.mjs';
 import { pigmentTraits } from '../services/appearancePigmentModel.mjs';
+import { realizedPigmentScoresOf } from '../services/appearancePigmentRecord.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const tag = randomBytes(4).toString('hex');
@@ -87,18 +88,19 @@ afterAll(async () => {
 }, 60000);
 
 describe('the pigment block is written at birth', () => {
-  it('a foundation horse samples its breed priors; rabicano comes from the breed’s own prevalence', async () => {
+  // Equoria-8xxnf.36. Old contract: a founder's pigment was a free draw around its breed's priors. New: the
+  // axes its own coat states are fitted to that coat; every other axis still samples the breed's priors.
+  it('a foundation horse is fitted to its own coat and samples its breed priors for the rest', async () => {
     const horse = await newHorse('Founder', 'Mare');
+    const { phenotype } = await prisma.horse.findUnique({ where: { id: horse.id }, select: { phenotype: true } });
     const read = readAppearanceTendencyRecord(await tendenciesOf(horse.id));
     expect(read.state).toBe('current');
     expect(read.record.pigment.status).toBe('current');
     expect(read.record.pigment.provenance.kind).toBe('breedSeed');
-    const expectedRabicanoSource =
-      typeof breed.breedGeneticProfile.booleanModifiersPrevalence?.rabicano === 'number'
-        ? 'breedPrevalence'
-        : 'populationDefault';
-    expect(read.record.pigment.provenance.axes.rabicanoLiability).toBe(expectedRabicanoSource);
-    expect(read.record.pigment.provenance.axes.pheomelaninDepth).toBe('populationDefault');
+    expect(read.record.pigment.provenance.axes.rabicanoLiability).toBe('legacyInferred');
+    expect(realizedPigmentScoresOf(read.record.pigment).rabicanoLiability >= 500).toBe(phenotype.modifiers.isRabicano);
+    expect(read.record.pigment.provenance.axes.pheomelaninHue).toBe('populationDefault');
+    expect(read.record.pigment.provenance.axes.maneTailContrast).toBe('populationDefault');
   });
 
   it('a foal inherits from its parents’ breeding values; an inbred parent narrows its Mendelian sampling', async () => {

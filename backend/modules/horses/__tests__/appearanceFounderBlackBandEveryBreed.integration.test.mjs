@@ -2,23 +2,23 @@
  * Equoria-mihas: a founder horse's black distribution sits in its legacy Agouti
  * band for EVERY seeded breed, with no chance deciding the result.
  *
- * Master CI failed intermittently because the starter test demanded the plain
- * band while the founder draw rarely and legitimately puts a dominant-A bay
- * founder in the A+ band (Wild Bay, Q-DESK-624). This test removes the chance:
- * for each breed's real stored means it forces both sides of that draw, for
- * every anchor allele, and checks the exact band the contract allows.
+ * Equoria-8xxnf.36 changed the contract. Old (Q-DESK-624, 2026-12-11): 1% of bay
+ * founders drew the A+ band (Wild Bay) whatever they showed. New (owner
+ * 2026-12-22): every bay breed rolls Wild Bay itself, so the band is the anchor's
+ * own unless the horse is shown as a Wild Bay. For each breed's real stored means
+ * this gives every anchor allele a low first roll and a middle one, with and
+ * without the Wild Bay name.
  *
  * Real seeded breed rows, real builder. No mocks.
  */
 
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { buildBreedSeedTendencyRecord, canDrawWildBay } from '../index.mjs';
+import { buildBreedSeedTendencyRecord } from '../index.mjs';
 import { legacyAgoutiBands } from '../services/appearanceTendencyModel.mjs';
 
-// Rolls the Wild Bay chance forces: below 1% takes it, anything else refuses it.
-const takeWildBay = 0.005;
-const refuseWildBay = 0.5;
+// The first of these was a hidden Wild Bay for an ordinary bay under the old contract.
+const firstRolls = [0.005, 0.5];
 
 /** A rng that answers `first` once, then the distribution centre (0.5). */
 function rngStartingWith(first) {
@@ -50,7 +50,7 @@ describe('founder black distribution band, every breed', () => {
     expect(breeds.length).toBeGreaterThan(50);
   });
 
-  it('puts each anchor allele in its own band, and a Wild Bay draw only on a bay founder with dominant A', () => {
+  it('puts each anchor allele in its own band whatever is rolled, and only a horse shown as Wild Bay in the A+ band', () => {
     const failures = [];
     for (const breed of breeds) {
       const breedMeans = breed.breedGeneticProfile.appearanceTendencyMeans;
@@ -58,19 +58,23 @@ describe('founder black distribution band, every breed', () => {
         for (const extension of ['E/E', 'E/e', 'e/e']) {
           const colorGenotype = { E_Extension: extension, A_Agouti: agouti };
           const anchor = ['A+', 'A', 'At'].find(allele => agouti.split('/').includes(allele));
-          const eligible = canDrawWildBay(colorGenotype, anchor);
-          for (const roll of [takeWildBay, refuseWildBay]) {
-            const record = buildBreedSeedTendencyRecord({
-              breedMeans,
-              colorGenotype,
-              rng: rngStartingWith(roll),
-            });
-            const value = record.values?.bayBlackDistribution;
-            const expected = eligible && roll === takeWildBay ? 'A+' : anchor;
-            if (bandOf(value) !== expected) {
-              failures.push(
-                `${breed.name} ${agouti} ${extension} roll ${roll}: ${value} is band ${bandOf(value)}, want ${expected}`,
-              );
+          for (const roll of firstRolls) {
+            for (const [colorName, expected] of [
+              ['Standard Bay', anchor],
+              ['Wild Bay', 'A+'],
+            ]) {
+              const record = buildBreedSeedTendencyRecord({
+                breedMeans,
+                colorGenotype,
+                phenotype: { colorName },
+                rng: rngStartingWith(roll),
+              });
+              const value = record.values?.bayBlackDistribution;
+              if (bandOf(value) !== expected) {
+                failures.push(
+                  `${breed.name} ${agouti} ${extension} ${colorName} roll ${roll}: ${value} is band ${bandOf(value)}, want ${expected}`,
+                );
+              }
             }
           }
         }

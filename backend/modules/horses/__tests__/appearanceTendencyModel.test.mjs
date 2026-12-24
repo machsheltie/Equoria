@@ -195,21 +195,35 @@ describe('breed means', () => {
 });
 
 describe('the records', () => {
-  it.each(['A/a', 'A/A', 'A/At'])('only a rare bay founder draw gives %s restricted points (Q-DESK-624)', agouti => {
-    for (const [chance, score] of [
-      [0.0099, 200],
-      [0.01, 500],
-    ]) {
-      const rolls = [chance];
-      const built = buildBreedSeedTendencyRecord({
-        // Even a breed with a high black-distribution mean can produce Wild Bay.
-        breedMeans: { ...means, bayBlackDistribution: { value: 692, status: 'override' } },
+  // Equoria-8xxnf.36. Old contract (Q-DESK-624, 2026-12-11): 1% of bay founders drew restricted points
+  // whatever they showed. New contract (owner 2026-12-22): every bay breed rolls Wild Bay itself, so the
+  // hidden value follows the horse that is shown.
+  it.each(['A/a', 'A/A', 'A/At'])(
+    'a founder with %s has restricted points when it shows Wild Bay, never by chance',
+    agouti => {
+      for (const [colorName, score] of [
+        ['Wild Bay', 200],
+        ['Standard Bay', 500],
+      ]) {
+        const built = buildBreedSeedTendencyRecord({
+          // Even in a breed with a high black-distribution mean.
+          breedMeans: { ...means, bayBlackDistribution: { value: 692, status: 'override' } },
+          colorGenotype: { E_Extension: 'E/E', A_Agouti: agouti },
+          phenotype: { colorName },
+          rng: () => 0.5,
+        });
+        expect(built.values).toEqual({ bayBlackDistribution: score, sooty: 420, pangare: 359, flaxen: 380 });
+      }
+      // The first draw is the value itself: a roll under 1% is a low draw, taken again inside the band.
+      const rolls = [0.005, 0.5];
+      const chance = buildBreedSeedTendencyRecord({
+        breedMeans: means,
         colorGenotype: { E_Extension: 'E/E', A_Agouti: agouti },
-        rng: () => rolls.shift() ?? 0.5,
+        rng: () => rolls.shift() ?? 0.9,
       });
-      expect(built.values).toEqual({ bayBlackDistribution: score, sooty: 420, pangare: 359, flaxen: 380 });
-    }
-  });
+      expect(chance.values.bayBlackDistribution).toBe(500);
+    },
+  );
 
   it('keeps a chestnut founder with dominant A in its usual band', () => {
     const rolls = [0.005];

@@ -292,6 +292,124 @@ describe("Hidden names match the game's words (Equoria-8xxnf.35)", () => {
     }
   });
 
+  // Ladder, palest to darkest: shade key, name, and pigment values that give it. Written out, so a
+  // changed ladder or tie rule turns these red (Equoria-8xxnf.36, from the piece 1 review).
+  const red = { ...wildType, E_Extension: 'e/e' };
+  const at = (pheomelaninDepth, saturation = 500, eumelaninDepth = 500) => ({
+    pheomelaninDepth,
+    saturation,
+    eumelaninDepth,
+  });
+  const shadeOf = (family, genotype, tendencies, shadeAxes, keys) =>
+    hiddenName(genotype, tendencies, {
+      shadeBias: { [family]: Object.fromEntries(keys.map(key => [key, 1])) },
+      shadeAxes,
+    }).baseColorName;
+
+  it.each([
+    [
+      'Bay',
+      wildType,
+      {},
+      [
+        ['honey', 'Honey Bay', at(100)],
+        ['light', 'Golden Bay', at(300)],
+        ['standard', 'Standard Bay', at(500)],
+        ['blood', 'Blood Bay', at(500, 800)],
+        ['copper', 'Copper Bay', at(700)],
+        ['dark', 'Mahogany Bay', at(900)],
+      ],
+    ],
+    [
+      'Chestnut',
+      red,
+      {},
+      [
+        ['light', 'Light Chestnut', at(100)],
+        ['golden', 'Golden Chestnut', at(300)],
+        ['standard', 'Standard Chestnut', at(500)],
+        ['medium', 'Red Chestnut', at(650)],
+        ['dark', 'Dark Chestnut', at(800)],
+      ],
+    ],
+    [
+      'Palomino',
+      { ...red, Cr_Cream: 'Cr/n' },
+      {},
+      [
+        ['isabella', 'Isabella Palomino', at(100)],
+        ['light', 'Light Palomino', at(300)],
+        ['standard', 'Classic Palomino', at(500)],
+        ['golden', 'Golden Palomino', at(650)],
+        ['dark', 'Dark Palomino', at(800)],
+        ['chocolate', 'Chocolate Palomino', at(950)],
+      ],
+    ],
+    [
+      'Buckskin',
+      { ...wildType, Cr_Cream: 'Cr/n' },
+      {},
+      [
+        ['cream', 'Buttermilk Buckskin', at(100)],
+        ['standard', 'Classic Buckskin', at(300)],
+        ['golden', 'Golden Buckskin', at(600)],
+        ['copper', 'Copper Buckskin', at(900)],
+      ],
+    ],
+    [
+      'Seal Brown',
+      wildType,
+      sealSpread,
+      [
+        ['light', 'Light Seal Brown', at(300)],
+        ['standard', 'Standard Seal Brown', at(500)],
+        ['chocolate', 'Chocolate Seal Brown', at(500, 200)],
+        ['dark', 'Dark Seal Brown', at(900)],
+        ['mahogany', 'Mahogany Seal Brown', at(900, 800)],
+        ['black', 'Black Seal Brown', at(900, 500, 800)],
+      ],
+    ],
+  ])('%s: the ladder runs in this order, and the nearer of two shades wins', (family, genotype, tendencies, ladder) => {
+    const last = ladder.length - 1;
+    for (const [key, name, axes] of ladder) {
+      expect(shadeOf(family, genotype, tendencies, axes, [key])).toBe(name);
+    }
+    for (let i = 1; i < last; i += 1) {
+      const pair = [ladder[i][0], ladder[i + 1][0]];
+      // From the palest shade the first of two neighbours is nearer, whichever the breed lists first.
+      expect(shadeOf(family, genotype, tendencies, ladder[0][2], pair)).toBe(ladder[i][1]);
+      expect(shadeOf(family, genotype, tendencies, ladder[0][2], [...pair].reverse())).toBe(ladder[i][1]);
+      // From the darkest the second of two neighbours is nearer.
+      const darker = [ladder[i - 1][0], ladder[i][0]];
+      expect(shadeOf(family, genotype, tendencies, ladder[last][2], darker)).toBe(ladder[i][1]);
+    }
+  });
+
+  it.each([
+    // The shade between them is missing: the one nearer the plain shade wins, even when it is the darker one.
+    ['Bay', wildType, {}, at(300), ['honey', 'standard'], 'Standard Bay'],
+    ['Bay', wildType, {}, at(500, 800), ['standard', 'copper'], 'Standard Bay'],
+    ['Chestnut', red, {}, at(300), ['light', 'standard'], 'Standard Chestnut'],
+    ['Chestnut', red, {}, at(650), ['standard', 'dark'], 'Standard Chestnut'],
+    ['Palomino', { ...red, Cr_Cream: 'Cr/n' }, {}, at(300), ['isabella', 'standard'], 'Classic Palomino'],
+    ['Palomino', { ...red, Cr_Cream: 'Cr/n' }, {}, at(800), ['golden', 'chocolate'], 'Golden Palomino'],
+    ['Buckskin', { ...wildType, Cr_Cream: 'Cr/n' }, {}, at(600), ['standard', 'copper'], 'Classic Buckskin'],
+    ['Seal Brown', wildType, sealSpread, at(500, 200), ['standard', 'dark'], 'Standard Seal Brown'],
+    ['Seal Brown', wildType, sealSpread, at(900, 800), ['dark', 'black'], 'Dark Seal Brown'],
+    // The plain shade itself is missing and both neighbours are as near: the paler one wins.
+    ['Bay', wildType, {}, at(500), ['light', 'blood'], 'Golden Bay'],
+    ['Chestnut', red, {}, at(500), ['golden', 'medium'], 'Golden Chestnut'],
+    ['Palomino', { ...red, Cr_Cream: 'Cr/n' }, {}, at(500), ['light', 'golden'], 'Light Palomino'],
+    ['Buckskin', { ...wildType, Cr_Cream: 'Cr/n' }, {}, at(300), ['cream', 'golden'], 'Buttermilk Buckskin'],
+    ['Seal Brown', wildType, sealSpread, at(500), ['light', 'chocolate'], 'Light Seal Brown'],
+  ])(
+    '%s: two shades equally near are settled the same way each time',
+    (family, genotype, tendencies, axes, keys, name) => {
+      expect(shadeOf(family, genotype, tendencies, axes, keys)).toBe(name);
+      expect(shadeOf(family, genotype, tendencies, axes, [...keys].reverse())).toBe(name);
+    },
+  );
+
   it('a family shade weighted zero never appears', () => {
     for (const key of ['honey', 'light', 'standard', 'blood', 'copper', 'dark']) {
       const weights = { honey: 1, light: 1, standard: 1, blood: 1, copper: 1, dark: 1, [key]: 0 };
