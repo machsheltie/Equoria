@@ -219,9 +219,9 @@ describe('every carrier rolls every shade (Equoria-j6cg4)', () => {
         const coat = `${colorName}/${shade}`;
         counts.set(coat, (counts.get(coat) ?? 0) + 1);
       }
-      // The Saddlebred's three shades have their own words.
-      const words = name === 'American Saddlebred' ? ['burnished', 'cream', 'golden'] : three;
-      const wanted = words.map(word => `Seal Buckskin/${word}: 100`).join();
+      // Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract:
+      // the Saddlebred's three shades had their own words. New contract: light, standard and dark in every breed.
+      const wanted = three.map(word => `Seal Buckskin/${word}: 100`).join();
       const got = [...counts].map(([coat, count]) => `${coat}: ${count}`).sort();
       if (got.join() !== wanted) {
         off.push(`${name}: seal with one cream is ${got.join(', ')}`);

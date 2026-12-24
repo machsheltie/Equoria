@@ -48,6 +48,18 @@ const priorProfile = () => {
   return previous;
 };
 
+// Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract: the
+// words this migration wrote for the colors below are today's seed. New contract: migration 20261223180000 renames them
+// later, so this one still writes the older words recorded here.
+const shadesWrittenByMigration = {
+  'Silver Seal': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
+  'Silver Smoky Black': { steel: 0.5, 'rich black': 0.5 },
+};
+const profileAfterMigration = () => ({
+  ...profile,
+  shadeBias: { ...profile.shadeBias, ...shadesWrittenByMigration },
+});
+
 describe('Swedish Warmblood silver in the real database (Equoria-me7mk)', () => {
   let row;
 
@@ -75,8 +87,9 @@ describe('Swedish Warmblood silver in the real database (Equoria-me7mk)', () => 
     expect(stored.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(stored.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     expect(stored.shadeBias['Silver Bay']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(stored.shadeBias['Silver Seal']).toEqual({ light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 });
-    expect(stored.shadeBias['Silver Smoky Black']).toEqual({ steel: 0.5, 'rich black': 0.5 });
+    // Equoria-2zivy, as above. Old contract: brushed bronze and burnished, steel and rich black. New contract: the ruled words.
+    expect(stored.shadeBias['Silver Seal']).toEqual({ light: 0.333, standard: 0.333, dark: 0.333 });
+    expect(stored.shadeBias['Silver Smoky Black']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(stored.alleleWeights.G_Gray).toEqual({ 'g/g': 0.88, 'G/g': 0.12 });
     expect(stored.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
   });
@@ -91,7 +104,7 @@ describe('Swedish Warmblood silver in the real database (Equoria-me7mk)', () => 
         expect(changed).toBe(pass === 0 ? 1 : 0);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

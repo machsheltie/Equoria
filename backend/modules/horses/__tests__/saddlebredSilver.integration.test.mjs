@@ -53,12 +53,31 @@ const priorProfile = () => {
   return previous;
 };
 
-// Migration ml2mc predates the shade names of Equoria-rm07z: it writes the earlier labels of these three silver colors,
+// Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract: the
+// words this migration wrote for the colors below are today's seed. New contract: migration 20261223180000 renames them
+// later, so this one still writes the older words recorded here.
+// Migration ml2mc predates the shade names of Equoria-rm07z: it writes the earlier labels of the first three silver colors,
 // and migration 20261221820000 renames them to the seed's light, standard, dark.
 const shadesWrittenByMigration = {
   'Silver Bay': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
   'Silver Black': { steel: 0.5, 'rich black': 0.5 },
   'Silver Buckskin': { frosted: 0.333, golden: 0.333, burnished: 0.333 },
+  'Seal Buckskin': { cream: 0.333, golden: 0.333, burnished: 0.333 },
+  'Seal Perlino': { cream: 0.5, peachy: 0.5 },
+  'Sable Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Sable Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Ivory Champagne': { ice: 0.5, peachy: 0.5 },
+  'Silver Seal': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
+  'Silver Smoky Black': { steel: 0.5, 'rich black': 0.5 },
+  'Silver Perlino': { cream: 0.5, peachy: 0.5 },
+  'Silver Smoky Cream': { 'light cream': 0.5, 'dark cream': 0.5 },
+  'Silver Amber Champagne': { light: 0.333, medium: 0.333, deep: 0.333 },
+  'Silver Classic Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Silver Sable Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Silver Amber Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Silver Classic Cream Champagne': { light: 0.333, silver: 0.333, charcoal: 0.333 },
+  'Silver Sable Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Silver Ivory Champagne': { ice: 0.5, peachy: 0.5 },
 };
 const profileAfterMigration = () => ({
   ...profile,
@@ -96,8 +115,10 @@ describe('American Saddlebred silver in the real database (Equoria-ml2mc)', () =
     expect(stored.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     // Equoria-jrqpy (owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084; they authorise changing this test).
     // Old contract: four even shades, one of them Sealskin. New contract: three.
-    expect(stored.shadeBias['Seal Buckskin']).toEqual({ cream: 0.333, golden: 0.333, burnished: 0.333 });
-    expect(stored.shadeBias['Ivory Champagne']).toEqual({ ice: 0.5, peachy: 0.5 });
+    // Equoria-2zivy (Q-DESK-810 and 2026-12-22, every shade). Old contract: cream, golden and burnished; Ivory Champagne ice
+    // and peachy. New contract: light, standard and dark for both.
+    expect(stored.shadeBias['Seal Buckskin']).toEqual({ light: 0.333, standard: 0.333, dark: 0.333 });
+    expect(stored.shadeBias['Ivory Champagne']).toEqual({ light: 0.333, standard: 0.333, dark: 0.333 });
     expect(stored.shadeBias['Silver Bay']).toBeDefined();
     // The six plain Seal Brown shades and W20 is as it was.
     expect(Object.keys(stored.shadeBias['Seal Brown'])).toHaveLength(6);

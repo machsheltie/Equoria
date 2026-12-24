@@ -75,8 +75,23 @@ const priorProfile = () => {
 
 // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
 // breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+// Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract: the
+// words this migration wrote for the colors below are today's seed. New contract: migration 20261223180000 renames them
+// later, so this one still writes the older words recorded here.
 const replayed = {
   ...profile,
+  shadeBias: {
+    ...profile.shadeBias,
+    'Silver Seal': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
+    'Silver Smoky Black': { steel: 0.5, 'rich black': 0.5 },
+    'Silver Amber Champagne': { light: 0.333, medium: 0.333, deep: 0.333 },
+    'Silver Classic Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+    'Silver Sable Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+    'Silver Amber Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+    'Silver Classic Cream Champagne': { light: 0.333, silver: 0.333, charcoal: 0.333 },
+    'Silver Sable Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+    'Silver Ivory Champagne': { ice: 0.5, peachy: 0.5 },
+  },
   alleleWeights: {
     ...profile.alleleWeights,
     A_Agouti: { 'a/a': 0.395, 'A/a': 0.308, 'A/A': 0.1408, 'A/At': 0.0704, 'At/At': 0.0088, 'At/a': 0.077 },

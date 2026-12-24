@@ -74,6 +74,12 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they
+ * authorise changing this test).
+ * Old contract: Silver Seal was light, brushed bronze and burnished, and Silver Smoky Black steel and rich black, half
+ * each. New contract: three words each; Silver Seal keeps its even thirds and Silver Smoky Black is 30/40/30. The colors are
+ * as common as they were; the measured table above was made with the two older sets.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -236,8 +242,8 @@ const silverShadeShare = {
   'Silver Bay': { light: 0.3, standard: 0.4, dark: 0.3 },
   'Silver Black': { light: 0.3, standard: 0.4, dark: 0.3 },
   'Silver Buckskin': { light: 0.3, standard: 0.4, dark: 0.3 },
-  'Silver Seal': { light: 1 / 3, 'brushed bronze': 1 / 3, burnished: 1 / 3 },
-  'Silver Smoky Black': { steel: 0.5, 'rich black': 0.5 },
+  'Silver Seal': { light: 1 / 3, standard: 1 / 3, dark: 1 / 3 },
+  'Silver Smoky Black': { light: 0.3, standard: 0.4, dark: 0.3 },
 };
 const silverGenotypes = {
   'Silver Bay': { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/n' },
@@ -742,8 +748,8 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect(profile.shadeBias['Silver Bay']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(profile.shadeBias['Silver Black']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(profile.shadeBias['Silver Buckskin']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
-    expect(profile.shadeBias['Silver Seal']).toEqual({ light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 });
-    expect(profile.shadeBias['Silver Smoky Black']).toEqual({ steel: 0.5, 'rich black': 0.5 });
+    expect(profile.shadeBias['Silver Seal']).toEqual({ light: 0.333, standard: 0.333, dark: 0.333 });
+    expect(profile.shadeBias['Silver Smoky Black']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(Object.keys(profile.shadeBias)).toHaveLength(21);
   });
 });

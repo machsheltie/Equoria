@@ -12,6 +12,7 @@ import { describe, it, expect, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { coatImages } from '../data/coatImages.mjs';
@@ -63,6 +64,14 @@ const newTable = breed =>
   breed === 'American Saddlebred'
     ? { cream: 0.333, golden: 0.333, burnished: 0.333 }
     : { light: 0.333, standard: 0.333, dark: 0.333 };
+
+// Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract: this
+// migration leaves today's breed file in every breed. New contract: migration 20261223180000 later renames the
+// Saddlebred's three words to light, standard and dark, so this one still writes the table above.
+const profileAfter = (name, profile) => ({
+  ...profile,
+  shadeBias: { ...profile.shadeBias, [sealBuckskin]: newTable(name) },
+});
 
 const setTable = (tx, breed, table) =>
   tx.$executeRaw`UPDATE "breeds" SET "breedGeneticProfile" =
@@ -117,9 +126,13 @@ describe('breed rows', () => {
     expect(changed).toBe(breeds.length);
     expect(changedAgain).toBe(0);
     expect(others[1]).toEqual(others[0]);
+    // Every breed but the Saddlebred is exactly its seed file.
+    expect(
+      breeds.filter(name => !isDeepStrictEqual(seeds.get(name).profile, profileAfter(name, seeds.get(name).profile))),
+    ).toEqual(['American Saddlebred']);
     for (const { name, defaultTrait, breedGeneticProfile } of rows) {
       expect([name, breedGeneticProfile.shadeBias[sealBuckskin]]).toEqual([name, newTable(name)]);
-      expect([name, breedGeneticProfile]).toEqual([name, seeds.get(name).profile]);
+      expect([name, breedGeneticProfile]).toEqual([name, profileAfter(name, seeds.get(name).profile)]);
       expect([name, defaultTrait]).toEqual([name, seeds.get(name).defaultTrait]);
     }
     expect(rows).toHaveLength(breeds.length);

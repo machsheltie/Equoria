@@ -37,6 +37,11 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they
+ * authorise changing this test).
+ * Old contract: the sable, ivory and Silver champagnes had older words (faded, rich, medium, deep, silver, charcoal...).
+ * New contract: three words each at the same even thirds.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -168,24 +173,17 @@ const shadeCases = [
   ['Gold Champagne', 'e/e', 'a/a', 'n/n', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
   ['Amber Champagne', 'E/e', 'A/A', 'n/n', 'n/n', norm({ light: 0.333, standard: 0.666 })],
   ['Classic Champagne', 'E/e', 'a/a', 'n/n', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
-  ['Sable Champagne', 'E/e', 'At/At', 'n/n', 'n/n', norm({ faded: 0.333, standard: 0.333, rich: 0.333 })],
+  ['Sable Champagne', 'E/e', 'At/At', 'n/n', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
   ['Gold Cream Champagne', 'e/e', 'a/a', 'n/Cr', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
   ['Amber Cream Champagne', 'E/e', 'A/A', 'n/Cr', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
   ['Classic Cream Champagne', 'E/e', 'a/a', 'n/Cr', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
-  ['Sable Cream Champagne', 'E/e', 'At/At', 'n/Cr', 'n/n', norm({ light: 0.333, rich: 0.333, dark: 0.333 })],
-  ['Silver Amber Champagne', 'E/e', 'A/A', 'n/n', 'Z/n', norm({ light: 0.333, medium: 0.333, deep: 0.333 })],
-  ['Silver Classic Champagne', 'E/e', 'a/a', 'n/n', 'Z/n', norm({ faded: 0.333, standard: 0.333, rich: 0.333 })],
-  ['Silver Sable Champagne', 'E/e', 'At/At', 'n/n', 'Z/n', norm({ faded: 0.333, standard: 0.333, rich: 0.333 })],
-  ['Silver Amber Cream Champagne', 'E/e', 'A/A', 'n/Cr', 'Z/n', norm({ light: 0.333, rich: 0.333, dark: 0.333 })],
-  [
-    'Silver Classic Cream Champagne',
-    'E/e',
-    'a/a',
-    'n/Cr',
-    'Z/n',
-    norm({ light: 0.333, silver: 0.333, charcoal: 0.333 }),
-  ],
-  ['Silver Sable Cream Champagne', 'E/e', 'At/At', 'n/Cr', 'Z/n', norm({ light: 0.333, rich: 0.333, dark: 0.333 })],
+  ['Sable Cream Champagne', 'E/e', 'At/At', 'n/Cr', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+  ['Silver Amber Champagne', 'E/e', 'A/A', 'n/n', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+  ['Silver Classic Champagne', 'E/e', 'a/a', 'n/n', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+  ['Silver Sable Champagne', 'E/e', 'At/At', 'n/n', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+  ['Silver Amber Cream Champagne', 'E/e', 'A/A', 'n/Cr', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+  ['Silver Classic Cream Champagne', 'E/e', 'a/a', 'n/Cr', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+  ['Silver Sable Cream Champagne', 'E/e', 'At/At', 'n/Cr', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
   ['Wild Amber Champagne', 'E/e', 'A+/A', 'n/n', 'n/n', { light: 30, standard: 40, dark: 30 }],
   ['Wild Amber Cream Champagne', 'E/e', 'A+/A', 'n/Cr', 'n/n', { light: 30, standard: 40, dark: 30 }],
 ];

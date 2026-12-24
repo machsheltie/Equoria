@@ -57,13 +57,20 @@ const priorProfile = () => {
   return previous;
 };
 
-// Migration 20261217620000 predates the shade names of Equoria-rm07z; it writes the earlier labels of the four silver
-// colors below, and migration 20261221820000 renames them to the seed's light, standard, dark.
+// Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract: the
+// words this migration wrote for the colors below are today's seed. New contract: migration 20261223180000 renames them
+// later, so this one still writes the older words recorded here.
+// Migration 20261217620000 predates the shade names of Equoria-rm07z; it writes the earlier labels of the first four
+// silver colors below, and migration 20261221820000 renames them to the seed's light, standard, dark.
 const shadesWrittenByMigration = {
   'Silver Bay': { light: 0.3, 'brushed bronze': 0.4, burnished: 0.3 },
   'Silver Black': { steel: 0.5, 'rich black': 0.5 },
   'Silver Buckskin': { frosted: 0.3, golden: 0.4, burnished: 0.3 },
   'Silver Grulla': { icy: 0.3, gunmetal: 0.4, shadow: 0.3 },
+  'Silver Seal': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 },
+  'Silver Smoky Black': { steel: 0.5, 'rich black': 0.5 },
+  'Silver Perlino': { cream: 0.5, peachy: 0.5 },
+  'Silver Smoky Cream': { 'light cream': 0.5, 'dark cream': 0.5 },
 };
 const profileAfterMigration = () => ({
   ...profile,

@@ -120,6 +120,19 @@ const earlierShadeLabels = {
   'Gold Cream Champagne': { pale: 0.333, golden: 0.333, burnished: 0.333 },
   'Amber Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
   'Classic Cream Champagne': { light: 0.333, silver: 0.333, charcoal: 0.333 },
+  // Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract: the
+  // words this migration wrote for the colors below are today's seed. New contract: migration 20261223180000 renames them
+  // later, so this one still writes the older words recorded here.
+  'Sable Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Sable Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Ivory Champagne': { ice: 0.5, peachy: 0.5 },
+  'Silver Amber Champagne': { light: 0.333, medium: 0.333, deep: 0.333 },
+  'Silver Classic Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Silver Sable Champagne': { faded: 0.333, standard: 0.333, rich: 0.333 },
+  'Silver Amber Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Silver Classic Cream Champagne': { light: 0.333, silver: 0.333, charcoal: 0.333 },
+  'Silver Sable Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
+  'Silver Ivory Champagne': { ice: 0.5, peachy: 0.5 },
 };
 // Right after the Leopard migration (20261217760000) Pattern 1 stood at 0.5; the Pattern 1 migration moves it to the seed.
 const afterLeopardMigration = () => ({

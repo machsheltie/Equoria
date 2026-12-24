@@ -7,6 +7,11 @@
  * other breeds use for them (Silver Bay, Black, Buckskin and Grulla the common 30/40/30 and 50/50 sets; the rest
  * the sets the Saddlebred already carries). Nothing else about the Brumby changes.
  *
+ * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they
+ * authorise changing this test).
+ * Old contract: Silver Seal, Silver Smoky Black, Silver Perlino and Silver Smoky Cream had the Saddlebred's older words.
+ * New contract: three words each; Silver Seal keeps its even thirds and the other three take the common 30/40/30.
+ *
  * Drives the real generator and color engine with the breed's real seed file profile and a seeded RNG.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -126,8 +131,8 @@ describe('Brumby silver (Equoria-rviel, Q-DESK-762 B)', () => {
 });
 
 const bayShades = { light: 0.3, standard: 0.4, dark: 0.3 };
-const sealShades = { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 };
-const blackShades = { steel: 0.5, 'rich black': 0.5 };
+const sealShades = { light: 0.333, standard: 0.333, dark: 0.333 };
+const blackShades = { light: 0.3, standard: 0.4, dark: 0.3 };
 const silverBlackShades = { light: 0.3, standard: 0.4, dark: 0.3 };
 const silverSets = {
   'Silver Bay': bayShades,
@@ -136,8 +141,8 @@ const silverSets = {
   'Silver Grulla': { light: 0.3, standard: 0.4, dark: 0.3 },
   'Silver Seal': sealShades,
   'Silver Smoky Black': blackShades,
-  'Silver Perlino': { cream: 0.5, peachy: 0.5 },
-  'Silver Smoky Cream': { 'light cream': 0.5, 'dark cream': 0.5 },
+  'Silver Perlino': { light: 0.3, standard: 0.4, dark: 0.3 },
+  'Silver Smoky Cream': { light: 0.3, standard: 0.4, dark: 0.3 },
 };
 
 // A genotype that makes each silver color (colorName before a family word is added).

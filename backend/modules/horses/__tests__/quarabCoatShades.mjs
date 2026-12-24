@@ -9,6 +9,10 @@
 // All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
 // Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
 // This replaces any line above that says otherwise.
+// Light, standard and dark for nine silver colors (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade;
+// they authorise changing this test).
+// Old contract: Silver Seal, Silver Smoky Black and seven Silver champagnes had older words (brushed bronze, steel, peachy...),
+// two of them only two words. New contract: three words each; the colors are as common as they were.
 const combinationColors = [
   ['Red Dun Roan', { E_Extension: 'e/e', D_Dun: 'D/nd1', Rn_Roan: 'Rn/rn' }],
   ['Chestnut Pearl Dun', { E_Extension: 'e/e', D_Dun: 'D/nd1', Prl_Pearl: 'prl/prl' }],
@@ -512,14 +516,14 @@ export const shadeTable = [
     { E_Extension: 'E/e', A_Agouti: 'At/a', Z_Silver: 'Z/n' },
     {
       'Silver Seal / light': 33.33333,
-      'Silver Seal / brushed bronze': 33.33333,
-      'Silver Seal / burnished': 33.33333,
+      'Silver Seal': 33.33333,
+      'Silver Seal / dark': 33.33333,
     },
   ],
   [
     'Silver Smoky Black',
     { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' },
-    { 'Silver Smoky Black / steel': 50, 'Silver Smoky Black / rich black': 50 },
+    { 'Silver Smoky Black / light': 30, 'Silver Smoky Black': 40, 'Silver Smoky Black / dark': 30 },
   ],
   [
     'Silver Grulla',
@@ -531,26 +535,26 @@ export const shadeTable = [
     { E_Extension: 'E/e', A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' },
     {
       'Silver Amber Champagne / light': 33.33333,
-      'Silver Amber Champagne / medium': 33.33333,
-      'Silver Amber Champagne / deep': 33.33333,
+      'Silver Amber Champagne': 33.33333,
+      'Silver Amber Champagne / dark': 33.33333,
     },
   ],
   [
     'Silver Classic Champagne',
     { E_Extension: 'E/e', A_Agouti: 'a/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' },
     {
-      'Silver Classic Champagne / faded': 33.33333,
+      'Silver Classic Champagne / light': 33.33333,
       'Silver Classic Champagne': 33.33333,
-      'Silver Classic Champagne / rich': 33.33333,
+      'Silver Classic Champagne / dark': 33.33333,
     },
   ],
   [
     'Silver Sable Champagne',
     { E_Extension: 'E/e', A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' },
     {
-      'Silver Sable Champagne / faded': 33.33333,
+      'Silver Sable Champagne / light': 33.33333,
       'Silver Sable Champagne': 33.33333,
-      'Silver Sable Champagne / rich': 33.33333,
+      'Silver Sable Champagne / dark': 33.33333,
     },
   ],
   [
@@ -564,7 +568,7 @@ export const shadeTable = [
     },
     {
       'Silver Amber Cream Champagne / light': 33.33333,
-      'Silver Amber Cream Champagne / rich': 33.33333,
+      'Silver Amber Cream Champagne': 33.33333,
       'Silver Amber Cream Champagne / dark': 33.33333,
     },
   ],
@@ -579,8 +583,8 @@ export const shadeTable = [
     },
     {
       'Silver Classic Cream Champagne / light': 33.33333,
-      'Silver Classic Cream Champagne / silver': 33.33333,
-      'Silver Classic Cream Champagne / charcoal': 33.33333,
+      'Silver Classic Cream Champagne': 33.33333,
+      'Silver Classic Cream Champagne / dark': 33.33333,
     },
   ],
   [
@@ -594,7 +598,7 @@ export const shadeTable = [
     },
     {
       'Silver Sable Cream Champagne / light': 33.33333,
-      'Silver Sable Cream Champagne / rich': 33.33333,
+      'Silver Sable Cream Champagne': 33.33333,
       'Silver Sable Cream Champagne / dark': 33.33333,
     },
   ],
@@ -607,7 +611,11 @@ export const shadeTable = [
       Ch_Champagne: 'Ch/n',
       Z_Silver: 'Z/n',
     },
-    { 'Silver Ivory Champagne / ice': 50, 'Silver Ivory Champagne / peachy': 50 },
+    {
+      'Silver Ivory Champagne / light': 30,
+      'Silver Ivory Champagne': 40,
+      'Silver Ivory Champagne / dark': 30,
+    },
   ],
   ['Dominant White', { W_DominantWhite: 'W3/w' }, { 'Dominant White / white': 100 }],
 ];

@@ -21,6 +21,11 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they
+ * authorise changing this test).
+ * Old contract: the sixteen gap and silver colors borrowed the closest color's words (cream, peachy, faded, rich, brushed
+ * bronze...), six of them only two words. New contract: three words each, equally likely (q296).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -37,53 +42,44 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Saddl
 const breed = 'American Saddlebred';
 const { profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Saddlebred.txt');
 
-const buckskinShades = ['cream', 'golden', 'burnished'];
-const perlinoShades = ['cream', 'peachy'];
-const classicChampagneShades = ['faded', 'standard', 'rich'];
-const amberCreamShades = ['light', 'rich', 'dark'];
-const cremelloShades = ['ice', 'peachy'];
-const silverBayShades = ['light', 'standard', 'dark'];
-const silverSealShades = ['light', 'brushed bronze', 'burnished'];
-const silverBlackShades = ['steel', 'rich black'];
 const lightStandardDark = ['light', 'standard', 'dark'];
-const silverBuckskinShades = lightStandardDark;
 
 // colorName before a family word is added, a genotype that makes it, and the shades it must roll.
 const cases = [
-  ['Seal Buckskin', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, buckskinShades],
-  ['Seal Perlino', { A_Agouti: 'At/a', Cr_Cream: 'Cr/Cr' }, perlinoShades],
-  ['Sable Champagne', { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n' }, classicChampagneShades],
-  ['Sable Cream Champagne', { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/Cr' }, amberCreamShades],
-  ['Ivory Champagne', { A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'Cr/Cr' }, cremelloShades],
-  ['Silver Bay', { A_Agouti: 'A/a', Z_Silver: 'Z/n' }, silverBayShades],
+  ['Seal Buckskin', { A_Agouti: 'At/a', Cr_Cream: 'n/Cr' }, lightStandardDark],
+  ['Seal Perlino', { A_Agouti: 'At/a', Cr_Cream: 'Cr/Cr' }, lightStandardDark],
+  ['Sable Champagne', { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n' }, lightStandardDark],
+  ['Sable Cream Champagne', { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/Cr' }, lightStandardDark],
+  ['Ivory Champagne', { A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'Cr/Cr' }, lightStandardDark],
+  ['Silver Bay', { A_Agouti: 'A/a', Z_Silver: 'Z/n' }, lightStandardDark],
   ['Silver Black', { A_Agouti: 'a/a', Z_Silver: 'Z/n' }, lightStandardDark],
-  ['Silver Buckskin', { A_Agouti: 'A/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' }, silverBuckskinShades],
-  ['Silver Seal', { A_Agouti: 'At/a', Z_Silver: 'Z/n' }, silverSealShades],
-  ['Silver Smoky Black', { A_Agouti: 'a/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' }, silverBlackShades],
-  ['Silver Perlino', { A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr', Z_Silver: 'Z/n' }, perlinoShades],
-  ['Silver Smoky Cream', { A_Agouti: 'a/a', Cr_Cream: 'Cr/Cr', Z_Silver: 'Z/n' }, ['light cream', 'dark cream']],
-  ['Silver Amber Champagne', { A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' }, ['light', 'medium', 'deep']],
-  ['Silver Classic Champagne', { A_Agouti: 'a/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' }, classicChampagneShades],
-  ['Silver Sable Champagne', { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' }, classicChampagneShades],
+  ['Silver Buckskin', { A_Agouti: 'A/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' }, lightStandardDark],
+  ['Silver Seal', { A_Agouti: 'At/a', Z_Silver: 'Z/n' }, lightStandardDark],
+  ['Silver Smoky Black', { A_Agouti: 'a/a', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' }, lightStandardDark],
+  ['Silver Perlino', { A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr', Z_Silver: 'Z/n' }, lightStandardDark],
+  ['Silver Smoky Cream', { A_Agouti: 'a/a', Cr_Cream: 'Cr/Cr', Z_Silver: 'Z/n' }, lightStandardDark],
+  ['Silver Amber Champagne', { A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' }, lightStandardDark],
+  ['Silver Classic Champagne', { A_Agouti: 'a/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' }, lightStandardDark],
+  ['Silver Sable Champagne', { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Z_Silver: 'Z/n' }, lightStandardDark],
   [
     'Silver Amber Cream Champagne',
     { A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' },
-    amberCreamShades,
+    lightStandardDark,
   ],
   [
     'Silver Classic Cream Champagne',
     { A_Agouti: 'a/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' },
-    ['light', 'silver', 'charcoal'],
+    lightStandardDark,
   ],
   [
     'Silver Sable Cream Champagne',
     { A_Agouti: 'At/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'n/Cr', Z_Silver: 'Z/n' },
-    amberCreamShades,
+    lightStandardDark,
   ],
   [
     'Silver Ivory Champagne',
     { A_Agouti: 'A/a', Ch_Champagne: 'Ch/n', Cr_Cream: 'Cr/Cr', Z_Silver: 'Z/n' },
-    cremelloShades,
+    lightStandardDark,
   ],
 ];
 

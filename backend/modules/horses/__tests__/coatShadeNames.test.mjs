@@ -1,8 +1,10 @@
 /**
- * Coat shade names for the 28 colors without an earlier owner-approved set
- * (Equoria-rm07z; owner rulings Q-DESK-804..810, 2026-12-15).
+ * Coat shade names for the 44 colors with ruled words: the 28 colors without an earlier
+ * owner-approved set (Equoria-rm07z; owner rulings Q-DESK-804..810, 2026-12-15) and the
+ * sixteen seal, sable, ivory and silver colors that eight breeds still held in older
+ * words (Equoria-2zivy; Q-DESK-810 and the 2026-12-22 rulings on every shade).
  *
- * Every breed seed that carries one of the 28 colors in shadeBias holds exactly the
+ * Every breed seed that carries one of these colors in shadeBias holds exactly the
  * ruled shade words, and no placeholder word (rose, wine, steel, gunmetal, peachy...)
  * is left for a player to see. The stored shade is the word (light, standard, dark,
  * mouse, slate); the horse page reads it as "Light Red Roan".
@@ -56,6 +58,23 @@ export const ruledShades = {
   'Chestnut Pearl': three,
   'Palomino Pearl': three,
   'Smoky Black Pearl': three,
+  // Equoria-2zivy: these held older words (ice, peachy, faded, rich, brushed bronze...) in eight breeds.
+  'Seal Buckskin': three,
+  'Seal Perlino': three,
+  'Sable Champagne': three,
+  'Sable Cream Champagne': three,
+  'Ivory Champagne': three,
+  'Silver Seal': three,
+  'Silver Smoky Black': three,
+  'Silver Perlino': three,
+  'Silver Smoky Cream': three,
+  'Silver Amber Champagne': three,
+  'Silver Classic Champagne': three,
+  'Silver Sable Champagne': three,
+  'Silver Amber Cream Champagne': three,
+  'Silver Classic Cream Champagne': three,
+  'Silver Sable Cream Champagne': three,
+  'Silver Ivory Champagne': three,
 };
 
 const placeholders = [
@@ -107,7 +126,7 @@ const placeholders = [
   'pale tan',
 ];
 
-/** The problems with one breed's shadeBias for the 28 colors (empty when it is right). */
+/** The problems with one breed's shadeBias for the ruled colors (empty when it is right). */
 export function shadeProblems(shadeBias) {
   const problems = [];
   for (const [color, ruled] of Object.entries(ruledShades)) {
@@ -133,7 +152,7 @@ export function shadeProblems(shadeBias) {
   return problems;
 }
 
-describe('the 28 colors carry exactly their ruled shades (Equoria-rm07z)', () => {
+describe('the 44 colors carry exactly their ruled shades (Equoria-rm07z, Equoria-2zivy)', () => {
   let rows;
   beforeAll(async () => {
     rows = await loadBreedSourceRows();
@@ -149,7 +168,11 @@ describe('the 28 colors carry exactly their ruled shades (Equoria-rm07z)', () =>
     expect(bad).toEqual([]);
   });
 
-  it('every one of the 28 colors is carried by some breed with its full ruled set', () => {
+  it('names 44 colors', () => {
+    expect(Object.keys(ruledShades)).toHaveLength(44);
+  });
+
+  it('every one of the 44 colors is carried by some breed with its full ruled set', () => {
     for (const [color, ruled] of Object.entries(ruledShades)) {
       const full = [...rows.values()].filter(({ profile }) => {
         const shades = profile.shadeBias?.[color];
@@ -177,6 +200,10 @@ describe('the 28 colors carry exactly their ruled shades (Equoria-rm07z)', () =>
     expect(shadeProblems({ 'Red Roan': { rose: 0.5, wine: 0.5 } }).length).toBeGreaterThan(0);
     expect(shadeProblems({ 'Blue Roan': { steel: 0.4, 'cool grey': 0.4, charcoal: 0.2 } }).length).toBeGreaterThan(0);
     expect(shadeProblems({ 'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 } }).length).toBeGreaterThan(0);
+    expect(shadeProblems({ 'Silver Seal': { light: 0.333, 'brushed bronze': 0.333, burnished: 0.333 } })).toHaveLength(
+      3,
+    );
+    expect(shadeProblems({ 'Ivory Champagne': { ice: 0.5, peachy: 0.5 } })).toHaveLength(3);
     expect(shadeProblems({ Grulla: { light: 0.5, standard: 0.5 } }).length).toBeGreaterThan(0);
     expect(shadeProblems({ 'Red Roan': { light: 0.4, standard: 0.4, dark: 0.4 } }).length).toBeGreaterThan(0);
     expect(shadeProblems({ 'Red Roan': { light: 0.3, standard: 0.4, dark: 0.3 } })).toEqual([]);
