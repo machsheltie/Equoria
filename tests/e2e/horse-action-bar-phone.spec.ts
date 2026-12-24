@@ -328,7 +328,7 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
       test(`the cooldown words are whole at ${screen}`, async ({ page, horses }, testInfo) => {
         await open(page, horses.restingId, width, text);
         const train = page.getByTestId('action-train');
-        await expect(train).toContainText('Next training available');
+        await expect(train).toContainText('Can train');
         expect.soft(await inSight(page), 'Feed is in sight first').toContain('action-feed');
 
         await train.evaluate((button) => button.scrollIntoView({ inline: 'nearest' }));

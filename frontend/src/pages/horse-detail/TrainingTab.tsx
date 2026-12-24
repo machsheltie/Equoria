@@ -37,7 +37,7 @@ import { Link } from 'react-router';
 import { AlertCircle, Clock, CheckCircle } from 'lucide-react';
 import DisciplinePicker from '../../components/training/DisciplinePicker';
 import Currency from '@/components/ui/Currency';
-import { nextTrainingWords, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
+import { nextTrainingTime, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useTrainHorse, useTrainingOverview } from '../../hooks/api/useTraining';
 import { canTrain, DISCIPLINES } from '../../lib/utils/training-utils';
@@ -152,7 +152,7 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
                 data-testid="training-status-cooldown"
               >
                 <Clock className="horse-training__mark" aria-hidden="true" />
-                <span>{nextTrainingWords(globalCooldown)}</span>
+                <span>Next training available {nextTrainingTime(globalCooldown)}</span>
               </div>
             ) : (
               !isOverviewError && (

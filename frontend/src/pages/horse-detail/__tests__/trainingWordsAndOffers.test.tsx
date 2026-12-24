@@ -53,7 +53,7 @@ const trainerAssignment = {
 /** A Wednesday; the next training time is one week on, to the minute. */
 const now = new Date('2026-12-23T20:57:00Z');
 const nextTraining = '2026-12-30T20:57:00Z';
-const nextTrainingSaid = 'Next training available Wednesday, December 30 at 3:57 PM EST';
+const canTrainSaid = 'Can train Wednesday, December 30 at 3:57 PM EST';
 
 function stubReads({
   trainer = true,
@@ -108,7 +108,7 @@ describe('Quick Actions Train button on cooldown', () => {
     renderWith(bar(horseWith()));
 
     const train = screen.getByTestId('action-train');
-    await waitFor(() => expect(train).toHaveTextContent(nextTrainingSaid));
+    await waitFor(() => expect(train).toHaveTextContent(canTrainSaid));
     expect(train).not.toHaveTextContent('250');
   });
 
@@ -116,7 +116,7 @@ describe('Quick Actions Train button on cooldown', () => {
     stubReads({ status: cooldownUntil(new Date(now.getTime() + 60_000).toISOString()) });
     renderWith(bar(horseWith()));
     const train = screen.getByTestId('action-train');
-    await waitFor(() => expect(train).toHaveTextContent('Next training available'));
+    await waitFor(() => expect(train).toHaveTextContent('Can train'));
 
     await act(() => vi.advanceTimersByTimeAsync(61_000));
 
@@ -156,7 +156,7 @@ describe('A horse of 21 or older is offered no trainer', () => {
     const { queryClient } = renderWith(bar(horseWith({ age: 21 })));
 
     await settled(queryClient);
-    expect(screen.getByTestId('action-train')).not.toHaveTextContent('Next training');
+    expect(screen.getByTestId('action-train')).not.toHaveTextContent('Can train');
   });
 
   it('has no Assign Trainer link in Care Team', async () => {

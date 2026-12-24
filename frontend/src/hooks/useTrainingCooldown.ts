@@ -1,7 +1,7 @@
 /**
  * A horse's rest between trainings, for the Training tab and the Quick Actions
  * Train button (Equoria-wco76, Equoria-iuh05): one rule for when it can train
- * next, how that day and time are said, and what the Train button offers.
+ * next, how that day and time are written, and what the Train button offers.
  */
 
 import { useEffect, useState } from 'react';
@@ -18,8 +18,8 @@ const nextTrainingOptions: Intl.DateTimeFormatOptions = {
   timeZoneName: 'short',
 };
 
-export const nextTrainingWords = (cooldown: string): string =>
-  `Next training available ${formatDateTime(cooldown, nextTrainingOptions)}`;
+export const nextTrainingTime = (cooldown: string): string =>
+  formatDateTime(cooldown, nextTrainingOptions);
 
 /** The earliest cooldown still running across the disciplines, or null. */
 function getGlobalCooldown(

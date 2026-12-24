@@ -40,7 +40,7 @@ import { actionMessageFor, delistHorseRefused, feedHorseRefused } from '@/lib/ht
 import Currency from '@/components/ui/Currency';
 import { useHorseTrainer } from '@/hooks/api/useTrainers';
 import { useTrainingOverview } from '@/hooks/api/useTraining';
-import { nextTrainingWords, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
+import { nextTrainingTime, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { useFeedHorse } from '../../hooks/api/useFeedHorse';
 import { useDelistHorse } from '@/hooks/api/useMarketplace';
 import type { Horse } from './HorseDetailPageTypes';
@@ -170,7 +170,7 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
             {train === 'assignTrainer' ? (
               'Assign Trainer'
             ) : train === 'wait' && cooldown ? (
-              <span>{nextTrainingWords(cooldown)}</span>
+              <span>Can train {nextTrainingTime(cooldown)}</span>
             ) : trainerFee > 0 ? (
               <span className="inline-flex items-center gap-1.5">
                 Train Horse <Currency amount={trainerFee} />
