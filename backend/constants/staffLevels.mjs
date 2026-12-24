@@ -76,9 +76,11 @@ export function staffLevelLabel(level) {
  * trainer and groom sat at level 1. That level term therefore adds no show bonus, no
  * training bonus and no mentoring. Staff growth (Equoria-xlw03)
  * raises riders' and grooms' star levels, but q244 still holds, so these modifiers keep
- * reading this constant. The one exception is a rider's own show bonus by star level
- * (owner ruling 2026-10-29, q302: riderStarLevelBonus in the riders module),
- * which reads the rider's starLevel, not this constant.
+ * reading this constant. Two exceptions read the star level itself, not this constant:
+ * a rider's own show bonus (owner ruling 2026-10-29, q302: riderStarLevelBonus in the
+ * riders module), and the point a trainer with 2 or more stars adds to a horse's training
+ * now and then (owner ruling 2026-12-21, Q-DESK-974 A: addTrainerStarGain in the training
+ * module).
  */
 export const staffCareerLevel = 1;
 

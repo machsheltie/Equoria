@@ -44,6 +44,7 @@ afterAll(() => cleanupTestTrainers(), 60000);
 const fixturePrefix = 'TestFixture-bvddn17';
 const tag = randomBytes(4).toString('hex');
 const constraintName = `tf_bvddn17_block_score_${tag}`;
+const logConstraintName = `tf_p5mcw2_block_log_${tag}`;
 
 let testUser;
 const createdHorseIds = [];
@@ -90,6 +91,13 @@ afterAll(async () => {
     () => prisma.$executeRaw(Prisma.sql`ALTER TABLE horses DROP CONSTRAINT IF EXISTS ${Prisma.raw(constraintName)}`),
     'check constraint',
   );
+  cleanup.add(
+    () =>
+      prisma.$executeRaw(
+        Prisma.sql`ALTER TABLE training_logs DROP CONSTRAINT IF EXISTS ${Prisma.raw(logConstraintName)}`,
+      ),
+    'log check constraint',
+  );
   if (createdHorseIds.length) {
     cleanup.add(() => prisma.trainingLog.deleteMany({ where: { horseId: { in: createdHorseIds } } }), 'trainingLogs');
     cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: createdHorseIds } } }), 'horses');
@@ -135,6 +143,41 @@ describe('trainHorse — all training writes commit or roll back together (Equor
     expect(await prisma.trainingLog.count({ where: { horseId: horse.id } })).toBe(0);
     const xpAfter = (await prisma.user.findUnique({ where: { id: testUser.id }, select: { xp: true } })).xp;
     expect(xpAfter).toBe(xpBefore);
+  });
+
+  // Equoria-p5mcw.2: the trainer's star share (hidden, Q-DESK-974 A) is part of the unit too.
+  it('a real DB failure at the log write, after the score, leaves score, star share, coins and XP as they were', async () => {
+    const horse = await createHorse('logfail', { trainerStarCarry: 36, disciplineScores: { Dressage: 10 } });
+    const { trainerId } = await prisma.trainerAssignment.findFirst({ where: { horseId: horse.id } });
+    await prisma.trainer.update({ where: { id: trainerId }, data: { starLevel: 'expert' } });
+    const read = async () => ({
+      horse: await prisma.horse.findUnique({
+        where: { id: horse.id },
+        select: { trainingCooldown: true, disciplineScores: true, trainerStarCarry: true },
+      }),
+      player: await prisma.user.findUnique({ where: { id: testUser.id }, select: { money: true, xp: true } }),
+      logs: await prisma.trainingLog.count({ where: { horseId: horse.id } }),
+    });
+    const before = await read();
+    expect(before.horse).toEqual({ trainingCooldown: null, disciplineScores: { Dressage: 10 }, trainerStarCarry: 36 });
+
+    await prisma.$executeRaw(
+      Prisma.sql`ALTER TABLE training_logs ADD CONSTRAINT ${Prisma.raw(logConstraintName)} CHECK ("horseId" <> ${Prisma.raw(
+        String(horse.id),
+      )}) NOT VALID`,
+    );
+    try {
+      await expect(trainHorse(horse.id, 'Dressage')).rejects.toThrow(new RegExp(logConstraintName));
+    } finally {
+      await prisma.$executeRaw(
+        Prisma.sql`ALTER TABLE training_logs DROP CONSTRAINT IF EXISTS ${Prisma.raw(logConstraintName)}`,
+      );
+    }
+    expect(await read()).toEqual(before);
+
+    // The same session, once the log can be written: the point that was due arrives.
+    expect((await trainHorse(horse.id, 'Dressage')).disciplineScoreIncrease).toBe(6);
+    expect((await read()).horse).toMatchObject({ disciplineScores: { Dressage: 16 }, trainerStarCarry: 0 });
   });
 
   // Old contract: a 15% roll could raise one of the discipline's stats. New

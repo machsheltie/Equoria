@@ -7,6 +7,7 @@ import {
 import { getHorseById } from '../../horses/index.mjs';
 import { commitTrainingSession } from '../services/trainingSessionTx.mjs';
 import { disciplineGainBreakdown } from '../services/eagerLearnerTraining.mjs';
+import { addTrainerStarGain } from '../services/trainerStarGain.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
@@ -17,6 +18,7 @@ import { invalidateCache, invalidateCachePattern } from '../../../utils/cacheHel
 import {
   canonicalTrainingDiscipline,
   trainerRefusalReason,
+  trainerStarShareFor,
   trainingRefusal,
   trainingRefusalReason,
   unknownDisciplineReason,
@@ -147,8 +149,9 @@ async function computeCanTrain(parsedHorseId, discipline) {
   };
 }
 
-// Owner ruling 2026-10-23 (Equoria-576c0.1): a weekly session adds exactly +5 to the
-// trained discipline, whatever the horse's traits, temperament or trainer.
+// Owner ruling 2026-10-23 (Equoria-576c0.1): a weekly session adds +5 to the trained
+// discipline. Later rulings add to it, never scale it: an active Eager Learner's +1, and
+// 1 more now and then from a trainer with 2 or more stars (Q-DESK-974 A).
 const trainingDisciplineGain = 5;
 /** Player XP per weekly session (the long-standing base amount, now never scaled). */
 const trainingPlayerXp = 5;
@@ -230,10 +233,10 @@ async function trainHorse(
     // exactly one week, and every reader of train-ability reads it (Equoria-w0qb7).
     const nextEligibleClaim = new Date(cooldownNow.getTime() + msPerWeek);
 
-    // OWNER RULING 2026-10-23 (Equoria-576c0.1): a weekly session adds a FLAT +5
-    // to the trained discipline. No trainer bonus, no trait scaling, no
-    // temperament scaling. (Old contract, Equoria-oey96.7: the gain was
-    // max(1, round(5 * (1 + trait trainingXpModifier) * (1 + trainer net))).)
+    // OWNER RULING 2026-10-23 (Equoria-576c0.1): a weekly session adds +5 to the
+    // trained discipline. No trait, temperament or trainer scaling. The Eager Learner
+    // and trainer-star points are added inside the transaction. (Old contract,
+    // Equoria-oey96.7: max(1, round(5 * (1 + trait trainingXpModifier) * (1 + trainer net))).)
     const baseDisciplineIncrease = trainingDisciplineGain;
 
     // Owner rulings 2026-10-19 and 2026-10-21: training adds to the trained
@@ -277,7 +280,8 @@ async function trainHorse(
 
     const { trainingLog, updatedHorse, xpCore, trainingFee, focusedGain, disciplineGain } =
       txResult;
-    // Equoria-br8s1: the committed gain (base 5, +1 with an active Eager Learner).
+    // Equoria-br8s1: the committed gain (base 5, +1 with an active Eager Learner, +1 when
+    // the trainer's stars complete a point).
     const disciplineScoreIncrease = disciplineGain.total;
 
     if (xpCore) {
@@ -397,9 +401,10 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     // popup previews the real "current + 5", never "0 + 5". Null for a name that
     // is no discipline.
     let score = null;
-    // Equoria-i6lbj: the gain the next session will add, from the same breakdown the
-    // training transaction uses (an active Eager Learner is +6, anything else +5;
-    // a hidden or dormant trait is inert and never shows). Null when unknown.
+    // Equoria-i6lbj: the gain the next session will add, from the same two functions the
+    // training transaction uses (5, +1 for an active Eager Learner, +1 when the trainer's
+    // stars complete a point; a hidden or dormant trait is inert and never shows). With no
+    // trainer there is no star point. Null when unknown.
     let expectedDisciplineGain = null;
     // Equoria-0oay8: a failed read is not swallowed. A status without the cooldown
     // would read as "Ready" for a horse that may be resting, so the error goes up to
@@ -411,10 +416,11 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     if (canonicalTrainingDiscipline(discipline)) {
       const stored = asFlagObject(horseRow?.disciplineScores)[discipline];
       score = Number.isFinite(stored) ? stored : 0;
-      expectedDisciplineGain = disciplineGainBreakdown(
-        horseRow?.epigeneticModifiers,
-        trainingDisciplineGain,
-      ).total;
+      const gain = disciplineGainBreakdown(horseRow?.epigeneticModifiers, trainingDisciplineGain);
+      const starShare = await trainerStarShareFor(parseInt(horseId, 10));
+      expectedDisciplineGain = starShare
+        ? addTrainerStarGain(gain, starShare).disciplineGain.total
+        : gain.total;
     }
 
     let cooldownInfo = null;
@@ -504,7 +510,7 @@ async function trainRouteHandler(req, res) {
         success: true,
         message: `${result.updatedHorse.name} trained in ${discipline}. +${actualIncrease} added.`,
         updatedScore,
-        // Authoritative score delta computed by trainHorse (the flat +5).
+        // Authoritative score delta computed by trainHorse: the total, never its parts.
         // null-coalesced to 5 above for the message; surface the same value as
         // a first-class field.
         disciplineScoreIncrease: actualIncrease,

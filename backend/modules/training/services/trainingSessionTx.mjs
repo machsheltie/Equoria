@@ -14,7 +14,9 @@
  * stat (owner rulings 2026-10-19 and 2026-10-21), with one exception: an active
  * Focused trait adds +2 to one of the discipline's three scoring stats, inside
  * this same transaction (Equoria-issgt, focusedTraining.mjs). An active Eager
- * Learner adds +1 to the discipline score gain, also inside it (Equoria-br8s1).
+ * Learner adds +1 to the discipline score gain, also inside it (Equoria-br8s1), and
+ * the trainer's stars add 1 more now and then (Q-DESK-974 A, trainerStarGain.mjs):
+ * the part-point waiting on the horse moves in the same UPDATE as the score.
  *
  * Trainer fee (owner ruling 2026-10-22, Equoria-3kegj): the owner pays the
  * horse's assigned trainer the star level's price once, inside this transaction,
@@ -37,6 +39,7 @@ import logger from '../../../utils/logger.mjs';
 import { trainerRequiredReason, trainingRefusal } from './trainingEligibility.mjs';
 import { focusedStatGain } from './focusedTraining.mjs';
 import { disciplineGainBreakdown } from './eagerLearnerTraining.mjs';
+import { addTrainerStarGain } from './trainerStarGain.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import {
   debitMoneyOrThrow,
@@ -128,12 +131,13 @@ export const horseNoLongerYoursReason = 'That horse is no longer yours. Please r
  * @param {number} p.xpAmount - owner XP (>= 1)
  * @param {Date} p.cooldownNow - claim succeeds if trainingCooldown is null or <= this
  * @param {Date} p.nextEligible - the new trainingCooldown value
- * @param {number} p.disciplineScoreIncrease - the flat base gain; an active Eager
- *   Learner's +1 is added inside the transaction (see disciplineGain in the result)
+ * @param {number} p.disciplineScoreIncrease - the base gain; an active Eager Learner's
+ *   +1 and a trainer-star point that is due are added inside the transaction (see
+ *   disciplineGain in the result)
  * @param {() => number} [p.rng] - random source in [0, 1) for Focused's stat pick
  * @returns {Promise<{trainingLog:object, updatedHorse:object, xpCore:object|null,
  *   trainingFee:number, focusedGain:{stat:string, amount:number}|null,
- *   disciplineGain:{base:number, eagerLearner:number, total:number}}|{refused:string, code?:string}|null>}
+ *   disciplineGain:{base:number, eagerLearner:number, trainerStars?:number, total:number}}|{refused:string, code?:string}|null>}
  *   focusedGain is the Focused stat raise (null when none); trainingFee is the trainer fee charged (0 with no ownerId); null when the
  *   cooldown claim lost; { refused } when the horse changed hands, has no trainer
  *   (coded trainerRequired) or the owner cannot pay the fee (nothing was written
@@ -205,7 +209,9 @@ export async function commitTrainingSession({
 
         // Equoria-jt69g: the trainer the horse has NOW trains it and is paid.
         // None: refused, whatever the caller's earlier check saw.
-        trainerFee = trainingFeeFor(await lockAssignedTrainerTx(tx, horseId));
+        // The same row sets the fee and the star share (Q-DESK-974 A).
+        const trainer = await lockAssignedTrainerTx(tx, horseId);
+        trainerFee = trainingFeeFor(trainer);
         if (!trainerFee) {
           throw trainerGone;
         }
@@ -236,14 +242,15 @@ export async function commitTrainingSession({
 
         // Equoria-br8s1: the trait lists are read on the row this transaction has
         // just claimed (locked), so an active Eager Learner cannot change between
-        // check and write. The +1 commits or rolls back with the score below.
+        // check and write. The +1 commits or rolls back with the score below. The
+        // trainer-star part-point is read here too; it is hidden, so it is named.
         const traitRow = await tx.horse.findUnique({
           where: { id: horseId },
-          select: { epigeneticModifiers: true },
+          select: { epigeneticModifiers: true, trainerStarCarry: true },
         });
-        const disciplineGain = disciplineGainBreakdown(
-          traitRow?.epigeneticModifiers,
-          disciplineScoreIncrease,
+        const { disciplineGain, carryAfter } = addTrainerStarGain(
+          disciplineGainBreakdown(traitRow?.epigeneticModifiers, disciplineScoreIncrease),
+          { starLevel: trainer.starLevel, carry: traitRow?.trainerStarCarry },
         );
         const scoreIncrease = disciplineGain.total;
 
@@ -257,7 +264,8 @@ export async function commitTrainingSession({
             CASE WHEN jsonb_typeof("disciplineScores") = 'object' THEN "disciplineScores" ELSE '{}'::jsonb END,
             ARRAY[${discipline}]::text[],
             to_jsonb(COALESCE(("disciplineScores" ->> ${discipline})::numeric, 0) + ${scoreIncrease}),
-            true)
+            true),
+            "trainerStarCarry" = ${carryAfter}
           WHERE "id" = ${horseId}
           RETURNING ("disciplineScores" ->> ${discipline})::numeric AS "scoreAfter"`);
 

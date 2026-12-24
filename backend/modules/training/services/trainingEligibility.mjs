@@ -108,6 +108,28 @@ export async function horseIdsWithTrainer(horseIds) {
 }
 
 /**
+ * What the horse's next session would earn from its trainer's stars, for the training
+ * status (Q-DESK-974 A): addTrainerStarGain's input, read with the same trainer rule and
+ * order as the training transaction. Null when no trainer is assigned.
+ *
+ * `carry` is hidden from players (Horse.trainerStarCarry): never send it.
+ *
+ * @param {number} horseId
+ * @returns {Promise<{ starLevel: string, carry: number }|null>}
+ */
+export async function trainerStarShareFor(horseId) {
+  const row = await prisma.trainerAssignment.findFirst({
+    where: { horseId, isActive: true, trainer: { retired: false } },
+    orderBy: { id: 'asc' },
+    select: {
+      trainer: { select: { starLevel: true } },
+      horse: { select: { trainerStarCarry: true } },
+    },
+  });
+  return row ? { starLevel: row.trainer.starLevel, carry: row.horse.trainerStarCarry } : null;
+}
+
+/**
  * @param {{ id: number, name?: string|null }} horse
  * @returns {Promise<string|null>} the player-facing reason, or null when a trainer is assigned
  */
