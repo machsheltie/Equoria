@@ -341,6 +341,22 @@ describe('NEW_PLAYER_GUIDE owner rulings landed later on 2026-10-28', () => {
     expect(joined).not.toMatch(/COMPETE|Veterinarian|Stable Rounds|Ledger/);
   });
 
+  // Q-DESK-1108 A: Home and Stable are one page (Equoria-7ho8q.6.9).
+  it('describes the one stable page as it is', () => {
+    const stable = blocksOf('your-stable').flatMap(textOf).join(' ');
+    for (const part of [
+      'name plate',
+      'All',
+      'Retired',
+      "**Tonight's Care**",
+      '**Needs Care**',
+      'list',
+    ]) {
+      expect(stable).toContain(part);
+    }
+    expect(stable).not.toMatch(/yard|My Stable|under Home/);
+  });
+
   it('gives every horse a +5 birth discipline, gaited breeds Gaited (Equoria-tl5l8, n7ph5)', () => {
     expect(joined).toContain('every horse is born with **+5** in one discipline');
     expect(joined).toContain('a gaited breed is always born **Gaited**');
