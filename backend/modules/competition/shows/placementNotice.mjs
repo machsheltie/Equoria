@@ -14,12 +14,14 @@ import { computePlacementAwards, paidPlaceCount } from '../rules/competitionRewa
 /**
  * @param {{ discipline: string, name: string }} show
  * @param {{ userId: string, horseId: number, horseName: string|null, placement: number,
- *   ageClass?: string }} placing - `ageClass` is the class name players read, never its key;
- *   only a show judged in classes has one (Equoria-cao7n)
+ *   ageClass?: string, material?: { name: string, count: number }|null }} placing -
+ *   `ageClass` is the class name players read, never its key; only a show judged in classes has
+ *   one (Equoria-cao7n). `material` is the pieces a theme show gave for the place, by the name
+ *   players read (Equoria-hmm14.2)
  * @param {number} prize - the coins the placing was really paid
  */
 export async function announcePlacement(show, placing, prize) {
-  const { userId, horseId, horseName, placement, ageClass } = placing;
+  const { userId, horseId, horseName, placement, ageClass, material } = placing;
   if (placement > paidPlaceCount) {
     return;
   }
@@ -31,6 +33,7 @@ export async function announcePlacement(show, placing, prize) {
       showName: show.name,
       prizeWon: prize,
       ...(ageClass ? { ageClass } : {}),
+      ...(material ? { materialName: material.name, materialCount: material.count } : {}),
     });
   } catch (notifErr) {
     logger.error(

@@ -10,3 +10,4 @@
  */
 
 export { craftingRecipes, craftedItemRecipes } from './data/craftingRecipes.mjs';
+export { grantThemeShowMaterialTx } from './services/themedMaterialGrant.mjs';

@@ -56,6 +56,16 @@ export function isGameRunParade(show) {
 }
 
 /**
+ * True for a show of a month's theme: its top three take home pieces of the month's material
+ * (Q-DESK-981 A, Equoria-hmm14.2). Today those are the game's own Parades.
+ *
+ * @param {{ showType?: string, createdByUserId?: string|null, createdByClubId?: number|null }} show
+ */
+export function isThemeShow(show) {
+  return isGameRunParade(show);
+}
+
+/**
  * True for a Conformation Show the game itself holds: no host, no creator and no club. The
  * entry fees it holds go back out to its top three (Q-DESK-986, Equoria-cjz1j.1).
  *

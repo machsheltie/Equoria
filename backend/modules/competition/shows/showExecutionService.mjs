@@ -15,6 +15,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
+import { grantThemeShowMaterialTx } from '../../crafting/index.mjs';
 // Equoria-8pb6w: the two escrow-touching transactions live in a sibling module
 // (extracted for deterministic testability + file-size discipline).
 import { lockUserRowsTx, settleShowFeeEscrow, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
@@ -56,7 +57,7 @@ import {
 // gap (it paid prize + rider XP but zero player/horse progression). Tx-aware helper
 // so the awards run INSIDE the per-entry tx below without a nested transaction.
 import { awardPlacementProgression } from '../services/competitionAwards.mjs';
-import { paradePlacementAwardOptions } from '../rules/competitionRewards.mjs';
+import { isThemeShow, paradePlacementAwardOptions } from '../rules/competitionRewards.mjs';
 import {
   buildRiddenResultRow,
   recordProgressionOnResult,
@@ -125,6 +126,11 @@ export async function settleEntryInTx(
     placing: placement,
     resultsAt: now,
   });
+
+  if (isThemeShow(show)) {
+    // Equoria-hmm14.2: the month's material, for the entrant. The notice reads it off `staged`.
+    staged.material = await grantThemeShowMaterialTx(tx, { show, userId, horseId, placement });
+  }
 
   await payPlacementPrizeInTx(tx, { showId: show.id, userId, horseId, placement, paid });
   if (placement === 1) {

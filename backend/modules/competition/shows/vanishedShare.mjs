@@ -11,7 +11,8 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../economy/index.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
-import { computePlacementAwards } from '../rules/competitionRewards.mjs';
+import { grantThemeShowMaterialTx } from '../../crafting/index.mjs';
+import { computePlacementAwards, isThemeShow } from '../rules/competitionRewards.mjs';
 import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
 import { lockUserRowsTx, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
@@ -132,7 +133,8 @@ async function ordinaryOwnerXpGivenInTx(tx, show, staged) {
  * winner of a short field also carries the unpaid share back to the host or club, as a winner's
  * payout does. A show whose escrow cannot cover the share fails for a Parade; any other show
  * pays no coins, as its placings with a horse do (a prize never escrowed, Equoria-law5w). The
- * owner XP for the place is given in the same transaction, coins or not.
+ * owner XP for the place, and a theme show's material (Equoria-hmm14.2), are given in the same
+ * transaction, coins or not.
  *
  * @returns {Promise<number>} the coins paid to the entrant
  */
@@ -182,6 +184,10 @@ export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeS
   }
   if (paid > 0 || !(await ordinaryOwnerXpGivenInTx(tx, show, staged))) {
     await grantVanishedOwnerXpInTx(tx, placing);
+  }
+  if (isThemeShow(show)) {
+    const { userId, horseId, placement } = staged;
+    await grantThemeShowMaterialTx(tx, { show, userId, horseId, placement });
   }
   return paid;
 }

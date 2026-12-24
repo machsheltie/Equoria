@@ -219,6 +219,11 @@
       "reason": "Reads the ledger rows of Parade shares paid to a vanished horse's entrant, then writes only that entrant's own XpEvent and User rows (one transaction, that user locked); it changes no other player's rows."
     },
     {
+      "name": "grantThemeShowMaterialTx",
+      "files": ["backend/modules/crafting/services/themedMaterialGrant.mjs"],
+      "reason": "grantThemeShowMaterialTx(tx, { show, userId, horseId, placement }): reads the one month's theme and inserts at most one crafting material row, for the one entrant and place of the one show it is handed; it changes no existing row (Equoria-hmm14.2)."
+    },
+    {
       "name": "lockWeeklyTaskPlayerTx",
       "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
       "reason": "Locks the one player's User row (FOR NO KEY UPDATE) that the weekly task recorder is about to write for, as the settlement's top-three finish does for one entrant; it never visits another player's rows."
@@ -1206,6 +1211,7 @@
       "backend/constants/schema.mjs",
       "backend/constants/staffGrowth.mjs",
       "backend/constants/staffLevels.mjs",
+      "backend/constants/themedMaterials.mjs",
       "backend/errors/AppError.mjs",
       "backend/modules/admin/services/auditLogRetentionService.mjs",
       "backend/modules/community/services/clubTreasury.mjs",
