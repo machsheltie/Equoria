@@ -1,8 +1,15 @@
 /**
  * Bank Controller — Weekly Reward Claim
  *
- * Handles the weekly coin reward system. Users can claim 5,000 coins once per week
- * (2026-07-07 economy ruling; previously 500), resetting every Sunday at midnight Eastern (the game clock).
+ * Handles the weekly coin reward system. Players can claim their pay once per week,
+ * resetting every Sunday at midnight Eastern (the game clock): 5,000 coins (2026-07-07 economy
+ * ruling; previously 500), or for a Premium member what their level says in premiumLevels
+ * (10,000; Q-DESK-980 A, Equoria-ozsly).
+ *
+ * The Premium level held at the moment the player presses collect decides the whole payment.
+ * Two things follow. Premium given after this week's pay was collected adds nothing until next
+ * Sunday: there is no top-up. Owed weeks pay the level held on the day they are collected, not
+ * the level held in the week they were lost. Collecting stays the player's own press.
  * Missed weeks do not roll over, with one exception: a bank week an outage took
  * whole, which the owner's outage time-back owes back (owner ruling 2026-10-12,
  * Equoria-puj1e.5). Owed claims wait in User.settings.owedWeeklyClaims and are
@@ -17,19 +24,29 @@ import logger from '../../../utils/logger.mjs';
 import { InvalidCursorError } from '../../../utils/paginationHelper.mjs';
 import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { getTransactionsForUser, recordTransactionTx } from '../../economy/index.mjs';
+import {
+  getTransactionsForUser,
+  premiumLevels,
+  readPremiumStatus,
+  recordTransactionTx,
+} from '../../economy/index.mjs';
 import { owedWeeklyClaimsKey } from '../../staff/index.mjs';
 
-/** Amount of coins awarded per weekly claim (2026-07-07 economy ruling) */
-const weeklyRewardAmount = 5_000;
+/** Weekly pay without Premium (2026-07-07 economy ruling) */
+const ordinaryWeeklyPay = 5_000;
+
+/** One week's pay for a player with this Premium status. */
+function weeklyPayFor(status) {
+  return status.active ? premiumLevels[status.level].weeklyPay : ordinaryWeeklyPay;
+}
 
 /**
  * Get the most recent Sunday at 00:00 Eastern (the game clock).
  * If today is Sunday, returns today at 00:00 Eastern.
  * Weekly rewards reset every Sunday.
  */
-export function getCurrentWeekStart() {
-  return startOfGameWeek(new Date(), 0);
+export function getCurrentWeekStart(now = new Date()) {
+  return startOfGameWeek(now, 0);
 }
 
 /** How many owed claims a settings document holds (a time-back's lost weeks). */
@@ -40,11 +57,13 @@ function owedClaimCount(settings) {
 
 /**
  * Pay every owed claim, one at a time, inside the claim transaction: each pops
- * the oldest from the list under the row's own write lock and adds one weekly
- * reward, and is recorded in the ledger against the week it gives back.
+ * the oldest from the list under the row's own write lock and adds one week's
+ * pay, and is recorded in the ledger against the week it gives back. The lock is
+ * NO KEY UPDATE, the one the claim already holds: raising a held lock can
+ * deadlock with a row being written that points at this player.
  * @returns {Promise<number[]>} the balance after each payment
  */
-async function payOwedClaimsTx(tx, userId) {
+async function payOwedClaimsTx(tx, userId, weeklyPay) {
   const balances = [];
   const key = Prisma.sql`${owedWeeklyClaimsKey}::text`;
   for (;;) {
@@ -54,10 +73,10 @@ async function payOwedClaimsTx(tx, userId) {
         WHERE "id" = ${userId}
           AND jsonb_typeof("settings" -> ${key}) = 'array'
           AND jsonb_array_length("settings" -> ${key}) > 0
-        FOR UPDATE
+        FOR NO KEY UPDATE
       )
       UPDATE "User" u
-      SET money = u.money + ${weeklyRewardAmount},
+      SET money = u.money + ${weeklyPay},
           settings = CASE WHEN jsonb_array_length(u.settings -> ${key}) <= 1
             THEN u.settings - ${key}
             ELSE jsonb_set(u.settings, ARRAY[${key}], (u.settings -> ${key}) - 0) END,
@@ -71,7 +90,7 @@ async function payOwedClaimsTx(tx, userId) {
     await recordTransactionTx(tx, {
       userId,
       type: 'credit',
-      amount: weeklyRewardAmount,
+      amount: weeklyPay,
       category: 'weeklyReward',
       description: 'Weekly reward for a week lost to an outage',
       metadata: { weekStart: claim.weekStart ?? null, owed: true },
@@ -88,7 +107,7 @@ function nextWeekStart(weekStart) {
 /**
  * POST /api/v1/bank/claim
  *
- * Claim the weekly 5,000 EQ pay. Resets every Sunday at midnight Eastern.
+ * Claim the weekly pay. Resets every Sunday at midnight Eastern.
  * Uses atomic SQL to prevent double-claim race conditions.
  * Returns { success, newBalance, nextClaimDate }.
  */
@@ -103,14 +122,20 @@ export async function claimWeeklyReward(req, res) {
       });
     }
 
-    const weekStart = getCurrentWeekStart();
-    const weekStartISO = weekStart.toISOString();
-    const nowISO = new Date().toISOString();
-
     // Equoria-7x9po: a transient P2028 tx-timeout maps to a retryable 503
     // (not 500) via the shared wrapper; the catch below honours error.status.
-    const { updatedRows, owedBalances } = await withRetryableTxMapping(
+    const { updatedRows, owedBalances, weekStart, weeklyPay } = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
+        // Lock the player first, then read the clock once. That one moment decides the week,
+        // the stored claim date and whether Premium is on, so a membership given or ended
+        // while this claim waited for the lock is seen.
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+        const now = new Date();
+        const weekStart = getCurrentWeekStart(now);
+        const weekStartISO = weekStart.toISOString();
+        const nowISO = now.toISOString();
+        const weeklyPay = weeklyPayFor(await readPremiumStatus(tx, userId, now));
+
         // Atomic check-and-update: only succeeds if not already claimed this week.
         // Uses jsonb_set to avoid clobbering other settings fields.
         //
@@ -123,7 +148,7 @@ export async function claimWeeklyReward(req, res) {
         // the positional-param form ($1..$4 → the four bound values, same order).
         const rows = await tx.$queryRaw`
         UPDATE "User"
-        SET money = money + ${weeklyRewardAmount},
+        SET money = money + ${weeklyPay},
             settings = jsonb_set(
               COALESCE(settings, '{}'::jsonb),
               '{lastWeeklyClaimDate}',
@@ -142,13 +167,13 @@ export async function claimWeeklyReward(req, res) {
           // structurally required (first arg); the service reads the
           // authoritative balanceAfter inside the same tx, so the caller no
           // longer supplies it. The weeklyReward credit happens after the
-          // atomic UPDATE bumped money by weeklyRewardAmount in the same
+          // atomic UPDATE bumped money by weeklyPay in the same
           // tx, so the service's balanceAfter read will observe the new
           // post-credit balance.
           await recordTransactionTx(tx, {
             userId,
             type: 'credit',
-            amount: weeklyRewardAmount,
+            amount: weeklyPay,
             category: 'weeklyReward',
             description: 'Weekly reward claim',
             metadata: { weekStart: weekStartISO },
@@ -156,7 +181,8 @@ export async function claimWeeklyReward(req, res) {
         }
 
         // Any weeks an outage took whole, paid on top of this week's reward.
-        return { updatedRows: rows, owedBalances: await payOwedClaimsTx(tx, userId) };
+        const owedBalances = await payOwedClaimsTx(tx, userId, weeklyPay);
+        return { updatedRows: rows, owedBalances, weekStart, weeklyPay };
       }),
       { message: 'Reward service is busy right now, please retry in a moment.' },
     );
@@ -186,7 +212,7 @@ export async function claimWeeklyReward(req, res) {
 
     const nextSunday = nextWeekStart(weekStart);
     const newBalance = owedBalances.length > 0 ? owedBalances.at(-1) : updatedRows[0].money;
-    const amount = weeklyRewardAmount * claims;
+    const amount = weeklyPay * claims;
 
     logger.info(
       `Weekly reward claimed: userId=${userId}, amount=${amount}, owedWeeks=${owedBalances.length}, newBalance=${newBalance}`,
@@ -286,7 +312,9 @@ export async function getClaimStatus(req, res) {
     const settings =
       typeof user.settings === 'object' && user.settings !== null ? user.settings : {};
     const lastClaim = settings.lastWeeklyClaimDate ? new Date(settings.lastWeeklyClaimDate) : null;
-    const weekStart = getCurrentWeekStart();
+    const now = new Date();
+    const weekStart = getCurrentWeekStart(now);
+    const weeklyPay = weeklyPayFor(await readPremiumStatus(prisma, userId, now));
     const weekOpen = !lastClaim || lastClaim < weekStart;
     const owedClaims = owedClaimCount(settings);
     const canClaim = weekOpen || owedClaims > 0;
@@ -297,10 +325,10 @@ export async function getClaimStatus(req, res) {
       data: {
         canClaim,
         nextClaimDate: canClaim ? null : nextSunday.toISOString(),
-        rewardAmount: weeklyRewardAmount,
+        rewardAmount: weeklyPay,
         // Weeks an outage took whole, paid with the next claim (Equoria-puj1e.5).
         owedClaims,
-        claimAmount: weeklyRewardAmount * ((weekOpen ? 1 : 0) + owedClaims),
+        claimAmount: weeklyPay * ((weekOpen ? 1 : 0) + owedClaims),
       },
     });
   } catch (error) {

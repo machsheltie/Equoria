@@ -22,6 +22,9 @@ export {
   recordTransaction,
   recordTransactionTx,
 } from './services/financialLedgerService.mjs';
+// Equoria-ozsly: what each Premium level gives, and whether a player is Premium now.
+export { premiumLevels } from './membership/premiumLevels.mjs';
+export { readPremiumStatus } from './membership/services/premiumStatus.mjs';
 export {
   TransferPayeeNotFoundError,
   transferUserMoneyOrThrow,

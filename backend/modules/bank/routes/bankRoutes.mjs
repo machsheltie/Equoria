@@ -1,7 +1,7 @@
 /**
  * Bank Routes — Weekly Reward Claim
  *
- * POST /claim       — Claim the weekly 5,000 EQ pay
+ * POST /claim       — Claim the week's pay
  * GET  /claim-status — Check if reward is available
  *
  * GET /transactions was removed with the duplicate lookups (owner ruling
