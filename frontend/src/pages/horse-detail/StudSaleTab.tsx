@@ -54,7 +54,9 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
     <div className="tack-room" data-testid="stud-sale-tab">
       <div>
         <h3 className="horse-page-title">Stud &amp; Sale</h3>
-        <p className="horse-page-quiet">{horse.name}&apos;s place at stud and on the sale list.</p>
+        <p className="horse-page-quiet">
+          {horse.name}&apos;s place {isMale && 'at stud and '}on the sale list.
+        </p>
       </div>
 
       {/* Current Listing Status */}

@@ -1019,6 +1019,9 @@
      on two lines, or no name yet */
   --horse-stall-below-tall-door: 19.25rem;
   --horse-stall-lowest-height: 16.25rem;
+  /* The same on a low phone when three tags meet such a name; the horse is then
+     159 px high, and must stay over 150 */
+  --horse-stall-lowest-height-full-door: 15.625rem;
 
   /* The painted nameplate, laid over the brass (Equoria-yzupv) */
   --horse-stall-plate-image: none;

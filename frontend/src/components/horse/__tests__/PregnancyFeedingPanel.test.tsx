@@ -144,7 +144,9 @@ describe('PregnancyFeedingPanel', () => {
       expect(sire.textContent).toMatch(/Stormcrow/);
     });
 
-    it('renders a fallback "Unknown sire" when sireName is missing but pregnancySireId exists', () => {
+    // Equoria-mz0at.15: players never see a horse's number, and "Unknown" was not true
+    // of another player's stallion. This asked for "Unknown" or the number before.
+    it('says so in words, with no number, when the sire is known but his name is not', () => {
       render(
         <PregnancyFeedingPanel
           inFoalSinceDate={daysAgo(1)}
@@ -153,8 +155,7 @@ describe('PregnancyFeedingPanel', () => {
         />
       );
       const sire = screen.getByTestId('pregnancy-sire-name');
-      // Either renders the ID or "Unknown" — but the slot must be present.
-      expect(sire.textContent ?? '').toMatch(/(Unknown|#?42)/);
+      expect(sire).toHaveTextContent(/^A stallion whose name is not at hand$/);
     });
 
     it('omits the sire row entirely when no sire info is supplied', () => {

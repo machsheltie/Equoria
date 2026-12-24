@@ -50,7 +50,7 @@ export interface PregnancyFeedingPanelProps {
   feedings: Record<string, number>;
   /** Display name of the sire, looked up by the parent via pregnancySireId. */
   sireName?: string | null;
-  /** Numeric sire ID — used as a fallback display token if sireName is missing. */
+  /** Says that there is a sire while his name is missing; never shown. */
   pregnancySireId?: number | null;
 }
 
@@ -66,8 +66,8 @@ export const PregnancyFeedingPanel: React.FC<PregnancyFeedingPanelProps> = ({
 
   // Sire row: render only when we have something meaningful to show.
   const hasSireInfo = Boolean(sireName) || pregnancySireId != null;
-  const sireDisplay =
-    sireName ?? (pregnancySireId != null ? `Unknown sire (#${pregnancySireId})` : '');
+  // True while his name is read, when that fails, and when he has left the game.
+  const sireDisplay = sireName || 'A stallion whose name is not at hand';
 
   return (
     <div className="horse-in-foal" data-testid="pregnancy-feeding-panel">

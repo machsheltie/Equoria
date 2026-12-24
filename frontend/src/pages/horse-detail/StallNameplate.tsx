@@ -109,9 +109,7 @@ export function StallNameplate({
           </div>
         )}
         {unnamed && rename && !editing && (
-          <p className="stall-nameplate__invitation">
-            She is waiting for a name — the pencil is yours whenever you are ready.
-          </p>
+          <p className="stall-nameplate__invitation">No name yet — the pencil is yours.</p>
         )}
         {shownFacts.length > 0 && (
           <>

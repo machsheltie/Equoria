@@ -369,7 +369,7 @@
 
 /* Under the painting it is a timber rail. */
 .horse-stall__door {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--door-air, var(--space-2)) var(--space-4);
   border-top: 2px solid var(--horse-page-groove);
   background: var(--horse-stall-timber);
 }
@@ -379,7 +379,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  gap: var(--space-2);
+  gap: var(--door-air, var(--space-2));
   max-width: 30rem;
   margin: 0 auto;
 }
@@ -399,7 +399,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--door-air, var(--space-2)) var(--space-2);
   max-width: 100%;
 }
 
@@ -417,7 +417,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: var(--space-3) var(--plate-side);
+  padding: var(--plate-air, var(--space-3)) var(--plate-side);
   border: 2px solid var(--horse-page-brass-edge);
   border-radius: var(--horse-page-focus-radius);
   border-image: var(--horse-stall-plate-image) 30% fill / 1 / 0 stretch;
@@ -583,7 +583,7 @@
 /* ── The buttons' place (StallActions.css) ─────────────────────────── */
 
 .horse-stall__actions {
-  padding: var(--space-2);
+  padding: var(--door-air, var(--space-2)) var(--space-2) var(--space-2);
   background: var(--horse-page-slate);
 }
 
@@ -667,6 +667,19 @@
     align-self: center;
     padding-top: calc(var(--touch-target-min) + 2 * var(--space-2));
     background: none;
+  }
+}
+
+/* On a low phone (up to 720 px) three tags together with such a name need more than
+   the painting can give: the plate and the rail are closer set as well. */
+@media (max-width: 39.99rem) and (max-height: 45rem) {
+  .horse-stall__room:has(.stall-door__tags > :nth-child(3)):has(
+      .stall-nameplate__invitation,
+      .stall-nameplate__name--two-lines
+    ) {
+    --horse-stall-lowest-height: var(--horse-stall-lowest-height-full-door);
+    --door-air: var(--space-1);
+    --plate-air: 6px;
   }
 }
 

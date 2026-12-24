@@ -205,6 +205,19 @@ for (const [what, horse] of [
   ['three tags', { forSale: true, salePrice: 12500 }],
   ['a horse waiting for its name', { name: 'unnamed' }],
   ['a name on two lines', { name: 'Midnight Serenade' }],
+  // Together, with the widest title and price.
+  ...[
+    ['a name on two lines', 'Midnight Serenade'],
+    ['a wide name', 'Mammoth Wanderwillow Mm'],
+    ['no name', 'unnamed'],
+    ['40 letters', 'Moonflower of the Quiet Silver River Bay'],
+  ].map(
+    ([what, name]) =>
+      [
+        `three tags and ${what}`,
+        { name, currentTitle: 'Grand Champion', forSale: true, salePrice: 9999999 },
+      ] as const
+  ),
 ] as const) {
   for (const screen of [
     { width: 375, height: 667 },

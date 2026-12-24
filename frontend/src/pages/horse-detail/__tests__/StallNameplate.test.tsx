@@ -133,6 +133,15 @@ describe('StallNameplate: owner and visitor', () => {
     expect(screen.queryByText(/the pencil is yours/)).toBeNull();
   });
 
+  it.each(['Stallion', 'Mare', 'Colt', 'Filly'])(
+    'invites the owner to name a %s in words true of any horse',
+    (sex) => {
+      const { container } = renderOwner({ name: unnamedHorseName, sex });
+      const invitation = container.querySelector('.stall-nameplate__invitation');
+      expect(invitation).toHaveTextContent(/^No name yet — the pencil is yours\.$/);
+    }
+  );
+
   it('invites the owner to name an unnamed horse', () => {
     renderOwner({ name: unnamedHorseName });
     expect(screen.getByRole('button', { name: 'Name this horse' })).toBeInTheDocument();

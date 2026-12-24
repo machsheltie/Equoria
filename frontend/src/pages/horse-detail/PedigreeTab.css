@@ -653,8 +653,8 @@
     inset: 3px;
   }
 
-  /* The shares of the window hold back large text only: at the usual size none of
-     them is reached. */
+  /* The shares of the window hold back large text. At the usual size only the
+     header's is reached, under 427 px, where its sides give up a few pixels. */
   .studbook__page {
     padding: var(--space-6) min(var(--space-4), 5vw) var(--space-5);
   }

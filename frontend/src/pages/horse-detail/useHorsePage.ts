@@ -4,7 +4,9 @@
  * ruling q205).
  *
  * Only a first read that fails, or an answer that there is no such horse, leaves the
- * page without one. A later read that fails keeps what the page holds.
+ * page without one. A later read that fails, or is still on its way, keeps what the
+ * page holds. On a visit the player's own read holds nothing, so it is asked again
+ * each time she comes back to the browser tab.
  */
 import { useHorse } from '@/hooks/api/useHorses';
 import { useHorseVisit } from '@/hooks/api/useStuds';
@@ -22,19 +24,27 @@ export type HorsePageRead =
       horse: Horse;
       /** null: the player's own horse. */
       visit: HorseVisit | null;
-      /** The in-foal panel's sire, once his name is read. */
+      /** The in-foal panel's sire, her own or another player's, once his name is read. */
       sireName: string | null;
       refetch: () => void;
     };
+
+/** A horse's name, whoever owns him; 0 reads nothing. */
+function useNameOfHorse(id: number) {
+  const own = useHorse(id);
+  const visit = useHorseVisit(id, own.error?.statusCode === 404);
+  return own.data?.name ?? visit.data?.name ?? null;
+}
 
 export function useHorsePage(id: number): HorsePageRead {
   const own = useHorse(id);
   const notHers = own.error?.statusCode === 404;
   const visit = useHorseVisit(id, notHers);
-  // 0 reads nothing: she is not in foal, or the sire is not known.
-  const sire = useHorse(Number((!notHers && own.data?.pregnancySireId) || 0));
+  const visitIsHeld = !own.data && visit.data?.isOwn === false;
+  // 0: she is not in foal, or the sire is not known.
+  const sireName = useNameOfHorse(Number((!notHers && own.data?.pregnancySireId) || 0));
 
-  if (notHers) {
+  if (notHers || visitIsHeld) {
     if (visit.error?.statusCode === 404) return { state: 'notFound' };
     // A visit that says the horse is her own never opens the page read-only: the
     // own read is the one to ask again.
@@ -57,7 +67,7 @@ export function useHorsePage(id: number): HorsePageRead {
       state: 'open',
       horse: normalizeHorseDetail(own.data),
       visit: null,
-      sireName: sire.data?.name ?? null,
+      sireName,
       refetch: () => void own.refetch(),
     };
   }

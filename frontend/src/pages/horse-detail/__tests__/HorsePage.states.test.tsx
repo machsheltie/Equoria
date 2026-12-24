@@ -2,9 +2,10 @@
  * The horse page while there is no horse to show, when a read fails, and when one
  * horse, visit or player follows another (Equoria-mz0at.15).
  */
+import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveRosterPlace } from '@/lib/rosterPlace';
 import {
   asked,
@@ -196,6 +197,66 @@ describe('a later read', () => {
     await readAgain('horses');
     expect(await screen.findByTestId('horse-owner-line')).toHaveTextContent('Alder Hollow');
     expect(screen.queryByTestId('horse-action-bar')).toBeNull();
+  });
+});
+
+describe('back to the browser tab on another player’s horse', () => {
+  const standing = { ...sonata, stud: { mode: 'public', fee: 500 } };
+  const comesBack = () =>
+    act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise((drawn) => setTimeout(drawn, 20));
+    });
+  const ownReads = () => asked.filter((each) => each === 'GET /horses/99').length;
+  const opensHisPicker = async () => {
+    serve({ '/horses/99/visit': standing, '/horses': [] });
+    open('/horses/99?tab=stud-sale');
+    await nameOnPlate('Moonrise Sonata');
+    fireEvent.click(await screen.findByRole('button', { name: /^Breed to Moonrise Sonata/ }));
+    expect(await screen.findByText('You have no mares in your stable yet.')).toBeInTheDocument();
+  };
+  const stillOpen = () => {
+    expect(screen.queryByLabelText('Loading horse details')).toBeNull();
+    expect(screen.queryByText('Error Loading Horse')).toBeNull();
+    expect(screen.getByText('You have no mares in your stable yet.')).toBeInTheDocument();
+    expect(screen.getByTestId('horse-owner-line')).toHaveTextContent('Alder Hollow');
+  };
+  afterEach(() => focusManager.setFocused(undefined));
+
+  it('keeps the page and the open picker while the player’s own read is asked again', async () => {
+    await opensHisPicker();
+    const own = later();
+    nowSays({ '/horses/99': own.answer });
+    const before = ownReads();
+    await comesBack();
+    expect(ownReads()).toBe(before + 1);
+    stillOpen();
+    await own.come({ ...thunder, id: 99, name: 'Moonrise Sonata' });
+    // She has bought him meanwhile.
+    expect(await screen.findByTestId('horse-action-bar')).toBeInTheDocument();
+    expect(screen.queryByTestId('horse-owner-line')).toBeNull();
+  });
+
+  it.each([404, 500])('keeps them when that read ends in %i', async (status) => {
+    await opensHisPicker();
+    nowSays({ '/horses/99': refuse(status, 'Horse not found') });
+    await comesBack();
+    await waitFor(() => expect(seen.queries.isFetching()).toBe(0));
+    expect(seen.queries.getQueryState(['horses', 99])?.status).toBe('error');
+    stillOpen();
+  });
+
+  it('still says a horse is gone when the visitor read said so', async () => {
+    serve();
+    open('/horses/99');
+    await nameOnPlate('Moonrise Sonata');
+    nowSays({ '/horses/99/visit': refuse(404, 'Horse not found') });
+    await readAgain('horses');
+    expect(await screen.findByRole('heading', { name: 'Horse Not Found' })).toBeInTheDocument();
+    nowSays({ '/horses/99': never });
+    await comesBack();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Moonrise Sonata' })).toBeNull();
   });
 });
 

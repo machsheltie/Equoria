@@ -3,8 +3,8 @@
  * horsepage.jpg). The horse in its stall with its nameplate, tags and rosettes,
  * then the slate strip: show record, anything that needs saying, ten stats.
  *
- * No page uses it yet. It takes HorseProfileCard's props, so Equoria-mz0at.5 can
- * put it in that card's place once the paintings are in (Q-DESK-1114 B).
+ * HorsePage uses it, on no route until Equoria-mz0at.5 puts that page in the old
+ * one's place (Q-DESK-1114 B).
  *
  * The horse record holds things the player has not found out. Hand the pieces
  * below named values only, never the horse, its phenotype or the visit.

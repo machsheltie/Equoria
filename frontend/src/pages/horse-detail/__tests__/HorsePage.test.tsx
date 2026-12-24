@@ -14,6 +14,7 @@ import {
   daysOld,
   go,
   nameOnPlate,
+  never,
   nowSays,
   open,
   openTab,
@@ -174,6 +175,44 @@ describe('the strip', () => {
     serve({ '/horses/7': { ...thunder, ...inFoal } });
     open();
     expect(await screen.findByTestId('pregnancy-sire-name')).toHaveTextContent('Midnight Ledger');
+  });
+
+  it("names another player's stallion a mare is in foal to", async () => {
+    const inFoal = { sex: 'Mare', inFoalSinceDate: daysOld(2), pregnancySireId: 99 };
+    serve({ '/horses/7': { ...thunder, ...inFoal } });
+    open();
+    await waitFor(() =>
+      expect(screen.getByTestId('pregnancy-sire-name')).toHaveTextContent(/^Moonrise Sonata$/)
+    );
+    // Read only as a visitor reads him: the page is still her own horse's.
+    expect(screen.queryByTestId('horse-owner-line')).toBeNull();
+  });
+
+  it.each([
+    ['on its way', never],
+    ['refused', refuse(500)],
+    ['gone', refuse(404, 'Horse not found')],
+  ])('shows no number for a sire whose name is %s', async (_what, answer) => {
+    const inFoal = { sex: 'Mare', inFoalSinceDate: daysOld(2), pregnancySireId: 99 };
+    serve({ '/horses/7': { ...thunder, ...inFoal }, '/horses/99/visit': answer });
+    open();
+    await nameOnPlate('Thunder');
+    await waitFor(() => expect(asked).toContain('GET /horses/99/visit'));
+    expect(screen.getByTestId('pregnancy-sire-name')).toHaveTextContent(
+      /^A stallion whose name is not at hand$/
+    );
+  });
+
+  it.each([
+    ['Stallion', 5, "Thunder's place at stud and on the sale list."],
+    ['Mare', 5, "Thunder's place on the sale list."],
+    ['Filly', 1, "Thunder's place on the sale list."],
+    ['Colt', 1, "Thunder's place on the sale list."],
+  ])('says what the Stud / Sale section holds for a %s', async (sex, age, words) => {
+    serve({ '/horses/7': { ...thunder, sex, age, ageYears: age } });
+    open('/horses/7?tab=stud-sale');
+    await nameOnPlate('Thunder');
+    expect(await screen.findByText(words)).toBeInTheDocument();
   });
 });
 
