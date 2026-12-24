@@ -174,7 +174,8 @@ export default function StallFront({
             />
           </StripRow>
         )}
-        {picture.note && (
+        {/* With no picture the empty stall says it (HorseStall). */}
+        {picture.src && picture.note && (
           <StripRow>
             <StallPictureNote id={noteId} picture={picture} />
           </StripRow>
@@ -202,8 +203,15 @@ export default function StallFront({
   );
 }
 
-/** The stall while a horse is read, or when there is none. `children` say which. */
-export function EmptyStall({ children }: { children?: React.ReactNode }) {
+interface EmptyStallProps {
+  /** What the page has to say, where the buttons stand: always in the first view. */
+  board?: React.ReactNode;
+  /** Lines in the strip under the stall. */
+  children?: React.ReactNode;
+}
+
+/** The stall while a horse is read, or when there is none. */
+export function EmptyStall({ board, children }: EmptyStallProps) {
   return (
     <div className="stall-front">
       <HorseStall
@@ -214,6 +222,7 @@ export function EmptyStall({ children }: { children?: React.ReactNode }) {
             <div className="stall-nameplate stall-nameplate--blank" />
           </div>
         }
+        actions={board && <div className="stall-board">{board}</div>}
       />
       {children && (
         <div className="horse-page-strip">

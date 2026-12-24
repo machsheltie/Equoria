@@ -1015,6 +1015,9 @@
   );
   --horse-stall-below: 16.75rem;
   --horse-stall-smallest-height: 18.75rem; /* 300 px; below this the page scrolls */
+  /* The same two on a phone when the door is taller: three tags, or no name yet */
+  --horse-stall-below-tall-door: 19.25rem;
+  --horse-stall-lowest-height: 16.25rem;
 
   /* The painted nameplate, laid over the brass (Equoria-yzupv) */
   --horse-stall-plate-image: none;

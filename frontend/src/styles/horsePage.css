@@ -61,6 +61,11 @@
   padding: var(--space-3) 0;
 }
 
+/* Something handed to the strip may turn out to have nothing to say. */
+.horse-page-strip__row:empty {
+  display: none;
+}
+
 .horse-page-strip__row + .horse-page-strip__row {
   border-top: 1px solid var(--horse-page-groove);
   box-shadow: inset 0 1px 0 var(--horse-page-ridge);

@@ -27,7 +27,7 @@ interface HorseStallProps {
     /** Under 3 game years: a foal stands smaller in the same stall. */
     young: boolean;
     picture: HorseStallPicture;
-    /** The id of the StallPictureNote on the page, when the picture has a note. */
+    /** The id of the StallPictureNote: here in an empty stall, else on the page. */
     noteId?: string;
   } | null;
   /** `state` is what the roster reads to return the player to the same place. */
@@ -35,7 +35,7 @@ interface HorseStallProps {
   rosettes?: React.ReactNode;
   /** The nameplate and tags. */
   door?: React.ReactNode;
-  /** The five buttons (Equoria-mz0at.4). */
+  /** The five buttons (Equoria-mz0at.4), or an empty stall's board. */
   actions?: React.ReactNode;
   /** Extra `horse-stall__layer` elements, drawn over the horse. */
   horseLayers?: React.ReactNode;
@@ -105,6 +105,11 @@ export function HorseStall({
           <div className="horse-stall__painting" aria-hidden="true">
             <StallPainting paintings={stallArt.paintings} />
           </div>
+          {horse && picture && !picture.src && (
+            <div className="horse-stall__vacant">
+              <StallPictureNote id={horse.noteId} picture={picture} />
+            </div>
+          )}
           {horse && picture?.src && (
             <div
               className={
@@ -135,7 +140,7 @@ export function HorseStall({
 }
 
 /** What the player should know about the picture; nothing for an own portrait. */
-export function StallPictureNote({ id, picture }: { id: string; picture: HorseStallPicture }) {
+export function StallPictureNote({ id, picture }: { id?: string; picture: HorseStallPicture }) {
   return picture.note ? (
     <p id={id} className="horse-page-quiet" data-testid="stall-picture-note">
       {picture.note}

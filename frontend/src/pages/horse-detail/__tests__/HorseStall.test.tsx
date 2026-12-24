@@ -41,7 +41,8 @@ function StallProbe({
         backLink={backLink}
         {...props}
       />
-      <StallPictureNote id="note" picture={picture} />
+      {/* An empty stall says it itself, where the horse would stand. */}
+      {picture.src && <StallPictureNote id="note" picture={picture} />}
     </MemoryRouter>
   );
 }
@@ -113,6 +114,13 @@ describe('HorseStall', () => {
     expect(screen.getByRole('link', { name: 'Back to Horse List' })).toHaveAttribute(
       'href',
       '/stable'
+    );
+  });
+
+  it('says why it is empty where the horse would stand', () => {
+    const { container } = render(<StallProbe breed="Shire" />);
+    expect(container.querySelector('.horse-stall__scene')).toContainElement(
+      screen.getByTestId('stall-picture-note')
     );
   });
 

@@ -55,6 +55,13 @@ const signs: ReadonlyArray<{ name: string; tabs: readonly ChapterTab[] }> = [
   },
 ];
 
+const ownerOnlyTabs: ReadonlySet<TabType> = new Set(
+  signs.flatMap(({ tabs }) => tabs.filter((tab) => tab.ownerOnly).map(({ id }) => id))
+);
+
+/** Not on another player's horse: a link that names one opens Overview there. */
+export const isOwnerOnlyTab = (tab: TabType) => ownerOnlyTabs.has(tab);
+
 export function HorseChapters({ visitor }: { visitor: boolean }) {
   return (
     <TabsList aria-label="Horse details tabs" className="horse-chapters">

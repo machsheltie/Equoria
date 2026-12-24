@@ -262,6 +262,19 @@ describe('StallFront: the strip', () => {
     for (const row of rows(container)) expect(row).not.toBeEmptyDOMElement();
   });
 
+  it.each([
+    ['is not painted yet', { breed: 'Shire' }, 'still being painted'],
+    ['did not load', {}, 'did not load'],
+  ])('leaves the line to the empty stall when the picture %s', (_why, horse, words) => {
+    const { container } = renderFront({ imageUrl: undefined, ...horse });
+    const picture = screen.queryByRole('img', { name: 'Thunder' });
+    if (picture) fireEvent.error(picture);
+    const note = screen.getByTestId('stall-picture-note');
+    expect(note).toHaveTextContent(words);
+    expect(container.querySelector('.horse-stall__scene')).toContainElement(note);
+    expect(rows(container)).toHaveLength(2);
+  });
+
   it('writes each of the ten stats under its own id, and a raised one changes alone', () => {
     const { rerenderWith } = renderFront();
     const shown = () =>
@@ -360,6 +373,17 @@ describe('StallFront: the page around it', () => {
 });
 
 describe('EmptyStall', () => {
+  it('puts the board where the buttons stand, in the first view, and no strip', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <EmptyStall board={<button type="button">Retry</button>} />
+      </MemoryRouter>
+    );
+    const board = screen.getByRole('button', { name: 'Retry' }).closest('.stall-board');
+    expect(board?.closest('.horse-stall__actions')).not.toBeNull();
+    expect(container.querySelector('.horse-page-strip')).toBeNull();
+  });
+
   it('has the way back and what the page says, but no horse, name or pencil', () => {
     const { container } = render(
       <MemoryRouter>

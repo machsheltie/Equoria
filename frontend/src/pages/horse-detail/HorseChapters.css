@@ -1,6 +1,7 @@
 /**
  * The four signs and their tabs (Equoria-mz0at.13). One column of signs with
- * tabs in threes on a phone, two by two from 640 px, side by side from 1024 px.
+ * tabs in threes on a phone, two by two from 40rem, side by side from 64rem, as
+ * the stall changes (640 and 1024 px, or later with large text).
  * The carved wood is drawn until the painted sign arrives. Colors come from the
  * HORSE PAGE and HORSE STALL blocks in tokens.css.
  */
@@ -86,13 +87,13 @@
   outline-offset: 2px !important;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 40rem) {
   .horse-chapters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   /* The Horse has five names, so its board is the widest. */
   .horse-chapters {
     grid-auto-columns: minmax(0, 2fr);

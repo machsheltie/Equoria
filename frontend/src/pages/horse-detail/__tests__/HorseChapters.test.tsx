@@ -8,7 +8,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Tabs } from '@/components/ui/tabs';
-import { HorseChapters } from '../HorseChapters';
+import { HorseChapters, isOwnerOnlyTab } from '../HorseChapters';
 
 const ownerTabs = [
   'Overview',
@@ -57,6 +57,18 @@ describe('HorseChapters', () => {
   it('gives a visitor nine', () => {
     renderChapters(true);
     expect(tabNames()).toEqual(visitorTabs);
+  });
+
+  it('says which three tabs are the owner’s, for the page to ask', () => {
+    const ids = [
+      'overview',
+      'progression',
+      'show-results',
+      'training',
+      'tack',
+      'stud-sale',
+    ] as const;
+    expect(ids.filter(isOwnerOnlyTab)).toEqual(['progression', 'training', 'tack']);
   });
 
   it('hangs every tab under its sign', () => {

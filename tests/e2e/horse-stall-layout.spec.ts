@@ -201,6 +201,27 @@ for (const screen of [...windows, smallestPhone, ...largeText]) {
   });
 }
 
+for (const [what, horse] of [
+  ['three tags', { forSale: true, salePrice: 12500 }],
+  ['a horse waiting for its name', { name: 'unnamed' }],
+] as const) {
+  for (const screen of [
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`the five buttons are above the menu under ${what}, at ${nameOf(screen)}`, async ({
+      page,
+    }, info) => {
+      await openStall(page, screen, horse);
+      await page.screenshot({ path: info.outputPath('low.png') });
+      const found = await measure(page);
+      expect.soft(found.fiveBottom).toBeLessThanOrEqual(found.menuTop + 0.5);
+      expect.soft(found.horseHeight).toBeGreaterThan(150);
+      expect.soft(found.overTheHorse).toEqual([]);
+    });
+  }
+}
+
 /** A foal's day with the longest names the server gives. */
 const foalWith = (labels: string[]) => ({
   day: 4,
@@ -445,6 +466,28 @@ test.describe('the name on the plate', () => {
       expect(found.name).toBeLessThanOrEqual(2);
     });
   }
+
+  test('a long name grows with its plate, and still takes two lines', async ({ page }) => {
+    const sizes: number[] = [];
+    for (const [width, height] of [
+      [1366, 650],
+      [1440, 780],
+      [1920, 940],
+    ]) {
+      await openStall(
+        page,
+        { width, height },
+        { name: 'Moonflower of the Quiet Silver River Bay' }
+      );
+      sizes.push(parseFloat(await letterSize(page)));
+      const found = await lines(page);
+      expect(found.words).toEqual([1, 1, 1, 1, 1, 1, 1]);
+      expect(found.name).toBeLessThanOrEqual(2);
+    }
+    expect(sizes[0]).toBeGreaterThanOrEqual(16);
+    expect(sizes[2]).toBeGreaterThan(21);
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+  });
 
   test('a hyphenated name breaks only after its hyphens, on a low window', async ({ page }) => {
     await openStall(page, { width: 1280, height: 590 }, { name: 'Thunder- and- Lightning' });

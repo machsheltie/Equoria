@@ -4,10 +4,12 @@
  *
  *   stall-front        horse-stall, then the strip (horsePage.css) with its __stats
  *   horse-stall        __room > __back, __scene, __door, __actions
- *     __scene          __painting, __horse (--young) > __layer, stall-rosettes
+ *     __scene          __painting, __horse (--young) > __layer, stall-rosettes;
+ *                      __vacant, in the horse's place when there is no picture
  *     __painting       __painted, or __drawn until there is a painting
  *   stall-door         the plate, __owner, __tags
  *   stall-nameplate    __heading, __name, __pencil, __facts; --editing > __form; --blank
+ *   stall-board        what an empty stall says, in the buttons' place
  *   stall-rosettes     __peg (--large) > stall-rosette (--gold, --blue, --red, --yellow)
  *
  * The window's height limits the room, so the plate and the buttons end above the
@@ -195,6 +197,28 @@
   min-height: 0;
   object-fit: contain;
   object-position: center bottom;
+}
+
+/* No picture: the reason, on slate, where the horse would stand. */
+.horse-stall__vacant {
+  position: absolute;
+  right: var(--horse-stall-horse-side-right);
+  bottom: var(--horse-stall-horse-ground);
+  left: var(--horse-stall-horse-side-left);
+  display: grid;
+  height: var(--horse-stall-horse-height);
+  place-items: center;
+}
+
+.horse-stall__vacant > * {
+  max-width: 18rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--shell-gilt-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--horse-page-ground);
+  box-shadow: 0 4px 10px var(--horse-stall-cast);
+  color: var(--text-primary);
+  text-align: center;
 }
 
 /* ── Rosettes ──────────────────────────────────────────────────────── */
@@ -562,6 +586,18 @@
   background: var(--horse-page-slate);
 }
 
+/* What an empty stall says: loading, an error with Retry, or no such horse. */
+.stall-board {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--space-4);
+  border: 1px solid var(--shell-gilt-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--horse-page-ground);
+  box-shadow: 0 4px 10px var(--horse-stall-cast);
+  pointer-events: auto;
+}
+
 /* ── The strip's stats ─────────────────────────────────────────────── */
 
 .stall-front__stats .horse-page-engraved__label {
@@ -572,6 +608,15 @@
 @media (min-width: 1024px) and (max-width: 63.99rem) {
   .stall-front__stats.horse-page-engraved {
     grid-template-columns: repeat(auto-fit, minmax(max(4rem, 18%), 1fr));
+  }
+}
+
+/* Three tags, or the invitation to name her, make a phone's door taller: the
+   painting gives up the height, so the five buttons stay above the menu. */
+@media (max-width: 39.99rem) {
+  .horse-stall__room:has(.stall-door__tags > :nth-child(3), .stall-nameplate__invitation) {
+    --horse-stall-below: var(--horse-stall-below-tall-door);
+    --horse-stall-smallest-height: var(--horse-stall-lowest-height);
   }
 }
 
@@ -704,7 +749,7 @@
     --plate-side: var(--space-4);
     --screw-side: var(--space-1);
     --name-size: clamp(var(--text-2xl), 8cqi, 2.25rem);
-    --long-name-size: var(--text-base);
+    --long-name-size: clamp(var(--text-base), 5.2cqi, var(--text-2xl));
   }
 
   /* On a low window the open form needs the room up to the back link. */
@@ -714,6 +759,10 @@
 
   .stall-nameplate--editing .stall-nameplate__facts {
     margin-top: var(--space-1);
+  }
+
+  .stall-board {
+    margin-bottom: 2.5cqw;
   }
 
   /* The whole width, so that only what stands in it can be pressed. */
