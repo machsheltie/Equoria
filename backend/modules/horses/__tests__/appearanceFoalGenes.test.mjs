@@ -16,12 +16,13 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { loadBreedSourceProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { breedFoalGenes, withBayBandTokens } from '../services/appearanceFoalGenes.mjs';
 import { readyParentGenome } from '../services/appearanceParentGenome.mjs';
+import { isViableChromosome } from '../services/appearanceFoalViability.mjs';
 import {
   buildAppearanceGenomeRecord,
   buildGenomeNativeRecord,
   projectLegacyColorGenotype,
 } from '../services/appearanceGenomeRecord.mjs';
-import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
 import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { enforceBreedRestrictions, inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { buildInheritedTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
@@ -168,6 +169,162 @@ describe('the breed rules', () => {
   );
 });
 
+/** Whether a breed's file lists the gene at all; null is a foal with no breed rules. */
+const lists = (breed, locus, allele) =>
+  breed === null || profiles.get(breed).allowedAlleles[locus]?.some(p => splitAlleles(p).includes(allele)) === true;
+
+// Cream and Pearl are two variants of one gene, but the old genotype keeps them in two pairs. A foal with
+// one from each parent is `Cr/n` + `prl/n` in the live game.
+describe('Cream from one parent and Pearl from the other', () => {
+  const breeds = [...profiles.keys()];
+  const withCream = breeds.filter(breed => lists(breed, 'Cr_Cream', 'Cr'));
+  const withPearl = breeds.filter(breed => lists(breed, 'Prl_Pearl', 'prl'));
+  const withBoth = withCream.filter(breed => withPearl.includes(breed));
+  const withOne = [
+    ...withPearl.filter(breed => !withCream.includes(breed)),
+    ...withCream.filter(breed => !withPearl.includes(breed)).slice(0, 12),
+  ];
+  const bothGenes = { Cr_Cream: 'Cr/n', Prl_Pearl: 'prl/n' };
+  const hasCream = pairs => splitAlleles(pairs.Cr_Cream).includes('Cr');
+  const hasPearl = pairs => splitAlleles(pairs.Prl_Pearl).includes('prl');
+  /** Two ordinary horses of the breed, one with these Cream copies and one with these Pearl copies. */
+  const couple = (breed, cream, pearl, rng, creamSire = true) => {
+    const genes = own => ({ ...generateGenotype(breed && profiles.get(breed), rng), ...own });
+    const creamGenes = genes({ Cr_Cream: cream, Prl_Pearl: 'n/n' });
+    const pearlGenes = genes({ Cr_Cream: 'n/n', Prl_Pearl: pearl });
+    return [row('Stallion', creamSire ? creamGenes : pearlGenes), row('Mare', creamSire ? pearlGenes : creamGenes)];
+  };
+
+  it('covers every breed that lists both genes, and some that list one', () => {
+    expect(withBoth.length).toBeGreaterThanOrEqual(12);
+    expect(withPearl.length).toBeGreaterThan(withBoth.length);
+    expect(withOne.length).toBeGreaterThan(12);
+  });
+
+  // 1,500 foals a side: the sampling error of the difference is 1.6 points, so 7 points is over four of them.
+  it.each([null, ...withBoth])('%s: one copy each gives a foal with both as often as the live game', breed => {
+    const rng = seededRng(53);
+    const count = 1500;
+    let live = 0;
+    let bred = 0;
+    for (let i = 0; i < count; i++) {
+      const [sire, dam] = couple(breed, 'Cr/n', 'prl/n', rng, i % 2 === 0);
+      const pairs = foalPairs(sire, dam, breed, rng);
+      bred += hasCream(pairs) && hasPearl(pairs) ? 1 : 0;
+      const old = inheritColorGenotype(sire.colorGenotype, dam.colorGenotype, breed && profiles.get(breed), rng);
+      live += hasCream(old) && hasPearl(old) ? 1 : 0;
+    }
+    expect(live / count).toBeGreaterThan(0.18);
+    expect(Math.abs(bred - live) / count).toBeLessThan(0.07);
+  });
+
+  it.each([null, ...withBoth])('%s: two copies each always give a foal with both, spelled as today', breed => {
+    const rng = seededRng(54);
+    for (let i = 0; i < 100; i++) {
+      const [sire, dam] = couple(breed, 'Cr/Cr', 'prl/prl', rng, i % 2 === 0);
+      const old = inheritColorGenotype(sire.colorGenotype, dam.colorGenotype, breed && profiles.get(breed), rng);
+      expect(old).toMatchObject(bothGenes);
+      const result = breedOne(sire, dam, breed, rng);
+      expect(result.status).toBe('bred');
+      const built = buildGenomeNativeRecord(result.genome);
+      expect(built).toMatchObject({ status: 'built', colorGenotype: bothGenes });
+    }
+  });
+
+  it.each(['e/e', 'E/E'])('such a foal (%s) has the name the live game gives it', extension => {
+    const genes = own => ({ E_Extension: extension, A_Agouti: 'a/a', ...own });
+    const sire = row('Stallion', genes({ Cr_Cream: 'Cr/Cr' }));
+    const dam = row('Mare', genes({ Prl_Pearl: 'prl/prl' }));
+    const { colorGenotype } = buildGenomeNativeRecord(breedOne(sire, dam, 'Lusitano', seededRng(55)).genome);
+    const live = inheritColorGenotype(sire.colorGenotype, dam.colorGenotype, profiles.get('Lusitano'), seededRng(55));
+    const { colorName } = calculatePhenotype(colorGenotype);
+    expect(colorName).toBe(calculatePhenotype(live).colorName);
+    expect(colorName).toMatch(/Pearl/);
+  });
+
+  it('the stored foal still knows the genes sit on opposite copies: its own foals get one or the other', () => {
+    const rng = seededRng(56);
+    const [sire, dam] = couple(null, 'Cr/Cr', 'prl/prl', rng);
+    const built = buildGenomeNativeRecord(breedOne(sire, dam, null, rng).genome);
+    const parent = row('Filly', built.colorGenotype, built.record);
+    expect(readyParentGenome(parent)).toMatchObject({ status: 'ready', source: 'stored' });
+    const seen = { cream: 0, pearl: 0 };
+    for (let i = 0; i < 200; i++) {
+      const pairs = foalPairs(row('Stallion', { E_Extension: 'E/e' }), parent, null, rng);
+      expect(hasCream(pairs)).toBe(!hasPearl(pairs));
+      seen[hasCream(pairs) ? 'cream' : 'pearl'] += 1;
+    }
+    expect(Math.min(seen.cream, seen.pearl)).toBeGreaterThan(50);
+  });
+
+  it.each(withOne)('%s lists only one of the two, and its foals never get the other', breed => {
+    const rng = seededRng(57);
+    const creamBreed = lists(breed, 'Cr_Cream', 'Cr');
+    let listed = 0;
+    for (let i = 0; i < 100; i++) {
+      const [sire, dam] = couple(breed, 'Cr/n', 'prl/n', rng, i % 2 === 0);
+      const pairs = foalPairs(sire, dam, breed, rng);
+      expect(creamBreed ? hasPearl(pairs) : hasCream(pairs)).toBe(false);
+      listed += (creamBreed ? hasCream(pairs) : hasPearl(pairs)) ? 1 : 0;
+    }
+    expect(listed).toBeGreaterThan(20);
+    const [sire, dam] = couple(breed, 'Cr/Cr', 'prl/prl', rng);
+    expect(breedOne(sire, dam, breed, rng)).toMatchObject({ status: 'refused', reason: 'breedRulesUnreachable' });
+  });
+});
+
+// Every gene in a breed file or in the live list of fatal pairs. `cr` in the Pearl pair is Cream again, not a gene.
+describe('every two genes the live game lets meet in a foal also meet here', () => {
+  const genes = new Map();
+  const listedPairs = [...profiles.values()]
+    .map(p => p.allowedAlleles)
+    .concat(Object.fromEntries(Object.entries(lethalCombinations).map(([locus, pairs]) => [locus, [...pairs]])));
+  for (const [locus, pairs] of listedPairs.flatMap(p => Object.entries(p))) {
+    genes.set(locus, new Set([...(genes.get(locus) ?? []), ...pairs.flatMap(splitAlleles)]));
+  }
+  const wildOf = locus => splitAlleles(genericDefaults[locus] ?? 'n/n')[1];
+  // Seal brown and wild bay are written after the foal's black distribution, so Agouti has one gene here: a.
+  const notGenes = { A_Agouti: ['A', 'At', 'A+'], E_Extension: ['E'], Prl_Pearl: ['cr'] };
+  const all = [...genes].flatMap(([locus, alleles]) =>
+    [...alleles]
+      .filter(allele => allele !== (notGenes[locus] ? null : wildOf(locus)))
+      .filter(allele => ![...(notGenes[locus] ?? []), 'n', 'N'].includes(allele))
+      .map(allele => ({ locus, allele })),
+  );
+  const oneCopy = ({ locus, allele }) => ({
+    [locus]: `${allele}/${locus === 'A_Agouti' ? 'A' : locus === 'E_Extension' ? 'E' : wildOf(locus)}`,
+  });
+  const variantOf = gene => {
+    const { genome } = buildAppearanceGenomeRecord(oneCopy(gene), 'Mare');
+    return Object.values(genome.chromosomes)[0].unphasedCalls[0].variantId;
+  };
+  const couples = all.flatMap((a, i) => all.slice(i + 1).map(b => [a, b]));
+  const holdsBoth = (pairs, a, b) =>
+    a.locus === b.locus
+      ? allelePairKey(pairs[a.locus]) === allelePairKey(`${a.allele}/${b.allele}`)
+      : splitAlleles(pairs[a.locus]).includes(a.allele) && splitAlleles(pairs[b.locus]).includes(b.allele);
+
+  it('one copy from each parent', () => {
+    expect(all.length).toBeGreaterThan(30);
+    const rng = seededRng(58);
+    const wrong = [];
+    for (const [a, b] of couples) {
+      const sire = row('Stallion', oneCopy(a));
+      const dam = row('Mare', oneCopy(b));
+      // A quarter of such foals hold both, so 80 without one is 1 in ten billion.
+      let met = false;
+      for (let i = 0; i < 80 && !met; i++) {
+        met = holdsBoth(foalPairs(sire, dam, null, rng), a, b);
+      }
+      // White genes that the older viability rule keeps apart are its own decision (appearanceFoalViability.mjs).
+      if (met !== isViableChromosome([[variantOf(a)], [variantOf(b)]])) {
+        wrong.push(`${a.locus} ${a.allele} with ${b.locus} ${b.allele}: ${met}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('an old gene with no known chromosome', () => {
   it('reaches half the foals of a one-copy parent and all foals of a two-copy parent, one copy each', () => {
     const rng = seededRng(43);
@@ -291,6 +448,7 @@ describe('seal brown and wild bay in the old spelling', () => {
     ['A/A', 200, ['a/a', 'A/a', 'A/A'], 'A/A', / Bay$/],
     ['A/A', 800, undefined, 'At/At', /Seal Brown$/],
     ['A/A', undefined, everyPair, 'A/A', / Bay$/],
+    ['A/A', null, everyPair, 'A/A', / Bay$/],
   ])('%s with a black distribution of %s', (pair, score, allowed, marked, name) => {
     const genome = bay(pair);
     const before = JSON.parse(JSON.stringify(genome));

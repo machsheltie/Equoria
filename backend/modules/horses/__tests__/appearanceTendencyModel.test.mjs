@@ -506,6 +506,23 @@ describe('a foal’s black distribution', () => {
     expect(agoutiBandOf(draw(500, [1 - wildDraw, 0.99], ['a/a', 'At/a']))).toBe('At');
   });
 
+  it.each([null, undefined, '', '200', false, [], [200], Number.NaN])('%p is not a score, so it has no band', value => {
+    expect(agoutiBandOf(value)).toBeNull();
+  });
+
+  it.each([
+    [0, 'A+'],
+    [349, 'A+'],
+    [350, 'A'],
+    [650, 'A'],
+    [651, 'At'],
+    [1000, 'At'],
+    [-1, null],
+    [1001, null],
+  ])('a score of %i is in band %s', (value, band) => {
+    expect(agoutiBandOf(value)).toBe(band);
+  });
+
   it('a foal born late gets its bands and its shares by the same rule', () => {
     const sire = parentWith(500);
     const dam = parentWith(500);
