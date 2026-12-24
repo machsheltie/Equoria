@@ -2,9 +2,11 @@
 -- Count: the volunteer-run Waler Database roster of registered foundation station horses and their offspring (walerdatabase.online/horse-search,
 -- 422 entries with a color; not a society studbook) has Grey 17.5%, Chestnut 12.3%, Buckskin plus Palomino 1.4%, no cremello or perlino and
 -- about 11.6% pinto. So: Grey G/g 0.10 -> 0.15; Extension e/e 0.30 -> 0.25 (E/e 0.42 -> 0.47); single Cream n/Cr 0.07 -> 0.02; no double-Cream
--- founder (Cr/Cr weight 0, still listed so foals keep what both parents give; the societies' showing guidelines bar cremello); Tobiano added at
--- TO/to 0.05 (WHOBA standard names Tobiano), no TO/TO founders. No Sabino or dominant white gene: sabino-looking stock is described but untyped.
--- Black is left alone, since Bay would otherwise take two decreases (Q-DESK-682). Visible chestnut 22.7% -> 19.0% (solid chestnut 18.0%).
+-- founder (Cr/Cr weight 0, still listed so foals keep what both parents give; the walerhorse.com showing guidelines bar
+-- cremello; walerhorses.org does not mention cream); Tobiano added at TO/to 0.05 (WHOBA standard names Tobiano), no TO/TO founders. No
+-- Sabino or dominant white gene: sabino-looking stock is described but untyped.
+-- Black's own weights are left alone: lowering them would give Bay a second increase (Q-DESK-682). Visible Black still
+-- rises 12.95% -> 13.96%, as fewer founders are e/e. Visible chestnut 22.7% -> 19.0% (solid chestnut 18.0%).
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
