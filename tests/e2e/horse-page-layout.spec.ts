@@ -229,11 +229,14 @@ test.describe('where the page starts', () => {
     await tab(page, 'Pedigree').click();
     const parent = page.locator('.horse-page-panel a[href^="/horses/"]').first();
     await expect(parent).toBeVisible();
-    await parent.scrollIntoViewIfNeeded();
-    const before = await scrolled(page);
-    expect(before).toBeGreaterThan(300);
     const address = (await parent.getAttribute('href'))!;
+    // Where the page stands as she is pressed: reaching her scrolls it.
+    await parent.evaluate((link) =>
+      link.addEventListener('click', () => Object.assign(window, { leftAt: window.scrollY }))
+    );
     await parent.click();
+    const before = await page.evaluate(() => (window as unknown as { leftAt: number }).leftAt);
+    expect(before).toBeGreaterThan(300);
     await expect(page).toHaveURL(new RegExp(`${address}$`));
     await expect(plate(page, 'Midnight Ledger')).toBeVisible();
     expect(await scrolled(page)).toBe(0);

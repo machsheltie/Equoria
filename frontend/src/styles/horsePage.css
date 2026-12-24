@@ -109,7 +109,8 @@
   margin: 0 0 var(--space-3);
   color: var(--gold-light);
   font-family: var(--font-entity);
-  font-size: var(--text-2xl);
+  /* With large text on a small phone, "Conformation" would not fit across. */
+  font-size: min(var(--text-2xl), 10vw);
   font-weight: 400;
   font-synthesis: none;
   line-height: var(--leading-tight);

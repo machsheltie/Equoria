@@ -350,7 +350,10 @@
   text-align: center;
 }
 
+/* Placed, so that the words only a screen reader hears scroll with the chart: they
+   made the page itself wider. */
 .studbook-chart__scroll {
+  position: relative;
   overflow-x: auto;
   border-radius: 6px;
 }
@@ -650,12 +653,19 @@
     inset: 3px;
   }
 
+  /* The shares of the window hold back large text only: at the usual size none of
+     them is reached. */
   .studbook__page {
-    padding: var(--space-6) var(--space-4) var(--space-5);
+    padding: var(--space-6) min(var(--space-4), 5vw) var(--space-5);
   }
 
   .studbook__header {
-    padding: 0 var(--space-6);
+    padding: 0 min(var(--space-6), 7.5vw);
+  }
+
+  .studbook__title {
+    font-size: min(var(--text-2xl), 7.5vw);
+    overflow-wrap: anywhere;
   }
 
   .studbook-flourish {
