@@ -229,6 +229,42 @@ describe('a horse with parents inherits', () => {
     expectCurrent(expected, 'inherited');
   });
 
+  // Equoria-8xxnf.37: a value neither parent has is drawn again; here no later band draw ever fits.
+  it('a foal whose every band draw fails is still born, with a complete coat and a usable record', async () => {
+    const centred = { tendencyRng: () => 0.5 };
+    const sire = await newHorse(
+      { name: `Sire B ${tag}`, sex: 'Stallion', colorGenotype: genotypeWith('A/a') },
+      centred,
+    );
+    const dam = await newHorse({ name: `Dam B ${tag}`, sex: 'Mare', colorGenotype: genotypeWith('A/a') }, centred);
+    const usable = seededTendencyRandom('stuck', 'test');
+    let draws = 0;
+    let failed = 0;
+    const tendencyRng = () => {
+      draws += 1;
+      if (draws <= 2) {
+        return 0.999;
+      }
+      if (failed < 20000) {
+        failed += 1;
+        return 1 - 1e-12;
+      }
+      return usable();
+    };
+    const foal = await newHorse(
+      { name: `Foal B ${tag}`, sex: 'Filly', age: 0, sireId: sire.id, damId: dam.id },
+      { tendencyRng },
+    );
+    const stored = await prisma.horse.findUniqueOrThrow({ where: { id: foal.id } });
+    expect(failed).toBe(20000);
+    expect(expectCurrent(stored.appearanceTendencies, 'inherited').bayBlackDistribution).toBe(500);
+    expect(stored.appearanceTendencies.pigment.status).toBe('current');
+    expect(stored.colorGenotype).toEqual(expect.objectContaining({ E_Extension: expect.any(String) }));
+    expect(stored.phenotype).toEqual(
+      expect.objectContaining({ colorName: expect.any(String), modifiers: expect.any(Object) }),
+    );
+  });
+
   it.each([
     ['missing', null],
     [

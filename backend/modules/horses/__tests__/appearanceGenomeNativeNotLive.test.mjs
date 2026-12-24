@@ -18,6 +18,9 @@ const darkModules = [
   'appearanceMeiosis',
   'appearanceFounderGeneration',
   'appearanceGenomeBreeding',
+  // Equoria-8xxnf.37: ready parents and breed rules for the same dark breeding.
+  'appearanceParentGenome',
+  'appearanceFoalGenes',
 ];
 const darkFiles = darkModules.map(name => `modules/horses/services/${name}.mjs`);
 
@@ -44,6 +47,9 @@ describe('genome-native genetics stays dark until cutover (Q-GEN-CUTOVER)', () =
       'samplePhaseArrangement',
       'isViableChromosome',
       'linkageModes',
+      'readyParentGenome',
+      'breedFoalGenes',
+      'withBayBandTokens',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }

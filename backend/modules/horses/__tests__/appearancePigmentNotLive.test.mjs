@@ -65,6 +65,7 @@ describe('the pigment model is never on a live path', () => {
       'buildFoundationPigmentBlock',
       'buildInheritedPigmentBlock',
       'buildLegacySeedPigmentBlock',
+      'buildNamedPigmentBlock',
       'readPigmentBlock',
       'realizedPigmentScoresOf',
     ]) {

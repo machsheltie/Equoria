@@ -64,10 +64,14 @@ describe('the hidden tendencies are never on a live colour or health path', () =
     expect(matching(tendencyImport)).toEqual([
       'modules/horses/index.mjs',
       'modules/horses/services/appearanceBayShadeProfile.mjs',
+      // Equoria-8xxnf.37: the dark foal genes read which band a value is in.
+      'modules/horses/services/appearanceFoalGenes.mjs',
       // Equoria-8xxnf.16: the dark hair model reuses the inverse normal and the q439 spread.
       'modules/horses/services/appearanceHairModel.mjs',
       // Equoria-8xxnf.13: the dark ordinary-white model reuses the inverse normal.
       'modules/horses/services/appearanceMarkingModel.mjs',
+      // Equoria-8xxnf.37: the dark parent genome reuses the seeded random source.
+      'modules/horses/services/appearanceParentGenome.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
       // Equoria-8xxnf.9: the dark pigment model and its conditioned legacy-seed
       // draw reuse the tendency model's inverse normal.

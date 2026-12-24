@@ -6,8 +6,13 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { loadBreedSourceProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { inheritMarkings } from '../services/markingGenerationService.mjs';
 import {
+  agoutiBandOf,
   appearanceTendencyTraits,
+  drawInheritedBlackDistribution,
   drawTendencyAround,
   inverseStandardNormal,
   legacyAgoutiAnchorAllele,
@@ -24,6 +29,7 @@ import {
   quarantinedTendencyRecord,
   readAppearanceTendencyRecord,
   readBreedTendencyMeans,
+  withFlaggedTendencies,
 } from '../services/appearanceTendencyRecord.mjs';
 
 const means = {
@@ -33,6 +39,7 @@ const means = {
   pangare: { value: 359, status: 'unknown' },
   flaxen: { value: 380, status: 'override' },
 };
+const profiles = await loadBreedSourceProfiles();
 const average = list => list.reduce((sum, x) => sum + x, 0) / list.length;
 const record = values => ({
   recordVersion: 1,
@@ -432,5 +439,249 @@ describe('model version and foals waiting for their parents', () => {
       quarantinedTendencyRecord('inherited', [{ code: 'parentNotCurrent', parent: 'dam', state: 'missing' }]),
     );
     expect(awaitsParentTendencies(still)).toBe(true);
+  });
+});
+
+// Equoria-8xxnf.37 (owner Q-DESK-1098): Wild Bay foals of two ordinary bays are rare, seal brown ones as
+// common as in the live game, and no foal leaves the bands its breed has.
+describe('a foal’s black distribution', () => {
+  const everyBand = profiles.get('Thoroughbred').allowedAlleles.A_Agouti;
+  const parentWith = value => record({ bayBlackDistribution: value, sooty: 400, pangare: 300, flaxen: 300 });
+
+  // 20,000 foals: the sampling errors are under 0.08 and 0.14 points, and the expected shares are over six of
+  // them inside both limits. The third share needs far fewer.
+  it.each(['Thoroughbred', 'Morgan', 'American Saddlebred'])('%s: how often each kind of bay is born', breed => {
+    const { appearanceTendencyMeans, allowedAlleles } = profiles.get(breed);
+    const rng = seededRng(3701);
+    const parents = colorName =>
+      Array.from({ length: 400 }, () =>
+        buildBreedSeedTendencyRecord({
+          breedMeans: appearanceTendencyMeans,
+          colorGenotype: { E_Extension: 'E/E', A_Agouti: 'A/A' },
+          phenotype: { colorName },
+          rng,
+        }),
+      ).map(({ values }) => record(values));
+    const pick = list => list[Math.floor(rng() * list.length)];
+    const shares = (sires, dams, count) => {
+      const seen = { 'A+': 0, A: 0, At: 0 };
+      for (let i = 0; i < count; i++) {
+        const { values } = buildInheritedTendencyRecord({
+          sireTendencies: pick(sires),
+          damTendencies: pick(dams),
+          allowedAgoutiPairs: allowedAlleles.A_Agouti,
+          rng,
+        });
+        seen[agoutiBandOf(values.bayBlackDistribution)] += 100 / count;
+      }
+      return seen;
+    };
+    const ordinary = parents('Standard Bay');
+    const fromOrdinary = shares(ordinary, ordinary, 20000);
+    expect(fromOrdinary['A+']).toBeGreaterThan(0.6);
+    expect(fromOrdinary['A+']).toBeLessThan(1.6);
+    expect(fromOrdinary.At).toBeGreaterThan(2.5);
+    expect(fromOrdinary.At).toBeLessThan(5);
+    expect(shares(parents('Wild Bay'), ordinary, 2000)['A+']).toBeGreaterThan(35);
+  });
+
+  it('keeps a rare value only when its roll says so, and always when a parent has one', () => {
+    const wildDraw = 0.02;
+    const draw = (sireValue, rolls, allowedAgoutiPairs = everyBand) =>
+      drawInheritedBlackDistribution({
+        sireValue,
+        damValue: 500,
+        allowedAgoutiPairs,
+        rng: () => rolls.shift() ?? 0.5,
+      });
+    expect(agoutiBandOf(draw(500, [wildDraw, 0.01]))).toBe('A+');
+    expect(draw(500, [wildDraw, 0.99])).toBe(500);
+    expect(agoutiBandOf(draw(300, [wildDraw, 0.99]))).toBe('A+');
+    expect(agoutiBandOf(draw(500, [1 - wildDraw, 0.01]))).toBe('At');
+    expect(draw(500, [1 - wildDraw, 0.99])).toBe(500);
+    expect(agoutiBandOf(draw(700, [1 - wildDraw, 0.99]))).toBe('At');
+    // A breed without the band never keeps it, whatever the roll or the parent.
+    expect(agoutiBandOf(draw(300, [wildDraw, 0.01], ['a/a', 'A/a', 'A/A', 'At/a']))).toBe('A');
+    // A breed without ordinary bays has nowhere else to go, so nothing is held back.
+    expect(agoutiBandOf(draw(500, [1 - wildDraw, 0.99], ['a/a', 'At/a']))).toBe('At');
+  });
+
+  it('a foal born late gets its bands and its shares by the same rule', () => {
+    const sire = parentWith(500);
+    const dam = parentWith(500);
+    const seen = { 'A+': 0, A: 0, At: 0 };
+    for (let horseId = 1; horseId <= 2000; horseId++) {
+      const late = buildLateInheritedTendencyRecord({
+        horseId,
+        sireTendencies: sire,
+        damTendencies: dam,
+        allowedAgoutiPairs: ['a/a', 'A/a', 'A/A', 'At/a'],
+      });
+      expect(late.values.bayBlackDistribution).toBe(
+        drawInheritedBlackDistribution({
+          sireValue: 500,
+          damValue: 500,
+          allowedAgoutiPairs: ['a/a', 'A/a', 'A/A', 'At/a'],
+          rng: seededTendencyRandom(horseId, 'bayBlackDistribution'),
+        }),
+      );
+      seen[agoutiBandOf(late.values.bayBlackDistribution)] += 1;
+    }
+    expect(seen['A+']).toBe(0);
+    expect(seen.At).toBeGreaterThan(0);
+    expect(seen.At).toBeLessThan(120);
+  });
+
+  it('a foal whose every band draw fails still has a value in the right band', () => {
+    // One usable first draw, then a source that never fits any band again.
+    const stuckAfter = (first, tail) => () => first.shift() ?? tail;
+    const [tooLow, tooHigh] = [1e-12, 1 - 1e-12];
+    const draw = (parents, allowedAgoutiPairs, rng) =>
+      drawInheritedBlackDistribution({ sireValue: parents, damValue: parents, allowedAgoutiPairs, rng });
+    expect(draw(500, everyBand, stuckAfter([0.999, 0.99], tooHigh))).toBe(500);
+    expect(draw(300, ['a/a', 'A/a'], stuckAfter([0.5], tooHigh))).toBe(500);
+    expect(draw(100, ['a/a', 'At/a'], stuckAfter([0.5], tooLow))).toBe(800);
+    // A band the parents' average cannot reach is drawn around the band itself, not piled on one value.
+    const far = Array.from({ length: 40 }, (_, i) => draw(0, ['a/a', 'At/a'], seededTendencyRandom(i, 'far')));
+    expect(far.every(value => value >= 651)).toBe(true);
+    expect(new Set(far).size).toBeGreaterThan(20);
+  });
+});
+
+describe('a foal’s hidden sooty, pangare and flaxen follow the coat it shows', () => {
+  const parent = { bayBlackDistribution: 500, sooty: 400, pangare: 450, flaxen: 420 };
+  const parents = { sireTendencies: record(parent), damTendencies: record(parent) };
+  const shows = (isSooty, hasPangare, isFlaxen, colorName = 'Standard Chestnut') => ({
+    colorName,
+    modifiers: { isSooty, hasPangare, isFlaxen },
+  });
+  const foals = (count, seed) => {
+    const rng = seededRng(seed);
+    return Array.from({ length: count }, () => buildInheritedTendencyRecord({ ...parents, rng }));
+  };
+
+  it('puts each on the side of 500 its flag says and changes nothing else', () => {
+    const rng = seededRng(3702);
+    for (const foal of foals(200, 3703)) {
+      const before = JSON.parse(JSON.stringify(foal));
+      const up = withFlaggedTendencies(foal, { ...parents, phenotype: shows(true, true, true), rng });
+      const down = withFlaggedTendencies(foal, { ...parents, phenotype: shows(false, false, false), rng });
+      for (const trait of ['sooty', 'pangare', 'flaxen']) {
+        expect(up.values[trait]).toBeGreaterThanOrEqual(500);
+        expect(down.values[trait]).toBeLessThan(500);
+        // A value that already agrees is kept.
+        expect([up.values[trait], down.values[trait]]).toContain(foal.values[trait]);
+      }
+      const { bayBlackDistribution } = foal.values;
+      expect(up).toEqual({ ...foal, values: { ...up.values, bayBlackDistribution } });
+      expect(foal).toEqual(before);
+      expect(readAppearanceTendencyRecord(up).state).toBe('current');
+    }
+  });
+
+  it('flaxen says nothing on a bay, and missing flags say nothing at all', () => {
+    const rng = seededRng(3704);
+    for (const foal of foals(50, 3705)) {
+      const bay = withFlaggedTendencies(foal, { ...parents, phenotype: shows(true, true, false, 'Standard Bay'), rng });
+      expect(bay.values.flaxen).toBe(foal.values.flaxen);
+      for (const phenotype of [null, {}, { colorName: 'Standard Chestnut' }]) {
+        expect(withFlaggedTendencies(foal, { ...parents, phenotype, rng })).toEqual(foal);
+      }
+    }
+  });
+
+  it('leaves a trait alone when its breed average does not stand for the share that shows it', () => {
+    const rng = seededRng(3706);
+    for (const foal of foals(50, 3707)) {
+      const phenotype = shows(true, true, true);
+      const kept = withFlaggedTendencies(foal, { ...parents, phenotype, breedMeans: means, rng });
+      expect(kept.values.sooty).toBeGreaterThanOrEqual(500);
+      expect(kept.values.pangare).toBe(foal.values.pangare);
+      expect(kept.values.flaxen).toBe(foal.values.flaxen);
+    }
+  });
+
+  it('never throws and never loses a record: a failing draw or an unusable parent keeps it as it was', () => {
+    const [foal] = foals(1, 3708);
+    const phenotype = shows(!(foal.values.sooty >= 500), true, true);
+    const failing = () => {
+      throw new Error('rng down');
+    };
+    expect(withFlaggedTendencies(foal, { ...parents, phenotype, rng: failing })).toEqual(foal);
+    expect(withFlaggedTendencies(foal, { ...parents, damTendencies: null, phenotype })).toEqual(foal);
+    const quarantined = quarantinedTendencyRecord('inherited', []);
+    expect(withFlaggedTendencies(quarantined, { ...parents, phenotype })).toEqual(quarantined);
+    // A side the parents' average cannot reach gives its nearest edge, so the record still fits the coat.
+    const high = record({ ...parent, sooty: 1000 });
+    const far = withFlaggedTendencies(record({ ...parent, sooty: 950 }), {
+      sireTendencies: high,
+      damTendencies: high,
+      phenotype: shows(false, false, false),
+      rng: () => 0.4,
+    });
+    expect(readAppearanceTendencyRecord(far).state).toBe('current');
+    expect(far.values.sooty).toBe(499);
+  });
+});
+
+// The live flag rule (inheritMarkings) and the hidden values together, five generations of random pairs.
+describe('five generations do not move a breed’s hidden averages', () => {
+  const flags = { sooty: 'isSooty', pangare: 'hasPangare', flaxen: 'isFlaxen' };
+  const colorName = 'Standard Chestnut';
+  const meansOf = herd =>
+    Object.fromEntries(
+      Object.keys(flags).map(trait => [trait, average(herd.map(horse => horse.record.values[trait]))]),
+    );
+
+  function generations(breed, size, seed) {
+    const profile = profiles.get(breed);
+    const breedMeans = profile.appearanceTendencyMeans;
+    const rng = seededRng(seed);
+    let herd = Array.from({ length: size }, () => {
+      const { modifiers } = inheritMarkings({}, {}, profile, colorName, rng);
+      const phenotype = { colorName, modifiers };
+      const { values } = buildBreedSeedTendencyRecord({ breedMeans, colorGenotype: null, phenotype, rng });
+      return { phenotype, record: record(values) };
+    });
+    const start = meansOf(herd);
+    for (let generation = 0; generation < 5; generation++) {
+      const parents = herd;
+      herd = Array.from({ length: size }, () => {
+        const sire = parents[Math.floor(rng() * size)];
+        const dam = parents[Math.floor(rng() * size)];
+        const { modifiers } = inheritMarkings(sire.phenotype, dam.phenotype, profile, colorName, rng);
+        const phenotype = { colorName, modifiers };
+        const from = { sireTendencies: sire.record, damTendencies: dam.record, rng };
+        const { values } = withFlaggedTendencies(buildInheritedTendencyRecord(from), {
+          ...from,
+          phenotype,
+          breedMeans,
+        });
+        return { phenotype, record: record(values) };
+      });
+    }
+    return { start, end: meansOf(herd), herd };
+  }
+
+  // 6,000 horses a generation: the averages move by 27 at most in a very large herd, and the sampling error
+  // after five generations is under 4, so 40 is more than three of them away.
+  it.each(['Morgan', 'Thoroughbred', 'Arabian'])('%s stays within 40 of the start', breed => {
+    const { start, end, herd } = generations(breed, 6000, 3709);
+    for (const [trait, flag] of Object.entries(flags)) {
+      expect(`${trait} ${Math.abs(end[trait] - start[trait]) < 40}`).toBe(`${trait} true`);
+      expect(herd.every(h => h.record.values[trait] >= 500 === h.phenotype.modifiers[flag])).toBe(true);
+    }
+  });
+
+  // An average at the very end of the scale cannot hold: every draw lands on its inner side, so the herd starts
+  // about 80 inside the end and moves further in. It must stay well on its own side of 500.
+  it('a breed where all or none show a trait stays clearly on its side', () => {
+    const none = generations('Abaga', 1500, 3710);
+    const all = generations('Exmoor pony', 1500, 3711);
+    expect(none.start.sooty).toBeGreaterThan(60);
+    expect(none.start.sooty).toBeLessThan(100);
+    expect(none.end.sooty).toBeLessThan(250);
+    expect(all.start.pangare).toBeGreaterThan(900);
+    expect(all.end.pangare).toBeGreaterThan(750);
   });
 });
