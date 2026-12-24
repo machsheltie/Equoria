@@ -241,8 +241,10 @@ const noAnswer = <T>(): Promise<T> => new Promise<T>(() => {});
  *
  * A request belongs to the player whose page sends it (Equoria-111ea). It names her,
  * so the server refuses it when somebody else is signed in by then; and once she is
- * no longer the one on the page its answer, good or bad, is never given out. A page
- * without a player yet names nobody and gets every answer.
+ * no longer the one on the page its answer, good or bad, is never given out.
+ *
+ * A page without a player names nobody. If it has one by the time the answer comes,
+ * the answer may be another player's: a read is asked again in her name.
  */
 export async function fetchWithAuth<T>(
   endpoint: string,
@@ -251,8 +253,19 @@ export async function fetchWithAuth<T>(
   /** Return the whole JSON envelope instead of its `data` (paged reads need `pagination`). */
   envelope = false
 ): Promise<T> {
-  const asker = belongsToPlayer(endpoint, options) ? playerOnPage() : null;
-  if (asker === null) return send<T>(endpoint, options, retryCount, envelope);
+  if (!belongsToPlayer(endpoint, options)) return send<T>(endpoint, options, retryCount, envelope);
+  const asker = playerOnPage();
+  if (asker === null) {
+    const isRead = (options.method || 'GET').toUpperCase() === 'GET';
+    const askAgain = () => isRead && playerOnPage() !== null;
+    try {
+      const answer = await send<T>(endpoint, options, retryCount, envelope);
+      return askAgain() ? fetchWithAuth<T>(endpoint, options, 0, envelope) : answer;
+    } catch (error) {
+      if (askAgain()) return fetchWithAuth<T>(endpoint, options, 0, envelope);
+      throw error;
+    }
+  }
 
   // Named once: a replay after a renewal or a new CSRF token is still hers.
   const headers = { ...(options.headers as Record<string, string>), 'X-Equoria-Player': asker };

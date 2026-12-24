@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -18,6 +19,7 @@ import authSessionState from '@/lib/authSessionState';
 import { isAnotherPlayersPage } from '@/lib/keptPage';
 import { createAppQueryClient } from '@/lib/queryClient';
 import { endSession } from '@/lib/sessionEnd';
+import VerifyEmailPage from '@/pages/VerifyEmailPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const nameKey = 'equoria:signedInPlayer';
@@ -137,6 +139,69 @@ describe('another player signed in in another tab', () => {
     await act(async () => client.refetchQueries({ queryKey: ['profile'] }));
     expect(isHidden()).toBe(true);
     expect(assign.mock.calls).toEqual([['/']]);
+  });
+});
+
+describe('another player signed in before the page knew its own', () => {
+  /**
+   * The first player opens /verify-email and both questions go out for her. Then the
+   * next one signs in elsewhere: the profile read finds the first sign-in over and is
+   * answered for the next.
+   */
+  it.each([
+    ['arrives last', true],
+    ['is there first', false],
+  ])('the first one’s email is not shown when its answer %s', async (_label, late) => {
+    let nextSignsIn = () => {};
+    const signIn = new Promise<void>((resolve) => (nextSignsIn = resolve));
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    localStorage.setItem(nameKey, 'ada');
+    let renewed = false;
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, async () => {
+        await signIn;
+        if (!renewed) return HttpResponse.json({ success: false }, { status: 401 });
+        return HttpResponse.json({
+          success: true,
+          data: { user: { id: 'bea', username: 'bea', email: 'bea@example.com' } },
+        });
+      }),
+      http.post(`${base}/api/v1/auth/refresh-token`, () => {
+        renewed = true;
+        return HttpResponse.json({ success: true });
+      }),
+      http.get(`${base}/api/v1/auth/verification-status`, async () => {
+        const asker = signedIn;
+        if (asker === 'ada' && late) await released;
+        return HttpResponse.json({
+          success: true,
+          data: { verified: true, email: `${asker}@example.com` },
+        });
+      })
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <Coins />
+          <MemoryRouter initialEntries={['/verify-email']}>
+            <VerifyEmailPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+    const aMoment = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+    await aMoment();
+    signedIn = 'bea';
+    inAnotherTab('bea');
+    nextSignsIn();
+    await screen.findByText("bea's page");
+    release();
+    await aMoment();
+
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+    expect(await screen.findByText('bea@example.com')).toBeInTheDocument();
+    expect(client.getQueryData(['verificationStatus'])).toMatchObject({ email: 'bea@example.com' });
   });
 });
 

@@ -240,14 +240,16 @@ describe('an answer that comes after the sign-in it was asked for', () => {
   it('another player signed in in another tab: the first is neither named nor drawn', async () => {
     await leaveBeforeTheAnswer();
     await waitFor(() => expect(client.isFetching()).toBe(1));
-    expect(verificationCalls).toBe(1);
+    expect(verificationCalls).toBe(0); // nothing is asked for her before she is known
+    client.setQueryData(['horses'], ['Juniper']);
     localStorage.setItem(signedInKey, 'bea');
     await answer(0, profileOf('ada'));
     expect([inBrowser(), inTab()]).toEqual(['bea', null]);
     await underWay(2);
     await answer(1, profileOf('bea'));
-    // What else was read for the first player is read again, once.
-    expect(verificationCalls).toBe(2);
+    // What else was read for the first player is gone; the next one's is read once.
+    expect(client.getQueryData(['horses'])).toBeUndefined();
+    expect(verificationCalls).toBe(1);
     expect(screen.getByText("bea's Bank")).toBeInTheDocument();
     expect(drawn.filter((text) => text.includes('ada'))).toEqual([]);
     expect([inBrowser(), inTab()]).toEqual(['bea', 'bea']);

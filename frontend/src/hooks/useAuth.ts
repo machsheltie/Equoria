@@ -355,11 +355,15 @@ export function useResendVerification() {
 /**
  * Hook to get email verification status
  * Requires authentication
+ *
+ * `enabled` once the page knows its player, never beside the profile read: asked
+ * before, the answer could be another player's (Equoria-111ea).
  */
-export function useVerificationStatus() {
+export function useVerificationStatus(enabled: boolean) {
   return useQuery<{ verified: boolean; email: string; verifiedAt: string | null }, ApiError>({
     queryKey: ['verificationStatus'],
     queryFn: authApi.getVerificationStatus,
+    enabled,
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
   });

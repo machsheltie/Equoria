@@ -321,6 +321,19 @@ describe('somebody signs in while another player is still on the page', () => {
   });
 });
 
+it('whether her email is confirmed is asked once per sign-in, always in her name', async () => {
+  const names: (string | null)[] = [];
+  server.use(
+    http.get(`${base}/api/v1/auth/verification-status`, ({ request }) => {
+      names.push(request.headers.get('X-Equoria-Player'));
+      return ok({ verified: true });
+    })
+  );
+  await open('/staff');
+  await signInAfterwards('bea');
+  expect(names).toEqual(['ada', 'bea']);
+});
+
 describe('the transport', () => {
   const ledger = '/api/v1/stable-ledger';
   const nameOn = (request: Request) => request.headers.get('X-Equoria-Player');
@@ -361,6 +374,38 @@ describe('the transport', () => {
     noteSignedIn('bea');
     release();
     expect(await question).toEqual({ hay: 12 });
+  });
+
+  /** The first ask is answered for nobody in particular, once the page is bea's. */
+  function answerOnceSheIsKnown(method: 'get' | 'post', firstAnswer: () => Response) {
+    const names: (string | null)[] = [];
+    server.use(
+      http[method](`${base}${ledger}`, ({ request }) => {
+        names.push(nameOn(request));
+        if (names.length > 1) return ok({ hay: 'hers' });
+        noteSignedIn('bea');
+        return firstAnswer();
+      })
+    );
+    return names;
+  }
+
+  it.each([
+    ['answer', () => ok({ hay: 'somebody’s' })],
+    [
+      'refusal',
+      () => HttpResponse.json({ success: false, code: 'accountBanned' }, { status: 403 }),
+    ],
+  ])('its late %s may be another’s: it is asked again in her name', async (_label, answer) => {
+    const names = answerOnceSheIsKnown('get', answer);
+    expect(await apiClient.get(ledger)).toEqual({ hay: 'hers' });
+    expect(names).toEqual([null, 'bea']);
+  });
+
+  it('an action sent before the page knew its player is never sent twice', async () => {
+    const names = answerOnceSheIsKnown('post', () => ok({ hay: 'done' }));
+    expect(await apiClient.post(ledger, {})).toEqual({ hay: 'done' });
+    expect(names).toEqual([null]);
   });
 
   it.each([

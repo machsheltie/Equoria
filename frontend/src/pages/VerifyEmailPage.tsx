@@ -43,7 +43,7 @@ const VerifyEmailPage: React.FC = () => {
     error: resendError,
     reset: resetResend,
   } = useResendVerification();
-  const { data: verificationStatus } = useVerificationStatus();
+  const { data: verificationStatus } = useVerificationStatus(isAuthenticated);
 
   const [state, setState] = useState<VerificationState>('idle');
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);

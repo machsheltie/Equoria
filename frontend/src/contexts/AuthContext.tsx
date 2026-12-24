@@ -20,6 +20,7 @@ import {
   useMemo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -218,19 +219,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
     refetch: refetchProfile,
   } = useProfile();
 
+  // Derived state
+  const user = profileData?.user ?? null;
+  const userId = user?.id;
+  // A layout effect runs before any read this page starts: all are asked in her name.
+  useLayoutEffect(() => {
+    if (userId) noteOnPage(userId); // for Back to a kept page (Equoria-qzsgh)
+  }, [userId]);
+  const isAuthenticated = !!user;
+
   // Fetch email verification status
-  const { data: verificationData } = useVerificationStatus();
+  const { data: verificationData } = useVerificationStatus(isAuthenticated);
 
   // Logout mutation
   const { mutate: logoutMutate, isPending: isLoggingOut } = useLogout();
 
-  // Derived state
-  const user = profileData?.user ?? null;
-  const userId = user?.id;
-  useEffect(() => {
-    if (userId) noteOnPage(userId); // for Back to a kept page (Equoria-qzsgh)
-  }, [userId]);
-  const isAuthenticated = !!user;
   const renewalError = useRenewalHold(isAuthenticated, profileError);
   const isRenewing = renewalError !== null && isProfileFetching;
   const isEmailVerified = verificationData?.verified ?? false;
