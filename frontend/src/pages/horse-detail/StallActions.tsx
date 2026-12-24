@@ -31,6 +31,16 @@ const feedRefused = {
   400: "That horse couldn't be fed. It may already have been fed today, or its feed may have run out. Open Tack to choose feed, or buy more, and try again.",
 };
 
+/** One word on the button, its whole name for a screen reader. */
+function SaidInFull({ shown, said }: { shown: string; said: string }) {
+  return (
+    <>
+      <span aria-hidden="true">{shown}</span>
+      <span className="horse-page-spoken">{said}</span>
+    </>
+  );
+}
+
 function TrainWords({ train }: { train: ReturnType<typeof useHorseActions>['train'] }) {
   if (train.offer === 'assignTrainer') return 'Assign Trainer';
   if (!train.nextTime && train.fee > 0)
@@ -40,6 +50,8 @@ function TrainWords({ train }: { train: ReturnType<typeof useHorseActions>['trai
         <Currency amount={train.fee} className="stall-action__price" />
       </>
     );
+  if (train.nextTime)
+    return <SaidInFull shown="Train" said={`Train: Can train ${train.nextTime}`} />;
   return 'Train';
 }
 
@@ -81,7 +93,6 @@ export default function StallActions({
             icon={Dumbbell}
             className="stall-action stall-action--train"
             onClick={() => navigate(train.path)}
-            aria-label={train.nextTime ? `Train: Can train ${train.nextTime}` : undefined}
             data-testid="action-train"
           >
             <TrainWords train={train} />
@@ -93,20 +104,18 @@ export default function StallActions({
           className="stall-action stall-action--tack"
           onClick={() => navigate(`/horses/${horse.id}/equip`)}
           title="Manage tack and feed for this horse"
-          aria-label="Tack: Equip"
           data-testid="action-equip"
         >
-          Tack
+          <SaidInFull shown="Tack" said="Tack: Equip" />
         </ActionButton>
         <ActionButton
           picture={stallArt.actions?.show}
           icon={Award}
           className="stall-action stall-action--show"
           onClick={() => navigate(`/competitions?horseId=${horse.id}`)}
-          aria-label="Show: Enter Competition"
           data-testid="action-enter-competition"
         >
-          Show
+          <SaidInFull shown="Show" said="Show: Enter Competition" />
         </ActionButton>
       </div>
 
