@@ -17,6 +17,9 @@ import { loadBreedSourceProfiles } from '../../../seed/syncBreedGeneticProfiles.
 import { breedFoalGenes, withBayBandTokens } from '../services/appearanceFoalGenes.mjs';
 import { readyParentGenome } from '../services/appearanceParentGenome.mjs';
 import { isViableChromosome } from '../services/appearanceFoalViability.mjs';
+import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
+import { drawFounderCurls, getApprovedFounderCarrierRate } from '../services/appearanceFounderCarrierRates.mjs';
+import { listFoundationGenerationUnits } from '../services/appearanceVariantRegistry.mjs';
 import {
   buildAppearanceGenomeRecord,
   buildGenomeNativeRecord,
@@ -27,7 +30,13 @@ import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs'
 import { enforceBreedRestrictions, inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { buildInheritedTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
 import { drawInheritedBlackDistribution } from '../services/appearanceTendencyModel.mjs';
-import { allelePairKey, buildDisallowedMap, lethalCombinations, splitAlleles } from '../services/allelePairRules.mjs';
+import {
+  allelePairKey,
+  buildDisallowedMap,
+  canonicalAllelePair,
+  lethalCombinations,
+  splitAlleles,
+} from '../services/allelePairRules.mjs';
 
 const profiles = await loadBreedSourceProfiles();
 let nextId = 1;
@@ -43,7 +52,14 @@ const founder = (breed, sex, rng) => {
   return row(sex, colorGenotype, buildAppearanceGenomeRecord(colorGenotype, sex));
 };
 const breedOne = (sire, dam, breed, rng, foalSex = 'Filly') =>
-  breedFoalGenes({ sire, dam, foalSex, breedGeneticProfile: breed === null ? null : profiles.get(breed), rng });
+  breedFoalGenes({
+    sire,
+    dam,
+    foalSex,
+    breedName: breed,
+    breedGeneticProfile: breed === null ? null : profiles.get(breed),
+    rng,
+  });
 const pairsOf = genome => projectLegacyColorGenotype(genome).colorGenotype;
 
 /** The bred foal's old-shape pairs; the test fails when the pair was refused. */
@@ -273,6 +289,199 @@ describe('Cream from one parent and Pearl from the other', () => {
   });
 });
 
+// Some genes are drawn for new horses by the hidden founder code only, never by the breed file: the file is live,
+// and the live game would show them at once. The foal's breed has them all the same.
+describe('a gene the breed is approved to start with, though its file does not list it', () => {
+  const curls = breed =>
+    Array.from({ length: 100 }, (_, i) => drawFounderCurls(breed, () => i / 100))
+      .filter(draw => draw !== null)
+      .flatMap(({ copyA, copyB }) => [...copyA, ...copyB]);
+  // Read from the founder code, so a gene approved later joins by itself.
+  const founderOnly = [...profiles.keys()].flatMap(breed => [
+    ...listFoundationGenerationUnits()
+      .filter(({ unitId }) => getApprovedFounderCarrierRate(unitId, breed) !== null)
+      .map(({ variantIds }) => ({ breed, variantIds })),
+    ...[...new Set(curls(breed))].map(id => ({ breed, variantIds: [id] })),
+  ]);
+  const holds = (genome, variantIds) =>
+    Object.values(genome.chromosomes).some(({ copies }) =>
+      copies.some(copy => variantIds.every(id => copy.phasedVariants.some(call => call.variantId === id))),
+    );
+  /** A new horse from the hidden founder code, stored; drawn until it holds the genes, or until it does not. */
+  const hiddenFounder = (breed, sex, rng, variantIds, wanted = true) => {
+    for (let i = 0; i < 5000; i++) {
+      const drawn = generateFounderAppearanceGenome({
+        breedName: breed,
+        breedGeneticProfile: profiles.get(breed),
+        sex,
+        rng,
+      });
+      if (drawn.status === 'generated' && holds(drawn.genome, variantIds) === wanted) {
+        const built = buildGenomeNativeRecord(drawn.genome);
+        expect(built.status).toBe('built');
+        return row(sex, built.colorGenotype, built.record);
+      }
+    }
+    throw new Error(`no such ${breed} founder in 5,000`);
+  };
+  const mushroom = ['MFSD12_Mu'];
+  const mushroomPairs = (sire, dam, breed, rng, count) => {
+    const seen = { 'M/M': 0, 'M/N': 0, 'N/N': 0 };
+    for (let i = 0; i < count; i++) {
+      seen[foalPairs(sire, dam, breed, rng).MFSD12_Mushroom] += 1;
+    }
+    return seen;
+  };
+
+  it('is Mushroom in Falabellas and the curls of the Curly horse, and the Falabella file still leaves it out', () => {
+    expect(founderOnly.map(({ breed, variantIds }) => `${breed} ${variantIds}`).sort()).toEqual([
+      'American Bashkir Curly CURLY_KRT25',
+      'American Bashkir Curly CURLY_SP6',
+      'Falabella MFSD12_Mu',
+    ]);
+    expect(profiles.get('Falabella').allowedAlleles.MFSD12_Mushroom).toEqual(['N/N']);
+  });
+
+  // At least half the foals of a carrier get it, so fewer than 60 of 200 would be over five sampling errors off.
+  it.each(founderOnly)('$breed: $variantIds reaches foals of one carrier', ({ breed, variantIds }) => {
+    const rng = seededRng(60);
+    const sire = hiddenFounder(breed, 'Stallion', rng, variantIds);
+    const dam = hiddenFounder(breed, 'Mare', rng, variantIds, false);
+    let reached = 0;
+    for (let i = 0; i < 200; i++) {
+      const result = breedOne(sire, dam, breed, rng);
+      expect(result.status).toBe('bred');
+      reached += holds(result.genome, variantIds) ? 1 : 0;
+    }
+    expect(reached).toBeGreaterThan(60);
+  });
+
+  // 1,000 foals: the sampling error of a half is 1.6 points, so 7 points is over four of them.
+  it.each([
+    ['sire', 'Stallion'],
+    ['dam', 'Mare'],
+  ])('one Falabella carrier, the %s: half the foals hold one copy, none two', (_parent, carrierSex) => {
+    const rng = seededRng(61);
+    const parent = sex => hiddenFounder('Falabella', sex, rng, mushroom, sex === carrierSex);
+    const seen = mushroomPairs(parent('Stallion'), parent('Mare'), 'Falabella', rng, 1000);
+    expect(seen['M/M']).toBe(0);
+    expect(Math.abs(seen['M/N'] / 1000 - 0.5)).toBeLessThan(0.07);
+  });
+
+  it.each(['stored', 'rebuilt'])('two Falabella carriers, records %s: a quarter hold two copies', source => {
+    const rng = seededRng(62);
+    const parent = sex => {
+      const horse = hiddenFounder('Falabella', sex, rng, mushroom);
+      return source === 'stored' ? horse : { ...horse, appearanceGenome: null };
+    };
+    const [sire, dam] = [parent('Stallion'), parent('Mare')];
+    expect(readyParentGenome(sire).source).toBe(source);
+    const seen = mushroomPairs(sire, dam, 'Falabella', rng, 1000);
+    expect(Math.abs(seen['M/M'] / 1000 - 0.25)).toBeLessThan(0.07);
+    expect(Math.abs(seen['M/N'] / 1000 - 0.5)).toBeLessThan(0.07);
+  });
+
+  it('a stored foal with two copies gives every foal of its own one', () => {
+    const rng = seededRng(63);
+    const [sire, dam] = [
+      hiddenFounder('Falabella', 'Stallion', rng, mushroom),
+      hiddenFounder('Falabella', 'Mare', rng, mushroom),
+    ];
+    const foals = Array.from({ length: 60 }, () => breedOne(sire, dam, 'Falabella', rng).genome);
+    const built = buildGenomeNativeRecord(foals.find(genome => pairsOf(genome).MFSD12_Mushroom === 'M/M'));
+    expect(built).toMatchObject({ status: 'built', colorGenotype: { MFSD12_Mushroom: 'M/M' } });
+    const parent = row('Filly', built.colorGenotype, built.record);
+    const plain = hiddenFounder('Falabella', 'Stallion', rng, mushroom, false);
+    expect(mushroomPairs(plain, parent, 'Falabella', rng, 100)).toEqual({ 'M/M': 0, 'M/N': 100, 'N/N': 0 });
+  });
+
+  // The controls: the same two carriers. The breed of the foal decides, by its name.
+  it.each(['American Shetland Pony', 'Dutch Miniature', 'American Miniature Horse'])(
+    'a %s foal, a breed without the approval, never gets it',
+    breed => {
+      const rng = seededRng(64);
+      const carrier = sex => row(sex, { ...generateGenotype(profiles.get(breed), rng), MFSD12_Mushroom: 'M/N' });
+      expect(getApprovedFounderCarrierRate('MFSD12_Mu', breed)).toBeNull();
+      expect(profiles.get(breed).allowedAlleles.MFSD12_Mushroom).toEqual(['N/N']);
+      const seen = mushroomPairs(carrier('Stallion'), carrier('Mare'), breed, rng, 200);
+      expect(seen).toEqual({ 'M/M': 0, 'M/N': 0, 'N/N': 200 });
+    },
+  );
+
+  it('the approval goes by the name, adds only that gene, and changes neither the file nor the live game', () => {
+    const rng = seededRng(65);
+    const profile = profiles.get('Falabella');
+    const before = JSON.stringify(profile);
+    const genes = { ...generateGenotype(profile, rng), MFSD12_Mushroom: 'M/M' };
+    const sire = row('Stallion', genes);
+    const dam = row('Mare', genes);
+    const bred = breedName =>
+      breedFoalGenes({ sire, dam, foalSex: 'Colt', breedName, breedGeneticProfile: profile, rng });
+    expect(pairsOf(bred(' falabella ').genome).MFSD12_Mushroom).toBe('M/M');
+    for (const name of ['Shetland pony', undefined, null]) {
+      expect(bred(name)).toMatchObject({ status: 'refused', reason: 'breedRulesUnreachable' });
+    }
+    const snowdrop = { ...genes, Sdp_Snowdrop: 'sdp/sdp' };
+    expect(breedOne(row('Stallion', snowdrop), row('Mare', snowdrop), 'Falabella', rng)).toMatchObject({
+      reason: 'breedRulesUnreachable',
+    });
+    expect(JSON.stringify(profile)).toBe(before);
+    expect(inheritColorGenotype(genes, genes, profile, rng).MFSD12_Mushroom).toBe('N/N');
+  });
+});
+
+describe('two variants in one pair are spelled as the live game spells them', () => {
+  it.each([
+    ['W_DominantWhite', 'W4', 'W20', 'w'],
+    ['SW_SplashWhite', 'SW1', 'SW2', 'n'],
+    ['EDXW', 'EDXW1', 'EDXW3', 'n'],
+    ['D_Dun', 'D', 'nd1', 'nd2'],
+  ])('%s: %s with %s, whichever parent gave which', (locus, a, b, wild) => {
+    const rng = seededRng(66);
+    for (const [fromSire, fromDam] of [
+      [a, b],
+      [b, a],
+    ]) {
+      const sire = row('Stallion', { [locus]: `${fromSire}/${wild}` });
+      const dam = row('Mare', { [locus]: `${fromDam}/${wild}` });
+      const spellings = new Set();
+      for (let i = 0; i < 80; i++) {
+        const built = buildGenomeNativeRecord(breedOne(sire, dam, null, rng).genome);
+        expect(built.status).toBe('built');
+        const pair = built.colorGenotype[locus];
+        if (allelePairKey(pair) === allelePairKey(`${a}/${b}`)) {
+          spellings.add(pair);
+        }
+      }
+      expect([...spellings]).toEqual([canonicalAllelePair(locus, `${a}/${b}`)]);
+    }
+  });
+
+  it('and so is every pair of a new horse, a seal brown one included', () => {
+    const rng = seededRng(67);
+    for (const breed of profiles.keys()) {
+      for (let i = 0; i < 5; i++) {
+        const { genome } = generateFounderAppearanceGenome({
+          breedName: breed,
+          breedGeneticProfile: profiles.get(breed),
+          sex: 'Mare',
+          rng,
+        });
+        const pairs = pairsOf(genome);
+        expect(pairs).toEqual(
+          Object.fromEntries(Object.entries(pairs).map(([locus, pair]) => [locus, canonicalAllelePair(locus, pair)])),
+        );
+      }
+    }
+  });
+
+  it('a value the game cannot read as a pair is handed back exactly as it was stored', () => {
+    const stored = { E_Extension: 'E/e', W_DominantWhite: 'W4', Cr_Cream: null, X_Unknown: 'n/Z', D_Dun: 'nd2/ D' };
+    const { genome } = buildAppearanceGenomeRecord(stored, 'Mare');
+    expect(projectLegacyColorGenotype(genome)).toMatchObject({ problems: [], colorGenotype: stored });
+  });
+});
+
 // Every gene in a breed file or in the live list of fatal pairs. `cr` in the Pearl pair is Cream again, not a gene.
 describe('every two genes the live game lets meet in a foal also meet here', () => {
   const genes = new Map();
@@ -386,6 +595,7 @@ describe('a pairing that cannot work is refused, never thrown', () => {
     ['a foal with no sex', stallion(), mare(), null, null, 'foalSexUnknown'],
     ['a sire with no sex', row(null, { E_Extension: 'E/e' }), mare(), 'Colt', null, 'parentSexChromosomesUnknown'],
     ['a dam with no genotype', stallion(), row('Mare', null), 'Colt', null, 'parentGenomeUnusable'],
+    ['a dam with an empty genotype', stallion(), row('Mare', {}), 'Colt', null, 'parentGenomeUnusable'],
     [
       'two parents that can only give a fatal pair',
       stallion({ O_FrameOvero: 'O/O' }),

@@ -127,6 +127,13 @@ describe('which genome is used', () => {
 describe('a parent that cannot be used is refused, never thrown', () => {
   it.each([
     ['no genotype', row(1, null), 'parentGenomeUnusable'],
+    // The live game rolls such a parent's genes for its breed; it is not a plain bay.
+    ['an empty genotype', row(1, {}), 'parentGenomeUnusable'],
+    [
+      'an empty genotype with a record made from it',
+      row(1, {}, { appearanceGenome: buildAppearanceGenomeRecord({}, 'Mare') }),
+      'parentGenomeUnusable',
+    ],
     ['a genotype that is not a set of pairs', row(1, ['E/e']), 'parentGenomeUnusable'],
     ['no sex', row(1, linked, { sex: null }), 'parentSexChromosomesUnknown'],
     ['no parent at all', null, 'parentGenomeUnusable'],
