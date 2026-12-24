@@ -31,7 +31,10 @@ const requiredMarkers = [
   { name: 'dependency install', re: /\bnpm\s+(?:ci|install)\b/ },
 ];
 
-const playwrightRunRe = /\bnpx\s+playwright\s+test\b/;
+// `npx playwright test --list` only prints the tests: it starts no server and
+// opens no database, so it is not a run (Equoria-obet7). Exempt only with --list
+// as the first option.
+const playwrightRunRe = /\bnpx\s+playwright\s+test\b(?!\s+--list\s)/;
 
 // We accept either an explicit webServer config OR explicit start steps.
 function repoHasWebServerConfig() {
