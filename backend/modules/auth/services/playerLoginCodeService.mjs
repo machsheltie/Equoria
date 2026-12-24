@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { AppError } from '../../../errors/index.mjs';
+import { lockSessionOwnerTx } from '../../../utils/sessionFamilies.mjs';
 import { sendPlayerLoginCodeEmail } from './playerLoginCodeEmail.mjs';
 import { retirePlayerLoginCodesTx } from './playerLoginCodeRetirement.mjs';
 import {
@@ -54,7 +55,7 @@ function hashPlayerLoginChallenge(rawToken) {
 
 /** Lock the account row and read what a sign-in rests on and answers with. */
 export async function lockSignInAccountTx(tx, userId) {
-  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  await lockSessionOwnerTx(tx, userId);
   return tx.user.findUnique({
     where: { id: userId },
     select: {

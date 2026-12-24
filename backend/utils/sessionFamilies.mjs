@@ -24,6 +24,13 @@
  * change, email change, ban, freeze) keep to it, so each waits for the other
  * and none can leave a session the other should have ended.
  *
+ * A sign-in also ends the session its browser held, which may be another
+ * player's (Equoria-n2z7d). After one plain read of whose it is, it locks both
+ * User rows, in ascending id order as every path that locks two players does
+ * (lockUserRowsTx), and only then a code or token row. Both locks are FOR NO KEY UPDATE, never FOR
+ * UPDATE: a transaction that holds one player's row and inserts a row that
+ * refers to the other (a message, a notice) must not wait for the sign-in.
+ *
  * Log-out and the answer to a token used twice end their rows in two passes
  * (endNowAndUnderLock). The first is one plain statement that commits at once
  * and waits for no User row, so a busy account never keeps the session usable.
@@ -187,7 +194,9 @@ async function familiesOverTheLimit(tx, userId, keepFamilyId) {
  * Start a new session for a player who has just proved who they are.
  *
  * In one transaction, after locking the player's User row so two logins at
- * once cannot both keep a sixth session:
+ * once cannot both keep a sixth session, and with it the row of the player
+ * whose session this browser held, so a renewal of that session either commits
+ * first and is ended here, or waits and is refused:
  *   1. `admitTx` decides whether this sign-in may still open a session;
  *   2. the session of the refresh token this browser presented, if any, ends —
  *      the new login replaces it in this cookie jar;
@@ -216,15 +225,15 @@ async function familiesOverTheLimit(tx, userId, keepFamilyId) {
 export async function startSession(userId, admitTx, { presentedRefreshToken } = {}) {
   const { pair, ended, account } = await withRetryableTxMapping(
     prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+      // Read before any lock: the family and owner of a token never change.
+      const replaced = await familyOfRefreshToken(tx, presentedRefreshToken);
+      const owners = new Set([userId, replaced?.userId ?? userId]);
+      for (const ownerId of [...owners].sort()) {
+        await lockSessionOwnerTx(tx, ownerId);
+      }
       const account = await admitTx(tx);
       const { role } = account;
-
-      const ended = [];
-      const replaced = await familyOfRefreshToken(tx, presentedRefreshToken);
-      if (replaced) {
-        ended.push(replaced.familyId);
-      }
+      const ended = replaced ? [replaced.familyId] : [];
 
       const familyId = generateTokenFamily();
       const pair = await persistRefreshTokenWithRetry({

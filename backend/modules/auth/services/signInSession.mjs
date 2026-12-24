@@ -5,8 +5,9 @@
  * change, a ban or a setting change either commits first and is obeyed, or waits
  * and then ends the session it finds.
  *
- * LOCK ORDER: User row, then code rows, then refresh tokens, as every path that
- * revokes them. Hashing, email and the login sighting stay outside the lock.
+ * LOCK ORDER: the User row, and that of the player whose session this browser
+ * held, in id order (startSession); then code rows, then refresh tokens, as every
+ * path that revokes them. Hashing, email and the login sighting stay outside the lock.
  */
 
 import { startSession } from '../../../utils/sessionFamilies.mjs';

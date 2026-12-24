@@ -23,10 +23,24 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { hashRefreshToken } from '../../../utils/tokenRotationService.mjs';
 import { createCleanupTracker } from '../../helpers/failLoudCleanup.mjs';
 import { blockedSessionPids, createBarrierClient, holdLock } from '../../helpers/rowLockBarrier.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import {
+  ORIGIN,
+  holdToken,
+  holdUser,
+  liveTokens,
+  login,
+  playerPassword as PASSWORD,
+  playerWith,
+  post,
+  renew,
+  sessionCookies,
+  signIn,
+  withUsedToken,
+  worthOf,
+} from '../../helpers/sessionRace.mjs';
 import {
   checkIn,
   createUserFactory,
@@ -37,8 +51,6 @@ import {
   uid,
 } from '../../../modules/staff/__tests__/helpers/staffFixtures.mjs';
 
-const ORIGIN = 'http://localhost:3000';
-const PASSWORD = 'PlayerPassword123!';
 const newPassword = 'RescuedPass9!x';
 /** Longer than a transaction may wait for a row (5 seconds). */
 const busyRowMs = 6500;
@@ -83,87 +95,11 @@ afterEach(() => stopEmailCapture());
 
 const makePlayer = () => makeUser('user', { password: passwordHash });
 
-const post = (url, body, headers = {}) => request(app).post(url).set('Origin', ORIGIN).set(headers).send(body);
-const login = user => post('/api/v1/auth/login', { email: user.email, password: PASSWORD });
-const renew = refreshToken => post('/api/v1/auth/refresh-token', {}, { Cookie: `refreshToken=${refreshToken}` });
-
-const cookieValue = (response, name) =>
-  (response.headers['set-cookie'] ?? [])
-    .find(cookie => cookie.startsWith(`${name}=`))
-    ?.split(';')[0]
-    .slice(name.length + 1);
-const tokensOf = response => ({
-  accessToken: cookieValue(response, 'accessToken'),
-  refreshToken: cookieValue(response, 'refreshToken'),
-});
-
-async function signIn(user) {
-  const response = await login(user);
-  expect(response.status).toBe(200);
-  return tokensOf(response);
-}
-async function renewed(tokens) {
-  const response = await renew(tokens.refreshToken);
-  expect(response.status).toBe(200);
-  return tokensOf(response);
-}
-
-const liveTokens = user =>
-  prisma.refreshToken.count({
-    where: { userId: user.id, isActive: true, isInvalidated: false, expiresAt: { gt: new Date() } },
-  });
-
-const profileStatus = async accessToken =>
-  (await request(app).get('/api/v1/auth/profile').set('Origin', ORIGIN).set('Authorization', `Bearer ${accessToken}`))
-    .status;
-
-/** What the tokens a renewal handed out are worth now. */
-async function worthOf(response) {
-  const { accessToken, refreshToken } = tokensOf(response);
-  return { access: await profileStatus(accessToken), refresh: (await renew(refreshToken)).status };
-}
-
-const holdUser = user => tx => tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR NO KEY UPDATE`;
-const holdToken = refreshToken => tx =>
-  tx.$queryRaw`SELECT id FROM "refresh_tokens" WHERE "tokenHash" = ${hashRefreshToken(refreshToken)} FOR UPDATE`;
-
-/** Does a statement over the player's tokens reach `held` before `live`? */
-async function reachedFirst(held, live) {
-  const [row] = await prisma.$queryRaw`
-    SELECT h.id < l.id AS "byId", h.ctid < l.ctid AS "byPlace"
-    FROM "refresh_tokens" h, "refresh_tokens" l
-    WHERE h."tokenHash" = ${hashRefreshToken(held)} AND l."tokenHash" = ${hashRefreshToken(live)}`;
-  return row.byId && row.byPlace;
-}
-
-/**
- * A player whose `held` row a statement reaches before the `live` one. The
- * database may put a newer row in space an older one left, so a player whose
- * rows landed the other way round is set aside for a fresh one.
- */
-async function playerWith(arrange) {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    const user = await makePlayer();
-    const rows = await arrange(user);
-    if (await reachedFirst(rows.held, rows.live.refreshToken)) {
-      return { user, ...rows };
-    }
-  }
-  throw new Error('no player whose held row comes before the live one in ten attempts');
-}
-
 /** `held` belongs to an older sign-in on another device. */
 const withOlderSignIn = () =>
-  playerWith(async user => {
+  playerWith(makePlayer, async user => {
     const older = await signIn(user);
     return { held: older.refreshToken, live: await signIn(user) };
-  });
-
-/** `held` is the used token the live one replaced, in the same session. */
-const withUsedToken = () =>
-  playerWith(async user => {
-    const first = await signIn(user);
-    return { held: first.refreshToken, live: await renewed(first) };
   });
 
 const newestMail = kind =>
@@ -214,8 +150,6 @@ async function prepareLogout(cookies) {
       .set('X-CSRF-Token', csrf.csrfToken)
       .send({});
 }
-const sessionCookies = tokens => [`accessToken=${tokens.accessToken}`, `refreshToken=${tokens.refreshToken}`];
-
 const clearedCookies = response =>
   (response.headers['set-cookie'] ?? [])
     .filter(cookie => /^[^=]+=;/.test(cookie) && /Expires=Thu, 01 Jan 1970/.test(cookie))
@@ -292,7 +226,7 @@ describe('a renewal that overlaps a change which ends every session', () => {
 
 describe('a renewal that overlaps a log-out', () => {
   it('leaves nothing signed in on that device', async () => {
-    const { user, held, live } = await withUsedToken();
+    const { user, held, live } = await withUsedToken(makePlayer);
     const logout = await prepareLogout(sessionCookies(live));
 
     const [loggedOut, renewal] = await raceUnderLock(holdToken(held), [logout, () => renew(live.refreshToken)]);
@@ -337,9 +271,30 @@ describe('a renewal that overlaps a log-out', () => {
   }, 60_000);
 });
 
+describe('a renewal while the player row stays busy', () => {
+  it('asks for a retry, sets no cookie, and the same token then renews', async () => {
+    const user = await makePlayer();
+    const live = await signIn(user);
+
+    const { response, seen } = await sendWhileRowIsBusy(
+      user,
+      () => renew(live.refreshToken),
+      () => liveTokens(user),
+    );
+
+    expect(seen).toBe(1);
+    expect({ status: response.status, cookies: response.headers['set-cookie'] ?? [] }).toEqual({
+      status: 503,
+      cookies: [],
+    });
+    expect((await renew(live.refreshToken)).status).toBe(200);
+    expect(await liveTokens(user)).toBe(1);
+  }, 60_000);
+});
+
 describe('a renewal that overlaps the answer to a token used twice', () => {
   it('leaves nothing signed in on that device', async () => {
-    const { user, held, live } = await withUsedToken();
+    const { user, held, live } = await withUsedToken(makePlayer);
 
     const [repeated, renewal] = await raceUnderLock(holdToken(held), [
       () => renew(held),
@@ -355,7 +310,7 @@ describe('a renewal that overlaps the answer to a token used twice', () => {
   }, 60_000);
 
   it('ends the session at once and asks for a retry when the player row stays busy', async () => {
-    const { user, held } = await withUsedToken();
+    const { user, held } = await withUsedToken(makePlayer);
 
     const { response, seen } = await sendWhileRowIsBusy(
       user,
@@ -372,7 +327,7 @@ describe('a renewal that overlaps the answer to a token used twice', () => {
 
 describe('a renewal of the oldest session while a sixth sign-in ends it', () => {
   it('is refused, and the five newest sessions stay', async () => {
-    const { user, held, live } = await withUsedToken();
+    const { user, held, live } = await withUsedToken(makePlayer);
     for (let device = 0; device < 4; device += 1) {
       await signIn(user);
     }
