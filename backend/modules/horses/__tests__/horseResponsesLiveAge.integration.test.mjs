@@ -16,6 +16,9 @@
  *
  * Real DB, real HTTP. Only `Date` is faked (to 23:30 / 00:30 Eastern around a
  * birthday); timers and the database are real. Id-scoped fail-loud cleanup.
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows (400: both mares are Bad). Only the requests changed.
  */
 
 import { describe, it, expect, jest, beforeAll, afterAll, afterEach } from '@jest/globals';
@@ -253,7 +256,7 @@ describe('the vet reads the live age (Equoria-6pbka)', () => {
         .set('Authorization', `Bearer ${token}`)
         .set('Cookie', csrf.cookieHeader)
         .set('X-CSRF-Token', csrf.csrfToken)
-        .send({ horseId, serviceId: 'health-check' });
+        .send({ horseId, serviceId: 'health-check', price: 400 });
     };
 
     const pendingRes = await book(pending.id);

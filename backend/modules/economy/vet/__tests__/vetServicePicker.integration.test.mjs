@@ -17,6 +17,9 @@
  * vetted in 2024, so its vet health is Bad and the check costs 400.
  *
  * Real DB, real routes via supertest, scoped fixtures.
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows. Only the requests changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -41,12 +44,12 @@ const horses = {};
 
 const authed = req => req.set('Origin', ORIGIN).set('Authorization', `Bearer ${token}`);
 
-async function book(horseId, serviceId) {
+async function book(horseId, serviceId, price) {
   const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
   return authed(request(app).post('/api/v1/vet/book-appointment'))
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ horseId, serviceId });
+    .send({ horseId, serviceId, price });
 }
 
 const money = async () => (await prisma.user.findUnique({ where: { id: user.id } })).money;
@@ -138,7 +141,7 @@ describe('GET /vet/horses lists a 21-year-old mare still in foal (Equoria-1re40)
 describe('General Health Check', () => {
   it('charges the Bad-health fee (400) and records today as the vet date', async () => {
     const before = await money();
-    const res = await book(horses.due.id, 'health-check');
+    const res = await book(horses.due.id, 'health-check', 400);
     expect(res.status).toBe(200);
     expect(before - (await money())).toBe(400);
     const row = await prisma.horse.findUnique({ where: { id: horses.due.id } });
@@ -153,14 +156,14 @@ describe('General Health Check', () => {
     const list = await authed(request(app).get('/api/v1/vet/horses'));
     expect(list.body.data.find(h => h.id === horses.due.id).vetted).toBe(true);
     const before = await money();
-    const res = await book(horses.due.id, 'health-check');
+    const res = await book(horses.due.id, 'health-check', 400);
     expect(res.status).toBe(409);
     expect(await money()).toBe(before);
   });
 
   it('refuses a horse already vetted today without charging', async () => {
     const before = await money();
-    expect((await book(horses.vettedToday.id, 'health-check')).status).toBe(409);
+    expect((await book(horses.vettedToday.id, 'health-check', 100)).status).toBe(409);
     expect(await money()).toBe(before);
   });
 });
@@ -168,7 +171,7 @@ describe('General Health Check', () => {
 describe('Genetic Testing', () => {
   it('charges 500 and marks the horse tested, leaving the vet date alone', async () => {
     const before = await money();
-    const res = await book(horses.old20.id, 'genetic-testing');
+    const res = await book(horses.old20.id, 'genetic-testing', 500);
     expect(res.status).toBe(200);
     expect(before - (await money())).toBe(500);
     const row = await prisma.horse.findUnique({ where: { id: horses.old20.id } });
@@ -178,14 +181,14 @@ describe('Genetic Testing', () => {
 
   it('lists a tested horse as tested and refuses a second panel without charging', async () => {
     const before = await money();
-    const res = await book(horses.tested.id, 'genetic-testing');
+    const res = await book(horses.tested.id, 'genetic-testing', 500);
     expect(res.status).toBe(409);
     expect(await money()).toBe(before);
   });
 
   it('refuses for lack of funds and leaves the horse untested', async () => {
     await prisma.user.update({ where: { id: user.id }, data: { money: 499 } });
-    const res = await book(horses.due.id, 'genetic-testing');
+    const res = await book(horses.due.id, 'genetic-testing', 500);
     expect(res.status).toBe(400);
     expect(await money()).toBe(499);
     const row = await prisma.horse.findUnique({ where: { id: horses.due.id } });

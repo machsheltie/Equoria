@@ -19,6 +19,9 @@
  * The recorder's own rules are proved in
  * backend/modules/events/__tests__/weeklyTaskRecorder.integration.test.mjs.
  *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a vet
+ * booking now carries `price`, the fee its button shows. Only the requests changed.
+ *
  * @gameWideLock exclusive
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
@@ -381,7 +384,10 @@ describe('the real actions record weekly task progress inside their own transact
     const owner = await makeUser('vet');
     const horse = await makeMare(owner.id);
     const res = fakeRes();
-    await bookVetAppointment({ user: { id: owner.id }, body: { horseId: horse.id, serviceId: geneticTestingId } }, res);
+    await bookVetAppointment(
+      { user: { id: owner.id }, body: { horseId: horse.id, serviceId: geneticTestingId, price: 500 } },
+      res,
+    );
     expect(res.statusCode).toBe(200);
     const stored = await rowsFor(owner.id, 'colorGeneticsTest');
     expect(stored).toHaveLength(1);
@@ -393,7 +399,7 @@ describe('the real actions record weekly task progress inside their own transact
     await refuseCommit({ table: 'user_transactions', column: 'userId', value: other.id });
     const failed = fakeRes();
     await bookVetAppointment(
-      { user: { id: other.id }, body: { horseId: otherHorse.id, serviceId: geneticTestingId } },
+      { user: { id: other.id }, body: { horseId: otherHorse.id, serviceId: geneticTestingId, price: 500 } },
       failed,
     );
     expect(failed.statusCode).not.toBe(200);
@@ -405,7 +411,10 @@ describe('the real actions record weekly task progress inside their own transact
     const owner = await makeUser('vetCheck');
     const horse = await makeMare(owner.id, { lastVettedDate: new Date('2024-01-01') });
     const res = fakeRes();
-    await bookVetAppointment({ user: { id: owner.id }, body: { horseId: horse.id, serviceId: 'health-check' } }, res);
+    await bookVetAppointment(
+      { user: { id: owner.id }, body: { horseId: horse.id, serviceId: 'health-check', price: 400 } },
+      res,
+    );
     expect(res.statusCode).toBe(200);
     expect(await allRowsFor(owner.id)).toHaveLength(0);
   }, 60000);

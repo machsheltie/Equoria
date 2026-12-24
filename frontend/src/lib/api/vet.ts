@@ -34,6 +34,13 @@ export interface VetHorse {
   healthCheckFee: number | null;
 }
 
+export interface VetBooking {
+  horseId: number;
+  serviceId: string;
+  /** The fee the pressed button showed; any other is refused as `priceChanged`. */
+  price: number;
+}
+
 export interface VetAppointmentResult {
   horse: {
     id: number;
@@ -52,6 +59,6 @@ export interface VetAppointmentResult {
 export const vetApi = {
   getServices: () => apiClient.get<VetService[]>('/api/v1/vet/services'),
   getHorses: () => apiClient.get<VetHorse[]>('/api/v1/vet/horses'),
-  bookAppointment: (data: { horseId: number; serviceId: string }) =>
+  bookAppointment: (data: VetBooking) =>
     apiClient.post<VetAppointmentResult>('/api/v1/vet/book-appointment', data),
 };

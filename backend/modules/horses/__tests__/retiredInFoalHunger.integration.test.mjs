@@ -5,6 +5,9 @@
  * vet and displayed health still read 'retired', and so does every level of a
  * retired horse that is not in foal.
  * Real app, real JWT, real CSRF, real database, no mocks.
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows (400: she is Bad). Only the requests changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -117,7 +120,7 @@ describe('hunger of a retired mare in foal (Equoria-0b6hw)', () => {
       .set('Origin', origin)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: mare.id, serviceId: 'health-check' });
+      .send({ horseId: mare.id, serviceId: 'health-check', price: 400 });
     expect(res.status).toBe(200);
     expect(res.body.data.horse.feedHealth).toBe('Excellent');
   });

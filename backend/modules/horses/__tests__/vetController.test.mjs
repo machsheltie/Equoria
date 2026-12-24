@@ -4,6 +4,9 @@
  * Covers: getVetServices, bookVetAppointment.
  * Routes live under authRouter at /api/v1/vet (the unversioned /api/* mount
  * was removed in Equoria-4bs3s).
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows (400: last vetted in 2024, so Bad). Only the requests changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -101,7 +104,7 @@ describe('POST /api/vet/book-appointment', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id, serviceId: 'health-check' });
+      .send({ horseId: horse.id, serviceId: 'health-check', price: 400 });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -117,7 +120,7 @@ describe('POST /api/vet/book-appointment', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id, serviceId: 'nonexistent-service' });
+      .send({ horseId: horse.id, serviceId: 'nonexistent-service', price: 400 });
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
@@ -131,7 +134,7 @@ describe('POST /api/vet/book-appointment', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: 999999999, serviceId: 'health-check' });
+      .send({ horseId: 999999999, serviceId: 'health-check', price: 400 });
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
@@ -144,7 +147,7 @@ describe('POST /api/vet/book-appointment', () => {
       .set('Origin', ORIGIN)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id, serviceId: 'health-check' });
+      .send({ horseId: horse.id, serviceId: 'health-check', price: 400 });
 
     expect(res.status).toBe(401);
   });

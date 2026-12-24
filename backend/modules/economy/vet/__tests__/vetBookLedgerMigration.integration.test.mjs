@@ -31,6 +31,9 @@
  * that drops one of those fields fails loudly.
  *
  * Real DB, no mocks, scoped fixtures (TestFixture-2hfss prefix).
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows. Only the requests changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -124,7 +127,7 @@ describe('vet bookVetAppointment recordTransactionTx migration sentinel (Equoria
     const service = { ...vetServices[0], cost: healthCheckFee('Bad') };
     const req = {
       user: { id: user.id },
-      body: { horseId: horse.id, serviceId: service.id },
+      body: { horseId: horse.id, serviceId: service.id, price: service.cost },
     };
     const res = fakeRes();
     await bookVetAppointment(req, res);

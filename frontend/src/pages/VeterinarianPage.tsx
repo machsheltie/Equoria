@@ -30,7 +30,7 @@ import { SectionLoading, ErrorState } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import type { ServiceHorseOption } from '@/components/world/ServiceHorseBox';
-import { actionMessageFor } from '@/lib/http/actionMessage';
+import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useVetServices, useVetHorses, useBookVetAppointment } from '@/hooks/api/useVet';
 import type { VetAppointmentResult, VetHorse, VetService } from '@/hooks/api/useVet';
@@ -72,10 +72,10 @@ const VeterinarianPage: React.FC = () => {
   const book = useBookVetAppointment();
   const bookingServiceId = book.isPending ? book.variables?.serviceId : undefined;
 
-  const handleBook = (service: VetService, horseId: number) => {
+  const handleBook = (service: VetService, horseId: number, price: number) => {
     setOutcome(null);
     book.mutate(
-      { horseId, serviceId: service.id },
+      { horseId, serviceId: service.id, price },
       {
         onSuccess: (result) => {
           const name = result.horse.name;
@@ -93,14 +93,18 @@ const VeterinarianPage: React.FC = () => {
         onError: (error) => {
           setOutcome({
             serviceId: service.id,
-            failure: actionMessageFor(error, {
-              400: "The vet couldn't take that booking. Check your balance.",
-              404: "That horse couldn't be found. Reload and try again.",
-              409:
-                service.id === 'genetic-testing'
-                  ? 'That horse has already been tested.'
-                  : 'That horse has already been vetted.',
-            }),
+            failure: actionMessageFor(
+              error,
+              {
+                400: "The vet couldn't take that booking. Check your balance.",
+                404: "That horse couldn't be found. Reload and try again.",
+                409:
+                  service.id === 'genetic-testing'
+                    ? 'That horse has already been tested.'
+                    : 'That horse has already been vetted.',
+              },
+              priceChangedCopy
+            ),
           });
         },
       }
@@ -115,7 +119,8 @@ const VeterinarianPage: React.FC = () => {
         </div>
       );
     }
-    if (services.isError) {
+    // A failed re-read keeps what is on the page, with the horse the player chose.
+    if (services.isError && !services.data) {
       return (
         <div data-testid="vet-services">
           <ErrorState
@@ -126,7 +131,7 @@ const VeterinarianPage: React.FC = () => {
         </div>
       );
     }
-    if (horses.isError) {
+    if (horses.isError && !horses.data) {
       return (
         <div data-testid="vet-services">
           <ErrorState
@@ -192,7 +197,7 @@ const VeterinarianPage: React.FC = () => {
               horses={options}
               initialHorseId={linkedHorseId}
               pending={bookingServiceId === service.id}
-              onConfirm={(horseId) => handleBook(service, horseId)}
+              onConfirm={(horseId, shownCost) => handleBook(service, horseId, shownCost)}
               confirmation={mine?.confirmation}
               failure={mine?.failure}
               onboardingTarget={service.id === 'health-check' ? 'vet-book-button' : undefined}

@@ -8,7 +8,15 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
-import { vetApi, ApiError, VetService, VetHorse, VetAppointmentResult } from '@/lib/api-client';
+import { currentPriceOf } from './useMarketplace';
+import {
+  vetApi,
+  ApiError,
+  VetService,
+  VetHorse,
+  VetAppointmentResult,
+  VetBooking,
+} from '@/lib/api-client';
 
 export type { VetService, VetHorse, VetAppointmentResult };
 
@@ -36,7 +44,7 @@ export function useVetHorses() {
 export function useBookVetAppointment() {
   const queryClient = useQueryClient();
 
-  return useMutation<VetAppointmentResult, ApiError, { horseId: number; serviceId: string }>({
+  return useMutation<VetAppointmentResult, ApiError, VetBooking>({
     mutationFn: (data) => vetApi.bookAppointment(data),
     onSuccess: () => {
       // The vetted / tested state of the dropdowns changed
@@ -47,6 +55,22 @@ export function useBookVetAppointment() {
       refreshWhoCanTrain(queryClient);
       // Invalidate profile so nav EQ balance updates after payment
       queryClient.invalidateQueries({ queryKey: ['profile'] });
+    },
+    onError: (error, { horseId, serviceId }) => {
+      const currentPrice = currentPriceOf(error);
+      if (currentPrice === undefined) return;
+      // The refusal carries the fee now: put it on the button at once, then re-read.
+      // The re-read is not awaited, so one that hangs never keeps the button disabled.
+      if (serviceId === 'genetic-testing') {
+        queryClient.setQueryData<VetService[]>(vetKeys.services(), (services) =>
+          services?.map((s) => (s.id === serviceId ? { ...s, cost: currentPrice } : s))
+        );
+      } else {
+        queryClient.setQueryData<VetHorse[]>(vetKeys.horses(), (horses) =>
+          horses?.map((h) => (h.id === horseId ? { ...h, healthCheckFee: currentPrice } : h))
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: vetKeys.all });
     },
   });
 }

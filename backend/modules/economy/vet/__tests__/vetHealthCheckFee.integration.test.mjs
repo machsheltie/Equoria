@@ -11,6 +11,9 @@
  * advertised price.
  *
  * Real DB, real routes via supertest, scoped fixtures.
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows. Only the requests changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -34,12 +37,12 @@ const horses = {};
 
 const authed = req => req.set('Origin', ORIGIN).set('Authorization', `Bearer ${token}`);
 
-async function book(horseId, serviceId = 'health-check') {
+async function book(horseId, price, serviceId = 'health-check') {
   const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
   return authed(request(app).post('/api/v1/vet/book-appointment'))
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ horseId, serviceId });
+    .send({ horseId, serviceId, price });
 }
 
 const money = async () => (await prisma.user.findUnique({ where: { id: user.id } })).money;
@@ -136,7 +139,7 @@ describe('GET /vet/horses shows each horse its vet health and fee', () => {
 describe('General Health Check fee by vet-health level', () => {
   it.each(levels)('$word costs $fee, restores Excellent, and the ledger carries that fee', async ({ key, fee }) => {
     const before = await money();
-    const res = await book(horses[key].id);
+    const res = await book(horses[key].id, fee);
     expect(res.status).toBe(200);
     expect(res.body.data.cost).toBe(fee);
     expect(res.body.data.horse.vetHealth).toBe('Excellent');
@@ -157,19 +160,19 @@ describe('General Health Check fee by vet-health level', () => {
 
   it('refuses a horse already Excellent with 409 and charges nothing', async () => {
     const before = await money();
-    const res = await book(horses.excellent.id);
+    const res = await book(horses.excellent.id, 100);
     expect(res.status).toBe(409);
     expect(await money()).toBe(before);
   });
 
   it('refuses a second check right after the first, charging nothing', async () => {
     const before = await money();
-    expect((await book(horses.bad.id)).status).toBe(409);
+    expect((await book(horses.bad.id, 400)).status).toBe(409);
     expect(await money()).toBe(before);
   });
 
   it('sends feedHealth and displayedHealth so a hungry horse can be told to eat', async () => {
-    const res = await book(horses.hungryBad.id);
+    const res = await book(horses.hungryBad.id, 400);
     expect(res.status).toBe(200);
     expect(res.body.data.horse.vetHealth).toBe('Excellent');
     expect(res.body.data.horse.feedHealth).toBe('Bad');
@@ -178,7 +181,7 @@ describe('General Health Check fee by vet-health level', () => {
 
   it('checks funds against the per-horse fee and leaves the horse unvetted', async () => {
     await setMoney(399);
-    const res = await book(horses.brokeBad.id);
+    const res = await book(horses.brokeBad.id, 400);
     expect(res.status).toBe(400);
     expect(res.body.data.required).toBe(400);
     expect(res.body.message).toMatch(/400/);
@@ -187,7 +190,7 @@ describe('General Health Check fee by vet-health level', () => {
     expect(dayOf(row.lastVettedDate)).toBe(dayOf(gameCalendarDate(new Date(), -40)));
 
     await setMoney(400);
-    expect((await book(horses.brokeBad.id)).status).toBe(200);
+    expect((await book(horses.brokeBad.id, 400)).status).toBe(200);
     expect(await money()).toBe(0);
   });
 });

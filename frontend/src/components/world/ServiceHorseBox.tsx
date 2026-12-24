@@ -41,7 +41,8 @@ interface ServiceHorseBoxProps {
   /** Horse to start with, from a link; ignored unless it is listed and available. */
   initialHorseId?: number;
   pending: boolean;
-  onConfirm: (_horseId: number) => void;
+  /** The horse chosen, and the price the button showed when it was pressed. */
+  onConfirm: (_horseId: number, _shownCost: number) => void;
   /** Confirmation for the last purchase, shown under the button. */
   confirmation?: string | null;
   /** Refusal for the last attempt, shown under the button. */
@@ -81,6 +82,7 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
   }, [selected, selectedHorse]);
 
   const hasHorses = horses.length > 0;
+  const shownCost = selectedHorse?.cost ?? cost;
 
   return (
     <section
@@ -135,12 +137,12 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
         className="w-full mt-4"
         disabled={selected === '' || pending}
         pending={pending}
-        onClick={() => selected !== '' && onConfirm(Number(selected))}
+        onClick={() => selected !== '' && onConfirm(Number(selected), shownCost)}
         data-testid={`service-confirm-${serviceId}`}
         data-onboarding-target={onboardingTarget}
       >
         <span className="flex items-center justify-center gap-1.5">
-          {actionLabel} <Currency amount={selectedHorse?.cost ?? cost} />
+          {actionLabel} <Currency amount={shownCost} />
         </span>
       </Button>
 

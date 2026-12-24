@@ -18,13 +18,17 @@
  * vetted until she foals, because the foal depends on it, so she is listed,
  * priced and vetted on her care as if she were not retired (vetHealthOf).
  *
+ * The booking carries `price`, the fee the pressed button showed. Any other price, or
+ * none, is refused with 409 `priceChanged` before anything is charged (Equoria-6ylxn.1):
+ * a horse's fee rises as days pass, so an open page can show an old one.
+ *
  * Old contract: a flat 100-coin health check whatever the horse's health
  * (before that, four services; 150/350/200/120).
  *
  * Routes:
  *   GET  /api/v1/vet/services          -> the two services
  *   GET  /api/v1/vet/horses            -> the player's horses under 21 (or in foal), with state
- *   POST /api/v1/vet/book-appointment  -> { horseId, serviceId }
+ *   POST /api/v1/vet/book-appointment  -> { horseId, serviceId, price }
  */
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
@@ -47,6 +51,11 @@ import {
   InsufficientFundsError,
   systemAccountBurn,
 } from '../../services/financialLedgerService.mjs';
+import {
+  assertShownPrice,
+  PriceChangedError,
+  sendPriceChanged,
+} from '../../services/shownPrice.mjs';
 
 export const healthCheckId = 'health-check';
 export const geneticTestingId = 'genetic-testing';
@@ -73,7 +82,6 @@ export const vetServices = [
 ];
 
 class AlreadyDoneError extends Error {}
-class FeeChangedError extends Error {}
 
 const healthCheckStep = 100;
 
@@ -161,12 +169,12 @@ export async function getVetHorses(req, res) {
 
 /**
  * POST /api/v1/vet/book-appointment
- * Body: { horseId, serviceId }
+ * Body: { horseId, serviceId, price } (price: the fee the button showed)
  */
 export async function bookVetAppointment(req, res) {
   try {
     const userId = req.user.id;
-    const { horseId, serviceId } = req.body;
+    const { horseId, serviceId, price } = req.body;
 
     const service = vetServices.find(s => s.id === serviceId);
     if (!service) {
@@ -196,13 +204,15 @@ export async function bookVetAppointment(req, res) {
       ({ updatedHorse, updatedUser } = await withRetryableTxMapping(
         prisma.$transaction(async tx => {
           // The health check fee depends on the horse's vet health, so the server
-          // prices it from the horse row, never from the client. The row is read
-          // again after the debit's User lock (below); a fee that moved between
-          // the two reads refuses the booking and rolls the debit back.
+          // prices it from the horse row, never from the client: the client's price
+          // only has to match. The row is read again after the debit's User lock
+          // (below); a fee that moved between the two reads refuses the booking and
+          // rolls the debit back.
           const fee = isPanel ? service.cost : healthCheckFee(vetHealthOf(horse));
-          if (fee === null) {
+          if (fee === null || (isPanel && horse.colorGeneticsTested)) {
             throw new AlreadyDoneError();
           }
+          assertShownPrice(price, fee);
           charge = fee;
           // Equoria-6p398.9 lock ordering: the User row is written BEFORE the
           // Horse row. Every UPDATE holds its row write-lock until commit, so
@@ -230,8 +240,13 @@ export async function bookVetAppointment(req, res) {
           if (isPanel ? fresh.colorGeneticsTested : isAlreadyVetted(fresh)) {
             throw new AlreadyDoneError();
           }
-          if (!isPanel && healthCheckFee(vetHealthOf(fresh)) !== fee) {
-            throw new FeeChangedError();
+          if (!isPanel) {
+            const freshFee = healthCheckFee(vetHealthOf(fresh));
+            // No fee any more: she foaled, and is retired from the vet.
+            if (freshFee === null) {
+              throw new AlreadyDoneError();
+            }
+            assertShownPrice(price, freshFee);
           }
           const { count } = await tx.horse.updateMany({
             where: { id: horseId, userId },
@@ -295,12 +310,8 @@ export async function bookVetAppointment(req, res) {
           data: null,
         });
       }
-      if (txErr instanceof FeeChangedError) {
-        return res.status(409).json({
-          success: false,
-          message: `The fee for ${horse.name} has changed. Reload and try again.`,
-          data: null,
-        });
+      if (txErr instanceof PriceChangedError) {
+        return sendPriceChanged(res, txErr);
       }
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({

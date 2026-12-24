@@ -13,6 +13,9 @@
  * Real DB, no mocks, scoped fixtures. We invoke the controller directly
  * (no HTTP) so the pre-existing CSRF flake (Equoria-pyz4z) doesn't mask the
  * race we're asserting.
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows. Only the requests changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -102,7 +105,7 @@ describe('vet bookVetAppointment concurrent-race sentinel (Equoria-6g8wm)', () =
     const service = vetServices[0];
     const reqs = Array.from({ length: N }, () => ({
       user: { id: user.id },
-      body: { horseId: horse.id, serviceId: service.id },
+      body: { horseId: horse.id, serviceId: service.id, price: healthCheckFee('Bad') },
     }));
     const responses = await Promise.all(
       reqs.map(req => {

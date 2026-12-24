@@ -100,7 +100,7 @@ export type {
 // ── Vet Clinic ────────────────────────────────────────────────────────────────
 // Extracted to ./api/vet (Equoria-rfsml). Re-exported for barrel compat.
 export { vetApi } from './api/vet.js';
-export type { VetService, VetHorse, VetAppointmentResult } from './api/vet.js';
+export type { VetService, VetHorse, VetAppointmentResult, VetBooking } from './api/vet.js';
 
 // -- Breeds --
 // Extracted to ./api/breeds (Equoria-jog8w). Re-exported for barrel compat.

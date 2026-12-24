@@ -17,13 +17,17 @@
  * The four honest async states of the old fourState suite are kept: a failed or
  * empty fetch never leaves a permanent loading dead-end.
  *
+ * Equoria-6ylxn.1 (old contract: a booking sent only the horse and the service, and
+ * every 409 read as already vetted or tested): a booking also sends `price`, the fee on
+ * the button. A `priceChanged` refusal says so, shows the new fee and keeps the horse.
+ *
  * Real page, real hooks, real apiClient; the HTTP boundary is stubbed by MSW.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
@@ -190,7 +194,7 @@ describe('VeterinarianPage (Equoria-7dmzp)', () => {
 
     expect(await within(check).findByText('Due Mare is in Excellent health.')).toBeInTheDocument();
     expect(within(check).queryByText(/remaining|balance|900/i)).not.toBeInTheDocument();
-    expect(body).toEqual({ horseId: 1, serviceId: 'health-check' });
+    expect(body).toEqual({ horseId: 1, serviceId: 'health-check', price: 400 });
   });
 
   it('shows the fee of whichever horse is chosen on the Vet Horse button', async () => {
@@ -318,6 +322,174 @@ describe('VeterinarianPage (Equoria-7dmzp)', () => {
     await user.click(within(panel).getByRole('button', { name: /run panel/i }));
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
       'That horse has already been tested.'
+    );
+  });
+});
+
+describe('VeterinarianPage when the fee moved since the page loaded (Equoria-6ylxn.1)', () => {
+  beforeEach(() => stub());
+
+  const priceChangedWords = 'The price changed. The button shows the new price.';
+
+  /** Refuses any price but `now`, as the server does; records what each press sent. */
+  function refuseUnlessShown(now: number, service: (typeof services)[number]) {
+    const sent: unknown[] = [];
+    server.use(
+      http.post(BOOK, async ({ request }) => {
+        const body = (await request.json()) as { price?: unknown };
+        sent.push(body);
+        if (body.price !== now) {
+          return HttpResponse.json(
+            {
+              success: false,
+              message: 'server words',
+              data: { code: 'priceChanged', currentPrice: now },
+            },
+            { status: 409 }
+          );
+        }
+        return HttpResponse.json({
+          success: true,
+          data: {
+            horse: {
+              id: 3,
+              name: 'Tested Mare',
+              lastVettedDate: '2026-12-24',
+              colorGeneticsTested: true,
+            },
+            service,
+            cost: now,
+            remainingMoney: 900,
+          },
+        });
+      })
+    );
+    return sent;
+  }
+
+  /** The horse re-read after the refusal: answers `how`, once the page has its first list. */
+  function secondHorseRead(how: () => Promise<Response> | Response) {
+    const reads = { count: 0 };
+    server.use(
+      http.get(HORSES, () => {
+        reads.count += 1;
+        return reads.count === 1 ? HttpResponse.json({ success: true, data: horses }) : how();
+      })
+    );
+    return reads;
+  }
+
+  async function pressVetFor(horseId: string) {
+    const user = userEvent.setup();
+    renderPage();
+    const check = await screen.findByTestId('service-box-health-check');
+    const picker = within(check).getByRole('combobox') as HTMLSelectElement;
+    const button = within(check).getByRole('button', { name: /vet horse/i });
+    await user.selectOptions(picker, horseId);
+    await user.click(button);
+    return { user, check, picker, button };
+  }
+
+  it('says the price changed, shows the new fee, keeps the horse, and the next press sends it', async () => {
+    const reads = secondHorseRead(() =>
+      HttpResponse.json({
+        success: true,
+        data: horses.map((h) =>
+          h.id === 3 ? { ...h, vetHealth: 'Good', healthCheckFee: 200 } : h
+        ),
+      })
+    );
+    const sent = refuseUnlessShown(200, services[0]);
+    const { user, check, picker, button } = await pressVetFor('3');
+
+    expect(await within(check).findByRole('alert')).toHaveTextContent(priceChangedWords);
+    expect(within(check).getByRole('alert')).not.toHaveTextContent(/already been vetted/i);
+    expect(await within(check).findByRole('option', { name: 'Tested Mare (Good)' })).toBeVisible();
+    expect(reads.count).toBe(2);
+    expect(button).toHaveTextContent('200');
+    expect(picker.value).toBe('3');
+
+    await user.click(button);
+    expect(
+      await within(check).findByText('Tested Mare is in Excellent health.')
+    ).toBeInTheDocument();
+    expect(sent).toEqual([
+      { horseId: 3, serviceId: 'health-check', price: 100 },
+      { horseId: 3, serviceId: 'health-check', price: 200 },
+    ]);
+  });
+
+  it('a re-read that never answers leaves the new fee on a button that can be pressed', async () => {
+    const reads = secondHorseRead(async () => {
+      await delay('infinite');
+      return HttpResponse.json({ success: true, data: horses });
+    });
+    refuseUnlessShown(200, services[0]);
+    const { check, picker, button } = await pressVetFor('3');
+
+    expect(await within(check).findByRole('alert')).toHaveTextContent(priceChangedWords);
+    await waitFor(() => expect(reads.count).toBe(2));
+    expect(button).toHaveTextContent('200');
+    expect(button).toBeEnabled();
+    expect(picker.value).toBe('3');
+    expect(picker).toBeEnabled();
+  });
+
+  it('a re-read that fails keeps the boxes, the horse, the words and the new fee', async () => {
+    const reads = secondHorseRead(() =>
+      HttpResponse.json({ success: false, message: 'down' }, { status: 500 })
+    );
+    refuseUnlessShown(200, services[0]);
+    const user = userEvent.setup();
+    const { queryClient } = renderPage();
+    const check = await screen.findByTestId('service-box-health-check');
+    await user.selectOptions(within(check).getByRole('combobox'), '3');
+    await user.click(within(check).getByRole('button', { name: /vet horse/i }));
+
+    await waitFor(() => expect(queryClient.getQueryState(['vet', 'horses'])?.status).toBe('error'));
+    expect(reads.count).toBe(2);
+    const box = screen.getByTestId('service-box-health-check');
+    expect(within(box).getByRole('alert')).toHaveTextContent(priceChangedWords);
+    expect((within(box).getByRole('combobox') as HTMLSelectElement).value).toBe('3');
+    expect(within(box).getByRole('button', { name: /vet horse/i })).toHaveTextContent('200');
+    expect(screen.queryByText('Unable to Load Horses')).not.toBeInTheDocument();
+  });
+
+  it('the genetics panel sends its price and shows the new one after a refusal', async () => {
+    let cost = 500;
+    server.use(
+      http.get(SERVICES, () =>
+        HttpResponse.json({ success: true, data: [services[0], { ...services[1], cost }] })
+      )
+    );
+    const sent = refuseUnlessShown(600, services[1]);
+    const user = userEvent.setup();
+    renderPage();
+    const panel = await screen.findByTestId('service-box-genetic-testing');
+    const picker = within(panel).getByRole('combobox') as HTMLSelectElement;
+    const button = within(panel).getByRole('button', { name: /run panel/i });
+    await user.selectOptions(picker, '1');
+    cost = 600;
+    await user.click(button);
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(priceChangedWords);
+    expect(button).toHaveTextContent('600');
+    expect(picker.value).toBe('1');
+    expect(sent).toEqual([{ horseId: 1, serviceId: 'genetic-testing', price: 500 }]);
+    // The health check box is untouched.
+    const check = screen.getByTestId('service-box-health-check');
+    expect(within(check).getByRole('button', { name: /vet horse/i })).toHaveTextContent('100');
+  });
+
+  it('a 409 that is not about the price still says the horse was already vetted', async () => {
+    server.use(
+      http.post(BOOK, () =>
+        HttpResponse.json({ success: false, message: 'already', data: null }, { status: 409 })
+      )
+    );
+    const { check } = await pressVetFor('3');
+    expect(await within(check).findByRole('alert')).toHaveTextContent(
+      'That horse has already been vetted.'
     );
   });
 });

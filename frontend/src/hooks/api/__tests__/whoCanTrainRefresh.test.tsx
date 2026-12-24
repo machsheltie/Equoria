@@ -6,6 +6,9 @@
  * New contract: each one also marks the training answers and Next Actions stale.
  *
  * Real hooks and API client; MSW only at the HTTP boundary.
+ *
+ * Equoria-6ylxn.1 (old contract: a vet booking sent no price): it now sends `price`, the
+ * fee its button shows. Only that input changed.
  */
 import React from 'react';
 import { describe, it, expect } from 'vitest';
@@ -51,7 +54,7 @@ const changes = [
   {
     what: 'a vet visit',
     useChange: useBookVetAppointment,
-    input: { horseId: 7, serviceId: 'checkup' },
+    input: { horseId: 7, serviceId: 'checkup', price: 100 },
   },
   { what: 'feeding', useChange: () => useFeedHorse(7), input: undefined },
   { what: 'buying a horse', useChange: useBuyHorse, input: { horseId: 7, price: 500 } },
@@ -127,7 +130,9 @@ describe('changes to who can train (Equoria-k219j)', () => {
       <>
         <HorseCard horse={blaze} trainable={trainableOf(7)} onClick={() => {}} />
         <p>Ready: {ready ?? 'unknown'}</p>
-        <button onClick={() => book.mutate({ horseId: 7, serviceId: 'checkup' })}>Vet</button>
+        <button onClick={() => book.mutate({ horseId: 7, serviceId: 'checkup', price: 100 })}>
+          Vet
+        </button>
       </>
     );
   }

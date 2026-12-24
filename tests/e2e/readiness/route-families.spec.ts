@@ -305,14 +305,15 @@ test('all beta route families execute real read and write flows', async ({ page,
   // Vet (owner ruling 2026-10-26): two services, each acting on a horse picked from
   // the vet's own horse list. A new starter horse is already vetted (its vet date
   // starts today), so the health check is only booked when the list says it is
-  // due; the genetics panel is always available once.
-  const vetServices = unwrapData<Array<{ id: string }>>(
+  // due; the genetics panel is always available once. A booking carries the fee its
+  // button shows (Equoria-6ylxn.1; old contract: no price was sent).
+  const vetServices = unwrapData<Array<{ id: string; cost: number }>>(
     await expectOk(await page.request.get('/api/v1/vet/services'), 'GET /api/v1/vet/services')
   );
   expect(vetServices.map((service) => service.id)).toEqual(['health-check', 'genetic-testing']);
-  const vetHorses = unwrapData<Array<{ id: number; vetted: boolean; geneticsTested: boolean }>>(
-    await expectOk(await page.request.get('/api/v1/vet/horses'), 'GET /api/v1/vet/horses')
-  );
+  const vetHorses = unwrapData<
+    Array<{ id: number; vetted: boolean; healthCheckFee: number | null; geneticsTested: boolean }>
+  >(await expectOk(await page.request.get('/api/v1/vet/horses'), 'GET /api/v1/vet/horses'));
   const vetStarter = vetHorses.find((horse) => horse.id === starterHorseId);
   expect(vetStarter, 'The starter horse must be listed by the vet').toBeTruthy();
   if (!vetStarter!.vetted) {
@@ -320,6 +321,7 @@ test('all beta route families execute real read and write flows', async ({ page,
       await csrfRequest(page, 'POST', '/api/v1/vet/book-appointment', {
         horseId: starterHorseId,
         serviceId: 'health-check',
+        price: vetStarter!.healthCheckFee,
       }),
       'POST /api/v1/vet/book-appointment (health-check)'
     );
@@ -329,6 +331,7 @@ test('all beta route families execute real read and write flows', async ({ page,
       await csrfRequest(page, 'POST', '/api/v1/vet/book-appointment', {
         horseId: starterHorseId,
         serviceId: 'genetic-testing',
+        price: vetServices.find((service) => service.id === 'genetic-testing')!.cost,
       }),
       'POST /api/v1/vet/book-appointment (genetic-testing)'
     );

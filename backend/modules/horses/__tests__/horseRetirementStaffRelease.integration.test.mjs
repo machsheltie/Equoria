@@ -21,6 +21,9 @@
  * via supertest and the real weekly groom fee pass (scoped to this suite's own
  * user); no mocks. Assignments are ENDED, never deleted: rows stay as history, exactly
  * as a sale ends them.
+ *
+ * Equoria-6ylxn.1 (old contract: no price was sent and today's fee was charged): a booking
+ * now carries `price`, the fee its button shows (100: vetted ten days ago, so Very Good). Only the requests changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -282,7 +285,7 @@ describe('Equoria-6p398.14 — a mare who turns 21 in foal keeps her staff until
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: inFoal21.id, serviceId: 'health-check' });
+      .send({ horseId: inFoal21.id, serviceId: 'health-check', price: 100 });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
   });
