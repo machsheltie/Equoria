@@ -13,6 +13,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/glob
 import prisma from '../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../services/cronJobs.mjs';
 import electionTransitionJob from '../../services/jobs/electionTransitionJob.mjs';
+import monthlyPresidentVotesJob from '../../services/jobs/monthlyPresidentVotesJob.mjs';
 import { clubVoteFixture } from '../helpers/clubVoteFixture.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { blockedSessionPids, createBarrierClient, holdLock } from '../helpers/rowLockBarrier.mjs';
@@ -151,5 +152,25 @@ describe('the job that decides club votes', () => {
         body: expect.stringMatching(/^Members vote for President until \w+ \d+ \w+\.$/),
       },
     ]);
+  });
+});
+
+describe('the job that opens the monthly President votes', () => {
+  it('considers every club when it is handed none, as the nightly run does', async () => {
+    // Long ago, so that this club is the only one in the database old enough to be due.
+    const { club } = await f.makeClub();
+    await prisma.club.update({
+      where: { id: club.id },
+      data: { createdAt: new Date('2020-01-15T12:00:00.000Z') },
+    });
+    const now = new Date('2020-02-01T05:09:00.000Z');
+
+    expect(await monthlyPresidentVotesJob.run({ now })).toEqual({ opened: 1, skipped: 0 });
+
+    const votes = await prisma.clubElection.findMany({
+      where: { clubId: club.id },
+      select: { position: true, status: true, automaticMonth: true },
+    });
+    expect(votes).toEqual([{ position: 'President', status: 'open', automaticMonth: '2020-02' }]);
   });
 });
