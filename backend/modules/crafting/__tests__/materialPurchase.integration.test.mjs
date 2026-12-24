@@ -175,6 +175,36 @@ describe('POST /crafting/materials/buy (Equoria-8kwrq.1)', () => {
     60000,
   );
 
+  it('refuses a count too large to add to exactly, uncharged', async () => {
+    const have = 2 ** 53;
+    await makePlayer({ settings: { craftingMaterials: { leather: have }, inventory: [] } });
+    await expectRefusedUncharged(
+      { material: 'leather', quantity: 1, have },
+      { status: 409, code: 'stockChanged', message: 'Your shelf just changed. Here is what you have now.' },
+    );
+  }, 60000);
+
+  it.each(['null', '[]', '"leather"'])(
+    'refuses the JSON body %s as a bad request, uncharged',
+    async raw => {
+      const before = await readPlayer();
+      const csrf = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
+      const res = await request(app)
+        .post(buyPath)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Origin', origin)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .set('Content-Type', 'application/json')
+        .send(raw);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBeLessThan(500);
+      expect(await readPlayer()).toEqual(before);
+      expect(await ledger()).toEqual([]);
+    },
+    60000,
+  );
+
   it.each([[0], [-1], [1.5], [100], ['3'], [null], [undefined]])(
     'refuses quantity %p uncharged',
     quantity =>

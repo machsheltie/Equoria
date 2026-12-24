@@ -78,7 +78,11 @@ export async function buyMaterial({ userId, material, quantity, have }) {
         });
         // Before the coins, so a double click by a player with EQ for only one is not
         // told that the EQ ran out for something they just bought.
-        if (getMaterials(locked?.settings)[material] !== have) {
+        // The second half: a count too large to add to exactly would be charged for nothing.
+        if (
+          getMaterials(locked?.settings)[material] !== have ||
+          !Number.isSafeInteger(have + quantity)
+        ) {
           throw new MaterialPurchaseRefusedError('stockChanged');
         }
 
