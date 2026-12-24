@@ -20,7 +20,7 @@ import {
   glitterSprayRefusal,
   withGlitterSpray,
 } from '../../tackShop/services/paradeDecorationPlaces.mjs';
-import { withoutOneItem } from '../services/withoutOneItem.mjs';
+import { usableUnits, withoutOneItem } from '../services/withoutOneItem.mjs';
 
 const inventoryConflict = 'Your inventory changed while this request was in flight. Please retry.';
 
@@ -44,7 +44,10 @@ export async function applyGlitterSpray(req, res) {
         }
         const inventory = Array.isArray(user.settings?.inventory) ? user.settings.inventory : [];
         const index = inventory.findIndex(
-          record => record.id === inventoryItemId && record.itemId === glitterSprayItemId,
+          record =>
+            record.id === inventoryItemId &&
+            record.itemId === glitterSprayItemId &&
+            usableUnits(record) > 0,
         );
         if (index === -1) {
           throw httpError(404, 'Glitter Spray not found in your inventory');

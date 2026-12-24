@@ -19,6 +19,7 @@ import {
   groomingProductByItemId,
   groomingProductRefusal,
   groomingProductUsedWords,
+  usableUnits,
   withGroomingProduct,
   withoutOneItem,
 } from '../../economy/index.mjs';
@@ -45,7 +46,9 @@ export async function applyGroomingProduct(req, res) {
         const inventory = Array.isArray(user?.settings?.inventory) ? user.settings.inventory : [];
         const index = inventory.findIndex(
           record =>
-            record?.id === inventoryItemId && groomingProductByItemId(record.itemId) !== null,
+            record?.id === inventoryItemId &&
+            groomingProductByItemId(record.itemId) !== null &&
+            usableUnits(record) > 0,
         );
         if (index === -1) {
           throw httpError(404, 'That grooming product is not in your inventory.');

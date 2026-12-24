@@ -495,4 +495,30 @@ describe('use a grooming product on a horse (Equoria-ool9i)', () => {
       expect(res.body.data.groomingProducts).toEqual([]);
     });
   });
+
+  describe('only a whole number of 1 or more can be used', () => {
+    it.each([
+      ['0', 0],
+      ['negative', -1],
+      ['the text "2"', '2'],
+      ['1.5', 1.5],
+      ['null', null],
+    ])('a record with quantity %s is refused and nothing is written', async (_label, quantity) => {
+      await setInventory([{ ...product('coat-oil'), quantity }]);
+      const message = await expectRefused(() => use('inv-coat-oil'), 404);
+      expect(message).toBe('That grooming product is not in your inventory.');
+    });
+
+    const { quantity: _one, ...noQuantity } = product('coat-oil');
+    it.each([
+      ['no quantity field means one', noQuantity, []],
+      ['quantity 1 is used up', product('coat-oil'), []],
+      ['quantity 2 leaves one', product('coat-oil', 'inv-coat-oil', 2), [product('coat-oil')]],
+    ])('%s', async (_label, record, left) => {
+      await setInventory([record]);
+      expect((await use('inv-coat-oil')).status).toBe(200);
+      expect(await inventoryOf()).toEqual(left);
+      expect((await tackOf()).groomingProducts.coatOil.usedAt).toEqual(expect.any(String));
+    });
+  });
 });

@@ -73,7 +73,7 @@ export {
   withGroomingProduct,
   withoutStoredGroomingProducts,
 } from './tackShop/services/groomingProducts.mjs';
-export { withoutOneItem } from './inventory/services/withoutOneItem.mjs';
+export { usableUnits, withoutOneItem } from './inventory/services/withoutOneItem.mjs';
 // Equoria-s6ctz: the one theme-item release gate (Premium T-13, Seasonal T-12). Every writer
 // that publishes or awards a theme piece calls it; the show-prize writer, when built, must too.
 export {

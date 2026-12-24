@@ -204,4 +204,36 @@ describe('Glitter Spray apply action (Equoria-7344q)', () => {
     expect((await readTack()).decorations).toEqual(['show-ribbon']);
     expect(await readInventory()).toEqual(before);
   });
+
+  describe('only a whole number of 1 or more can be used (Equoria-ool9i)', () => {
+    const readHorse = () => prisma.horse.findUnique({ where: { id: horse.id } });
+
+    it.each([
+      ['0', 0],
+      ['negative', -1],
+      ['the text "2"', '2'],
+      ['1.5', 1.5],
+      ['null', null],
+    ])('a record with quantity %s is refused and nothing is written', async (_label, quantity) => {
+      await arrange({ inventory: [{ ...spray('inv-s1'), quantity }] });
+      const before = [await readInventory(), await readHorse()];
+      const res = await apply(token, 'inv-s1', horse.id);
+      expect(res.status).toBe(404);
+      expect(res.body.message).toBe('Glitter Spray not found in your inventory');
+      expect(await readInventory()).toEqual(before[0]);
+      expect(await readHorse()).toEqual(before[1]);
+    });
+
+    const { quantity: _one, ...noQuantity } = spray('inv-s1');
+    it.each([
+      ['no quantity field means one', noQuantity, []],
+      ['quantity 1 is used up', spray('inv-s1'), []],
+      ['quantity 2 leaves one', { ...spray('inv-s1'), quantity: 2 }, [spray('inv-s1')]],
+    ])('%s', async (_label, record, left) => {
+      await arrange({ inventory: [record] });
+      expect((await apply(token, 'inv-s1', horse.id)).status).toBe(200);
+      expect(await readInventory()).toEqual(left);
+      expect((await readTack()).glitterSpray.sprayedAt).toEqual(expect.any(String));
+    });
+  });
 });
