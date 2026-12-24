@@ -216,6 +216,19 @@ describe('useEventStream', () => {
     }
   );
 
+  it('refreshes the club reads when a broken connection comes back', () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+    spy.mockClear();
+    lastSource!.onerror!();
+    expect(spy).not.toHaveBeenCalled();
+    lastSource!.emit('streamReady');
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['clubs'] });
+  });
+
   it('leaves the club reads alone on an event that is not about a club', () => {
     const qc = new QueryClient();
     const spy = vi.spyOn(qc, 'invalidateQueries');
