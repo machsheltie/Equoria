@@ -1,0 +1,264 @@
+/**
+ * The horse page put together, in the real game in a real browser (Equoria-mz0at.15):
+ * what only layout, real focus and real history can show. The stall by itself is in
+ * horse-stall-layout.spec.ts; what the page says is in HorsePage.test.tsx beside it.
+ */
+import { test, expect, type Page } from '@playwright/test';
+import { screenName, type Screen } from './helpers/rosterPage';
+import {
+  horsePageApp,
+  refuse,
+  thunder,
+  usualAnswers,
+  visited,
+  type HorseAnswers,
+} from './helpers/horsePageApp';
+
+test.use({
+  storageState: { cookies: [], origins: [] },
+  // Scroll bars take room on Windows; Playwright hides them.
+  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+});
+
+const usual: Screen[] = [
+  { width: 1920, height: 940 },
+  { width: 1440, height: 780 },
+  { width: 1366, height: 650 },
+  { width: 1280, height: 590 },
+  { width: 1024, height: 768 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 375, height: 667 },
+  { width: 320, height: 568 },
+];
+const large: Screen[] = [
+  { width: 1280, height: 590 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+];
+const sizes = [
+  ...usual.map((screen) => [screen, 'usual'] as const),
+  ...large.map((screen) => [screen, 'double'] as const),
+];
+const sections = [
+  'Overview',
+  'Disciplines',
+  'Genetics',
+  'Conformation',
+  'Gaits',
+  'Progression',
+  'Training',
+  'Show Results',
+  'Pedigree',
+  'Progeny',
+  'Tack',
+  'Stud / Sale',
+];
+const longName = 'Moonflower of the Quiet Silver River Bay';
+
+const doubleTextSize = (page: Page) =>
+  page.addInitScript(() => {
+    const grow = () => document.documentElement?.style.setProperty('font-size', '32px');
+    grow();
+    document.addEventListener('DOMContentLoaded', grow);
+  });
+
+async function open(
+  page: Page,
+  screen: Screen,
+  answers: HorseAnswers = usualAnswers(),
+  address = '/horses/7',
+  text = 'usual'
+) {
+  await page.setViewportSize(screen);
+  if (text === 'double') await doubleTextSize(page);
+  await horsePageApp(page, answers);
+  await page.goto(address);
+  await page.evaluate(() => document.fonts.ready);
+}
+const plate = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
+const scrolled = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+/** Pixels the page slides sideways, and what makes it. */
+const slides = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    if (scrollWidth <= clientWidth) return [];
+    const isCut = (part: Element): boolean =>
+      !!part.parentElement &&
+      (getComputedStyle(part.parentElement).overflowX !== 'visible' || isCut(part.parentElement));
+    const wide = [...document.querySelectorAll('main *')]
+      .filter((part) => part.getBoundingClientRect().right > clientWidth + 1 && !isCut(part))
+      .map((part) => `${part.tagName} .${part.getAttribute('class')}`);
+    return [`by ${scrollWidth - clientWidth} px`, ...wide.slice(0, 6)];
+  });
+
+/** Of these parts, those that do not stand wholly between the top bar and the ribbon. */
+const outOfTheFirstView = (page: Page, parts: string[]) =>
+  page.evaluate((selectors) => {
+    const ribbon = document.querySelector('[data-testid="bottom-nav"]')!.getBoundingClientRect();
+    return selectors.flatMap((selector) => {
+      const found = [...document.querySelectorAll(selector)];
+      if (found.length === 0) return [`${selector} is not there`];
+      return found
+        .map((part) => part.getBoundingClientRect())
+        .filter((box) => box.height === 0 || box.top < 0 || box.bottom > ribbon.top + 1)
+        .map((box) => `${selector} ${Math.round(box.top)} to ${Math.round(box.bottom)}`);
+    });
+  }, parts);
+
+for (const [screen, text] of sizes) {
+  test(`the page stands whole at ${screenName(screen)}, ${text} text size`, async ({ page }) => {
+    await open(page, screen, usualAnswers({ name: longName, sireId: null }), '/horses/7', text);
+    await expect(plate(page, longName)).toBeVisible();
+    await expect(page.getByText('Hazel Brook').first()).toBeVisible();
+    expect(await slides(page), 'sideways').toEqual([]);
+
+    const wrong = await page.evaluate(() => {
+      const box = (part: Element) => part.getBoundingClientRect();
+      const tabs = [...document.querySelectorAll('.horse-chapters__tab')];
+      const linesOf = (part: Element) => {
+        const words = document.createRange();
+        words.selectNodeContents(part);
+        return new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size;
+      };
+      const name = document.querySelector('.stall-nameplate h1')!;
+      return {
+        tabs: tabs.length,
+        smallTabs: tabs
+          .filter((part) => box(part).height < 44 || box(part).width < 44)
+          .map((part) => part.textContent),
+        // "Conformation" has no place to break: two lines are a cut word.
+        cutTabs: tabs
+          .filter(
+            (part) =>
+              part.scrollWidth > part.clientWidth + 1 ||
+              linesOf(part) > part.textContent!.split(/\s+/).length
+          )
+          .map((part) => part.textContent),
+        nameCut:
+          name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 2,
+        emptyRows: [...document.querySelectorAll('.horse-page-strip__row')].filter(
+          (row) => row.childElementCount === 0 && box(row).height > 0
+        ).length,
+      };
+    });
+    expect(wrong).toEqual({ tabs: 12, smallTabs: [], cutTabs: [], nameCut: false, emptyRows: 0 });
+
+    // Computers first: her buttons are in the first view (DESIGN.md).
+    if (screen.width >= 1024 && text === 'usual') {
+      expect(await outOfTheFirstView(page, ['.stall-actions button'])).toEqual([]);
+    }
+  });
+}
+
+for (const [screen, text] of sizes) {
+  test(`with no horse, the words stand in the first view at ${screenName(screen)}, ${text} text size`, async ({
+    page,
+  }) => {
+    const answers = usualAnswers();
+    answers['/horses/7'] = refuse(400);
+    await open(page, screen, answers, '/horses/7', text);
+    const retry = page.getByRole('button', { name: 'Retry' });
+    await expect(retry).toBeVisible();
+    expect(await slides(page), 'sideways').toEqual([]);
+    expect(await scrolled(page)).toBe(0);
+    if (text === 'usual') {
+      expect(await outOfTheFirstView(page, ['.stall-board h1', '.stall-board button'])).toEqual([]);
+    }
+    // Pressed where it stands: nothing may lie over it.
+    answers['/horses/7'] = thunder;
+    const { x, y, width, height } = (await retry.boundingBox())!;
+    if (text === 'usual') await page.mouse.click(x + width / 2, y + height / 2);
+    else await retry.click();
+    await expect(plate(page, 'Thunder')).toBeVisible();
+  });
+}
+
+for (const screen of [usual[0], usual[3], usual[6], usual[7], usual[8]]) {
+  test(`an unpainted horse is told so in the first view at ${screenName(screen)}`, async ({
+    page,
+  }) => {
+    const answers = usualAnswers();
+    // A breed with no picture at all; another would lend a stand-in, with its own note.
+    answers['/horses/99/visit'] = { ...visited, breed: 'Knabstrupper' };
+    await open(page, screen, answers, '/horses/99');
+    await expect(plate(page, 'Moonrise Sonata')).toBeVisible();
+    await expect(page.getByTestId('stall-picture-note')).toHaveCount(1);
+    expect(await outOfTheFirstView(page, ['[data-testid="stall-picture-note"]'])).toEqual([]);
+    await expect(page.getByRole('tab')).toHaveCount(9);
+    expect(await slides(page), 'sideways').toEqual([]);
+  });
+}
+
+test('every section fits the smallest phone at twice the text size', async ({ page }) => {
+  await open(page, large[2], usualAnswers(), '/horses/7', 'double');
+  await expect(plate(page, 'Thunder')).toBeVisible();
+  const tooWide: Record<string, string[]> = {};
+  for (const name of sections) {
+    await tab(page, name).click();
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.horse-page-panel')).not.toContainText(/loading|opening/i);
+    const wide = await slides(page);
+    if (wide.length) tooWide[name] = wide;
+  }
+  expect(tooWide).toEqual({});
+});
+
+test('the horse is painted without the page being touched', async ({ page }) => {
+  await open(page, usual[1]);
+  const horse = page.locator('.horse-stall img[src*="american_saddlebred"]').first();
+  await expect.poll(() => horse.evaluate((img) => (img as HTMLImageElement).complete)).toBe(true);
+  await page.waitForTimeout(3000);
+  const { x, y, width, height } = (await horse.boundingBox())!;
+  const middle = { x: x + width * 0.4, y: y + height * 0.35, width: width * 0.2, height: 60 };
+  // Loaded is not painted, so this reads the screen, with the horse and without.
+  const seen = await page.screenshot({ clip: middle });
+  await horse.evaluate((img) => (img.style.visibility = 'hidden'));
+  const without = await page.screenshot({ clip: middle });
+  expect(seen.equals(without)).toBe(false);
+});
+
+test.describe('where the page starts', () => {
+  test('a parent opens at the top, a tab stays put, and Back returns to the place', async ({
+    page,
+  }) => {
+    await open(page, usual[1]);
+    await expect(plate(page, 'Thunder')).toBeVisible();
+    await tab(page, 'Pedigree').click();
+    const parent = page.locator('.horse-page-panel a[href^="/horses/"]').first();
+    await expect(parent).toBeVisible();
+    await parent.scrollIntoViewIfNeeded();
+    const before = await scrolled(page);
+    expect(before).toBeGreaterThan(300);
+    const address = (await parent.getAttribute('href'))!;
+    await parent.click();
+    await expect(page).toHaveURL(new RegExp(`${address}$`));
+    await expect(plate(page, 'Midnight Ledger')).toBeVisible();
+    expect(await scrolled(page)).toBe(0);
+    await page.goBack();
+    await expect(plate(page, 'Thunder')).toBeVisible();
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(before - 30);
+    expect(await scrolled(page)).toBeLessThan(before + 30);
+  });
+
+  test('opening a section does not move the page', async ({ page }) => {
+    await open(page, usual[1]);
+    await expect(plate(page, 'Thunder')).toBeVisible();
+    await expect(page.locator('.horse-page-panel')).not.toContainText(/loading/i);
+    await tab(page, 'Gaits').scrollIntoViewIfNeeded();
+    const before = (await tab(page, 'Gaits').boundingBox())!.y;
+    await tab(page, 'Gaits').click();
+    await expect(page.locator('.horse-page-panel')).toContainText('Rack');
+    expect(Math.abs((await tab(page, 'Gaits').boundingBox())!.y - before)).toBeLessThan(3);
+  });
+
+  test('a link to #care brings the player to the Groom button', async ({ page }) => {
+    await open(page, usual[7], usualAnswers(), '/horses/7#care');
+    const groom = page.getByTestId('action-groom-horse');
+    await expect(groom).toBeFocused();
+    await page.waitForTimeout(600);
+    expect(await outOfTheFirstView(page, ['[data-testid="action-groom-horse"]'])).toEqual([]);
+  });
+});
