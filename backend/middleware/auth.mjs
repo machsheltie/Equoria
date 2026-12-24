@@ -102,6 +102,14 @@ export const emailNotVerifiedBody = Object.freeze({
   message: 'Please confirm your email address to start playing. The link is in your inbox.',
 });
 
+/** The answer to a request from a page of a player who is not the one signed in. */
+export const differentPlayerBody = Object.freeze({
+  success: false,
+  status: 'error',
+  code: 'differentPlayer',
+  message: 'Another player is signed in on this browser.',
+});
+
 /**
  * Evict a user's passwordChangedAt cache entry.
  * MUST be called by changePassword / resetPassword after a successful DB
@@ -302,6 +310,18 @@ export const authenticateToken = async (req, res, next) => {
       ...decoded,
       id: decoded.userId || decoded.id,
     };
+
+    // Equoria-111ea: a page names the player it was drawn for. Another player may
+    // have signed in on this browser since; what the first one's page asks for is
+    // then neither read from nor done to her account. The name can only refuse: who
+    // is asking comes from the token alone. No name (older pages, scripts): as before.
+    const pageOf = req.headers?.['x-equoria-player'];
+    if (pageOf !== undefined && pageOf !== user.id) {
+      logger.info(
+        `[auth:${requestId}] Request refused: the page belongs to another player (${req.method} ${req.path})`,
+      );
+      return res.status(409).json(differentPlayerBody);
+    }
 
     // CWE-613 MITIGATION: reject access tokens issued before the user's
     // last password rotation. Tokens are signed with iat in SECONDS; the DB
