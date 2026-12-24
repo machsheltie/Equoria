@@ -52,7 +52,7 @@ steps. A branch other than `master` is pushed untested, and the hook says so.
 | Check                                | Laptop, `.husky/pre-push`                                                                                                                          | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Backend Jest                         | Not run: `master` needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
-| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 5 shards (`test.yml` Frontend Tests)              |
+| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 6 shards (`test.yml` Frontend Tests)              |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules                                                                                                    | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                                                                                                            | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
 | Doctrine checks                      | `run-all.sh --fast`: all but the whole-tree lint check (~45s)                                                                                      | `run-all.sh`, every check (`doctrine-gate.yml`)                              |
@@ -420,9 +420,9 @@ letters fall in; shards 4, 5, 6 and 7 have the most room
 time (Equoria-2rtli; two before). The repository is public and the plan allows 20
 concurrent jobs. A push to `master` starts other jobs in this and other workflows: up to
 11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus the fifth
-frontend shard added since (Equoria-peyl9), plus two
+and sixth frontend shards added since (Equoria-peyl9, Equoria-vf5xx), plus two
 from the path-filtered cookie authentication workflow, which runs its four jobs in two
-pairs. The worst case is therefore 22 jobs, or 23 with a changed-tests run
+pairs. The worst case is therefore 23 jobs, or 24 with a changed-tests run
 (Equoria-0frao): GitHub queues the ones over 20 until a job ends. About three minutes
 later four were left. Each shard repeats about 1.4 minutes of setup.
 
@@ -505,7 +505,7 @@ every shard. Only the merged map goes to `nyc report`, which enforces
 
 ## Frontend shards (Equoria-orvio)
 
-`test.yml` runs the frontend Vitest suite as five shards
+`test.yml` runs the frontend Vitest suite as six shards
 (`Frontend Tests (Shard n)`), each on its own runner with the same two workers
 as before. One job had run out of its 15 minutes: Quality Gate run 51143101526
 was still logging passing files when it was cancelled. A third of its test time
@@ -515,7 +515,7 @@ of paintings. A shard cannot split a file, so those checks now sit in
 `horseCutOuts.part1.test.ts` to `part11`. A file that reads many pictures should
 be dealt out the same way.
 
-`Frontend Tests (Vitest)` is the required check and stands for all five. It
+`Frontend Tests (Vitest)` is the required check and stands for all six. It
 runs even when a shard fails or is cancelled (`if: always()`, which
 `check-critical-jobs-mirrors.mjs` accepts on this job only). First it runs
 `scripts/check-frontend-shards.mjs`, which fails closed unless the matrix
@@ -525,7 +525,7 @@ under `frontend/src` exactly once, at this commit.
 
 That file comparison is there because a shard can pass while leaving files out.
 `RequireAllProjectsReporter` (Equoria-bnwip) stands down inside a shard, and
-the merge only asks that each project ran something in one of the five. Each
+the merge only asks that each project ran something in one of the six. Each
 shard writes its list with `frontend/src/test/shardFilesReporter.ts`. The check
 lists the expected files from git, not from Vitest, so it cannot repeat what
 Vitest dropped. A new kind of test file, or a new Vitest project, has to be
@@ -549,11 +549,19 @@ then makes every file again.
 Add a shard when one passes about 8 minutes: change the matrix list and the
 count on the check's command line together
 (`backend/__tests__/ciFrontendShards.test.mjs` holds them equal). The fifth was
-added when shard 2 of four took 9.3 minutes (run 51482537946). In run 51505353845 the
-five took 3.7, 7.3, 4.7, 4.3 and 6.1 minutes, whole job, and on a second attempt 3.6,
-6.2, 4.4, 5.8 and 4.7. Shards 2 and 5 are the longest because Vitest deals files out
-by a hash of their path, which puts three of the slow `horseCutOuts` parts on shard 2
-and two on shard 5; it cannot weigh them.
+added when shard 2 of four took 9.3 minutes (run 51482537946), the sixth when one of
+five reached 7.3 in gates 51563434454 (shard 2) and 51555251783 (shard 4) (Equoria-vf5xx).
+Whole job, in minutes, over six shards (run 51585375308):
+
+| Attempt | 1   | 2   | 3   | 4   | 5   | 6   |
+| ------- | --- | --- | --- | --- | --- | --- |
+| 1       | 3.9 | 5.3 | 3.7 | 3.1 | 5.6 | 5.4 |
+| 2       | 5.4 | 5.3 | 3.6 | 4.3 | 4.4 | 3.4 |
+
+Vitest deals files out by a hash of their path and cannot weigh them, so the shards
+stay uneven: each of the eleven `horseCutOuts` parts takes about as long as thirty
+ordinary files, and where they land changes whenever a test file is added or removed.
+Runners differ too: shard 1 of five took from 2.8 to 4.4 minutes of Vitest in four gates.
 
 ## Browser test shards (Equoria-obet7)
 
@@ -564,17 +572,20 @@ and the same retries as before. One job had outgrown its 30 minutes: run
 accessibility tests (1.7 minutes) green. The accessibility suite runs whole,
 once, on shard 1. A shard may take 20 minutes.
 
-Measured in run 51493398172 (623 tests, all passed):
+Measured in run 51585375195 (755 tests, one of them planted for the proof; all passed):
 
 | Shard | Weight | Tests                  | Test time         | Whole job |
 | ----- | ------ | ---------------------- | ----------------- | --------- |
-| 1     | 21     | 127 + 19 accessibility | 6.1 min + 1.8 min | 10.6 min  |
-| 2     | 37     | 224                    | 7.6 min           | 10.3 min  |
-| 3     | 19     | 115                    | 8.1 min           | 10.8 min  |
-| 4     | 23     | 138                    | 7.9 min           | 10.6 min  |
+| 1     | 18     | 133 + 19 accessibility | 6.6 min + 1.8 min | 11.0 min  |
+| 2     | 32     | 235                    | 7.4 min           | 9.3 min   |
+| 3     | 25     | 184                    | 7.9 min           | 9.8 min   |
+| 4     | 25     | 184                    | 8.2 min           | 10.0 min  |
 
-The result job took under half a minute. An even cut over five shards (run 51493629946) had one shard at 15.4 minutes and another at 6.2, which is why the
-weights matter more than the number of shards.
+The result job took under half a minute. The weights before these, `21:37:19:23`, were
+even when they were set (623 tests) and no longer were at 741 to 747: 13.3 to 15.8
+minutes on shard 2 against 6.8 to 8.0 on shard 3 (gates 51568601117, 51563434454,
+51561033148 and 51555251783). The weights matter more than the number of shards: an
+even cut over five (run 51493629946) had one at 15.4 minutes and another at 6.2.
 
 **How the tests are dealt out.** Playwright cuts the suite, in its own order,
 into four consecutive pieces (`--shard`). A `serial` group is never cut. Any other
@@ -603,7 +614,9 @@ own `playwright-report-<n>`, the accessibility one inside shard 1's.
 **When to change it.**
 
 - One shard's job passes 12 minutes while another is under 8: move the weights.
-  The minutes per shard are in the result job's log.
+  The minutes per shard are in the result job's log. Work them out from the time of
+  each test in the latest gates' `e2e-results-<n>` artifacts, never from an older
+  table: weights are shares of the test count, and new specs move every boundary.
 - One passes 12 minutes and the shards already take about the same time: add a shard. Change the
   matrix list, the weights (one per shard) and the count on the check's command
   line together; `backend/__tests__/ciE2eShards.test.mjs` holds them equal.
@@ -620,14 +633,19 @@ its own part three times in a row against one database. It stops at its first fa
 pass. Shard 1 then runs the backend integration suite three times. The
 accessibility suite is not part of Burn-In, as before the split.
 
-Measured in run 51505353875 (649 tests, three passes):
+Measured in run 51585375168 (736 browser tests). Shards 1 and 4 stopped at their first
+failed pass, so for them the whole job is worked out from the passes that ran:
 
-| Shard | Tests | One pass    | Whole job                     |
-| ----- | ----- | ----------- | ----------------------------- |
-| 1     | 137   | 6.0 min     | 20.5 min, backend 0.8 of them |
-| 2     | 240   | 7.6–7.9 min | 25.4 min                      |
-| 3     | 123   | 10.4 min    | 33.6 min                      |
-| 4     | 149   | 5.0–5.1 min | 18.0 min                      |
+| Shard | Tests | One pass    | Whole job                         |
+| ----- | ----- | ----------- | --------------------------------- |
+| 1     | 133   | 5.5 min     | about 20 min, backend 0.8 of them |
+| 2     | 235   | 7.4 min     | 24.7 min                          |
+| 3     | 184   | 8.6 min     | 28.0 min                          |
+| 4     | 184   | 8.3–8.5 min | about 27 min                      |
+
+Every pass uses the database the passes before it left. A test can therefore fail from
+the second pass on because of what a later test in the same shard left behind, and never
+fail in the browser job.
 
 Two shards run at a time (`max-parallel: 2`), so Burn-In takes about 55 minutes
 from start to finish. The weekly run and a normal gate each use eight runners for
@@ -641,8 +659,12 @@ number of passes, fails unless every pass holds every browser test, run and pass
 exactly once. Critical Jobs Ran watches both jobs on the weekly run.
 
 Playwright retries a failed test twice in CI (`playwright.config.ts`), in Burn-In as
-in the browser job. A test that fails and then passes on a retry is listed as flaky
-in the shard's log and does not turn Burn-In red.
+in the browser job. The browser job accepts a test that passes on a retry. Burn-In does
+not (Equoria-vf5xx): its script sets `PW_FAIL_ON_FLAKY=1`, which switches on Playwright's
+`failOnFlakyTests`, so the pass fails and its shard stops there. The result job names the
+test, as `passed only on a retry`; the shard's log has the error of the first try. Fix
+the test or the bug it found; do not unset the variable. Proven in run 51585375168 with
+a planted test that failed once.
 
 When a shard's job passes 45 of its 60 minutes, add a shard to both jobs. The browser
 job's own rule (12 minutes) asks for one sooner.
