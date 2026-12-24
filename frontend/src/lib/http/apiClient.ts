@@ -19,6 +19,7 @@
  */
 
 import authSessionState from '../authSessionState.js';
+import { leaveToOtherPlayer, playerOnPage } from '../keptPage';
 import type { ApiError, ApiResponse, RenewalOutcome } from './types.js';
 import { refreshAcrossTabs } from './crossTabRefresh.js';
 
@@ -209,8 +210,39 @@ export async function getCsrfToken(): Promise<string> {
 }
 
 /**
+ * Requests that are not the page's player's own, so they carry no name and their
+ * answer always arrives (Equoria-111ea): signing in or up and the emailed links work
+ * without a player, the profile read is how a page learns who is signed in, and its
+ * callers compare the player it names (hooks/useAuth.ts, useEventStream.ts).
+ */
+const requestsOfNobody = [
+  'GET /api/v1/auth/profile',
+  'POST /api/v1/auth/logout',
+  'POST /api/v1/auth/login',
+  'POST /api/v1/auth/login/verify-code',
+  'POST /api/v1/auth/register',
+  'POST /api/v1/auth/forgot-password',
+  'POST /api/v1/auth/reset-password',
+  'GET /api/v1/auth/verify-email',
+  'GET /api/v1/auth/email-change/confirm',
+];
+
+function belongsToPlayer(endpoint: string, options: RequestInit): boolean {
+  const [pathOnly] = endpoint.split(/[?#]/);
+  return !requestsOfNobody.includes(`${(options.method || 'GET').toUpperCase()} ${pathOnly}`);
+}
+
+/** Neither a value nor an error: either would run what a page does with its answers. */
+const noAnswer = <T>(): Promise<T> => new Promise<T>(() => {});
+
+/**
  * Base fetch wrapper with cookie credentials
  * Features: Auto-retry on 401, Rate limiting (429) handling, CSRF token injection
+ *
+ * A request belongs to the player whose page sends it (Equoria-111ea). It names her,
+ * so the server refuses it when somebody else is signed in by then; and once she is
+ * no longer the one on the page its answer, good or bad, is never given out. A page
+ * without a player yet names nobody and gets every answer.
  */
 export async function fetchWithAuth<T>(
   endpoint: string,
@@ -218,6 +250,30 @@ export async function fetchWithAuth<T>(
   retryCount = 0,
   /** Return the whole JSON envelope instead of its `data` (paged reads need `pagination`). */
   envelope = false
+): Promise<T> {
+  const asker = belongsToPlayer(endpoint, options) ? playerOnPage() : null;
+  if (asker === null) return send<T>(endpoint, options, retryCount, envelope);
+
+  // Named once: a replay after a renewal or a new CSRF token is still hers.
+  const headers = { ...(options.headers as Record<string, string>), 'X-Equoria-Player': asker };
+  try {
+    const answer = await send<T>(endpoint, { ...options, headers }, retryCount, envelope);
+    return playerOnPage() === asker ? answer : noAnswer<T>();
+  } catch (error) {
+    if (playerOnPage() !== asker) return noAnswer<T>();
+    if ((error as ApiError).code === 'differentPlayer') {
+      leaveToOtherPlayer();
+      return noAnswer<T>();
+    }
+    throw error;
+  }
+}
+
+async function send<T>(
+  endpoint: string,
+  options: RequestInit,
+  retryCount: number,
+  envelope: boolean
 ): Promise<T> {
   const url = `${apiBaseUrl}${endpoint}`;
 
@@ -265,7 +321,7 @@ export async function fetchWithAuth<T>(
         const renewal = await refreshAccessToken();
         if (renewal.state === 'renewed') {
           // Retry the original request
-          return fetchWithAuth<T>(endpoint, options, retryCount + 1, envelope);
+          return send<T>(endpoint, options, retryCount + 1, envelope);
         }
         // Still signed in: only this request fails (Equoria-zvgzh).
         if (renewal.state === 'unavailable') throw renewal.error;
@@ -288,7 +344,7 @@ export async function fetchWithAuth<T>(
         .catch(() => ({}));
       if (body?.code === 'invalidCsrfToken') {
         authSessionState.invalidate();
-        return fetchWithAuth<T>(endpoint, options, retryCount + 1, envelope);
+        return send<T>(endpoint, options, retryCount + 1, envelope);
       }
     }
 

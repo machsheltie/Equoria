@@ -17,7 +17,8 @@
  */
 import { rosterOwner } from '@/lib/rosterPlace';
 
-const signedInKey = 'equoria:signedInPlayer';
+/** Other tabs hear of a change of player by the `storage` event of this key. */
+export const signedInKey = 'equoria:signedInPlayer';
 
 interface PageOwner {
   playerId: string;
@@ -84,6 +85,34 @@ export function noteSignedOut(playerId = drawnFor ? drawnFor.playerId : openedFo
 
 /** The player whose page this is, or null for a page that never had one. */
 export const pagePlayer = (): string | null => drawnFor?.playerId ?? null;
+
+/** The player signed in on this page, or null: nobody yet, or her sign-in ended here. */
+export const playerOnPage = (): string | null =>
+  drawnFor && !drawnFor.signedOut ? drawnFor.playerId : null;
+
+/**
+ * True when a player is still on this open page although the browser names another
+ * one, or did while she was on it (Equoria-111ea). Nobody named is not another
+ * player.
+ */
+export function isPageOfAnother(): boolean {
+  if (!drawnFor || drawnFor.signedOut) return false;
+  const named = signedInPlayer();
+  return drawnFor.changedHands || (named !== null && named !== drawnFor.playerId);
+}
+
+/**
+ * Hide this page at once and open the start page for the player who is signed in
+ * now. Once only, however many answers and events say so.
+ */
+export function leaveToOtherPlayer(): void {
+  const { dataset } = document.documentElement;
+  if (dataset.hidePage) return;
+  dataset.hidePage = 'true'; // index.css
+  // Hidden for good: Back must load it again, also for the player it was drawn for.
+  if (drawnFor) drawnFor = { ...drawnFor, changedHands: true };
+  window.location.assign('/');
+}
 
 /**
  * True when the answer to a question asked while `asker` was signed in, naming

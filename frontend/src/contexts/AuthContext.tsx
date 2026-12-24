@@ -26,7 +26,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useProfile, useLogout, useVerificationStatus, User, UserRole } from '../hooks/useAuth';
 import { useRenewalHold } from '../hooks/useRenewalHold';
 import type { ApiError } from '../lib/api-client';
-import { noteOnPage } from '../lib/keptPage';
+import { isPageOfAnother, leaveToOtherPlayer, noteOnPage, signedInKey } from '../lib/keptPage';
 import { endSession, forceLogoutStorageKey, subscribeSessionEnd } from '../lib/sessionEnd';
 
 /**
@@ -186,8 +186,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // revoked this tab's session too. End it through the same path as an expired
   // session (clear cache + /login). Only the setItem half carries a value; the
   // removeItem half (newValue === null) is ignored.
+  //
+  // Equoria-111ea: another player signed in in another tab. This page is still the
+  // first one's, so it goes to the start page. The name is read now, not taken from
+  // the event, which may be late; a name that was only removed is a log-out.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
+      if (event.key === signedInKey) {
+        if (isPageOfAnother()) leaveToOtherPlayer();
+        return;
+      }
       if (event.key !== forceLogoutStorageKey || event.newValue === null) return;
       endSession(queryClient, 'signed-out-elsewhere');
     };

@@ -8,9 +8,17 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
-import { isOldAnswer, noteSignedIn, noteSignedOut, signedInPlayer } from '@/lib/keptPage';
+import {
+  isOldAnswer,
+  isPageOfAnother,
+  leaveToOtherPlayer,
+  noteSignedIn,
+  noteSignedOut,
+  playerOnPage,
+  signedInPlayer,
+} from '@/lib/keptPage';
 import { claimRosterPlace, forgetRosterPlace } from '@/lib/rosterPlace';
-import { isSignInOverError } from '@/lib/sessionEnd';
+import { endSession, isSignInOverError } from '@/lib/sessionEnd';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -123,6 +131,8 @@ async function readProfile(context: QueryFunctionContext): Promise<{ user: User 
       if (playerId) {
         claimRosterPlace(playerId);
         noteSignedIn(playerId);
+        // An open page of another player: all else on it is still hers (Equoria-111ea).
+        if (isPageOfAnother()) leaveToOtherPlayer();
       }
       return profile;
     } catch (error) {
@@ -152,11 +162,21 @@ export function useProfile() {
   });
 }
 
+/**
+ * Somebody signs in on a page where another player still is: that player's sign-in
+ * ends here first, with everything read for her (Equoria-111ea).
+ */
+function endOtherPlayersSignIn(queryClient: QueryClient, playerId: string): void {
+  const onPage = playerOnPage();
+  if (onPage !== null && onPage !== playerId) endSession(queryClient, 'signed-out-elsewhere');
+}
+
 /** Seed the identity and verification caches after a session is issued. */
 async function seedAuthenticatedSession(
   queryClient: QueryClient,
   result: AuthenticatedSessionResult
 ): Promise<void> {
+  endOtherPlayersSignIn(queryClient, result.user.id);
   // Synchronously replace cached profile/verification truth before a page
   // navigates so guards never act on a prior account in the same tab.
   // AuthProvider names her in the browser as soon as she is on the page.
@@ -231,6 +251,7 @@ export function useRegister() {
     onSuccess: (result) => {
       // Equoria-nqky1: only seed cached profile when registration opened a session.
       if (result.sessionIssued !== false && result.user) {
+        endOtherPlayersSignIn(queryClient, result.user.id);
         claimRosterPlace(result.user.id);
         queryClient.setQueryData<{ user: User } | undefined>(['profile'], { user: result.user });
       }

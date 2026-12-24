@@ -295,6 +295,8 @@ test('another player signed in in another tab: Back shows nothing of hers', asyn
   await other.getByTestId('logout-button').click();
   await other.waitForURL('**/login');
   await signIn(other, players.second, secondCoins);
+  // The open tab moves on by itself (Equoria-111ea); Back is pressed after that.
+  await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
 
   await backTo(page, bank);
 
