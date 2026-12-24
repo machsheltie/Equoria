@@ -13,6 +13,9 @@
  *   - Legacy anchors for bayBlackDistribution: A+ 200, A 500, At 800, each
  *     drawn inside its own band so the variation cannot move a horse into
  *     another legacy band.
+ *   - A foal's bayBlackDistribution also stays in the bands its breed has, and is
+ *     only sometimes a wild bay or seal brown one when neither parent's is
+ *     (drawInheritedBlackDistribution).
  *   - The draws use their own random source (`cryptoRandom`, or an injected
  *     one), never Math.random and never a caller's game rng, so adding them
  *     cannot change any existing roll.
@@ -205,6 +208,86 @@ export function drawTendencyAround(
 /** The average of two parent values (the foal's centre, before its own variation). */
 export function parentAverage(sireValue, damValue) {
   return (sireValue + damValue) / 2;
+}
+
+/**
+ * How often a foal keeps a wild bay (A+) or seal brown (At) value when neither
+ * parent has one: Wild Bay foals of two ordinary bays are rare (owner
+ * Q-DESK-1098, 2026-12-23), seal brown ones as common as in the live game.
+ */
+const unparentedBandKeep = Object.freeze({ 'A+': 1 / 8, At: 2 / 5 });
+
+const bandNames = Object.freeze(Object.keys(legacyAgoutiBands));
+
+/** The band a bayBlackDistribution value lies in, or null for anything else. */
+export function agoutiBandOf(value) {
+  return (
+    bandNames.find(band => {
+      const [low, high] = legacyAgoutiBands[band];
+      return value >= low && value <= high;
+    }) ?? null
+  );
+}
+
+/** The bands a breed's allowed Agouti pairs can show; every band when they name none. */
+function allowedAgoutiBands(allowedAgoutiPairs) {
+  const shown = (Array.isArray(allowedAgoutiPairs) ? allowedAgoutiPairs : []).map(pair =>
+    legacyAgoutiAnchorAllele({ A_Agouti: pair }),
+  );
+  const allowed = bandNames.filter(band => shown.includes(band));
+  return allowed.length > 0 ? allowed : bandNames;
+}
+
+function nearestBand(value, bands) {
+  const distance = band => {
+    const [low, high] = legacyAgoutiBands[band];
+    return Math.max(low - value, value - high);
+  };
+  return bands.reduce((best, band) => (distance(band) < distance(best) ? band : best));
+}
+
+/**
+ * A value inside one band: around the parents' average, else around the band's
+ * own anchor, else the anchor itself. A band draw that runs out of attempts
+ * therefore never leaves a foal without a value.
+ */
+function drawInsideBand(center, band, rng) {
+  const [low, high] = legacyAgoutiBands[band];
+  for (const from of [center, legacyAgoutiAnchors[band]]) {
+    try {
+      return drawTendencyAround(from, rng, { low, high });
+    } catch (error) {
+      if (error?.message !== 'tendencyDrawExhausted') {
+        throw error;
+      }
+    }
+  }
+  return legacyAgoutiAnchors[band];
+}
+
+/**
+ * A foal's bayBlackDistribution: the parents' average plus the birth variation,
+ * moved into the nearest band its breed has when it falls outside them. A wild
+ * bay or seal brown value that neither parent has is kept only sometimes; the
+ * rest are drawn again among the ordinary bays, when the breed has those.
+ *
+ * @param {{ sireValue: number, damValue: number, rng: () => number,
+ *   allowedAgoutiPairs?: string[] }} input - the foal breed's allowedAlleles.A_Agouti
+ * @returns {number}
+ */
+export function drawInheritedBlackDistribution({ sireValue, damValue, rng, allowedAgoutiPairs }) {
+  const center = parentAverage(sireValue, damValue);
+  const value = drawTendencyAround(center, rng);
+  const band = agoutiBandOf(value);
+  const bands = allowedAgoutiBands(allowedAgoutiPairs);
+  if (!bands.includes(band)) {
+    return drawInsideBand(center, nearestBand(value, bands), rng);
+  }
+  const fromParent = [sireValue, damValue].some(parent => agoutiBandOf(parent) === band);
+  if (band === 'A' || fromParent || !bands.includes('A') || rng() < unparentedBandKeep[band]) {
+    return value;
+  }
+  return drawInsideBand(center, 'A', rng);
 }
 
 /**

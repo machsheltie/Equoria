@@ -195,7 +195,7 @@ export function inheritLocus(locus, sireAllelePair, damAllelePair, rng, disallow
  * @param {Object} parentPairs - locus → { sire: string[], dam: string[] } alleles
  * @returns {Object} genotype with breed restrictions applied
  */
-function enforceBreedRestrictions(
+export function enforceBreedRestrictions(
   foalGenotype,
   foalBreedProfile,
   disallowedMap = {},

@@ -1,0 +1,132 @@
+/**
+ * appearanceParentGenome.mjs
+ *
+ * A parent's appearance genome, ready to breed from (Equoria-8xxnf.37). Most
+ * living horses came from the old genotype, which never said which genes sit on
+ * the same copy of a chromosome, and the breeding code refuses to guess
+ * (appearanceMeiosis.mjs). So that such a horse can still have foals:
+ *
+ *   - the stored record is used when it is current, else it is rebuilt from the
+ *     horse's genotype;
+ *   - an arrangement the data leave open is chosen once per horse and chromosome,
+ *     the way a founder's is (appearancePhaseAssignment.mjs), from a random source
+ *     seeded by the horse id: every foal of that horse sees the same one, and
+ *     nothing is written to the parent. An arrangement a living horse could have
+ *     is preferred, and copies that are already known stay as they are;
+ *   - genes with no known chromosome (an old splash with no exact type) are
+ *     handed back apart, because no linkage or phase is known for them
+ *     (appearanceFoalGenes.mjs passes them on).
+ *
+ * Dark until the genetics cutover (Q-GEN-CUTOVER). Pure: no database access.
+ */
+
+import { parentChromosomeCopies } from './appearanceMeiosis.mjs';
+import { samplePhaseArrangement } from './appearancePhaseAssignment.mjs';
+import { isViableChromosome } from './appearanceFoalViability.mjs';
+import {
+  buildAppearanceGenomeRecord,
+  readAppearanceGenomeRecord,
+} from './appearanceGenomeRecord.mjs';
+import { seededTendencyRandom } from './appearanceTendencyModel.mjs';
+
+/** Part of the seed: a new number would give every such horse a new arrangement. */
+const arrangementSeedVersion = 1;
+
+function refused(reason, details = {}) {
+  return { status: 'refused', reason, ...details };
+}
+
+/** The chromosome with every call on a copy, or null when no arrangement is possible. */
+function settledChromosome(chromosome, chromosomeId, horseId) {
+  const byId = new Map();
+  const dosage = new Map();
+  const add = ({ dosage: copies = 1, ...call }) => {
+    byId.set(call.variantId, byId.get(call.variantId) ?? call);
+    dosage.set(call.variantId, (dosage.get(call.variantId) ?? 0) + copies);
+  };
+  chromosome.copies.forEach(copy => copy.phasedVariants.forEach(add));
+  chromosome.unphasedCalls.forEach(add);
+  // Sorted, so the choice does not depend on the order the genotype was stored in.
+  const calls = [...dosage]
+    .map(([variantId, copies]) => ({ variantId, dosage: copies }))
+    .sort((a, b) => (a.variantId < b.variantId ? -1 : 1));
+  const keepsKnownCopies = arrangement =>
+    chromosome.copies.every((copy, i) =>
+      copy.phasedVariants.every(call => arrangement[i].includes(call.variantId)),
+    );
+  const sample = accept =>
+    samplePhaseArrangement(
+      calls,
+      seededTendencyRandom(horseId, `arrangement:${chromosomeId}`, arrangementSeedVersion),
+      {
+        copyCount: chromosome.copies.length,
+        transPairs: (chromosome.phaseConstraints ?? []).map(c => c.variantIds),
+        accept,
+      },
+    );
+  const arrangement =
+    sample(copies => keepsKnownCopies(copies) && isViableChromosome(copies)) ??
+    sample(keepsKnownCopies);
+  if (arrangement === null) {
+    return null;
+  }
+  const copies = chromosome.copies.map((copy, i) => {
+    const known = new Map(copy.phasedVariants.map(call => [call.variantId, call]));
+    return {
+      ...copy,
+      // A chosen arrangement was not observed, and says so.
+      phasedVariants: arrangement[i].map(
+        id => known.get(id) ?? { ...byId.get(id), phaseQuality: 'UNKNOWN' },
+      ),
+    };
+  });
+  return { copies, unphasedCalls: [], phaseResolution: 'RESOLVED' };
+}
+
+function currentGenome({ sex, colorGenotype, appearanceGenome }) {
+  const stored = readAppearanceGenomeRecord(appearanceGenome, { colorGenotype, sex });
+  if (stored.state === 'current') {
+    return { source: 'stored', genome: stored.record.genome };
+  }
+  return {
+    source: 'rebuilt',
+    genome: buildAppearanceGenomeRecord(colorGenotype, sex)?.genome ?? null,
+  };
+}
+
+/**
+ * @param {{ id: number, sex: string, colorGenotype: unknown, appearanceGenome: unknown }} parent
+ *   the parent's row; never changed
+ * @returns {{ status: 'ready', genome: object, unplaced: object[], source: 'stored'|'rebuilt' }
+ *   | { status: 'refused', reason: string }} never throws
+ */
+export function readyParentGenome(parent) {
+  try {
+    const { genome, source } = currentGenome(parent);
+    if (genome === null) {
+      return refused('parentGenomeUnusable');
+    }
+    if (genome.sexChromosomes === 'UNKNOWN') {
+      return refused('parentSexChromosomesUnknown');
+    }
+    const chromosomes = {};
+    for (const [chromosomeId, chromosome] of Object.entries(genome.chromosomes)) {
+      const settled =
+        parentChromosomeCopies(genome, chromosomeId).status === 'ready'
+          ? chromosome
+          : settledChromosome(chromosome, chromosomeId, parent.id);
+      if (settled === null) {
+        return refused('parentPhaseUnresolved');
+      }
+      chromosomes[chromosomeId] = settled;
+    }
+    return {
+      status: 'ready',
+      genome: { ...genome, chromosomes, unplacedCalls: [] },
+      unplaced: genome.unplacedCalls,
+      source,
+    };
+  } catch (error) {
+    return refused('parentGenomeUnusable', { error });
+  }
+}

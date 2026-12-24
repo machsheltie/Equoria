@@ -2,16 +2,17 @@
  * appearancePigmentConditionedDraw.mjs
  *
  * Genetics Equoria-8xxnf.9: a foundation pigment draw conditioned on
- * realized-score bands, for legacy seeding (spec §17). An existing horse's
- * shade name states a band on one or two axes; its pigment block is drawn
+ * realized-score bands, for legacy seeding (spec §17) and, since
+ * Equoria-8xxnf.36, for a new horse without parents. The shade name a horse
+ * shows states a band on one or two axes; its pigment block is drawn
  * from the founder distribution restricted to those bands, so it keeps its
  * name, and the rest of the block follows from the covariance. Under q439's
  * spread a stated extreme (a Liver Chestnut with rabicano, say) is rare
  * enough that redrawing whole founders until one fits would often fail, so
  * the bands are sampled directly.
  *
- * Dark until the cutover (q404, q440): only appearancePigmentRecord.mjs
- * imports it. Pure: no database access.
+ * New horses store the result, but nothing reads it until the cutover (q404,
+ * q440): only appearancePigmentRecord.mjs imports it. Pure: no database access.
  */
 
 import { inverseStandardNormal } from './appearanceTendencyModel.mjs';

@@ -53,6 +53,7 @@ import {
   appearanceTendencyModelVersion,
   appearanceTendencyTraits,
   breedTendencyMeanStatuses,
+  drawInheritedBlackDistribution,
   drawTendencyAround,
   legacyAgoutiAnchorAllele,
   legacyAgoutiAnchors,
@@ -241,12 +242,13 @@ const shownFlagBounds = Object.freeze({
 });
 
 /**
- * A founder's sooty, pangare or flaxen value, on the side of the expression score
- * its coat shows. Only a `derived` mean stands for the share of horses that show
- * the trait, so only there does the split leave the breed average in place; any
- * other mean, no evidence, or a side the mean cannot reach takes the free draw.
+ * A sooty, pangare or flaxen value on the side of the expression score the coat
+ * shows, around a founder's breed mean or a foal's parents' average. Only a
+ * `derived` mean stands for the share of horses that show the trait, so only
+ * there does the split leave the average in place; any other mean, no evidence,
+ * or a side the mean cannot reach takes the free draw.
  */
-function drawFounderModifier({ value, status }, evidence, rng) {
+function drawShownModifier({ value, status }, evidence, rng) {
   const bounds = status === 'derived' ? shownFlagBounds[evidence] : undefined;
   if (bounds) {
     try {
@@ -296,7 +298,7 @@ export function buildBreedSeedTendencyRecord({
       values[trait] =
         trait === 'bayBlackDistribution'
           ? drawFounderBlackDistribution(means.values[trait], colorGenotype, phenotype, rng)
-          : drawFounderModifier(breedMeans[trait], evidence[trait], rng);
+          : drawShownModifier(breedMeans[trait], evidence[trait], rng);
     }
     const priors = { rabicanoPrevalence, pigmentPriorScores, rng };
     const pigment =
@@ -319,10 +321,12 @@ export function buildBreedSeedTendencyRecord({
 
 /**
  * A foal: for each tendency independently, the average of its parents' values
- * plus the birth variation. A parent without a current record quarantines the
- * foal's record (never a guess, never the breed mean). The pigment block
- * follows from the parents' pigment blocks (Equoria-8xxnf.9); `relatedness`
- * carries the parents' inbreeding coefficients for Mendelian sampling. The
+ * plus the birth variation. Black distribution also stays in the bands of
+ * `allowedAgoutiPairs` (the foal breed's allowedAlleles.A_Agouti), when given. A
+ * parent without a current record quarantines the foal's record (never a guess,
+ * never the breed mean). The pigment block follows from the parents' pigment
+ * blocks (Equoria-8xxnf.9); `relatedness` carries the parents' inbreeding
+ * coefficients for Mendelian sampling. The
  * ordinary-white and development blocks follow from the parents' ordinary-
  * white breeding values only (Equoria-8xxnf.13), with the foal's own
  * white-pattern genes (`colorGenotype`) and, when given, its own live words
@@ -330,7 +334,7 @@ export function buildBreedSeedTendencyRecord({
  *
  * @param {{ sireTendencies: unknown, damTendencies: unknown, rng?: () => number,
  *   relatedness?: { sireInbreeding?: number, damInbreeding?: number },
- *   colorGenotype?: unknown, phenotype?: unknown }} input
+ *   allowedAgoutiPairs?: string[], colorGenotype?: unknown, phenotype?: unknown }} input
  * @returns {object} the record; never throws
  */
 export function buildInheritedTendencyRecord({
@@ -338,12 +342,12 @@ export function buildInheritedTendencyRecord({
   damTendencies,
   rng = cryptoRandom,
   relatedness = {},
+  allowedAgoutiPairs,
   colorGenotype,
   phenotype,
 }) {
   return inheritedRecord(
-    sireTendencies,
-    damTendencies,
+    { sireTendencies, damTendencies, allowedAgoutiPairs },
     () => rng,
     (sirePigment, damPigment) =>
       buildInheritedPigmentBlock({ sirePigment, damPigment, rng, relatedness }),
@@ -365,7 +369,13 @@ export function buildInheritedTendencyRecord({
  * tendency, `pigmentFor(sirePigment, damPigment)` builds the pigment block and
  * `whiteFor(sireWhite, damWhite)`, when given, the ordinary-white blocks.
  */
-function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor, whiteFor, hairFor) {
+function inheritedRecord(
+  { sireTendencies, damTendencies, allowedAgoutiPairs },
+  rngFor,
+  pigmentFor,
+  whiteFor,
+  hairFor,
+) {
   try {
     const sire = readAppearanceTendencyRecord(sireTendencies);
     const dam = readAppearanceTendencyRecord(damTendencies);
@@ -380,8 +390,17 @@ function inheritedRecord(sireTendencies, damTendencies, rngFor, pigmentFor, whit
     }
     const values = {};
     for (const trait of appearanceTendencyTraits) {
-      const center = parentAverage(sire.record.values[trait], dam.record.values[trait]);
-      values[trait] = drawTendencyAround(center, rngFor(trait));
+      const [sireValue, damValue] = [sire.record.values[trait], dam.record.values[trait]];
+      const traitRng = rngFor(trait);
+      values[trait] =
+        trait === 'bayBlackDistribution'
+          ? drawInheritedBlackDistribution({
+              sireValue,
+              damValue,
+              allowedAgoutiPairs,
+              rng: traitRng,
+            })
+          : drawTendencyAround(parentAverage(sireValue, damValue), traitRng);
     }
     const pigment = pigmentFor(sire.record.pigment, dam.record.pigment);
     const white = whiteFor?.(sire.record.ordinaryWhite, dam.record.ordinaryWhite);
@@ -424,7 +443,8 @@ export function awaitsParentTendencies(stored) {
  * horse's own words (Equoria-8xxnf.13).
  *
  * @param {{ horseId: number, sireTendencies: unknown, damTendencies: unknown,
- *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } }} input
+ *   relatedness?: { sireInbreeding?: number, damInbreeding?: number },
+ *   allowedAgoutiPairs?: string[] }} input
  * @returns {object} the record; never throws
  */
 export function buildLateInheritedTendencyRecord({
@@ -432,10 +452,10 @@ export function buildLateInheritedTendencyRecord({
   sireTendencies,
   damTendencies,
   relatedness = {},
+  allowedAgoutiPairs,
 }) {
   return inheritedRecord(
-    sireTendencies,
-    damTendencies,
+    { sireTendencies, damTendencies, allowedAgoutiPairs },
     trait => seededTendencyRandom(horseId, trait),
     // The same rule, seeded stream and relatedness as the pigment backfill
     // (buildLateInheritedPigmentBlock), so whichever backfill finishes the
@@ -468,6 +488,50 @@ export function legacySeedEvidence({ colorGenotype, phenotype }) {
     evidence[trait] = flag === true ? 'upper' : flag === false && couldShow ? 'lower' : 'none';
   }
   return evidence;
+}
+
+/**
+ * A foal's record with its sooty, pangare and flaxen values on the side of the
+ * expression score its coat shows (Equoria-8xxnf.37), drawn around its parents'
+ * average like the values it replaces; nothing else in the record changes. Run it
+ * once the foal's markings are known: flaxen counts only on a chestnut. A value
+ * already on its side, a trait with no evidence and one whose breed mean is not
+ * `derived` (`breedMeans`, the foal breed's appearanceTendencyMeans) are kept.
+ * So is the whole record when it or a parent's is not current, or a draw fails.
+ *
+ * @param {unknown} record - the foal's record; never changed
+ * @param {{ sireTendencies: unknown, damTendencies: unknown, phenotype: unknown,
+ *   breedMeans?: unknown, rng?: () => number }} input
+ * @returns {unknown} the record; never throws
+ */
+export function withFlaggedTendencies(
+  record,
+  { sireTendencies, damTendencies, phenotype, breedMeans, rng = cryptoRandom },
+) {
+  const [foal, sire, dam] = [record, sireTendencies, damTendencies].map(
+    readAppearanceTendencyRecord,
+  );
+  if ([foal, sire, dam].some(read => read.state !== 'current')) {
+    return record;
+  }
+  const evidence = legacySeedEvidence({ colorGenotype: null, phenotype });
+  const values = { ...record.values };
+  try {
+    for (const trait of Object.keys(legacyFlags)) {
+      const side = shownFlagBounds[evidence[trait]];
+      const status = breedMeans?.[trait]?.status ?? 'derived';
+      const fits = side && values[trait] >= side.low && values[trait] <= side.high;
+      if (side && !fits && status === 'derived') {
+        const value = parentAverage(sire.record.values[trait], dam.record.values[trait]);
+        const drawn = drawShownModifier({ value, status }, evidence[trait], rng);
+        // Parents too far away to reach the side: its nearest edge, so the coat still agrees.
+        values[trait] = Math.min(side.high, Math.max(side.low, drawn));
+      }
+    }
+  } catch {
+    return record;
+  }
+  return { ...record, values };
 }
 
 /** The part of the breed distribution a piece of evidence points to. */
