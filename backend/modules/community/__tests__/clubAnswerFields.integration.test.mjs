@@ -125,21 +125,6 @@ describe('club answers list only the fields a screen uses', () => {
     expect(membership.club._count).toEqual({ members: 2 });
   });
 
-  it('POST /api/v1/clubs', async () => {
-    const res = await post('/api/v1/clubs', players.outsider, {
-      name: `TestFixture-ClubFields-${randomBytes(6).toString('hex')}`,
-      type: 'discipline',
-      category: 'Dressage',
-      description: 'Created by the field list test',
-    });
-    if (res.body?.data?.club?.id) {
-      createdClubIds.push(res.body.data.club.id);
-    }
-
-    expect(res.status).toBe(201);
-    expect(keysOf(res.body.data.club)).toEqual(clubKeys);
-  });
-
   it('POST /api/v1/clubs/:id/join answers the membership alone', async () => {
     const res = await post(`/api/v1/clubs/${club.id}/join`, players.joiner);
 

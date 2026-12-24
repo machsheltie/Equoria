@@ -14,7 +14,7 @@
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { createClub } from '../controllers/clubController.mjs';
+import { createClubTx } from '../services/clubCreation.mjs';
 import {
   clubStartingTreasury,
   clubWeeklyPay,
@@ -37,22 +37,6 @@ afterAll(async () => {
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'user');
   await cleanup.run();
 }, 60000);
-
-function fakeRes() {
-  const res = {
-    statusCode: 200,
-    body: null,
-    status(code) {
-      res.statusCode = code;
-      return res;
-    },
-    json(body) {
-      res.body = body;
-      return res;
-    },
-  };
-  return res;
-}
 
 async function makeUser() {
   const tag = uid();
@@ -98,23 +82,17 @@ async function balanceOf(clubId) {
 }
 
 describe('club treasury: starting coins (Q-DESK-800)', () => {
-  it('a club created through the club page starts with 100,000 coins', async () => {
-    const leader = await makeUser();
-    const res = fakeRes();
-    await createClub(
-      {
-        user: { id: leader.id },
-        body: {
-          name: `${prefix}-${uid()}`,
-          type: 'discipline',
-          category: 'Dressage',
-          description: 'A new club',
-        },
-      },
-      res,
+  // Owner ruling chat-1224-club-founding (2026-12-24, Equoria-nsgsk): only the Owner creates clubs.
+  // Old contract: a player created this one through the club page. The coins are the same.
+  it('a club the Owner creates starts with 100,000 coins', async () => {
+    const { id: clubId } = await prisma.$transaction(tx =>
+      createClubTx(tx, {
+        name: `${prefix}-${uid()}`,
+        type: 'discipline',
+        category: 'Dressage',
+        description: 'A new club',
+      }),
     );
-    expect(res.statusCode).toBe(201);
-    const clubId = res.body.data.club.id;
     clubIds.push(clubId);
 
     expect(clubStartingTreasury).toBe(100_000);

@@ -170,6 +170,10 @@ describe('staff capabilities (Equoria-puj1e.2)', () => {
       expect(hasCapability('user', 'thread.pin')).toBe(false);
     });
 
+    it('lets only the owner create a club (chat-1224-club-founding, Equoria-nsgsk)', () => {
+      expect(rolesWithCapability('clubs.create')).toEqual(['owner']);
+    });
+
     it('lets only the owner see hidden traits', () => {
       expect(hasCapability('owner', 'traits.hidden.view')).toBe(true);
       expect(hasCapability('admin', 'traits.hidden.view')).toBe(false);

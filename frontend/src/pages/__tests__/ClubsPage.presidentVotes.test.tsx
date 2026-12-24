@@ -244,6 +244,25 @@ describe('past President votes', () => {
     ]);
   });
 
+  it('never says a president stayed in a month the club had none (Equoria-nsgsk)', async () => {
+    stubClub();
+    server.use(
+      http.get(`${CLUBS}/101/vote-results`, () =>
+        pageOf([
+          { ...line(2, '2027-02', null, null, true), presidentStayed: false },
+          { ...line(1, '2027-01', null, null), presidentStayed: false },
+        ])
+      )
+    );
+    await openMyClubTab();
+
+    const rows = await within(await pastVotes()).findAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'February 2027Nobody was left in the run-off, so nobody was elected.',
+      'January 2027No votes, so nobody was elected.',
+    ]);
+  });
+
   it('shows loading, not "none", while the past votes are on their way', async () => {
     stubClub();
     server.use(

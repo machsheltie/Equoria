@@ -1,7 +1,7 @@
 /**
  * Equoria-masgo: the staff module's start-up ports fail closed until the app fills them.
  *
- * The staff routes reach other modules' rules and tools through six ports, because the
+ * The staff routes reach other modules' rules and tools through ports, because the
  * staff module cannot import those modules without a cycle. Only the app layer fills them:
  * backend/app/routers.mjs calls each register* in buildRouters. Unfilled, every port throws
  * a clear error rather than answer with nothing, so a script or test that skips the app
@@ -17,9 +17,11 @@
  */
 
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
 
 import prisma from '../../packages/database/prismaClient.mjs';
 import { declinePendingRequestsForSire, horseNameRejectionReason } from '../modules/horses/index.mjs';
+import { createClubTx } from '../modules/community/index.mjs';
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
 import { processWeeklySalaries, replayGroomPayrollTx } from '../modules/grooms/index.mjs';
 import { replayRiderPayrollTx } from '../modules/riders/index.mjs';
@@ -76,6 +78,24 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
 
     port.registerStudRequestDecline(declinePendingRequestsForSire);
     expect(await port.declineStudRequestsTx(prisma, params)).toEqual([]);
+  });
+
+  it('creating a club: throws unregistered; registered, runs the community function in the transaction', async () => {
+    const port = await freshPort('clubCreationPort.mjs');
+    const input = { name: `TestFixture-port-${randomUUID()}`, type: 'breed', category: 'Morgan', description: 'x' };
+    await expect(port.createClub(prisma, input)).rejects.toThrow('Creating a club was not registered at start-up');
+
+    port.registerClubCreation(createClubTx);
+    const undo = new Error('undo');
+    let created;
+    await expect(
+      prisma.$transaction(async tx => {
+        created = await port.createClub(tx, input);
+        throw undo;
+      }),
+    ).rejects.toBe(undo);
+    expect(created).toEqual({ id: expect.any(Number), ...input });
+    expect(await prisma.club.count({ where: { name: input.name } })).toBe(0);
   });
 
   it('groom payday: throws unregistered; registered, hands back the registered payday', async () => {

@@ -6,6 +6,7 @@
 
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../packages/database/prismaClient.mjs';
+import { createClubTx } from '../../modules/community/services/clubCreation.mjs';
 import { settleScheduledPrunes } from '../../utils/notificationService.mjs';
 
 const hour = 60 * 60 * 1000;
@@ -69,6 +70,30 @@ export function clubVoteFixture(prefix, cleanup) {
       },
     });
     clubIds.push(club.id);
+    return { club, ...players };
+  }
+
+  /**
+   * A club as the Owner creates it (Equoria-nsgsk): no president, and here one new member per
+   * label who joined since. `{ club, ...members }`.
+   */
+  async function makeClubWithoutPresident(...labels) {
+    const club = await prisma.$transaction(tx =>
+      createClubTx(tx, {
+        name: `${prefix}-${randomBytes(5).toString('hex')}`,
+        type: 'discipline',
+        category: 'Dressage',
+        description: 'club without a president',
+      }),
+    );
+    clubIds.push(club.id);
+    const players = {};
+    for (const label of labels) {
+      players[label] = await makePlayer(label);
+      await prisma.clubMembership.create({
+        data: { clubId: club.id, userId: players[label].id, role: 'member' },
+      });
+    }
     return { club, ...players };
   }
 
@@ -144,6 +169,7 @@ export function clubVoteFixture(prefix, cleanup) {
   return {
     makePlayer,
     makeClub,
+    makeClubWithoutPresident,
     makeVote,
     addCandidate,
     addVotes,

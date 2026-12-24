@@ -190,6 +190,38 @@ describe('StaffActionLog: the steward filter lists everyone in the ledger (STAFF
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('names a created club, and filters by creating clubs (Equoria-nsgsk)', async () => {
+    const capabilities: (string | null)[] = [];
+    server.use(
+      http.get(`${STAFF}/log`, ({ request }) => {
+        capabilities.push(new URL(request.url).searchParams.get('capability'));
+        return HttpResponse.json({
+          entries: [
+            {
+              ...entry(21, 'admin-1', 'owner', '7'),
+              capability: 'clubs.create',
+              targetType: 'club',
+              reason: null,
+              after: { id: 7, name: 'Night Riders', type: 'discipline', category: 'Dressage' },
+            },
+          ],
+          nextCursor: null,
+        });
+      }),
+      http.get(`${STAFF}/log/actors`, () => HttpResponse.json({ actors: [] })),
+      http.get(`${STAFF}/roles`, () =>
+        HttpResponse.json({ staff: [{ id: 'admin-1', username: 'Hazel', role: 'owner' }] })
+      )
+    );
+
+    const user = userEvent.setup();
+    renderAdminLedger();
+
+    expect(await screen.findByText('You created the club “Night Riders”.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Action'), 'creating clubs');
+    await waitFor(() => expect(capabilities).toContain('clubs.create'));
+  });
+
   it('formats thread.pin entries and filters by Pinning threads (Equoria-g222x)', async () => {
     const capabilities: (string | null)[] = [];
     server.use(

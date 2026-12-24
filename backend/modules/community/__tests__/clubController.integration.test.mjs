@@ -1,7 +1,7 @@
 /**
  * clubController integration tests (Equoria-rr7 coverage sprint).
  *
- * Covers: getClubs, getMyClubs, getClub, createClub, joinClub, leaveClub,
+ * Covers: getClubs, getMyClubs, getClub, joinClub, leaveClub,
  * getElections, getElectionResults.
  * Routes live under authRouter at /api/v1/clubs.
  */
@@ -162,7 +162,10 @@ describe('GET /api/v1/clubs/:id/elections', () => {
 // ─── POST /api/v1/clubs ──────────────────────────────────────────────────────────
 
 describe('POST /api/v1/clubs', () => {
-  it('returns 400 when required fields are missing', async () => {
+  // Owner ruling chat-1224-club-founding (2026-12-24, Equoria-nsgsk): players never found clubs.
+  // Old contract: a valid post made a club led by the caller (201), an invalid one got a 400.
+  it('is refused with 404 for a signed-in player, and makes no club', async () => {
+    const name = `TestFixture-Refused Club ${Date.now()}`;
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
       .post('/api/v1/clubs')
@@ -170,74 +173,10 @@ describe('POST /api/v1/clubs', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({});
+      .send({ name, type: 'discipline', category: 'Dressage', description: 'Players do not found clubs' });
 
-    expect(res.status).toBe(400);
-    expect(res.body.success).toBe(false);
-    expect(res.body.errors).toBeDefined();
-  });
-
-  it('returns 400 when the name is missing but type and category are given', async () => {
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
-    const res = await request(app)
-      .post('/api/v1/clubs')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ type: 'discipline', category: 'Dressage' });
-
-    expect(res.status).toBe(400);
-    expect(res.body.success).toBe(false);
-    expect(res.body.errors).toBeDefined();
-  });
-
-  it('returns 201 with the new club led by the caller', async () => {
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
-    const res = await request(app)
-      .post('/api/v1/clubs')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({
-        name: `TestFixture-Created Club ${Date.now()}`,
-        type: 'discipline',
-        category: 'Dressage',
-        description: 'Created over HTTP by the integration test',
-      });
-
-    const createdId = res.body?.data?.club?.id;
-    try {
-      expect(res.status).toBe(201);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.club).toBeDefined();
-      expect(res.body.data.club.leaderId).toBe(user.id);
-    } finally {
-      if (createdId) {
-        await prisma.clubMembership.deleteMany({ where: { clubId: createdId } });
-        await prisma.club.delete({ where: { id: createdId } });
-      }
-    }
-  });
-
-  it('returns 400 for invalid club type', async () => {
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
-    const res = await request(app)
-      .post('/api/v1/clubs')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({
-        name: 'Test Club',
-        type: 'invalid-type',
-        category: 'Dressage',
-        description: 'Test',
-      });
-
-    expect(res.status).toBe(400);
-    expect(res.body.success).toBe(false);
+    expect(res.status).toBe(404);
+    expect(await prisma.club.count({ where: { name } })).toBe(0);
   });
 
   it('returns 401 without auth', async () => {

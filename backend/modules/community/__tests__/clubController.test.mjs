@@ -5,7 +5,7 @@
  * jest.unstable_mockModule of prismaClient + logger to a real-DB integration
  * test against the equoria_test database.
  *
- * Coverage: getClubs, getMyClubs, createClub, getClub, joinClub, leaveClub,
+ * Coverage: getClubs, getMyClubs, getClub, joinClub, leaveClub,
  * getElections, nominate, vote, getElectionResults,
  * transferLeadership.
  *
@@ -22,7 +22,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
   getClubs,
   getMyClubs,
-  createClub,
   getClub,
   joinClub,
   leaveClub,
@@ -182,48 +181,6 @@ describe('clubController (real DB)', () => {
       const ids = h.res.jsonValue.data.clubs.map(c => c.id);
       expect(ids).toContain(breed.id);
       expect(ids).not.toContain(discipline.id);
-    });
-  });
-
-  describe('createClub', () => {
-    it('creates club and membership atomically, returns 201', async () => {
-      const user = await createUser();
-      const h = makeReqRes(user.id, {
-        body: {
-          name: `${suitePrefix}-Speed-${randomBytes(4).toString('hex')}`,
-          type: 'discipline',
-          category: 'racing',
-          description: 'Fast horses',
-        },
-      });
-      await createClub(h.req, h.res);
-
-      expect(h.res.statusValue).toBe(201);
-      expect(h.res.jsonValue.success).toBe(true);
-      const newClub = h.res.jsonValue.data.club;
-
-      // Verify the club + membership were created.
-      const clubInDb = await prisma.club.findUnique({ where: { id: newClub.id } });
-      expect(clubInDb).not.toBeNull();
-      const membership = await prisma.clubMembership.findFirst({
-        where: { clubId: newClub.id, userId: user.id },
-      });
-      expect(membership).not.toBeNull();
-      expect(membership.role).toBe('president');
-    });
-
-    it('returns 409 when club name already taken', async () => {
-      const user = await createUser();
-      const taken = await createClubInDb(user.id, { name: `${suitePrefix}-Taken-${randomBytes(4).toString('hex')}` });
-
-      const h = makeReqRes(user.id, { body: { name: taken.name } });
-      await createClub(h.req, h.res);
-
-      expect(h.res.statusValue).toBe(409);
-      expect(h.res.jsonValue).toMatchObject({
-        success: false,
-        message: expect.stringContaining('taken'),
-      });
     });
   });
 

@@ -4,8 +4,7 @@
  * SHARED-STATE NOTE (Equoria-4kp53):
  * - `createdClubId` is provisioned in a top-level beforeAll so all
  *   describes (join/leave, elections) work in any order. The
- *   `POST /api/v1/clubs` describe creates and asserts its OWN club rather
- *   than mutating the shared id.
+ *   `POST /api/v1/clubs` describe asserts that a player founds no club.
  * - The `Club Elections` describe is INTENTIONALLY SEQUENTIAL — it
  *   models the nominate → vote → results workflow,
  *   each step depending on the prior. It is consolidated below into a
@@ -26,8 +25,8 @@ describe('🏇 INTEGRATION: Club API', () => {
   // Equoria-rnbzn: per-user CSRF. csrfProtection resolves the sessionIdentifier
   // from req.user.id (csrf.mjs#resolveSessionIdentifier), so each user that
   // performs a mutation needs its OWN token, bound by passing its accessToken
-  // cookie to fetchCsrf AFTER the token exists. Both the leader (creates clubs /
-  // elections, casts votes) and the member (joins, leaves, self-nominates)
+  // cookie to fetchCsrf AFTER the token exists. Both the leader (casts
+  // votes) and the member (joins, leaves, self-nominates)
   // mutate, so we hold a token for each — a single shared token would 403 the
   // other user's mutations against the fallback salt.
   let __csrfLeader__;
@@ -57,19 +56,18 @@ describe('🏇 INTEGRATION: Club API', () => {
   // join/leave + elections describes are order-independent w.r.t. the
   // 'POST /api/v1/clubs' describe.
   beforeAll(async () => {
-    const res = await request(app)
-      .post('/api/v1/clubs')
-      .set('Authorization', `Bearer ${leaderToken}`)
-      .set('Origin', 'http://localhost:3000')
-      .set('Cookie', __csrfLeader__.cookieHeader)
-      .set('X-CSRF-Token', __csrfLeader__.csrfToken)
-      .send({
+    // No player founds a club (chat-1224-club-founding, Equoria-nsgsk), so its row is written here.
+    const club = await prisma.club.create({
+      data: {
         name: `Shared Fixture Club ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
         type: 'discipline',
         category: 'Dressage',
         description: 'Shared fixture for cross-describe reads (Equoria-4kp53)',
-      });
-    createdClubId = res.body?.data?.club?.id;
+        leaderId: leader.id,
+        members: { create: { userId: leader.id, role: 'president' } },
+      },
+    });
+    createdClubId = club.id;
   });
 
   afterAll(async () => {
@@ -106,49 +104,20 @@ describe('🏇 INTEGRATION: Club API', () => {
   });
 
   describe('POST /api/v1/clubs', () => {
-    it('should create a club and auto-add leader as president', async () => {
-      // Equoria-4kp53: this test creates and asserts its OWN club; the
-      // shared `createdClubId` is provisioned in the top-level beforeAll.
+    // Owner ruling chat-1224-club-founding (2026-12-24, Equoria-nsgsk): players never found clubs.
+    // Old contract: the caller got a club and became its president; a taken name got a 409.
+    it('refuses a player with 404 and makes no club', async () => {
+      const name = `Test Club ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`;
       const res = await request(app)
         .post('/api/v1/clubs')
         .set('Authorization', `Bearer ${leaderToken}`)
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrfLeader__.cookieHeader)
         .set('X-CSRF-Token', __csrfLeader__.csrfToken)
-        .send({
-          name: `Test Club ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
-          type: 'discipline',
-          category: 'Dressage',
-          description: 'For dressage lovers',
-        });
+        .send({ name, type: 'discipline', category: 'Dressage', description: 'For dressage lovers' });
 
-      expect(res.status).toBe(201);
-      expect(res.body.data.club.leaderId).toBe(leader.id);
-      const ownClubId = res.body.data.club.id;
-
-      const membership = await prisma.clubMembership.findFirst({
-        where: { clubId: ownClubId, userId: leader.id },
-      });
-      expect(membership.role).toBe('president');
-    });
-
-    it('should reject duplicate club name', async () => {
-      const clubName = `Dup Club ${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`;
-      await request(app)
-        .post('/api/v1/clubs')
-        .set('Authorization', `Bearer ${leaderToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrfLeader__.cookieHeader)
-        .set('X-CSRF-Token', __csrfLeader__.csrfToken)
-        .send({ name: clubName, type: 'breed', category: 'Thoroughbred', description: 'Test' });
-      const res = await request(app)
-        .post('/api/v1/clubs')
-        .set('Authorization', `Bearer ${leaderToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrfLeader__.cookieHeader)
-        .set('X-CSRF-Token', __csrfLeader__.csrfToken)
-        .send({ name: clubName, type: 'breed', category: 'Thoroughbred', description: 'Test' });
-      expect(res.status).toBe(409);
+      expect(res.status).toBe(404);
+      expect(await prisma.club.count({ where: { name } })).toBe(0);
     });
   });
 

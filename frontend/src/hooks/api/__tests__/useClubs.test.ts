@@ -2,7 +2,7 @@
  * useClubs hook tests (Equoria-5oaf)
  *
  * Tests for Epic 19B-3 clubs hooks: useClubs, useMyClubs, useClub, useJoinClub,
- * useLeaveClub, useCreateClub, useClubElections, useNominate, useVote,
+ * useLeaveClub, useClubElections, useNominate, useVote,
  * useElectionResults, useTransferLeadership.
  *
  * Relies on MSW global handlers (clubs section of handlers.ts).
@@ -21,7 +21,6 @@ import {
   useClub,
   useJoinClub,
   useLeaveClub,
-  useCreateClub,
   useClubElections,
   useNominate,
   useVote,
@@ -191,50 +190,6 @@ describe('useLeaveClub', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(deletedId).toBe('10');
-  });
-});
-
-// ── useCreateClub ─────────────────────────────────────────────────────────────
-
-describe('useCreateClub', () => {
-  it('calls POST /api/v1/clubs and returns created club', async () => {
-    let called = false;
-    server.use(
-      http.post('/api/v1/clubs', () => {
-        called = true;
-        return HttpResponse.json(
-          {
-            club: {
-              id: 200,
-              name: 'New Jumping Club',
-              type: 'discipline',
-              category: 'Show Jumping',
-              description: 'For show jumping fans.',
-              leader: { id: 'user-1', username: 'testuser' },
-              memberCount: 1,
-              createdAt: new Date().toISOString(),
-            },
-          },
-          { status: 201 }
-        );
-      })
-    );
-
-    const { result } = renderHook(() => useCreateClub(), { wrapper: createWrapper() });
-
-    await act(async () => {
-      result.current.mutate({
-        name: 'New Jumping Club',
-        type: 'discipline',
-        category: 'Show Jumping',
-        description: 'For show jumping fans.',
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(called).toBe(true);
-    expect(result.current.data?.club.name).toBe('New Jumping Club');
   });
 });
 

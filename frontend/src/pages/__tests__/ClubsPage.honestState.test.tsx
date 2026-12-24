@@ -6,7 +6,7 @@
  * api-client; only the network is stubbed (MSW). The defects: a failed clubs or
  * memberships fetch rendered the honest-looking empty states ("No clubs yet",
  * "Club Governance"); the header count showed a loading "…" forever after a
- * failure; join / create / nominate / vote failures were invisible, and the
+ * failure; join / nominate / vote failures were invisible, and the
  * nomination text was wiped before the server answered.
  */
 
@@ -142,6 +142,9 @@ describe('MyClubTab fetch states (Equoria-lhkcl)', () => {
     const { tab } = await openMyClubTab();
 
     expect(await within(tab).findByText('Club Governance')).toBeInTheDocument();
+    expect(
+      within(tab).getByText("You haven't joined a club yet. Pick one from the club lists.")
+    ).toBeInTheDocument();
     expect(within(tab).queryByRole('alert')).not.toBeInTheDocument();
   });
 });
@@ -159,24 +162,6 @@ describe('club actions report failure (Equoria-pqor7)', () => {
     expect(await within(card).findByRole('alert')).toHaveTextContent(/already a member/i);
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
     expect(within(card).getByTestId('join-button-101')).toBeEnabled();
-  });
-
-  it('a refused club creation says why and keeps the form as typed', async () => {
-    stubClubs({});
-    server.use(http.post(CLUBS, () => refusal(409)));
-    const { user, tab } = await openMyClubTab();
-
-    await user.click(within(tab).getByTestId('create-club-toggle'));
-    await user.type(await within(tab).findByTestId('create-club-name'), 'Night Riders');
-    await user.type(within(tab).getByTestId('create-club-category'), 'Dressage');
-    await user.type(within(tab).getByTestId('create-club-description'), 'We ride at night.');
-    await user.click(within(tab).getByTestId('create-club-submit'));
-
-    expect(await within(tab).findByRole('alert')).toHaveTextContent(/name/i);
-    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
-    expect(within(tab).getByTestId('create-club-name')).toHaveValue('Night Riders');
-    expect(within(tab).getByTestId('create-club-category')).toHaveValue('Dressage');
-    expect(within(tab).getByTestId('create-club-description')).toHaveValue('We ride at night.');
   });
 
   describe('elections', () => {

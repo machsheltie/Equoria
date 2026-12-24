@@ -2,7 +2,7 @@
  * ClubsPage boundary tests (Equoria-jexy; converted under Equoria-fefh2.12)
  *
  * Boundary-level: the page renders against the REAL `useClubs` /
- * `useMyClubs` / `useJoinClub` / `useCreateClub` hooks (real React Query +
+ * `useMyClubs` / `useJoinClub` hooks (real React Query +
  * real `clubsApi` over `apiClient`) with the network boundary stubbed by MSW
  * (`src/test/msw/handlers/clubs.ts`) — NOT a `vi.mock('@/hooks/api/useClubs')`.
  * This exercises the real query-key fanout (`useClubs('discipline')`,
@@ -19,7 +19,7 @@
  * - Discipline, Breed, My Club tabs are present
  * - Club cards with join buttons render in the discipline tab
  * - Breed tab shows breed clubs
- * - My Club tab shows create club toggle and leaderboard
+ * - My Club tab offers no way to found a club, and shows the leaderboard
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -144,29 +144,19 @@ describe('ClubsPage', () => {
     expect(await screen.findByTestId('discipline-clubs-grid')).toBeInTheDocument();
   });
 
-  it('switches to My Club tab and shows create club toggle', async () => {
+  // Owner ruling chat-1224-club-founding (2026-12-24, Equoria-nsgsk): players never found clubs.
+  // Old contract: the tab had a "Create a new club" button that opened a form.
+  it('switches to My Club tab, which offers no way to found a club', async () => {
     const user = userEvent.setup();
     renderPage();
 
     await user.click(screen.getByTestId('tab-my-club'));
 
     expect(screen.getByTestId('tab-my-club')).toHaveAttribute('aria-selected', 'true');
-    expect(await screen.findByTestId('create-club-toggle')).toBeInTheDocument();
+    expect(await screen.findByTestId('leaderboard-row-10')).toBeInTheDocument();
     expect(screen.getByTestId('my-club-tab')).toBeInTheDocument();
-  });
-
-  it('shows create club form when create club toggle is clicked', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    await user.click(screen.getByTestId('tab-my-club'));
-    await user.click(await screen.findByTestId('create-club-toggle'));
-
-    expect(screen.getByTestId('create-club-name')).toBeInTheDocument();
-    expect(screen.getByTestId('create-club-type')).toBeInTheDocument();
-    expect(screen.getByTestId('create-club-category')).toBeInTheDocument();
-    expect(screen.getByTestId('create-club-description')).toBeInTheDocument();
-    expect(screen.getByTestId('create-club-submit')).toBeInTheDocument();
+    expect(screen.queryByTestId('create-club-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /create|found|new club/i })).toBeNull();
   });
 
   it('shows total club count in page header', async () => {
