@@ -8,7 +8,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { delay, http, HttpResponse } from 'msw';
@@ -334,6 +334,44 @@ it('whether her email is confirmed is asked once per sign-in, always in her name
   expect(names).toEqual(['ada', 'bea']);
 });
 
+it('what a page asks the moment she has signed in is asked in her name', async () => {
+  signedIn = null;
+  const names: (string | null)[] = [];
+  server.use(
+    // Slow, so that it is the log-in that puts her on the page.
+    http.get(`${base}/api/v1/auth/profile`, async () => {
+      if (!signedIn) return refused();
+      await delay(100);
+      return ok({ user: userOf(signedIn) });
+    }),
+    http.get(`${base}/api/v1/stable-ledger`, ({ request }) => {
+      names.push(request.headers.get('X-Equoria-Player'));
+      return ok({});
+    })
+  );
+  const Ledger = () => {
+    const { status } = useQuery({
+      queryKey: ['ledger'],
+      queryFn: () => apiClient.get('/api/v1/stable-ledger'),
+    });
+    return <p>Ledger {status}</p>;
+  };
+  const Page = () => (useAuth().user ? <Ledger /> : <SignIn />);
+  render(
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <MemoryRouter>
+          <Page />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+  await settled();
+  press('Enter as bea');
+  await screen.findByText('Ledger success');
+  expect(names).toEqual(['bea']);
+});
+
 describe('the transport', () => {
   const ledger = '/api/v1/stable-ledger';
   const nameOn = (request: Request) => request.headers.get('X-Equoria-Player');
@@ -376,8 +414,16 @@ describe('the transport', () => {
     expect(await question).toEqual({ hay: 12 });
   });
 
-  /** The first ask is answered for nobody in particular, once the page is bea's. */
-  function answerOnceSheIsKnown(method: 'get' | 'post', firstAnswer: () => Response) {
+  /**
+   * A page without a player asks while the browser names `before`, if anybody. The
+   * first answer comes once the page is bea's.
+   */
+  function answerOnceSheIsKnown(
+    before: string | null,
+    method: 'get' | 'post',
+    firstAnswer: () => Response
+  ) {
+    if (before !== null) localStorage.setItem('equoria:signedInPlayer', before);
     const names: (string | null)[] = [];
     server.use(
       http[method](`${base}${ledger}`, ({ request }) => {
@@ -397,13 +443,24 @@ describe('the transport', () => {
       () => HttpResponse.json({ success: false, code: 'accountBanned' }, { status: 403 }),
     ],
   ])('its late %s may be another’s: it is asked again in her name', async (_label, answer) => {
-    const names = answerOnceSheIsKnown('get', answer);
+    const names = answerOnceSheIsKnown('ada', 'get', answer);
     expect(await apiClient.get(ledger)).toEqual({ hay: 'hers' });
     expect(names).toEqual([null, 'bea']);
   });
 
+  it.each([
+    ['nobody else was named', null],
+    ['she was named all along', 'bea'],
+  ])('its late refusal is given out, not hidden, when %s', async (_label, before) => {
+    const names = answerOnceSheIsKnown(before, 'get', () =>
+      HttpResponse.json({ success: false }, { status: 500 })
+    );
+    await expect(apiClient.get(ledger)).rejects.toMatchObject({ statusCode: 500 });
+    expect(names).toEqual([null]);
+  });
+
   it('an action sent before the page knew its player is never sent twice', async () => {
-    const names = answerOnceSheIsKnown('post', () => ok({ hay: 'done' }));
+    const names = answerOnceSheIsKnown('ada', 'post', () => ok({ hay: 'done' }));
     expect(await apiClient.post(ledger, {})).toEqual({ hay: 'done' });
     expect(names).toEqual([null]);
   });

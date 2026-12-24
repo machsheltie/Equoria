@@ -19,7 +19,7 @@
  */
 
 import authSessionState from '../authSessionState.js';
-import { leaveToOtherPlayer, playerOnPage } from '../keptPage';
+import { leaveToOtherPlayer, playerOnPage, signedInPlayer } from '../keptPage';
 import type { ApiError, ApiResponse, RenewalOutcome } from './types.js';
 import { refreshAcrossTabs } from './crossTabRefresh.js';
 
@@ -243,8 +243,9 @@ const noAnswer = <T>(): Promise<T> => new Promise<T>(() => {});
  * so the server refuses it when somebody else is signed in by then; and once she is
  * no longer the one on the page its answer, good or bad, is never given out.
  *
- * A page without a player names nobody. If it has one by the time the answer comes,
- * the answer may be another player's: a read is asked again in her name.
+ * A page without a player names nobody and gets every answer. Only if the browser named
+ * somebody else when it asked than now that it has a player, the answer may be that
+ * other player's: a read is asked again in her name.
  */
 export async function fetchWithAuth<T>(
   endpoint: string,
@@ -257,7 +258,9 @@ export async function fetchWithAuth<T>(
   const asker = playerOnPage();
   if (asker === null) {
     const isRead = (options.method || 'GET').toUpperCase() === 'GET';
-    const askAgain = () => isRead && playerOnPage() !== null;
+    const named = signedInPlayer();
+    const askAgain = () =>
+      isRead && named !== null && playerOnPage() !== null && signedInPlayer() !== named;
     try {
       const answer = await send<T>(endpoint, options, retryCount, envelope);
       return askAgain() ? fetchWithAuth<T>(endpoint, options, 0, envelope) : answer;
