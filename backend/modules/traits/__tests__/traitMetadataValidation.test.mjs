@@ -38,10 +38,8 @@ const { getTraitDefinition, getTraitsByType, getTraitsByCategory, getTraitMetada
 
 describe('Trait Metadata Validation', () => {
   // Owner ruling 2026-10-27 (q117, Equoria-2d55z): the roster is twenty traits,
-  // all care (epigenetic) traits. "Do not add what each actually does yet": a
-  // trait new to the roster has no description. The five traits already
-  // defined before (confident, resilient, fearful, fragile, eagerLearner) keep
-  // their description (q137).
+  // all care (epigenetic) traits. Every one has a description: the older lines
+  // were kept (q137), and Stacey's Q-DESK-1116 A gave the other fifteen theirs.
   //
   // Old contract (2026-10-27 morning): a trait new to the roster also had no
   // type or rarity. Owner rulings 2026-10-27 (q134 rarity, q135 polarity) gave
@@ -73,7 +71,6 @@ describe('Trait Metadata Validation', () => {
     'biddable',
     'competitive',
   ];
-  const alreadyDefined = ['confident', 'resilient', 'fearful', 'fragile', 'eagerLearner'];
 
   describe('Required Trait Structure', () => {
     ROSTER.forEach(trait => {
@@ -142,16 +139,13 @@ describe('Trait Metadata Validation', () => {
       expect(metadata.category).toBe('epigenetic');
     });
 
-    it('already-defined traits keep a well-formed description; new traits have none yet', () => {
+    // Old contract (q117): the fifteen traits new to the roster had no
+    // description. Stacey's ruling Q-DESK-1116 A gave all fifteen their words.
+    it('every roster trait has a well-formed description', () => {
       ROSTER.forEach(trait => {
-        const metadata = getTraitMetadata(trait);
-        if (alreadyDefined.includes(trait)) {
-          expect(metadata.description.length).toBeGreaterThan(5);
-          expect(metadata.description).toMatch(/^[A-Z]/); // Starts with capital letter
-          expect(metadata.description).toMatch(/\.$/); // Ends with period
-        } else {
-          expect(metadata.description).toBeNull();
-        }
+        const { description } = getTraitMetadata(trait);
+        expect(description).toMatch(/^[A-Z]/); // Starts with capital letter
+        expect(description).toMatch(/\.$/); // Ends with period
       });
     });
   });

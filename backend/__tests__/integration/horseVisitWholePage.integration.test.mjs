@@ -16,6 +16,12 @@ import prisma from '../../../packages/database/prismaClient.mjs';
 import { createTestUser, createTestShow } from '../../tests/helpers/testAuth.mjs';
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
+import {
+  approvedTraitDescriptions,
+  negativeTraitIds,
+  positiveTraitIds,
+} from '../helpers/approvedTraitDescriptions.mjs';
+import { testHorseData } from '../helpers/createTestHorse.mjs';
 import { gameCalendarDate } from '../../utils/gameTime.mjs';
 
 const hiddenKeys = ['heart', 'competitive'];
@@ -177,6 +183,34 @@ describe('GET /horses/:id/visit shows the whole horse page (q205)', () => {
     expect(body).not.toContain('rarity');
     expect(view).not.toHaveProperty('colorGenotype');
     expect(view).not.toHaveProperty('userId');
+  });
+
+  it('shows a visitor the approved words for every revealed trait (Q-DESK-1116)', async () => {
+    const allTraitHorse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: `VisitAllTraits ${tag}`,
+        sex: 'Mare',
+        dateOfBirth: gameCalendarDate(new Date(), -40),
+        age: 5,
+        userId: owner.user.id,
+        epigeneticModifiers: { positive: positiveTraitIds, negative: negativeTraitIds, hidden: [] },
+      }),
+    });
+
+    try {
+      const res = await request(app)
+        .get(`/api/v1/horses/${allTraitHorse.id}/visit`)
+        .set('Authorization', `Bearer ${visitor.token}`);
+
+      expect(res.status).toBe(200);
+      const { positive, negative } = res.body.data.traitDiscovery;
+      expect(Object.fromEntries([...positive, ...negative].map(t => [t.key, t.description]))).toEqual(
+        approvedTraitDescriptions,
+      );
+    } finally {
+      await prisma.horse.deleteMany({ where: { id: allTraitHorse.id } });
+    }
   });
 
   // Coordinator directive 2026-10-28 (q205): the visitor page is the owner's

@@ -97,11 +97,6 @@ const LiveTraitDetailModal: React.FC<LiveTraitDetailModalProps> = ({ isOpen, onC
                 </span>
               )}
             </div>
-
-            <p className="text-sm text-slate-400">
-              This trait {isPositive ? 'provides benefits' : 'presents challenges'} for this
-              horse&apos;s development and competition performance.
-            </p>
           </div>
         </GameDialogBody>
       </GameDialogContent>

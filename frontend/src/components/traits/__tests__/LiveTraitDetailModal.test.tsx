@@ -57,6 +57,18 @@ describe('LiveTraitDetailModal', () => {
     expect(screen.getByTestId('trait-detail-valence')).toHaveTextContent('Detrimental Trait');
   });
 
+  // Seven traits do nothing in shows (Q-DESK-600 among others), so no window
+  // may say that every trait bears on competition.
+  it('claims no show effect beyond what the description says', () => {
+    for (const trait of [positiveTrait, negativeTrait]) {
+      const { unmount } = render(<LiveTraitDetailModal isOpen onClose={() => {}} trait={trait} />);
+      expect(screen.getByTestId('trait-detail-content')).not.toHaveTextContent(
+        /competition performance/i
+      );
+      unmount();
+    }
+  });
+
   it('falls back to a placeholder when description is empty', () => {
     render(
       <LiveTraitDetailModal

@@ -11,11 +11,11 @@
  * and inheritance use nothing else, and a stored name off this list has no
  * effect.
  *
- * "Do not add what each actually does yet. We will address that later." So a
- * trait new to this roster has no description or effect here. The five that
- * were already defined (resilient, confident, eagerLearner, fragile, fearful)
- * keep the description they had (owner ruling 2026-10-27, q137: keep the old
- * effects, add none).
+ * Every trait has an authored description, which players read. Resilient,
+ * eagerLearner, fragile and fearful keep the lines they had (owner ruling
+ * 2026-10-27, q137), Confident's is Q-DESK-748, and the other fifteen are used
+ * word for word from owner ruling Q-DESK-1116 A (2026-12-23, Equoria-tq3rd).
+ * What each trait does is in traitEffectMatrix.mjs.
  *
  * No trait excludes another (owner ruling 2026-11-03, q334: "No restriction."):
  * a horse may carry two "opposite" traits, such as Confident and Fearful, at
@@ -41,38 +41,83 @@ const rosterTrait = (label, type, rarity, known = {}) =>
   });
 
 const traitDefinitions = Object.freeze({
-  brave: rosterTrait('Brave', 'positive', 'common'),
+  brave: rosterTrait('Brave', 'positive', 'common', {
+    description:
+      'Goes forward where others hang back, with an edge in sports that ask for courage and a liking for lively grooms and daring riders.',
+  }),
   // Player description updated per owner rulings Q-DESK-598 (2026-12-11) & Q-DESK-748 (2026-12-14).
   confident: rosterTrait('Confident', 'positive', 'common', {
     description:
       'This horse keeps its head in the show ring when nerves would hold it back, shrugs off a poor match with its handlers, and can help settle an insecure young horse.',
   }),
-  outgoing: rosterTrait('Outgoing', 'positive', 'uncommon'),
-  affectionate: rosterTrait('Affectionate', 'positive', 'common'),
+  outgoing: rosterTrait('Outgoing', 'positive', 'uncommon', {
+    description:
+      'Greets every new face like an old friend, so a new groom, rider or trainer gets a warm start.',
+  }),
+  affectionate: rosterTrait('Affectionate', 'positive', 'common', {
+    description:
+      'Loves its people, and grows close to its groom, rider and trainer sooner than most horses do.',
+  }),
   resilient: rosterTrait('Resilient', 'positive', 'rare', {
     description: 'Takes challenges in stride.',
   }),
   fearful: rosterTrait('Fearful', 'negative', 'common', {
     description: 'Hesitation or spook-prone behavior under pressure.',
   }),
-  insecure: rosterTrait('Insecure', 'negative', 'common'),
-  aloof: rosterTrait('Aloof', 'negative', 'uncommon'),
+  insecure: rosterTrait('Insecure', 'negative', 'common', {
+    description:
+      'Slow to settle with anyone new, and easily unsettled by a daring or hard-driving rider, at home and in the show ring.',
+  }),
+  aloof: rosterTrait('Aloof', 'negative', 'uncommon', {
+    description:
+      "Keeps its own counsel: a handler's personality neither wins it over nor puts it off.",
+  }),
   fragile: rosterTrait('Fragile', 'negative', 'uncommon', {
     description: 'A delicate horse that finds the most strenuous sports harder.',
   }),
-  skittish: rosterTrait('Skittish', 'negative', 'common'),
+  skittish: rosterTrait('Skittish', 'negative', 'common', {
+    description:
+      'Startles easily, and a sudden spook can spoil its turn in the show ring. A patient groom suits it better than a lively groom or a daring rider.',
+  }),
   eagerLearner: rosterTrait('Eager Learner', 'positive', 'uncommon', {
     description: 'Shows enthusiasm for learning new skills and training.',
   }),
-  peopleTrusting: rosterTrait('People Trusting', 'positive', 'uncommon'),
-  adaptable: rosterTrait('Adaptable', 'positive', 'uncommon'),
-  heart: rosterTrait('Heart', 'positive', 'legendary'),
-  focused: rosterTrait('Focused', 'positive', 'rare'),
-  excitable: rosterTrait('Excitable', 'negative', 'common'),
-  curious: rosterTrait('Curious', 'positive', 'common'),
-  playful: rosterTrait('Playful', 'positive', 'common'),
-  biddable: rosterTrait('Biddable', 'positive', 'uncommon'),
-  competitive: rosterTrait('Competitive', 'positive', 'ultraRare'),
+  peopleTrusting: rosterTrait('People Trusting', 'positive', 'uncommon', {
+    description:
+      'Gives a new groom, rider or trainer the benefit of the doubt from the very first day.',
+  }),
+  adaptable: rosterTrait('Adaptable', 'positive', 'uncommon', {
+    description:
+      'Makes the best of a handler who is a poor match, and after a close partnership with one rider, warms more easily to the next.',
+  }),
+  heart: rosterTrait('Heart', 'positive', 'legendary', {
+    description:
+      'Never gives up. Even when luck is against it, this horse finds something more to give in the show ring.',
+  }),
+  focused: rosterTrait('Focused', 'positive', 'rare', {
+    description:
+      'Keeps its mind on the work, and comes away from training stronger in one of the qualities the sport calls for.',
+  }),
+  excitable: rosterTrait('Excitable', 'negative', 'common', {
+    description:
+      'Bubbles over in sports that ask for quiet precision, and gets wound up by a lively groom.',
+  }),
+  curious: rosterTrait('Curious', 'positive', 'common', {
+    description:
+      'Wants a closer look at everything, and exploring new places as a youngster can help its other good qualities come to light.',
+  }),
+  playful: rosterTrait('Playful', 'positive', 'common', {
+    description:
+      "Turns a foal's daily lessons into a game, and grows closer to its groom all the while.",
+  }),
+  biddable: rosterTrait('Biddable', 'positive', 'uncommon', {
+    description:
+      'Listens for what its rider asks, and has an edge in sports where cooperation matters most.',
+  }),
+  competitive: rosterTrait('Competitive', 'positive', 'ultraRare', {
+    description:
+      'Loves to win, and finds something extra in the show ring with a rider who wants it just as badly.',
+  }),
 });
 
 /** The twenty stored trait ids, in the owner's order. */

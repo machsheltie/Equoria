@@ -18,6 +18,12 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+import {
+  approvedTraitDescriptions,
+  negativeTraitIds,
+  positiveTraitIds,
+} from '../../../__tests__/helpers/approvedTraitDescriptions.mjs';
+import { traitRosterIds } from '../rules/epigeneticTraits.mjs';
 // Equoria-1ohys: fail-loud scoped cleanup. A silent no-op catch arm on the
 // afterAll deletes leaks fixture rows into the canonical DB (CLAUDE.md §2) and
 // keeps the suite green while a leak trips downstream sentinels. The tracker
@@ -125,6 +131,42 @@ describe('GET /api/v1/traits/horse/:horseId', () => {
       });
     } finally {
       await prisma.horse.deleteMany({ where: { id: confidentHorse.id } });
+    }
+  });
+
+  it('describes every trait on the roster in its approved words (Q-DESK-1116)', async () => {
+    expect(Object.keys(approvedTraitDescriptions).sort()).toEqual([...traitRosterIds].sort());
+    expect(traitRosterIds).toHaveLength(20);
+
+    const allTraitHorse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: `TestFixture-AllTraitDesc-${Date.now()}-${randomBytes(4).toString('hex')}`,
+        sex: 'Filly',
+        dateOfBirth: new Date('2021-06-01'),
+        age: 3,
+        userId: user.id,
+        epigeneticModifiers: { positive: positiveTraitIds, negative: negativeTraitIds, hidden: [] },
+      }),
+    });
+
+    try {
+      const res = await request(app)
+        .get(`/api/v1/traits/horse/${allTraitHorse.id}`)
+        .set('Origin', ORIGIN)
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      const { positive, negative } = res.body.data.traits;
+      const shown = Object.fromEntries([...positive, ...negative].map(t => [t.name, t.definition.description]));
+      expect(shown).toEqual(approvedTraitDescriptions);
+
+      // Player text carries no odds, no stored ids and no banned subjects.
+      for (const line of Object.values(shown)) {
+        expect(line).not.toMatch(/[0-9%]|eagerLearner|peopleTrusting|stress|weather/i);
+      }
+    } finally {
+      await prisma.horse.deleteMany({ where: { id: allTraitHorse.id } });
     }
   });
 });
