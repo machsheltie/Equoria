@@ -38,3 +38,7 @@ export {
 // (services/jobs/impl/electionTransition.mjs).
 export { lockClubRowTx } from './services/clubLock.mjs';
 export { decideClubElection } from './services/clubElectionDecision.mjs';
+
+// Equoria-eg6wa.2: the monthly President vote, opened in every club by
+// services/jobs/monthlyPresidentVotesJob.mjs.
+export { openMonthlyPresidentVotes } from './services/clubMonthlyVote.mjs';

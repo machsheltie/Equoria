@@ -201,6 +201,8 @@ export const allRowEntryPoints = [
   'runHallOfFameRounds',
   'postDailyNewsEntries',
   'postDailyNews',
+  // Club News alone, as the election job posts it (Equoria-eg6wa.2).
+  'postClubNews',
   // The nightly show pass: every due show.
   'executeOvernightShows',
   // Club elections: every due election.
@@ -213,6 +215,8 @@ export const allRowEntryPoints = [
   'runOwedWeeklyRewards',
   // Club treasury weekly pay (Equoria-yu25a, Q-DESK-800): every club, as the job runs it.
   'runClubTreasuryWeeklyPay',
+  // The monthly President votes (Equoria-eg6wa.2): every club, as the job runs it.
+  'runMonthlyPresidentVotes',
   // Trait reveal, as the nightly job runs it.
   'revealTraitsFromCare',
   // The nightly-job hold (the one game_control row) and time-back.
@@ -269,6 +273,8 @@ export const scopableEntryPoints = {
   claimDueEmails: /\bkeys\b/,
   // Equoria-yu25a: every club's weekly pay unless handed the clubs.
   payClubTreasuryWeeks: /\bclubIds\b/,
+  // Equoria-eg6wa.2: every club's monthly President vote unless handed the clubs.
+  openMonthlyPresidentVotes: /\bclubIds\b/,
 };
 
 /** Call shapes that are not a plain `name(`: the payroll port returns the run. */

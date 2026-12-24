@@ -305,6 +305,8 @@ export const guideSectionsWorld: readonly GuideSection[] = [
         items: [
           'Clubs are built around a **breed** or a **discipline**. Join one, or start your own and become its president.',
           'Every club has a **president** and **members**.',
+          '**A vote every month.** On the 1st, each club opens a vote for president. It stays open for **7 days**, and any member can stand and vote, the president included. The winner becomes president.',
+          'If nobody votes, the president stays. A new club holds its first vote on the 1st of the next month.',
           '**Ties go to a run-off.** If an election ends in a tie, a **1-day run-off** opens between the tied candidates. If that ties too, another run-off follows, until someone wins.',
           'Club news, such as elections opening and run-off results, appears on the News page.',
         ],

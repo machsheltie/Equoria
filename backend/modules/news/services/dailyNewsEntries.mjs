@@ -3,8 +3,9 @@
  *
  * The nightly job (services/jobs/dailyNewsPostingJob.mjs, 00:02 Eastern) posts
  * what the game has to announce at the start of each game day:
- *   clubNews — club elections opening (a run-off round included) and run-off
- *              results;
+ *   clubNews — club elections opening, the first run-off of a tied one, and
+ *              results. The election job posts these too, every 15 minutes
+ *              (postClubNews), because a run-off lasts only one day;
  *   newItem  — store items whose `addedOn` game date has come (an item added
  *              after launch carries `addedOn: 'YYYY-MM-DD'` in its catalog).
  * The seasonal competition types (seasonalCompetitionOpen /
@@ -101,7 +102,9 @@ export async function postGameNewsEntries(postType, entries, now = new Date()) {
 /**
  * Club News for the game day of `now`: elections opening that day (or in the
  * lookback, still open) and every election decided in the lookback (run-off
- * rounds and outright wins; owner ruling q25).
+ * rounds and outright wins; owner ruling q25). Of a chain of run-offs only the
+ * first is announced, then the result (Q-DESK-1120): in a quiet club they can
+ * repeat every day. The club page shows them all.
  * @param {Date} now
  */
 export async function collectClubNews(now) {
@@ -110,7 +113,11 @@ export async function collectClubNews(now) {
   const todayEnd = startOfGameDayIndex(today + 1);
 
   const opening = await prisma.clubElection.findMany({
-    where: { startsAt: { gte: lookbackStart, lt: todayEnd }, endsAt: { gt: now } },
+    where: {
+      startsAt: { gte: lookbackStart, lt: todayEnd },
+      endsAt: { gt: now },
+      OR: [{ runoffOfId: null }, { runoffOf: { runoffOfId: null } }],
+    },
     select: {
       id: true,
       position: true,
@@ -175,6 +182,15 @@ export async function collectClubNews(now) {
   return entries;
 }
 
+/**
+ * Post the club News due at `now`. Every line has its own sourceKey, so a rerun posts nothing.
+ * @param {Date} [now]
+ * @returns {Promise<number>} how many were newly posted
+ */
+export async function postClubNews(now = new Date()) {
+  return postGameNewsEntries('clubNews', await collectClubNews(now), now);
+}
+
 /** The stores whose catalogs announce new items. */
 function defaultStoreCatalogs() {
   return [
@@ -227,7 +243,7 @@ export function collectNewItems(now, catalogs = defaultStoreCatalogs()) {
  * @returns {Promise<{ clubNews: number, newItems: number }>}
  */
 export async function postDailyNewsEntries(now = new Date(), { storeCatalogs } = {}) {
-  const clubNews = await postGameNewsEntries('clubNews', await collectClubNews(now), now);
+  const clubNews = await postClubNews(now);
   const newItems = await postGameNewsEntries(
     'newItem',
     collectNewItems(now, storeCatalogs ?? defaultStoreCatalogs()),

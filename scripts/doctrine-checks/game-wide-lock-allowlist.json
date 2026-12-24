@@ -836,7 +836,7 @@
     {
       "name": "collectClubNews",
       "files": ["backend/modules/news/services/dailyNewsEntries.mjs"],
-      "reason": "collectClubNews(now): reads club elections; no writes (postDailyNewsEntries, catalogued, posts them)."
+      "reason": "collectClubNews(now): reads club elections; no writes (postClubNews, catalogued, posts them)."
     },
     {
       "name": "getApiDocumentationService",
@@ -1084,7 +1084,8 @@
         "backend/services/jobs/clubTreasuryWeeklyPayJob.mjs",
         "backend/services/jobs/weeklyConformationShowsJob.mjs",
         "backend/services/jobs/seasonalThemeParadesJob.mjs",
-        "backend/services/jobs/riderPoolFillJob.mjs"
+        "backend/services/jobs/riderPoolFillJob.mjs",
+        "backend/services/jobs/monthlyPresidentVotesJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },

@@ -26,8 +26,9 @@ import { runClubTreasuryWeeklyPay } from './jobs/clubTreasuryWeeklyPayJob.mjs';
 import { runWeeklyConformationShows } from './jobs/weeklyConformationShowsJob.mjs';
 import { runSeasonalThemeParades } from './jobs/seasonalThemeParadesJob.mjs';
 import { runRiderPoolFill } from './jobs/riderPoolFillJob.mjs';
+import { runMonthlyPresidentVotes } from './jobs/monthlyPresidentVotesJob.mjs';
 import { runEmailOutbox } from '../modules/staff/index.mjs';
-import { postDailyNewsEntries } from '../modules/news/index.mjs';
+import { postClubNews, postDailyNewsEntries } from '../modules/news/index.mjs';
 import { runNightlyTraitReveal } from '../modules/traits/index.mjs';
 import { runHallOfFameRounds } from '../modules/community/index.mjs';
 import { accrueAssignedStaffFamiliarity } from '../modules/horses/index.mjs';
@@ -375,6 +376,10 @@ class CronJobService {
     return runRiderPoolFill();
   }
 
+  async runMonthlyPresidentVotes() {
+    return runMonthlyPresidentVotes();
+  }
+
   /**
    * Log aging audit summary (Equoria-urqic.3.1 delegator).
    * @param {Object} summary - Summary data
@@ -389,10 +394,17 @@ class CronJobService {
    * ClubElection status (upcoming→open, open→closed) to match the current time.
    * Stays on the class because the cronJobs.test.mjs real-DB suite calls it
    * directly on the singleton.
+   *
+   * Then posts the club News, also when a vote could not be decided: a run-off lasts one day,
+   * so the nightly News pass would name it a minute before it closes (Equoria-eg6wa.2).
    * @returns {Promise<{ opened: number, closed: number }>}
    */
   async transitionElectionStatuses() {
-    return transitionElectionStatusesImpl();
+    try {
+      return await transitionElectionStatusesImpl();
+    } finally {
+      await postClubNews();
+    }
   }
 
   /**

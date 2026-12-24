@@ -169,6 +169,8 @@ async function createCronClub(leaderId) {
 }
 
 async function cleanupCronElecSuite() {
+  // The run also posts the News of the clubs it finds (Equoria-eg6wa.2).
+  await prisma.newsItem.deleteMany({ where: { title: { contains: cronPrefix } } });
   const users = await prisma.user.findMany({
     where: { id: { startsWith: cronPrefix } },
     select: { id: true },

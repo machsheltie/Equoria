@@ -91,6 +91,7 @@ const jobEffects = Object.freeze({
   nightlyShowExecution: 'Shows were run and their prizes paid.',
   showExecutionReaper: 'Stuck shows were run and paid.',
   electionStatusTransition: 'Club elections opened or closed.',
+  monthlyPresidentVotes: 'The monthly club president votes may have opened.',
   groomCareerProgression: 'Grooms aged a year; some may have retired.',
   weeklyRiderTrainerCareerWeeks: 'Riders and trainers aged a year.',
   riderTrainerRetirement: 'Riders or trainers may have retired.',

@@ -448,6 +448,15 @@ describe('NEW_PLAYER_GUIDE horse rulings of 2026-10-28', () => {
     expect(joined).not.toMatch(/officer/i);
   });
 
+  it('explains the monthly President vote (Equoria-eg6wa.2)', () => {
+    expect(joined).toContain(
+      '**A vote every month.** On the 1st, each club opens a vote for president. It stays open for **7 days**, and any member can stand and vote, the president included. The winner becomes president.'
+    );
+    expect(joined).toContain(
+      'If nobody votes, the president stays. A new club holds its first vote on the 1st of the next month.'
+    );
+  });
+
   it('keeps US spelling for Color and favorite (Equoria-at90e)', () => {
     expect(joined).not.toMatch(/colour|favourite|grey/i);
   });
