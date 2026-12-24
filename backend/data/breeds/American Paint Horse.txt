@@ -2,6 +2,11 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Sabino 1 and W20 (Equoria-izb82, Equoria-tm7x6; owner rulings Q-DESK-1040 C and Q-DESK-1041 A). Sabino 1: a big lab
+-- study of this breed (Avila 2022, Genes 13:1641, Table S3) found it far less often than the game did, so it goes straight
+-- down to about 1 founder in 200. W20, the gene that adds extra white to the face and legs: registered horses carry it far
+-- more often than the game did (Brooks lab 2023, PMC10671537), so it takes one small step up. Old contract: SB1/n 0.30, W20/w
+-- 0.004. New contract: SB1/n 0.005, W20/w 0.05. Splash White and every other gene stay. Game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Paint Horse', 'Western Pleasure', $json${
   "allowedAlleles": {
@@ -37,10 +42,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 0.985, "Ch/n": 0.013, "Ch/Ch": 0.002},
     "G_Gray": {"g/g": 0.95, "G/g": 0.047, "G/G": 0.003},
     "Rn_Roan": {"rn/rn": 0.93, "Rn/rn": 0.065, "Rn/Rn": 0.005},
-    "W_DominantWhite": {"w/w": 0.987, "W10/w": 0.004, "W22/w": 0.005, "W20/w": 0.004},
+    "W_DominantWhite": {"w/w": 0.941, "W10/w": 0.004, "W22/w": 0.005, "W20/w": 0.05},
     "TO_Tobiano": {"to/to": 0.62, "TO/to": 0.32, "TO/TO": 0.06},
     "O_FrameOvero": {"n/n": 0.80, "O/n": 0.20},
-    "SB1_Sabino1": {"n/n": 0.70, "SB1/n": 0.30},
+    "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},
     "SW_SplashWhite": {"n/n": 0.835, "SW1/n": 0.10, "SW2/n": 0.05, "SW3/n": 0.005, "SW5/n": 0.005, "SW6/n": 0.005},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},

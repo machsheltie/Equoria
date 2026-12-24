@@ -146,6 +146,8 @@ describe('American Quarter Horse colors in the real database (Equoria-0r2eu)', (
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.987, 'W10/w': 0.005, 'W22/w': 0.005, 'W20/w': 0.003 });
     expect(alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.995, 'O/n': 0.005 });
+    // Equoria-izb82 (Q-DESK-1040 C): 0.93 and 0.07 before migration 20261223211000. This file's own migration never wrote it.
+    expect(alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.995, 'SB1/n': 0.005 });
     expect(alleleWeights.SW_SplashWhite).toEqual({
       'n/n': 0.955,
       'SW1/n': 0.03,

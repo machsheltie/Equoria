@@ -6,6 +6,8 @@
 // All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
 // Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
 // This replaces any line above that says otherwise.
+// Sabino 1 (Equoria-izb82; owner ruling Q-DESK-1040 C, which authorises changing this test). Old contract: n/n 93, SB1/n 7,
+// sabino shown 6.93. New contract: n/n 99.5, SB1/n 0.5, sabino shown 0.495. No coat name share moves.
 export const grayShare = 6.93;
 
 export const wholeNames = [
@@ -334,8 +336,8 @@ export const genotypeShares = [
   ['W_DominantWhite', 'W20/w', 0.3],
   ['O_FrameOvero', 'n/n', 99.5],
   ['O_FrameOvero', 'O/n', 0.5],
-  ['SB1_Sabino1', 'n/n', 93],
-  ['SB1_Sabino1', 'SB1/n', 7],
+  ['SB1_Sabino1', 'n/n', 99.5],
+  ['SB1_Sabino1', 'SB1/n', 0.5],
   ['SW_SplashWhite', 'n/n', 95.5],
   ['SW_SplashWhite', 'SW1/n', 3],
   ['SW_SplashWhite', 'SW2/n', 0.5],
@@ -350,6 +352,6 @@ export const genotypeShares = [
 // A white founder carries no pattern flag (the white name returns first), so each share is the gene share x (1 - 1% white).
 export const flagShares = [
   ['hasFrameOvero', 0.495],
-  ['hasSabino', 6.93],
+  ['hasSabino', 0.495],
   ['hasSplash', 4.455],
 ];

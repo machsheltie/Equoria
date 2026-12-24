@@ -4,6 +4,9 @@
 // All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
 // Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
 // This replaces any line above that says otherwise.
+// Sabino 1 and W20 (Equoria-izb82, Equoria-tm7x6; owner rulings Q-DESK-1040 C and Q-DESK-1041 A, which authorise changing
+// this test). Old contract: Sabino 1 n/n 70, SB1/n 30, sabino shown 29.73; W w/w 98.7, W20/w 0.4. New contract: n/n 99.5,
+// SB1/n 0.5, sabino shown 0.4955; w/w 94.1, W20/w 5. No coat name share moves: the white share stays 0.9.
 export const grayShare = 4.955;
 
 export const wholeNames = [
@@ -326,17 +329,17 @@ export const genotypeShares = [
   ['Rn_Roan', 'rn/rn', 93],
   ['Rn_Roan', 'Rn/rn', 6.5],
   ['Rn_Roan', 'Rn/Rn', 0.5],
-  ['W_DominantWhite', 'w/w', 98.7],
+  ['W_DominantWhite', 'w/w', 94.1],
   ['W_DominantWhite', 'W10/w', 0.4],
   ['W_DominantWhite', 'W22/w', 0.5],
-  ['W_DominantWhite', 'W20/w', 0.4],
+  ['W_DominantWhite', 'W20/w', 5],
   ['TO_Tobiano', 'to/to', 62],
   ['TO_Tobiano', 'TO/to', 32],
   ['TO_Tobiano', 'TO/TO', 6],
   ['O_FrameOvero', 'n/n', 80],
   ['O_FrameOvero', 'O/n', 20],
-  ['SB1_Sabino1', 'n/n', 70],
-  ['SB1_Sabino1', 'SB1/n', 30],
+  ['SB1_Sabino1', 'n/n', 99.5],
+  ['SB1_Sabino1', 'SB1/n', 0.5],
   ['SW_SplashWhite', 'n/n', 83.5],
   ['SW_SplashWhite', 'SW1/n', 10],
   ['SW_SplashWhite', 'SW2/n', 5],
@@ -353,6 +356,6 @@ export const genotypeShares = [
 export const flagShares = [
   ['hasTobiano', 37.658],
   ['hasFrameOvero', 19.82],
-  ['hasSabino', 29.73],
+  ['hasSabino', 0.4955],
   ['hasSplash', 16.3515],
 ];

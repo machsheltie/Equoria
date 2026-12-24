@@ -8,8 +8,8 @@
  * AQHA 2006 registrations by color); a/a 0.395, A/a 0.308, A/A 0.1408, A/At 0.0704, At/At 0.0088, At/a 0.077; Silver
  * Z/n, W10, W22, SW2, SW3 and SW6 at 0.005 each, about 1 founder in 200 (Q-DESK-969 A: a lab count proves a gene, it
  * never sets a rate); W4 removed (Q-DESK-612, Q-DESK-760: found only in the Camarillo White family); Frame 0.005 (the
- * floor: none in Tryon 2009's 851 tested). Cream, dun, champagne, Grey, Roan, Sabino 1, Pearl, W20, markings and
- * modifiers do not move. Founder shares, old -> new (percent, exact enumeration): Chestnut 28.44 -> 31.44, Black
+ * floor: none in Tryon 2009's 851 tested). Cream, dun, champagne, Grey, Roan, Pearl, W20, markings and modifiers do not
+ * move (Sabino 1 moved later, see the last note). Founder shares, old -> new (percent, exact enumeration): Chestnut 28.44 -> 31.44, Black
  * 15.64 -> 12.36, Bay 16.40 -> 16.24, Seal Brown 2.71 -> 2.68, Grey 6.97 -> 6.93, white 0.50 -> 1.00, Silver 0 -> 0.23.
  * Breeding keeps any non-lethal genotype whose genes belong to the breed; this test covers starting horses only.
  *
@@ -108,6 +108,17 @@
  * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing
  * the shade table this test reads). Old contract: Silver Seal, Silver Smoky Black and the seven Silver champagnes had older
  * words. New contract: light, standard and dark; the colors are as common as they were.
+ *
+ * Sabino 1 (Equoria-izb82; owner ruling Q-DESK-1040 C; it authorises changing the shares this test reads). Old contract:
+ * Sabino 1 0.07, sabino shown on 6.93 percent of founders. New contract: Sabino 1 0.005, straight down to about 1 founder in
+ * 200, shown on 0.495 percent (a white founder shows no pattern). Splash White, Frame, W20 and every coat name keep theirs.
+ * Measured again on the whole stream, five other seed sets, every coat, family and flag and the five white-pattern genes
+ * (115 checks): none failed; largest deviation 0.0884 points (3.07 sd), largest in sampling deviations 3.14 (0.0087
+ * points).
+ *   gene or flag       share  tolerance (sd; worst, sd)
+ *   Sabino 1 SB1/n       0.5  0.030 (4.2 sd; worst 0.0113, 1.6 sd)
+ *   sabino shown       0.495  0.030 (4.2 sd; worst 0.0117, 1.7 sd)
+ *   splash shown       4.455  0.087 (4.2 sd; worst 0.0518, 2.5 sd)
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

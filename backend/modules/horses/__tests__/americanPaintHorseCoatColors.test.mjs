@@ -8,8 +8,8 @@
  * registered horses typed 2016 to 2020); a/a 0.395, A/a 0.308, A/A 0.1408, A/At 0.0704, At/At 0.0088, At/a 0.077; Sabino 1
  * 0.30 (one 5-point step down, same count); Silver Z/n, W22, SW3, SW5 and SW6 at 0.005 each, about 1 founder in 200
  * (Q-DESK-969 A: a lab count proves a gene, it never sets a rate); W4 removed (Q-DESK-612, Q-DESK-760: found only in the
- * Camarillo White family). Tobiano, Frame, cream, dun, champagne, Grey, Roan, Pearl, W10, W20, SW1, SW2, markings and
- * modifiers do not move. Founder shares, old -> new (percent, exact enumeration): Chestnut 29.60 -> 32.85, Black
+ * Camarillo White family). Tobiano, Frame, cream, dun, champagne, Grey, Roan, Pearl, W10, SW1, SW2, markings and
+ * modifiers do not move (Sabino 1 and W20 moved again later, see the last note). Founder shares, old -> new (percent, exact enumeration): Chestnut 29.60 -> 32.85, Black
  * 16.28 -> 12.91, Bay 17.07 -> 16.97, Seal Brown 2.82 -> 2.80, Grey 4.96 -> 4.96, white 0.80 -> 0.90, Silver 0 -> 0.23,
  * Sabino 34.72 -> 29.73, Splash 14.88 -> 16.35, Tobiano 37.70 -> 37.66, Frame 19.84 -> 19.82.
  * Breeding keeps any non-lethal genotype whose genes belong to the breed; this test covers starting horses only.
@@ -109,6 +109,20 @@
  * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing
  * the shade table this test reads). Old contract: Silver Seal, Silver Smoky Black and the seven Silver champagnes had older
  * words. New contract: light, standard and dark; the colors are as common as they were.
+ *
+ * Sabino 1 and W20 (Equoria-izb82, Equoria-tm7x6; owner rulings Q-DESK-1040 C and Q-DESK-1041 A; they authorise changing the
+ * shares this test reads). Old contract: Sabino 1 0.30, sabino shown on 29.73 percent of founders; W20 0.004. New contract:
+ * Sabino 1 0.005, straight down to about 1 founder in 200, shown on 0.4955 percent (a white founder shows no pattern); W20
+ * 0.05, one small step up. Splash White, Tobiano, Frame, W10, W22 and every coat name keep their shares.
+ * Measured again on the whole stream, five other seed sets, every coat, family and flag and the five white-pattern genes
+ * (120 checks): none failed; largest deviation 0.0971 points (2.43 sd), largest in sampling deviations 3.18 (0.0141
+ * points). The forced streams above name coats only, and neither
+ * gene changes a coat name, so their figures stand.
+ *   gene or flag       share  tolerance (sd; worst, sd)
+ *   Sabino 1 SB1/n       0.5  0.030 (4.2 sd; worst 0.0101, 1.4 sd)
+ *   sabino shown      0.4955  0.030 (4.2 sd; worst 0.0109, 1.6 sd)
+ *   W20/w                  5  0.092 (4.2 sd; worst 0.0208, 1.0 sd)
+ *   splash shown     16.3515  0.155 (4.2 sd; worst 0.0636, 1.7 sd)
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

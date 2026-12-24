@@ -78,6 +78,9 @@ const priorProfile = () => {
 // Equoria-2zivy (owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing this test). Old contract: the
 // words this migration wrote for the colors below are today's seed. New contract: migration 20261223180000 renames them
 // later, so this one still writes the older words recorded here.
+// Equoria-izb82 and Equoria-tm7x6 (owner rulings Q-DESK-1040 C and Q-DESK-1041 A; they authorise changing this test). Old
+// contract: the Sabino 1 and white weights this migration wrote are today's seed. New contract: migration 20261223211000
+// changes both later, so this one still writes the older weights recorded here.
 const replayed = {
   ...profile,
   shadeBias: {
@@ -95,6 +98,8 @@ const replayed = {
   alleleWeights: {
     ...profile.alleleWeights,
     A_Agouti: { 'a/a': 0.395, 'A/a': 0.308, 'A/A': 0.1408, 'A/At': 0.0704, 'At/At': 0.0088, 'At/a': 0.077 },
+    W_DominantWhite: { 'w/w': 0.987, 'W10/w': 0.004, 'W22/w': 0.005, 'W20/w': 0.004 },
+    SB1_Sabino1: { 'n/n': 0.7, 'SB1/n': 0.3 },
   },
   appearanceTendencyMeans: {
     ...profile.appearanceTendencyMeans,
@@ -144,8 +149,9 @@ describe('American Paint Horse colors in the real database (Equoria-r7v45)', () 
       'A+/a': 0.0031,
     });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
-    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.987, 'W10/w': 0.004, 'W22/w': 0.005, 'W20/w': 0.004 });
-    expect(alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.7, 'SB1/n': 0.3 });
+    // Old contract: w/w 0.987 and W20/w 0.004; Sabino 1 0.7 and 0.3 (Q-DESK-1041 A, Q-DESK-1040 C).
+    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.941, 'W10/w': 0.004, 'W22/w': 0.005, 'W20/w': 0.05 });
+    expect(alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.995, 'SB1/n': 0.005 });
     expect(alleleWeights.SW_SplashWhite).toEqual({
       'n/n': 0.835,
       'SW1/n': 0.1,

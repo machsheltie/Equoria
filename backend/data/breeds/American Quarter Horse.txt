@@ -2,6 +2,9 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Sabino 1 (Equoria-izb82, owner ruling Q-DESK-1040 C): a big lab study of this breed (Avila 2022, Genes 13:1641, Table S3)
+-- found it far less often than the game did, so it goes straight down to about 1 founder in 200. Old contract: SB1/n 0.07.
+-- New contract: 0.005. No other gene, color or marking changes. Game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Quarter Horse', 'Barrel Racing', $json${
   "allowedAlleles": {
@@ -40,7 +43,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": {"w/w": 0.987, "W10/w": 0.005, "W22/w": 0.005, "W20/w": 0.003},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 0.995, "O/n": 0.005},
-    "SB1_Sabino1": {"n/n": 0.93, "SB1/n": 0.07},
+    "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},
     "SW_SplashWhite": {"n/n": 0.955, "SW1/n": 0.03, "SW2/n": 0.005, "SW3/n": 0.005, "SW6/n": 0.005},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
