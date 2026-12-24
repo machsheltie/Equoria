@@ -133,7 +133,10 @@ function storageStateDirectory(): string {
  *
  * Caller MUST `await session.context.close()` in afterAll to free the context.
  */
-export async function createSeededPlayerSession(browser: Browser): Promise<SeededPlayerSession> {
+export async function createSeededPlayerSession(
+  browser: Browser,
+  options: { username?: string } = {}
+): Promise<SeededPlayerSession> {
   // No storageState: this context starts anonymous and becomes the new player.
   // It must be EXPLICITLY empty. Created inside a test, `browser.newContext()`
   // inherits the config's `storageState` (the global-setup player), and with it
@@ -148,7 +151,7 @@ export async function createSeededPlayerSession(browser: Browser): Promise<Seede
   const request = context.request;
 
   const stamp = `${Date.now()}_${randomUUID().slice(0, 8)}`;
-  const username = `e2e_seed_${stamp}`.replace(/-/g, '_').slice(0, 30);
+  const username = options.username ?? `e2e_seed_${stamp}`.replace(/-/g, '_').slice(0, 30);
   const email = `e2e_seed_${stamp}@example.com`;
   // 12+ chars with all four character classes — the register policy floor
   // (authRoutes.mjs, Equoria-ie4wc). Same shape global-setup.ts uses.
