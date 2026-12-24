@@ -21,8 +21,11 @@ const longName = (letter: string, length: number, stamp: string) =>
 async function expectReadable(page: Page, text: Locator, where: string) {
   await expect(text.first(), where).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  for (const element of await text.all()) {
-    const hidden = await element.evaluate((node) => {
+  // One evaluate: the text and the page width are measured at the same instant, so
+  // a pop-up that closes itself cannot leave nothing to measure and still pass.
+  const seen = await text.evaluateAll((nodes) => ({
+    measured: nodes.length,
+    hidden: nodes.flatMap((node) => {
       const range = document.createRange();
       range.selectNodeContents(node);
       const lines = [...range.getClientRects()];
@@ -42,14 +45,41 @@ async function expectReadable(page: Page, text: Locator, where: string) {
             `<${node.tagName.toLowerCase()}> text ${Math.round(line.left)}..${Math.round(line.right)}, ` +
             `seen ${Math.round(left)}..${Math.round(right)}: ${node.textContent?.slice(0, 60)}`
         );
-    });
-    expect.soft(hidden, `${where}: text cut off or past the edge`).toEqual([]);
-  }
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    }),
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
-  expect.soft(scrollWidth, `${where}: page width`).toBeLessThanOrEqual(clientWidth);
+  expect(seen.measured, `${where}: gone before it could be measured`).toBeGreaterThan(0);
+  expect.soft(seen.hidden, `${where}: text cut off or past the edge`).toEqual([]);
+  expect.soft(seen.scrollWidth, `${where}: page width`).toBeLessThanOrEqual(seen.clientWidth);
+}
+
+/** No line of the dialog's title runs under its Close button. */
+async function expectClearOfClose(dialog: Locator, where: string) {
+  const close = dialog.getByRole('button', { name: 'Close', exact: true });
+  await expect(close, where).toBeVisible();
+  const button = await close.elementHandle();
+  const covered = await dialog.getByRole('heading').evaluate((title, closeButton) => {
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const x = closeButton!.getBoundingClientRect();
+    const lines = [...range.getClientRects()];
+    return {
+      lines: lines.length,
+      under: lines
+        .filter(
+          (line) =>
+            line.right > x.left && line.left < x.right && line.bottom > x.top && line.top < x.bottom
+        )
+        .map(
+          (line) =>
+            `title line ${Math.round(line.left)}..${Math.round(line.right)} runs under Close ` +
+            `${Math.round(x.left)}..${Math.round(x.right)}`
+        ),
+    };
+  }, button);
+  expect(covered.lines, `${where}: no title text to measure`).toBeGreaterThan(0);
+  expect.soft(covered.under, `${where}: Close button over the title`).toEqual([]);
 }
 
 test('the longest player and horse names fit the Marketplace at 320 px', async ({ browser }) => {
@@ -104,6 +134,10 @@ test('the longest player and horse names fit the Marketplace at 320 px', async (
     const dialog = page.getByTestId('listing-detail-dialog');
     await expectReadable(page, dialog.getByRole('heading', { name: horseName }), 'buy box horse');
     await expectReadable(page, dialog.getByText(seller.username), 'buy box seller');
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectClearOfClose(dialog, `buy box at ${width} px`);
+    }
 
     await dialog.getByRole('button', { name: /Buy now for/ }).click();
     const moment = page.getByTestId('cinematic-moment-subtitle');
