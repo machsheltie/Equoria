@@ -22,8 +22,9 @@
  *     because it cannot approve itself.
  *   Any other value refuses the push.
  *
- * In both modes a tag, several refs at once and deleting master are refused, and
- * so is a push that names no ref (pushedRefsProblem() in remote-verify.mjs).
+ * In both modes a tag (sent or deleted), several refs at once and deleting master
+ * are refused, and so is a push that names no ref (pushedRefsProblem() in
+ * remote-verify.mjs).
  *
  * "Related" means, in priority order:
  *   tier 1  test files the push adds or changes;
@@ -44,7 +45,7 @@
  *
  * FAIL-CLOSED: a git error, an unreadable package profile, a missing CLI, an
  * unreachable test database, or a busy machine is a failure, never a pass. A
- * push that only deletes refs other than master passes. A push that changes
+ * push that only deletes branches other than master passes. A push that changes
  * nothing testable passes on the laptop path; by default a push to master still
  * needs GitHub's result.
  *

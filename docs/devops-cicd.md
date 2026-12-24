@@ -90,8 +90,8 @@ steps. A branch other than `master` is pushed untested, and the hook says so.
 5. `candidate-state.mjs after`.
 
 A deletion-only push (`git push origin --delete <branch>`) runs steps 1-3 and
-nothing else; deleting `master` is refused. A push to `master` that changes no
-code still needs GitHub's result (about 2 minutes); with
+nothing else; deleting `master` or a tag is refused. A push to `master` that
+changes no code still needs GitHub's result (about 2 minutes); with
 `EQUORIA_CHANGED_TESTS=local` it has no tests to run and passes. To run the hook
 by hand, without a push: `EQUORIA_CHANGED_TESTS=local git hook run pre-push`.
 
@@ -142,8 +142,8 @@ Set `local` for one command, never in a profile or a settings file.
 
 **Branches other than `master`** (Equoria-k3h3j) go through once doctrine and lint
 pass, because Railway deploys only `master`. With either setting the hook refuses
-a tag, several refs in one push (several deletions are fine), deleting `master`,
-a name easily mistaken for `master` or `remoteCheck/` (`Master`,
+a tag, sent or deleted, several refs in one push (deleting several branches is
+fine), deleting `master`, a name easily mistaken for `master` or `remoteCheck/` (`Master`,
 `origin/master`, `remotecheck/x`), a name with unusual characters, and a push it
 cannot read, such as one whose source contains spaces. A push with nothing to
 send fails with "nothing to push".

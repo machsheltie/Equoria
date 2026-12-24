@@ -54,6 +54,7 @@ const shaRe = /^[0-9a-f]{40}$/;
 const masterRef = 'refs/heads/master';
 // Git sends an all-zero local id for a ref it is about to delete.
 const isDeletion = ({ localSha }) => /^0+$/.test(localSha);
+const isBranch = ({ remoteRef }) => remoteRef.startsWith('refs/heads/');
 const pollMs = 30 * 1000;
 const ghTimeoutMs = 60 * 1000;
 const maxEvidenceBytes = 5 * 1024 * 1024;
@@ -412,7 +413,7 @@ function report(verdict, sha, log) {
 /**
  * Why git may not send these refs, whatever the tests say, or null. The hook asks
  * this in both modes (Equoria-k3h3j): a push sends exactly one plainly named
- * branch, or only deletes refs, and master is never deleted.
+ * branch, or only deletes branches, and master is never deleted.
  */
 export function pushedRefsProblem(refsText) {
   const unreadable = unreadablePushLines(refsText);
@@ -429,13 +430,17 @@ export function pushedRefsProblem(refsText) {
   }
   if (refs.every(isDeletion)) {
     const master = refs.find((ref) => ref.remoteRef.toLowerCase() === masterRef);
-    return master ? `${master.remoteRef} may not be deleted` : null;
+    if (master) {
+      return `${master.remoteRef} may not be deleted`;
+    }
+    const other = refs.find((ref) => !isBranch(ref));
+    return other ? `${other.remoteRef} is not a branch; only branches are deleted` : null;
   }
   if (refs.length > 1) {
     return `push one branch at a time (got ${refs.length} refs)`;
   }
   const [{ remoteRef }] = refs;
-  if (!remoteRef.startsWith('refs/heads/')) {
+  if (!isBranch(refs[0])) {
     return `${remoteRef} is not a branch; only branches are pushed`;
   }
   const plain = remoteRef === masterRef || remoteRef.startsWith(`refs/heads/${branchPrefix}`);
@@ -447,7 +452,7 @@ export function pushedRefsProblem(refsText) {
 
 /**
  * The pre-push hook's question, unless local tests were asked for. True when the
- * push only deletes refs other than master, or updates exactly one branch that is
+ * push only deletes branches other than master, or updates exactly one branch that is
  *   - remoteCheck/**, which only asks GitHub for a run,
  *   - master, and GitHub has proved exactly this commit, or
  *   - any other plainly named branch: only master is deployed, so it goes

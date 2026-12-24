@@ -103,6 +103,19 @@ describe('acceptRemoteResult: which pushes need no result', () => {
       expect(result.lines.join()).toMatch(/REFUSED: .*master.* may not be deleted/i);
     }
   });
+
+  it('refuses to delete a tag or any other ref that is not a branch, alone or among branches', async () => {
+    for (const [refsText, named] of [
+      [deletion('refs/tags/v1'), 'refs/tags/v1'],
+      [deletion('refs/notes/commits'), 'refs/notes/commits'],
+      [deletion('refs/heads/bead/x') + deletion('refs/tags/v1'), 'refs/tags/v1'],
+      [deletion('refs/tags/v1') + deletion('refs/heads/bead/x'), 'refs/tags/v1'],
+    ]) {
+      const result = await ask(refsText);
+      expect(result).toMatchObject({ accepted: false, asked: [] });
+      expect(result.lines.join()).toContain(`REFUSED: ${named} is not a branch`);
+    }
+  });
 });
 
 describe('git push through the pre-push hook', () => {
@@ -357,6 +370,21 @@ describe('git push through the pre-push hook', () => {
     const { status, log } = push(args.split(' '), mode && { EQUORIA_CHANGED_TESTS: mode });
     expect(remoteRefs()).toEqual({ [masterRef]: master, 'refs/heads/gone': master });
     expect(log).toMatch(/REFUSED: refs\/heads\/master may not be deleted/);
+    expect(status).not.toBe(0);
+  });
+
+  it.each([
+    [':refs/tags/v1', undefined],
+    [':refs/tags/v1', 'local'],
+    ['--delete v1', undefined],
+    [':refs/heads/gone :refs/tags/v1', undefined],
+    [':refs/heads/gone :refs/tags/v1', 'local'],
+  ])('refuses to delete a tag: %s (%s)', (args, mode) => {
+    run(['update-ref', 'refs/heads/gone', master], { at: remote });
+    run(['update-ref', 'refs/tags/v1', master], { at: remote });
+    const { status, log } = push(args.split(' '), mode && { EQUORIA_CHANGED_TESTS: mode });
+    expect(remoteRefs()).toEqual({ [masterRef]: master, 'refs/heads/gone': master, 'refs/tags/v1': master });
+    expect(log).toMatch(/REFUSED: refs\/tags\/v1 is not a branch/);
     expect(status).not.toBe(0);
   });
 

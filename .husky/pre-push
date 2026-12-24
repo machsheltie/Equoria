@@ -26,8 +26,8 @@
 #                           when EQUORIA_CHANGED_TESTS=local asks for it, the
 #                           related backend Jest files (serial) and frontend
 #                           Vitest files (2 workers) run here instead, each
-#                           capped. Either way tags, several refs at once and
-#                           deleting master are refused
+#                           capped. Either way tags (sent or deleted), several
+#                           refs at once and deleting master are refused
 #   5. candidate state      again, so a result is never attached to a tree
 #                           that was edited while the checks ran
 #
