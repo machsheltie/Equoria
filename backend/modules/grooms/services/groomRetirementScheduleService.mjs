@@ -44,6 +44,15 @@ export const retirementAgeMin = 50;
 export const retirementAgeMax = 65;
 
 /**
+ * Matches a groom that has not been given its retirement notice (Equoria-qct4l); a groom with
+ * no schedule row has had none. The hire pool spreads it, so no other file has to name the
+ * hidden relation.
+ */
+export const groomNotGivenNoticeWhere = Object.freeze({
+  NOT: { retirementSchedule: { is: { noticeSentAt: { not: null } } } },
+});
+
+/**
  * Draw a retirement age uniformly from [retirementAgeMin, retirementAgeMax]
  * inclusive.
  *

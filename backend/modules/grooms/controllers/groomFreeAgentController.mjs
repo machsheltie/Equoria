@@ -56,15 +56,19 @@ import { groomDebtOnHireTx } from '../services/groomLetGoPay.mjs';
 // allow-list entry that keeps this import visible.
 import { __TESTING_ONLY_awaitGroomHireRaceBarrier as awaitHireRaceBarrier } from '../services/groomHireRaceBarrier.mjs';
 
+const notAvailableMessage = 'That groom is not available for hire';
+
 /**
- * Thrown when the guarded claim did not win: the groom was hired by someone else,
- * retired, or is no longer a free agent. A separate type so the 409 it maps to
- * cannot be confused with the cap or funds rejections.
+ * Thrown when the guarded claim did not win. 409: another player has the groom now. 404: it
+ * left the pool for any other reason, answered exactly as a groom that does not exist, so the
+ * answer never says why (Equoria-qct4l). A separate type so it cannot be confused with the cap
+ * or funds rejections.
  */
 class FreeAgentUnavailableError extends Error {
-  constructor(message) {
+  constructor(status, message) {
     super(message);
     this.name = 'FreeAgentUnavailableError';
+    this.status = status;
   }
 }
 
@@ -129,13 +133,15 @@ export async function listFreeAgentGrooms(req, res) {
  *      rule (User rows, then Horse rows, then staff rows). It also serializes
  *      concurrent same-user hires, which is what makes step 3's re-count
  *      authoritative.
- *   2. The GUARDED CLAIM on the groom — `updateMany` whose `where` carries the whole
+ *   2. The groom's row lock, then, as a SECOND statement, the GUARDED CLAIM. The pool
+ *      predicate also reads other tables, and a claim that waited for the groom inside its
+ *      own statement would still see those as they were before the wait (Equoria-qct4l).
+ *      The claim: `updateMany` whose `where` carries the whole
  *      pool predicate and whose affected-row count must be 1. This is the only thing
  *      standing between two players and the same groom, and it is sufficient: the
  *      loser's `where` no longer matches, it sees count 0, throws, and its debit
- *      rolls back with it. Mechanism (2) of the concurrency rule; no
- *      `SELECT ... FOR UPDATE`, because the precondition fits in the WHERE clause —
- *      including the relation clause, which Prisma 6.8.2 genuinely APPLIES in
+ *      rolls back with it. The WHERE clause includes a relation clause, which Prisma 6.8.2
+ *      genuinely APPLIES in
  *      `updateMany` rather than ignoring. That is worth stating precisely, because fix
  *      round 1 asserted it from an observation that could not establish it (`count: 0`
  *      against a non-existent id, which is what you get whether or not the filter is
@@ -154,8 +160,8 @@ export async function listFreeAgentGrooms(req, res) {
  *      the ledger row.
  *
  * ONE HIRE INSTANT, `hiredAt`: `hiredDate`, the engagement's start and the pay week the fee
- * covers all come from it. It is taken after the debit, which can wait for a payday across
- * Sunday midnight, and before the claim.
+ * covers all come from it. It is taken after the debit and the groom's lock, which can wait for
+ * a payday across Sunday midnight, and before the claim.
  */
 export async function hireFreeAgent(req, res) {
   try {
@@ -185,7 +191,7 @@ export async function hireFreeAgent(req, res) {
     if (!offer) {
       return res.status(404).json({
         success: false,
-        message: 'That groom is not available for hire',
+        message: notAvailableMessage,
         data: null,
       });
     }
@@ -231,6 +237,9 @@ export async function hireFreeAgent(req, res) {
             metadata: { groomId, freeAgent: true },
           });
 
+          // After the User row and the burn account, the order every groom pay path takes.
+          const [locked] = await tx.$queryRaw`
+            SELECT "userId" FROM "grooms" WHERE "id" = ${groomId} FOR NO KEY UPDATE`;
           const hiredAt = new Date();
           const claimed = await tx.groom.updateMany({
             // The SAME predicate the pool lists with, spread from the same frozen
@@ -247,9 +256,12 @@ export async function hireFreeAgent(req, res) {
             },
           });
           if (claimed.count !== 1) {
-            throw new FreeAgentUnavailableError(
-              'That groom was hired by someone else a moment ago.',
-            );
+            throw locked?.userId
+              ? new FreeAgentUnavailableError(
+                  409,
+                  'That groom was hired by someone else a moment ago.',
+                )
+              : new FreeAgentUnavailableError(404, notAvailableMessage);
           }
 
           const standing = await readGroomRosterStanding(tx, userId);
@@ -308,10 +320,9 @@ export async function hireFreeAgent(req, res) {
       );
     } catch (txErr) {
       if (txErr instanceof FreeAgentUnavailableError) {
-        // 409, not 404: the groom exists and the request was well-formed; someone
-        // else simply got there first. A retry against a refreshed pool is the
-        // correct client behaviour, and 409 is what says so.
-        return res.status(409).json({ success: false, message: txErr.message, data: null });
+        return res
+          .status(txErr.status)
+          .json({ success: false, message: txErr.message, data: null });
       }
       if (txErr instanceof CapExceededError) {
         return res.status(400).json({

@@ -514,7 +514,9 @@ export async function processRetirement(groomId, reason = null, voluntary = fals
  * hidden retirement age on the next weekly pass (`age + 1 >= retirementAge`,
  * while `age < retirementAge`). Idempotent via a guarded `updateMany` claim on
  * `GroomRetirementSchedule.noticeSentAt: null` inside the same transaction as
- * `createNotificationTx`. Never leaks the hidden age or a countdown.
+ * `createNotificationTx`. Never leaks the hidden age or a countdown. The groom's row is locked
+ * first, so the player told is the one who has the groom now: a hire waits for the notice, or
+ * the notice for the hire (Equoria-qct4l).
  *
  * @param {number} groomId
  * @returns {Promise<boolean>} true when this call sent the notice
@@ -545,6 +547,11 @@ export async function sendAdvanceRetirementNoticeIfDue(groomId) {
   }
 
   const committed = await prisma.$transaction(async tx => {
+    const [current] = await tx.$queryRaw`
+      SELECT "userId", "retired" FROM "grooms" WHERE "id" = ${groomId} FOR NO KEY UPDATE`;
+    if (!current || current.retired) {
+      return null;
+    }
     const claimed = await tx.groomRetirementSchedule.updateMany({
       where: { groomId, noticeSentAt: null },
       data: { noticeSentAt: new Date() },
@@ -557,7 +564,11 @@ export async function sendAdvanceRetirementNoticeIfDue(groomId) {
       where: { groomId, isActive: true },
       select: { userId: true, foalId: true, foal: { select: { id: true, name: true } } },
     });
-    const notices = buildAdvanceRetirementNotices({ groomId, groom, activeAssignments });
+    const notices = buildAdvanceRetirementNotices({
+      groomId,
+      groom: { ...groom, userId: current.userId },
+      activeAssignments,
+    });
     for (const [recipientId, payload] of notices.payloadsByRecipient) {
       await createNotificationTx(tx, recipientId, groomRetiringNotificationType, payload);
     }

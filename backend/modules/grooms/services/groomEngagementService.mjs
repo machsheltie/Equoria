@@ -62,6 +62,7 @@ import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { createNotificationTx } from '../../../utils/notificationService.mjs';
 import { lockSystemAccountTx, systemAccountBurn } from '../../economy/index.mjs';
 import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
+import { groomNotGivenNoticeWhere } from './groomRetirementScheduleService.mjs';
 import {
   ensureGrowthProfileTx,
   revealedGrowthViews,
@@ -107,12 +108,15 @@ export const groomReleasedNotificationType = 'groomReleased';
  * owner later wants Equoria to seed the pool with never-engaged free agents, that
  * is a deliberate widening of this predicate plus a way to mark such a groom, not
  * an accident of a NULL column.
+ *
+ * A groom about to leave the game is not in the pool either (Equoria-qct4l).
  */
 export const freeAgentWhere = Object.freeze({
   userId: null,
   retired: false,
   isActive: true,
   engagements: { some: { endedAt: { not: null } } },
+  ...groomNotGivenNoticeWhere,
 });
 
 /**
@@ -154,7 +158,7 @@ const notOnStaffError = (groomId, userId) =>
  *
  * Pay Groom, the owner's payday and its re-run, the week-end settlement, a failed payday and
  * letting go all start here; a hire from the pool takes the same rows in the same order through
- * its debit and its claim. One pay week per transaction.
+ * its debit and its own lock on the groom. One pay week per transaction.
  *
  * FOR NO KEY UPDATE, never FOR UPDATE: a transaction that has written a row pointing at the
  * player or the groom (the groom's page making its growth profile) then checks that foreign
