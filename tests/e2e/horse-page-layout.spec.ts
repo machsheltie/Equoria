@@ -167,6 +167,24 @@ for (const [screen, text] of sizes) {
     if (text === 'usual') {
       expect(await outOfTheFirstView(page, ['.stall-board h1', '.stall-board button'])).toEqual([]);
     }
+    const hidden = await page.evaluate(() => {
+      const board = document.querySelector('.stall-board')!;
+      const plate = document.querySelector('.stall-nameplate')!.getBoundingClientRect();
+      const { left, right, top, bottom } = board.getBoundingClientRect();
+      // In view, the point in the middle of the words must be the board's own.
+      const behind = [...board.querySelectorAll('h1, p')].filter((words) => {
+        const box = words.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        return y < innerHeight - 100 && !board.contains(document.elementFromPoint(x, y));
+      });
+      return {
+        behindThePainting: behind.map((words) => words.textContent),
+        onThePlate:
+          left < plate.right && right > plate.left && top < plate.bottom && bottom > plate.top,
+      };
+    });
+    expect(hidden).toEqual({ behindThePainting: [], onThePlate: false });
     // Pressed where it stands: nothing may lie over it.
     answers['/horses/7'] = thunder;
     const { x, y, width, height } = (await retry.boundingBox())!;

@@ -604,6 +604,7 @@
   justify-items: center;
   gap: var(--space-3);
   text-align: center;
+  text-wrap: balance;
 }
 
 /* They only hold the focus while a pressed button's place is empty. */
@@ -636,10 +637,14 @@
   }
 }
 
-/* Three tags, or the invitation to name her, make a phone's door taller: the
+/* Three tags, a name on two lines or the invitation to give one make a phone's door taller: the
    painting gives up the height, so the five buttons stay above the menu. */
 @media (max-width: 39.99rem) {
-  .horse-stall__room:has(.stall-door__tags > :nth-child(3), .stall-nameplate__invitation) {
+  .horse-stall__room:has(
+    .stall-door__tags > :nth-child(3),
+    .stall-nameplate__invitation,
+    .stall-nameplate__name--two-lines
+  ) {
     --horse-stall-below: var(--horse-stall-below-tall-door);
     --horse-stall-smallest-height: var(--horse-stall-lowest-height);
   }
@@ -658,6 +663,7 @@
   }
 
   .horse-stall__actions:has(.stall-board) {
+    position: relative; /* over the painting, not behind it */
     align-self: center;
     padding-top: calc(var(--touch-target-min) + 2 * var(--space-2));
     background: none;
@@ -805,10 +811,6 @@
     margin-top: var(--space-1);
   }
 
-  .stall-board {
-    margin-bottom: 2.5cqw;
-  }
-
   /* The whole width, so that only what stands in it can be pressed. */
   .horse-stall__actions {
     position: absolute;
@@ -816,6 +818,11 @@
     padding: 0;
     background: none;
     pointer-events: none;
+  }
+
+  /* In the horse's place, clear of the plate. */
+  .horse-stall__actions:has(.stall-board) {
+    inset: auto 26cqw 8cqw 36cqw;
   }
 }
 

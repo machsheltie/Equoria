@@ -15,6 +15,8 @@ import './HorseStall.css';
 
 /** Past this many characters a name is lettered smaller, to fit in two lines. */
 const longNameLength = 24;
+/** Up to here a name may stand on one line of a phone's plate, beside the pencil. */
+const oneLineLength = 12;
 
 /**
  * How wide the longest word is, for the lettering to shrink until no word is
@@ -81,7 +83,9 @@ export function StallNameplate({
             <h1
               className={[
                 'stall-nameplate__name',
-                name.length > longNameLength && 'stall-nameplate__name--long',
+                name.length > longNameLength
+                  ? 'stall-nameplate__name--long'
+                  : name.length > oneLineLength && 'stall-nameplate__name--two-lines',
                 unnamed && 'stall-nameplate__name--unnamed',
               ]
                 .filter(Boolean)

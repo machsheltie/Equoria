@@ -204,6 +204,7 @@ for (const screen of [...windows, smallestPhone, ...largeText]) {
 for (const [what, horse] of [
   ['three tags', { forSale: true, salePrice: 12500 }],
   ['a horse waiting for its name', { name: 'unnamed' }],
+  ['a name on two lines', { name: 'Midnight Serenade' }],
 ] as const) {
   for (const screen of [
     { width: 375, height: 667 },

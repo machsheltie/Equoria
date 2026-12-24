@@ -183,7 +183,15 @@ export const usualAnswers = (horse: object = {}): HorseAnswers => ({
       competitions: [],
       pageInfo: { nextCursor: null, hasMore: false },
     }),
-  '/horses/7/xp': { horseId: 7, currentXP: 2350, availableStatPoints: 2 },
+  '/horses/7/xp': {
+    horseId: 7,
+    horseName: 'Thunder',
+    currentXP: 2350,
+    availableStatPoints: 2,
+    nextStatPointAt: 3000,
+    xpToNextStatPoint: 650,
+    pointsPerStatPoint: 1000,
+  },
   '/competition/active-types/7': { activeDisciplineTypes: ['Dressage', 'Show Jumping'] },
   '/grooms/care/7': care,
   '/trainers/assignments': [
@@ -198,6 +206,14 @@ export const usualAnswers = (horse: object = {}): HorseAnswers => ({
   ],
   '/riders/user/player-1': [],
   '/riders/assignments': [],
+  '/horses/7/overview': {
+    lastShod: born(3),
+    lastTrainedAt: born(8),
+    lastGroomed: born(1),
+    canTrainNow: true,
+    canGroomToday: true,
+  },
+  '/hall-of-fame/horses/7': { canNominate: true, nominated: false, inducted: false },
   '/horses/7/staff-familiarity': { relationships: [] },
   '/horses/7/discipline-scores': {
     disciplines: disciplines.map((discipline, index) => ({
