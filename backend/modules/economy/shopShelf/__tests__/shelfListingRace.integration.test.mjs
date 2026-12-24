@@ -10,29 +10,13 @@ import { describe, it, expect, beforeAll, afterEach, afterAll } from '@jest/glob
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { blockedSessionPids, createBarrierClient, holdLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
+import { playerRow, senderQueue } from './helpers/senderQueue.mjs';
 import { answer, craftedRecord, shelfPlayers } from './helpers/shelfPlayers.mjs';
 
 const goodId = 'crafted-basic-halter';
 const { player, stock, clearShelf, cleanUp, rows } = shelfPlayers(goodId);
 const barrierClient = createBarrierClient();
-
-const playerRow = id => tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id} FOR UPDATE`;
-
-/** Queue the requests behind `lock` in this order, then let them run. */
-async function inOrder(lock, ...senders) {
-  const held = await holdLock(barrierClient, lock);
-  const inFlight = [];
-  try {
-    for (const send of senders) {
-      // A supertest request is thenable, not a Promise; Promise.resolve starts it.
-      inFlight.push(Promise.resolve(send()));
-      await held.waitForQueued(inFlight.length);
-    }
-  } finally {
-    await held.release();
-  }
-  return Promise.all(inFlight);
-}
+const inOrder = senderQueue(barrierClient);
 
 beforeAll(clearShelf, 60000);
 afterEach(cleanUp, 60000);
@@ -198,6 +182,48 @@ describe('two players at once', () => {
     expect(waiting).toEqual([]);
     expect(answers.map(res => res.status)).toEqual([200, 200]);
   }, 60000);
+});
+
+describe('the horse wearing the piece is sold while the piece is being listed', () => {
+  it.each([
+    ['the listing first: refused as worn, and the piece comes off with the sale', true],
+    ['the sale first: the piece is free again and goes on the shelf', false],
+  ])(
+    '%s',
+    async (_label, listedFirst) => {
+      const [seller, buyer] = [await player(), await player()];
+      const horse = await rows.horse({
+        userId: seller.id,
+        tack: { halter: goodId },
+        healthStatus: 'Excellent',
+        forSale: true,
+        salePrice: 400,
+      });
+      const worn = craftedRecord(goodId, { equippedToHorseId: horse.id });
+      await prisma.user.update({ where: { id: seller.id }, data: { settings: { inventory: [worn] } } });
+      const list = () => seller.list(worn.id, 300);
+      const sell = () => buyer.post(`/api/v1/marketplace/buy/${horse.id}`, { price: 400 });
+
+      try {
+        const answers = await inOrder(playerRow(seller.id), ...(listedFirst ? [list, sell] : [sell, list]));
+
+        const [listed, sold] = listedFirst ? answers : [...answers].reverse();
+        expect(sold.status).toBe(200);
+        expect(answer(listed)).toEqual(
+          listedFirst ? { status: 409, code: 'pieceWorn' } : { status: 200, code: undefined },
+        );
+        // One piece, in one place, and not with the horse's new owner.
+        const { userId, tack } = await prisma.horse.findUnique({ where: { id: horse.id } });
+        expect({ userId, tack }).toEqual({ userId: buyer.id, tack: {} });
+        expect(await seller.pieces()).toHaveLength(listedFirst ? 0 : 1);
+        expect(await seller.inventoryNow()).toEqual(listedFirst ? [{ ...worn, equippedToHorseId: null }] : []);
+        expect(await buyer.inventoryNow()).toEqual([]);
+      } finally {
+        await prisma.horseSale.deleteMany({ where: { horseId: horse.id } });
+      }
+    },
+    60000,
+  );
 });
 
 describe('a request that fails half way', () => {

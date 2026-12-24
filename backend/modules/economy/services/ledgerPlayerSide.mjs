@@ -144,6 +144,15 @@ export function isGameSideRow(metadata) {
   return Boolean(metadata && typeof metadata === 'object' && metadata.systemAccountSide);
 }
 
+/**
+ * A row's metadata as the player may read it. `counterpartyId` stays in the table: it would tell
+ * whoever buys from a World shop's shelf which player sold the piece (Equoria-8o83w.2).
+ */
+export function playerMetadata(metadata) {
+  const { counterpartyId: _otherPlayer, ...own } = metadata ?? {};
+  return own;
+}
+
 /** The direction the player experienced: a game-side row runs the other way round. */
 export function playerDirection(type, metadata) {
   if (!isGameSideRow(metadata)) {

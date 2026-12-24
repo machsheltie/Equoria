@@ -146,6 +146,32 @@ describe('listing a piece', () => {
   }, 60000);
 });
 
+describe('two old records that share an id, one of them on a horse', () => {
+  it.each([
+    ['the worn one first', true],
+    ['the free one first', false],
+  ])(
+    'the free one is listed and the horse keeps the other: %s',
+    async (_label, wornFirst) => {
+      const id = `1760000000000-${goodId}`;
+      const seller = await player();
+      const horse = await rows.horse({ userId: seller.id, tack: { blanket: goodId } });
+      const free = craftedRecord(goodId, { id });
+      const worn = craftedRecord(goodId, { id, equippedToHorseId: horse.id });
+      const inventory = wornFirst ? [worn, free] : [free, worn];
+      await prisma.user.update({ where: { id: seller.id }, data: { settings: { inventory } } });
+
+      expect(answer(await seller.list(id, 300))).toEqual({ status: 200, code: undefined });
+      expect(await seller.pieces()).toHaveLength(1);
+      expect(await seller.inventoryNow()).toEqual([worn]);
+
+      expect(answer(await seller.list(id, 300))).toEqual({ status: 409, code: 'pieceWorn' });
+      expect(await seller.pieces()).toHaveLength(1);
+    },
+    60000,
+  );
+});
+
 describe('which goods the shops take', () => {
   it.each([
     ['a good with a home shop', { homeShop: 'tackShop' }, 'tackShop'],

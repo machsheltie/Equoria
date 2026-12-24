@@ -1,5 +1,5 @@
 /**
- * What the World shop shelves take, at what price, and how they refuse (Equoria-8o83w.1).
+ * What the World shop shelves take, at what price, and how they refuse (Equoria-8o83w.1, .2).
  */
 
 /** The most pieces of one good a player may have on its shelf (Q-DESK-998 A). */
@@ -16,6 +16,8 @@ const refusals = Object.freeze({
   pieceWorn: { status: 409, message: 'A horse is wearing this. Take it off first.' },
   shelfFull: { status: 409, message: `You already have ${shelfLimit} of these on the shelf.` },
   pieceGone: { status: 409, message: "That one isn't on the shelf any more." },
+  ownPiece: { status: 400, message: 'That one is yours.' },
+  insufficientFunds: { status: 400, message: 'Not enough EQ for this piece.' },
 });
 
 /** A request the shelf turns down; nothing changed. `message` is for the player. */
@@ -51,6 +53,16 @@ export function isPieceId(value) {
 export function homeShopOf(recipe) {
   return (recipe?.rarity ?? null) === null ? (recipe?.homeShop ?? null) : null;
 }
+
+/** The shops as the player reads them; the key is a recipe's `homeShop`. */
+const shopNames = Object.freeze({ tackShop: 'Tack Shop' });
+
+/**
+ * The name of the shop that sells a good, for the player.
+ *
+ * @param {object} recipe a recipe whose good a shop takes (homeShopOf)
+ */
+export const homeShopNameOf = recipe => shopNames[homeShopOf(recipe)];
 
 /** On a horse, by the same reading the Inventory's own Unequip uses. */
 export function isWorn(record) {

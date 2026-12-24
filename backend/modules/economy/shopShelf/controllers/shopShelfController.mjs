@@ -1,4 +1,5 @@
 import { listPiece, takeBackPiece } from '../services/shelfListing.mjs';
+import { buyPiece } from '../services/shelfPurchase.mjs';
 import { ShelfRefusedError } from '../services/shelfRules.mjs';
 import { readShopShelves } from '../services/shelfView.mjs';
 
@@ -24,6 +25,11 @@ export const getTackShopShelves = answerWith(viewerId =>
 /** POST /shop-shelves/list  { inventoryItemId, price } */
 export const listPieceEndpoint = answerWith((sellerId, { inventoryItemId, price }) =>
   listPiece({ sellerId, inventoryItemId, price }),
+);
+
+/** POST /shop-shelves/buy  { pieceId } */
+export const buyPieceEndpoint = answerWith((buyerId, { pieceId }) =>
+  buyPiece({ buyerId, pieceId }),
 );
 
 /** POST /shop-shelves/take-back  { pieceId } */

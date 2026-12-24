@@ -59,7 +59,10 @@ export async function listPiece({ sellerId, inventoryItemId, price }) {
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
       const inventory = await lockInventoryTx(tx, sellerId);
-      const index = inventory.findIndex(record => record?.id === inventoryItemId);
+      const asked = record => record?.id === inventoryItemId;
+      // Two old records can share an id. Take the one no horse is wearing, if there is one.
+      const free = inventory.findIndex(record => asked(record) && !isWorn(record));
+      const index = free === -1 ? inventory.findIndex(asked) : free;
       if (index === -1) {
         throw new ShelfRefusedError('goodGone');
       }

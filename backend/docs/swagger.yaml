@@ -1947,6 +1947,28 @@ paths:
         '404': { description: "Not in the player's inventory (data.code goodGone)" }
         '409': { description: 'data.code pieceWorn or shelfFull' }
 
+  /shop-shelves/buy:
+    post:
+      tags: [Services]
+      summary: "Buy one piece from a World shop's shelf at its listed price"
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pieceId]
+              properties:
+                pieceId: { type: string }
+      responses:
+        '200':
+          {
+            description: "In the buyer's inventory, and the seller paid in full; never who sold it",
+          }
+        '400': { description: 'data.code ownPiece or insufficientFunds' }
+        '409': { description: 'Not on the shelf any more (data.code pieceGone)' }
+
   /shop-shelves/take-back:
     post:
       tags: [Services]

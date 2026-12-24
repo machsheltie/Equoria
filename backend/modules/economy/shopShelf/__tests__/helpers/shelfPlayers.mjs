@@ -40,6 +40,17 @@ export function craftedRecord(goodId, extra = {}) {
         bonus: '+2 presentation in Conformation Shows',
         isCosmetic: true,
       },
+      'crafted-precision-bridle': {
+        category: 'bridle',
+        name: 'Artisan Precision Bridle',
+        isCosmetic: false,
+      },
+      'crafted-overlay-saddle-pad': {
+        category: 'blanket',
+        name: 'Artisan Saddle Pad',
+        comingSoon: true,
+        isCosmetic: false,
+      },
     }[goodId],
     ...extra,
   };
@@ -108,6 +119,17 @@ export function shelfPlayers(goodId) {
         inventoryNow: async () => (await settingsNow()).inventory,
         list: (inventoryItemId, price) => post(`${shelvesPath}/list`, { inventoryItemId, price }),
         takeBack: pieceId => post(`${shelvesPath}/take-back`, { pieceId }),
+        buy: (pieceId, extra = {}) => post(`${shelvesPath}/buy`, { pieceId, ...extra }),
+        moneyNow: async () =>
+          (await prisma.user.findUnique({ where: { id }, select: { money: true } })).money,
+        /** The stored coin rows, oldest first. */
+        ledger: () =>
+          prisma.userTransaction.findMany({ where: { userId: id }, orderBy: { id: 'asc' } }),
+        notices: () =>
+          prisma.notification.findMany({
+            where: { userId: id },
+            select: { type: true, payload: true },
+          }),
         /** The Tack Shop's shelves as this player sees them. */
         async tackShop() {
           const res = await get(`${shelvesPath}/tack-shop`);

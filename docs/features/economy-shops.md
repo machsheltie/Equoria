@@ -134,8 +134,20 @@ is a layout, a page structure or a copy deck.
 
 - A player puts a crafted piece on the shelf of its one home shop at a whole
   price they name, from 1 to 9,999,999 EQ, and takes an unsold piece back at any
-  time (Q-DESK-951 B, 955 A, 996 A, 1000 A). Listing moves no coins. Buying is
-  not built yet (Equoria-8o83w.2), and no page shows the shelves.
+  time (Q-DESK-951 B, 955 A, 996 A, 1000 A). Listing moves no coins. No page
+  shows the shelves yet (Equoria-8o83w.3).
+- Buying names one piece. In one transaction its whole price goes from the buyer
+  to the seller (Q-DESK-970 A: no fee, and no system account), the piece goes
+  into the buyer's inventory and its row leaves the shelf. Deleting that row is
+  the claim: a second buyer or a second click is refused and no coin moves.
+- A listed piece never changes its price; one put back at another price is a new
+  piece. So the piece a button names is also the price it showed.
+- The seller gets one notice, `shopGoodSold`: the good, the shop and the price,
+  never the buyer. The buyer's coin history does not say who sold the piece, nor
+  the seller's who bought it: the ledger keeps `counterpartyId`, the history read
+  leaves it out.
+- A recipe with pieces on the shelf cannot simply be removed: the shelf would
+  hide them, and taking one back would fail. Return them to their sellers first.
 - A recipe names the home shop (`homeShop`). Shop tack, event tack, feed, a
   recipe with no home shop and a recipe with a rarity are refused. So is a piece
   a horse is wearing.

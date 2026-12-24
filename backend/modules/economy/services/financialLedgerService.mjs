@@ -1,6 +1,6 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { clampLimit, findKeysetPage } from '../../../utils/paginationHelper.mjs';
-import { pairedGameSideRowIds, playerDirection } from './ledgerPlayerSide.mjs';
+import { pairedGameSideRowIds, playerDirection, playerMetadata } from './ledgerPlayerSide.mjs';
 
 /**
  * Equoria-hjzwt: thrown by `debitMoneyOrThrow` when the conditional debit
@@ -573,7 +573,7 @@ export async function getTransactionsForUser(
       category: row.category,
       description: row.description,
       balanceAfter: row.balanceAfter,
-      metadata: row.metadata ?? {},
+      metadata: playerMetadata(row.metadata),
       timestamp: row.createdAt,
     })),
     total,
