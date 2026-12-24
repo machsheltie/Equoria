@@ -146,10 +146,11 @@ export const enterShowRefused: ActionCopy = {
 
 /**
  * The refusal codes of a show entry that say more than the status
- * (Equoria-eb13w). Pass as the third argument beside `enterShowRefused`.
+ * (Equoria-eb13w, Equoria-3siaj.3). Pass as the third argument beside `enterShowRefused`.
  */
 export const enterShowRefusalCodes: ActionCodeCopy = {
   showLevelRequired: "That horse isn't at this show's level.",
+  prestigeRankRequired: "That horse hasn't reached the Prestige rank this show asks for.",
 };
 
 /** A refused equip or unequip of tack or feed (Equoria-mr1kq). */

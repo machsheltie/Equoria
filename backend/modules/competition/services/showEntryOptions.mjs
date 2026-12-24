@@ -28,6 +28,7 @@ import {
   evaluateEntryRules,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
+  loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
 import {
   authoredTackName,
@@ -39,6 +40,7 @@ import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { isGameRunParade } from '../rules/competitionRewards.mjs';
+import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
 
 /** Thrown for a show this screen does not serve; carries a stable code. */
 export class ShowEntryOptionsError extends Error {
@@ -62,6 +64,7 @@ const showSelect = Object.freeze({
   createdByClubId: true,
   levelMin: true,
   levelMax: true,
+  ...showEventSelect,
 });
 
 /** Who holds the show, in player words. */
@@ -154,6 +157,8 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
     select: { id: true, name: true, ...horseLevelSelect, ...entryRuleHorseSelect },
   });
   const horseIds = horses.map(h => h.id);
+  const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
+  const ranksHeldBy = await loadPrestigeRanks(db, rankNeeded === null ? [] : horseIds);
   const [assignments, activeTypesByHorse, entered, riders, grooms, groomsReady] = await Promise.all(
     [
       loadActiveAssignments(db, horseIds),
@@ -186,6 +191,8 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       userId,
       groomReady: groomsReady.has(horse.id),
       horseLevel,
+      rankNeeded,
+      ranksHeld: ranksHeldBy(horse.id, rankScope),
       now,
     });
     const option = {
@@ -194,7 +201,9 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       alreadyEntered,
       eligible: code === null,
       code,
-      reason: code ? entryRefusalMessage(code, { activeTypes, show, horseLevel }) : null,
+      reason: code
+        ? entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement })
+        : null,
       rider: riders.get(horse.id) ?? null,
       groom: grooms.get(horse.id) ?? null,
     };

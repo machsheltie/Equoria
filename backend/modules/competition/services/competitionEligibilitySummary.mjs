@@ -23,7 +23,8 @@ import { getDisciplineStats } from '../rules/disciplineRules.mjs';
  * (utils/competitionEntryRules), so this never calls a horse eligible for an
  * entry the server refuses. Old contract: ageEligible was 3-21 from the age
  * column, traitEligible an epigenetic 'gaited' trait, no rider check and no
- * overall verdict. There is no show here, so "already entered" is not judged.
+ * overall verdict. There is no show here, so "already entered", the level and the
+ * Prestige rank a major event asks for (Equoria-3siaj.3) are not judged.
  *
  * @param {Object} horse - Horse row (dateOfBirth, healthStatus, gaitScores, ...)
  * @param {string} discipline - Competition discipline

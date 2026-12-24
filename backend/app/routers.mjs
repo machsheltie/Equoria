@@ -142,6 +142,8 @@ import {
   openThemeParades,
   horseLevelForShow,
   horseLevelSelect,
+  rankRuleOf,
+  showEventSelect,
 } from '../modules/competition/index.mjs';
 // Equoria-szhht: the Inventory and Equip pages read a crafted item's effect text
 // from its recipe through an economy port (crafting imports economy, so not the
@@ -325,7 +327,13 @@ export function buildRouters() {
   const trainingRules = { trainingRefusalReason, horseIdsWithTrainer };
   authRouter.use(
     '/next-actions',
-    createNextActionsRoutes({ horseLevelForShow, horseLevelSelect, ...trainingRules }),
+    createNextActionsRoutes({
+      horseLevelForShow,
+      horseLevelSelect,
+      rankRuleOf,
+      showEventSelect,
+      ...trainingRules,
+    }),
   );
   authRouter.use('/while-you-were-gone', createWyagRoutes(trainingRules));
   authRouter.use('/shows', showRoutes);

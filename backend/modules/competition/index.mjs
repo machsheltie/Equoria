@@ -17,6 +17,8 @@ export { levelForScore } from './rules/competitionLevels.mjs';
 // Equoria-eb13w: the level a show judges a horse on. The app layer hands these to
 // the users module's Home suggestions, which cannot import competition.
 export { horseLevelForShow, horseLevelSelect } from './rules/competitionLevels.mjs';
+// Equoria-3siaj.3: the Prestige rank a show asks for, handed to the same suggestions.
+export { rankRuleOf, showEventSelect } from './rules/majorEventRules.mjs';
 // The competition discipline stat map (Equoria-576c0 B3): the bible's 24-discipline table.
 export {
   disciplineStats,

@@ -19,9 +19,15 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { findOwnedResource } from '../../../middleware/ownership.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
-import { entryRefusalMessage, levelRefusal } from '../../../utils/competitionEntryRules.mjs';
+import {
+  entryRefusalMessage,
+  levelRefusal,
+  loadPrestigeRanks,
+  prestigeRankRefusal,
+} from '../../../utils/competitionEntryRules.mjs';
 import { horseLevelForShow } from '../rules/competitionLevels.mjs';
 import { conformationClassMoveAge } from '../rules/conformationClassRules.mjs';
+import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
 import { sendEntryRefusal } from '../services/entryEligibility.mjs';
 import {
   validateConformationEntry,
@@ -328,7 +334,14 @@ export async function checkConformationEligibility(req, res) {
     if (req.query?.showId !== undefined) {
       show = await prisma.show.findUnique({
         where: { id: parseInt(req.query.showId, 10) },
-        select: { showType: true, closeDate: true, levelMin: true, levelMax: true },
+        select: {
+          showType: true,
+          discipline: true,
+          closeDate: true,
+          levelMin: true,
+          levelMax: true,
+          ...showEventSelect,
+        },
       });
       if (!show) {
         return res.status(400).json({ success: false, message: 'Show not found' });
@@ -356,8 +369,16 @@ export async function checkConformationEligibility(req, res) {
       result.valid = false;
       result.errors.push(badHealthMessage(horse.name, 'enter competitions'));
     }
-    // The named show's level (Equoria-eb13w), as the entry transaction judges it.
+    // The named show's rank (Equoria-3siaj.3) and level (Equoria-eb13w), as the entry
+    // transaction judges them.
     if (show) {
+      const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
+      const ranksHeldBy = await loadPrestigeRanks(prisma, rankNeeded === null ? [] : [horseId]);
+      const rankCode = prestigeRankRefusal(rankNeeded, ranksHeldBy(horseId, rankScope));
+      if (rankCode) {
+        result.valid = false;
+        result.errors.push(entryRefusalMessage(rankCode, { rankRequirement }));
+      }
       const horseLevel = horseLevelForShow(show, horse);
       const code = levelRefusal(show, horseLevel);
       if (code) {

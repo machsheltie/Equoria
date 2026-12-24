@@ -17,11 +17,13 @@ import {
   isLevelLimited,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
+  loadPrestigeRanks,
   paradeGroomRefusal,
   riderRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
 import { holdReadyGroomTx, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
+import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
 
 export { entryRefusals } from '../../../utils/competitionEntryRules.mjs';
 
@@ -35,6 +37,27 @@ export class EntryRefusalError extends Error {
     // The individual reasons, when the refusal has several (conformation rules).
     this.errors = errors;
   }
+}
+
+/**
+ * What the show asks of the horse's Prestige rank, and the ranks it holds (Equoria-3siaj.3).
+ * The event class is read here, by the show's id: a caller's copy of the show may lack it, and a
+ * Championship must never pass for an ordinary show. No lock is needed. A show's class and key
+ * never change once it exists, and ranks are only ever added, so a rank won at this very moment
+ * can only be missed: the entry is refused before any coins move, and the next try sees it.
+ */
+async function readRankRule(tx, { showId, horseId }) {
+  const event = await tx.show.findUnique({
+    where: { id: showId },
+    select: { showType: true, discipline: true, ...showEventSelect },
+  });
+  if (!event) {
+    throw new Error('entryClosed');
+  }
+  const rule = rankRuleOf(event);
+  return rule.rankNeeded === null
+    ? { ...rule, ranksHeld: [] }
+    : { ...rule, ranksHeld: (await loadPrestigeRanks(tx, [horseId]))(horseId, rule.rankScope) };
 }
 
 /**
@@ -91,6 +114,7 @@ export async function checkEntryEligibility(
   const groomReady =
     show.showType === 'parade' &&
     (await loadHorsesWithConformationGroom(tx, [horseId], userId)).has(horseId);
+  const { rankNeeded, rankRequirement, ranksHeld } = await readRankRule(tx, { showId, horseId });
   // The horse, and with it the level (Equoria-eb13w), is read LAST, in one row. A
   // settlement may raise a stat right after: the entry then stands as one made just
   // before the gain (a horse that outgrows a show it entered stays in). Until this read
@@ -113,10 +137,15 @@ export async function checkEntryEligibility(
     userId,
     groomReady,
     horseLevel,
+    rankNeeded,
+    ranksHeld,
     now,
   });
   if (code) {
-    throw new EntryRefusalError(code, entryRefusalMessage(code, { activeTypes, show, horseLevel }));
+    throw new EntryRefusalError(
+      code,
+      entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement }),
+    );
   }
 }
 

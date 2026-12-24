@@ -199,6 +199,35 @@ export function majorEventRequirement({ eventClass, occurrenceKey, showType, dis
   return `For horses with the Prestige rank ${rankWords[rank]} in ${competition}.`;
 }
 
+/** The show columns rankRuleOf reads beside showType and discipline: clients leave both out. */
+export const showEventSelect = Object.freeze({
+  prestigeEventClass: true,
+  prestigeOccurrenceKey: true,
+});
+
+/**
+ * What a stored show asks of a horse's rank, as the entry rules take it. A show read without
+ * showEventSelect throws.
+ *
+ * @param {{ prestigeEventClass: string, prestigeOccurrenceKey: string|null, showType: string,
+ *   discipline: string }} show
+ * @returns {{ rankNeeded: string|null, rankScope: string|null, rankRequirement: string|null }}
+ *   the rank, the kind of competition it must be held in (a rank row's scopeKey) and the
+ *   sentence players read; all null when the show asks for none
+ */
+export function rankRuleOf({ prestigeEventClass, prestigeOccurrenceKey, showType, discipline }) {
+  if (prestigeOccurrenceKey === undefined) {
+    throw new Error('A show must be read with prestigeOccurrenceKey to judge a rank');
+  }
+  const event = { eventClass: prestigeEventClass, occurrenceKey: prestigeOccurrenceKey };
+  const rankNeeded = rankNeededFor(event);
+  return {
+    rankNeeded,
+    rankScope: rankNeeded === null ? null : prestigeScopeOf({ showType, discipline }).scopeKey,
+    rankRequirement: majorEventRequirement({ ...event, showType, discipline }),
+  };
+}
+
 /**
  * The name an event opens with. Names are unique and a player may hold this one already: the
  * opener then adds " (2)", as for the weekly Conformation Shows.

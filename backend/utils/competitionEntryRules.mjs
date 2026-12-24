@@ -20,6 +20,9 @@
  *     inside levelMin..levelMax. Parades are open to every horse (Q-DESK-1065).
  *     This layer cannot import competition, so the caller passes the level
  *     (competition rules/competitionLevels horseLevelForShow).
+ *   - a Qualifier, Championship or Invitational asks for a Prestige rank in its own kind
+ *     of competition (Equoria-3siaj.3; Q-DESK-770, 771), Conformation included. The
+ *     caller passes what the show asks (competition rules/majorEventRules rankRuleOf).
  * Health: any horse whose displayed health is Bad is refused, including the
  * stored legacy finding 'Injured' — a horse must be Fair or better to enter (owner rulings
  * 2026-10-22 Equoria-0d4wa, 2026-10-23 Equoria-u0jop).
@@ -31,6 +34,7 @@ import { getHorseAgeYears } from './horseAge.mjs';
 import { hasBadHealth } from './horseHealth.mjs';
 import { breedAllowsDiscipline } from './gaitedBreed.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../constants/horseAgePolicy.mjs';
+import { prestigeRankAtLeast } from '../constants/prestigeRanks.mjs';
 
 // The ridden entry window is the horse age policy's active window (Equoria-2nacc).
 export const minEntryAgeYears = minActiveAgeYears;
@@ -98,6 +102,10 @@ export const entryRefusals = Object.freeze({
     status: 400,
     message: "This horse is not at this show's level",
   }),
+  prestigeRankRequired: Object.freeze({
+    status: 400,
+    message: 'This horse does not have the Prestige rank this show asks for',
+  }),
   alreadyEntered: Object.freeze({ status: 409, message: 'Horse is already entered in this show' }),
   showUndated: Object.freeze({
     status: 409,
@@ -136,11 +144,16 @@ function levelRangeWords({ showType, levelMin, levelMax }) {
 /**
  * The player-facing message for a refusal. disciplineTypeLimit names the
  * horse's active types when they are known; showLevelRequired names the show's
- * levels and the horse's when both are passed.
+ * levels and the horse's when both are passed; prestigeRankRequired opens with the
+ * show's own requirement text (rankRuleOf).
  * @param {keyof entryRefusals} code
- * @param {{ activeTypes?: string[], show?: object, horseLevel?: number|null }} [context]
+ * @param {{ activeTypes?: string[], show?: object, horseLevel?: number|null,
+ *   rankRequirement?: string|null }} [context]
  */
-export function entryRefusalMessage(code, { activeTypes, show, horseLevel } = {}) {
+export function entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement } = {}) {
+  if (code === 'prestigeRankRequired' && rankRequirement) {
+    return `${rankRequirement} This horse has not reached that rank yet.`;
+  }
   if (code === 'showLevelRequired' && show && Number.isInteger(horseLevel)) {
     return `This show is for ${levelRangeWords(show)} in ${disciplineTypeOf(show)}. This horse is Level ${horseLevel}.`;
   }
@@ -198,6 +211,31 @@ export async function loadActiveDisciplineTypes(db, horseIds) {
     }
   }
   return new Map([...byHorse].map(([id, types]) => [id, [...types].sort()]));
+}
+
+/**
+ * The Prestige ranks of these horses, read once for any number of shows. Works with the
+ * prisma client or a tx client.
+ *
+ * @param {object} db
+ * @param {number[]} horseIds
+ * @returns {Promise<(horseId: number, scopeKey: string|null) => string[]>} the ranks one horse
+ *   holds in one kind of competition (constants/prestigeRanks prestigeScopeOf)
+ */
+export async function loadPrestigeRanks(db, horseIds) {
+  const rows =
+    horseIds.length > 0
+      ? await db.horsePrestigeRank.findMany({
+          where: { horseId: { in: horseIds } },
+          select: { horseId: true, scopeKey: true, rank: true },
+        })
+      : [];
+  const held = new Map();
+  for (const { horseId, scopeKey, rank } of rows) {
+    const key = `${horseId}:${scopeKey}`;
+    held.set(key, [...(held.get(key) ?? []), rank]);
+  }
+  return (horseId, scopeKey) => held.get(`${horseId}:${scopeKey}`) ?? [];
 }
 
 function hasGaiting(gaitScores) {
@@ -349,6 +387,26 @@ export function levelRefusal(show, horseLevel) {
 }
 
 /**
+ * The Prestige rank a show asks for (Equoria-3siaj.3): a refusal code or null. Only entry
+ * asks: an entry already made is never judged again (Q-DESK-771).
+ *
+ * @param {string|null} rankNeeded - null for a show that asks for none
+ * @param {string[]} ranksHeld - the horse's ranks in the show's own kind of competition
+ *   (loadPrestigeRanks); needed only when the show asks for a rank
+ */
+export function prestigeRankRefusal(rankNeeded, ranksHeld) {
+  if (rankNeeded === null) {
+    return null;
+  }
+  if (!Array.isArray(ranksHeld)) {
+    throw new Error("A show that asks for a rank is judged on the horse's ranks: none were passed");
+  }
+  return ranksHeld.some(rank => prestigeRankAtLeast(rank, rankNeeded))
+    ? null
+    : 'prestigeRankRequired';
+}
+
+/**
  * The 3-type limit: a show of an active type is always fine; a new type only
  * while fewer than 3 types are active. A refusal code or null.
  */
@@ -387,6 +445,11 @@ export function gaitingRefusal(discipline, gaitScores, breed) {
  * @param {number|null} [input.horseLevel] - the horse's level for this show
  *   (competition horseLevelForShow); null for a show that limits no one
  * @param {boolean} [input.judgeLevel] - false only when there is no show
+ * @param {string|null} [input.rankNeeded] - the Prestige rank the show asks for
+ *   (competition rankRuleOf). Left out only when the show was read without its event
+ *   class; a show that carries the class must be judged on it, so that throws.
+ * @param {string[]} [input.ranksHeld] - the horse's ranks in the show's own kind of
+ *   competition (loadPrestigeRanks)
  * @param {{ dateOfBirth?: Date|string|null, healthStatus?: string|null,
  *   gaitScores?: object|null, age?: number|null, lastFedDate?: Date|string|null,
  *   lastVettedDate?: Date|string|null }} input.horse - entryRuleHorseSelect fields
@@ -411,8 +474,13 @@ export function evaluateEntryRules({
   groomReady = false,
   horseLevel = null,
   judgeLevel = true,
+  rankNeeded,
+  ranksHeld,
   now = new Date(),
 }) {
+  if (rankNeeded === undefined && show.prestigeEventClass !== undefined) {
+    throw new Error('A show read with its event class is judged on a rank, and none was passed');
+  }
   const level = () => (judgeLevel ? levelRefusal(show, horseLevel) : null);
   if (alreadyEntered) {
     return 'alreadyEntered';
@@ -422,6 +490,11 @@ export function evaluateEntryRules({
   // show); conformation keeps its own schedule (7 days from createdAt).
   if (show.showType !== 'conformation' && show.closeDate === null) {
     return 'showUndated';
+  }
+  // Before the Conformation return: its events ask for a rank too (Equoria-3siaj.3).
+  const rankCode = prestigeRankRefusal(rankNeeded ?? null, ranksHeld);
+  if (rankCode) {
+    return rankCode;
   }
   if (show.showType === 'conformation') {
     // C11: conformation's own age 0+ / groom rules live in its controller; it

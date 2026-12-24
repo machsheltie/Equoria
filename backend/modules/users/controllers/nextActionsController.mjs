@@ -66,6 +66,7 @@ import {
   evaluateEntryRules,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
+  loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
 import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import {
@@ -124,6 +125,24 @@ const isActiveAge = (h, now) => {
 // (which also captures vet-finding overrides such as 'Injured').
 const isInBadHealth = (h, now) => hasBadHealth(h, now);
 
+/**
+ * The open shows whose Prestige rank can be read, each with what it asks (Equoria-3siaj.3).
+ * One that cannot be judged takes no entries, so it is left out and never costs the page.
+ */
+function showsWithRankRule(shows, rankRuleOf) {
+  return shows.flatMap(show => {
+    try {
+      return [{ show, ...rankRuleOf(show) }];
+    } catch (rankErr) {
+      logger.warn('nextActionsController: show left out, its rank rule cannot be read', {
+        showId: show.id,
+        error: rankErr.message,
+      });
+      return [];
+    }
+  });
+}
+
 const isRested = (h, now) => !h.trainingCooldown || new Date(h.trainingCooldown) <= now;
 
 /**
@@ -134,11 +153,13 @@ const isRested = (h, now) => !h.trainingCooldown || new Date(h.trainingCooldown)
  * @param {object} res
  * @param {object} rules - handed in by the app layer because this module cannot
  *   import them: the competition module's level read (horseLevelForShow,
- *   horseLevelSelect; Equoria-eb13w) and the training module's refusals
+ *   horseLevelSelect; Equoria-eb13w), its rank read (rankRuleOf, showEventSelect;
+ *   Equoria-3siaj.3) and the training module's refusals
  *   (trainingRefusalReason, horseIdsWithTrainer; Equoria-k219j).
  */
 export async function getNextActions(req, res, rules) {
   const { horseLevelForShow, horseLevelSelect, trainingRefusalReason, horseIdsWithTrainer } = rules;
+  const { rankRuleOf, showEventSelect } = rules;
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -227,6 +248,7 @@ export async function getNextActions(req, res, rules) {
           closeDate: true,
           levelMin: true,
           levelMax: true,
+          ...showEventSelect,
         },
         orderBy: { closeDate: 'asc' },
       });
@@ -322,11 +344,13 @@ export async function getNextActions(req, res, rules) {
     // ── compete (priority 4) — the most-urgent open show the user can enter ───
     // The entry transaction's own rules (utils/competitionEntryRules,
     // Equoria-576c0 B9): age 3-20 from dateOfBirth, an eligible rider, Gaited
-    // needs gaiting, the show's level range, not already entered, Fair or better
-    // health. XP never gates entry (R9).
+    // needs gaiting, the show's level range and Prestige rank, not already entered,
+    // Fair or better health. XP never gates entry (R9).
     if (horses.length > 0 && openShows.length > 0) {
       const horseIds = horses.map(h => h.id);
-      const [assignments, activeTypes, groomReady, entries] = await Promise.all([
+      const judged = showsWithRankRule(openShows, rankRuleOf);
+      const anyRank = judged.some(({ rankNeeded }) => rankNeeded !== null);
+      const [assignments, activeTypes, groomReady, entries, ranksHeldBy] = await Promise.all([
         loadActiveAssignments(prisma, horseIds),
         loadActiveDisciplineTypes(prisma, horseIds),
         loadHorsesWithConformationGroom(prisma, horseIds, userId),
@@ -334,9 +358,10 @@ export async function getNextActions(req, res, rules) {
           where: { horseId: { in: horseIds }, showId: { in: openShows.map(s => s.id) } },
           select: { showId: true, horseId: true },
         }),
+        loadPrestigeRanks(prisma, anyRank ? horseIds : []),
       ]);
       const entered = new Set(entries.map(e => `${e.showId}:${e.horseId}`));
-      for (const show of openShows) {
+      for (const { show, rankNeeded, rankScope } of judged) {
         const eligible = horses.find(
           h =>
             !isInBadHealth(h, now) &&
@@ -350,6 +375,8 @@ export async function getNextActions(req, res, rules) {
               userId,
               groomReady: groomReady.has(h.id),
               horseLevel: horseLevelForShow(show, h),
+              rankNeeded,
+              ranksHeld: ranksHeldBy(h.id, rankScope),
               now,
             }) === null,
         );

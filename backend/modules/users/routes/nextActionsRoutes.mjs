@@ -3,8 +3,8 @@
  *
  * GET /api/v1/next-actions — returns prioritized action list for authenticated user
  *
- * A factory (Equoria-eb13w): the level a show asks for is the competition
- * module's rule, and who may train is the training module's (Equoria-k219j).
+ * A factory (Equoria-eb13w): the level and the Prestige rank a show asks for are the
+ * competition module's rules, and who may train is the training module's (Equoria-k219j).
  * This module cannot import either, so backend/app/routers.mjs hands them in.
  */
 
@@ -13,12 +13,16 @@ import { getNextActions } from '../controllers/nextActionsController.mjs';
 
 /**
  * @param {{ horseLevelForShow: Function, horseLevelSelect: object,
+ *   rankRuleOf: Function, showEventSelect: object,
  *   trainingRefusalReason: Function, horseIdsWithTrainer: Function }} rules
  * @returns {import('express').Router}
  */
 export function createNextActionsRoutes(rules) {
   if (typeof rules?.horseLevelForShow !== 'function' || !rules.horseLevelSelect) {
     throw new TypeError('createNextActionsRoutes needs horseLevelForShow and horseLevelSelect');
+  }
+  if (typeof rules.rankRuleOf !== 'function' || !rules.showEventSelect) {
+    throw new TypeError('createNextActionsRoutes needs rankRuleOf and showEventSelect');
   }
   if (
     typeof rules.trainingRefusalReason !== 'function' ||

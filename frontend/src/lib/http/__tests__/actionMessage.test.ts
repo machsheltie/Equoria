@@ -8,6 +8,8 @@ import { describe, it, expect } from 'vitest';
 import {
   actionMessageFor,
   craftItemRefused,
+  enterShowRefusalCodes,
+  enterShowRefused,
   hireRefused,
   refreshRefused,
 } from '../actionMessage.js';
@@ -49,6 +51,13 @@ describe('actionMessageFor', () => {
   it('the marketplace copy names the roster and the balance honestly', () => {
     expect(actionMessageFor(apiError(400), hireRefused)).toMatch(/roster.*balance/i);
     expect(actionMessageFor(apiError(400), refreshRefused)).toMatch(/refresh/i);
+  });
+
+  it('a horse without the Prestige rank is told so, not only that it cannot enter (Equoria-3siaj.3)', () => {
+    const refusal = { ...apiError(400), code: 'prestigeRankRequired' };
+    expect(actionMessageFor(refusal, enterShowRefused, enterShowRefusalCodes)).toBe(
+      "That horse hasn't reached the Prestige rank this show asks for."
+    );
   });
 
   it('a locked recipe refusal names no upgrade route (Equoria-wpz2z, Q-DESK-937)', () => {
