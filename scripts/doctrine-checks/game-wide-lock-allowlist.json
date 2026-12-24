@@ -621,7 +621,7 @@
     {
       "name": "completeClaimedShow",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
-      "reason": "completeClaimedShow(show, now): marks the one claimed show completed and, for a game-run Parade, moves its held fees into its prize columns; writes only that show's row."
+      "reason": "completeClaimedShow(show, now): marks the one claimed show completed and, for a game-run Parade or a major event, moves its held fees into its prize columns; writes only that show's row."
     },
     {
       "name": "completeUnenteredShow",
@@ -651,7 +651,7 @@
     {
       "name": "moveGameHeldFeesToPotInTx",
       "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
-      "reason": "moveGameHeldFeesToPotInTx(tx, showId): moves the held fees of one game-run Parade or game-held Conformation Show into its own prize columns; writes only that show's row."
+      "reason": "moveGameHeldFeesToPotInTx(tx, showId): moves the held fees of one game-run Parade, game-held Conformation Show or major event into its own prize columns; writes only that show's row."
     },
     {
       "name": "settleShowFeeEscrowInTx",

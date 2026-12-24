@@ -21,7 +21,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { checkEntryEligibility, holdEntryStaffTx } from '../services/entryEligibility.mjs';
-import { isGameHeldConformationShow, isGameRunParade } from '../rules/competitionRewards.mjs';
+import { paysFeesToPlacings } from '../rules/competitionRewards.mjs';
 import {
   systemAccountShowEscrow,
   systemAccountBurn,
@@ -222,8 +222,8 @@ export function enterShowTx(
 }
 
 /**
- * A game-run Parade (Q-DESK-487, design P-24) and the game's own Conformation Show
- * (Q-DESK-986, Equoria-cjz1j.1) pay out 100% of their entry fees to the top three, 50/30/20.
+ * The game's own Parades (Q-DESK-487, P-24), Conformation Shows (Q-DESK-986) and major events
+ * (Q-DESK-1062) pay out 100% of their entry fees to the top three (paysFeesToPlacings).
  * Once the show's entries are final, the fees held for it become its prize pot: they move from
  * feeEscrow to prize and prizeEscrow, so the ordinary placement payout takes them from the
  * show's escrow and nothing is left to settle to a host (there is none) or to burn. The coins
@@ -237,10 +237,10 @@ export function enterShowTx(
  */
 export async function moveGameHeldFeesToPotInTx(tx, showId) {
   const rows = await tx.$queryRaw`
-    SELECT "feeEscrow", "showType", "hostUserId", "createdByUserId", "createdByClubId"
-    FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
+    SELECT "id", "feeEscrow", "showType", "prestigeEventClass", "hostUserId", "createdByUserId",
+           "createdByClubId" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
   const show = rows[0];
-  if (!show || !(isGameRunParade(show) || isGameHeldConformationShow(show))) {
+  if (!show || !paysFeesToPlacings(show)) {
     return 0;
   }
   const fees = Number(show.feeEscrow);

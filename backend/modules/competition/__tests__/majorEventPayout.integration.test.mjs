@@ -12,6 +12,7 @@
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createBarrierClient, holdLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { cancelShowByOwner } from '../shows/showCancelService.mjs';
 import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
@@ -36,7 +37,6 @@ import { createRunOwnerFixtures } from './helpers/runOwnerFixtures.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
 
 const prefix = 'TestFixture-3siaj4';
-const dayMs = 24 * 60 * 60 * 1000;
 const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
 const fx = createMajorEventFixtures(prefix);
 const conformation = createConformationPayoutFixtures(`${prefix}-conf`);
@@ -53,8 +53,8 @@ afterEach(() => {
 afterAll(async () => {
   await barrierClient.$disconnect();
   await conformation.cleanup();
+  await market.cleanup(); // the sold horse, before the player who sold it
   await fx.cleanup();
-  await market.cleanup();
 }, 120000);
 
 const showRowLock =
@@ -374,10 +374,7 @@ describe('an old show whose host is gone is not an event: its fees still burn', 
 describe('a Conformation Championship', () => {
   it('pays each age class its own fees, with the ordinary Horse Points', async () => {
     const show = await conformation.makeShow(250);
-    const aged = years => ({
-      dateOfBirth: new Date(Date.now() - years * 7 * dayMs),
-      age: years,
-    });
+    const aged = years => ({ dateOfBirth: birthDateForAge(years), age: years });
     const entrants = [];
     for (const [years, score] of [
       [8, 95],

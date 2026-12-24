@@ -46,7 +46,7 @@ import {
   settleShowFeeEscrowInTx,
 } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
-import { isGameRunParade } from '../rules/competitionRewards.mjs';
+import { paysFeesToPlacings } from '../rules/competitionRewards.mjs';
 import { announceSettledEntry, settleEntryInTx } from './showExecutionService.mjs';
 import { scoreOrdering, scoringHorseSelect, stageScoredOrdering } from './showOrdering.mjs';
 import {
@@ -82,6 +82,7 @@ function refusal(message, statusCode, code) {
 export async function loadQuarantinedShow(client, showId) {
   const show = await client.show.findUnique({
     where: { id: showId },
+    omit: { prestigeEventClass: false }, // what the plan knows a major event by
     include: {
       entries: { include: { horse: { select: scoringHorseSelect } } },
       competitionResults: { select: { horseId: true } },
@@ -98,13 +99,13 @@ export async function loadQuarantinedShow(client, showId) {
 }
 
 /**
- * A game-run Parade that has not yet paid anyone still holds its fees in feeEscrow; its pot
- * is those fees (Q-DESK-487, P-24). The plan reads the show as it will stand once the
+ * A show whose pot is its entry fees (paysFeesToPlacings: a game-run Parade, a major event)
+ * holds them in feeEscrow until it pays. The plan reads the show as it will stand once the
  * settlement has moved them (moveGameHeldFeesToPotInTx), so the placings, the digest and
  * the test run all see the same pot.
  */
-function withGameParadePot(show) {
-  if (!isGameRunParade(show) || !(show.feeEscrow > 0)) {
+function withFeesAsPot(show) {
+  if (!paysFeesToPlacings(show) || !(show.feeEscrow > 0)) {
     return show;
   }
   return {
@@ -122,7 +123,7 @@ function withGameParadePot(show) {
  *   unpaidPrizeShare: number, prizeRefund: number, feesToCreator: number }}
  */
 export function planQuarantinedSettlement(liveShow) {
-  const show = withGameParadePot(liveShow);
+  const show = withFeesAsPot(liveShow);
   const results = show.competitionResults ?? [];
   const kind = show.executedAt || results.length > 0 ? 'halfSettled' : 'unexecuted';
   const base = { kind, prizeRefund: 0, feesToCreator: show.feeEscrow };
@@ -307,7 +308,7 @@ async function settleQuarantinedInTx(
     throw refusal('This show was already run', 409, 'showNotQuarantined');
   }
   await lockHorseAndAccountRows(tx, plan);
-  // The pot the plan was made for (withGameParadePot): the fees move in once the show is claimed.
+  // The pot the plan was made for (withFeesAsPot): the fees move in once the show is claimed.
   await moveGameHeldFeesToPotInTx(tx, showId);
   const coinsBefore = await countCoins(tx, userIds, live);
 

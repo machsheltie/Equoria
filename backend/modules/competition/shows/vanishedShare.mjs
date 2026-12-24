@@ -283,14 +283,15 @@ export function vanishedShareJobs(show, { vanished = [], unpaidPrizeShare }) {
  * run holds was read when its batch began, so its escrow and entries are never planned from: they
  * are read here with what is already paid, under the show row lock every payout takes. The
  * unpaid share (escrow less the prizes still owed) then stays right however many of those
- * prizes another run pays before this one does, as each lowers both.
+ * prizes another run pays before this one does, as each lowers both. The event class is read
+ * too: a whole show row never holds it (isMajorEvent).
  */
 export function planRecoveredPlacings(show, ordering) {
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${show.id} FOR NO KEY UPDATE`;
-    const { prizeEscrow } = await tx.show.findUnique({
+    const { prizeEscrow, prestigeEventClass } = await tx.show.findUnique({
       where: { id: show.id },
-      select: { prizeEscrow: true },
+      select: { prizeEscrow: true, prestigeEventClass: true },
     });
     // Results before entries: a horse deleted between the two (deleting takes no show lock)
     // then reads as gone, never as a paid placing still waiting.
@@ -303,7 +304,7 @@ export function planRecoveredPlacings(show, ordering) {
       select: { horseId: true },
     });
     const plan = planVanishedPlacings({
-      show: { ...show, prizeEscrow },
+      show: { ...show, prizeEscrow, prestigeEventClass },
       ordering,
       results,
       entries,

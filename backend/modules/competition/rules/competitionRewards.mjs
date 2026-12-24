@@ -21,7 +21,7 @@ export function calculatePlacedPrize(totalPrize, placement, entrantCount) {
 
 /**
  * Coins owed to a staged placing of a Parade (Q-DESK-525 and Q-DESK-551, design
- * P-24a, P-24b, P-25d). The whole pot is always paid: with three or more horses
+ * P-24a, P-24b, P-25d) or of a major event (Q-DESK-1062). The whole pot is always paid: with three or more horses
  * the shares are 50/30/20; with two the placed horses split it 50:30 (62.5% and
  * 37.5%); one horse takes all of it. Each share below first place rounds down
  * and the coins left over go to the winner. Nothing goes back to anyone.
@@ -73,12 +73,48 @@ export function isThemeShow(show) {
  *   createdByClubId?: number|null }} show
  */
 export function isGameHeldConformationShow(show) {
-  return (
-    show.showType === 'conformation' &&
-    !show.hostUserId &&
-    !show.createdByUserId &&
-    !show.createdByClubId
-  );
+  return show.showType === 'conformation' && nobodyMade(show);
+}
+
+/** No host, no creator and no club: the game's own show, or an old one whose host is gone. */
+const nobodyMade = show => !show.hostUserId && !show.createdByUserId && !show.createdByClubId;
+
+/** The event classes whose entry fees are their prize (Q-DESK-1062). */
+const majorEventClasses = Object.freeze(['qualifier', 'championship', 'prestigeInvitational']);
+
+/**
+ * True for a Qualifier, Championship or Prestige Invitational the game holds (Equoria-3siaj.4).
+ * It is known by its class, never by having no host: an old ridden show whose host is gone has
+ * none either, and its fees still burn. The shared client leaves the class out of every read, so
+ * a ridden show nobody made whose class was not read throws: it must never pass for a regular one.
+ *
+ * @param {{ id?: number, showType?: string, prestigeEventClass?: string, hostUserId?: string|null,
+ *   createdByUserId?: string|null, createdByClubId?: number|null }} show
+ */
+export function isMajorEvent(show) {
+  if (!nobodyMade(show)) {
+    return false;
+  }
+  if (show.showType === 'ridden' && show.prestigeEventClass === undefined) {
+    throw new Error(`Show ${show.id} has no host and its Prestige event class was not read`);
+  }
+  return majorEventClasses.includes(show.prestigeEventClass);
+}
+
+/**
+ * True for a show that pays the entry fees it holds to its top three, 50/30/20: the game's own
+ * Parades (Q-DESK-487), Conformation Shows (Q-DESK-986) and major events (Q-DESK-1062).
+ */
+export function paysFeesToPlacings(show) {
+  return isGameRunParade(show) || isGameHeldConformationShow(show) || isMajorEvent(show);
+}
+
+/**
+ * True for a show that always pays its whole pot to the horses that placed, a short field too
+ * (calculateParadePrize): any Parade (Q-DESK-525, Q-DESK-551) and a major event (Q-DESK-1062).
+ */
+export function paysWholePot(show) {
+  return show.showType === 'parade' || isMajorEvent(show);
 }
 
 /**
