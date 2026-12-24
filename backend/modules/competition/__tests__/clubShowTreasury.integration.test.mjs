@@ -314,7 +314,7 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
     expect(await prisma.show.count({ where: { createdByClubId: club.id } })).toBe(1);
   });
 
-  // Equoria-82i2l, Q-DESK-1003, 1008, 1011 (2026-12-22). Old contract: an president could
+  // Equoria-82i2l, Q-DESK-1003, 1008, 1011 (2026-12-22). Old contract: an officer could
   // create one too (code notClubOfficer). New: clubs have no officers.
   it('only the president may create a club show', async () => {
     const { club, member } = await makeClub();
