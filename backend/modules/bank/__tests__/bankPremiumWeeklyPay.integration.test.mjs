@@ -4,7 +4,7 @@
  * the test database; the race tests hold the player's row with a second client.
  */
 
-import { describe, it, expect, afterAll } from '@jest/globals';
+import { describe, it, expect, afterAll, jest } from '@jest/globals';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -221,6 +221,52 @@ describe('collecting while something else happens', () => {
 
     expect(response.body.data.amount).toBe(10_000);
     expect((await books(user.id)).paid).toEqual(payments(user.money, 10_000, 1));
+  });
+
+  // The week is decided when the claim gets the player, not when it was pressed. The clocks
+  // spring forward later on Sunday 14 March 2027, so the new week is an hour short.
+  it('pays the new week to a claim pressed before Sunday midnight Eastern and served after it', async () => {
+    const pressedAt = new Date('2027-03-14T04:59:59.000Z'); // Saturday 23:59:59 Eastern
+    const servedAt = new Date('2027-03-14T05:00:01.000Z'); // Sunday 00:00:01 Eastern
+    // Only the clock is set by hand; timers stay real, so the database and the lock do too.
+    jest.useFakeTimers({
+      now: pressedAt,
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+      ],
+    });
+    try {
+      const user = await player();
+      const bank = await bankOf(user);
+      expect((await bank.collect()).body.data.amount).toBe(5_000);
+
+      const { response } = await collectAcross(user.id, bank.collect, () => jest.setSystemTime(servedAt));
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual({
+        amount: 5_000,
+        newBalance: user.money + 10_000,
+        nextClaimDate: '2027-03-21T04:00:00.000Z',
+      });
+      const after = await books(user.id);
+      expect(after.paid).toEqual(payments(user.money, 5_000, 2));
+      expect(after.claimedAt).toBe(servedAt.toISOString());
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   // A notice written for a player holds their row FOR KEY SHARE (its foreign key). Paying owed
