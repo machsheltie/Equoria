@@ -238,8 +238,9 @@ const provenanceRules = Object.freeze({
   SLC24A5_TE1: documentedRule(['Paso Fino'], { rulingRef: 'q408', rareFounder: false }),
   SLC24A5_TE2: documentedRule(['Paso Fino'], { rulingRef: 'q408', rareFounder: false }),
 
-  // Equoria-8xxnf.10 — Curly coat (CURLY_KRT25 / CURLY_SP6). The Vault names no
-  // study breed; the scope is Equoria's one breed defined by the curly coat.
+  // Equoria-8xxnf.10 — Curly coat (CURLY_KRT25 / CURLY_SP6). The study breed of
+  // Thomer 2018 (PMC5913262) is the American Bashkir Curly. Its few curly
+  // horses of other breeds are single animals, too few to seed a breed.
   CURLY_KRT25: documentedRule(['American Bashkir Curly'], {
     rulingRef: 'q408',
     rareFounder: false,

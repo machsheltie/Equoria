@@ -23,7 +23,9 @@
  *     `colorGenotype` is a projection, verified by converting it forward again
  *     (only phase, which legacy cannot spell, may be dropped). The record's
  *     fingerprint is the projection's, so it reads `current` only beside that
- *     exact colorGenotype. Dark until the cutover (Q-GEN-CUTOVER).
+ *     exact colorGenotype. The curl genes change hair, not colour, so the
+ *     projection leaves them out and the record keeps them (Equoria-aferp).
+ *     Dark until the cutover (Q-GEN-CUTOVER).
  *
  * Pure: no database access.
  */
@@ -42,6 +44,11 @@ const statuses = new Set(['converted', 'quarantined', 'genomeNative']);
 const nativeProvenance = new Set(['founderGenerated', 'inherited']);
 /** Statuses whose record holds a genome that readers may use. */
 const genomeStatuses = new Set(['converted', 'genomeNative']);
+/**
+ * Genes that change hair, not colour. The old colour record has no place for
+ * them and loses nothing without them (Equoria-aferp).
+ */
+const hairOnlyVariantIds = new Set(['CURLY_KRT25', 'CURLY_SP6']);
 const sexValues = new Set(['XX', 'XY', 'UNKNOWN']);
 const xxSexes = new Set(['Mare', 'Filly']);
 const xySexes = new Set(['Stallion', 'Colt']);
@@ -264,22 +271,41 @@ function dosageSummary(genome) {
   });
 }
 
+/** A copy of the genome without its hair-only calls; the input is never changed. */
+function withoutHairOnlyCalls(genome) {
+  const isColour = call => !hairOnlyVariantIds.has(call.variantId);
+  const chromosomes = {};
+  for (const [chromosomeId, chromosome] of Object.entries(genome.chromosomes)) {
+    const copies = chromosome.copies.map(copy => ({
+      ...copy,
+      phasedVariants: copy.phasedVariants.filter(isColour),
+    }));
+    const unphasedCalls = chromosome.unphasedCalls.filter(isColour);
+    if (unphasedCalls.length > 0 || copies.some(copy => copy.phasedVariants.length > 0)) {
+      chromosomes[chromosomeId] = { ...chromosome, copies, unphasedCalls };
+    }
+  }
+  return { ...genome, chromosomes, unplacedCalls: genome.unplacedCalls.filter(isColour) };
+}
+
 /**
  * The legacy colorGenotype a genome projects to, and whether the projection
- * is verified: nothing but phase is lost, and converting the projection
- * forward again gives back the same calls, dosages and legacy records.
+ * is verified: nothing but phase and the hair-only genes is lost, and
+ * converting the projection forward again gives back the same colour calls,
+ * dosages and legacy records.
  *
  * @param {object} genome - a valid appearance genome
  * @returns {{ colorGenotype: object, problems: object[] }}
  */
 export function projectLegacyColorGenotype(genome) {
-  const { genotype, loss } = toLegacyColorGenotype(genome);
+  const colourGenome = withoutHairOnlyCalls(genome);
+  const { genotype, loss } = toLegacyColorGenotype(colourGenome);
   const lost = loss.filter(l => l.code !== 'phaseDropped');
   if (lost.length > 0) {
     return { colorGenotype: genotype, problems: [{ code: 'projectionLoss', loss: lost }] };
   }
   const again = fromLegacyColorGenotype(genotype, { sexChromosomes: genome.sexChromosomes }).genome;
-  return dosageSummary(again) === dosageSummary(genome)
+  return dosageSummary(again) === dosageSummary(colourGenome)
     ? { colorGenotype: genotype, problems: [] }
     : { colorGenotype: genotype, problems: [{ code: 'projectionMismatch' }] };
 }
