@@ -61,7 +61,9 @@
 #   frontend-tests (Equoria-orvio)      -> [frontend-tests-shard], if: always()
 #   backend-tests                       -> [db-preflight]   (unmigrated DB = wasted run)
 #   coverage-gate                       -> [backend-tests]
-#   e2e-tests                           -> [backend-tests, frontend-tests]
+#   e2e-tests-shard                     -> [backend-tests, frontend-tests]
+#   e2e-tests (Equoria-obet7)           -> [e2e-tests-shard], always() on the
+#                                          runs the shards belong to
 #   production-build                    -> [coverage-gate, frontend-tests]
 #   beta-readiness-gate                 -> [changes, coverage-gate, security-gate,
 #                                           frontend-tests]
@@ -69,7 +71,7 @@
 #                                           beta-readiness-gate, e2e-tests,
 #                                           production-build]
 #   changes (Equoria-rhet)              -> (no needs) notes-only detection
-#   critical-jobs-ran (NEW)             -> all twelve critical jobs, if: always()
+#   critical-jobs-ran (NEW)             -> all thirteen critical jobs, if: always()
 #
 # The `critical-jobs-ran` job ("Critical Jobs Ran") is the skip sentinel. A
 # skipped job satisfies a required status check and renders grey, so a cascade
@@ -841,21 +843,33 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 6 — E2E Tests (Playwright, master + PRs only)
   #
+  # Equoria-obet7: one job outgrew its 30 minutes (604 tests in 27.2 minutes,
+  # cancelled in run 51480178492 with every test green), so Playwright deals the
+  # tests out over four runners, each with its own database, backend and
+  # frontend. The accessibility suite runs whole, once, beside the first shard.
+  # When to add a shard or move the weights: docs/devops-cicd.md.
+  #
   # Note: R-03 from TD — breeding.spec.ts has try/catch flow control that swallows
   # assertion failures. This job will show green even for that spec until R-03 is fixed.
   # ──────────────────────────────────────────────────────────────────────────────
-  e2e-tests:
-    name: 'E2E Tests (Playwright)'
+  e2e-tests-shard:
+    name: 'E2E Tests (Shard ${{ matrix.shard }})'
     # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     needs: [backend-tests, frontend-tests]
+    # Mirrored by EXPECT_E2E in the sentinel and repeated in e2e-tests below.
     if: github.ref == 'refs/heads/master' || github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     # Equoria-jz9v2: raise the global apiLimiter ceiling for THIS E2E job only.
     # The backend runs NODE_ENV=beta (playwright.config.ts) with the REAL
     # rate-limit middleware (Equoria-obwp intent, preserved). The whole
-    # Playwright suite (~27 min) hits the backend from ONE CI IP, exceeding the
+    # Playwright suite (~27 min before Equoria-obet7 split it; each shard now
+    # drives its own backend) hit the backend from ONE CI IP, exceeding the
     # beta apiLimiter default (RATE_LIMIT_MAX_BY_ENV.beta = 3000 / 15 min, sized
     # for a ~7-min suite) within the rolling 15-min window → 429 cascade fails
     # unrelated specs. This EXPLICIT override (honored only in non-prod, only
@@ -866,10 +880,17 @@ jobs:
     # ample room for the suite to grow (plus retry amplification) while staying
     # a FINITE, firing ceiling (a runaway client is still throttled), NOT a
     # bypass/disable. The backend server (spawned by Playwright's webServer,
-    # which inherits process.env) reads this at boot; scoped to the e2e-tests
+    # which inherits process.env) reads this at boot; scoped to the e2e-tests-shard
     # job so the Beta Readiness Gate and unit-test jobs are untouched.
     env:
       E2E_RATE_LIMIT_MAX: '100000'
+      # Percent of the tests each shard gets, in suite order. An even split by
+      # count is uneven in time (206 to 530 s), because the slow specs sit
+      # together; shard 1 gets less for the accessibility suite it also runs.
+      # Every shard must see the same value. Playwright does not document this
+      # variable: if an upgrade drops it, the split is even again, and complete.
+      PWTEST_SHARD_WEIGHTS: '21:37:19:23'
+      PLAYWRIGHT_HTML_OPEN: never
 
     services:
       postgres:
@@ -942,16 +963,21 @@ jobs:
         working-directory: ./frontend
         run: npm run build
 
-      - name: Run Playwright E2E tests
+      - name: Run Playwright E2E tests — shard ${{ matrix.shard }}
         env:
           BASE_URL: 'http://localhost:3000'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-results/shard-${{ matrix.shard }}.json
         # `playwright install` above only fetches chromium binaries — firefox
         # and webkit projects in playwright.config.ts would fail with
         # 'browser not installed' instantly (3-4ms) under the default invocation.
         # Restrict the run to the chromium project to match what's actually
         # installed. Cross-browser coverage is a separate concern; if it's
         # added back, install the other browsers above.
-        run: npx playwright test --project=chromium
+        # The JSON report is what the result job counts.
+        run: >-
+          npx playwright test --project=chromium
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --reporter=list,html,json
 
       # Equoria-yhg0g (UX spec 13.4): automated accessibility gate.
       # Separate Playwright project (`a11y`) so it is a distinct, named
@@ -959,21 +985,79 @@ jobs:
       # readable. This step is a real blocking gate (no continue-on-error):
       # it fails the job
       # if any covered beta surface has a critical/serious axe violation.
-      # `if: always()` so it still runs even if a non-a11y E2E spec above
-      # flaked, keeping the a11y signal independent of the main lane.
+      # `always()` so it still runs even if a non-a11y E2E spec above
+      # flaked, keeping the a11y signal independent of the main lane. Once is
+      # enough, so only the first shard does it, whole.
       - name: Run Accessibility (axe) E2E gate
-        if: always()
+        if: always() && matrix.shard == 1
         env:
           BASE_URL: 'http://localhost:3000'
-        run: npx playwright test --project=a11y
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-results/a11y.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/a11y
+        run: npx playwright test --project=a11y --reporter=list,html,json
 
-      - name: Upload Playwright report on failure
+      - name: Upload Playwright report — shard ${{ matrix.shard }}
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
+          overwrite: true
           retention-days: 14
+
+      - name: Upload the tests run — shard ${{ matrix.shard }}
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results-${{ matrix.shard }}
+          path: e2e-results/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────────────────────
+  # The browser test result (Equoria-obet7). It keeps the job id and check name
+  # the single job had, for everything that waits for it. It fails unless every
+  # shard passed and their reports together hold every test exactly once.
+  # `always()` keeps a failed, cancelled or skipped shard from turning this check
+  # into a skip, which GitHub would accept as a pass.
+  # ──────────────────────────────────────────────────────────────────────────────
+  e2e-tests:
+    name: 'E2E Tests (Playwright)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [e2e-tests-shard]
+    if: always() && (github.ref == 'refs/heads/master' || github.event_name == 'pull_request')
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Download the tests every shard ran
+        uses: actions/download-artifact@v8
+        with:
+          pattern: e2e-results-*
+          path: e2e-results
+          merge-multiple: true
+
+      - name: List every test, unsplit
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-list.json
+        run: npx playwright test --list --project=chromium --project=a11y --reporter=json
+
+      - name: Fail unless every shard passed and every test ran once
+        env:
+          SHARD_RESULT: ${{ needs.e2e-tests-shard.result }}
+        run: node scripts/check-e2e-shards.mjs e2e-results 4 e2e-list.json
 
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 7 — Performance Tests
@@ -1522,10 +1606,10 @@ jobs:
     timeout-minutes: 60
     if: github.event_name == 'schedule'
 
-    # Equoria-cgx4h: this job must boot the SAME backend the e2e-tests job
+    # Equoria-cgx4h: this job must boot the SAME backend the e2e-tests-shard job
     # boots, because it runs the same Playwright suite. Until 2026-10-23 it
     # did not: no E2E_RATE_LIMIT_MAX, and no --project, so firefox and webkit were
-    # selected although only chromium is installed. See the e2e-tests job for
+    # selected although only chromium is installed. See the e2e-tests-shard job for
     # the full rationale of each setting.
     env:
       E2E_RATE_LIMIT_MAX: '100000'
@@ -1706,6 +1790,7 @@ jobs:
       - frontend-tests
       - security-gate
       - beta-readiness-gate
+      - e2e-tests-shard
       - e2e-tests
       - production-build
       - deployment-gate
@@ -1722,6 +1807,7 @@ jobs:
           R_FRONTEND_TESTS: ${{ needs.frontend-tests.result }}
           R_SECURITY_GATE: ${{ needs.security-gate.result }}
           R_BETA_READINESS: ${{ needs.beta-readiness-gate.result }}
+          R_E2E_SHARDS: ${{ needs.e2e-tests-shard.result }}
           R_E2E: ${{ needs.e2e-tests.result }}
           R_PRODUCTION_BUILD: ${{ needs.production-build.result }}
           R_DEPLOYMENT_GATE: ${{ needs.deployment-gate.result }}
@@ -1769,6 +1855,7 @@ jobs:
           check frontend-tests      "$R_FRONTEND_TESTS"  true
           check security-gate       "$R_SECURITY_GATE"   true
           check beta-readiness-gate "$R_BETA_READINESS"  "$EXPECT_BETA_READINESS"
+          check e2e-tests-shard     "$R_E2E_SHARDS"      "$EXPECT_E2E"
           check e2e-tests           "$R_E2E"             "$EXPECT_E2E"
           check production-build    "$R_PRODUCTION_BUILD" "$EXPECT_MASTER_ONLY"
           check deployment-gate     "$R_DEPLOYMENT_GATE" "$EXPECT_DEPLOYMENT_GATE"
