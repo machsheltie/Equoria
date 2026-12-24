@@ -75,20 +75,19 @@ function getSceneForPath(pathname: string): SceneKey {
 /**
  * Pages that run from edge to edge (Equoria-7ho8q.6.4), each with the CSS
  * background of its own ground. Null keeps the gutters and the painted
- * background. No page is full width yet: the stable page (Equoria-7ho8q.6.9) and
- * the horse page (Equoria-mz0at.5) add themselves here.
+ * background. The stable page is one (Q-DESK-1108 A); /stable, which only leads there,
+ * stands on the same ground so that no other picture flashes. The horse page
+ * (Equoria-mz0at.5) adds itself here.
  */
-function noFullWidthPages(_pathname: string): string | null {
-  return null;
+function groundOf(pathname: string): string | null {
+  return pathname === '/' || pathname === '/stable' ? 'var(--stable-night)' : null;
 }
 
 export interface DashboardLayoutProps {
   fullWidthGround?: (_pathname: string) => string | null;
 }
 
-const DashboardLayout: React.FC<DashboardLayoutProps> = ({
-  fullWidthGround = noFullWidthPages,
-}) => {
+const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = groundOf }) => {
   const location = useLocation();
   const ground = fullWidthGround(location.pathname);
   const showAside = !ground && asideRoutes.includes(location.pathname);

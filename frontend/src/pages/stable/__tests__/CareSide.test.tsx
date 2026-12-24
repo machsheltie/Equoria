@@ -1,7 +1,6 @@
 /**
  * Tonight's Care and the Almanac on the stable page (Equoria-7ho8q.6.7), from
- * Stacey's approved pictures (Q-DESK-1108 A). No page uses them before
- * Equoria-7ho8q.6.9.
+ * Stacey's approved pictures (Q-DESK-1108 A).
  */
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

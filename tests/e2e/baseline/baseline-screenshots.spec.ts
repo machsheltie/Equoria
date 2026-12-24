@@ -378,7 +378,7 @@ for (const viewport of viewports) {
     // 5. DESTRUCTIVE-CONFIRM — removed with the delete-account dialog it
     //    captured (Equoria-gfany).
 
-    // 6. LONG-CONTENT — /stable with the first horse's name rewritten to a long
+    // 6. LONG-CONTENT — the stable (/) with the first horse's name rewritten to a long
     //    string. We PASS THROUGH the real API and rewrite the response body so
     //    the roster is otherwise real (only the name is stretched).
     test('slice 2 — long-content (stable horse card overflow)', async ({ page }) => {
@@ -407,12 +407,11 @@ for (const viewport of viewports) {
         });
       });
 
-      await page.goto('/stable');
+      await page.goto('/');
       await settle(page);
       assertNotLoginRedirect(page, 'stable-long-content');
       await assertNotStuckLoading(page, 'stable-long-content');
-      // Loading here is a skeleton grid with only aria-label="Loading horses"
-      // (StableView.tsx:99, no testid). Wait for a real card to be present so
+      // Loading here is a grid of blank cards. Wait for a real card to be present so
       // we capture the loaded roster, not the skeleton.
       await page
         .locator('[data-testid="horse-card"]')
@@ -563,7 +562,7 @@ for (const viewport of viewports) {
       assertNotLoginRedirect(page, 'hub-empty');
       await assertNotStuckLoading(page, 'hub-empty');
       await page
-        .locator('[data-testid="empty-state-first-use"]')
+        .getByRole('heading', { name: 'Your stalls are ready' })
         .waitFor({ state: 'visible', timeout: 8000 });
       await page.screenshot({
         path: path.join(outDir, `hub--dashboard--empty--${viewport.name}.png`),
@@ -571,7 +570,7 @@ for (const viewport of viewports) {
       });
     });
 
-    // HUB · error — / dashboard horse list 500 → ErrorCard (role="alert").
+    // HUB · error — / dashboard horse list 500 → its message (role="alert").
     test('slice 2b — error (hub dashboard)', async ({ page }) => {
       await page.route('**/api/v1/horses*', (route) =>
         route.fulfill({
@@ -589,10 +588,10 @@ for (const viewport of viewports) {
       await settle(page);
       assertNotLoginRedirect(page, 'hub-error');
       await assertNotStuckLoading(page, 'hub-error');
-      // ErrorCard has no testid — anchor on its role="alert" + heading text.
+      // The message has no testid — anchor on its role="alert" + heading text.
       await page
         .locator('[role="alert"]')
-        .filter({ hasText: /unable to load horses/i })
+        .filter({ hasText: /your horses could not be loaded/i })
         .waitFor({ state: 'visible', timeout: 8000 });
       await page.screenshot({
         path: path.join(outDir, `hub--dashboard--error--${viewport.name}.png`),

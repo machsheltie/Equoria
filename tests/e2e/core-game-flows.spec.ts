@@ -51,7 +51,7 @@ test.describe('AC1: Login Flow', () => {
     // The global-setup user has already completed onboarding, so they go to /
     await page.waitForURL('/', { timeout: 20000 });
 
-    // Home dashboard should show the h1 heading ("My Stable")
+    // Home is the stable, under its own heading
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 });
   });
 });
@@ -70,8 +70,9 @@ test.describe('AC2: Session Persistence', () => {
     // Reload the page
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    // Should still be on /stable — not kicked to /login
-    await expect(page).toHaveURL(/\/stable/);
+    // Still in the stable, not kicked to /login. Old contract: /stable; Q-DESK-1108 A puts
+    // the one stable page at /, and /stable leads to it.
+    await expect(page).toHaveURL('/');
     await expect(page.locator('h1')).toContainText('Stable', { timeout: 15000 });
   });
 });

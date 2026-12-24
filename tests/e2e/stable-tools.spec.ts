@@ -4,7 +4,7 @@
  * phone, nothing sliding sideways at any size, the row staying while the horses
  * go by, and Refine between the top bar and the bottom menu.
  *
- * No page holds them before Equoria-7ho8q.6.9, so this opens the public sign-in
+ * To give them any horses, this opens the public sign-in
  * page and mounts the real ones beside it with stableToolsHarness.tsx.
  */
 import { test, expect, type Page } from '@playwright/test';

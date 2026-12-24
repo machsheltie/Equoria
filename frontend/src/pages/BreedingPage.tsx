@@ -9,6 +9,6 @@
 
 import { Navigate } from 'react-router';
 
-const BreedingPage = () => <Navigate to="/stable" replace />;
+const BreedingPage = () => <Navigate to="/" replace />;
 
 export default BreedingPage;

@@ -94,7 +94,7 @@ const onboardingSteps: OnboardingStep[] = [
     step: 10,
     message:
       "Finally, open a horse's Equip page to attach tack and choose feed — both give stat bonuses in competition.",
-    route: '/stable',
+    route: '/',
     highlightTarget: undefined,
   },
 ];
@@ -111,7 +111,7 @@ const routeLabels: Record<string, string> = {
   '/training': 'Training Center',
   '/competitions': 'Competitions',
   '/inventory': 'Inventory',
-  '/stable': 'Stable',
+  '/': 'Stable',
 };
 
 /** The last card (Equoria-hlo5x): shown after card 9, its Finish! completes the tour. */

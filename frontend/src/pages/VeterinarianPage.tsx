@@ -164,7 +164,7 @@ const VeterinarianPage: React.FC = () => {
             icon={<Activity className="w-8 h-8" aria-hidden="true" />}
             title="No horses to see"
             description="Bring a horse into your stable and the vet can look at it."
-            primaryAction={{ label: 'Go to Stable', onClick: () => navigate('/stable') }}
+            primaryAction={{ label: 'Go to Stable', onClick: () => navigate('/') }}
           />
         </div>
       );

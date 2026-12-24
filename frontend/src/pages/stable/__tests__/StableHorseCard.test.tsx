@@ -1,6 +1,6 @@
 /**
  * The stable page's horse card (Equoria-7ho8q.6.5), built from Stacey's approved
- * pictures (Q-DESK-1108 A). No page uses it before Equoria-7ho8q.6.9.
+ * pictures (Q-DESK-1108 A).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';

@@ -11,7 +11,7 @@ import {
   enterShowRefused,
 } from '@/lib/http/actionMessage';
 import { type JSX, useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -362,6 +362,11 @@ const CompetitionBrowserPage = (): JSX.Element => {
       title="Competition Arena"
       subtitle="Browse and enter horse competitions to test your skills and earn prizes among the stars."
       icon={<Trophy className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
+      actions={
+        <Button asChild variant="outline">
+          <Link to="/competition-results">My Results</Link>
+        </Button>
+      }
     />
   );
 

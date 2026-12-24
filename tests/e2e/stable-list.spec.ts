@@ -4,7 +4,7 @@
  * nothing under either, a laptop shows all 20 columns, and the keyboard never stops
  * at something covered. The menu is the real one, measured where it is drawn.
  *
- * No live page has the list before Equoria-7ho8q.6.9, so it is mounted beside the
+ * To hold any horses it is mounted beside the
  * sign-in page, as in roster-ledger.spec.ts.
  */
 import { test, expect, type Page } from '@playwright/test';

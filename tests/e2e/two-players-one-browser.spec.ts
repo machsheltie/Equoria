@@ -139,7 +139,7 @@ for (const how of ['logged out there', 'is still on it, and it missed the change
     await signIn(page, first, firstCoins);
     await page.goto('/stable?search=seeded');
     await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
-    await expect(page.getByRole('button', { name: /^View Seeded Starter/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Seeded Starter/ })).toBeVisible();
     if (!missed) {
       await page.getByTestId('logout-button').click();
       await page.waitForURL('**/login');
@@ -156,13 +156,14 @@ for (const how of ['logged out there', 'is still on it, and it missed the change
     const loads = watchLoads(page);
     await page.goto('/stable?search=starter');
 
-    await expect(page.getByRole('button', { name: /^View Seeded Starter/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Seeded Starter/ })).toBeVisible();
     await expect(page.getByRole('searchbox')).toHaveValue('starter');
     await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
     expect(askedAs.length).toBeGreaterThan(0);
     expect(askedAs).not.toContain(first.userId);
     expect(loads).toEqual(['/stable']);
-    expect(new URL(page.url()).search).toBe('?search=starter');
+    // The old address leads to the stable at /, with the words in it.
+    await expect(page).toHaveURL('/?search=starter');
   });
 }
 

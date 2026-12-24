@@ -4,7 +4,7 @@
  * nothing cut, also with a scroll bar's width gone and with large text; 44px
  * presses; and the sheet that holds the same on narrower screens.
  *
- * No page holds them before Equoria-7ho8q.6.9, so this opens the public sign-in
+ * To give them any horses, this opens the public sign-in
  * page and mounts the real ones beside it with careSideHarness.tsx.
  */
 import { test, expect, type Page } from '@playwright/test';

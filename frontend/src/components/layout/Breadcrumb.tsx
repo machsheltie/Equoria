@@ -18,7 +18,7 @@ import { isUnnamed } from '@/lib/horseNamePolicy';
 
 /** Override href for segments that don't have their own route */
 const routeHrefOverride: Record<string, string> = {
-  horses: '/stable',
+  horses: '/',
 };
 
 /** Full-path label overrides — checked before segment lookup to resolve ambiguous segments */
