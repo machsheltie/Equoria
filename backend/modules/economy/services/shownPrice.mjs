@@ -16,8 +16,15 @@ export class PriceChangedError extends Error {
   }
 }
 
-/** Throws unless `shown` is exactly `price`: a missing price or text is refused too. */
+/**
+ * Throws unless `shown` is exactly `price`: a missing price or text is refused too. The
+ * server's own `price` must be a known whole number, or this is a fault and not a match: a
+ * lost price would otherwise agree with a request that sent none (Equoria-6ylxn.2).
+ */
 export function assertShownPrice(shown, price) {
+  if (!Number.isInteger(price)) {
+    throw new TypeError(`assertShownPrice: the price is not a whole number (${price})`);
+  }
   if (shown !== price) {
     throw new PriceChangedError(price);
   }

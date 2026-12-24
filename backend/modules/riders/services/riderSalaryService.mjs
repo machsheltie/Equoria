@@ -29,6 +29,26 @@ import { acquireRiderPayWeekLockTx, getRiderPayWeekEnd, riderPayWeekKey } from '
 import { riderArrearsOwedStatus, riderArrearsSettledStatus } from './riderUnpaidService.mjs';
 
 /**
+ * The locks of a Pay Rider press, in the order in riderUnpaidService.mjs. MUST be the first
+ * statement of the transaction. Taking them again in the same transaction changes nothing.
+ *
+ * @param {Object} tx
+ * @param {{userId: string, riderIds: number[], payWeekStart: Date}} params
+ * @returns {Promise<Array<{id: number}>>} the riders still on this player's roster
+ */
+export async function lockRidersForPayTx(tx, { userId, riderIds, payWeekStart }) {
+  await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
+  // The player and the burn account before the riders, as a hire takes them: the amount is only
+  // known under the riders' locks, too late to take these two in order.
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  await lockSystemAccountTx(tx, systemAccountBurn);
+  return tx.$queryRaw`
+    SELECT "id" FROM "riders"
+    WHERE "id" = ANY(${riderIds}) AND "userId" = ${userId} AND "retired" = false
+    ORDER BY "id" FOR NO KEY UPDATE`;
+}
+
+/**
  * Take this week's pay for some of one player's riders, inside the caller's transaction.
  *
  * Used by the player's Pay Rider button (owner ruling 2026-10-28; q268,
@@ -57,15 +77,7 @@ export async function collectRiderPayTx(tx, params) {
   const weekKey = riderPayWeekKey(payWeekStart);
   const payWeekEnd = getRiderPayWeekEnd(payWeekStart);
   const riderIds = riders.map(r => r.id);
-  await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
-  // The player and the burn account before the riders, as a hire takes them: the amount is only
-  // known under the riders' locks, too late to take these two in order.
-  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
-  await lockSystemAccountTx(tx, systemAccountBurn);
-  const held = await tx.$queryRaw`
-    SELECT "id" FROM "riders"
-    WHERE "id" = ANY(${riderIds}) AND "userId" = ${userId} AND "retired" = false
-    ORDER BY "id" FOR NO KEY UPDATE`;
+  const held = await lockRidersForPayTx(tx, { userId, riderIds, payWeekStart });
   if (held.length !== riders.length) {
     return { skipped: false, notHeld: true, amount: 0 };
   }

@@ -5,6 +5,7 @@
  */
 
 import logger from '../../../utils/logger.mjs';
+import { PriceChangedError, sendPriceChanged } from '../../economy/index.mjs';
 import { calculateUserSalaryCost } from '../services/groomSalaryService.mjs';
 import {
   GroomPayRefusal,
@@ -56,13 +57,19 @@ export async function getGroomPayStatusHandler(req, res, next) {
  * POST /api/v1/groom-salaries/grooms/:groomId/pay
  * The player's Pay Groom button: one groom, this week (plus any owed weeks the wallet
  * covers). Answers with the refreshed pay state so the page updates in place.
+ * Body: { price }, the amount the button showed; any other, or none, is refused with 409
+ * `priceChanged` and nothing is paid (Equoria-6ylxn.2).
  */
 export async function payGroomHandler(req, res, next) {
   try {
-    const paid = await payGroom(req.user.id, Number(req.params.groomId));
+    const shownAmount = req.body?.price ?? null;
+    const paid = await payGroom(req.user.id, Number(req.params.groomId), new Date(), shownAmount);
     const data = await getGroomPayStatus(req.user.id);
     return res.json({ success: true, message: 'Groom paid', data: { ...data, paid } });
   } catch (error) {
+    if (error instanceof PriceChangedError) {
+      return sendPriceChanged(res, error);
+    }
     if (error instanceof GroomPayRefusal) {
       return res
         .status(error.status)

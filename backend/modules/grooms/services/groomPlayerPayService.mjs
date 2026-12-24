@@ -26,14 +26,18 @@
  * even if this week is paid (Q-DESK-1017 B). Short of coins for both, a press takes this week
  * alone and the groom does not leave this Sunday (Q-DESK-1075 A); with this week paid, a press
  * takes the owed weeks, all or nothing.
+ *
+ * A press takes only the amount its button showed (Equoria-6ylxn.2): the amount follows the star
+ * level, the weeks owed and the coins in the wallet, so an open page can show an old one.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { InsufficientFundsError } from '../../economy/index.mjs';
+import { assertShownPrice, InsufficientFundsError } from '../../economy/index.mjs';
 import { collectGroomDebtTx, collectGroomFeesTx, readOwedWeeks } from './groomFeeCollection.mjs';
 import { handleUnpaidFees } from './groomFeeArrearsService.mjs';
+import { lockGroomsForPayTx } from './groomEngagementService.mjs';
 import { calculateWeeklyFee } from './groomFeeBasisService.mjs';
 import {
   getPayWeekEnd,
@@ -92,18 +96,19 @@ async function hiredSince(client, userId, groomIds, since) {
  *
  * @param {string} userId
  * @param {Date} [now]
+ * @param {Object} [client] - a transaction client, to read under its locks
  */
-export async function getGroomPayStatus(userId, now = new Date()) {
+export async function getGroomPayStatus(userId, now = new Date(), client = prisma) {
   const { payWeekStart, payWeekEnd } = payWeekBounds(now);
-  const staff = await prisma.groom.findMany({
+  const staff = await client.groom.findMany({
     where: { userId, retired: false, isActive: true },
     select: groomSelect,
     orderBy: { id: 'asc' },
   });
   const groomIds = staff.map(groom => groom.id);
   const [user, paidRows, owedWeeks, hired] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { money: true } }),
-    prisma.groomSalaryPayment.findMany({
+    client.user.findUnique({ where: { id: userId }, select: { money: true } }),
+    client.groomSalaryPayment.findMany({
       where: {
         userId,
         groomId: { in: groomIds },
@@ -113,8 +118,8 @@ export async function getGroomPayStatus(userId, now = new Date()) {
       },
       select: { groomId: true },
     }),
-    readOwedWeeks(prisma, { userId, groomIds, payWeekStart }),
-    hiredSince(prisma, userId, groomIds, payWeekStart),
+    readOwedWeeks(client, { userId, groomIds, payWeekStart }),
+    hiredSince(client, userId, groomIds, payWeekStart),
   ]);
   const money = user?.money ?? 0;
   const paid = new Set(paidRows.map(row => row.groomId));
@@ -142,6 +147,20 @@ export async function getGroomPayStatus(userId, now = new Date()) {
 }
 
 /**
+ * Refuses the press unless `shownAmount` is what it takes now, before anything moves. Takes the
+ * press's own locks first, which hold the coins, the groom and the owed weeks still until the end.
+ * With nothing due, or the groom gone, the collection that follows says so.
+ */
+async function assertShownAmountTx(tx, { userId, groomId, payWeekStart, now, shownAmount }) {
+  await lockGroomsForPayTx(tx, { userId, groomIds: [groomId], payWeekStart, paying: true });
+  const { grooms } = await getGroomPayStatus(userId, now, tx);
+  const line = grooms.find(entry => entry.groomId === groomId);
+  if (line && !line.paidThisWeek) {
+    assertShownPrice(shownAmount, line.amountDue);
+  }
+}
+
+/**
  * The player presses Pay Groom for one groom on their staff: this week with any owed weeks, or
  * this week alone when the coins cover only that; with this week already paid, the owed weeks.
  * Whether the groom is still theirs and what is due are decided under the locks.
@@ -149,10 +168,13 @@ export async function getGroomPayStatus(userId, now = new Date()) {
  * @param {string} userId
  * @param {number} groomId
  * @param {Date} [now]
+ * @param {number|null} [shownAmount] - the amount on the pressed button. A route must pass null,
+ *   never undefined, when the request has none: undefined means "no button", and is not checked.
  * @returns {Promise<{groomId: number, amount: number}>}
  * @throws {GroomPayRefusal} 404 groomNotFound, 409 alreadyPaid, 400 insufficientFunds
+ * @throws {import('../../economy/index.mjs').PriceChangedError} the button showed another amount
  */
-export async function payGroom(userId, groomId, now = new Date()) {
+export async function payGroom(userId, groomId, now = new Date(), shownAmount = undefined) {
   const groom = await prisma.groom.findFirst({
     where: { id: groomId, userId, retired: false, isActive: true },
     select: { ...groomSelect, user: { select: { username: true } } },
@@ -174,6 +196,10 @@ export async function payGroom(userId, groomId, now = new Date()) {
     outcome = await withRetryableTxMapping(
       prisma.$transaction(
         async tx => {
+          const checked = shownAmount !== undefined;
+          if (checked) {
+            await assertShownAmountTx(tx, { userId, groomId, payWeekStart, now, shownAmount });
+          }
           const week = await collectGroomFeesTx(tx, {
             userId,
             username: groom.user?.username ?? userId,
@@ -184,11 +210,16 @@ export async function payGroom(userId, groomId, now = new Date()) {
             now,
             description,
           });
-          if (!week.skipped || week.reason === 'noLongerOnStaff') {
-            return week;
+          let taken = week;
+          if (week.skipped && week.reason !== 'noLongerOnStaff') {
+            const debt = { userId, groomId: groom.id, payWeekStart, description };
+            taken = (await collectGroomDebtTx(tx, debt)) ?? week;
           }
-          const debt = { userId, groomId: groom.id, payWeekStart, description };
-          return (await collectGroomDebtTx(tx, debt)) ?? week;
+          // What was really taken is the last word: anything else rolls all of it back.
+          if (checked && !taken.skipped) {
+            assertShownPrice(shownAmount, taken.amount);
+          }
+          return taken;
         },
         { timeout: 30000 },
       ),

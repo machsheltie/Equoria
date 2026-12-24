@@ -38,7 +38,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { actionMessageFor } from '@/lib/http/actionMessage';
+import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
 import '@/styles/staffPage.css';
 
 function coins(amount: number): string {
@@ -48,6 +48,7 @@ function coins(amount: number): string {
 const payRefusalCopy = {
   insufficientFunds: "Your balance doesn't cover this pay.",
   alreadyPaid: 'Already paid for this week.',
+  ...priceChangedCopy,
 };
 
 interface RollProps {
@@ -140,6 +141,7 @@ function groomPayNote(name: string, line: StaffPayLine): React.ReactNode {
 /**
  * One groom's or rider's weekly pay: the fee on the button, one click, no receipt.
  * Disabled once this week is paid or while the balance is short; the fee still shows.
+ * After a refused press only the new amount is known, so the older figures go until the re-read.
  */
 function PayAction({
   label,
@@ -160,7 +162,9 @@ function PayAction({
 }) {
   return (
     <>
-      <p className="text-[var(--text-secondary)]">{coins(line.weeklyFee)} EQ a week</p>
+      {!line.amountOnly && (
+        <p className="text-[var(--text-secondary)]">{coins(line.weeklyFee)} EQ a week</p>
+      )}
       <Button
         type="button"
         variant="secondary"
@@ -186,7 +190,7 @@ function PayAction({
       ) : !line.canAfford ? (
         <p className="mt-1 text-[var(--text-secondary)]">Not enough EQ</p>
       ) : null}
-      {line.owedDue > 0 && (
+      {line.owedDue > 0 && !line.amountOnly && (
         <p className="text-xs text-[var(--text-secondary)]">
           Includes {coins(line.owedDue)} EQ owed from earlier weeks
         </p>
@@ -303,7 +307,7 @@ const StaffPage: React.FC = () => {
         >
           {grooms.isPending ? (
             <SectionLoading label="Loading your grooms" />
-          ) : grooms.isError ? (
+          ) : grooms.isError && !grooms.data ? (
             <ErrorState
               message={userMessageFor(grooms.error).message}
               retry={{ label: 'Try Again', onClick: () => void grooms.refetch() }}
@@ -340,9 +344,11 @@ const StaffPage: React.FC = () => {
                           <PayAction
                             label="Pay Groom"
                             line={pay}
-                            onPay={() => payGroom.mutate(groom.id)}
-                            pending={payGroom.isPending && payGroom.variables === groom.id}
-                            error={payGroom.variables === groom.id ? payGroom.error : null}
+                            onPay={() =>
+                              payGroom.mutate({ groomId: groom.id, price: pay.amountDue })
+                            }
+                            pending={payGroom.isPending && payGroom.variables.groomId === groom.id}
+                            error={payGroom.variables?.groomId === groom.id ? payGroom.error : null}
                             testId={`pay-groom-${groom.id}`}
                             unpaidLabel="Not paid — not working until paid"
                           />
@@ -350,7 +356,7 @@ const StaffPage: React.FC = () => {
                           payUnavailable(groomPay.isPending)
                         )
                       }
-                      note={pay ? groomPayNote(groom.name, pay) : undefined}
+                      note={pay && !pay.amountOnly ? groomPayNote(groom.name, pay) : undefined}
                     />
                   );
                 })}
@@ -373,7 +379,7 @@ const StaffPage: React.FC = () => {
         >
           {riders.isPending ? (
             <SectionLoading label="Loading your riders" />
-          ) : riders.isError ? (
+          ) : riders.isError && !riders.data ? (
             <ErrorState
               message={userMessageFor(riders.error).message}
               retry={{ label: 'Try Again', onClick: () => void riders.refetch() }}
@@ -410,9 +416,11 @@ const StaffPage: React.FC = () => {
                           <PayAction
                             label="Pay Rider"
                             line={pay}
-                            onPay={() => payRider.mutate(rider.id)}
-                            pending={payRider.isPending && payRider.variables === rider.id}
-                            error={payRider.variables === rider.id ? payRider.error : null}
+                            onPay={() =>
+                              payRider.mutate({ riderId: rider.id, price: pay.amountDue })
+                            }
+                            pending={payRider.isPending && payRider.variables.riderId === rider.id}
+                            error={payRider.variables?.riderId === rider.id ? payRider.error : null}
                             testId={`pay-rider-${rider.id}`}
                             unpaidLabel="Not paid — not riding until paid"
                           />

@@ -10,12 +10,15 @@
  * star price plus every owed week, all or nothing. A rider unpaid for a full week leaves
  * (riderUnpaidService). The hire charge is the hire week's pay (q111), so a rider hired
  * this week is already paid for it.
+ *
+ * A press takes only the amount its button showed (Equoria-6ylxn.2): the amount follows the star
+ * level and the weeks owed, so an open page can show an old one.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { InsufficientFundsError } from '../../economy/index.mjs';
+import { assertShownPrice, InsufficientFundsError } from '../../economy/index.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import {
   getPreviousRiderPayWeekStart,
@@ -23,7 +26,7 @@ import {
   getRiderPayWeekStart,
   riderPayWeekKey,
 } from './riderPayWeek.mjs';
-import { collectRiderPayTx } from './riderSalaryService.mjs';
+import { collectRiderPayTx, lockRidersForPayTx } from './riderSalaryService.mjs';
 import {
   handleUnpaidRiders,
   hiredAfterPayWeek,
@@ -58,11 +61,11 @@ const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
  * whoever paid it (Equoria-cs5sh.1): the week is paid per rider. A rider let go and hired
  * again in the same week keeps the earlier holder's row, and the new hire adds none.
  */
-async function paidRiderIds(riderIds, weekStart) {
+async function paidRiderIds(riderIds, weekStart, client = prisma) {
   if (riderIds.length === 0) {
     return new Set();
   }
-  const rows = await prisma.riderSalaryPayment.findMany({
+  const rows = await client.riderSalaryPayment.findMany({
     where: {
       riderId: { in: riderIds },
       status: 'paid',
@@ -84,19 +87,20 @@ async function paidRiderIds(riderIds, weekStart) {
  *
  * @param {string} userId
  * @param {Date} [now]
+ * @param {Object} [client] - a transaction client, to read under its locks
  */
-export async function getRiderPayStatus(userId, now = new Date()) {
+export async function getRiderPayStatus(userId, now = new Date(), client = prisma) {
   const payWeekStart = getRiderPayWeekStart(now);
-  const roster = await prisma.rider.findMany({
+  const roster = await client.rider.findMany({
     where: { userId, retired: false },
     select: riderSelect,
     orderBy: { id: 'asc' },
   });
   const riderIds = roster.map(rider => rider.id);
   const [user, paid, owedRows] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { money: true } }),
-    paidRiderIds(riderIds, payWeekStart),
-    prisma.riderSalaryPayment.findMany({
+    client.user.findUnique({ where: { id: userId }, select: { money: true } }),
+    paidRiderIds(riderIds, payWeekStart, client),
+    client.riderSalaryPayment.findMany({
       where: {
         userId,
         riderId: { in: riderIds },
@@ -136,15 +140,35 @@ export async function getRiderPayStatus(userId, now = new Date()) {
 }
 
 /**
+ * Refuses the press unless `shownAmount` is what it takes now, before anything moves. Takes the
+ * press's own locks first, which hold the coins, the rider and the owed weeks still until the end.
+ * With nothing due, or the rider gone, the collection that follows says so.
+ *
+ * @returns {Promise<Object|undefined>} the rider's pay line, read under the locks
+ */
+async function assertShownAmountTx(tx, { userId, riderId, payWeekStart, now, shownAmount }) {
+  await lockRidersForPayTx(tx, { userId, riderIds: [riderId], payWeekStart });
+  const { riders } = await getRiderPayStatus(userId, now, tx);
+  const line = riders.find(entry => entry.riderId === riderId);
+  if (line && !line.paidThisWeek) {
+    assertShownPrice(shownAmount, line.amountDue);
+  }
+  return line;
+}
+
+/**
  * The player presses Pay Rider for one rider on their roster.
  *
  * @param {string} userId
  * @param {number} riderId
  * @param {Date} [now]
+ * @param {number|null} [shownAmount] - the amount on the pressed button. A route must pass null,
+ *   never undefined, when the request has none: undefined means "no button", and is not checked.
  * @returns {Promise<{riderId: number, amount: number}>}
  * @throws {RiderPayRefusal} 404 riderNotFound, 409 alreadyPaid, 400 insufficientFunds
+ * @throws {import('../../economy/index.mjs').PriceChangedError} the button showed another amount
  */
-export async function payRider(userId, riderId, now = new Date()) {
+export async function payRider(userId, riderId, now = new Date(), shownAmount = undefined) {
   const notFound = new RiderPayRefusal(404, 'riderNotFound', 'Rider not found');
   const row = await prisma.rider.findFirst({
     where: { id: riderId, userId, retired: false },
@@ -159,18 +183,32 @@ export async function payRider(userId, riderId, now = new Date()) {
     'alreadyPaid',
     `${riderName(rider)} is already paid for this week.`,
   );
+  const payWeekStart = getRiderPayWeekStart(now);
   let outcome;
   try {
     outcome = await withRetryableTxMapping(
       prisma.$transaction(
-        tx =>
-          collectRiderPayTx(tx, {
+        async tx => {
+          const checked = shownAmount !== undefined;
+          let { weeklyRate } = rider;
+          if (checked) {
+            const press = { userId, riderId, payWeekStart, now, shownAmount };
+            // The star price read under the locks: the rider may have gained a star since.
+            weeklyRate = (await assertShownAmountTx(tx, press))?.weeklyFee ?? weeklyRate;
+          }
+          const taken = await collectRiderPayTx(tx, {
             userId,
             username: row.user?.username ?? userId,
-            riders: [rider],
-            payWeekStart: getRiderPayWeekStart(now),
+            riders: [{ ...rider, weeklyRate }],
+            payWeekStart,
             now,
-          }),
+          });
+          // What was really taken is the last word: anything else rolls all of it back.
+          if (checked && !taken.skipped && !taken.notHeld) {
+            assertShownPrice(shownAmount, taken.amount);
+          }
+          return taken;
+        },
         { timeout: 30000 },
       ),
     );

@@ -27,6 +27,11 @@ export interface StaffPayLine {
   canAfford: boolean;
   /** Unpaid from an earlier week: cannot work or ride until paid. */
   feeUnpaid: boolean;
+  /**
+   * Set by the page, never sent by the server: `amountDue` is the amount a refused press named,
+   * and the other coin figures are older, so they are not shown until the pay is read again.
+   */
+  amountOnly?: boolean;
 }
 
 export interface GroomPayLine extends StaffPayLine {
@@ -50,11 +55,24 @@ export interface RiderPayStatus {
   riders: RiderPayLine[];
 }
 
+/** One press of a Pay button. */
+export interface GroomPayPress {
+  groomId: number;
+  /** The amount the pressed button showed; any other is refused as `priceChanged`. */
+  price: number;
+}
+
+export interface RiderPayPress {
+  riderId: number;
+  /** The amount the pressed button showed; any other is refused as `priceChanged`. */
+  price: number;
+}
+
 export const staffPayApi = {
   getGroomPay: () => apiClient.get<GroomPayStatus>('/api/v1/groom-salaries/pay-status'),
-  payGroom: (groomId: number) =>
-    apiClient.post<GroomPayStatus>(`/api/v1/groom-salaries/grooms/${groomId}/pay`, {}),
+  payGroom: ({ groomId, price }: GroomPayPress) =>
+    apiClient.post<GroomPayStatus>(`/api/v1/groom-salaries/grooms/${groomId}/pay`, { price }),
   getRiderPay: () => apiClient.get<RiderPayStatus>('/api/v1/riders/pay-status'),
-  payRider: (riderId: number) =>
-    apiClient.post<RiderPayStatus>(`/api/v1/riders/${riderId}/pay`, {}),
+  payRider: ({ riderId, price }: RiderPayPress) =>
+    apiClient.post<RiderPayStatus>(`/api/v1/riders/${riderId}/pay`, { price }),
 };
