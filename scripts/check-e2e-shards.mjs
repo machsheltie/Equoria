@@ -6,13 +6,18 @@
 // unsplit list, run and passed, exactly once. The accessibility suite runs
 // whole beside the first shard and has its own report, held to the same rule.
 //
+// The weekly "Burn-In (Flaky Detection)" deals the same tests out the same way and
+// runs them several times (Equoria-peyl9). With a number of passes, every pass has
+// to hold every browser test exactly once; the accessibility suite is not in it.
+//
 // Every spec file git tracks has to be on that list, so a file the Playwright
 // configuration stopped picking up cannot disappear from both sides at once.
 //
 // Run from the repository root; <reports> holds shard-<n>.json and a11y.json,
 // and <list> is the output of the same projects with --list, all written by
 // Playwright's JSON reporter:
-//   SHARD_RESULT=<needs result> node scripts/check-e2e-shards.mjs <reports> <shards> <list>
+//   SHARD_RESULT=<needs result> node scripts/check-e2e-shards.mjs <reports> <shards> <list> [passes]
+// With passes, <reports> holds a directory pass-<n> with shard-<n>.json for each.
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -133,37 +138,25 @@ function completenessProblems(ran, listed) {
     .map(([what, ids]) => `${ids.length} test(s) ${what}: ${named(ids)}`);
 }
 
-/**
- * What is wrong with a sharded browser run (`problems`, empty when nothing is)
- * and one line per readable report (`summary`). `result` is the matrix's result
- * as a whole, `reports` the text of each downloaded report by file name, `list`
- * the text of the unsplit list and `specFiles` from `expectedSpecFiles`.
- */
-export function checkE2eShards({ result, reports, list, specFiles, shards }) {
-  if (!Number.isInteger(shards) || shards < 1) {
-    return {
-      problems: [`the number of shards must be a whole number above 0, not ${shards}`],
-      summary: [],
-    };
-  }
+/** What is wrong with the shard jobs before any report is read. */
+function jobProblems(result) {
+  return result === 'success'
+    ? []
+    : [`the shard jobs ended "${result || 'with no result'}", not "success"`];
+}
 
+/** The tests in one run's reports, given the shard each wanted file is from. */
+function readRun(reports, wanted, shards, prefix = '') {
   const problems = [];
   const summary = [];
-  if (result !== 'success') {
-    problems.push(`the shard jobs ended "${result || 'with no result'}", not "success"`);
-  }
-
-  const wanted = new Map([['a11y.json', null]]);
-  for (let shard = 1; shard <= shards; shard += 1) {
-    wanted.set(`shard-${shard}.json`, shard);
-  }
   const ran = [];
-  for (const [name, shard] of wanted) {
-    if (!(name in reports)) {
+  for (const [file, shard] of wanted) {
+    const name = `${prefix}${file}`;
+    if (!(file in reports)) {
       problems.push(`${name} is missing`);
       continue;
     }
-    const report = readReport(reports[name], name);
+    const report = readReport(reports[file], name);
     if (report.problem) {
       problems.push(report.problem);
       continue;
@@ -181,9 +174,33 @@ export function checkE2eShards({ result, reports, list, specFiles, shards }) {
       `${name}: ${report.tests.length} tests in ${(report.duration / 60000).toFixed(1)} minutes`
     );
   }
-  for (const name of Object.keys(reports).filter((name) => !wanted.has(name))) {
-    problems.push(`unexpected file among the reports: ${name}`);
+  for (const file of Object.keys(reports).filter((file) => !wanted.has(file))) {
+    problems.push(`unexpected file among the reports: ${prefix}${file}`);
   }
+  return { problems, summary, ran };
+}
+
+const isCount = (value) => Number.isInteger(value) && value > 0;
+const shardFiles = (shards) =>
+  Array.from({ length: shards }, (_, index) => [`shard-${index + 1}.json`, index + 1]);
+
+/**
+ * What is wrong with a sharded browser run (`problems`, empty when nothing is)
+ * and one line per readable report (`summary`). `result` is the matrix's result
+ * as a whole, `reports` the text of each downloaded report by file name, `list`
+ * the text of the unsplit list and `specFiles` from `expectedSpecFiles`.
+ */
+export function checkE2eShards({ result, reports, list, specFiles, shards }) {
+  if (!isCount(shards)) {
+    return {
+      problems: [`the number of shards must be a whole number above 0, not ${shards}`],
+      summary: [],
+    };
+  }
+
+  const wanted = new Map([['a11y.json', null], ...shardFiles(shards)]);
+  const { problems: reportProblems, summary, ran } = readRun(reports, wanted, shards);
+  const problems = [...jobProblems(result), ...reportProblems];
 
   const listed = readReport(list, 'the unsplit list');
   if (listed.problem) {
@@ -200,37 +217,84 @@ export function checkE2eShards({ result, reports, list, specFiles, shards }) {
   };
 }
 
-/** The text of each file in a directory; empty when nothing was downloaded. */
-function readDirectory(directory) {
-  let names;
+/**
+ * The same for a burn-in: `passReports` holds, by directory name, the reports of
+ * each of `passes` runs of the browser tests.
+ */
+export function checkBurnIn({ result, passReports, list, specFiles, shards, passes }) {
+  if (!isCount(shards) || !isCount(passes)) {
+    return {
+      problems: [`shards and passes must be whole numbers above 0, not ${shards} and ${passes}`],
+      summary: [],
+    };
+  }
+
+  const problems = jobProblems(result);
+  const listed = readReport(list, 'the unsplit list');
+  if (listed.problem) {
+    return { problems: [...problems, listed.problem], summary: [] };
+  }
+  problems.push(...listProblems(listed.tests, specFiles));
+  const summary = [`unsplit list: ${listed.tests.length} tests`];
+  const browserTests = listed.tests.filter(({ project }) => project === browserProject);
+
+  const wanted = new Map(shardFiles(shards));
+  const names = Array.from({ length: passes }, (_, index) => `pass-${index + 1}`);
+  for (const name of names) {
+    const run = readRun(passReports[name] ?? {}, wanted, shards, `${name}/`);
+    problems.push(
+      ...run.problems,
+      ...completenessProblems(run.ran, browserTests).map((problem) => `${name}: ${problem}`)
+    );
+    summary.push(...run.summary);
+  }
+  for (const name of Object.keys(passReports).filter((name) => !names.includes(name))) {
+    problems.push(`unexpected directory among the reports: ${name}`);
+  }
+  return { problems, summary };
+}
+
+/** The names in a directory; none when nothing was downloaded. */
+function namesIn(directory) {
   try {
-    names = readdirSync(directory);
+    return readdirSync(directory);
   } catch (error) {
     if (error.code !== 'ENOENT') {
       throw error;
     }
-    return {};
+    return [];
   }
+}
+
+/** What `read` makes of each entry of a directory, by name. */
+function readDirectory(directory, read = (file) => readFileSync(file, 'utf8')) {
   return Object.fromEntries(
-    names.map((name) => [name, readFileSync(path.join(directory, name), 'utf8')])
+    namesIn(directory).map((name) => [name, read(path.join(directory, name))])
   );
 }
 
-function main([reportsDirectory, shards, listFile]) {
+function main([reportsDirectory, shards, listFile, passes]) {
   if (!reportsDirectory || !listFile) {
-    console.error('usage: check-e2e-shards.mjs <reports> <shards> <list>');
+    console.error('usage: check-e2e-shards.mjs <reports> <shards> <list> [passes]');
     process.exit(1);
   }
   const tracked = execFileSync('git', ['ls-files', '-z', '--', testDirectory], {
     encoding: 'utf8',
   });
-  const { problems, summary } = checkE2eShards({
+  const run = {
     result: process.env.SHARD_RESULT,
-    reports: readDirectory(reportsDirectory),
     list: readFileSync(listFile, 'utf8'),
     specFiles: expectedSpecFiles(tracked.split('\0').filter(Boolean)),
     shards: Number(shards),
-  });
+  };
+  const { problems, summary } =
+    passes === undefined
+      ? checkE2eShards({ ...run, reports: readDirectory(reportsDirectory) })
+      : checkBurnIn({
+          ...run,
+          passReports: readDirectory(reportsDirectory, (pass) => readDirectory(pass)),
+          passes: Number(passes),
+        });
   for (const line of summary) {
     console.log(line);
   }
@@ -240,7 +304,9 @@ function main([reportsDirectory, shards, listFile]) {
     }
     process.exit(1);
   }
-  console.log(`All ${shards} browser shards passed and together ran every listed test once.`);
+  console.log(
+    `All ${shards} browser shards passed and together ran every listed test ${passes ?? 1} time(s).`
+  );
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

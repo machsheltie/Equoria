@@ -23,9 +23,9 @@
 //      (Equoria-orvio);
 //   3. if the expectation is `"$EXPECT_FOO"`, the job HAS a job-level `if:`,
 //      and EXPECT_FOO's value is exactly `${{ <that same expression> }}`.
-//      The one exception is `e2e-tests`, which must wrap it as
-//      `always() && (<that same expression>)`: it stands for the browser test
-//      shards and fails on their result itself (Equoria-obet7).
+//      The two exceptions are `e2e-tests` and `burn-in`, which must wrap it as
+//      `always() && (<that same expression>)`: each stands for its browser test
+//      shards and fails on their result itself (Equoria-obet7, Equoria-peyl9).
 // And inversely, that every `check` line names a job in `needs:`.
 //
 // Optional argv[2]: alternate workflow path (RED-proof hook, mirroring
@@ -40,7 +40,7 @@ import { resolve } from 'node:path';
 const WORKFLOW = process.argv[2] ? resolve(process.argv[2]) : '.github/workflows/test.yml';
 const sentinelJob = 'critical-jobs-ran';
 const resultAfterShardsJob = 'frontend-tests';
-const conditionalResultAfterShardsJob = 'e2e-tests';
+const conditionalResultAfterShardsJobs = ['e2e-tests', 'burn-in'];
 
 if (!existsSync(WORKFLOW)) {
   console.error(`[critical-jobs-mirrors] FAIL — workflow not found: ${WORKFLOW}`);
@@ -208,8 +208,9 @@ for (const job of needs) {
   }
 
   // Without always() a failed shard would skip this job, not fail it.
-  const requiredIf =
-    job === conditionalResultAfterShardsJob ? `always() && (${inner[1]})` : inner[1];
+  const requiredIf = conditionalResultAfterShardsJobs.includes(job)
+    ? `always() && (${inner[1]})`
+    : inner[1];
   if (requiredIf !== realIf) {
     failures.push(
       `MIRROR DRIFT — \`${job}\`:\n` +

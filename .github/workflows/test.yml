@@ -55,7 +55,7 @@
 # drift and therefore SKIPPED the whole backend matrix, the frontend suite and
 # the security gate — the full suite had not run on master since. A lint
 # failure stays red on its own job; it no longer hides test results.
-#   lint, db-preflight, burn-in,
+#   lint, db-preflight, burn-in-shard,
 #   frontend-tests-shard, performance-tests,
 #   load-contention, security-gate      -> (no needs)
 #   frontend-tests (Equoria-orvio)      -> [frontend-tests-shard], if: always()
@@ -64,6 +64,8 @@
 #   e2e-tests-shard                     -> [backend-tests, frontend-tests]
 #   e2e-tests (Equoria-obet7)           -> [e2e-tests-shard], always() on the
 #                                          runs the shards belong to
+#   burn-in (Equoria-peyl9)             -> [burn-in-shard], always() on the
+#                                          weekly run
 #   production-build                    -> [coverage-gate, frontend-tests]
 #   beta-readiness-gate                 -> [changes, coverage-gate, security-gate,
 #                                           frontend-tests]
@@ -71,7 +73,7 @@
 #                                           beta-readiness-gate, e2e-tests,
 #                                           production-build]
 #   changes (Equoria-rhet)              -> (no needs) notes-only detection
-#   critical-jobs-ran (NEW)             -> all thirteen critical jobs, if: always()
+#   critical-jobs-ran (NEW)             -> all fifteen critical jobs, if: always()
 #
 # The `critical-jobs-ran` job ("Critical Jobs Ran") is the skip sentinel. A
 # skipped job satisfies a required status check and renders grey, so a cascade
@@ -368,9 +370,9 @@ jobs:
 
     strategy:
       fail-fast: false
-      # The account allows 20 concurrent jobs. Up to 13 other jobs (this
+      # The account allows 20 concurrent jobs. Up to 14 other jobs (this
       # workflow and the other push workflows) run as the shards start, so at
-      # worst one of 21 waits briefly in the queue.
+      # worst two of 22 wait briefly in the queue.
       max-parallel: 8
       matrix:
         include:
@@ -682,12 +684,12 @@ jobs:
     timeout-minutes: 15
     # Equoria-zstml: no needs. A lint failure must not skip the suite.
     # Equoria-orvio: one job ran out of its 15 minutes, so Vitest deals the test
-    # files out over four. Add a shard when one passes about 8 minutes. The
+    # files out over five. Add a shard when one passes about 8 minutes. The
     # list below and the count in frontend-tests' shard check change together.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     steps:
       - uses: actions/checkout@v6
@@ -817,7 +819,7 @@ jobs:
           SHARD_RESULT: ${{ needs.frontend-tests-shard.result }}
         run: >-
           node scripts/check-frontend-shards.mjs
-          frontend/vitest-blobs 4 frontend/vitest-shard-files
+          frontend/vitest-blobs 5 frontend/vitest-shard-files
 
       - name: Install root dependencies
         run: npm ci --no-audit --no-fund
@@ -1596,15 +1598,27 @@ jobs:
   # JOB 11 — Burn-In (weekly flaky detection, schedule-triggered only)
   #
   # Targets E2E specs. Runs 3 iterations to catch timing-dependent failures.
+  # Equoria-peyl9: one pass had grown to about 27 minutes, so three no longer fit
+  # the job's 60 minutes on one runner. Each shard now runs its part of the suite
+  # three times, dealt out exactly as in e2e-tests-shard.
   # R-03 note: breeding.spec.ts try/catch swallows failures — burn-in will not
   # detect those until R-03 is fixed (Epic 21 story 21-4).
   # ──────────────────────────────────────────────────────────────────────────────
-  burn-in:
-    name: 'Burn-In (Flaky Detection)'
+  burn-in-shard:
+    name: 'Burn-In (Shard ${{ matrix.shard }})'
     # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # Mirrored by EXPECT_BURN_IN in the sentinel and repeated in burn-in below.
     if: github.event_name == 'schedule'
+    strategy:
+      fail-fast: false
+      # Two at a time: this run and a normal gate each use 8 runners for backend
+      # shards, and the account allows 20 jobs at once. Nothing waits for burn-in.
+      max-parallel: 2
+      # The same list and weights as e2e-tests-shard; change them together.
+      matrix:
+        shard: [1, 2, 3, 4]
 
     # Equoria-cgx4h: this job must boot the SAME backend the e2e-tests-shard job
     # boots, because it runs the same Playwright suite. Until 2026-10-23 it
@@ -1613,6 +1627,8 @@ jobs:
     # the full rationale of each setting.
     env:
       E2E_RATE_LIMIT_MAX: '100000'
+      PWTEST_SHARD_WEIGHTS: '21:37:19:23'
+      PLAYWRIGHT_HTML_OPEN: never
 
     services:
       postgres:
@@ -1686,7 +1702,8 @@ jobs:
         working-directory: ./frontend
         run: npm run build
 
-      # Equoria-cgx4h: three iterations, not five. One e2e-tests job (setup
+      # Equoria-cgx4h (written when one runner ran the whole suite): three
+      # iterations, not five. One e2e-tests job (setup
       # plus one chromium pass) took 15 to 25 minutes wall across ten runs
       # between 2026-10-20 and 2026-10-22; the Playwright step alone was 13.5
       # minutes in the one inspected in detail. Five passes are about 68
@@ -1704,6 +1721,8 @@ jobs:
       # killed by "The job has exceeded the maximum execution time of 1h0m0s",
       # so a red burn-in showed as cancelled and its failure report was never
       # uploaded (that step runs on failure(), not on cancellation).
+      #
+      # The JSON report of each pass is what the burn-in job counts.
       - name: Burn-in E2E — 3 iterations
         env:
           BASE_URL: 'http://localhost:3000'
@@ -1712,7 +1731,8 @@ jobs:
           FAILURES=0
           for i in 1 2 3; do
             echo "━━━ Iteration $i/3 ━━━"
-            if ! npx playwright test --project=chromium --reporter=line; then
+            export PLAYWRIGHT_JSON_OUTPUT_FILE="burn-in-results/pass-$i/shard-${{ matrix.shard }}.json"
+            if ! npx playwright test --project=chromium --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=line,html,json; then
               FAILURES=$((FAILURES + 1))
               echo "⚠️ Iteration $i failed — stopping, one failure fails the burn-in"
               break
@@ -1725,7 +1745,9 @@ jobs:
           fi
           echo "✅ Burn-in passed"
 
+      # Once is enough, so only the first shard does it, whole.
       - name: Burn-in — Jest integration suite (parallel isolation check)
+        if: matrix.shard == 1
         working-directory: ./backend
         run: |
           echo "🔥 Backend parallel isolation burn-in — 3 iterations"
@@ -1744,15 +1766,69 @@ jobs:
             exit 1
           fi
 
+      - name: Upload the tests run — shard ${{ matrix.shard }}
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: burn-in-results-${{ matrix.shard }}
+          path: burn-in-results/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
       - name: Upload burn-in failures
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: burn-in-failures-${{ github.run_id }}
+          name: burn-in-failures-${{ matrix.shard }}
           path: |
             playwright-report/
             backend/test-results/
+          overwrite: true
           retention-days: 30
+
+  # ──────────────────────────────────────────────────────────────────────────────
+  # The burn-in result (Equoria-peyl9). It keeps the job id and check name the
+  # single job had, and fails unless every shard passed and every pass holds every
+  # browser test exactly once. `always()` keeps a failed, cancelled or skipped
+  # shard from turning it into a skip.
+  # ──────────────────────────────────────────────────────────────────────────────
+  burn-in:
+    name: 'Burn-In (Flaky Detection)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [burn-in-shard]
+    if: always() && (github.event_name == 'schedule')
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Download the tests every shard ran
+        uses: actions/download-artifact@v8
+        with:
+          pattern: burn-in-results-*
+          path: burn-in-results
+          merge-multiple: true
+
+      - name: List every test, unsplit
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-list.json
+        run: npx playwright test --list --project=chromium --project=a11y --reporter=json
+
+      - name: Fail unless every shard passed and every test ran three times
+        env:
+          SHARD_RESULT: ${{ needs.burn-in-shard.result }}
+        run: node scripts/check-e2e-shards.mjs burn-in-results 4 e2e-list.json 3
 
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 12 — Critical Jobs Ran (skip sentinel; Equoria-axyem.7 / Equoria-gvslq)
@@ -1771,9 +1847,11 @@ jobs:
   #   legitimately excludes them. The EXPECT_* expressions below MUST be kept
   #   identical to those jobs' `if:` conditions —
   #   scripts/doctrine-checks/check-critical-jobs-mirrors.mjs enforces that.
-  # - Advisory jobs (performance-tests, load-contention) and the schedule-only
-  #   burn-in are deliberately NOT critical: the workflow already declares them
-  #   non-blocking and the Deployment Gate does not block on them.
+  # - Advisory jobs (performance-tests, load-contention) are deliberately NOT
+  #   critical: the workflow already declares them non-blocking and the
+  #   Deployment Gate does not block on them. It does not block on the weekly
+  #   burn-in either, but a burn-in that did not run is red here on that run
+  #   (Equoria-peyl9).
   # ──────────────────────────────────────────────────────────────────────────────
   critical-jobs-ran:
     name: 'Critical Jobs Ran'
@@ -1794,6 +1872,8 @@ jobs:
       - e2e-tests
       - production-build
       - deployment-gate
+      - burn-in-shard
+      - burn-in
 
     steps:
       - name: Fail loudly if a critical job did not run
@@ -1811,8 +1891,11 @@ jobs:
           R_E2E: ${{ needs.e2e-tests.result }}
           R_PRODUCTION_BUILD: ${{ needs.production-build.result }}
           R_DEPLOYMENT_GATE: ${{ needs.deployment-gate.result }}
+          R_BURN_IN_SHARDS: ${{ needs.burn-in-shard.result }}
+          R_BURN_IN: ${{ needs.burn-in.result }}
           # Mirrors of the conditional jobs' own `if:` expressions.
           EXPECT_E2E: ${{ github.ref == 'refs/heads/master' || github.event_name == 'pull_request' }}
+          EXPECT_BURN_IN: ${{ github.event_name == 'schedule' }}
           EXPECT_MASTER_ONLY: ${{ github.ref == 'refs/heads/master' }}
           EXPECT_BETA_READINESS: ${{ needs.changes.outputs.docsOnly != 'true' }}
           EXPECT_DEPLOYMENT_GATE: ${{ github.ref == 'refs/heads/master' && needs.changes.outputs.docsOnly != 'true' }}
@@ -1859,6 +1942,8 @@ jobs:
           check e2e-tests           "$R_E2E"             "$EXPECT_E2E"
           check production-build    "$R_PRODUCTION_BUILD" "$EXPECT_MASTER_ONLY"
           check deployment-gate     "$R_DEPLOYMENT_GATE" "$EXPECT_DEPLOYMENT_GATE"
+          check burn-in-shard       "$R_BURN_IN_SHARDS"  "$EXPECT_BURN_IN"
+          check burn-in             "$R_BURN_IN"         "$EXPECT_BURN_IN"
 
           {
             echo '## Critical Jobs Ran'
