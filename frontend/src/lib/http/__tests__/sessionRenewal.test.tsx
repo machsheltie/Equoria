@@ -11,7 +11,7 @@
  * ProtectedRoute; the network is answered by MSW.
  */
 
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClientProvider, useMutation, useQuery } from '@tanstack/react-query';
@@ -125,7 +125,9 @@ afterEach(async () => {
 });
 
 function LoginProbe() {
-  useEffect(() => {
+  // Counted in the same step that draws the page. A plain effect runs a moment later,
+  // so a test that has just found the page could still read 0 (Equoria-rbbpl).
+  useLayoutEffect(() => {
     loginVisits += 1;
   }, []);
   return <div data-testid="login-page">{JSON.stringify(useLocation().state ?? null)}</div>;
