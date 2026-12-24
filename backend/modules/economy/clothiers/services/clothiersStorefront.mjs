@@ -78,3 +78,18 @@ export function storefrontRefusal(storefront, item, color) {
   }
   return null;
 }
+
+const longestRequestKey = 100;
+
+/**
+ * Why a purchase key cannot be used, or null when it can. The key names one purchase, so a
+ * repeat of it is recognized. A page from before the key must be reloaded. 428 because the
+ * page reads 400, 404 and 409 as "not enough EQ" or "not on sale", which would be untrue.
+ * @returns {{status: number, message: string}|null}
+ */
+export function requestKeyRefusal(requestKey) {
+  if (typeof requestKey === 'string' && requestKey && requestKey.length <= longestRequestKey) {
+    return null;
+  }
+  return { status: 428, message: 'Reload the page and try again.' };
+}

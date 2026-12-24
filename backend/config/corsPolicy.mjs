@@ -113,6 +113,7 @@ export const createCorsOptionsDelegate =
         'X-Requested-With',
         'X-CSRF-Token',
         'X-Equoria-Player',
+        'Idempotency-Key',
       ],
     };
 
