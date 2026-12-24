@@ -2,8 +2,8 @@
 
 **Status:** Active runbook
 **Owner:** Database and deployment configuration
-**Last reviewed:** 2026-12-08
-**Load only when:** planning or reviewing a dependency-major, Prisma/schema, data, or authentication/authorization migration
+**Last reviewed:** 2026-12-24
+**Load only when:** planning or reviewing a dependency-major, Prisma/schema, data, or authentication/authorization migration, or backing up or restoring the live database
 **Do not load for:** ordinary package use, patch/minor updates, routine Prisma queries, or unrelated implementation
 **Live sources:** manifests/lockfiles, Prisma schema and migration history, `.railway/railway.ts`, affected readers/writers/tests, target platform configuration, and current official vendor guidance
 
@@ -129,6 +129,132 @@ Railway's current start sequence lives in `.railway/railway.ts` and reaches Rail
 - [ ] Record actual impact and any forward repair in the migration/issue evidence, not as a permanent status claim in this runbook.
 
 Pause further mutation and escalate if expected counts diverge, migration status is ambiguous, stale code is still serving, or security signals cannot be distinguished from planned cohort behavior.
+
+## Backup and restore of the live database
+
+For the genetics switch-over only: a one-time copy, not a schedule. This section
+goes when `backend/scripts/snapshot-horse-appearance.mjs` goes. That script's
+header holds its full rules; this is the order to use it in.
+
+There are two files, and they do different jobs:
+
+- **The snapshot** holds every horse's coat, genes, picture and parents. It is
+  the way back for a damaged coat, one named horse at a time.
+- **The dump** holds the whole database. It is for reading old values and for
+  the rehearsal copy. **It is never restored over the live game**: that would
+  lose everything players did since, and it stops working once a later migration
+  has landed.
+
+### Before you start
+
+- Use the PostgreSQL client in `C:/Program Files/PostgreSQL/18/bin/`. Run
+  `SHOW server_version;` on the live database first and stop if the server is
+  newer than `pg_dump --version`.
+- Save both files in `Equoria Folders/db-backups/` on the laptop's Desktop. The
+  dump holds player emails: never commit, upload or paste it. Check the folder is
+  in no repository: `git -C <folder> rev-parse --show-toplevel` must answer
+  `not a git repository`. The snapshot script refuses any other kind of place,
+  ignored by git or not; `pg_dump` does not, so check before the dump.
+- Put the connection in the shell, never in a command or a file: `PGHOST`,
+  `PGPORT`, `PGUSER` and `PGPASSWORD` for the PostgreSQL tools, `DATABASE_URL`
+  for the script. Without `DATABASE_URL` the script reads `backend/.env`. Every
+  run prints the database name it used: read it.
+- No deploy running, no other landing, and between 10 am and 8 pm Eastern, clear
+  of the nightly and Monday jobs. Nobody starts foaling by hand.
+
+### Take the backup
+
+The snapshot comes **first**: a horse born between the two is then only listed as
+born since, not reported missing.
+
+```bash
+node backend/scripts/snapshot-horse-appearance.mjs --snapshot=<folder>/<date>-horses.jsonl
+pg_dump --format=custom --no-owner --no-privileges --file=<folder>/<date>.dump <database>
+```
+
+Record these counts with the file names on the bead, never the contents:
+
+```sql
+SELECT (SELECT count(*) FROM horses) AS horses,
+       (SELECT count(*) FROM "User") AS users,
+       (SELECT count(*) FROM breeds) AS breeds,
+       (SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL) AS migrations;
+```
+
+### Prove it on a copy
+
+`pg_restore --list` reads only the table of contents, so it passes on a cut-off
+file. Only a restore proves the dump. Point the `PG` variables at the laptop's own
+server, and run this with no test or build going:
+
+```bash
+createdb equoria_rehearsal
+pg_restore --no-owner --no-privileges --exit-on-error --dbname=equoria_rehearsal <folder>/<date>.dump
+```
+
+Never restore over `equoria` (the laptop's game) or `equoria_test`. Then, with
+`DATABASE_URL` naming the copy:
+
+1. Run the counts query again: `breeds` and `migrations` match, `horses` and
+   `users` are the same or higher only by what arrived while the backup ran.
+2. `node backend/scripts/snapshot-horse-appearance.mjs --compare=<snapshot> --hidden`
+   exits with 0.
+
+Go on with the switch only after both. A rehearsal on an older copy does not prove
+the file of the day.
+
+### Run the game on the copy
+
+In a shell with `DATABASE_URL` naming the copy and a free `PORT`, start
+`node backend/server.mjs`. Never set `NODE_ENV=production` there: that starts the
+nightly jobs. Set no `GMAIL_*` or `SMTP_*`, so no mail is sent. **Never use
+`railway run`**: it passes in the live database and mail settings. The server fills
+the rider pool of the copy when it starts, which is harmless.
+
+### Check after the scripts ran
+
+```bash
+node backend/scripts/snapshot-horse-appearance.mjs --compare=<snapshot> [--allow-ids=1,2]
+```
+
+It must exit with 0. `--allow-ids` is for horses whose shown color was corrected on
+purpose; it excuses the coat and the picture, never a gene or a parent. The hidden
+records are left out because the scripts fill them. `starterChosenSinceIds` and
+`bornSinceIds` are normal play. Anything in `different` or `missingIds` stops the
+switch.
+
+### Way back for damaged coats
+
+Only when stored coats are wrong. A problem in the release itself is undone by
+reverting its commit, not here.
+
+1. Take a second snapshot, so this step can be undone too.
+2. Take the ids from `different`. Restore only those horses, dry run first:
+
+   ```bash
+   node backend/scripts/snapshot-horse-appearance.mjs --restore=<snapshot> --ids=1,2
+   node backend/scripts/snapshot-horse-appearance.mjs --restore=<snapshot> --ids=1,2 --apply --confirm-database=<database>
+   ```
+
+3. It writes back `phenotype`, `colorGenotype` and `imageUrl` and nothing else, so
+   a sale, a new name or a foal since then stays. If any horse is listed in
+   `blocked`, nothing was written: look at that horse before leaving its id out.
+   `starterChosenSince` means its player picked a breed, and it keeps its new coat.
+4. A horse in `changedDuringRunIds` was skipped. Look at it, then run again. The
+   last run must write 0.
+5. Run the hidden fill-in scripts, then the shade alignment, again for the
+   restored horses: the hidden values were fitted to the coat they had before.
+6. Foals in `foalsBornSinceIds` keep the coat they were born with. Record them.
+7. If a migration renamed colors or pictures since the snapshot, check the
+   restored horses' names and pictures by hand.
+
+The script accepts only a snapshot of a database with the same name. To rehearse
+this on the copy, take a snapshot of the copy itself.
+
+### Clean up
+
+`dropdb equoria_rehearsal` when the rehearsal is over. Delete the dump and the
+snapshots after seven clean days on the new release.
 
 ## Out of scope
 
