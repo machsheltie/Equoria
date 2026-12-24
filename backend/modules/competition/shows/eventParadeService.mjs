@@ -21,13 +21,16 @@
  * so no coin leaves any player. It is not a player's or a club's show, so no
  * hosting limit counts it. It runs exactly 7 days after creation, as every show.
  *
+ * It is a Seasonal Event for Horse Prestige, x1.25 (bible vol 13, "Game-run Seasonal
+ * Event"; Equoria-ro4f9). Parades of one discipline opened on one day share an occurrence.
+ *
  * Nothing here is reachable by a player. Its caller is themeParadeService.mjs, which
  * opens the set stored on the month's theme.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
-import { gameMonthKey } from '../../../utils/gameTime.mjs';
+import { gameDateKey, gameMonthKey } from '../../../utils/gameTime.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
 
 /** An event Parade creation that was refused; nothing was changed. */
@@ -87,6 +90,8 @@ export async function createEventParade(input, { now = new Date(), tx: callerTx 
         createdAt: now,
         prizeEscrow: 0,
         feeEscrow: 0,
+        prestigeEventClass: 'seasonalEvent',
+        prestigeOccurrenceKey: `seasonalEvent/${gameDateKey(now)}/parade/${discipline}`,
       },
     });
   };
