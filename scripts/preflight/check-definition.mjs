@@ -48,6 +48,8 @@ const definitionPaths = new Set([
   'packages/database/horseSexCanonical.mjs',
   'packages/database/prismaClient.mjs',
   'packages/database/prismaTestLifecycle.mjs',
+  // The Vitest setup clears a waiting log-out with it after every frontend test.
+  'frontend/src/lib/pendingSignOut.ts',
 ]);
 const definitionRoots = [
   '.husky/',
