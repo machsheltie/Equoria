@@ -24,6 +24,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { avatarApi } from '@/lib/api/avatar';
 import { clothiersApi } from '@/lib/api/clothiers';
 import type { ClothiersPurchaseResult, ClothiersStorefront } from '@/lib/api/clothiers';
+import { answerInTime, longestWaitMs, noAnswer } from '@/lib/http/answerInTime';
 import type { ApiError } from '@/lib/http/types';
 import { avatarKeys, type OwnAvatar } from './useAvatar';
 
@@ -35,32 +36,6 @@ export const clothiersKeys = {
   purchase: () => [...clothiersKeys.all, 'purchase'] as const,
   wardrobeAfterRefusal: () => [...clothiersKeys.all, 'wardrobeAfterRefusal'] as const,
 };
-
-const longestWaitMs = 20_000;
-
-/** The error for an answer that did not come in time: to the player, a lost connection. */
-const noAnswer: ApiError = { message: 'No answer in time', status: 'error', statusCode: 0 };
-
-/**
- * The answer to `ask`, or `noAnswer` once the longest wait is over. It covers everything the
- * request waits for (its security token, a sign-in renewal), and `signal` stops a request
- * that had not been sent by then from going out later.
- */
-async function answerInTime<T>(ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const stop = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const tooLate = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(noAnswer);
-      stop.abort();
-    }, longestWaitMs);
-  });
-  try {
-    return await Promise.race([ask(stop.signal), tooLate]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** The server said no, so this request saved nothing. Any other failure leaves that open. */
 const isRefusal = ({ statusCode }: ApiError) =>
