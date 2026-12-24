@@ -88,7 +88,7 @@ describe('OnboardingSpotlight final card (Equoria-hlo5x)', () => {
             <OnboardingSpotlight />
             <Routes>
               <Route path="/competitions" element={<div>Competitions page</div>} />
-              <Route path="/stable" element={<div>Stable page</div>} />
+              <Route path="/" element={<div>Stable page</div>} />
             </Routes>
           </MemoryRouter>
         </AuthProvider>

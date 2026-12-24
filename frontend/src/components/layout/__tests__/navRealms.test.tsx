@@ -17,7 +17,7 @@ import { Route, Routes } from 'react-router';
 import { MemoryRouter, MockAuthProvider } from '../../../test/utils';
 import DashboardLayout from '../DashboardLayout';
 import { NavPanel } from '../NavPanel';
-import { navRealms, currentMenuHref, navMenuHrefs } from '../navItems';
+import { navRealms, currentMenuHref, menuHrefs, navMenuHrefs } from '../navItems';
 import { navItems as routeTable } from '../../../nav-items';
 
 const ruling: Record<string, string[]> = {
@@ -109,6 +109,40 @@ describe('main menu realms (owner rulings q249 & BF-02-FINAL)', () => {
       '/competitions?tab=conformation'
     );
     expect(currentMenuHref('/', '', navMenuHrefs)).toBe('/');
+  });
+
+  // Q-DESK-1108 A: Home and Stable are one page, at `/`.
+  it('lists each address once', () => {
+    for (const hrefs of [navMenuHrefs, menuHrefs(true)]) {
+      expect(hrefs).toEqual([...new Set(hrefs)]);
+    }
+    expect(navRealms[0].items[0]).toMatchObject({ name: 'Stable', href: '/' });
+  });
+
+  it('the Home menu has the stable once, by its name, and marks it alone as open', async () => {
+    renderShell('/?barn=mares');
+    await userEvent.click(screen.getByTestId('bottom-nav-home'));
+    const menu = screen.getByRole('dialog', { name: 'Home' });
+    expect(within(menu).getByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Home' })).not.toBeInTheDocument();
+    const open = within(menu).getAllByRole('link', { current: 'page' });
+    expect(open.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Stable', '/'],
+    ]);
+  });
+
+  it('the full menu does the same, and keeps the links of the other realms', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <NavPanel isOpen onClose={() => {}} />
+      </MemoryRouter>
+    );
+    const menu = screen.getByRole('dialog', { name: 'Navigation menu' });
+    expect(within(menu).getByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Home' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
+    const open = within(menu).getAllByRole('link', { current: 'page' });
+    expect(open.map((link) => link.textContent)).toEqual(['Stable']);
   });
 });
 
