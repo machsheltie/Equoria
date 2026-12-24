@@ -116,7 +116,7 @@ function measure(page: Page) {
     const pressed = [...five, ...harness.querySelectorAll('.stall-tag')];
     /** Words that stand on more than one line; those only spoken do not count. */
     const cutWordsOf = (button: Element) => {
-      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(button, 4); // text only
       const cut: string[] = [];
       while (walker.nextNode()) {
         const text = walker.currentNode;
