@@ -146,14 +146,22 @@ export function definitionChanges(changed, readVersions) {
   );
 }
 
-/** Runs git without the hook's GIT_* variables, which would point it at another repository. */
+/**
+ * Runs git without the hook's GIT_* variables, which would point it at another
+ * repository, and on the history the remote has: `git replace` and a grafts file
+ * are not pushed (Equoria-eq9sv). This file runs alone, so it imports no helper.
+ */
 export function git(args, cwd, input) {
   const result = spawnSync('git', args, {
     cwd,
     input,
-    env: Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_'))
-    ),
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_'))
+      ),
+      GIT_NO_REPLACE_OBJECTS: '1',
+      GIT_GRAFT_FILE: '/dev/null',
+    },
     maxBuffer: 1024 * 1024 * 1024,
   });
   return {

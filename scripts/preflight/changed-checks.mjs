@@ -71,7 +71,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parsePushRefs, unreadablePushLines } from './candidate-state.mjs';
+import { parsePushRefs, trueHistoryEnv, unreadablePushLines } from './candidate-state.mjs';
 import { assertFreeMemory } from '../../backend/scripts/test-memory-preflight.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -115,7 +115,7 @@ function defaultGit(args, cwd, env) {
   const result = spawnSync('git', args, {
     cwd,
     encoding: 'utf8',
-    env,
+    env: trueHistoryEnv(env),
     maxBuffer: 64 * 1024 * 1024,
   });
   return {

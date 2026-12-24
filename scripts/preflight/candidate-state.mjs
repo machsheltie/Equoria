@@ -106,8 +106,18 @@ export function unreadablePushLines(text) {
     .filter((line) => line.trim() !== '' && !pushLineRe.test(line));
 }
 
+/**
+ * Git reads history as the remote will. `git replace` and a grafts file change
+ * what this clone sees and nothing that is pushed (Equoria-eq9sv).
+ */
+export const trueHistoryEnv = (env = process.env) => ({
+  ...env,
+  GIT_NO_REPLACE_OBJECTS: '1',
+  GIT_GRAFT_FILE: '/dev/null',
+});
+
 function defaultGit(args, cwd, env) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8', env });
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: trueHistoryEnv(env) });
   return {
     status: result.status ?? 1,
     stdout: result.stdout ?? '',

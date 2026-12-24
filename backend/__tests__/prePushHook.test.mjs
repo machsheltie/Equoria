@@ -356,6 +356,38 @@ describe('git push through the pre-push hook', () => {
     expect(status).not.toBe(0);
   });
 
+  // Either makes this clone read a commit as a child of master's tip. The remote
+  // never sees that, so the push would still drop what had landed.
+  it.each([
+    ['git replace', (head, parent) => git('replace', '--graft', head, parent)],
+    [
+      'a grafts file',
+      (head, parent) => {
+        const file = path.join(cwd, '.git', 'info', 'grafts');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, `${head} ${parent}\n`);
+      },
+    ],
+  ])('never rewrites master when this clone was told another history: %s', (_name, pretend) => {
+    const landed = commit({ 'docs/note.md': 'landed\n' });
+    expect(push(['HEAD:master'], { EQUORIA_CHANGED_TESTS: 'local' }).status).toBe(0);
+    git('reset', '-q', '--hard', master);
+    pretend(commit({ 'docs/note.md': 'other\n' }), landed);
+    try {
+      expect(run(['merge-base', '--is-ancestor', landed, 'HEAD']).status).toBe(0);
+      const { status, log } = push(['--force', 'HEAD:master'], {
+        EQUORIA_CHANGED_TESTS: 'local',
+        EQUORIA_PUSH_ALLOW_NON_FF: '1',
+      });
+      expect(remoteRefs()).toEqual({ [masterRef]: landed });
+      expect(log).toMatch(/master is never rewritten/);
+      expect(status).not.toBe(0);
+    } finally {
+      run(['replace', '-d', run(['rev-parse', 'HEAD']).stdout.trim()]);
+      fs.rmSync(path.join(cwd, '.git', 'info', 'grafts'), { force: true });
+    }
+  });
+
   it.each([[undefined], ['local']])(
     'says there is nothing to push when the remote already has the commit (%s)',
     mode => {
