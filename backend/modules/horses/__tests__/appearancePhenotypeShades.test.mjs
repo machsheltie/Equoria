@@ -1,0 +1,335 @@
+/**
+ * appearancePhenotypeShades.test.mjs
+ *
+ * Genetics switch-over piece 1 (Equoria-8xxnf.35): the hidden naming gives the
+ * names and shades the game gives. Grey and appaloosa names and shades follow
+ * calculatePhenotype, other names take their shade from the breed's table, and an
+ * inherited family shade stays inside what the breed gives. Pure; no database.
+ */
+
+import { describe, it, expect } from '@jest/globals';
+import { buildAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
+import { appearanceTendencyRecordVersion } from '../services/appearanceTendencyRecord.mjs';
+import { appearanceTendencyModelVersion } from '../services/appearanceTendencyModel.mjs';
+import { resolveMolecularPhenotypeName } from '../services/appearancePhenotypeNaming.mjs';
+import {
+  appaloosaMinimalNames,
+  appaloosaPatternNames,
+  calculatePhenotype,
+  greyColorNames,
+} from '../services/phenotypeCalculationService.mjs';
+import { familyShadeNames } from '../services/coatColorNaming.mjs';
+
+function tendencyRecord(values) {
+  return {
+    recordVersion: appearanceTendencyRecordVersion,
+    modelVersion: appearanceTendencyModelVersion,
+    status: 'current',
+    values: {
+      bayBlackDistribution: 500,
+      sooty: 200,
+      pangare: 200,
+      flaxen: 200,
+      ...values,
+    },
+    provenance: { kind: 'breedSeed' },
+    problems: [],
+  };
+}
+
+function molecularRecordFor(colorGenotype, sex = 'Mare') {
+  return {
+    storedGenome: buildAppearanceGenomeRecord(colorGenotype, sex),
+    source: { colorGenotype, sex },
+  };
+}
+
+const wildType = {
+  E_Extension: 'E/e',
+  A_Agouti: 'A/a',
+  Cr_Cream: 'n/n',
+  D_Dun: 'nd2/nd2',
+  Z_Silver: 'n/n',
+  Ch_Champagne: 'n/n',
+  G_Gray: 'g/g',
+  Rn_Roan: 'rn/rn',
+  W_DominantWhite: 'w/w',
+  LP_LeopardComplex: 'lp/lp',
+  PATN1_Pattern1: 'patn1/patn1',
+  EDXW: 'n/n',
+  MFSD12_Mushroom: 'N/N',
+  Prl_Pearl: 'n/n',
+  BR1_Brindle1: 'n/n',
+};
+
+describe("Hidden names match the game's words (Equoria-8xxnf.35)", () => {
+  const sealSpread = { bayBlackDistribution: 800 };
+
+  /** The hidden name of one horse. */
+  function hiddenName(genotype, tendencies = {}, options = {}) {
+    const { storedGenome, source } = molecularRecordFor(genotype);
+    const result = resolveMolecularPhenotypeName(storedGenome, source, tendencyRecord(tendencies), options);
+    expect(result.status).toBe('resolved');
+    return result.phenotype;
+  }
+
+  /** A roll that replays `values` in order and counts how many were taken. */
+  function stream(values) {
+    const rng = () => values[rng.taken++ % values.length];
+    rng.taken = 0;
+    return rng;
+  }
+
+  /** Many different genotypes, each with `fixed` on top. */
+  function manyGenotypes(fixed, count) {
+    let list = [{ ...wildType }];
+    for (const [locus, pairs] of Object.entries({
+      E_Extension: ['E/E', 'E/e', 'e/e'],
+      A_Agouti: ['A/A', 'A/a', 'a/a'],
+      Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
+      D_Dun: ['nd2/nd2', 'D/nd2'],
+      Z_Silver: ['n/n', 'Z/n'],
+      Ch_Champagne: ['n/n', 'Ch/n'],
+      Rn_Roan: ['rn/rn', 'Rn/rn'],
+    })) {
+      list = list.flatMap(genotype => pairs.map(pair => ({ ...genotype, [locus]: pair })));
+    }
+    expect(list.length).toBeGreaterThanOrEqual(count);
+    return list.slice(0, count).map(genotype => ({ ...genotype, ...fixed }));
+  }
+
+  /** Made-up shade words for each name: none of them is a word the game uses. */
+  const madeUpShades = names =>
+    Object.fromEntries([...new Set(names)].map(name => [name, { [`first ${name}`]: 0.5, [`second ${name}`]: 0.5 }]));
+
+  const shadedColors = [
+    ['Red Roan', { E_Extension: 'e/e', Rn_Roan: 'Rn/rn' }, {}],
+    ['Grulla', { A_Agouti: 'a/a', D_Dun: 'D/nd2' }, {}],
+    ['Seal Buckskin', { Cr_Cream: 'Cr/n' }, sealSpread],
+    ['Seal Perlino', { Cr_Cream: 'Cr/Cr' }, sealSpread],
+    ['Sable Champagne', { Ch_Champagne: 'Ch/n' }, sealSpread],
+    ['Sable Cream Champagne', { Ch_Champagne: 'Ch/n', Cr_Cream: 'Cr/n' }, sealSpread],
+    ['Ivory Champagne', { Ch_Champagne: 'Ch/n', Cr_Cream: 'Cr/Cr' }, {}],
+    ['Silver Bay', { Z_Silver: 'Z/n' }, {}],
+    ['Bay Pearl', { Prl_Pearl: 'prl/prl' }, {}],
+    ['Brindle', { BR1_Brindle1: 'BR1/n' }, {}],
+    ['Dominant White', { W_DominantWhite: 'W3/w' }, {}],
+  ];
+
+  it.each(shadedColors)('%s keeps the shade its breed gives it', (name, loci, tendencies) => {
+    const genotype = { ...wildType, ...loci };
+    const shadeBias = { [name]: { light: 1 } };
+    for (const options of [{ shadeBias }, { shadeBias, shadeRng: () => 0.5 }]) {
+      const phenotype = hiddenName(genotype, tendencies, options);
+      expect(phenotype.baseColorName).toBe(name);
+      expect(phenotype.shade).toBe('light');
+    }
+    // No breed table, and a zero weight: the plain shade.
+    expect(hiddenName(genotype, tendencies).shade).toBe('standard');
+    expect(hiddenName(genotype, tendencies, { shadeBias: { [name]: { light: 0, dark: 1 } } }).shade).toBe('dark');
+  });
+
+  it('rolls one shade for a new horse, and none when its breed has no table for the color', () => {
+    const shadeBias = { 'Red Roan': { light: 0.3, standard: 0.4, dark: 0.3 } };
+    const redRoan = { ...wildType, E_Extension: 'e/e', Rn_Roan: 'Rn/rn' };
+    for (const [roll, shade] of [
+      [0.1, 'light'],
+      [0.5, 'standard'],
+      [0.9, 'dark'],
+    ]) {
+      const shadeRng = stream([roll]);
+      expect(hiddenName(redRoan, {}, { shadeBias, shadeRng }).shade).toBe(shade);
+      expect(shadeRng.taken).toBe(1);
+    }
+    const unused = stream([0.9]);
+    expect(hiddenName(redRoan, {}, { shadeRng: unused }).shade).toBe('standard');
+    expect(unused.taken).toBe(0);
+  });
+
+  it('a new grey horse reaches every grey name, by the same rolls as the game', () => {
+    const grey = { ...wildType, G_Gray: 'G/g' };
+    const shadeBias = madeUpShades(greyColorNames);
+    const reached = new Set();
+    for (let slot = 0; slot < greyColorNames.length; slot += 1) {
+      for (const shadeRoll of [0.1, 0.9]) {
+        const rolls = [(slot + 0.5) / greyColorNames.length, shadeRoll];
+        const hiddenRng = stream(rolls);
+        const gameRng = stream(rolls);
+        const hidden = hiddenName(grey, {}, { shadeBias, shadeRng: hiddenRng });
+        const game = calculatePhenotype(grey, shadeBias, gameRng);
+        expect([hidden.baseColorName, hidden.shade]).toEqual([game.colorName, game.shade]);
+        expect(hiddenRng.taken).toBe(gameRng.taken);
+        expect(hidden.baseColorName).toBe(greyColorNames[slot]);
+        reached.add(hidden.baseColorName);
+      }
+    }
+    expect(reached).toEqual(new Set(greyColorNames));
+  });
+
+  it.each([
+    ['grey', { G_Gray: 'G/g' }, greyColorNames],
+    ['grey appaloosa', { G_Gray: 'G/g', LP_LeopardComplex: 'LP/lp' }, greyColorNames],
+    ['appaloosa with PATN1', { LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' }, appaloosaPatternNames],
+    ['appaloosa without PATN1', { LP_LeopardComplex: 'LP/lp' }, appaloosaMinimalNames],
+  ])('200 horses that are %s have the name and shade the game gives them', (_label, loci, names) => {
+    const shadeBias = madeUpShades(names);
+    const seen = new Set();
+    for (const genotype of manyGenotypes(loci, 200)) {
+      // The horse's own seed never moves the name.
+      const hidden = hiddenName(genotype, {}, { shadeBias, individualSeed: 'anySeed' });
+      const game = calculatePhenotype(genotype, shadeBias);
+      expect([hidden.baseColorName, hidden.shade]).toEqual([game.colorName, game.shade]);
+      expect(Object.keys(shadeBias[hidden.baseColorName])).toContain(hidden.shade);
+      seen.add(hidden.baseColorName);
+    }
+    expect(seen).toEqual(new Set(names));
+  });
+
+  it('a horse whose pair the game reads as not grey, or not PATN1, still gets one of its own names and one roll', () => {
+    const everyName = madeUpShades([...greyColorNames, ...appaloosaPatternNames, ...appaloosaMinimalNames]);
+    for (const [loci, names] of [
+      [{ G_Gray: 'g/G' }, greyColorNames],
+      [{ G_Gray: 'g/G', LP_LeopardComplex: 'LP/lp' }, greyColorNames],
+      [{ LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'patn1/PATN1' }, appaloosaPatternNames],
+    ]) {
+      const genotype = { ...wildType, ...loci };
+      expect(names).not.toContain(calculatePhenotype(genotype).colorName);
+      const shadeRng = stream([0.3]);
+      const shadeBias = { ...everyName, Bay: { standard: 1 } };
+      const rolled = hiddenName(genotype, {}, { shadeBias, shadeRng });
+      const unrolled = hiddenName(genotype, {}, { shadeBias });
+      expect(names).toContain(rolled.baseColorName);
+      expect(Object.keys(shadeBias[rolled.baseColorName])).toContain(rolled.shade);
+      expect([unrolled.baseColorName, unrolled.shade]).toEqual([rolled.baseColorName, rolled.shade]);
+      expect(shadeRng.taken).toBe(1);
+    }
+  });
+
+  it('a new horse takes as many rolls as the game does, except that a family shade is inherited', () => {
+    const rolls = [0.72, 0.15, 0.4];
+    const everyName = madeUpShades([
+      ...greyColorNames,
+      ...appaloosaPatternNames,
+      ...appaloosaMinimalNames,
+      'Brindle',
+      'Dominant White',
+      'Red Roan',
+    ]);
+    for (const [loci, taken] of [
+      [{ G_Gray: 'G/g' }, 2],
+      [{ G_Gray: 'G/g', BR1_Brindle1: 'BR1/n' }, 2],
+      [{ G_Gray: 'G/g', W_DominantWhite: 'W3/w' }, 1],
+      [{ LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' }, 1],
+      [{ LP_LeopardComplex: 'LP/lp' }, 1],
+      [{ BR1_Brindle1: 'BR1/n' }, 1],
+      [{ E_Extension: 'e/e', Rn_Roan: 'Rn/rn' }, 1],
+    ]) {
+      const genotype = { ...wildType, ...loci };
+      const hiddenRng = stream(rolls);
+      const gameRng = stream(rolls);
+      const hidden = hiddenName(genotype, {}, { shadeBias: everyName, shadeRng: hiddenRng });
+      const game = calculatePhenotype(genotype, everyName, gameRng);
+      expect([hidden.baseColorName, hidden.shade]).toEqual([game.colorName, game.shade]);
+      expect([hiddenRng.taken, gameRng.taken]).toEqual([taken, taken]);
+    }
+    const family = stream(rolls);
+    const bay = hiddenName(wildType, {}, { shadeBias: { Bay: { light: 0.5, standard: 0.5 } }, shadeRng: family });
+    expect([bay.baseColorName, bay.shade, family.taken]).toEqual(['Standard Bay', 'standard', 0]);
+  });
+
+  it('a breed that never gives an inherited family shade shows the nearest one it does give', () => {
+    const bayOf = (pheomelaninDepth, weights, extra = {}) =>
+      hiddenName(wildType, extra, {
+        shadeBias: { Bay: weights },
+        shadeAxes: { pheomelaninDepth, saturation: 500, eumelaninDepth: 800 },
+      });
+
+    // Honey-range values in a breed without honey, or with honey weighted zero.
+    for (const weights of [
+      { light: 0.5, standard: 0.5 },
+      { honey: 0, light: 0.5, standard: 0.5 },
+    ]) {
+      const bay = bayOf(100, weights);
+      expect(bay.baseColorName).toBe('Golden Bay');
+      expect(bay.underlyingColorName).toBe('Golden Bay');
+      expect(bay.continuousShadeKey).toBe('light');
+      expect(bay.bayAppearanceProfile.compositeName).toBe('Golden Bay');
+      expect(bay.bayAppearanceProfile.bodyTone).toBe('honeyGold');
+      expect(bay.shade).toBe('standard');
+    }
+    // A shade the breed gives stays.
+    expect(bayOf(100, { honey: 0.1, light: 0.9 }).baseColorName).toBe('Honey Bay');
+    // Equally near (copper is between blood and dark): the one nearer standard.
+    expect(bayOf(700, { blood: 0.5, dark: 0.5 }).baseColorName).toBe('Blood Bay');
+    // Wild comes from black spread only: never moved to, never moved away from.
+    expect(bayOf(100, { wild: 1 }).baseColorName).toBe('Honey Bay');
+    expect(bayOf(100, { wild: 0.5, dark: 0.5 }).baseColorName).toBe('Mahogany Bay');
+    const wild = bayOf(100, { dark: 1 }, { bayBlackDistribution: 200 });
+    expect([wild.baseColorName, wild.continuousShadeKey]).toEqual(['Wild Bay', 'wild']);
+  });
+
+  it('the nearest-shade rule holds in all six families', () => {
+    const red = { ...wildType, E_Extension: 'e/e' };
+    const cases = [
+      ['Chestnut', red, {}, 650, 800, { golden: 0.5, dark: 0.5 }, 'Dark Chestnut', 'dark'],
+      ['Chestnut', red, {}, 950, 800, { dark: 1 }, 'Liver Chestnut', 'dark'],
+      ['Palomino', { ...red, Cr_Cream: 'Cr/n' }, {}, 100, 800, { pale: 1 }, 'Light Palomino', 'light'],
+      ['Palomino', { ...red, Cr_Cream: 'Cr/n' }, {}, 950, 800, { classic: 0.5, copper: 0.5 }, 'Dark Palomino', 'dark'],
+      ['Palomino', { ...red, Cr_Cream: 'Cr/n' }, {}, 500, 800, { classic: 1 }, 'Classic Palomino', 'standard'],
+      ['Buckskin', { ...wildType, Cr_Cream: 'Cr/n' }, {}, 900, 800, { burnished: 1 }, 'Classic Buckskin', 'standard'],
+      ['Seal Brown', wildType, sealSpread, 500, 800, { light: 0, dark: 1 }, 'Dark Seal Brown', 'dark'],
+      ['Black', { ...wildType, A_Agouti: 'a/a' }, {}, 500, 100, { standard: 1 }, 'Nonfading Black', 'standard'],
+    ];
+    for (const [family, genotype, tendencies, pheomelaninDepth, eumelaninDepth, weights, name, key] of cases) {
+      const phenotype = hiddenName(genotype, tendencies, {
+        shadeBias: { [family]: weights },
+        shadeAxes: { pheomelaninDepth, saturation: 500, eumelaninDepth },
+      });
+      expect([phenotype.baseColorName, phenotype.continuousShadeKey, phenotype.shade]).toEqual([name, key, 'standard']);
+      if (family === 'Seal Brown') {
+        expect(phenotype.bayAppearanceProfile.compositeName).toBe(name);
+      }
+    }
+  });
+
+  it('a family shade weighted zero never appears', () => {
+    for (const key of ['honey', 'light', 'standard', 'blood', 'copper', 'dark']) {
+      const weights = { honey: 1, light: 1, standard: 1, blood: 1, copper: 1, dark: 1, [key]: 0 };
+      for (let pheomelaninDepth = 0; pheomelaninDepth <= 1000; pheomelaninDepth += 50) {
+        for (const saturation of [500, 800]) {
+          const bay = hiddenName(
+            wildType,
+            {},
+            {
+              shadeBias: { Bay: weights },
+              shadeAxes: { pheomelaninDepth, saturation, eumelaninDepth: 800 },
+            },
+          );
+          expect(bay.baseColorName).not.toBe(familyShadeNames.Bay[key]);
+          expect(bay.bayAppearanceProfile.compositeName).toBe(bay.baseColorName);
+        }
+      }
+    }
+  });
+
+  it('a breed table or roll of the wrong kind is ignored', () => {
+    const redRoan = { ...wildType, E_Extension: 'e/e', Rn_Roan: 'Rn/rn' };
+    for (const shadeBias of [null, 'light', 7, [], { 'Red Roan': 'light' }]) {
+      expect(hiddenName(redRoan, {}, { shadeBias, shadeRng: 'no' }).shade).toBe('standard');
+    }
+    for (const Bay of [null, 'light', [], {}, { honey: 'lots' }, { honey: -1 }]) {
+      const bay = hiddenName(wildType, {}, { shadeBias: { Bay }, shadeAxes: { pheomelaninDepth: 100 } });
+      expect(bay.baseColorName).toBe('Honey Bay');
+    }
+  });
+
+  it('keeps the stored name free of modifiers, and near-body-wide black is Seal Brown or Seal Buckskin', () => {
+    const sooty = hiddenName(wildType, { sooty: 900 });
+    expect(sooty.baseColorName).toBe('Standard Bay');
+    expect(sooty.modifiers.isSooty).toBe(true);
+
+    const nearBlack = { bayBlackDistribution: 950 };
+    expect(Object.values(familyShadeNames['Seal Brown'])).toContain(hiddenName(wildType, nearBlack).baseColorName);
+    expect(hiddenName({ ...wildType, Cr_Cream: 'Cr/n' }, nearBlack).baseColorName).toBe('Seal Buckskin');
+  });
+});

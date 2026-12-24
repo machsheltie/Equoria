@@ -18,6 +18,7 @@
  */
 
 import { legacyAgoutiBands, tendencyMax, tendencyMin } from './appearanceTendencyModel.mjs';
+import { familyShadeNames } from './coatColorNaming.mjs';
 
 // v2 (Equoria-yi7o2): Seal Brown's Black, Mahogany and Chocolate shades.
 // v3 (Equoria-jrqpy): near-body-wide black takes the six Seal Brown names.
@@ -333,6 +334,71 @@ export function resolveContinuousFamilyShade(familyName, axes = {}) {
   }
 
   return { colorName: familyName, shadeKey: 'standard' };
+}
+
+/**
+ * Each family's shade keys, palest to darkest. Bay's `wild` is left out: it comes
+ * from black spread, so a horse is never moved to or from it.
+ */
+const familyShadeLadders = Object.freeze({
+  Bay: ['honey', 'light', 'standard', 'blood', 'copper', 'dark'],
+  Chestnut: ['light', 'golden', 'standard', 'medium', 'dark'],
+  Palomino: ['isabella', 'light', 'standard', 'golden', 'dark', 'chocolate'],
+  Buckskin: ['cream', 'standard', 'golden', 'copper'],
+  'Seal Brown': ['light', 'standard', 'chocolate', 'dark', 'mahogany', 'black'],
+  Black: ['faded', 'standard'],
+});
+
+/** Breed-table shade words that carry the same name as a ladder key. */
+const familyShadeAliases = Object.freeze({
+  Palomino: { classic: 'standard', pale: 'light', copper: 'dark' },
+  Buckskin: { burnished: 'standard' },
+});
+
+/**
+ * Keep an inherited family shade inside what the breed gives (Equoria-8xxnf.35).
+ * When the breed's own weights for the family give `resolved.shadeKey` nothing, the
+ * nearest key they do weigh takes its place: on a tie the one nearer `standard`,
+ * then the paler one. Returns `resolved` itself when nothing has to move.
+ *
+ * @param {string} familyName
+ * @param {{ colorName: string, shadeKey: string }} resolved
+ * @param {Object|null} shadeBias - the breed's shadeBias map
+ * @returns {{ colorName: string, shadeKey: string }}
+ */
+export function nearestBreedFamilyShade(familyName, resolved, shadeBias) {
+  const weights = shadeBias?.[familyName];
+  const ladder = familyShadeLadders[familyName];
+  const from = ladder?.indexOf(resolved.shadeKey) ?? -1;
+  if (!isPlainObject(weights) || from < 0) {
+    return resolved;
+  }
+  const aliases = familyShadeAliases[familyName] ?? {};
+  const weighed = new Set(
+    Object.entries(weights)
+      .filter(([, weight]) => typeof weight === 'number' && weight > 0)
+      .map(([key]) => aliases[key] ?? key),
+  );
+  if (weighed.has(resolved.shadeKey)) {
+    return resolved;
+  }
+  const standard = ladder.indexOf('standard');
+  const [nearest] = ladder
+    .filter(key => weighed.has(key))
+    .sort((a, b) => {
+      const [indexA, indexB] = [ladder.indexOf(a), ladder.indexOf(b)];
+      return (
+        Math.abs(indexA - from) - Math.abs(indexB - from) ||
+        Math.abs(indexA - standard) - Math.abs(indexB - standard) ||
+        indexA - indexB
+      );
+    });
+  if (nearest === undefined) {
+    return resolved;
+  }
+  // Dark chestnut holds two names; a horse moved there comes from a paler shade,
+  // so it takes the first (Dark), never Liver.
+  return { colorName: [familyShadeNames[familyName][nearest]].flat()[0], shadeKey: nearest };
 }
 
 /**

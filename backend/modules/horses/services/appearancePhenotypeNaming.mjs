@@ -21,12 +21,19 @@
  *     underlying chestnut base pigment.
  *   - Equoria-8xxnf.9: pigment axes come from the stored, inherited pigment
  *     block (breeding value + stable residual), never from a hash. Without a
- *     current block they are neutral. The individual seed only breaks ties
- *     (gray, appaloosa and two-name shade picks). Sun fade changes black
- *     quality, never black distribution.
+ *     current block they are neutral. Sun fade changes black quality, never
+ *     black distribution.
  *   - Equoria-8xxnf.12: the continuous pigment vector (birth channels plus
  *     dilution channel transforms) is reported as `pigmentVector`, and the
  *     family shade names read their axes from its birth channels.
+ *   - Equoria-8xxnf.35: names and shades match the live game. Grey and appaloosa
+ *     names and shades come from `calculatePhenotype` itself; every other name
+ *     outside the six families takes its shade from the breed's `shadeBias`; a
+ *     family shade is inherited and only kept inside what the breed gives.
+ *     `options.shadeBias` is the breed's table and `options.shadeRng` a new
+ *     horse's roll, consumed as the live engine consumes it (a family shade takes
+ *     none). The individual seed only picks a shade when nothing is rolled, and
+ *     one of two names for an explicit shade.
  *
  * Pure: no database access, never throws.
  */
@@ -44,9 +51,11 @@ import {
   familyShadeNames,
   spottedDominantWhiteAlleles,
 } from './coatColorNaming.mjs';
+import { selectShade } from './coatShade.mjs';
 import {
   appaloosaMinimalNames,
   appaloosaPatternNames,
+  calculatePhenotype,
   greyColorNames,
 } from './phenotypeCalculationService.mjs';
 import {
@@ -57,6 +66,7 @@ import {
   classifyBayBodyTone,
   classifyBlackPigmentQuality,
   evaluateQuantitativeModifiers,
+  nearestBreedFamilyShade,
   quantitativeModifierThreshold,
   resolveContinuousFamilyShade,
 } from './appearanceBayShadeProfile.mjs';
@@ -246,9 +256,24 @@ function resolveExplicitFamilyShade(familyName, explicitShade, bayDistributionCl
 }
 
 /**
+ * A grey or appaloosa name and shade, exactly as the live engine gives them. Its
+ * genotype reading decides; when it does not read the horse as grey (or this
+ * appaloosa pattern), the hash picks both and nothing more is rolled.
+ */
+function resolveOverlayNameAndShade(names, colorGenotype, { shadeBias, shadeRng, hash }) {
+  const live = calculatePhenotype(colorGenotype, shadeBias, shadeRng);
+  if (names.includes(live.colorName)) {
+    return { colorName: live.colorName, shade: live.shade };
+  }
+  const colorName = names[hash % names.length];
+  return { colorName, shade: selectShade(colorName, shadeBias, hash) };
+}
+
+/**
  * Resolve dark molecular phenotype naming & quantitative modifier naming
  * from stored `Horse.appearanceGenome` + `Horse.appearanceTendencies`.
- * Pure, deterministic, never throws, strictly dark until Slice 8 cutover.
+ * Pure, deterministic unless `options.shadeRng` is given, never throws, strictly
+ * dark until Slice 8 cutover.
  */
 export function resolveMolecularPhenotypeName(
   storedGenome,
@@ -275,6 +300,8 @@ export function resolveMolecularPhenotypeName(
     const tendencyRead = readAppearanceTendencyRecord(storedTendencies);
     const seed = normalizeSeed(safeOptions.individualSeed ?? record.sourceFingerprint);
     const hash = stableHashUint32(seed);
+    const shadeBias = isPlainObject(safeOptions.shadeBias) ? safeOptions.shadeBias : null;
+    const shadeRng = typeof safeOptions.shadeRng === 'function' ? safeOptions.shadeRng : null;
 
     // Equoria-8xxnf.9: the stored pigment axes (explicit shadeAxes still win).
     const pigmentScores =
@@ -351,7 +378,7 @@ export function resolveMolecularPhenotypeName(
       isAppaloosa,
     });
 
-    const bayAppearanceProfile = isBayFamily
+    let bayAppearanceProfile = isBayFamily
       ? buildBayAppearanceProfile({
           bayBlackDistribution: bayDist.score,
           bodyToneScore: vectorAxes.pheomelaninDepth,
@@ -381,26 +408,43 @@ export function resolveMolecularPhenotypeName(
         underlyingColorName = mapped.colorName;
         resolvedShadeKey = mapped.shadeKey;
       } else {
-        const cont = resolveContinuousFamilyShade(familyOrDilutedName, {
+        const inherited = resolveContinuousFamilyShade(familyOrDilutedName, {
           ...vectorAxes,
           sunFaded,
           bayProfile: bayAppearanceProfile,
         });
-        underlyingColorName = cont.colorName;
-        resolvedShadeKey = cont.shadeKey;
+        const kept = nearestBreedFamilyShade(familyOrDilutedName, inherited, shadeBias);
+        underlyingColorName = kept.colorName;
+        resolvedShadeKey = kept.shadeKey;
+        if (familyOrDilutedName === 'Bay' || familyOrDilutedName === 'Seal Brown') {
+          bayAppearanceProfile = { ...bayAppearanceProfile, compositeName: kept.colorName };
+        }
       }
     }
 
     let baseColorName = underlyingColorName;
-    if (isWhite) {
-      baseColorName = dominantWhiteName;
-    } else if (isBrindle) {
-      baseColorName = 'Brindle';
-    } else if (isGrey) {
-      baseColorName = greyColorNames[hash % greyColorNames.length];
-    } else if (isAppaloosa) {
-      const names = patterns.patternOne.present ? appaloosaPatternNames : appaloosaMinimalNames;
-      baseColorName = names[hash % names.length];
+    let shade = 'standard';
+    if ((isGrey || isAppaloosa) && !isWhite && !isBrindle) {
+      const appaloosaNames = patterns.patternOne.present
+        ? appaloosaPatternNames
+        : appaloosaMinimalNames;
+      const overlay = resolveOverlayNameAndShade(
+        isGrey ? greyColorNames : appaloosaNames,
+        source.colorGenotype,
+        { shadeBias, shadeRng, hash },
+      );
+      baseColorName = overlay.colorName;
+      shade = overlay.shade;
+    } else if (isWhite || isBrindle || !Object.hasOwn(familyShadeNames, familyOrDilutedName)) {
+      if (isWhite) {
+        baseColorName = dominantWhiteName;
+      } else if (isBrindle) {
+        baseColorName = 'Brindle';
+        if (isGrey && shadeRng) {
+          shadeRng(); // the live engine rolls the grey name before brindle hides it
+        }
+      }
+      shade = selectShade(baseColorName, shadeBias, hash, shadeRng);
     }
 
     const includeModifiers = safeOptions.includeModifiersInDisplayName !== false;
@@ -439,7 +483,7 @@ export function resolveMolecularPhenotypeName(
         baseColorName,
         displayColorName,
         underlyingColorName,
-        shade: 'standard',
+        shade,
         continuousShadeKey: resolvedShadeKey,
         basePigmentFamily: interpretation.basePigment.family,
         bayDistributionSource: bayDist.source,
