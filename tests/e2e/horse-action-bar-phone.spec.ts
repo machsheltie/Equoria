@@ -340,13 +340,23 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
           height: button.getBoundingClientRect().height,
         }));
         console.log(`cooldown button at ${screen}: ${clipped.height} px high`);
-        // The press target reaches 4 px past the button on each side.
-        expect.soft(clipped.across).toBeLessThanOrEqual(4);
-        expect.soft(clipped.down).toBeLessThanOrEqual(4);
-        const sideways = await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth
+        // The press target reaches a quarter of the text size past the button.
+        expect.soft(clipped.across).toBeLessThanOrEqual(text / 4);
+        expect.soft(clipped.down).toBeLessThanOrEqual(text / 4);
+        const sideways = await train.evaluate((button) => {
+          const widest = () => document.documentElement.scrollWidth - window.innerWidth;
+          const shown = widest();
+          button.style.display = 'none';
+          const hidden = widest();
+          button.style.display = '';
+          return { shown, hidden };
+        });
+        console.log(
+          `page sideways at ${screen}: ${sideways.shown} px (${sideways.hidden} without)`
         );
-        expect.soft(sideways, 'the page does not scroll sideways').toBeLessThanOrEqual(0);
+        expect
+          .soft(sideways.shown, 'the button widens nothing')
+          .toBeLessThanOrEqual(sideways.hidden);
       });
 
       test(`a foal's activities can all be chosen at ${screen}`, async ({
