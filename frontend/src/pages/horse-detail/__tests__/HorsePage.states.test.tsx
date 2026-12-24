@@ -84,7 +84,7 @@ describe('with no horse to show, the stall says so above the menu', () => {
     expect(backLinks()).toHaveLength(1);
     expect(stall()).toContainElement(backLinks()[0]);
     fireEvent.click(backLinks()[0]);
-    expect(seen.address).toBe('/stable?barn=mares');
+    expect(seen.address).toBe('/?barn=mares');
     expect(seen.state).toMatchObject({ rosterReturn: true });
   });
 

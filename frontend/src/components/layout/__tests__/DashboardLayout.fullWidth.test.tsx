@@ -1,7 +1,6 @@
 /**
- * The switch for pages that run from edge to edge (Equoria-7ho8q.6.4). No page
- * uses it yet: the stable page (Equoria-7ho8q.6.9) and the horse page
- * (Equoria-mz0at.5) turn it on.
+ * The switch for pages that run from edge to edge (Equoria-7ho8q.6.4). The stable
+ * page has it on (Equoria-7ho8q.6.9); the horse page (Equoria-mz0at.5) will.
  */
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -59,7 +58,17 @@ describe('DashboardLayout page width', () => {
     expect(shell).not.toHaveClass('full-width-shell');
   });
 
-  it.each(['/', '/stable', '/horses/7', '/horses/7/equip', '/bank'])(
+  // Old contract: `/` and `/stable` kept their gutters. Q-DESK-1108 A and 1122 A: the
+  // stable page fills the width. /stable only passes on to it, on the same ground.
+  it.each(['/', '/stable'])('%s runs from edge to edge on the night ground', (path) => {
+    const { space, shell } = renderAt(path);
+    expect(space).toHaveClass('full-width-page', { exact: true });
+    expect(space.children).toHaveLength(1);
+    expect(shell.style.getPropertyValue('--page-ground')).toBe('var(--stable-night)');
+    expect(shell.getAttribute('style')).not.toMatch(/url\(/);
+  });
+
+  it.each(['/horses/7', '/horses/7/equip', '/bank'])(
     '%s keeps its gutters and painted background today',
     (path) => {
       const { space, shell } = renderAt(path);

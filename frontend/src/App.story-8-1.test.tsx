@@ -16,8 +16,8 @@ import { http, HttpResponse, delay } from 'msw';
 import { server } from './test/msw/server';
 
 // Mock pages (avoid full page rendering)
-vi.mock('./pages/StableView', () => ({
-  default: () => <div data-testid="stable-view">Stable</div>,
+vi.mock('./pages/stable/StablePage', () => ({
+  default: () => <div data-testid="stable-page">Stable</div>,
 }));
 vi.mock('./pages/ProfilePage', () => ({
   default: () => <div data-testid="profile-page">Profile</div>,
@@ -25,7 +25,6 @@ vi.mock('./pages/ProfilePage', () => ({
 vi.mock('./pages/HorseDetailPage', () => ({
   default: () => <div data-testid="horse-detail-page">Horse Detail</div>,
 }));
-vi.mock('./pages/Index', () => ({ default: () => <div data-testid="index-page">Index</div> }));
 vi.mock('./pages/LoginPage', () => ({ default: () => <div data-testid="login-page">Login</div> }));
 vi.mock('./pages/RegisterPage', () => ({
   default: () => <div data-testid="register-page">Register</div>,
@@ -145,7 +144,7 @@ describe('App Route Protection (Story 8.1)', () => {
       signedOut();
       await renderApp('/stable');
       expect(await screen.findByTestId('login-page')).toBeInTheDocument();
-      expect(screen.queryByTestId('stable-view')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('stable-page')).not.toBeInTheDocument();
     });
 
     it('redirects unauthenticated user from /profile to /login', async () => {
@@ -174,10 +173,13 @@ describe('App Route Protection (Story 8.1)', () => {
   });
 
   describe('Protected routes — render content for authenticated users', () => {
-    it('renders /stable for authenticated users', async () => {
+    // Old contract: /stable drew its own page. Q-DESK-1108 A and Q-DESK-1122 A make one
+    // stable page, at `/`; an old link still reaches it (Equoria-7ho8q.6.9).
+    it('takes /stable to the stable page at / for authenticated users', async () => {
       signedIn();
-      await renderApp('/stable');
-      expect(await screen.findByTestId('stable-view')).toBeInTheDocument();
+      await renderApp('/stable?barn=mares');
+      expect(await screen.findByTestId('stable-page')).toBeInTheDocument();
+      expect(window.location.pathname + window.location.search).toBe('/?barn=mares');
     });
 
     it('renders /profile for authenticated users', async () => {

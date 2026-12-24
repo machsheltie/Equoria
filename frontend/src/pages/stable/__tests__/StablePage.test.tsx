@@ -1,11 +1,8 @@
 /**
  * The stable page put together (Equoria-7ho8q.6.13), from Stacey's approved pictures
  * (Q-DESK-1108 A): what stands on it, and what it says while its answers are on their
- * way, when one of them fails, and when there is nothing to show. No route leads to it
- * before Equoria-7ho8q.6.9.
+ * way, when one of them fails, and when there is nothing to show.
  */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -46,12 +43,6 @@ beforeEach(() => {
   screenIs(1440);
 });
 afterEach(() => vi.restoreAllMocks());
-
-it('is on no route and behind no link yet', () => {
-  const routes = readFileSync(path.join(__dirname, '../../../nav-items.tsx'), 'utf8');
-  const app = readFileSync(path.join(__dirname, '../../../App.tsx'), 'utf8');
-  expect(routes + app).not.toMatch(/StablePage/);
-});
 
 describe('the whole page', () => {
   it('stands in the approved order, all of the horses at once', async () => {

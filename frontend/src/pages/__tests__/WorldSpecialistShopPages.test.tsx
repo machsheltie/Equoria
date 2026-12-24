@@ -48,7 +48,7 @@ describe('BreedingSpecialistPage', () => {
     expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
     expect(screen.getByTestId('breeding-specialist-services')).toHaveTextContent(/not open yet/i);
     expect(screen.getByRole('link', { name: 'Vet Clinic' })).toHaveAttribute('href', '/vet');
-    expect(screen.getByRole('link', { name: 'Stable' })).toHaveAttribute('href', '/stable');
+    expect(screen.getByRole('link', { name: 'Stable' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('button', { name: 'Go to Stable' })).toBeInTheDocument();
     expect(container).not.toHaveTextContent(unruledClaims);
   });

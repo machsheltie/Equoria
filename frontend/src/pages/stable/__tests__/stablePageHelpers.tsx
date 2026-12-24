@@ -19,6 +19,7 @@ import { useLogout, useProfile } from '@/hooks/useAuth';
 import { readRosterPlace, rosterReturnState } from '@/lib/rosterPlace';
 import { server } from '@/test/msw/server';
 import StablePage from '../StablePage';
+import StableRedirect from '../StableRedirect';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const dayMs = 86_400_000;
@@ -173,8 +174,9 @@ export function screenIs(width: number) {
   });
 }
 
-export const seen: { address: string; queries: QueryClient } = {
+export const seen: { address: string; hash: string; queries: QueryClient } = {
   address: '',
+  hash: '',
   queries: new QueryClient(),
 };
 let goTo: ReturnType<typeof useNavigate>;
@@ -182,6 +184,7 @@ let goTo: ReturnType<typeof useNavigate>;
 function Around() {
   const location = useLocation();
   seen.address = location.pathname + location.search;
+  seen.hash = location.hash;
   goTo = useNavigate();
   const logout = useLogout();
   useProfile(); // the game knows who is signed in on every page
@@ -210,6 +213,7 @@ export function open(...entries: InitialEntry[]) {
         <Around />
         <Routes>
           <Route path="/" element={<StablePage />} />
+          <Route path="/stable" element={<StableRedirect />} />
           <Route path="/login" element={<p>Sign in</p>} />
           <Route path="/horses/:id" element={<HorsePage />} />
           <Route path="*" element={<p>Elsewhere</p>} />
