@@ -224,9 +224,10 @@ export function enterShowTx(
 /**
  * A game-run Parade (Q-DESK-487, design P-24) and the game's own Conformation Show
  * (Q-DESK-986, Equoria-cjz1j.1) pay out 100% of their entry fees to the top three, 50/30/20.
- * Once the show's entries are final, the fees held for it become its prize pot: they move from feeEscrow to prize and prizeEscrow, so the ordinary placement
- * payout takes them from the show's escrow and nothing is left to settle to a host (there is
- * none) or to burn. The coins stay in SystemAccount[showEscrow]; only the show's own columns
+ * Once the show's entries are final, the fees held for it become its prize pot: they move from
+ * feeEscrow to prize and prizeEscrow, so the ordinary placement payout takes them from the
+ * show's escrow and nothing is left to settle to a host (there is none) or to burn. The coins
+ * stay in SystemAccount[showEscrow]; only the show's own columns
  * change. Runs inside the caller's transaction, takes the show row lock, and moves only what
  * feeEscrow still holds, so a second call moves nothing.
  *

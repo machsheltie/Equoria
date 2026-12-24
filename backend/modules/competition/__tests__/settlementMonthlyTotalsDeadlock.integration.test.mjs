@@ -411,10 +411,9 @@ describe('ridden payouts vs conformation settlement over Monthly totals (Equoria
     const testRun = await testRunQuarantinedShow(fixture.riddenShowId, { actor, now, statGainRng });
     expect(testRun.passed).toBe(true);
 
-    // Hold the presenting groom: the settlement claims its show, locks its horse,
-    // writes its results and queues here. Run Show then pays the owner; the old
-    // settlement already held the owner's totals row and, released, wanted the
-    // escrow account Run Show locked first.
+    // Hold the presenting groom: the settlement locks the owner's User row, writes
+    // its results and queues here. Run Show asks for that User row first and waits,
+    // holding no escrow or totals row.
     const {
       firstDone: settled,
       secondDone: ran,
@@ -495,8 +494,9 @@ describe('ridden payouts vs conformation settlement over Monthly totals (Equoria
     const testRun = await testRunQuarantinedShow(riddenShowId, { actor, now, statGainRng });
     expect(testRun.passed).toBe(true);
 
-    // Hold owner a's rider: Run Show pays b (the old code wrote b's totals then),
-    // and queues paying a. The settlement then writes a's totals and wants b's.
+    // Hold owner a's rider: Run Show locks both owners' User rows, pays b, and
+    // queues paying a. The settlement asks for those rows first and waits, with no
+    // totals written.
     const {
       firstDone: ran,
       secondDone: settled,

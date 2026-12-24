@@ -299,9 +299,8 @@ describe('Run Show vs conformation settlement (Equoria-mwjst.2)', () => {
     try {
       running = outcomeOf(runQuarantinedShow(riddenShowId, { actor, statGainRng }));
       await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15000, { among: ownPids });
-      // Run Show holds the horse owner's row. The settlement locks the horse,
-      // then its results need a key-share lock on that owner: the old FOR UPDATE
-      // queued it behind the held Run Show, which then wanted the horse.
+      // Run Show holds the horse owner's row. The settlement asks for that row
+      // first and waits there.
       settling = outcomeOf(executeConformationShow(conformationShow.id, { now: settleAt }));
       settlementWhileHeld = await finishedOrQueued(settling, barrier, 2, ownPids);
     } finally {

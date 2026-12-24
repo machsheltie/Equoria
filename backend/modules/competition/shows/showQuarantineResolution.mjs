@@ -282,10 +282,8 @@ async function settleQuarantinedInTx(
   // Lock order (Equoria-mwjst.2): after the barrier, the User rows it pays, ascending, FIRST, as
   // the entry, the ridden payout and the conformation settlement take theirs; then the show, then
   // the horses, then the system accounts, and the Monthly totals last of all (Equoria-mwjst.4).
-  // FOR NO KEY UPDATE, as an UPDATE of money takes: a conformation settlement holding one of these
-  // players' horses still gets the key-share lock its result rows take on the player. With FOR
-  // UPDATE, taken after the claim, Run Show held the player and waited for the horse while the
-  // settlement held the horse and waited for the player: a deadlock.
+  // FOR NO KEY UPDATE, as an UPDATE of money takes: a row that only references the player is
+  // not held up. A conformation settlement takes these rows first too, so they take turns.
   await lockUserRowsTx(tx, first.userIds);
   // Equoria-yu25a: a club show's unpaid share goes back to its club; the Club row after the Users, before the show.
   await lockClubRowTx(tx, first.live.createdByClubId);

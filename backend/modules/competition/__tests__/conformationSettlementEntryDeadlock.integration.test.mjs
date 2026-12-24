@@ -287,9 +287,9 @@ describe('conformation settlement vs entry deadlocks (Equoria-qc7cx)', () => {
     try {
       settling = settle(settlingShow.id, settleAt);
       await barrier.waitForQueued(1);
-      // The settlement holds the horse. The entry takes the groom, then its
-      // insert needs a key-share lock on the horse: the old FOR UPDATE queued
-      // it behind the held settlement, which then wanted the groom.
+      // The settlement holds both entrants' User rows and the horse. The entry
+      // asks for its player's User row first, and waits there before it takes
+      // the groom.
       entering = Promise.resolve(enterHttp(token, horse, groom, nextShow));
       entryWhileHeld = await finishedOrQueued(entering, barrier, 2, ownPids);
     } finally {
