@@ -60,7 +60,7 @@ export const screenName = ({ width, text = 16 }: Screen) => `${width} px, ${text
  * The browser's own text size, so that rem and em both follow it, as for a
  * player. Only Chromium can be told; elsewhere the page's own size is set.
  */
-async function setTextSize(page: Page, px: number) {
+export async function setTextSize(page: Page, px: number) {
   if (page.context().browser()?.browserType().name() === 'chromium') {
     const session = await page.context().newCDPSession(page);
     await session.send('Page.enable');

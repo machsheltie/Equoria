@@ -4,7 +4,7 @@
  * horse-stall-layout.spec.ts; what the page says is in HorsePage.test.tsx beside it.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { screenName, type Screen } from './helpers/rosterPage';
+import { screenName, setTextSize, type Screen } from './helpers/rosterPage';
 import {
   horsePageApp,
   refuse,
@@ -31,14 +31,12 @@ const usual: Screen[] = [
   { width: 375, height: 667 },
   { width: 320, height: 568 },
 ];
-const large: Screen[] = [
-  { width: 1280, height: 590 },
-  { width: 390, height: 844 },
-  { width: 320, height: 568 },
-];
-const sizes = [
-  ...usual.map((screen) => [screen, 'usual'] as const),
-  ...large.map((screen) => [screen, 'double'] as const),
+const smallestWithLargeText: Screen = { width: 320, height: 568, text: 32 };
+const sizes: Screen[] = [
+  ...usual,
+  { width: 1280, height: 590, text: 32 },
+  { width: 390, height: 844, text: 32 },
+  smallestWithLargeText,
 ];
 const sections = [
   'Overview',
@@ -56,24 +54,18 @@ const sections = [
 ];
 const longName = 'Moonflower of the Quiet Silver River Bay';
 
-const doubleTextSize = (page: Page) =>
-  page.addInitScript(() => {
-    const grow = () => document.documentElement?.style.setProperty('font-size', '32px');
-    grow();
-    document.addEventListener('DOMContentLoaded', grow);
-  });
-
 async function open(
   page: Page,
   screen: Screen,
   answers: HorseAnswers = usualAnswers(),
-  address = '/horses/7',
-  text = 'usual'
+  address = '/horses/7'
 ) {
-  await page.setViewportSize(screen);
-  if (text === 'double') await doubleTextSize(page);
+  await page.setViewportSize({ width: screen.width, height: screen.height });
+  if (screen.text) await setTextSize(page, screen.text);
   await horsePageApp(page, answers);
   await page.goto(address);
+  // Large text that did not take would prove nothing.
+  await expect(page.locator('html')).toHaveCSS('font-size', `${screen.text ?? 16}px`);
   await page.evaluate(() => document.fonts.ready);
 }
 const plate = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
@@ -108,9 +100,9 @@ const outOfTheFirstView = (page: Page, parts: string[]) =>
     });
   }, parts);
 
-for (const [screen, text] of sizes) {
-  test(`the page stands whole at ${screenName(screen)}, ${text} text size`, async ({ page }) => {
-    await open(page, screen, usualAnswers({ name: longName, sireId: null }), '/horses/7', text);
+for (const screen of sizes) {
+  test(`the page stands whole at ${screenName(screen)}`, async ({ page }) => {
+    await open(page, screen, usualAnswers({ name: longName, sireId: null }));
     await expect(plate(page, longName)).toBeVisible();
     await expect(page.getByText('Hazel Brook').first()).toBeVisible();
     expect(await slides(page), 'sideways').toEqual([]);
@@ -147,24 +139,24 @@ for (const [screen, text] of sizes) {
     expect(wrong).toEqual({ tabs: 12, smallTabs: [], cutTabs: [], nameCut: false, emptyRows: 0 });
 
     // Computers first: her buttons are in the first view (DESIGN.md).
-    if (screen.width >= 1024 && text === 'usual') {
+    if (screen.width >= 1024 && !screen.text) {
       expect(await outOfTheFirstView(page, ['.stall-actions button'])).toEqual([]);
     }
   });
 }
 
-for (const [screen, text] of sizes) {
-  test(`with no horse, the words stand in the first view at ${screenName(screen)}, ${text} text size`, async ({
+for (const screen of sizes) {
+  test(`with no horse, the words stand in the first view at ${screenName(screen)}`, async ({
     page,
   }) => {
     const answers = usualAnswers();
     answers['/horses/7'] = refuse(400);
-    await open(page, screen, answers, '/horses/7', text);
+    await open(page, screen, answers);
     const retry = page.getByRole('button', { name: 'Retry' });
     await expect(retry).toBeVisible();
     expect(await slides(page), 'sideways').toEqual([]);
     expect(await scrolled(page)).toBe(0);
-    if (text === 'usual') {
+    if (!screen.text) {
       expect(await outOfTheFirstView(page, ['.stall-board h1', '.stall-board button'])).toEqual([]);
     }
     const hidden = await page.evaluate(() => {
@@ -188,7 +180,7 @@ for (const [screen, text] of sizes) {
     // Pressed where it stands: nothing may lie over it.
     answers['/horses/7'] = thunder;
     const { x, y, width, height } = (await retry.boundingBox())!;
-    if (text === 'usual') await page.mouse.click(x + width / 2, y + height / 2);
+    if (!screen.text) await page.mouse.click(x + width / 2, y + height / 2);
     else await retry.click();
     await expect(plate(page, 'Thunder')).toBeVisible();
   });
@@ -211,7 +203,7 @@ for (const screen of [usual[0], usual[3], usual[6], usual[7], usual[8]]) {
 }
 
 test('every section fits the smallest phone at twice the text size', async ({ page }) => {
-  await open(page, large[2], usualAnswers(), '/horses/7', 'double');
+  await open(page, smallestWithLargeText, usualAnswers());
   await expect(plate(page, 'Thunder')).toBeVisible();
   const tooWide: Record<string, string[]> = {};
   for (const name of sections) {
