@@ -10,7 +10,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
 import {
   isOldAnswer,
-  isPageOfAnother,
   leaveToOtherPlayer,
   noteSignedIn,
   noteSignedOut,
@@ -129,10 +128,11 @@ async function readProfile(context: QueryFunctionContext): Promise<{ user: User 
         continue;
       }
       if (playerId) {
+        const onPage = playerOnPage();
         claimRosterPlace(playerId);
         noteSignedIn(playerId);
         // An open page of another player: all else on it is still hers (Equoria-111ea).
-        if (isPageOfAnother()) leaveToOtherPlayer();
+        if (onPage !== null && onPage !== playerId) leaveToOtherPlayer();
       }
       return profile;
     } catch (error) {

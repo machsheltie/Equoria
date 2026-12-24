@@ -92,13 +92,12 @@ export const playerOnPage = (): string | null =>
 
 /**
  * True when a player is still on this open page although the browser names another
- * one, or did while she was on it (Equoria-111ea). Nobody named is not another
- * player.
+ * one (Equoria-111ea). Nobody named is not another player.
  */
 export function isPageOfAnother(): boolean {
   if (!drawnFor || drawnFor.signedOut) return false;
   const named = signedInPlayer();
-  return drawnFor.changedHands || (named !== null && named !== drawnFor.playerId);
+  return named !== null && named !== drawnFor.playerId;
 }
 
 /**

@@ -22,6 +22,7 @@ import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '@/lib/api-client';
 import { connectEventStream } from '@/lib/http/eventStreamConnection';
+import { leaveToOtherPlayer } from '@/lib/keptPage';
 import { isSignInOverError } from '@/lib/sessionEnd';
 
 // Mirror api-client's base-URL convention: empty for same-origin deploy
@@ -156,7 +157,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
     // player to the login page.
     const onOtherPlayer = () => {
       queryClient.clear();
-      window.location.assign('/');
+      leaveToOtherPlayer(); // once, also when the profile read has said so already
     };
 
     // This tab's own profile read can bring the other player too.

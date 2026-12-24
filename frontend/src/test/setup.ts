@@ -8,6 +8,7 @@ import '@testing-library/jest-dom';
 import 'jest-canvas-mock';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeAll, afterAll } from 'vitest';
+import { noteSignedOut } from '@/lib/keptPage';
 import { server } from './msw/server';
 
 // Equoria-t1isr: under full-suite parallel load (4 fork workers + a busy
@@ -19,9 +20,12 @@ import { server } from './msw/server';
 // still fails, just 4s later.
 configure({ asyncUtilTimeout: 5000 });
 
-// Cleanup after each test
+// Cleanup after each test. A page lasts as long as its document (lib/keptPage.ts), and
+// a test file has only one: the next test starts with nobody on the page, not hidden.
 afterEach(() => {
   cleanup();
+  noteSignedOut();
+  delete document.documentElement.dataset.hidePage;
 });
 
 // Test Memory Budget (laptop-wide rule, 2026-12-02): on this 16 GB laptop a test
