@@ -13,9 +13,8 @@
  * empty place. The data is the public GET /horses/:id/pedigree, the same for
  * the owner and a visitor.
  *
- * Old contract: two boxes linking the sire and dam from the horse's own parent
- * ids (Equoria-kdduk). The offspring list below the book is unchanged
- * (Equoria-oey96.55): real foals, each a link to that horse.
+ * The tab is only the book: the horse's foals are on the Progeny tab (owner
+ * ruling Q-DESK-464 A).
  */
 
 import React from 'react';
@@ -26,7 +25,6 @@ import { colorWithShade } from '@/lib/coatColor';
 import { formatDate } from '@/lib/formatDate';
 import type { HorsePedigreeEntry } from '@/lib/api/horses';
 import type { Horse } from './HorseDetailPageTypes';
-import HorseOffspringList from './HorseOffspringList';
 import StudbookEntry, { StudbookMedallion, StudbookSeal } from './StudbookEntry';
 import {
   studbookGenerationNames,
@@ -208,18 +206,6 @@ const PedigreeTab: React.FC<{ horse: Horse }> = ({ horse }) => {
   return (
     <div className="studbook-tab" data-testid="pedigree-tab">
       {book}
-
-      {/* Offspring — real foals from GET /horses/:id/offspring (Equoria-oey96.55) */}
-      <section
-        className="studbook-foals"
-        data-testid="pedigree-offspring"
-        aria-labelledby="studbook-foals"
-      >
-        <h4 id="studbook-foals" className="studbook-foals__heading">
-          Offspring
-        </h4>
-        <HorseOffspringList horse={horse} />
-      </section>
     </div>
   );
 };

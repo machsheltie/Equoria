@@ -73,7 +73,7 @@ export const useHorse = (horseId: number) =>
   });
 
 /**
- * A horse's offspring for the pedigree tab (Equoria-oey96.55): id + name each,
+ * A horse's offspring for the Progeny tab (Equoria-oey96.55): id + name each,
  * oldest first, including foals now owned by other players. Under the
  * ['horses'] prefix, so a rename refreshes the names here too.
  */

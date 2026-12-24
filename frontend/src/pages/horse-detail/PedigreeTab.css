@@ -607,16 +607,6 @@
   border-bottom: 1px dashed var(--studbook-ink-faint);
 }
 
-/* ── Offspring, beneath the book ───────────────────────────────────────── */
-
-.studbook-foals__heading {
-  margin: 0 0 var(--space-2);
-  color: var(--text-primary);
-  font-family: var(--font-entity);
-  font-size: var(--text-h3);
-  font-weight: 400;
-}
-
 /* ── Narrow screens: the pages stack ───────────────────────────────────── */
 
 @media (max-width: 1023px) {

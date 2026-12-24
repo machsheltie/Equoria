@@ -116,6 +116,30 @@ function renderTab() {
 const spread = () => within(screen.getByTestId('studbook-spread'));
 
 describe('PedigreeTab — the five-generation pedigree across an open book (Equoria-kvaii)', () => {
+  it('is only the book: the foals are on the Progeny tab (Q-DESK-464 A, Equoria-vdsgk.3)', async () => {
+    serve({ success: true, data: fullPedigree() });
+    let asked = 0;
+    server.use(
+      http.get(OFFSPRING, () => {
+        asked += 1;
+        return HttpResponse.json({
+          success: true,
+          data: [
+            { id: 90, name: 'Moonflower' },
+            { id: 91, name: 'Halcyon Rose' },
+          ],
+        });
+      })
+    );
+    renderTab();
+    await screen.findByTestId('studbook-horse');
+
+    // A list that is still there asks for the foals as soon as the tab opens.
+    expect(screen.queryByRole('link', { name: /Moonflower|Halcyon Rose/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/offspring|foals/i)).not.toBeInTheDocument();
+    expect(asked).toBe(0);
+  });
+
   it('lays the tree across both pages: horse to grandparents left, older generations right', async () => {
     serve({ success: true, data: fullPedigree() });
     renderTab();

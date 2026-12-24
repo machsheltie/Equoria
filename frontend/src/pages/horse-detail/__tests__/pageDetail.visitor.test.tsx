@@ -277,11 +277,10 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     await openTab('Gaits');
     expect(await screen.findByTestId('gait-walk-score')).toHaveTextContent('60');
 
+    // Old contract: the foal Little Sonata was linked here too (Equoria-oey96.55,
+    // 2026-10-23). New: foals live solely on the Progeny tab (Q-DESK-464 A,
+    // 2026-12-07, Equoria-vdsgk.3); the next test finds her there.
     await openTab('Pedigree');
-    expect(await screen.findByRole('link', { name: /Little Sonata/ })).toHaveAttribute(
-      'href',
-      '/horses/120'
-    );
     expect(within(await screen.findByTestId('pedigree-sire')).getByRole('link')).toHaveAttribute(
       'href',
       '/horses/50'
