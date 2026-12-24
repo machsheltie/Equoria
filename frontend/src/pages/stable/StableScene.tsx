@@ -1,8 +1,6 @@
 /**
  * StableScene — the painting of the stable at night (Equoria-7ho8q.6.4), between
  * the name plate and the horses. It is scenery, so it says nothing aloud.
- *
- * No page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import { phoneSceneMedia, stableArt } from './stableArt';
 import './stableScene.css';

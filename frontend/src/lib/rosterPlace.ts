@@ -155,5 +155,5 @@ export function isRosterReturn(state: unknown): boolean {
 /** The last roster address, for "Back to Horse List". */
 export function rosterReturnPath(): string {
   const search = readRosterPlace()?.search;
-  return search ? `/stable?${search}` : '/stable';
+  return search ? `/?${search}` : '/';
 }

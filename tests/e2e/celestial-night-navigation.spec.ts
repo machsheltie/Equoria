@@ -2,7 +2,7 @@
  * Celestial Night Navigation — E2E Tests
  *
  * Tests the Celestial Night UI shell, navigation structure, and World Hub:
- *  - Home page loads with "My Stable" heading
+ *  - Home page loads with the stable's heading
  *  - Navigation menu (via hamburger) shows all main sections
  *  - World Hub loads with location cards
  *  - Location card navigation works
@@ -15,11 +15,12 @@ import { openHomeRooms, openNavPanel, openRealm } from './helpers/nav';
 // Authenticated Navigation Tests (uses storageState from global setup)
 // ─────────────────────────────────────────────────────────────────────────────
 test.describe('Celestial Night Navigation — Authenticated', () => {
-  test('home page loads and shows My Stable heading', async ({ page }) => {
+  test('home page is the stable', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    // Index.tsx renders h1 "My Stable"
-    await expect(page.locator('h1')).toContainText('My Stable', { timeout: 15000 });
+    // Old contract: h1 "My Stable". Q-DESK-1108 A: Home is the stable page.
+    await expect(page.locator('h1')).toContainText('Stable', { timeout: 15000 });
+    await expect(page.getByRole('tab', { name: 'Mares' })).toBeVisible();
   });
 
   test('navigation menu shows core sections via hamburger', async ({ page }) => {
@@ -33,7 +34,10 @@ test.describe('Celestial Night Navigation — Authenticated', () => {
     const navContainer = await openNavPanel(page);
 
     const homeMenu = await openHomeRooms(navContainer);
-    for (const room of ['Home', 'Stable', 'Staff', 'Inventory', 'Bank', 'Settings', 'Profile']) {
+    // Old contract: Home and Stable, two links. They are one page now, listed as Stable
+    // (Q-DESK-1108 A).
+    await expect(homeMenu.getByRole('link', { name: 'Home', exact: true })).toHaveCount(0);
+    for (const room of ['Stable', 'Staff', 'Inventory', 'Bank', 'Settings', 'Profile']) {
       await expect(homeMenu.getByRole('link', { name: room, exact: true }).first()).toBeVisible({
         timeout: 10000,
       });
@@ -83,16 +87,13 @@ test.describe('Celestial Night Navigation — Authenticated', () => {
     }
   });
 
-  test('home page shows horse mini-cards or getting started state', async ({ page }) => {
+  test('home page shows the horses of the player', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.locator('h1')).toContainText('My Stable', { timeout: 15000 });
+    await expect(page.locator('h1')).toContainText('Stable', { timeout: 15000 });
 
-    // Index page shows either horse cards (for users with horses) or a getting-started message
-    const hasHorseLinks = await page.locator('a[aria-label*="View"]').count();
-    const hasGettingStarted = await page.getByText(/adventure begins|Your Horses/i).count();
-
-    expect(hasHorseLinks + hasGettingStarted).toBeGreaterThan(0);
+    // global-setup's player has a horse. Old contract: a card, or a getting-started line.
+    await expect(page.getByTestId('horse-card').first()).toBeVisible({ timeout: 15000 });
   });
 });
 

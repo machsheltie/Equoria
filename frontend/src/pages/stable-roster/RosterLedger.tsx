@@ -8,7 +8,6 @@
  *
  * Give it the horses of the open tab, after filters and search, in any order, and
  * `place` from useRosterView. With no horses it draws nothing: the page says why.
- * No live page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import React from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';

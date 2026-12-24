@@ -14,10 +14,10 @@ import {
 } from 'lucide-react';
 
 // Lazy page imports — each page becomes a separate JS chunk loaded on demand
-const Index = lazy(() => import('./pages/Index'));
+const StablePage = lazy(() => import('./pages/stable/StablePage'));
 const TrainingPage = lazy(() => import('./pages/TrainingPage'));
 const BreedingPage = lazy(() => import('./pages/BreedingPage'));
-const StableViewNav = lazy(() => import('./pages/StableView'));
+const StableRedirect = lazy(() => import('./pages/stable/StableRedirect'));
 const ProfilePageNav = lazy(() => import('./pages/ProfilePage'));
 const AvatarPage = lazy(() => import('./pages/AvatarPage'));
 const CrestWorkshopPage = lazy(() => import('./pages/CrestWorkshopPage'));
@@ -85,14 +85,14 @@ export const navItems = [
     title: 'Home',
     to: '/',
     icon: <Home className="h-4 w-4" />,
-    Page: Index,
+    Page: StablePage,
   },
   {
-    // D-27 (DECISIONS.md §10): /stable is the roster browser — "Stable".
+    // The stable is the page at `/` (Q-DESK-1108 A); its old address passes on to it.
     title: 'Stable',
     to: '/stable',
     icon: <Warehouse className="h-4 w-4" />,
-    Page: StableViewNav,
+    Page: StableRedirect,
   },
   {
     title: 'Inventory',

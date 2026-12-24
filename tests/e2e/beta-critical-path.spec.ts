@@ -104,7 +104,7 @@ function getHorseGender(horse: { sex?: string; gender?: string }) {
 test.describe('Path 1: New-player critical path', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('register → onboarding customizes starter horse → /stable renders persisted horse', async ({
+  test('register → onboarding customizes starter horse → the stable renders the persisted horse', async ({
     page,
   }) => {
     test.setTimeout(120000);
@@ -176,8 +176,9 @@ test.describe('Path 1: New-player critical path', () => {
       gender: selectedHorse.gender,
     });
 
-    // ── 7. Onboarding navigates to /stable (beta-live stable route) ───────
-    await page.waitForURL(/\/stable$/, { timeout: 20000 });
+    // ── 7. Onboarding navigates to the stable, which is Home ─────────────
+    // Old contract: /stable. Q-DESK-1108 A: one stable page, at / (Equoria-7ho8q.6.9).
+    await page.waitForURL('/', { timeout: 20000 });
 
     // Owner ruling 2026-09-30 (Equoria-bvddn.31). Old: finishing the wizard ended
     // onboarding. New: it hands the player into the guided tour (step 1, completed
@@ -210,7 +211,7 @@ test.describe('Path 1: New-player critical path', () => {
     const horseId = starterHorse?.id;
     expect(typeof horseId).toBe('number');
 
-    // ── 9. /stable renders a horse card with the correct name ─────────────
+    // ── 9. The stable renders a horse card with the correct name ─────────────
     await expect(page.locator('h1')).toContainText('Stable', { timeout: 15000 });
     // Horse name may appear in multiple places (card + sidebar); assert the first visible one
     await expect(page.getByText(horseName).first()).toBeVisible({ timeout: 10000 });
@@ -219,7 +220,12 @@ test.describe('Path 1: New-player critical path', () => {
     await expect(
       page.getByText(selectedHorse.breedName).filter({ visible: true }).first()
     ).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(selectedHorse.gender).first()).toBeVisible({ timeout: 10000 });
+    // Old contract: the sex in words. The approved card draws its sign and says the word.
+    await expect(
+      page.getByRole('link', {
+        name: new RegExp(`^${horseName}, ${selectedHorse.gender.toLowerCase()}`),
+      })
+    ).toBeVisible({ timeout: 10000 });
   });
 });
 
@@ -251,9 +257,11 @@ test.describe('Path 2: Returning-player login smoke', () => {
     await page.waitForURL('/', { timeout: 20000 });
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 });
 
-    // Navigate to /stable
+    // An old /stable link leads to the same page
     await page.goto('/stable', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1')).toContainText('Stable', { timeout: 15000 });
+
+    await expect(page).toHaveURL('/');
 
     // At least one horse card is visible (global-setup created a horse)
     await expect(page.locator('[data-testid="horse-card"]').first()).toBeVisible({

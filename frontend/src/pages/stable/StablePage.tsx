@@ -4,7 +4,7 @@
  * under it at once, in tabs, as cards or as a list, with Tonight's Care beside them on
  * a wide screen and in a sheet on a narrower one.
  *
- * No route leads here yet; Equoria-7ho8q.6.9 makes it the page at `/`.
+ * It is the page at `/`; the old address /stable leads here (StableRedirect).
  */
 import React from 'react';
 import { Link } from 'react-router';

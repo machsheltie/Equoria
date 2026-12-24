@@ -7,7 +7,8 @@
  * arrives as props, and `children` is the collection (Portrait or Ledger).
  * Pieces and sizes are the HORSE ROSTER block in styles/tokens.css.
  *
- * Not used by the live page yet; Equoria-1sx3d.9 puts it on /stable.
+ * No page uses it: the stable page has StableTools instead (Q-DESK-1108 A), and
+ * Equoria-7ho8q.6.10 takes this away.
  */
 import React from 'react';
 import { Link } from 'react-router';

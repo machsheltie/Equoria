@@ -1,6 +1,6 @@
 /**
  * The stable's name plate and painting (Equoria-7ho8q.6.4), built from Stacey's
- * approved pictures (Q-DESK-1108 A). No page uses them before Equoria-7ho8q.6.9.
+ * approved pictures (Q-DESK-1108 A).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';

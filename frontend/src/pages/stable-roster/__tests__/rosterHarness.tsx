@@ -106,7 +106,7 @@ export function mountRosterLedger(stable: HarnessStable) {
 }
 
 /**
- * As the stable page will have it (Equoria-7ho8q.6.9): under the real name plate,
+ * As the stable page has it: under the real name plate,
  * over the real bottom menu, with no painting. The pinned row is a stand-in of its
  * size, as the real one (Equoria-7ho8q.6.6) comes in beside this.
  */

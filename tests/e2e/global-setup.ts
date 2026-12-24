@@ -138,7 +138,7 @@ async function globalSetup(config: FullConfig) {
       await expect(page.locator('h1')).toContainText("You're Ready!", { timeout: 10000 });
       await page.locator('[data-testid="onboarding-next"]').click();
 
-      // After onboarding completes, the wizard navigates to /stable. If we do
+      // After onboarding completes, the wizard navigates to the stable (/). If we do
       // NOT land there, onboarding did not complete — most commonly because the
       // final advance-onboarding mutation 403'd (stale anonymous CSRF token,
       // Equoria-f6wfa). FAIL LOUD per the no-graceful-skip doctrine: a silent
@@ -146,15 +146,14 @@ async function globalSetup(config: FullConfig) {
       // redirected every authenticated spec back to /onboarding and those specs
       // silently exercised the wrong page instead of failing.
       try {
-        await page.waitForURL(
-          new RegExp(`${baseURL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/stable`),
-          { timeout: 20000 }
-        );
-        console.log('Onboarding complete — landed on /stable');
+        await page.waitForURL(new RegExp(`${baseURL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?$`), {
+          timeout: 20000,
+        });
+        console.log('Onboarding complete — landed on the stable');
       } catch (navError) {
         await page.screenshot({ path: 'setup-onboarding-failure.png' });
         throw new Error(
-          `Onboarding did not complete: expected to land on /stable but URL is "${page.url()}". ` +
+          `Onboarding did not complete: expected to land on / but URL is "${page.url()}". ` +
             'This usually means the final advance-onboarding mutation failed (e.g. a CSRF 403). ' +
             `Original wait error: ${(navError as Error).message}`,
           { cause: navError }

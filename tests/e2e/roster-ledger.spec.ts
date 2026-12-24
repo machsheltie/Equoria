@@ -3,8 +3,7 @@
  * can show. The page is never wider than the screen, every horse can be reached
  * wherever the columns are pushed, and a focused heading is seen whole.
  *
- * The Ledger is on no live page yet (Equoria-1sx3d.9 puts it on /stable), so the
- * spec opens the public sign-in page and mounts the real frame and Ledger beside
+ * To hold any horses without a server, the spec opens the public sign-in page and mounts the real frame and Ledger beside
  * it with rosterHarness.tsx from the roster's __tests__ folder. No route
  * is added for it.
  */

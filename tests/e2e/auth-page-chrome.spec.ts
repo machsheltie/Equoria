@@ -158,8 +158,9 @@ test.describe('NavPanel active item — gold border indicator', () => {
     const navContainer = await openNavPanel(page);
     const homeContainer = await openHomeRooms(navContainer);
 
-    // Find the Home link (active on '/')
-    const homeLink = homeContainer.getByRole('link', { name: /home/i });
+    // The link that is active on '/'. Old contract: Home; the page is listed as Stable
+    // now (Q-DESK-1108 A).
+    const homeLink = homeContainer.getByRole('link', { name: 'Stable', exact: true });
     await expect(homeLink).toBeVisible();
 
     // Active link must have a border-l-2 (2px left border) Tailwind class

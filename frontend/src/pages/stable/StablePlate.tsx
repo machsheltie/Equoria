@@ -5,8 +5,6 @@
  *
  * It fills whatever width it is given: one row on a computer, the drawn phone
  * plate when narrow. A number that has not arrived is a dash, never 0.
- *
- * No page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import { Link } from 'react-router';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
