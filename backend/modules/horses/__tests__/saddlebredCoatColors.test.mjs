@@ -22,6 +22,24 @@
  *     Wild Bay, so the shade checks below count only horses without A+ (old contract:
  *     no A+, Palomino five shades at 0.2, Buckskin three shades).
  *
+ * Wild Bay is as rare as in the other bay breeds (Equoria-jjeol; owner ruling Q-DESK-1098 B, 2026-12-24:
+ * "Saddlebred and Morgan starting horses become as rare in Wild Bay as other breeds"; it authorises changing this
+ * test). Old contract: Wild Bay rolled as a birth shade of bay, .0447 to .0545 of the bays without A+, and A+ had
+ * the founder weights A+/A+ .002, A+/A .012, A+/a .0323. New contract, the one every other bay breed follows
+ * (Equoria-j6cg4): no Wild Bay birth shade, and A+ is 1% of A/A and of A/a, with no A+/A+ founder (about 0.59% of
+ * new Saddlebreds carry it, about 0.9% of bay founders are Wild Bay). The six Bay shades are equal again (q296) and
+ * the other base colors go back to their shares from before the wild bay allele was added. This replaces any Wild
+ * Bay line above.
+ *
+ * Base color coverage (the families this change moves; stream 20261224, 500,000 genotypes; measured over seeds
+ * 20261224 and 1 to 7):
+ *   family      founder share %   tolerance (points)   tolerance / sd   worst deviation (points)
+ *   chestnut        34.000              0.3                 4.5                 0.129
+ *   bay             40.927              0.3                 4.3                 0.119
+ *   wild bay         0.389              0.045               5.1                 0.017
+ *   seal brown       6.996              0.15                4.2                 0.045
+ *   black           17.688              0.3                 5.6                 0.174
+ *
  * Equoria-7woyj (owner rulings q309-q316, 2026-10-29): a color family's shade is
  * part of the owner's name (Bay + dark = Mahogany Bay, Seal Brown + sealskin =
  * Sealskin), so the shade checks below count the owner names.
@@ -36,6 +54,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,7 +71,7 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
   let profile;
   const colorCounts = new Map();
   const shadeCounts = new Map();
-  // Colors of horses without the wild bay allele: their Wild Bay comes only from the shade roll.
+  // Colors of horses without the wild bay allele: none of them may be Wild Bay.
   const shadeRollCounts = new Map();
   let sealCount = 0;
 
@@ -92,7 +111,7 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
     expect(colorCounts.get('Seal Perlino')).toBeGreaterThan(0);
   });
 
-  // Wild Bay has its own check below (Q-DESK-1106 A).
+  // Wild Bay has its own checks below (Equoria-jjeol).
   // Each shade's owner name(s); dark chestnut is Dark Chestnut or Liver Chestnut.
   const newShades = {
     Bay: [['Standard Bay'], ['Mahogany Bay'], ['Golden Bay'], ['Blood Bay'], ['Copper Bay'], ['Honey Bay']],
@@ -138,42 +157,69 @@ describe('American Saddlebred coat colors (Equoria-de7ts)', () => {
     }
   });
 
-  it('rolls Wild Bay on about 1 in 20 bays without A+ (owner ruling Q-DESK-1106 A)', () => {
-    const wild = shadeRollCounts.get('Wild Bay') ?? 0;
-    const bays = newShades.Bay.flat().reduce((sum, name) => sum + (shadeRollCounts.get(name) ?? 0), wild);
-    const withoutA = [...shadeRollCounts.values()].reduce((sum, n) => sum + n, 0);
+  it('never rolls Wild Bay as a birth shade of bay: it comes only from the A+ allele (Equoria-jjeol)', () => {
+    expect(shadeRollCounts.get('Wild Bay') ?? 0).toBe(0);
     expect(shadeCounts.get('Wild Bay|standard')).toBeGreaterThan(0);
-    expect(wild / bays).toBeGreaterThan(0.0447);
-    expect(wild / bays).toBeLessThan(0.0545);
-    expect(wild / withoutA).toBeGreaterThan(0.015);
-    expect(wild / withoutA).toBeLessThan(0.0183);
+  });
+
+  it('gives Wild Bay the founder weights every other bay breed has (Equoria-jjeol)', () => {
+    expect(profile.alleleWeights.A_Agouti).toEqual({
+      'a/a': 0.268,
+      'A/a': 0.3663,
+      'A/A': 0.2178,
+      'A/At': 0.036,
+      'At/At': 0.01,
+      'At/a': 0.096,
+      'A+/A': 0.0022,
+      'A+/a': 0.0037,
+    });
+  });
+
+  it('gives new Saddlebreds the base color shares of the coverage table (Equoria-jjeol)', () => {
+    const total = 500000;
+    const rng = seededRng(20261224);
+    const counts = {};
+    for (let i = 0; i < total; i++) {
+      const base = getBaseColor(generateGenotype(profile, rng));
+      counts[base] = (counts[base] ?? 0) + 1;
+    }
+    // family: [founder share, tolerance], both as fractions of all new horses.
+    const expected = {
+      chestnut: [0.34, 0.003],
+      bay: [0.409266, 0.003],
+      wildBay: [0.003894, 0.00045],
+      sealBrown: [0.06996, 0.0015],
+      black: [0.17688, 0.003],
+    };
+    expect(Object.keys(counts).sort()).toEqual(Object.keys(expected).sort());
+    for (const [family, [share, tolerance]] of Object.entries(expected)) {
+      expect([family, Math.abs(counts[family] / total - share) <= tolerance]).toEqual([family, true]);
+    }
   });
 });
 
 describe('American Saddlebred shade weights (Equoria-de7ts, owner ruling q296)', () => {
   // Owner ruling 2026-10-29 (q296): every Saddlebred color rolls all its shades
   // equally, Buckskin, the Champagnes and the Cream Champagnes included.
-  // Q-DESK-1106 A (2026-12-23, Equoria-tfe47) replaces it for Wild Bay only.
+  // Q-DESK-1098 B (2026-12-24, Equoria-jjeol) takes Wild Bay out of the Bay table, so Bay is equal again.
   const { profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Saddlebred.txt');
 
-  const equalTables = Object.entries(profile.shadeBias).filter(([colorName]) => colorName !== 'Bay');
-  it.each(equalTables)('gives every %s shade the same weight', (colorName, weights) => {
+  it.each(Object.entries(profile.shadeBias))('gives every %s shade the same weight', (colorName, weights) => {
     expect(new Set(Object.values(weights)).size).toBe(1);
   });
 
-  it('gives Wild Bay a small weight and the other six bays one equal weight', () => {
+  it('gives the six bays one equal weight and Wild Bay no birth shade', () => {
     expect(profile.shadeBias.Bay).toEqual({
-      light: 0.1584,
-      standard: 0.1584,
-      dark: 0.1584,
-      blood: 0.1584,
-      copper: 0.1584,
-      honey: 0.1584,
-      wild: 0.0496,
+      light: 0.167,
+      standard: 0.167,
+      dark: 0.167,
+      blood: 0.167,
+      copper: 0.167,
+      honey: 0.167,
     });
   });
 
-  it('splits plain bay exactly: 496 Wild Bay and 1,584 of each other bay in 10,000', () => {
+  it('splits plain bay in six equal parts of 10,000 even steps, with no Wild Bay', () => {
     const steps = 10000;
     const counts = {};
     for (let i = 0; i < steps; i++) {
@@ -182,13 +228,12 @@ describe('American Saddlebred shade weights (Equoria-de7ts, owner ruling q296)',
       counts[colorName] = (counts[colorName] ?? 0) + 1;
     }
     expect(counts).toEqual({
-      'Wild Bay': 496,
-      'Golden Bay': 1584,
-      'Standard Bay': 1584,
-      'Mahogany Bay': 1584,
-      'Blood Bay': 1584,
-      'Copper Bay': 1584,
-      'Honey Bay': 1584,
+      'Golden Bay': 1667,
+      'Standard Bay': 1666,
+      'Mahogany Bay': 1667,
+      'Blood Bay': 1667,
+      'Copper Bay': 1666,
+      'Honey Bay': 1667,
     });
   });
 

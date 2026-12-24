@@ -112,8 +112,18 @@ const seeds = Object.fromEntries(breeds.map(breed => [breed, readBreed(breed)]))
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
+// Equoria-jjeol (owner ruling Q-DESK-1098 B, 2026-12-24; authorises changing this test). Old contract: this migration
+// leaves today's seed file. New contract: a later migration replaced the Morgan and Saddlebred Bay tables, so this one
+// still writes the two recorded here. The live rows are checked in wildBayRarityMigration.integration.test.mjs.
+const replacedLater = (breed, section, key) => section === 'shadeBias' && key === 'Bay' && approved[breed][section];
+const replayed = breed => {
+  const profile = copyOf(seeds[breed].profile);
+  Object.assign(profile.shadeBias, copyOf(approved[breed].shadeBias ?? {}));
+  return profile;
+};
+
 function priorProfile(breed) {
-  const previous = copyOf(seeds[breed].profile);
+  const previous = replayed(breed);
   for (const [section, values] of Object.entries(old[breed])) {
     Object.assign(previous[section], copyOf(values));
   }
@@ -156,7 +166,9 @@ describe('breed color batch 8 in the real database', () => {
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, values] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(values)) {
-        expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        if (!replacedLater(breed, section, key)) {
+          expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        }
       }
     }
   });
@@ -194,7 +206,7 @@ describe('breed color batch 8 in the real database', () => {
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
       }
       const wanted = [
-        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: seeds[name].profile })),
+        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: replayed(name) })),
         { id: breeds.length, name: 'American Shetland Pony', breedGeneticProfile: priorProfile('Shetland pony') },
       ];
       for (const changed of [breeds.length, 0]) {

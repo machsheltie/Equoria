@@ -30,6 +30,24 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Wild Bay is as rare as in the other bay breeds (Equoria-jjeol; owner ruling Q-DESK-1098 B, 2026-12-24: "Saddlebred
+ * and Morgan starting horses become as rare in Wild Bay as other breeds"; it authorises changing this test).
+ * Old contract: Wild Bay rolled as a birth shade of bay, 1 in 20 bays without A+, and A+ had the founder weights
+ * A+/A+ .002, A+/A .012, A+/a .0323 (about 4.6% of new Morgans carried it). New contract, the one every other bay
+ * breed follows (Equoria-j6cg4): no Wild Bay birth shade, and A+ is 1% of A/A and of A/a, with no A+/A+ founder
+ * (about 0.55% of new Morgans carry it, about 0.9% of bay founders are Wild Bay). The other base colors go back to
+ * their shares from before the wild bay allele was added. This replaces any Wild Bay line above.
+ *
+ * Base color coverage (the families this change moves; stream 20261224, 500,000 genotypes; measured over seeds
+ * 20261224 and 1 to 7):
+ *   family      founder share %   tolerance (points)   tolerance / sd   worst deviation (points)
+ *   chestnut        32.000              0.3                 4.5                 0.137
+ *   bay             41.376              0.3                 4.3                 0.112
+ *   wild bay         0.376              0.045               5.2                 0.015
+ *   seal brown       6.324              0.15                4.4                 0.061
+ *   black           19.924              0.3                 5.3                 0.225
+ * The Bay shade split is exact, not sampled (10,000 even steps of the roll).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -38,7 +56,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
-import { familyShadeNames } from '../services/coatColorNaming.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -54,7 +72,7 @@ function sealBased(genotype) {
 describe('Morgan coat colors (Equoria-svj33)', () => {
   let profile;
   const colorCounts = new Map();
-  // Colors of horses without the wild bay allele: their Wild Bay comes only from the shade roll.
+  // Colors of horses without the wild bay allele: none of them may be Wild Bay.
   const shadeRollCounts = new Map();
   let wildGeneCount = 0;
   let sealCount = 0;
@@ -104,19 +122,12 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
     expect(calculatePhenotype(foal).colorName).toBe('Standard Seal Brown');
   });
 
-  it('rolls Wild Bay as a birth shade of bay, 1 in 20 Morgan bays without A+ (Equoria-39078)', () => {
-    const bayNames = new Set(Object.values(familyShadeNames.Bay));
-    const bays = [...shadeRollCounts].filter(([name]) => bayNames.has(name)).reduce((sum, [, n]) => sum + n, 0);
-    const wild = shadeRollCounts.get('Wild Bay') ?? 0;
-    const withoutA = rolls - wildGeneCount;
-    expect(wild / bays).toBeGreaterThan(0.045);
-    expect(wild / bays).toBeLessThan(0.055);
-    expect(wild / withoutA).toBeGreaterThan(0.0169);
-    expect(wild / withoutA).toBeLessThan(0.0205);
+  it('never rolls Wild Bay as a birth shade of bay: it comes only from the A+ allele (Equoria-jjeol)', () => {
+    expect(shadeRollCounts.get('Wild Bay') ?? 0).toBe(0);
+    expect(colorCounts.get('Wild Bay') > 0).toBe(true);
   });
 
-  // Rounded to .05 and .25 the weights would fall on ten slots and Wild Bay would stay at 909 of 10,000 (coatShade.mjs).
-  it('splits plain bay exactly: 499 Wild Bay and 2,501 Standard Bay in 10,000 (Equoria-39078)', () => {
+  it('splits plain bay exactly: no Wild Bay, and 3,000 Standard Bay in 10,000 (Equoria-jjeol)', () => {
     const steps = 10000;
     const counts = {};
     for (let i = 0; i < steps; i++) {
@@ -125,8 +136,7 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
       counts[colorName] = (counts[colorName] ?? 0) + 1;
     }
     expect(counts).toEqual({
-      'Wild Bay': 499,
-      'Standard Bay': 2501,
+      'Standard Bay': 3000,
       'Mahogany Bay': 2000,
       'Blood Bay': 2000,
       'Golden Bay': 1000,
@@ -135,12 +145,44 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
     });
   });
 
-  it('carries the wild bay allele in about 4.6% of new Morgans, with Wild Buckskin and Wild Perlino (2026-12-15)', () => {
-    expect(wildGeneCount / rolls).toBeGreaterThan(0.04);
-    expect(wildGeneCount / rolls).toBeLessThan(0.052);
+  it('carries the wild bay allele in about 0.55% of new Morgans, with Wild Buckskin and Wild Perlino', () => {
+    expect(profile.alleleWeights.A_Agouti).toEqual({
+      'a/a': 0.293,
+      'A/a': 0.4059,
+      'A/A': 0.14157,
+      'A/At': 0.061,
+      'At/At': 0.006,
+      'At/a': 0.087,
+      'A+/A': 0.00143,
+      'A+/a': 0.0041,
+    });
+    expect(wildGeneCount / rolls).toBeGreaterThan(0.0045);
+    expect(wildGeneCount / rolls).toBeLessThan(0.0066);
     expect(colorCounts.get('Wild Buckskin') > 0).toBe(true);
     const parent = { E_Extension: 'E/E', A_Agouti: 'A+/A+', Cr_Cream: 'Cr/Cr' };
     expect(calculatePhenotype(parent).colorName).toBe('Wild Perlino');
+  });
+
+  it('gives new Morgans the base color shares of the coverage table (Equoria-jjeol)', () => {
+    const total = 500000;
+    const rng = seededRng(20261224);
+    const counts = {};
+    for (let i = 0; i < total; i++) {
+      const base = getBaseColor(generateGenotype(profile, rng));
+      counts[base] = (counts[base] ?? 0) + 1;
+    }
+    // family: [founder share, tolerance], both as fractions of all new horses.
+    const expected = {
+      chestnut: [0.32, 0.003],
+      bay: [0.41376, 0.003],
+      wildBay: [0.00376, 0.00045],
+      sealBrown: [0.06324, 0.0015],
+      black: [0.19924, 0.003],
+    };
+    expect(Object.keys(counts).sort()).toEqual(Object.keys(expected).sort());
+    for (const [family, [share, tolerance]] of Object.entries(expected)) {
+      expect([family, Math.abs(counts[family] / total - share) <= tolerance]).toEqual([family, true]);
+    }
   });
 
   it('never rolls a color the breed does not have', () => {

@@ -4,9 +4,9 @@
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
--- above that says otherwise. This breed's shades are all equal (owner ruling q296), except Wild Bay, which is
--- rare: the other six bays share its place evenly (Equoria-tfe47, owner ruling Q-DESK-1106 A, 2026-12-23). Keep the
--- fourth decimals: they sum to 1 and keep the six exactly equal (coatShade.mjs).
+-- above that says otherwise. This breed's shades are all equal (owner ruling q296).
+-- Wild Bay (Equoria-jjeol, owner ruling Q-DESK-1098 B, 2026-12-24): as rare as in other bay breeds. A+ is 1% of A/A
+-- and of A/a with no A+/A+ founder, as for every other breed (Equoria-j6cg4), and Bay has no wild birth shade.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Saddlebred', 'Gaited', $json${
   "allowedAlleles": {
@@ -35,7 +35,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "alleleWeights": {
     "E_Extension": {"e/e": 0.34, "E/e": 0.45, "E/E": 0.21},
-    "A_Agouti": {"a/a": 0.2556, "A/a": 0.3529, "A/A": 0.2098, "A/At": 0.0343, "At/At": 0.0095, "At/a": 0.0916, "A+/A+": 0.002, "A+/A": 0.012, "A+/a": 0.0323},
+    "A_Agouti": {"a/a": 0.268, "A/a": 0.3663, "A/A": 0.2178, "A/At": 0.036, "At/At": 0.01, "At/a": 0.096, "A+/A": 0.0022, "A+/a": 0.0037},
     "Cr_Cream": {"n/n": 0.930, "n/Cr": 0.063, "Cr/Cr": 0.007},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 0.995, "Z/n": 0.005},
@@ -70,14 +70,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 512, "status": "derived"},
+    "bayBlackDistribution": {"value": 530, "status": "derived"},
     "sooty": {"value": 433, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 396, "status": "derived"}
   },
   "shadeBias": {
     "Chestnut": {"light": 0.2, "medium": 0.2, "dark": 0.2, "golden": 0.2, "standard": 0.2},
-    "Bay": {"light": 0.1584, "standard": 0.1584, "dark": 0.1584, "blood": 0.1584, "copper": 0.1584, "wild": 0.0496, "honey": 0.1584},
+    "Bay": {"light": 0.167, "standard": 0.167, "dark": 0.167, "blood": 0.167, "copper": 0.167, "honey": 0.167},
     "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"light": 0.167, "golden": 0.167, "classic": 0.167, "dark": 0.167, "chocolate": 0.167, "isabella": 0.167},
