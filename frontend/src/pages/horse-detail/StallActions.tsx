@@ -13,6 +13,7 @@ import React, { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Award, Backpack, Dumbbell, Tag, Users, Wheat, Wrench } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
+import { feedHorseRefused } from '@/lib/http/actionMessage';
 import { ActionButton, ActionNote } from './StallActionPieces';
 import StallGroomAction from './StallGroomAction';
 import { stallArt } from './stallArt';
@@ -24,22 +25,19 @@ const feedOffWords: Record<FeedOffReason, string> = {
   retired: 'Retired.',
 };
 
-const Spoken = ({ children }: { children: string }) => (
-  <span className="horse-page-spoken">{children}</span>
-);
+/** No button here is called Equip, which the live bar's words name. */
+const feedRefused = {
+  ...feedHorseRefused,
+  400: "That horse couldn't be fed. It may already have been fed today, or its feed may have run out. Open Tack to choose feed, or buy more, and try again.",
+};
 
 function TrainWords({ train }: { train: ReturnType<typeof useHorseActions>['train'] }) {
   if (train.offer === 'assignTrainer') return 'Assign Trainer';
-  if (train.nextTime)
+  if (!train.nextTime && train.fee > 0)
     return (
       <>
-        Train<Spoken>{`: Can train ${train.nextTime}`}</Spoken>
-      </>
-    );
-  if (train.fee > 0)
-    return (
-      <>
-        Train <Spoken>Horse</Spoken> <Currency amount={train.fee} className="stall-action__price" />
+        Train <span className="horse-page-spoken">Horse</span>{' '}
+        <Currency amount={train.fee} className="stall-action__price" />
       </>
     );
   return 'Train';
@@ -52,7 +50,7 @@ export default function StallActions({
   refetch,
 }: HorseActionsProps) {
   const navigate = useNavigate();
-  const { feed, train, delist } = useHorseActions(horse, refetch);
+  const { feed, train, delist } = useHorseActions(horse, refetch, feedRefused);
   const feedNoteId = useId();
   const delistNoteId = useId();
   const [groomNotes, setGroomNotes] = useState<HTMLElement | null>(null);
@@ -83,6 +81,7 @@ export default function StallActions({
             icon={Dumbbell}
             className="stall-action stall-action--train"
             onClick={() => navigate(train.path)}
+            aria-label={train.nextTime ? `Train: Can train ${train.nextTime}` : undefined}
             data-testid="action-train"
           >
             <TrainWords train={train} />
@@ -94,18 +93,20 @@ export default function StallActions({
           className="stall-action stall-action--tack"
           onClick={() => navigate(`/horses/${horse.id}/equip`)}
           title="Manage tack and feed for this horse"
+          aria-label="Tack: Equip"
           data-testid="action-equip"
         >
-          Tack<Spoken>: Equip</Spoken>
+          Tack
         </ActionButton>
         <ActionButton
           picture={stallArt.actions?.show}
           icon={Award}
           className="stall-action stall-action--show"
           onClick={() => navigate(`/competitions?horseId=${horse.id}`)}
+          aria-label="Show: Enter Competition"
           data-testid="action-enter-competition"
         >
-          Show<Spoken>: Enter Competition</Spoken>
+          Show
         </ActionButton>
       </div>
 

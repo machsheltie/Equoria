@@ -114,6 +114,23 @@ function measure(page: Page) {
       .map((part) => part.className);
     const five = [...harness.querySelectorAll('.stall-action')];
     const pressed = [...five, ...harness.querySelectorAll('.stall-tag')];
+    /** Words that stand on more than one line; those only spoken do not count. */
+    const cutWordsOf = (button: Element) => {
+      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const cut: string[] = [];
+      while (walker.nextNode()) {
+        const text = walker.currentNode;
+        if (text.parentElement!.closest('.horse-page-spoken')) continue;
+        for (const word of text.textContent!.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          const tops = [...range.getClientRects()].map((rect) => Math.round(rect.top));
+          if (new Set(tops).size > 1) cut.push(word[0]);
+        }
+      }
+      return cut;
+    };
     const notes = box(harness.querySelector('.stall-actions__notes')!);
     const { scrollWidth, clientWidth } = document.documentElement;
     return {
@@ -123,9 +140,12 @@ function measure(page: Page) {
       tooSmall: pressed
         .filter((button) => box(button).width < 44 || box(button).height < 44)
         .map((button) => button.textContent),
-      cutWords: pressed
-        .filter((button) => button.scrollWidth > button.clientWidth + 1)
-        .map((button) => button.textContent),
+      cutWords: [
+        ...pressed.flatMap(cutWordsOf),
+        ...pressed
+          .filter((button) => button.scrollWidth > button.clientWidth + 1)
+          .map((button) => `${button.textContent} sticks out`),
+      ],
       rowsOfFive: new Set(five.map((button) => Math.round(box(button).top))).size,
       notes: { width: notes.width, bottom: notes.bottom },
       notesOverRosettes: cross(notes, box(harness.querySelector('.stall-rosettes')!)),
@@ -181,8 +201,151 @@ for (const screen of [...windows, smallestPhone, ...largeText]) {
   });
 }
 
+/** A foal's day with the longest names the server gives. */
+const foalWith = (labels: string[]) => ({
+  day: 4,
+  band: { label: 'Socialization and Environment' },
+  activities: labels.map((label) => ({ id: label, label })),
+});
+const longDay = foalWith([
+  'Exposure to Novel Objects',
+  'Hoof Handling and Picking',
+  'Leading Over Poles',
+  'Grooming and Desensitization',
+  'Social Time With Other Foals',
+]);
+
 test.describe('the buttons', () => {
   const groomed = { groomedToday: true, canGroomToday: false };
+
+  for (const screen of [
+    smallestPhone,
+    { ...smallestPhone, text: 20 },
+    { width: 375, height: 667, text: 24 },
+    { width: 375, height: 667 },
+    { width: 1280, height: 590 },
+  ]) {
+    for (const [state, scene] of [
+      ['groomed', { care: groomed }],
+      ['nobody hired', { care: { groom: null, canGroomToday: false }, fee: 0 }],
+    ] as const) {
+      test(`no word is cut in two, ${state}, at ${nameOf(screen)}`, async ({ page }) => {
+        await openStall(page, screen, {}, scene);
+        const found = await measure(page);
+        expect.soft(found.cutWords).toEqual([]);
+        expect.soft(found.pageOver).toBeLessThanOrEqual(0);
+        if (!screen.text) expect.soft(found.rowsOfFive).toBe(1);
+      });
+    }
+  }
+
+  test('are read by name as they are written, with no space before the colon', async ({ page }) => {
+    await openStall(
+      page,
+      { width: 1366, height: 650 },
+      {},
+      { nextTraining: '2099-12-30T20:57:00Z' }
+    );
+    // Chrome's own names, which are what a screen reader gets.
+    const session = await page.context().newCDPSession(page);
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    const names = nodes
+      .filter((node) => !node.ignored && node.role?.value === 'button')
+      .map((node) => node.name?.value);
+    expect(names).toEqual(expect.arrayContaining(['Tack: Equip', 'Show: Enter Competition']));
+    expect(names).toContain('Train: Can train Wednesday, December 30 at 3:57 PM EST');
+  });
+
+  test('Groom, Feed and Delist turn a ring while they work', async ({ page }, info) => {
+    // Nothing answers, so each stays at work.
+    await page.route(/^[^?]*:\d+\/api\//, (route) =>
+      route.request().url().includes('csrf')
+        ? route.fulfill({ json: { csrfToken: 'token' } })
+        : undefined
+    );
+    await openStall(page, { width: 1366, height: 650 }, { forSale: true, salePrice: 900 });
+    const ringOf = (testId: string) =>
+      page.getByTestId(testId).evaluate((button) => {
+        const { animationName, animationDuration, animationIterationCount, width } =
+          getComputedStyle(button.querySelector('.stall-action__picture')!, '::after');
+        const picture = button.querySelector('.stall-action__picture > *')!;
+        return {
+          turns: animationName !== 'none' && animationIterationCount === 'infinite',
+          slow: animationDuration,
+          seen: parseFloat(width) > 8,
+          picture: getComputedStyle(picture).visibility,
+        };
+      });
+    for (const testId of ['action-groom-horse', 'action-feed', 'action-delist']) {
+      expect((await ringOf(testId)).turns, `${testId} before`).toBe(false);
+      const { width } = (await page.getByTestId(testId).boundingBox())!;
+      await page.getByTestId(testId).click();
+      await expect(page.getByTestId(testId)).toHaveAttribute('aria-busy', 'true');
+      const ring = await ringOf(testId);
+      expect(ring, testId).toEqual({ turns: true, slow: '0.8s', seen: true, picture: 'hidden' });
+      expect((await page.getByTestId(testId).boundingBox())!.width).toBeCloseTo(width, 0);
+    }
+    await page.screenshot({ path: info.outputPath('busy.png') });
+
+    // Less motion: slower, but still turning, for the system's setting and the game's own.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await ringOf('action-feed')).toMatchObject({ turns: true, slow: '1.6s' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(() => {
+      document.documentElement.dataset.reducedMotion = 'true';
+    });
+    expect(await ringOf('action-feed')).toMatchObject({ turns: true, slow: '1.6s' });
+  });
+
+  for (const screen of [
+    { width: 1280, height: 590 },
+    { width: 1024, height: 768 },
+  ]) {
+    test(`a foal stays in sight while its list is open, at ${nameOf(screen)}`, async ({
+      page,
+    }, info) => {
+      await refuse(page);
+      const day = { dateOfBirth: born(4), ageYears: 0, age: 0 };
+      await openStall(page, screen, day, { care: { foal: longDay } });
+      const list = page.getByTestId('groom-activity-picker');
+      const crossed = () =>
+        list.evaluate((element) => {
+          const a = element.getBoundingClientRect();
+          return ['__horse', '-nameplate', '-rosettes', '-actions__five', '__back']
+            .flatMap((part) => [...document.querySelectorAll(`.stall${part}, .horse-stall${part}`)])
+            .filter((part) => {
+              const b = part.getBoundingClientRect();
+              return (
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+              );
+            })
+            .map((part) => part.className);
+        });
+      await page.getByTestId('action-groom-horse').click();
+      await expect(list).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath('foal-list.png') });
+      expect(await crossed()).toEqual([]);
+      const { menuTop } = await measure(page);
+      const bottom = await list.evaluate((element) => element.getBoundingClientRect().bottom);
+      expect(bottom).toBeLessThanOrEqual(menuTop);
+
+      // The last one is reached inside the list, and its refusal is seen with the list open.
+      await list.getByRole('button', { name: 'Social Time With Other Foals' }).click();
+      const alert = page.getByRole('alert');
+      await expect(alert).toBeInViewport({ ratio: 1 });
+      await expect(list).toBeVisible();
+      const clear = await alert.evaluate((line) => {
+        const { left, right, top, bottom: end } = line.getBoundingClientRect();
+        const at = document.elementFromPoint((left + right) / 2, (top + end) / 2);
+        return line === at || line.contains(at);
+      });
+      expect(clear, 'nothing lies over the refusal').toBe(true);
+      expect(await crossed()).toEqual([]);
+      await page.screenshot({ path: info.outputPath('foal-list-refused.png') });
+    });
+  }
+
   test('two reasons at once stay clear of the horse and rosettes on a low window', async ({
     page,
   }, info) => {

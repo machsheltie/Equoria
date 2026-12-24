@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, useLocation } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CareStatus } from '@/lib/api/groomCare';
 import { server } from '@/test/msw/server';
 import type { Horse } from '../HorseDetailPageTypes';
@@ -77,6 +77,11 @@ function stubTraining({ fee = 1250, nextEligibleDate = null as string | null } =
 beforeEach(() => {
   stubCare(care);
   stubTraining();
+});
+
+const bringIntoView = Element.prototype.scrollIntoView;
+afterEach(() => {
+  Element.prototype.scrollIntoView = bringIntoView;
 });
 
 const Where = () => {
@@ -223,6 +228,7 @@ describe('StallActions: why a button is off', () => {
     const feed = screen.getByTestId('action-feed');
     expect(feed).toBeDisabled();
     expect(feed).toHaveAccessibleDescription(`Feed: ${reason}`);
+    expect(feed).toHaveAttribute('title', reason);
     expect(within(notes()).getByText(reason)).toBeInTheDocument();
     // A reason is no alarm.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -251,11 +257,36 @@ describe('StallActions: why a button is off', () => {
   });
 });
 
+describe('StallActions: while a press is on its way', () => {
+  it.each([
+    ['action-groom-horse', 'post', '*/api/v1/grooms/care/:horseId/groom'],
+    ['action-delist', 'delete', '*/api/v1/marketplace/list/:horseId'],
+  ] as const)(
+    '%s is off and busy, and a second press sends nothing',
+    async (testId, method, url) => {
+      let sent = 0;
+      server.use(
+        http[method](url, () => {
+          sent += 1;
+          return new Promise<Response>(() => {});
+        })
+      );
+      await renderActions({ forSale: true });
+      press(testId);
+      const button = screen.getByTestId(testId);
+      await waitFor(() => expect(button).toBeDisabled());
+      expect(button).toHaveAttribute('aria-busy', 'true');
+      press(testId);
+      await waitFor(() => expect(sent).toBe(1));
+    }
+  );
+});
+
 describe('StallActions: refusals', () => {
   it.each([
     [
       'action-feed',
-      "Feed: That horse couldn't be fed. It may already have been fed today, or its feed may have run out. Equip or buy more feed and try again.",
+      "Feed: That horse couldn't be fed. It may already have been fed today, or its feed may have run out. Open Tack to choose feed, or buy more, and try again.",
     ],
     ['action-groom-horse', 'Groom: The groom cannot work right now.'],
     ['action-delist', "Delist: That horse isn't listed for sale any more."],
@@ -267,6 +298,10 @@ describe('StallActions: refusals', () => {
       ),
       http.delete('*/api/v1/marketplace/list/:horseId', () => refused(400))
     );
+    const brought: Element[] = [];
+    Element.prototype.scrollIntoView = function bring(this: Element) {
+      brought.push(this);
+    };
     await renderActions({ forSale: true });
     press(testId);
 
@@ -274,6 +309,7 @@ describe('StallActions: refusals', () => {
     expect(alert).toHaveTextContent(words);
     expect(screen.getByTestId(testId)).toHaveAccessibleDescription(words);
     expect(document.body).not.toHaveTextContent(/RAW-SERVER-TEXT|groomCannotWork/);
+    expect(brought, 'the refusal is brought into view').toEqual([alert]);
   });
 
   it('a care read that fails says so once, with Try Again', async () => {
@@ -330,6 +366,40 @@ describe("StallActions: a foal's activities", () => {
     expect(await screen.findByRole('button', { name: 'Groomed Today' })).toBeDisabled();
     expect(chosen).toEqual([{ activity: 'tyingPractice' }]);
     expect(screen.queryByTestId('groom-activity-picker')).not.toBeInTheDocument();
+  });
+});
+
+describe("StallActions: a foal's list", () => {
+  it('closes on Escape on the Groom button itself', async () => {
+    stubCare(foalCare);
+    await renderActions();
+    press('action-groom-horse');
+    expect(screen.getByTestId('groom-activity-picker')).toBeInTheDocument();
+    const groom = screen.getByTestId('action-groom-horse');
+    groom.focus();
+    fireEvent.keyDown(groom, { key: 'Escape' });
+    expect(screen.queryByTestId('groom-activity-picker')).not.toBeInTheDocument();
+    expect(groom).toHaveFocus();
+  });
+
+  it('takes one activity: the rest are off while it is on its way', async () => {
+    const chosen: unknown[] = [];
+    stubCare(foalCare);
+    server.use(
+      http.post('*/api/v1/grooms/care/:horseId/groom', async ({ request }) => {
+        chosen.push(await request.json());
+        return new Promise<Response>(() => {});
+      })
+    );
+    await renderActions();
+    press('action-groom-horse');
+    const activity = (name: string) => screen.getByRole('button', { name });
+    fireEvent.click(activity('Leading'));
+    await waitFor(() => expect(activity('Leading')).toBeDisabled());
+    expect(activity('Tying')).toBeDisabled();
+    fireEvent.click(activity('Leading'));
+    fireEvent.click(activity('Tying'));
+    await waitFor(() => expect(chosen).toEqual([{ activity: 'leading' }]));
   });
 });
 

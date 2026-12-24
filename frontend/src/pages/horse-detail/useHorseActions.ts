@@ -11,7 +11,12 @@ import { useTrainingOverview } from '@/hooks/api/useTraining';
 import { nextTrainingTime, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { gameDateKey } from '@/lib/gameTime';
 import { formatHealth } from '@/lib/healthWords';
-import { actionMessageFor, delistHorseRefused, feedHorseRefused } from '@/lib/http/actionMessage';
+import {
+  actionMessageFor,
+  delistHorseRefused,
+  feedHorseRefused,
+  type ActionCopy,
+} from '@/lib/http/actionMessage';
 import type { Horse } from './HorseDetailPageTypes';
 
 export type FeedOffReason = 'noFeed' | 'fedToday' | 'retired';
@@ -43,7 +48,12 @@ function feedOffReason(horse: Horse): FeedOffReason | null {
   return horse.feedHealth === 'retired' && !horse.inFoalSinceDate ? 'retired' : null;
 }
 
-export function useHorseActions(horse: Horse, refetch: () => void) {
+/** `feedRefused`: what a refused Feed says, where the shared words name another button. */
+export function useHorseActions(
+  horse: Horse,
+  refetch: () => void,
+  feedRefused: ActionCopy = feedHorseRefused
+) {
   const feed = useFeedHorse(Number(horse.id));
   const delist = useDelistHorse();
   // Equoria-1poxi: with a trainer assigned the button names the one session charge.
@@ -66,7 +76,7 @@ export function useHorseActions(horse: Horse, refetch: () => void) {
     feed: {
       offReason: feedOffReason(horse),
       pending: feed.isPending,
-      refusal: feed.isError ? actionMessageFor(feed.error, feedHorseRefused) : null,
+      refusal: feed.isError ? actionMessageFor(feed.error, feedRefused) : null,
       // Owner ruling q173: success is the page changing (the hunger level and the
       // Feed button's "Fed today" state come back with the response; a stat gain
       // arrives as a game notification). No pop-up. A refusal is shown beside the

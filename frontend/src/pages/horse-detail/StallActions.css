@@ -6,7 +6,8 @@
  *                      __tags > stall-tag
  *                      __notes > stall-note (--refused), __groom-notes
  *   stall-action       --feed, --groom, --train, --tack, --show;
- *                      __picture, __words, __price
+ *                      __picture (a turning ring while the press works),
+ *                      __words, __price
  *
  * On a phone and a tablet the panel, the tags and the notes stand under each
  * other. On a computer all three stand side by side along the bottom of the room
@@ -27,13 +28,14 @@
 
 /* ── The panel of five ─────────────────────────────────────────────── */
 
-/* Five across; with large text three and two. Four across for a horse too old
-   to train. */
+/* Five across, four for a horse too old to train. The narrow layouts below keep
+   the longest word, "Feeding…", on one line. */
 .stall-actions__five {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--horse-stall-action-gilt);
@@ -106,6 +108,7 @@
 }
 
 .stall-action__picture > * {
+  grid-area: 1 / 1;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -113,7 +116,7 @@
 
 .stall-action__words {
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* The trainer's fee, on its own line under "Train". */
@@ -144,26 +147,41 @@
 }
 
 /* Off: the color goes, the words stay readable. */
-.stall-action:disabled,
-.stall-tag:disabled {
+.stall-action:disabled:not([aria-busy='true']),
+.stall-tag:disabled:not([aria-busy='true']) {
   border-color: var(--gold-dim);
   color: var(--text-secondary);
   cursor: not-allowed;
 }
 
-.stall-action:disabled {
+.stall-action:disabled:not([aria-busy='true']) {
   background: var(--horse-stall-action-off);
   box-shadow: inset 0 0 0 1px var(--horse-page-groove);
 }
 
-.stall-action:disabled .stall-action__picture,
-.stall-tag:disabled .stall-action__picture {
+:is(.stall-action, .stall-tag):disabled:not([aria-busy='true']) .stall-action__picture {
   opacity: 0.45;
 }
 
-.stall-action[aria-busy='true'],
-.stall-tag[aria-busy='true'] {
+/* At work: it keeps its color, and a ring turns in the picture's place. */
+:is(.stall-action, .stall-tag)[aria-busy='true'] {
   cursor: progress;
+}
+
+:is(.stall-action, .stall-tag)[aria-busy='true'] .stall-action__picture > * {
+  visibility: hidden;
+}
+
+:is(.stall-action, .stall-tag)[aria-busy='true'] .stall-action__picture::after {
+  box-sizing: border-box;
+  grid-area: 1 / 1;
+  width: min(100%, 2rem);
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-circle);
+  content: '';
+  animation: horse-page-turn var(--horse-page-turn-duration) linear infinite;
 }
 
 /* ── A foal's activities, above the panel and as wide ──────────────── */
@@ -177,6 +195,8 @@
   max-height: 45svh;
   padding: var(--space-3);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-dim) transparent;
   border: 1px solid var(--horse-stall-action-gilt);
   border-radius: var(--radius-sm);
   background: var(--horse-page-ground);
@@ -252,6 +272,56 @@
   font-weight: 600;
 }
 
+/* ── A narrow phone, or large text on any phone ────────────────────── */
+
+/* Five across still, with smaller letters and less round them. */
+@media (max-width: 21.99rem) {
+  .horse-stall__actions {
+    padding-inline: 4px;
+  }
+
+  .stall-actions {
+    --action-words: 0.75rem;
+  }
+
+  .stall-actions__five {
+    gap: 3px;
+    padding: 3px;
+  }
+}
+
+/* Three and two; two and two for a horse too old to train. */
+@media (max-width: 19.49rem) {
+  .stall-actions {
+    --action-words: 0.8125rem;
+  }
+
+  .stall-actions__five {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .stall-action {
+    grid-column: span 3;
+  }
+
+  .stall-actions__five:has(.stall-action:nth-of-type(5)) .stall-action:nth-of-type(-n + 3) {
+    grid-column: span 2;
+  }
+}
+
+/* Two across, and the fifth on its own. */
+@media (max-width: 11.99rem) {
+  .stall-actions__five:has(.stall-action:nth-of-type(5)) .stall-action:nth-of-type(-n + 3) {
+    grid-column: span 3;
+  }
+
+  .stall-action:nth-of-type(5) {
+    grid-column: span 6;
+  }
+}
+
 /* ── Along the bottom of the room, on a computer ───────────────────── */
 
 @media (min-width: 64rem) {
@@ -277,9 +347,6 @@
     right: 25cqw;
     bottom: 0;
     left: 25cqw;
-    grid-template-columns: none;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
     gap: 0.9cqw;
     box-sizing: border-box;
     height: 100%;
@@ -292,8 +359,47 @@
     padding: 2px;
   }
 
+  /* In the column of the lines beside the buttons, so the foal stays in sight.
+     Shares of the room, as that column's; the panel is 50cqw wide. */
   .stall-actions__foal {
-    max-height: 26cqw;
+    right: auto;
+    bottom: var(--floor-gap);
+    left: calc(100% + 1.5cqw);
+    width: 21.5cqw;
+    max-height: 23cqw;
+    padding: var(--space-2);
+  }
+
+  /* Small enough that most of a day's activities show at once. */
+  .stall-actions__foal :is(.horse-page-text, .horse-page-button) {
+    font-size: clamp(0.8125rem, 1.2cqw, 1rem);
+    line-height: 1.25;
+  }
+
+  .stall-actions__foal .horse-page-actions {
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .stall-actions__foal .horse-page-button {
+    width: 100%;
+    padding: 4px 10px;
+    letter-spacing: normal;
+  }
+
+  /* While the list is open it stands in for the reasons. A refusal still shows,
+     under the list. */
+  .stall-actions:has(.stall-actions__foal):not(:has(.stall-note--refused)) .stall-actions__notes {
+    visibility: hidden;
+  }
+
+  .stall-actions:has(.stall-note--refused) .stall-actions__foal {
+    bottom: calc(var(--floor-gap) + 10.5cqw);
+    max-height: 12.5cqw;
+  }
+
+  .stall-actions:has(.stall-actions__foal) .stall-actions__notes {
+    max-height: 10cqw;
   }
 
   .stall-actions__tags {
@@ -318,11 +424,29 @@
     max-height: 23cqw;
     padding: var(--space-2);
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold-dim) transparent;
     border: 1px solid var(--shell-gilt-border-subtle);
     border-radius: var(--radius-sm);
     background: var(--horse-page-ground);
     box-shadow: 0 4px 10px var(--horse-stall-cast);
   }
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────── */
+
+/* The ring keeps turning, slower: it is the only sign that work is under way
+   (MOTION.md; the same two rules as in horsePage.css). */
+@media (prefers-reduced-motion: reduce) {
+  :is(.stall-action, .stall-tag)[aria-busy='true'] .stall-action__picture::after {
+    animation-duration: var(--horse-page-turn-duration-reduced);
+  }
+}
+
+:root[data-reduced-motion='true']
+  :is(.stall-action, .stall-tag)[aria-busy='true']
+  .stall-action__picture::after {
+  animation: horse-page-turn var(--horse-page-turn-duration-reduced) linear infinite !important;
 }
 
 /* ── Forced colors (Windows contrast themes) ───────────────────────── */
