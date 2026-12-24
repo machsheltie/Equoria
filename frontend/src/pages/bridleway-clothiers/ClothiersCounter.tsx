@@ -14,9 +14,11 @@
  * nothing un-drawable can be bought. Until then the shop is honestly "Coming soon".
  *
  * Nothing is sold while a purchase is running, and a purchase runs until her wardrobe has
- * been read again (useClothiers.ts), so a lost answer cannot lead to a second charge. The
- * pressed button is disabled meanwhile and may then be gone, so focus is put back in its
- * place: on "In your wardrobe" after buying, on the button after a refusal (Equoria-e31ko.7).
+ * been read again (useClothiers.ts). A player who returns to the shop meanwhile is told why
+ * no button works. The pressed button is disabled meanwhile and may then be gone, so focus is
+ * put back in its place: on "In your wardrobe" after buying, on the button after a refusal
+ * (Equoria-e31ko.7). When the piece itself has left the rack, or the whole rack has, what
+ * became of the purchase is said above the pieces and focus goes there (Equoria-e31ko.18).
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -113,19 +115,26 @@ export const ClothiersCounter: React.FC = () => {
     return keys;
   }, [own.data, bought]);
 
-  // Where focus belongs once the purchase settles, and whether it still has to go there.
+  // Where focus belongs once the purchase settles, whether it still has to go there, and
+  // where it was put.
   const focusTarget = useRef<HTMLElement | null>(null);
   const focusOwed = useRef(false);
+  const focusPut = useRef<HTMLElement | null>(null);
   const broken = storefront.isError || catalog.isError || own.isError;
   useEffect(() => {
     // While a read has failed its own error card holds focus; the rack is not there.
-    if (!focusOwed.current || busy || broken) return;
+    if (busy || broken) return;
+    // A later read of the shop or the wardrobe can take away the very thing that had focus.
+    if (focusPut.current?.isConnected === false) focusOwed.current = true;
+    if (!focusOwed.current) return;
     focusOwed.current = false;
+    focusPut.current = null;
     const active = document.activeElement;
     // Never take focus from something she has moved to since.
     if (active && active !== document.body) return;
     focusTarget.current?.focus({ preventScroll: true });
-  }, [busy, broken]);
+    focusPut.current = focusTarget.current;
+  }, [busy, broken, rack, owned]);
 
   if (storefront.isPending || catalog.isPending) {
     return <SectionLoading label="Opening Bridleway Clothiers" minHeight="200px" />;
@@ -148,8 +157,31 @@ export const ClothiersCounter: React.FC = () => {
       </div>
     );
   }
+
+  const last = purchase.variables;
+  const lastPiece = rack.find((piece) => piece.item === last?.item);
+  const lastColor = lastPiece?.colors.find((color) => color.id === last?.color);
+  const lastIsOwned = !busy && last !== undefined && owned.has(keyOf(last.item, last.color));
+  const setFocusTarget = (node: HTMLElement | null) => {
+    focusTarget.current = node;
+  };
+  // The last color she pressed has left the rack, so there is no button to say this beside.
+  const partingWords = !lastColor && (lastIsOwned || purchase.isError) && (
+    <p ref={setFocusTarget} tabIndex={-1} className="clothiers-rack__parting">
+      {lastIsOwned ? (
+        'That piece is in your wardrobe.'
+      ) : (
+        <InlineError message={purchaseFailure(purchase.error)} />
+      )}
+    </p>
+  );
   if (rack.length === 0) {
-    return <ComingSoon />;
+    return (
+      <>
+        {partingWords}
+        <ComingSoon />
+      </>
+    );
   }
   if (own.isPending) {
     return <SectionLoading label="Checking your wardrobe" minHeight="200px" />;
@@ -176,15 +208,7 @@ export const ClothiersCounter: React.FC = () => {
       { onSuccess: () => setBought((prev) => new Set(prev).add(keyOf(item, color))) }
     );
   };
-  const isLast = (item: string, color: string) =>
-    purchase.variables?.item === item && purchase.variables?.color === color;
-  const lastPiece = rack.find((piece) => piece.item === purchase.variables?.item);
-  const lastColor = lastPiece?.colors.find((color) => color.id === purchase.variables?.color);
-  const lastOwned =
-    !busy && lastPiece && lastColor && owned.has(keyOf(lastPiece.item, lastColor.id));
-  const setFocusTarget = (node: HTMLElement | null) => {
-    focusTarget.current = node;
-  };
+  const isLast = (item: string, color: string) => last?.item === item && last.color === color;
 
   return (
     <section
@@ -199,14 +223,15 @@ export const ClothiersCounter: React.FC = () => {
         <p className="clothiers-rack__note">
           One piece in one color for each purchase. Every piece fits both riders.
         </p>
-        {/* The refused color has left the rack, so its message has no button to sit under. */}
-        {purchase.isError && !lastColor && (
-          <p ref={setFocusTarget} tabIndex={-1} className="clothiers-rack__refusal">
-            <InlineError message={purchaseFailure(purchase.error)} />
+        {partingWords}
+        {/* A purchase whose own button, which would say it is busy, is not on the page. */}
+        {busy && (!purchase.isPending || !lastColor) && (
+          <p className="clothiers-rack__note">
+            Your last purchase is still being finished. You can buy again in a moment.
           </p>
         )}
         <p role="status" className="sr-only">
-          {lastOwned
+          {lastIsOwned && lastPiece && lastColor
             ? `The ${lastColor.label.toLowerCase()} ${lastPiece.label.toLowerCase()} is in your wardrobe.`
             : ''}
         </p>
