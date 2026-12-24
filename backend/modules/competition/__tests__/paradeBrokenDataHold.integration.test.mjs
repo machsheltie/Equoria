@@ -54,8 +54,11 @@ afterAll(async () => {
 
 const moneyOf = async id => (await prisma.user.findUnique({ where: { id }, select: { money: true } })).money;
 
-/** A Parade with `count` paid entries, then due: its close date has passed. */
-async function dueParadeWithEntrants(count, prize = 0) {
+/**
+ * A Parade with `count` paid entries, then due: its close date has passed. A `gameRun` one has
+ * no host: its fees become its prize pot at the payout (Q-DESK-487).
+ */
+async function dueParadeWithEntrants(count, prize = 0, { gameRun = false } = {}) {
   seq += 1;
   const { user: host } = await createTestUser({
     username: `${prefix}-host${seq}-${tag}`,
@@ -75,8 +78,8 @@ async function dueParadeWithEntrants(count, prize = 0) {
     openDate: new Date(Date.now() - 60 * 60 * 1000),
     closeDate,
     runDate: closeDate,
-    hostUserId: host.id,
-    createdByUserId: host.id,
+    hostUserId: gameRun ? null : host.id,
+    createdByUserId: gameRun ? null : host.id,
   });
   if (prize > 0) {
     // The prize is held in the show's prize escrow, as createShow holds it.
@@ -344,5 +347,126 @@ describe('a Parade with broken core data (Q-DESK-482)', () => {
     expect((await showRow(onTime.show.id)).status).toBe('completed');
     const lostResult = (await resultsOf(onTime.show.id)).find(r => r.horseId === onTime.entrants[1].horse.id);
     expect(lostResult.scoreInputs.withdrawn).toBe(true);
+  }, 120000);
+});
+
+describe('a held Parade pays the places it recorded, whoever is gone since (Q-DESK-482)', () => {
+  const breakGaits = horse => prisma.horse.update({ where: { id: horse.id }, data: { gaitScores: brokenGaits } });
+  const deleteHorse = horse => prisma.horse.delete({ where: { id: horse.id } });
+  /** What each entrant got back or won since entering, in order of entry. */
+  const gainsOf = async (entrants, moneyAfterEntry) => {
+    const gains = [];
+    for (const { user } of entrants) {
+      gains.push((await moneyOf(user.id)) - moneyAfterEntry.get(user.id));
+    }
+    return gains;
+  };
+
+  it('a game-run Parade pays its fees by the recorded places when a placed horse is deleted during the hold', async () => {
+    const { show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(4, 0, { gameRun: true });
+    const [best, gone, mended, last] = entrants;
+    await breakGaits(mended.horse);
+    const runNight = new Date();
+    await runAt(show, runNight, () => 0); // the lowest luck, 1%
+
+    // Life goes on during the hold: scored again from today's horses, the best one would be last.
+    await prisma.horse.update({
+      where: { id: best.horse.id },
+      data: { gaitScores: { walk: 1, trot: 1, canter: 1, gallop: 1, gaiting: null }, conformationScores: regions(1) },
+    });
+    await deleteHorse(gone.horse);
+    await prisma.horse.update({ where: { id: mended.horse.id }, data: { gaitScores: wholeGaits } });
+    await runAt(show, new Date(runNight.getTime() + dayMs), () => 0.99);
+
+    const byHorse = new Map((await resultsOf(show.id)).map(r => [r.horseId, r]));
+    expect(byHorse.size).toBe(3);
+    expect([best, mended, last].map(e => byHorse.get(e.horse.id).placement)).toEqual([1, 3, 4]);
+    expect([best, mended, last].map(e => byHorse.get(e.horse.id).scoreInputs.luckPercent)).toEqual([1, 1, 1]);
+    // The pot is the four fees (200), shared 50/30/20; the deleted horse's entrant gets its share.
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([100, 60, 40, 0]);
+    expect(await showRow(show.id)).toMatchObject({
+      status: 'completed',
+      stagedOrdering: null,
+      prizeEscrow: 0,
+      feeEscrow: 0,
+    });
+
+    // Another run pays nothing more.
+    await runAt(show, new Date(runNight.getTime() + 2 * dayMs));
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([100, 60, 40, 0]);
+  }, 120000);
+
+  it('still pays a recorded place when no entry is left at all', async () => {
+    const { show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(2, 0, { gameRun: true });
+    const [placed, lost] = entrants;
+    await breakGaits(lost.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    await deleteHorse(placed.horse);
+    await runAt(show, new Date(runNight.getTime() + 8 * dayMs));
+
+    // The withdrawn fee went back, so the pot is the one fee that stayed.
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([entryFee, entryFee]);
+    expect(await showRow(show.id)).toMatchObject({ status: 'completed', prizeEscrow: 0, feeEscrow: 0 });
+  }, 120000);
+
+  it("a hosted Parade withdraws one horse, and pays a deleted horse's recorded place to its entrant", async () => {
+    const { host, show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(4, 1000);
+    const [best, gone, third, lost] = entrants;
+    await breakGaits(lost.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    await deleteHorse(gone.horse);
+    await runAt(show, new Date(runNight.getTime() + 8 * dayMs));
+
+    const byHorse = new Map((await resultsOf(show.id)).map(r => [r.horseId, r]));
+    expect([best, third].map(e => byHorse.get(e.horse.id).placement)).toEqual([1, 3]);
+    expect(byHorse.get(lost.horse.id)).toMatchObject({ placement: null, prizeWon: null });
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([500, 300, 200, entryFee]);
+    expect(await moneyOf(host.id)).toBe(1000 + 3 * entryFee);
+    expect(await showRow(show.id)).toMatchObject({ status: 'completed', prizeEscrow: 0, feeEscrow: 0 });
+  }, 120000);
+
+  it('a withdrawn horse that is gone gets its fee back and no result row, and the Parade finishes', async () => {
+    const { show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(3, 0, { gameRun: true });
+    const [first, lostAndGone, lost] = entrants;
+    await breakGaits(lostAndGone.horse);
+    await breakGaits(lost.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    await deleteHorse(lostAndGone.horse);
+    await runAt(show, new Date(runNight.getTime() + 8 * dayMs));
+
+    const results = await resultsOf(show.id);
+    expect(results.map(r => [r.horseId, r.placement]).sort((a, b) => a[0] - b[0])).toEqual([
+      [first.horse.id, 1],
+      [lost.horse.id, null],
+    ]);
+    expect(results.find(r => r.horseId === lost.horse.id).scoreInputs.withdrawn).toBe(true);
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([entryFee, entryFee, entryFee]);
+    expect(await showRow(show.id)).toMatchObject({ status: 'completed', prizeEscrow: 0, feeEscrow: 0 });
+  }, 120000);
+
+  it('moves nothing when the held fees cannot cover the refund, and finishes once they can', async () => {
+    const { show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(2, 0, { gameRun: true });
+    const [, lost] = entrants;
+    await breakGaits(lost.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    await prisma.show.update({ where: { id: show.id }, data: { feeEscrow: entryFee - 1 } });
+    const day8 = new Date(runNight.getTime() + 8 * dayMs);
+
+    await expect(runAt(show, day8)).rejects.toThrow(/could not cover/);
+    const row = await showRow(show.id);
+    expect(row).toMatchObject({ status: 'closed', feeEscrow: entryFee - 1 });
+    expect(row.stagedOrdering.kind).toBe('paradeHold');
+    expect(await resultsOf(show.id)).toEqual([]);
+    expect(await prisma.showEntry.count({ where: { showId: show.id } })).toBe(2);
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([0, 0]);
+
+    await prisma.show.update({ where: { id: show.id }, data: { feeEscrow: 2 * entryFee } });
+    await runAt(show, day8);
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([entryFee, entryFee]);
+    expect(await showRow(show.id)).toMatchObject({ status: 'completed', prizeEscrow: 0, feeEscrow: 0 });
   }, 120000);
 });

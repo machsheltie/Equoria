@@ -182,19 +182,24 @@ describe('a sale after the run, before the payout', () => {
     120000,
   );
 
-  it('a held Parade that lost a horse still counts the owners of its run night', async () => {
+  it('a held Parade that lost a horse still counts the whole field and the owners of its run night', async () => {
     const show = await fx.dueShow('parade', { horses: 6, entrants: 6 });
     await fx.buy(show.players[0], show.horses[1]);
     await setGaits(show.horses[3], brokenGaits);
     const runNight = new Date();
     expect(await fx.runShow(show, runNight)).toBeNull();
 
-    // One horse leaves the class for good, so the field is scored again without it.
+    // One horse leaves the class for good. The field stays the recorded one (Q-DESK-482).
     await prisma.showEntry.deleteMany({ where: { showId: show.id, horseId: show.horses[5].id } });
     await fx.buy(await fx.makePlayer(100), show.horses[1]);
     await setGaits(show.horses[3], wholeGaits);
     expect(await fx.runShow(show, new Date(runNight.getTime() + dayMs))).toBeNull();
-    await expectLedger(show, { owners: 4, valid: false });
+    // Six horses and five owners ran; the horse without an entry has no ledger row of its own.
+    const rows = await ledgerOf(show.id);
+    expect(rows.map(r => r.horseId)).toEqual(show.horses.slice(0, 5).map(h => h.id));
+    expect(rows.map(r => [r.fieldSize, r.distinctOwnerCount, r.prestigeValid, r.prestigeAwarded])).toEqual(
+      [10, 6, 4, 0, 0].map(awarded => [6, 5, true, awarded]),
+    );
   }, 120000);
 
   it('a crashed claim run again keeps the owners its ranking was staged with', async () => {

@@ -17,8 +17,9 @@
  * Withdrawal: a horse still broken 7 game days after the run is withdrawn. Its entry fee
  * goes back to the player who entered it (the host never receives it), it gets no place
  * or award, it is not counted in the field, and its result row records only the
- * withdrawal. Every other horse is scored from the recorded state and the show goes on
- * through the ordinary payout, which replays the staged ordering.
+ * withdrawal (none is written for a horse that is gone). Every other horse is scored from the
+ * recorded state and the show goes on through the ordinary payout, which pays the places as
+ * recorded: the share of a placed horse deleted during the hold goes to its entrant.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -31,6 +32,7 @@ import { turnoutDaysByHorse } from './conformationShowInputs.mjs';
 import { paradeScoreInputsVersion } from './paradeShowScoring.mjs';
 import { rollLuckPercent } from './competitionScoring.mjs';
 import { brokenDataRepairDays } from './conformationShowRun.mjs';
+import { lockPresentHorsesTx } from './conformationShowSettlement.mjs';
 
 /** The Show.stagedOrdering kind of a held Parade. */
 export const paradeHoldKind = 'paradeHold';
@@ -276,8 +278,14 @@ export async function runHeldParade(showId, { now, scoreRng }) {
     }));
 
     if (stillBroken.length > 0) {
+      // A horse deleted during the hold can have no result row; its fee still goes back.
+      const presentHorseIds = await lockPresentHorsesTx(
+        tx,
+        stillBroken.map(f => f.horseId),
+      );
+      const present = stillBroken.filter(f => presentHorseIds.has(f.horseId));
       await tx.competitionResult.createMany({
-        data: stillBroken.map(f => ({
+        data: present.map(f => ({
           horseId: f.horseId,
           showId,
           entrantUserId: f.entrantUserId,
@@ -294,11 +302,17 @@ export async function runHeldParade(showId, { now, scoreRng }) {
       // The fee goes back to its owner from the show's held fees; the withdrawn entry leaves
       // the class, so the payout, the field and any replay see only the horses scored.
       for (const f of stillBroken) {
-        await refundWithdrawnEntryFeeInTx(tx, {
+        const refunded = await refundWithdrawnEntryFeeInTx(tx, {
           showId,
           userId: f.entrantUserId,
           amount: f.feePaid,
         });
+        if (refunded !== f.feePaid) {
+          // As the owner's cancel does: nothing moves, and the Parade stays held.
+          throw new Error(
+            `Show ${showId}: the fee escrow could not cover the ${f.feePaid}-coin fee of withdrawn horse ${f.horseId}`,
+          );
+        }
       }
       await tx.showEntry.deleteMany({
         where: { showId, horseId: { in: stillBroken.map(f => f.horseId) } },
@@ -327,5 +341,5 @@ export async function settleHeldParade(show, { now, scoreRng, statGainRng }, set
     where: { id: show.id },
     include: { entries: { include: { horse: { select: scoringHorseSelect } } } },
   });
-  return settleClaimed(claimed, run.ordering, { now, scoreRng, statGainRng });
+  return settleClaimed(claimed, run.ordering, { now, scoreRng, statGainRng, recorded: true });
 }

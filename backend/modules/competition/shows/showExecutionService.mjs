@@ -398,16 +398,18 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   return settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, statGainRng });
 }
 
-/** The rest of a claimed ('executing') show's settlement, from the ordering staged by its claim. */
-async function settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, statGainRng }) {
-  const { entries, stagedOrdering } = await finalEntriesAndOrdering(
-    show,
-    claimedOrdering,
-    scoreRng,
-    now,
-  );
+/**
+ * The rest of a claimed ('executing') show's settlement, from the ordering staged by its claim.
+ * A `recorded` ordering (a held Parade's, Q-DESK-482) is final: it is never scored again, and a
+ * place whose horse has gone since is paid to its entrant.
+ */
+async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
+  const { now, scoreRng, statGainRng, recorded = false } = opts;
+  const { entries, stagedOrdering } = recorded
+    ? { entries: show.entries, stagedOrdering: claimedOrdering }
+    : await finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now);
 
-  if (entries.length === 0) {
+  if (entries.length === 0 && stagedOrdering.length === 0) {
     await completeUnenteredShow(show, now);
     return { executed: false, failures: [] };
   }
@@ -419,12 +421,15 @@ async function settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, s
   // and recoverPartiallySettledShow finishes it (Equoria-cmw85.2).
   const live = await completeClaimedShow(show, now);
 
-  const plan = planPlacementPayouts(live, stagedOrdering, new Set());
+  // From `live`: a game-run Parade's prize is its fees, which only `live` carries.
+  const plan = recorded
+    ? await planRecoveredPlacings(live, stagedOrdering)
+    : planPlacementPayouts(live, stagedOrdering, new Set());
   const failures = await payOutPlacements(live, plan, { now, statGainRng });
 
   const failedNote = failures.length > 0 ? `, ${failures.length} failed to settle` : '';
   logger.info(
-    `Executed show: ${show.name} (id=${show.id}), ${entries.length} entries${failedNote}`,
+    `Executed show: ${show.name} (id=${show.id}), ${stagedOrdering.length} entries${failedNote}`,
   );
   return { executed: true, failures };
 }
