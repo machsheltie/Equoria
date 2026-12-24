@@ -120,6 +120,9 @@
  * ── Bridleway Clothiers (Equoria-e31ko.4) ────────────────────────────────
  * GET    /api/v1/bridleway-clothiers/storefront   pieces on sale (none by default)
  *
+ * ── World shop shelves (Equoria-8o83w.3) ─────────────────────────────────
+ * GET    /api/v1/shop-shelves/tack-shop           players' goods on sale (none by default)
+ *
  * ── Clubs (19B-3) ────────────────────────────────────────────────────────
  * GET    /api/v1/clubs                            club list (filterable)
  * GET    /api/v1/clubs/mine                       my memberships
@@ -158,6 +161,7 @@ import { v1TrailingMirrorHandlers } from './handlers/v1-trailing-mirrors';
 import { avatarHandlers } from './handlers/avatar';
 import { crestHandlers } from './handlers/crest';
 import { clothiersHandlers } from './handlers/clothiers';
+import { shopShelvesHandlers } from './handlers/shopShelves';
 import { seasonalComingUpHandlers } from './handlers/seasonalComingUp';
 
 /**
@@ -189,5 +193,6 @@ export const handlers = [
   ...avatarHandlers,
   ...crestHandlers,
   ...clothiersHandlers,
+  ...shopShelvesHandlers,
   ...seasonalComingUpHandlers,
 ];

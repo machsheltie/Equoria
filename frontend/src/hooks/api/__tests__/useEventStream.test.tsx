@@ -199,6 +199,8 @@ describe('useEventStream', () => {
       'clubPresidencyEnded',
       // Equoria-oxpp5: clubVoteWithdrawal emits this when a candidate leaves mid-vote.
       'clubVoteReopened',
+      // Equoria-8o83w.2: shelfPurchase tells the seller that a piece sold from a shop's shelf.
+      'shopGoodSold',
     ]);
   });
 
@@ -243,6 +245,28 @@ describe('useEventStream', () => {
     lastSource!.emit('streamReady');
 
     expect(spy).toHaveBeenCalledWith({ queryKey: ['clubs'] });
+  });
+
+  // Equoria-8o83w.3: a sold piece leaves the shelf and its price reaches the player's EQ.
+  it.each([
+    ['the sale notice arrives', () => lastSource!.emit('shopGoodSold')],
+    [
+      'a broken connection comes back',
+      () => {
+        lastSource!.onerror!();
+        lastSource!.emit('streamReady');
+      },
+    ],
+  ])('refreshes the shop shelves and the EQ when %s', (_when, happen) => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+    spy.mockClear();
+    happen();
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['shop-shelves'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['profile'] });
   });
 
   it('leaves the club reads alone on an event that is not about a club', () => {
