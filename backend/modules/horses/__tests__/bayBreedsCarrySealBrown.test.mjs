@@ -33,7 +33,9 @@ const sealShadeWeight = 0.167;
 // has no weighted A at all (a/a, At/a, At/At), so it is also outside bayBreeds.
 const ownResearch = new Set(['American Saddlebred', 'Morgan', 'Abaga']);
 // Breeds whose own wild bay odds came first (Q-DESK-649, Q-DESK-941), scaled out of every pair.
-const ownWildBay = new Set(['Abyssinian', 'Adaev', 'American Saddlebred', 'Morgan']);
+// The Saddlebred and the Morgan left this set with Q-DESK-1098 B (Equoria-jjeol): their wild bay odds are now the
+// ones every other bay breed has.
+const ownWildBay = new Set(['Abyssinian', 'Adaev']);
 // The seeds round each weight to 4 decimals (error e <= 0.00005 per term). The test recovers
 // each breed's original A/A and A/a weight from the rounded new ones, so for A/A the
 // deviation is 0.36*e1 - 0.64*e2 - 0.64*e3, at most 0.000082; the largest seed deviation
@@ -172,28 +174,30 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
   // weights are scaled by 0.9537 to make room (4 decimals, the rounding remainder on a/a). Old contract:
   // no A+ and the unscaled weights (Saddlebred a/a 0.268, A/a 0.37, A/A 0.22, A/At 0.036, At/At 0.01,
   // At/a 0.096; Morgan a/a 0.293, A/a 0.41, A/A 0.143, A/At 0.061, At/At 0.006, At/a 0.087).
+  // Owner ruling Q-DESK-1098 B (2026-12-24, Equoria-jjeol; authorises this change to an existing test): the two breeds
+  // are as rare in Wild Bay as other breeds. Old contract: the scaled weights above with A+ at the Abyssinian's rates.
+  // New contract: their own unscaled weights, with A+ taken from A/A and A/a only, 1% of each, as for every other bay
+  // breed (Equoria-j6cg4). Every At weight is their researched one again.
   it('keeps the exempt breeds out of the split: Saddlebred, Morgan and Abaga hold their own At odds', () => {
     expect(profiles.get('American Saddlebred').alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.2556,
-      'A/a': 0.3529,
-      'A/A': 0.2098,
-      'A/At': 0.0343,
-      'At/At': 0.0095,
-      'At/a': 0.0916,
-      'A+/A+': 0.002,
-      'A+/A': 0.012,
-      'A+/a': 0.0323,
+      'a/a': 0.268,
+      'A/a': 0.3663,
+      'A/A': 0.2178,
+      'A/At': 0.036,
+      'At/At': 0.01,
+      'At/a': 0.096,
+      'A+/A': 0.0022,
+      'A+/a': 0.0037,
     });
     expect(profiles.get('Morgan').alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.2794,
-      'A/a': 0.391,
-      'A/A': 0.1364,
-      'A/At': 0.0582,
-      'At/At': 0.0057,
-      'At/a': 0.083,
-      'A+/A+': 0.002,
-      'A+/A': 0.012,
-      'A+/a': 0.0323,
+      'a/a': 0.293,
+      'A/a': 0.4059,
+      'A/A': 0.14157,
+      'A/At': 0.061,
+      'At/At': 0.006,
+      'At/a': 0.087,
+      'A+/A': 0.00143,
+      'A+/a': 0.0041,
     });
     expect(profiles.get('Abaga').alleleWeights.A_Agouti).toEqual({ 'a/a': 0.974, 'At/a': 0.0258, 'At/At': 0.0002 });
     expect(bayBreeds).toContain('American Saddlebred');
