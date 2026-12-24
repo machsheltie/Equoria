@@ -8,6 +8,7 @@
  */
 import { activeTrainingCooldownEnd, getTrainingVerdict } from '../../modules/training/index.mjs';
 import { canGroomToday } from '../../modules/grooms/index.mjs';
+import { groomingLines } from '../../modules/economy/index.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import logger from '../../utils/logger.mjs';
 import { getFeedHealth, getVetHealth, getDisplayedHealth } from '../../utils/horseHealth.mjs';
@@ -181,6 +182,8 @@ export async function getHorseOverview(req, res) {
       lastShowResult,
       rider: assignedRider,
       tack: horse.tack || {},
+      // What the active grooming products look like (Equoria-ool9i).
+      groomingLines: groomingLines(horse.tack, new Date()),
       // Current Status (Equoria-0l0tq): dates and the server's can-do-now verdicts.
       lastShod: horse.lastShod ? horse.lastShod.toISOString() : null,
       lastGroomed: horse.lastGroomed ? horse.lastGroomed.toISOString() : null,

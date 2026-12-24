@@ -384,6 +384,34 @@ paths:
         '429': { description: 'Too many requests' }
         '500': { description: 'Internal server error' }
 
+  '/horses/{id}/use-grooming-product':
+    post:
+      tags: [Horses]
+      summary: "Use one grooming product from the player's inventory on this horse"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inventoryItemId]
+              properties:
+                inventoryItemId: { type: string }
+      responses:
+        '200':
+          {
+            description: 'Used: data.groomingProduct has itemId, name, line and lastDay (an Eastern date)',
+          }
+        '400':
+          {
+            description: 'That product is still working on the horse, or Whitener has no white to brighten',
+          }
+        '404': { description: "Not the player's horse, or no such product in the inventory" }
+        '409': { description: 'The inventory changed, or the horse was sold, meanwhile' }
+
   '/horses/{id}/xp':
     get:
       tags: [Horses]

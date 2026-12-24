@@ -115,6 +115,21 @@ is a layout, a page structure or a copy deck.
   fields from the catalogue or recipe (`tackEffectFields`), so stale wording is
   never shown.
 
+## Grooming products
+
+- Coat Oil, Mane and Tail Conditioner, Braiding Bands and Whitener (Q-DESK-975 A) are
+  used on a horse, never worn: Equip refuses them and the Equip list leaves them out.
+  They are not on sale yet (Equoria-crjaj).
+- One use takes one unit and writes the instant to `Horse.tack.groomingProducts` in one
+  transaction, the player's User row first and then the horse. It counts on that Eastern
+  day and the next six, in Conformation Shows only. The same product is refused until its
+  week ends; a refusal uses nothing up.
+- Whitener needs a face marking, a leg marking or Body White. A pattern the horse only
+  carries never decides it, and the refusal reads the same for every horse.
+- A sale leaves the treatment on the horse and the unused products with the seller.
+- No answer sends the stored keys or dates. The owner reads the active products and their
+  last day; a visitor reads their lines.
+
 ## Crafted goods on a shop's shelf
 
 - A player puts a crafted piece on the shelf of its one home shop at a whole

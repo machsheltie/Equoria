@@ -187,7 +187,8 @@ export async function getEquippableHandler(req, res) {
     const inventory = getInventory(ownerUser?.settings);
 
     const tack = inventory
-      .filter(i => i.category !== 'feed')
+      // Feed has its own list, and a grooming product is used, not worn (Equoria-ool9i).
+      .filter(i => i.category !== 'feed' && i.category !== 'grooming')
       .filter(
         i =>
           i.equippedToHorseId === null ||

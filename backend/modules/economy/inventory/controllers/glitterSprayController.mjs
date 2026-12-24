@@ -20,21 +20,12 @@ import {
   glitterSprayRefusal,
   withGlitterSpray,
 } from '../../tackShop/services/paradeDecorationPlaces.mjs';
+import { withoutOneItem } from '../services/withoutOneItem.mjs';
 
 const inventoryConflict = 'Your inventory changed while this request was in flight. Please retry.';
 
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
-}
-
-/** The inventory after one Glitter Spray record is used: gone, or one fewer. */
-function withoutOneSpray(inventory, index) {
-  const record = inventory[index];
-  const quantity = Number.isInteger(record.quantity) ? record.quantity : 1;
-  if (quantity > 1) {
-    return inventory.map((r, i) => (i === index ? { ...r, quantity: quantity - 1 } : r));
-  }
-  return inventory.filter((_, i) => i !== index);
 }
 
 export async function applyGlitterSpray(req, res) {
@@ -65,7 +56,7 @@ export async function applyGlitterSpray(req, res) {
 
         // USER row first: the compare-and-swap is the linearisation point, so a spray
         // used twice at once is consumed once; the loser rejects before any horse write.
-        const next = withoutOneSpray(inventory, index);
+        const next = withoutOneItem(inventory, index);
         const swapped = await updateUserSettingsPaths(tx, userId, {
           set: { inventory: next },
           expect: { inventory: { equals: inventory, whenMissing: [] } },

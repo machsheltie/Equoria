@@ -24,6 +24,7 @@ import { breedingStateFields } from '../services/breedingPairRules.mjs';
 import { equippedTackNames } from '../services/equippedTackNames.mjs';
 import { camarilloRegistrationStatus } from '../services/camarilloRegistration.mjs';
 import { visibleWhitePattern } from '../services/storedMarkings.mjs';
+import { activeGroomingProducts } from '../../economy/index.mjs';
 import logger from '../../../utils/logger.mjs';
 import { hasStaffCheckin, satisfiesRole } from '../../staff/index.mjs';
 import { withHealth } from '../../../utils/horseHealth.mjs';
@@ -228,6 +229,8 @@ router.get(
           ...breedingStateFields(req.horse, pendingByDam.get(req.horse.id) ?? null),
           // Equoria-67wi8: the Tack tab names worn items, never their stored ids.
           tackNames: equippedTackNames(req.horse.tack),
+          // Equoria-ool9i (Q-DESK-975 A): the grooming products working now, and until when.
+          groomingProducts: activeGroomingProducts(req.horse.tack, new Date()),
           // Equoria-5n9gq (Q-DESK-753): automatic Camarillo White registration eligibility.
           breedRegistrationStatus: camarilloRegistrationStatus(req.horse),
           // Equoria-mxjkz (Q-DESK-1088 A): the white pattern that shows, in words.

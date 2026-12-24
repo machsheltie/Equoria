@@ -92,6 +92,7 @@ import { createCompressionMiddleware } from './services/apiResponseOptimizationS
 import { hiddenTraitResponseGuard } from './middleware/hiddenTraitResponseGuard.mjs';
 import { hiddenGenotypeResponseGuard } from './middleware/hiddenGenotypeResponseGuard.mjs';
 import { hiddenBreedOddsResponseGuard } from './middleware/hiddenBreedOddsResponseGuard.mjs';
+import { storedGroomingProductsResponseGuard } from './middleware/storedGroomingProductsResponseGuard.mjs';
 import {
   createResourceManagementMiddleware,
   memoryMonitoringMiddleware,
@@ -294,6 +295,8 @@ app.use(hiddenTraitResponseGuard);
 app.use(hiddenGenotypeResponseGuard);
 // And no breed's colour, shade, marking or temperament odds (Equoria-9kakx).
 app.use(hiddenBreedOddsResponseGuard);
+// And not the stored keys and dates of a horse's grooming products (Equoria-ool9i).
+app.use(storedGroomingProductsResponseGuard);
 
 // Memory and resource management middleware
 app.use(

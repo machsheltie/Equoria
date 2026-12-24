@@ -27,6 +27,26 @@ export function storedMarkingsOf(phenotype) {
   };
 }
 
+const isWhiteMarking = marking =>
+  typeof marking === 'string' && marking.length > 0 && marking !== 'none';
+
+/**
+ * Whether the horse page's Markings row shows white: a face marking, a leg marking or Body
+ * White (Whitener, Equoria-ool9i). The stored pattern flags (hasTobiano and the like) are never
+ * read: they say what the horse carries, not what shows.
+ *
+ * @param {object|null|undefined} phenotype - horses.phenotype
+ * @returns {boolean}
+ */
+export function hasWhiteMarkings(phenotype) {
+  const { faceMarking, legMarkings, advancedMarkings } = storedMarkingsOf(phenotype);
+  return (
+    isWhiteMarking(faceMarking) ||
+    Object.values(legMarkings ?? {}).some(isWhiteMarking) ||
+    advancedMarkings?.bodyWhitePresent === true
+  );
+}
+
 /** Greys that are nearly white: a white pattern cannot be told from the coat. */
 const nearlyWhiteGreys = new Set(['White Grey', 'Fleabitten Grey']);
 

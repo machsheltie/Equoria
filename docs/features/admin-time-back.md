@@ -212,6 +212,10 @@ histories, sales, forum and club records, player blocks and mutes
 run logs, display-only staff dates, `User.settings` milestones and crafted
 timestamps, MFA recovery codes.
 
+**Not moved yet (Equoria-4d2a9):** `Horse.tack.glitterSpray.sprayedAt` and
+`Horse.tack.groomingProducts.*.usedAt`. Both are past events (rule 1), so after an
+outage a week on a horse can end before the show whose closing date moved.
+
 **Weekly bank claim — owner ruling 2026-10-12: players get a lost week back.**
 `User.settings.lastWeeklyClaimDate` is a calendar-week marker, so no shift rule
 restores a week that fell entirely inside an outage. Instead, the time-back

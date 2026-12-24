@@ -60,7 +60,18 @@ export {
   withGlitterSpray,
 } from './tackShop/services/paradeDecorationPlaces.mjs';
 // Equoria-gfgdh: the grooming products active on a horse, for the Conformation Show score.
-export { groomingProductsOn } from './tackShop/services/groomingProducts.mjs';
+// Equoria-ool9i: the rules of using one, and what the horse reads send.
+export {
+  activeGroomingProducts,
+  groomingLines,
+  groomingProductByItemId,
+  groomingProductRefusal,
+  groomingProductsOn,
+  groomingProductUsedWords,
+  withGroomingProduct,
+  withoutStoredGroomingProducts,
+} from './tackShop/services/groomingProducts.mjs';
+export { withoutOneItem } from './inventory/services/withoutOneItem.mjs';
 // Equoria-s6ctz: the one theme-item release gate (Premium T-13, Seasonal T-12). Every writer
 // that publishes or awards a theme piece calls it; the show-prize writer, when built, must too.
 export {

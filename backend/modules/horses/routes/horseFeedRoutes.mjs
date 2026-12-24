@@ -2,12 +2,14 @@
  * Horse Feed Sub-Router (Equoria-y8u2j split)
  *
  * Extracted from backend/modules/horses/routes/horseRoutes.mjs as part of the
- * god-file split. Owns the 4 feed/equippable endpoints under /horses/:id/...
+ * god-file split. Owns the feed/equippable endpoints under /horses/:id/..., and the
+ * grooming products, which like feed go from the inventory to a horse
  *
  *   POST   /:id/equip-feed       — equip a feed type from user's inventory
  *   POST   /:id/unequip-feed     — clear the horse's equipped feed type
  *   POST   /:id/feed             — daily feed action (inventory decrement)
  *   GET    /:id/equippable       — list tack + feed items equippable on horse
+ *   POST   /:id/use-grooming-product — use one grooming product (Equoria-ool9i)
  *
  * No route here may move `lastFedDate` (Equoria-mwjst): it is the daily feed
  * authority and only the feed claim writes it. Tests that need feeding history
@@ -25,6 +27,7 @@
  */
 
 import express from 'express';
+import { body } from 'express-validator';
 import {
   mutationRateLimiter,
   queryRateLimiter,
@@ -37,7 +40,8 @@ import {
   feedHorseHandler,
   getEquippableHandler,
 } from '../controllers/horseFeedController.mjs';
-import { validateHorseId } from './_validators.mjs';
+import { applyGroomingProduct } from '../controllers/groomingProductController.mjs';
+import { handleValidationErrors, validateHorseId } from './_validators.mjs';
 
 const router = express.Router();
 
@@ -110,6 +114,26 @@ router.get(
   authenticateToken,
   requireOwnership('horse'),
   getEquippableHandler,
+);
+
+/**
+ * POST /horses/:id/use-grooming-product
+ * Use one grooming product from the player's inventory on this horse (Q-DESK-975 A).
+ *
+ * Security: ownership enforced via requireOwnership('horse') (404 for missing and
+ * not-owned) and checked again inside the transaction.
+ */
+router.post(
+  '/:id/use-grooming-product',
+  mutationRateLimiter,
+  validateHorseId,
+  authenticateToken,
+  requireOwnership('horse'),
+  body('inventoryItemId')
+    .custom(value => typeof value === 'string' && value.trim() !== '')
+    .withMessage('inventoryItemId is required'),
+  handleValidationErrors,
+  applyGroomingProduct,
 );
 
 export default router;

@@ -38,6 +38,7 @@ import { getHorseAgeYears, liveHorseSex } from '../../utils/horseAge.mjs';
 import { asFlagObject } from '../../utils/jsonbArrayGuard.mjs';
 import { withoutUnrevealedTraits } from '../../modules/breeding/index.mjs';
 import { getHorseShowResults } from '../../modules/competition/index.mjs';
+import { groomingLines } from '../../modules/economy/index.mjs';
 import {
   resultsOfSettledShows,
   unsettledGainsOfHorse,
@@ -294,6 +295,8 @@ export async function getHorseVisit(
     colorName: typeof phenotype.colorName === 'string' ? phenotype.colorName : null,
     ...coatOf(phenotype),
     whitePattern: visibleWhitePattern(row),
+    // The active grooming products as their lines alone: no points, dates or ids (Equoria-ool9i).
+    groomingLines: groomingLines(row.tack, new Date()),
     dateOfBirth: row.dateOfBirth ?? null,
     temperament: row.temperament ?? null,
     showRecord,
