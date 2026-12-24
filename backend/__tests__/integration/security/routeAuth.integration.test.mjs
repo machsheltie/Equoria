@@ -117,6 +117,12 @@ const representativeMutations = [
     path: '/api/v1/crafting/craft',
     body: { recipeId: 'TestFixture-sentinel-recipe' },
   },
+  {
+    label: 'POST /api/v1/crafting/materials/buy (authRouter — buy materials)',
+    method: 'post',
+    path: '/api/v1/crafting/materials/buy',
+    body: { material: 'leather', quantity: 1, have: 0 },
+  },
   // authRouter — community (jk9oj.2 target router)
   {
     label: 'POST /api/v1/messages (authRouter — send message)',

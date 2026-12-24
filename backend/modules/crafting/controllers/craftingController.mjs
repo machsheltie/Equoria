@@ -8,7 +8,7 @@
  *   User.settings.inventory: Array of owned items (crafted items gain origin: 'crafted')
  *
  * Routes:
- *   GET  /api/v1/crafting/materials  → player's current material stockpile
+ *   GET  /api/v1/crafting/materials  → player's current material stockpile, and what is for sale
  *   GET  /api/v1/crafting/recipes    → all recipes with availability status
  *   POST /api/v1/crafting/craft      → craft an item from a recipe
  */
@@ -19,6 +19,8 @@ import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { craftingRecipes, findRecipe } from '../data/craftingRecipes.mjs';
+import { materialsForSale } from '../services/materialPurchase.mjs';
+import { getMaterials, materialNames } from '../services/materialStock.mjs';
 import {
   recordTransactionTx,
   debitMoneyOrThrow,
@@ -27,29 +29,6 @@ import {
 } from '../../economy/index.mjs';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Returns the crafting materials object from User.settings, defaulting all fields to 0.
- * @param {object|null} settings
- * @returns {{ leather: number, cloth: number, dye: number, metal: number, thread: number }}
- */
-function getMaterials(settings) {
-  const defaults = { leather: 0, cloth: 0, dye: 0, metal: 0, thread: 0 };
-  if (!settings || typeof settings !== 'object') {
-    return defaults;
-  }
-  const m = settings.craftingMaterials;
-  if (!m || typeof m !== 'object') {
-    return defaults;
-  }
-  return {
-    leather: Number(m.leather) || 0,
-    cloth: Number(m.cloth) || 0,
-    dye: Number(m.dye) || 0,
-    metal: Number(m.metal) || 0,
-    thread: Number(m.thread) || 0,
-  };
-}
 
 /**
  * Returns the workshop tier from User.settings (integer 0-3).
@@ -93,7 +72,7 @@ function getInventory(settings) {
  */
 function getMaterialDeficit(have, need) {
   const deficits = [];
-  for (const mat of ['leather', 'cloth', 'dye', 'metal', 'thread']) {
+  for (const mat of materialNames) {
     const gap = (need[mat] || 0) - (have[mat] || 0);
     if (gap > 0) {
       deficits.push(`${gap} ${mat}`);
@@ -105,7 +84,7 @@ function getMaterialDeficit(have, need) {
 /** The materials left after spending a recipe's cost. */
 function deductMaterials(have, need) {
   const left = {};
-  for (const mat of ['leather', 'cloth', 'dye', 'metal', 'thread']) {
+  for (const mat of materialNames) {
     left[mat] = have[mat] - (need[mat] || 0);
   }
   return left;
@@ -123,7 +102,7 @@ class InsufficientMaterialsError extends Error {
 
 /**
  * GET /crafting/materials
- * Returns the player's current material stockpile and workshop tier.
+ * Returns the player's current material stockpile, workshop tier, and what the shop sells.
  */
 export async function getMaterialsEndpoint(req, res) {
   try {
@@ -142,7 +121,7 @@ export async function getMaterialsEndpoint(req, res) {
     logger.info(`[craftingController] getMaterials for user ${userId}`);
     return res.json({
       success: true,
-      data: { materials, workshopTier },
+      data: { materials, workshopTier, forSale: materialsForSale() },
     });
   } catch (err) {
     logger.error(`[craftingController] getMaterials error: ${err.message}`);

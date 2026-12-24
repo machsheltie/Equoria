@@ -1804,10 +1804,32 @@ paths:
   /crafting/materials:
     get:
       tags: [Services]
-      summary: 'Get available crafting materials'
+      summary: "Get the player's crafting materials and what the leathersmith sells"
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: 'Crafting materials' }
+        '200': { description: 'Crafting materials, workshop level and materials for sale' }
+
+  /crafting/materials/buy:
+    post:
+      tags: [Services]
+      summary: 'Buy an ordinary crafting material from the leathersmith'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [material, quantity, have]
+              properties:
+                material: { type: string, enum: [leather, cloth, dye, metal, thread] }
+                quantity: { type: integer, minimum: 1, maximum: 99 }
+                have: { type: integer, minimum: 0, description: 'The count the player was shown' }
+      responses:
+        '200': { description: 'Materials bought' }
+        '400': { description: 'Quantity out of range, or not enough EQ' }
+        '404': { description: 'Not sold here' }
+        '409': { description: 'The count changed since it was shown; nothing was charged' }
 
   /crafting/recipes:
     get:

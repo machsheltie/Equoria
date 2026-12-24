@@ -75,6 +75,14 @@ describe('Equoria-rg1r: /api/v1/crafting/* security pipeline', () => {
       expect(res.status).toBe(401);
     });
 
+    it('rejects unauthenticated POST /api/v1/crafting/materials/buy with 401', async () => {
+      const res = await request(app)
+        .post('/api/v1/crafting/materials/buy')
+        .set('Origin', ORIGIN)
+        .send({ material: 'leather', quantity: 1, have: 0 });
+      expect(res.status).toBe(401);
+    });
+
     it('rejects unauthenticated GET /api/v1/crafting/materials with 401', async () => {
       const res = await request(app).get('/api/v1/crafting/materials').set('Origin', ORIGIN);
       expect(res.status).toBe(401);
@@ -94,6 +102,17 @@ describe('Equoria-rg1r: /api/v1/crafting/* security pipeline', () => {
         .set('Origin', ORIGIN)
         .send({ recipeId: 'anything' });
       expect(res.status).toBe(403);
+    });
+
+    it('rejects authenticated POST /api/v1/crafting/materials/buy WITHOUT a CSRF token with 403, uncharged', async () => {
+      const res = await request(app)
+        .post('/api/v1/crafting/materials/buy')
+        .set('Authorization', `Bearer ${token}`)
+        .set('Origin', ORIGIN)
+        .send({ material: 'leather', quantity: 1, have: 0 });
+      expect(res.status).toBe(403);
+      const after = await prisma.user.findUnique({ where: { id: user.id }, select: { money: true, settings: true } });
+      expect(after).toEqual({ money: 10000, settings: {} });
     });
 
     it('accepts authenticated POST with a valid CSRF token (chain passes through to handler)', async () => {
