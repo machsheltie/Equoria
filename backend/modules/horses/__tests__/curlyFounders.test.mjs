@@ -340,6 +340,9 @@ describe('breeding curls', () => {
     expect(chanceOf(gametes(rows[0]), [krt25])).toBeCloseTo(1, 10);
     expect(chanceOf(gametes(rows[1]), [krt25])).toBeCloseTo(0.5, 10);
     expect(chanceOf(gametes(rows[1]), [])).toBeCloseTo(0.5, 10);
+    expect(chanceOf(gametes(rows[2]), [sp6])).toBeCloseTo(1, 10);
+    expect(chanceOf(gametes(rows[3]), [sp6])).toBeCloseTo(0.5, 10);
+    expect(chanceOf(gametes(rows[3]), [])).toBeCloseTo(0.5, 10);
     expect(chanceOf(gametes(rows[4]), [])).toBeCloseTo(0.00491, 5);
     expect(chanceOf(gametes(rows[4]), [krt25, sp6])).toBeCloseTo(0.00491, 5);
   });
