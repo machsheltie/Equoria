@@ -326,8 +326,9 @@ async function applyOnce({ actor, input, proof }, now) {
       // Lock order (Equoria-puj1e.5.2): player accounts first, then horses,
       // shows, then grooms, riders and trainers, then their assignments
       // (Equoria-n92w8), as a show entry takes its account, then its show, then
-      // its groom, and letting a groom go takes the groom, then the assignment. Granting the owed claims last held the shows while it
-      // waited for an account that an entry held while waiting for its show.
+      // its groom, and letting a groom go takes the groom, then the assignment.
+      // Granting the owed claims last held the shows while it waited for an account
+      // that an entry held while waiting for its show.
       const owedClaims = await grantOwedWeeklyClaimsTx(tx, record.id, window);
       const owedRewards = await grantOwedWeeklyRewardsTx(tx, record.id, window);
       const fields = {};

@@ -127,11 +127,13 @@ export async function checkEntryEligibility(
  * show row is locked. Call this with the User and show rows held and before any money
  * moves; it throws the same refusals.
  *
- * The HORSE row (FOR KEY SHARE) holds the rider and orders a groom being replaced:
- * assigning, replacing, unassigning, letting a rider go, an unpaid week and a rider's
- * retirement all lock the horse FOR UPDATE before they end anything. The lock comes
- * before the groom, as the assignments and the settlements take them. A sale meets the
- * entry at the seller's User row. A Conformation Show has no rider; prepareEntry
+ * The HORSE row (FOR KEY SHARE) holds the rider and orders a groom being replaced: for
+ * a rider, assigning, replacing, unassigning, letting go, an unpaid week and retirement
+ * all lock the horse FOR UPDATE before they end anything. For a groom only assigning and
+ * replacing do. Taking a groom off, letting one go and a groom's retirement lock the
+ * groom's own row and never the horse, so the groom's own lock is needed as well. The
+ * horse comes before the groom, as the assignments and the settlements take them. A sale
+ * meets the entry at the seller's User row. A Conformation Show has no rider; prepareEntry
  * (checkConformationEntryInTx) then reads its groom under this lock and the groom's own.
  *
  * Not locked, on purpose:
