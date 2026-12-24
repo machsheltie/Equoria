@@ -102,6 +102,8 @@
     "csrf_token": "snake_case request field the logger must still redact",
     "DATABASE_URL": "environment variable name (Prisma connection string; set per test lane by backend/scripts/run-suite-sharded.mjs)",
     "EQUORIA_TEST_LANE": "environment variable name set per test lane by backend/scripts/run-suite-sharded.mjs",
+    "GIT_NO_REPLACE_OBJECTS": "environment variable name read by git (scripts/preflight)",
+    "GIT_GRAFT_FILE": "environment variable name read by git (scripts/preflight)",
     "RATE_LIMIT_ENABLED": "environment variable name (backend/__tests__/config/test-helpers.mjs rate-limit bypass env)",
     "GMAIL_OAUTH_URL": "environment variable name (backend/utils/gmailApiTransport.mjs endpoint override)",
     "GMAIL_API_URL": "environment variable name (backend/utils/gmailApiTransport.mjs endpoint override)",
