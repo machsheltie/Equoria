@@ -13,6 +13,11 @@
  *   - the reverse does not hold for a few pairs of white genes. The viability rule
  *     (appearanceFoalViability.mjs) breeds again each pair of one gene's variants
  *     without proof that such a horse lives, W10/W20 for one; the live rules keep it;
+ *   - a breed also has the genes it is approved to start new horses with
+ *     (appearanceFounderCarrierRates.mjs, by breed name). Its file leaves them out
+ *     until the cutover, because the live game would show them at once. Mushroom in
+ *     Falabellas is one (Q-DESK-496). The curl genes need no such rule: they are
+ *     not in the old genotype, so no breed rule removes them;
  *   - when no try fits, the answer is a refusal, never a throw. The caller then
  *     uses the live inheritance, so the foal is still born.
  *
@@ -27,7 +32,13 @@ import { breedFoalAppearanceGenome } from './appearanceGenomeBreeding.mjs';
 import { linkageModes } from './appearanceRecombinationMap.mjs';
 import { readyParentGenome } from './appearanceParentGenome.mjs';
 import { projectLegacyColorGenotype } from './appearanceGenomeRecord.mjs';
-import { fromLegacyColorGenotype } from './legacyColorGenotypeConversion.mjs';
+import { createEmptyAppearanceGenome } from './appearanceGenome.mjs';
+import { getApprovedFounderCarrierRate } from './appearanceFounderCarrierRates.mjs';
+import { listFoundationGenerationUnits } from './appearanceVariantRegistry.mjs';
+import {
+  fromLegacyColorGenotype,
+  toLegacyColorGenotype,
+} from './legacyColorGenotypeConversion.mjs';
 import { agoutiBandOf } from './appearanceTendencyModel.mjs';
 import { enforceBreedRestrictions } from './breedingColorInheritanceService.mjs';
 import {
@@ -69,6 +80,39 @@ function plainAgoutiProfile(profile) {
   };
 }
 
+/** The old-shape pairs of a horse with one copy of each of these variants, wild pairs left out. */
+function carrierPairs(variantIds) {
+  const wild = toLegacyColorGenotype(createEmptyAppearanceGenome()).genotype;
+  const { genotype } = toLegacyColorGenotype({
+    ...createEmptyAppearanceGenome(),
+    unplacedCalls: variantIds.map(variantId => ({ variantId, dosage: 1 })),
+  });
+  return Object.entries(genotype).filter(([locus, pair]) => pair !== wild[locus]);
+}
+
+/**
+ * The breed's rules with the pairs its new horses are approved to start with, for
+ * every unit the founder code draws. Two copies then follow q428 like any gene the
+ * breed has. The profile itself is never changed: it is the live game's.
+ */
+function withApprovedFounderPairs(profile, breedName) {
+  if (!profile?.allowedAlleles) {
+    return profile;
+  }
+  const allowedAlleles = { ...profile.allowedAlleles };
+  for (const { unitId, variantIds } of listFoundationGenerationUnits()) {
+    if (getApprovedFounderCarrierRate(unitId, breedName) === null) {
+      continue;
+    }
+    for (const [locus, pair] of carrierPairs(variantIds)) {
+      if (Array.isArray(allowedAlleles[locus])) {
+        allowedAlleles[locus] = [...allowedAlleles[locus], pair];
+      }
+    }
+  }
+  return { ...profile, allowedAlleles };
+}
+
 /** Genes with no known chromosome: a parent gives one copy, or none, like any gene. */
 function inheritUnplaced(parentCalls, rng) {
   const inherited = new Map();
@@ -100,12 +144,21 @@ function followsLiveRules(genome, profile, disallowedMap) {
  * @param {{ id: number, sex: string, colorGenotype: unknown, appearanceGenome: unknown }} options.sire
  * @param {{ id: number, sex: string, colorGenotype: unknown, appearanceGenome: unknown }} options.dam
  * @param {string} options.foalSex - Horse.sex of the foal
+ * @param {string|null} [options.breedName] - the foal's breed; without it, only the
+ *   genes in its profile are allowed, and an approved founder gene never reaches the foal
  * @param {object|null} options.breedGeneticProfile - the foal's breed
  * @param {() => number} [options.rng] - returns [0, 1)
  * @returns {{ status: 'bred', genome: object }
  *   | { status: 'refused', reason: string, parent?: 'sire'|'dam', error?: Error }} never throws
  */
-export function breedFoalGenes({ sire, dam, foalSex, breedGeneticProfile, rng = Math.random }) {
+export function breedFoalGenes({
+  sire,
+  dam,
+  foalSex,
+  breedName = null,
+  breedGeneticProfile,
+  rng = Math.random,
+}) {
   try {
     const parents = { sire: readyParentGenome(sire), dam: readyParentGenome(dam) };
     for (const [parent, ready] of Object.entries(parents)) {
@@ -113,7 +166,7 @@ export function breedFoalGenes({ sire, dam, foalSex, breedGeneticProfile, rng = 
         return { ...ready, parent };
       }
     }
-    const profile = plainAgoutiProfile(breedGeneticProfile);
+    const profile = withApprovedFounderPairs(plainAgoutiProfile(breedGeneticProfile), breedName);
     const disallowedMap = buildDisallowedMap(breedGeneticProfile);
     const unplaced = [...parents.sire.unplaced, ...parents.dam.unplaced];
     for (let attempt = 0; attempt < maxBreedingAttempts; attempt++) {

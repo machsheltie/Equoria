@@ -13,6 +13,8 @@
  *     seeded by the horse id: every foal of that horse sees the same one, and
  *     nothing is written to the parent. An arrangement a living horse could have
  *     is preferred, and copies that are already known stay as they are;
+ *   - an empty genotype says nothing about the horse, so it is refused, not read as
+ *     a plain bay. The live game rolls such a parent's genes for the foal's breed;
  *   - genes with no known chromosome (an old splash with no exact type) are
  *     handed back apart, because no linkage or phase is known for them
  *     (appearanceFoalGenes.mjs passes them on).
@@ -83,6 +85,10 @@ function settledChromosome(chromosome, chromosomeId, horseId) {
   return { copies, unphasedCalls: [], phaseResolution: 'RESOLVED' };
 }
 
+function isEmptyGenotype(colorGenotype) {
+  return Boolean(colorGenotype) && Object.keys(colorGenotype).length === 0;
+}
+
 function currentGenome({ sex, colorGenotype, appearanceGenome }) {
   const stored = readAppearanceGenomeRecord(appearanceGenome, { colorGenotype, sex });
   if (stored.state === 'current') {
@@ -102,6 +108,9 @@ function currentGenome({ sex, colorGenotype, appearanceGenome }) {
  */
 export function readyParentGenome(parent) {
   try {
+    if (isEmptyGenotype(parent.colorGenotype)) {
+      return refused('parentGenomeUnusable');
+    }
     const { genome, source } = currentGenome(parent);
     if (genome === null) {
       return refused('parentGenomeUnusable');

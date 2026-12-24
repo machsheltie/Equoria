@@ -421,8 +421,8 @@ describe('a gene the breed is approved to start with, though its file does not l
     for (const name of ['Shetland pony', undefined, null]) {
       expect(bred(name)).toMatchObject({ status: 'refused', reason: 'breedRulesUnreachable' });
     }
-    const snowdrop = { ...genes, Sdp_Snowdrop: 'sdp/sdp' };
-    expect(breedOne(row('Stallion', snowdrop), row('Mare', snowdrop), 'Falabella', rng)).toMatchObject({
+    const pearl = { ...genes, Prl_Pearl: 'prl/prl' };
+    expect(breedOne(row('Stallion', pearl), row('Mare', pearl), 'Falabella', rng)).toMatchObject({
       reason: 'breedRulesUnreachable',
     });
     expect(JSON.stringify(profile)).toBe(before);

@@ -37,6 +37,7 @@ import {
   fromLegacyColorGenotype,
   toLegacyColorGenotype,
 } from './legacyColorGenotypeConversion.mjs';
+import { canonicalAllelePair } from './allelePairRules.mjs';
 
 export const appearanceGenomeRecordVersion = 1;
 
@@ -307,6 +308,21 @@ function withLivePearlSpelling(genotype, genome) {
 }
 
 /**
+ * Every pair in the one order the live game writes (canonicalAllelePair): `W4/W20`,
+ * never `W20/W4`, whichever parent gave which. A value that was stored unreadable is
+ * handed back as it was.
+ */
+function withLivePairOrder(genotype, genome) {
+  const raw = new Set(genome.legacyRawValues.map(value => value.legacyLocus));
+  return Object.fromEntries(
+    Object.entries(genotype).map(([locus, pair]) => [
+      locus,
+      raw.has(locus) ? pair : canonicalAllelePair(locus, pair),
+    ]),
+  );
+}
+
+/**
  * The legacy colorGenotype a genome projects to, and whether the projection
  * is verified: nothing but phase and the hair-only genes is lost, and
  * converting the projection forward again gives back the same colour calls,
@@ -318,7 +334,7 @@ function withLivePearlSpelling(genotype, genome) {
 export function projectLegacyColorGenotype(genome) {
   const colourGenome = withoutHairOnlyCalls(genome);
   const { genotype: converted, loss } = toLegacyColorGenotype(colourGenome);
-  const genotype = withLivePearlSpelling(converted, colourGenome);
+  const genotype = withLivePairOrder(withLivePearlSpelling(converted, colourGenome), colourGenome);
   const lost = loss.filter(l => l.code !== 'phaseDropped');
   if (lost.length > 0) {
     return { colorGenotype: genotype, problems: [{ code: 'projectionLoss', loss: lost }] };
