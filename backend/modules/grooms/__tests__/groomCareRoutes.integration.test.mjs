@@ -7,7 +7,10 @@
  *    horse per Eastern game day, and needs a groom who can work (2026-10-20);
  *  - bond starts at 0 and each groom adds +5, capped at 100 (q87, 2026-10-26);
  *  - a foal (days 1..21 of life) follows one band schedule and the player picks
- *    one of the band's activities (q67, q70, 2026-10-26).
+ *    one of the band's activities (q67, q70, 2026-10-26);
+ *  - GroomInteraction and FoalActivity rows are the record of care (BF-07-FINAL, 2026-12-04,
+ *    Equoria-6iqw). Old contract here: a press also added one to the count in Horse.taskLog.
+ *    New: a press adds one FoalActivity row of that type, and the map is gone.
  *
  * Real DB, real HTTP, real auth, real CSRF, no mocks. Scoped fail-loud fixtures.
  */
@@ -28,7 +31,7 @@ import {
   horseRowLock,
   raceBehindLock,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
-import { gameCalendarDate, gameDayBounds } from '../../../utils/gameTime.mjs';
+import { gameCalendarDate, gameDayBounds, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { giveStaffGrowthProfile } from '../../../__tests__/helpers/staffGrowthFixture.mjs';
 
@@ -113,6 +116,12 @@ const post = (owner, url, body = {}) =>
     .set('Cookie', owner.csrf.cookieHeader)
     .send(body);
 
+/** The activity type of every FoalActivity row of one horse. */
+const activityTypesOf = async horse =>
+  (await prisma.foalActivity.findMany({ where: { foalId: horse.id }, orderBy: { id: 'asc' } })).map(
+    row => row.activityType,
+  );
+
 const groomUrl = horse => `/api/v1/grooms/care/${horse.id}/groom`;
 const statusUrl = horse => `/api/v1/grooms/care/${horse.id}`;
 
@@ -175,7 +184,6 @@ describe('groom horse: a grown horse', () => {
     const row = await prisma.horse.findUnique({ where: { id: horse.id } });
     expect(row.bondScore).toBe(45);
     expect(row.daysGroomedInARow).toBe(1);
-    expect(row.taskLog).toEqual({ groomHorse: 1 });
 
     const interactions = await prisma.groomInteraction.findMany({ where: { foalId: horse.id } });
     expect(interactions).toHaveLength(1);
@@ -187,7 +195,7 @@ describe('groom horse: a grown horse', () => {
       bondingChange: 5,
       milestoneWindowId: null,
     });
-    expect(await prisma.foalActivity.count({ where: { foalId: horse.id } })).toBe(1);
+    expect(await activityTypesOf(horse)).toEqual(['groomHorse']);
     const synergy = await prisma.groomHorseSynergy.findFirst({
       where: { horseId: horse.id, groomId: groom.id },
     });
@@ -270,7 +278,7 @@ describe('groom horse: a grown horse', () => {
     });
     await prisma.horse.update({
       where: { id: horse.id },
-      data: { lastGroomed: lateYesterday, daysGroomedInARow: 3, taskLog: { groomHorse: 3 } },
+      data: { lastGroomed: lateYesterday, daysGroomedInARow: 3 },
     });
 
     const res = await post(alice, groomUrl(horse));
@@ -278,8 +286,32 @@ describe('groom horse: a grown horse', () => {
     expect(res.body.data.bond).toBe(25);
     const row = await prisma.horse.findUnique({ where: { id: horse.id } });
     expect(row.daysGroomedInARow).toBe(4);
-    expect(row.taskLog).toEqual({ groomHorse: 4 });
+    // Yesterday's interaction had no activity row, so today's press leaves exactly one.
+    expect(await activityTypesOf(horse)).toEqual(['groomHorse']);
   }, 60000);
+
+  // The care streak allows the configured grace (careStreakGraceDays, 2 game days).
+  it.each([
+    { daysAgo: 2, streak: 4 },
+    { daysAgo: 3, streak: 1 },
+  ])(
+    'a horse last groomed $daysAgo Eastern days ago with a streak of 3 then has $streak',
+    async ({ daysAgo, streak }) => {
+      const horse = await makeHorse(alice, `gap-${daysAgo}`);
+      await assign(alice, horse, await makeGroom(alice, `gap-${daysAgo}-groom`));
+      const tenInTheMorning = 10 * 60 * 60 * 1000;
+      const lastGroomed = new Date(startOfGameDayIndex(gameDayIndex(new Date()) - daysAgo).getTime() + tenInTheMorning);
+      await prisma.horse.update({
+        where: { id: horse.id },
+        data: { lastGroomed, daysGroomedInARow: 3 },
+      });
+
+      expect((await post(alice, groomUrl(horse))).status).toBe(200);
+      const row = await prisma.horse.findUnique({ where: { id: horse.id } });
+      expect(row.daysGroomedInARow).toBe(streak);
+    },
+    60000,
+  );
 
   it('bond never goes past 100', async () => {
     const nearly = await makeHorse(alice, 'cap98', { bondScore: 98 });
@@ -490,9 +522,7 @@ describe('groom horse: foals follow the band schedule', () => {
     });
     const activity = await prisma.foalActivity.findFirst({ where: { foalId: foal.id } });
     expect(activity).toMatchObject({ activityType: 'leading', day: 3 });
-    expect((await prisma.horse.findUnique({ where: { id: foal.id } })).taskLog).toEqual({
-      leading: 1,
-    });
+    expect(await activityTypesOf(foal)).toEqual(['leading']);
   }, 60000);
 
   it('development shows the committed bond, activity and badge together when grooming overlaps', async () => {

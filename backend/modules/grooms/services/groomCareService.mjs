@@ -184,7 +184,6 @@ const horseCareSelect = {
   breedId: true,
   lastGroomed: true,
   daysGroomedInARow: true,
-  taskLog: true,
 };
 
 /**
@@ -270,9 +269,10 @@ function chooseInteractionType(horse, foalCare, activity) {
  * nothing: the daily groom is a player action, so a sold horse is never groomed for its
  * new owner by the old owner's press (no User row is ever taken after the horse). Today's
  * interaction is re-read under that lock, so two presses in flight groom the
- * horse once. The GroomInteraction row, the horse's bond / last groomed /
- * streak / task log, a foal's newly reached bond milestones, the FoalActivity
- * row and the groom-horse synergy row all commit together or not at all.
+ * horse once. Each press writes one GroomInteraction row and one FoalActivity
+ * row. Those two, the horse's bond / last groomed / streak, a foal's newly
+ * reached bond milestones and the groom-horse synergy row all commit together
+ * or not at all.
  *
  * @param {{horseId:number, activity?:string|null, now?:Date, actorUserId?:number|string}} input
  *   actorUserId is the player who pressed; left out, it is the owner read at the start.
@@ -330,11 +330,6 @@ function groomHorseOnce({ horseId, activity, now, actorUserId }) {
         Math.max(0, horse.bondScore) + dailyBondGain + groomBondPoints,
       );
       const bondAdded = newBond - horse.bondScore;
-      const taskLog =
-        horse.taskLog !== null && typeof horse.taskLog === 'object' && !Array.isArray(horse.taskLog)
-          ? { ...horse.taskLog }
-          : {};
-      taskLog[interactionType] = (Number(taskLog[interactionType]) || 0) + 1;
 
       await tx.horse.update({
         where: { id: horseId },
@@ -342,7 +337,6 @@ function groomHorseOnce({ horseId, activity, now, actorUserId }) {
           bondScore: newBond,
           lastGroomed: now,
           daysGroomedInARow: nextStreak(horse.lastGroomed, horse.daysGroomedInARow ?? 0, now),
-          taskLog,
         },
       });
       // A foal's bond milestones are recorded when grooming earns them, in this
@@ -363,8 +357,8 @@ function groomHorseOnce({ horseId, activity, now, actorUserId }) {
           timestamp: now,
         },
       });
-      // FoalActivity is the event log Horse.taskLog caches (Equoria-2emg): the
-      // two are written together so their counts agree.
+      // The press's one FoalActivity row: task counts are derived from these rows
+      // (foalActivityStore.mjs), with no cache beside them (Equoria-6iqw).
       await tx.foalActivity.create({
         data: {
           foalId: horseId,

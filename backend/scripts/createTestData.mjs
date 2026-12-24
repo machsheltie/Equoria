@@ -63,7 +63,6 @@ async function createTestData() {
         focus: 55,
         agility: 60,
         age: 1, // Equoria-9llg/3i1r: horse.age is game-years post Equoria-son6
-        taskLog: {},
         lastGroomed: null,
         daysGroomedInARow: 0,
       },
@@ -86,7 +85,6 @@ async function createTestData() {
         focus: 65,
         agility: 70,
         age: 2, // game-years
-        taskLog: {},
         lastGroomed: null,
         daysGroomedInARow: 0,
       },
@@ -111,7 +109,6 @@ async function createTestData() {
         focus: 85,
         agility: 90,
         age: 4, // game-years
-        taskLog: {},
         lastGroomed: null,
         daysGroomedInARow: 0,
       },

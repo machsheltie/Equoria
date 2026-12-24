@@ -2910,7 +2910,7 @@ Disposition: Announce newly revealed records and render the authoritative visibl
 
 ### FOAL-07 [P2] Current enrichment is missing from the displayed history and availability
 
-**Status 2026-10-28: Done.** The separate FoalTrainingHistory enrichment stream is gone. groomCareService.groomHorse writes GroomInteraction, FoalActivity and Horse.taskLog in one transaction, and availability comes from today's interaction plus foalCareToday (buildCareStatus canGroomToday / todaysActivity).
+**Status 2026-10-28: Done.** The separate FoalTrainingHistory enrichment stream is gone. groomCareService.groomHorse writes GroomInteraction, FoalActivity and Horse.taskLog in one transaction, and availability comes from today's interaction plus foalCareToday (buildCareStatus canGroomToday / todaysActivity). The Horse.taskLog column has since been retired (owner ruling 2026-12-04, BF-07-FINAL, Equoria-6iqw): the press writes GroomInteraction and FoalActivity only.
 
 Evidence locations: `backend/modules/horses/models/foalModel.mjs:279`; `backend/modules/horses/models/foalModel.mjs:94`; `backend/modules/horses/models/foalModel.mjs:109`; `frontend/src/components/breeding/FoalDevelopmentTracker.tsx:276`.
 

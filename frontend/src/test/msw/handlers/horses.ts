@@ -193,7 +193,6 @@ export const horseHandlers = [
         colorGeneticsTested: false,
         bondScore: 0,
         daysGroomedInARow: 0,
-        taskLog: null,
         consecutiveDaysFoalCare: 0,
         lastGroomed: null,
         tack: {},

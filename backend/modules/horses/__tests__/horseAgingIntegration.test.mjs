@@ -14,7 +14,10 @@
  *
  * 📋 BUSINESS RULES TESTED:
  * - Daily aging process triggers birthday detection
- * - A first birthday ages the foal and leaves its traits and task log as they were
+ * - A first birthday ages the foal and leaves its traits as they were
+ *
+ * Owner ruling 2026-12-04 (BF-07-FINAL, Equoria-6iqw): Horse.taskLog is retired. Old contract here: a
+ * birthday also left that count map as it was.
  * - Cron job service orchestrates the complete workflow
  * - Real-world foal development scenarios
  *
@@ -139,8 +142,7 @@ describe('Horse Aging Integration (Equoria-hg9wy — real-DB)', () => {
     // wrote an 'epigenetic_tags' list (bonded, calm, ...) that nothing read; the old cases
     // asserted those tags. Those names are off the owner's 2026-10-27 trait roster, so the
     // evaluation is removed (Equoria-qw4kp): the birthday ages the horse and nothing else.
-    it('ages a foal on its first birthday, records no milestone, and leaves its traits and task log alone', async () => {
-      const taskLog = { trustBuilding: 12, desensitization: 8, earlyTouch: 10 };
+    it('ages a foal on its first birthday, records no milestone, and leaves its traits alone', async () => {
       const traits = { positive: ['athletic'], negative: [], hidden: ['mysteriousLineage'] };
       // dob is 7 game days ago so calculatedAge = floor(7 / 7) = 1 against a stored age of 0.
       const foal = await prisma.horse.create({
@@ -153,7 +155,6 @@ describe('Horse Aging Integration (Equoria-hg9wy — real-DB)', () => {
           userId: testUser.id,
           breedId: testBreed.id,
           bondScore: 85,
-          taskLog,
           daysGroomedInARow: 15,
           epigeneticModifiers: traits,
         }),
@@ -170,7 +171,6 @@ describe('Horse Aging Integration (Equoria-hg9wy — real-DB)', () => {
       const updatedFoal = await prisma.horse.findUnique({ where: { id: foal.id } });
       expect(updatedFoal.age).toBe(1); // game-years: floor(7d / 7) = 1
       expect(updatedFoal.epigeneticModifiers).toEqual(traits);
-      expect(updatedFoal.taskLog).toEqual(taskLog);
     });
 
     it('should handle multiple horses with different birthday scenarios', async () => {
@@ -187,7 +187,6 @@ describe('Horse Aging Integration (Equoria-hg9wy — real-DB)', () => {
               age: 0,
               userId: testUser.id,
               breedId: testBreed.id,
-              taskLog: { trustBuilding: 6, desensitization: 4 },
               daysGroomedInARow: 8,
               epigeneticModifiers: { positive: [], negative: [], hidden: [] },
             }),
@@ -365,7 +364,6 @@ describe('Horse Aging Integration (Equoria-hg9wy — real-DB)', () => {
               age: 0, // floor(7/7)=1 > 0 → birthday
               userId: testUser.id,
               breedId: testBreed.id,
-              taskLog: {},
               epigeneticModifiers: { positive: [], negative: [], hidden: [] },
             }),
           }),

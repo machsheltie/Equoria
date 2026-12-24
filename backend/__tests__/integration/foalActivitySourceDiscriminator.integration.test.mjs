@@ -3,21 +3,24 @@
  * (Equoria-8yhe3).
  *
  * Background: FoalActivity has two DISJOINT-BY-DESIGN writers (Equoria-2emg):
- *   - groomCareService.groomHorse        -> taskLog-driving GROOM stream
+ *   - groomCareService.groomHorse        -> the counted GROOM stream
  *   - foalModel.completeActivity         -> legacy foal ENRICHMENT-day stream
  *     (writer removed in Equoria-fr2kg; its existing rows remain, so the
  *     exclusion proved here still matters)
  * Pre-8yhe3, deriveTaskCountsFromActivities did a blind groupBy(activityType)
  * with NO source filter, so the disjointness was an UNENFORCED naming
  * convention. If an enrichment activityType ever collided with a groom
- * interactionType, the enrichment rows would inflate that taskLog key via the
- * reconcile Math.max merge — a real double-count vector into trait-driving
- * counts.
+ * interactionType, the enrichment rows would inflate that task's count.
  *
  * 8yhe3 adds a `source` discriminator and filters the derivation to the groom
  * stream (NULL legacy rows count as groom; enrichment rows are EXCLUDED). These
  * sentinels PROVE the enforcement fires: a planted enrichment-source row with
  * an activityType that COLLIDES with a counted groom key is NOT counted.
+ *
+ * Owner ruling 2026-12-04 (BF-07-FINAL, Equoria-6iqw): Horse.taskLog is retired.
+ * Old contract here: enrichment rows never raised a count, in the rows or in that
+ * map (checked through reconcileTaskLogFromActivities). New: the same for the rows,
+ * the only record; the reconcile case went with the function.
  *
  * Real canonical DB, no mocks (CLAUDE.md Testing Philosophy). Cleanup is
  * strictly id-scoped (CLAUDE.md §2).
@@ -37,7 +40,6 @@ import {
   groomInteractionSource,
   deriveTaskCountsFromActivities,
   deriveTotalActivityCount,
-  reconcileTaskLogFromActivities,
 } from '../../modules/grooms/services/foalActivityStore.mjs';
 import { testHorseData } from '../helpers/createTestHorse.mjs';
 
@@ -71,7 +73,6 @@ beforeAll(async () => {
       dateOfBirth: new Date(),
       age: 0,
       userId: user.id,
-      taskLog: {},
     }),
   });
 }, 30000);
@@ -115,7 +116,7 @@ describe('FoalActivity source-discriminator enforcement (Equoria-8yhe3)', () => 
     const derived = await deriveTaskCountsFromActivities(foal.id);
     // Enforcement fires: count is 2 (groom rows only), NOT 3.
     // Without the source filter this would be 3 — the planted enrichment row
-    // would have leaked into the trait-driving count.
+    // would have leaked into the count.
     expect(derived[collisionTask]).toBe(2);
 
     // deriveTotalActivityCount is also source-scoped: 2 groom rows, NOT 3.
@@ -143,29 +144,6 @@ describe('FoalActivity source-discriminator enforcement (Equoria-8yhe3)', () => 
     expect(derived.legacyNullTask).toBe(1);
     // And the collision groom count is still exactly 2 (enrichment still excluded).
     expect(derived[collisionTask]).toBe(2);
-  });
-
-  it('reconcile derives the groom-only floor (enrichment collision does NOT inflate taskLog) and is idempotent', async () => {
-    const first = await reconcileTaskLogFromActivities(foal.id);
-    expect(first.changed).toBe(true);
-    // taskLog reflects groom-only counts: the collision key is 2, NOT 3.
-    expect(first.after[collisionTask]).toBe(2);
-    expect(first.after.legacyNullTask).toBe(1);
-
-    // Persisted cache matches the source-filtered derivation (no double-count).
-    const horse = await prisma.horse.findUnique({
-      where: { id: foal.id },
-      select: { taskLog: true },
-    });
-    const derived = await deriveTaskCountsFromActivities(foal.id);
-    for (const [task, count] of Object.entries(derived)) {
-      expect(horse.taskLog[task]).toBe(count);
-    }
-
-    // Idempotent: a second reconcile is a no-op.
-    const second = await reconcileTaskLogFromActivities(foal.id);
-    expect(second.changed).toBe(false);
-    expect(second.before).toEqual(second.after);
   });
 
   it('counts rows stored with the camelCase source the 3f migration writes (Equoria-pjvp8.4)', async () => {

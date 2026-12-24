@@ -182,7 +182,6 @@ async function seedPerformanceHorses() {
           gaited: Math.floor(Math.random() * 100),
         },
         epigeneticModifiers: { positive: [], negative: [], hidden: [] },
-        taskLog: {},
         lastGroomed: new Date(),
       });
     }

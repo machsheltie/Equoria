@@ -1,30 +1,18 @@
 /**
- * Foal Task Log and Streak Data Test Suite
- * Tests for foal taskLog storage and consecutive days streak tracking
- *
- * 🎯 FEATURES TESTED:
- * - Task log JSON structure and storage in database
- * - Consecutive days foal care streak tracking
- * - Last care date timestamp management
- * - Task repetition history for trait evaluation
- * - Streak-based bonus logic
- * - Grace period handling for streak maintenance
- *
- * 🔧 DEPENDENCIES:
- * - Horse model with taskLog, consecutiveDaysFoalCare, lastGroomed fields
- * - Prisma database operations
- * - Task influence configuration for validation
+ * Foal Care Streak Data Test Suite
+ * Storage of the care streak count and the last care date.
  *
  * 📋 BUSINESS RULES TESTED:
- * - Task log stores task repetition counts as JSON: {"desensitization": 3, "earlyTouch": 5}
  * - Consecutive days counter tracks unbroken care streaks
  * - Last care date enables grace period calculations
- * - Streak data supports the streak bonus mechanics
- * - Task history enables trait evaluation and development tracking
  *
- * 🧪 TESTING APPROACH:
- * - Mock: Database operations when testing utility functions
- * - Real: Database schema, JSON storage, date calculations, business logic
+ * Owner ruling 2026-12-04 (BF-07-FINAL, Equoria-6iqw): Horse.taskLog is retired; FoalActivity and
+ * GroomInteraction rows are the record of care. Old contract here (file
+ * foalTaskLogStreakData.test.mjs): the Horse row also stored a {task: count} map. The cases that
+ * only stored that map are removed, and the combined, null and data-type cases keep their streak and
+ * date checks.
+ *
+ * 🧪 TESTING APPROACH: real database, no mocks.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
@@ -34,7 +22,7 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
-describe('Foal Task Log and Streak Data', () => {
+describe('Foal Care Streak Data', () => {
   // Reference date anchor for all test date calculations
   const referenceDate = new Date('2025-06-01T12:00:00Z');
 
@@ -73,12 +61,12 @@ describe('Foal Task Log and Streak Data', () => {
     testUser = await prisma.user.create({
       data: {
         emailVerified: true,
-        id: `test-user-task-log-streak-${uniqueSuffix}`,
-        username: `tasklogstreakuser_${uniqueSuffix}`,
-        email: `tasklogstreak_${uniqueSuffix}@example.com`,
+        id: `test-user-care-streak-${uniqueSuffix}`,
+        username: `carestreakuser_${uniqueSuffix}`,
+        email: `carestreak_${uniqueSuffix}@example.com`,
         password: 'TestPassword123!',
-        firstName: 'Task',
-        lastName: 'Logger',
+        firstName: 'Care',
+        lastName: 'Streak',
         money: 1000,
       },
     });
@@ -87,7 +75,7 @@ describe('Foal Task Log and Streak Data', () => {
     testFoal = await prisma.horse.create({
       data: await testHorseData(prisma, {
         ...fixtureColor(),
-        name: 'Test Foal Task Log',
+        name: 'Test Foal Care Streak',
         sex: 'Colt',
         dateOfBirth: gameCalendarDate(new Date(), -365), // 1 real year ago
         age: 1, // game-years (post Equoria-son6: Horse.age is game-years, not days)
@@ -95,7 +83,6 @@ describe('Foal Task Log and Streak Data', () => {
           connect: { id: testUser.id },
         },
         bondScore: 50,
-        taskLog: null,
         // consecutiveDaysFoalCare omitted — schema default 0 (`Int @default(0)`, NOT NULL)
         lastGroomed: null,
       }),
@@ -109,109 +96,6 @@ describe('Foal Task Log and Streak Data', () => {
       await prisma.user.deleteMany({ where: { id: testUser.id } });
     }
   }, 120000); // 120s — DB operations can be slow under full-suite --runInBand load
-
-  describe('Task Log JSON Storage', () => {
-    it('should initialize with null task log', async () => {
-      const foal = await prisma.horse.findUnique({
-        where: { id: testFoal.id },
-      });
-
-      expect(foal.taskLog).toBeNull();
-    });
-
-    it('should store task log as JSON object', async () => {
-      const taskLog = {
-        desensitization: 3,
-        earlyTouch: 5,
-        trustBuilding: 2,
-      };
-
-      await prisma.horse.update({
-        where: { id: testFoal.id },
-        data: { taskLog },
-      });
-
-      const updatedFoal = await prisma.horse.findUnique({
-        where: { id: testFoal.id },
-      });
-
-      expect(updatedFoal.taskLog).toEqual(taskLog);
-    });
-
-    it('should handle empty task log object', async () => {
-      const taskLog = {};
-
-      await prisma.horse.update({
-        where: { id: testFoal.id },
-        data: { taskLog },
-      });
-
-      const updatedFoal = await prisma.horse.findUnique({
-        where: { id: testFoal.id },
-      });
-
-      expect(updatedFoal.taskLog).toEqual({});
-    });
-
-    it('should update existing task counts', async () => {
-      // Initial task log
-      const initialTaskLog = {
-        desensitization: 2,
-        earlyTouch: 1,
-      };
-
-      await prisma.horse.update({
-        where: { id: testFoal.id },
-        data: { taskLog: initialTaskLog },
-      });
-
-      // Update with new counts
-      const updatedTaskLog = {
-        desensitization: 3, // Incremented
-        earlyTouch: 1, // Unchanged
-        trustBuilding: 1, // New task
-      };
-
-      await prisma.horse.update({
-        where: { id: testFoal.id },
-        data: { taskLog: updatedTaskLog },
-      });
-
-      const foal = await prisma.horse.findUnique({
-        where: { id: testFoal.id },
-      });
-
-      expect(foal.taskLog).toEqual(updatedTaskLog);
-    });
-
-    it('should handle complex task log with all foal tasks', async () => {
-      const comprehensiveTaskLog = {
-        // Enrichment tasks
-        desensitization: 5,
-        trustBuilding: 8,
-        showgroundExposure: 3,
-        // Grooming tasks
-        earlyTouch: 6,
-        hoofHandling: 4,
-        tyingPractice: 2,
-        spongeBath: 3,
-        coatCheck: 5,
-        maneTailGrooming: 2,
-      };
-
-      await prisma.horse.update({
-        where: { id: testFoal.id },
-        data: { taskLog: comprehensiveTaskLog },
-      });
-
-      const foal = await prisma.horse.findUnique({
-        where: { id: testFoal.id },
-      });
-
-      expect(foal.taskLog).toEqual(comprehensiveTaskLog);
-      expect(Object.keys(foal.taskLog)).toHaveLength(9);
-    });
-  });
 
   describe('Consecutive Days Foal Care Tracking', () => {
     it('should initialize with zero consecutive days', async () => {
@@ -351,18 +235,13 @@ describe('Foal Task Log and Streak Data', () => {
     });
   });
 
-  describe('Combined Task Log and Streak Data', () => {
+  describe('Combined Streak Data', () => {
     it('should update all foal care fields together', async () => {
-      const taskLog = {
-        desensitization: 3,
-        earlyTouch: 5,
-      };
       const consecutiveDays = 6;
 
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
-          taskLog,
           consecutiveDaysFoalCare: consecutiveDays,
           lastGroomed: lastCareDate,
         },
@@ -372,7 +251,6 @@ describe('Foal Task Log and Streak Data', () => {
         where: { id: testFoal.id },
       });
 
-      expect(foal.taskLog).toEqual(taskLog);
       expect(foal.consecutiveDaysFoalCare).toBe(consecutiveDays);
       expect(foal.lastGroomed).toEqual(lastCareDate);
     });
@@ -382,27 +260,24 @@ describe('Foal Task Log and Streak Data', () => {
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
-          taskLog: { trustBuilding: 1 },
           consecutiveDaysFoalCare: 1,
           lastGroomed: day1Date,
         },
       });
 
-      // Day 3: Second care session (different task)
+      // Day 3: Second care session
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
-          taskLog: { trustBuilding: 1, desensitization: 1 },
           consecutiveDaysFoalCare: 2,
           lastGroomed: day3Date,
         },
       });
 
-      // Day 5: Third care session (repeat task)
+      // Day 5: Third care session
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
-          taskLog: { trustBuilding: 2, desensitization: 1 },
           consecutiveDaysFoalCare: 3,
           lastGroomed: day5Date,
         },
@@ -412,31 +287,25 @@ describe('Foal Task Log and Streak Data', () => {
         where: { id: testFoal.id },
       });
 
-      expect(foal.taskLog).toEqual({
-        trustBuilding: 2,
-        desensitization: 1,
-      });
       expect(foal.consecutiveDaysFoalCare).toBe(3);
       expect(foal.lastGroomed).toEqual(day5Date);
     });
 
-    it('should handle streak reset with task log preservation', async () => {
-      // Build up task log and streak
+    it('should reset the streak and keep the last care date', async () => {
+      // Build up a streak
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
-          taskLog: { trustBuilding: 5, earlyTouch: 3 },
           consecutiveDaysFoalCare: 7,
           lastGroomed: day7Date,
         },
       });
 
-      // Reset streak but keep task log (missed days)
+      // Reset the streak (missed days)
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
           consecutiveDaysFoalCare: 0,
-          // taskLog remains unchanged
           // lastGroomed could be updated or remain for grace period logic
         },
       });
@@ -445,7 +314,6 @@ describe('Foal Task Log and Streak Data', () => {
         where: { id: testFoal.id },
       });
 
-      expect(foal.taskLog).toEqual({ trustBuilding: 5, earlyTouch: 3 });
       expect(foal.consecutiveDaysFoalCare).toBe(0);
       expect(foal.lastGroomed).toEqual(day7Date);
     });
@@ -453,11 +321,10 @@ describe('Foal Task Log and Streak Data', () => {
 
   describe('Data Integrity and Edge Cases', () => {
     it('should handle null values gracefully (nullable fields null; non-nullable streak rejects null)', async () => {
-      // taskLog (Json?) and lastGroomed (DateTime?) are nullable in the schema.
+      // lastGroomed (DateTime?) is nullable in the schema.
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
-          taskLog: null,
           lastGroomed: null,
         },
       });
@@ -466,7 +333,6 @@ describe('Foal Task Log and Streak Data', () => {
         where: { id: testFoal.id },
       });
 
-      expect(foal.taskLog).toBeNull();
       expect(foal.lastGroomed).toBeNull();
 
       // consecutiveDaysFoalCare is `Int @default(0)` (NOT NULL) in
@@ -507,34 +373,10 @@ describe('Foal Task Log and Streak Data', () => {
       expect(foal.consecutiveDaysFoalCare).toBe(-1);
     });
 
-    it('should handle very large task counts', async () => {
-      const largeTaskLog = {
-        trustBuilding: 999,
-        desensitization: 500,
-      };
-
-      await prisma.horse.update({
-        where: { id: testFoal.id },
-        data: { taskLog: largeTaskLog },
-      });
-
-      const foal = await prisma.horse.findUnique({
-        where: { id: testFoal.id },
-      });
-
-      expect(foal.taskLog).toEqual(largeTaskLog);
-    });
-
     it('should preserve data types correctly', async () => {
-      const taskLog = {
-        trustBuilding: 5,
-        earlyTouch: 3,
-      };
-
       await prisma.horse.update({
         where: { id: testFoal.id },
         data: {
-          taskLog,
           consecutiveDaysFoalCare: 7,
           lastGroomed: new Date(), // Set a date for testing
         },
@@ -545,8 +387,6 @@ describe('Foal Task Log and Streak Data', () => {
       });
 
       // Verify data types
-      expect(typeof foal.taskLog).toBe('object');
-      expect(typeof foal.taskLog.trustBuilding).toBe('number');
       expect(typeof foal.consecutiveDaysFoalCare).toBe('number');
       // Use constructor.name check to avoid cross-realm Date mismatch with --experimental-vm-modules
       expect(foal.lastGroomed?.constructor?.name).toBe('Date');

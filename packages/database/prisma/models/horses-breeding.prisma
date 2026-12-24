@@ -103,8 +103,7 @@ model Horse {
   bondScore               Int                   @default(0)
   /// Groom bonding: consecutive-day care streak
   daysGroomedInARow       Int                   @default(0)
-  /// Foal task logging and streak tracking
-  taskLog                 Json?
+  /// Foal care streak tracking
   consecutiveDaysFoalCare Int                   @default(0)
   lastGroomed             DateTime?
   /// Game mechanics
@@ -413,10 +412,10 @@ model FoalActivity {
   bondingChange Int
   description   String
   /// Stream-source discriminator (Equoria-8yhe3). ENFORCES the disjointness of
-  /// the two FoalActivity writers so the taskLog-count derivation can never
-  /// silently absorb a foreign stream. Values: 'groomInteraction' (the
-  /// taskLog-driving groom path) and 'enrichmentActivity' (the legacy foal
-  /// enrichment-day system, which does NOT feed taskLog). Nullable for legacy
+  /// the two FoalActivity writers so the task-count derivation can never
+  /// silently absorb a foreign stream. Values: 'groomInteraction' (the counted
+  /// groom path) and 'enrichmentActivity' (the legacy foal enrichment-day
+  /// system, whose rows are not counted). Nullable for legacy
   /// pre-8yhe3 rows: a NULL source is treated as 'groomInteraction' by the
   /// derivation (the only writer that wrote canonical rows before this column
   /// existed was recordInteraction). See foalActivityStore.mjs.
