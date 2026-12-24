@@ -26,7 +26,7 @@
  *
  * Equoria-iuh05: during a training cooldown the Train button says when the
  * horse can train, on as many lines as the screen needs, and names no price;
- * a horse too old to train is offered no trainer (hooks/useTrainingCooldown).
+ * a horse too old to train has no Train button (hooks/useTrainingCooldown).
  */
 
 import React from 'react';

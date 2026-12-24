@@ -44,6 +44,7 @@ import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import Currency from '@/components/ui/Currency';
 // Equoria-8cnzr — single error-taxonomy mapping point. Turns a thrown transport
 // error into user-safe copy so a raw server body message is never rendered (§3).
+import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
@@ -93,12 +94,14 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
   const assignMutation = useAssignTrainer();
   const dismissMutation = useDismissTrainer();
   const {
-    data: horses,
+    data: allHorses,
     isLoading: horsesLoading,
     isError: horsesError,
     error: horsesErrorObj,
     refetch: refetchHorses,
   } = useHorses();
+  // A trainer is no use to a horse too old to train (Equoria-tvpa2).
+  const horses = allHorses?.filter((horse) => !isTooOldToTrain(horse.age));
 
   const finalTrainers: TrainerEntry[] = trainers ?? [];
   const finalAssignments: TrainerAssignmentEntry[] = assignments ?? [];

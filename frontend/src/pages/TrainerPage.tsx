@@ -41,6 +41,7 @@ import {
 import TrainerPersonalityBadge, {
   getTrainerPersonalityInfo,
 } from '@/components/trainer/TrainerPersonalityBadge';
+import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
   actionMessageFor,
@@ -327,11 +328,13 @@ const TrainerPage: React.FC = () => {
                     className="w-full"
                   >
                     <option value="">Choose a horse</option>
-                    {(horses ?? []).map((horse) => (
-                      <option key={horse.id} value={String(horse.id)}>
-                        {horse.name}
-                      </option>
-                    ))}
+                    {(horses ?? [])
+                      .filter((horse) => !isTooOldToTrain(horse.age))
+                      .map((horse) => (
+                        <option key={horse.id} value={String(horse.id)}>
+                          {horse.name}
+                        </option>
+                      ))}
                   </Select>
                 </div>
               )}

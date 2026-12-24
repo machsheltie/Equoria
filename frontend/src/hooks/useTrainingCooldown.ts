@@ -61,9 +61,9 @@ export function useTrainingCooldown(
 export type TrainOffer = 'none' | 'assignTrainer' | 'wait' | 'train';
 
 /**
- * What a Train button offers. A horse too old to train is offered no trainer
- * and promised no next day; otherwise a horse without a trainer is offered one
- * (q81), and a resting horse is told when it can train.
+ * What a Train button offers. A horse too old to train is offered nothing, with
+ * a trainer or without (Equoria-tvpa2); otherwise a horse without a trainer is
+ * offered one (q81), and a resting horse is told when it can train.
  */
 export function trainOffer({
   age,
@@ -74,7 +74,7 @@ export function trainOffer({
   needsTrainer: boolean;
   cooldown: string | null;
 }): TrainOffer {
-  const tooOld = isTooOldToTrain(age);
-  if (needsTrainer) return tooOld ? 'none' : 'assignTrainer';
-  return cooldown && !tooOld ? 'wait' : 'train';
+  if (isTooOldToTrain(age)) return 'none';
+  if (needsTrainer) return 'assignTrainer';
+  return cooldown ? 'wait' : 'train';
 }

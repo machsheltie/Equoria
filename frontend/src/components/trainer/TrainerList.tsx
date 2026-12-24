@@ -44,6 +44,7 @@ import { Select } from '@/components/ui/form';
 import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
+import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
   actionMessageFor,
@@ -263,11 +264,13 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
             className="w-full sm:max-w-xs"
           >
             <option value="">Choose a horse</option>
-            {(horses ?? []).map((horse) => (
-              <option key={horse.id} value={String(horse.id)}>
-                {horse.name}
-              </option>
-            ))}
+            {(horses ?? [])
+              .filter((horse) => !isTooOldToTrain(horse.age))
+              .map((horse) => (
+                <option key={horse.id} value={String(horse.id)}>
+                  {horse.name}
+                </option>
+              ))}
           </Select>
         </Surface>
       )}

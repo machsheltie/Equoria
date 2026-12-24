@@ -54,6 +54,8 @@ const hiredTrainer = {
 const horses = [
   { id: 7, name: 'Thunder', breed: { id: 1, name: 'Thoroughbred' }, age: 5 },
   { id: 9, name: 'Comet', breed: { id: 1, name: 'Thoroughbred' }, age: 6 },
+  // Too old to train, so no trainer's list offers her (Equoria-tvpa2).
+  { id: 11, name: 'Old Bess', breed: { id: 1, name: 'Thoroughbred' }, age: 21 },
 ];
 
 function stubReads() {
@@ -173,6 +175,7 @@ describe('TrainerPage — a trainer on offer (Equoria-r8a6h q82)', () => {
     await waitFor(() =>
       expect(within(picker).getByRole('option', { name: /Comet/ })).toBeInTheDocument()
     );
+    expect(within(picker).queryByRole('option', { name: /Old Bess/ })).not.toBeInTheDocument();
     await user.selectOptions(picker, '9');
     expect(confirm).toBeEnabled();
   });

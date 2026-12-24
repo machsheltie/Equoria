@@ -141,7 +141,7 @@ describe('Quick Actions Train button on cooldown', () => {
   });
 });
 
-describe('A horse of 21 or older is offered no trainer', () => {
+describe('A horse of 21 or older is offered no training', () => {
   it('has no Train or Assign Trainer button in Quick Actions', async () => {
     stubReads({ trainer: false });
     renderWith(bar(horseWith({ age: 21, inFoalSinceDate: '2026-12-20T00:00:00Z' })));
@@ -151,12 +151,28 @@ describe('A horse of 21 or older is offered no trainer', () => {
     expect(screen.getByTestId('action-enter-competition')).toBeInTheDocument();
   });
 
-  it('is promised no next training day', async () => {
-    stubReads({ status: cooldownUntil(nextTraining) });
-    const { queryClient } = renderWith(bar(horseWith({ age: 21 })));
+  // Equoria-tvpa2: only a mare in foal still has a trainer at 21. Before, she
+  // was offered "Train Horse 250 EQ".
+  it.each([
+    ['rested', null],
+    ['on cooldown', nextTraining],
+  ])('has no Train button or price with a trainer either, %s', async (_name, nextEligibleDate) => {
+    stubReads({ status: () => ok([{ discipline: 'Dressage', nextEligibleDate }]) });
+    const mare = horseWith({ age: 21, inFoalSinceDate: '2026-12-20T00:00:00Z' });
+    const { queryClient } = renderWith(bar(mare));
 
     await settled(queryClient);
-    expect(screen.getByTestId('action-train')).not.toHaveTextContent('Can train');
+    expect(screen.queryByTestId('action-train')).not.toBeInTheDocument();
+    expect(screen.getByTestId('horse-action-bar')).not.toHaveTextContent(/Train|250/);
+  });
+
+  it('keeps Train and the price at 20', async () => {
+    stubReads();
+    renderWith(bar(horseWith({ age: 20 })));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('action-train')).toHaveTextContent(/Train Horse\s*250/)
+    );
   });
 
   it('has no Assign Trainer link in Care Team', async () => {
