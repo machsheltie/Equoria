@@ -176,7 +176,7 @@ describe('HorseTraderPage — success path', () => {
     expect(success).toHaveTextContent('Lightning Strike');
 
     const stableLink = screen.getByRole('link', { name: /view in stable/i });
-    expect(stableLink).toHaveAttribute('href', '/stable');
+    expect(stableLink).toHaveAttribute('href', '/');
   });
 });
 

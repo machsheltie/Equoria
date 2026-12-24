@@ -103,11 +103,11 @@ describe('the saved place', () => {
   beforeEach(() => sessionStorage.clear());
 
   it('gives the plain roster when there is none, or when it is junk', () => {
-    expect(rosterReturnPath()).toBe('/stable');
+    expect(rosterReturnPath()).toBe('/');
     for (const junk of ['{', 'null', '3', '{"search":4}']) {
       sessionStorage.setItem('equoria:rosterPlace', junk);
       expect(readRosterPlace()).toBeNull();
-      expect(rosterReturnPath()).toBe('/stable');
+      expect(rosterReturnPath()).toBe('/');
     }
     sessionStorage.setItem('equoria:rosterPlace', '{"search":"barn=mares","page":-2}');
     expect(readRosterPlace()).toEqual({ search: 'barn=mares', page: 1, scroll: 0 });
@@ -115,7 +115,7 @@ describe('the saved place', () => {
 
   it('gives the last roster address', () => {
     saveRosterPlace({ search: 'barn=mares&refine=open', page: 2, scroll: 640 });
-    expect(rosterReturnPath()).toBe('/stable?barn=mares&refine=open');
+    expect(rosterReturnPath()).toBe('/?barn=mares&refine=open');
   });
 });
 

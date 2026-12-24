@@ -91,7 +91,7 @@ describe('OnboardingPage finish -> spotlight tour hand-off (Equoria-bvddn.31)', 
             <OnboardingSpotlight />
             <Routes>
               <Route path="/onboarding" element={<OnboardingPage />} />
-              <Route path="/stable" element={<div>Stable page</div>} />
+              <Route path="/" element={<div>Stable page</div>} />
             </Routes>
           </MemoryRouter>
         </AuthProvider>
@@ -106,6 +106,7 @@ describe('OnboardingPage finish -> spotlight tour hand-off (Equoria-bvddn.31)', 
     // The spotlight appears immediately from the cache write (step 1 of the tour).
     expect(await screen.findByText(/Step 1 of 10/)).toBeInTheDocument();
     expect(screen.getByText(/collecting your week.s pay/i)).toBeInTheDocument();
+    expect(screen.getByText('Stable page')).toBeInTheDocument();
 
     const cached = queryClient.getQueryData<{ user: typeof newPlayer }>(['profile']);
     expect(cached?.user.completedOnboarding).toBe(false);

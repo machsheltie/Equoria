@@ -152,7 +152,7 @@ describe('HorseDetailPage while the horse is read (Equoria-ooh8s)', () => {
     const loading = screen.getByLabelText('Loading horse details');
     expect(within(loading).getByRole('link', { name: 'Back to Horse List' })).toHaveAttribute(
       'href',
-      '/stable'
+      '/'
     );
   });
 });
