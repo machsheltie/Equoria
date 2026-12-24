@@ -17,6 +17,7 @@
  * ../rules/conformationClassRules.mjs.
  */
 
+import { groomingProductsOn } from '../../economy/index.mjs';
 import { activeTraitSet } from '../../horses/index.mjs';
 import {
   calendarDateDayIndex,
@@ -35,6 +36,7 @@ import {
   movementScoreOrNull,
   overallConformationOrNull,
   readinessRule,
+  scheduledRunDayIndex,
   showHandlingPoints,
   showHandlingRule,
   turnoutPoints,
@@ -57,7 +59,8 @@ export const conformationScoringHorseSelect = Object.freeze({
   // Only the horse's active (shown) traits can match a groom's trait item (Q-G6-FINAL).
   epigeneticModifiers: true,
   dateOfBirth: true,
-  // The halter and lead rope places (Equoria-2ioxx, conformationTackPoints).
+  // The halter and lead rope places (Equoria-2ioxx, conformationTackPoints) and the
+  // grooming products used on the horse (Equoria-gfgdh, groomingProductsOn).
   tack: true,
   // Health at the run (the one health mapping, horseHealthGrade).
   age: true,
@@ -247,6 +250,9 @@ export async function freezeConformationEntries(tx, show, resolved, { now, rng }
       .map(a => pairKey(a.groomId, a.foalId)),
   );
 
+  // Fixed by the show, so a late run counts the same grooming products (Q-DESK-975).
+  const showNight = scheduledRunDayIndex(show.closeDate);
+
   return resolved.map(({ entry, horse, groom }) => {
     let showHandling = snapshotShowHandling(entry.groomSnapshot);
     let showHandlingSource = 'entry';
@@ -288,6 +294,7 @@ export async function freezeConformationEntries(tx, show, resolved, { now, rng }
         groomedFoalDays,
         foalPoints: foalHandlingPoints({ bornInGame, groomedFoalDays }),
       },
+      items: groomingProductsOn(horse.tack, showNight),
       tackPoints: conformationTackPoints(horse.tack),
       healthPercent: healthScorePercent(horse, now),
       luckPercent: rollLuckPercent(rng),

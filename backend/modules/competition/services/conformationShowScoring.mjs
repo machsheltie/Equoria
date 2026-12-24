@@ -13,7 +13,8 @@
  *   base  = 0.50 x overall conformation + 0.20 x movement + 0.15 x Presentation
  *         + temperament (10 / 5 / 0) + 0.05 x bond
  *   Presentation = Show Handling (0..35) + Turnout (0..35)
- *                + Handling Readiness (0..20) + Items (0..10, nothing approved yet: 0)
+ *                + Handling Readiness (0..20) + Items (0..10, the grooming products
+ *                  active on the show night, Q-DESK-975)
  *   final = round((base + halter and lead rope points) x (1 + (health% + luck%) / 100))
  * Fractions are kept until that one rounding (x.5 up). The halter and lead rope
  * join the base before the percentages, as a saddle and bridle do in a ridden
@@ -25,11 +26,7 @@
 import logger from '../../../utils/logger.mjs';
 
 import { calculateOverallConformation } from '../../horses/index.mjs';
-import {
-  conformationBaseScore,
-  presentationItemsPoints,
-  presentationPoints,
-} from '../rules/conformationShowRules.mjs';
+import { conformationBaseScore, presentationPoints } from '../rules/conformationShowRules.mjs';
 import { applyPercentTerms } from './competitionScoring.mjs';
 
 // ---------------------------------------------------------------------------
@@ -76,7 +73,8 @@ export function calculateConformationScore(conformationScores) {
  *
  * @param {{ conformation: number, movement: number, temperamentPoints: number,
  *   bond: number, showHandling: { points: number }, turnout: { points: number },
- *   readiness: { familiarityPoints: number, foalPoints: number }, tackPoints: number,
+ *   readiness: { familiarityPoints: number, foalPoints: number },
+ *   items?: { points: number }, tackPoints: number,
  *   healthPercent: number, luckPercent: number }} f - every input, read at the run
  * @returns {{ finalScore: number, base: number, presentation: number, itemsPoints: number }}
  * @throws {Error} when a core input is missing: broken data is held, never scored
@@ -97,11 +95,14 @@ export function calculateConformationShowScore(f) {
       throw new Error(`Conformation score input ${key} is missing`);
     }
   }
+  // An entry frozen before the grooming products existed has none.
+  const itemsPoints = f.items?.points ?? 0;
   const presentation = presentationPoints({
     showHandling: f.showHandling.points,
     turnout: f.turnout.points,
     familiarity: f.readiness.familiarityPoints,
     foalHandling: f.readiness.foalPoints,
+    items: itemsPoints,
   });
   const base = conformationBaseScore({
     conformation: f.conformation,
@@ -118,7 +119,7 @@ export function calculateConformationShowScore(f) {
     finalScore,
     base,
     presentation,
-    itemsPoints: presentationItemsPoints,
+    itemsPoints,
     tackPoints: f.tackPoints ?? 0,
   };
 }

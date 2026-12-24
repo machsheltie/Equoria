@@ -7,7 +7,8 @@
  * 7 days before the run), Q-DESK-480/481 (Readiness 10 familiarity + 10 foal days,
  * half points only for history that could not be recorded), Q-DESK-483 (gaited
  * horses' special gaits are a fifth gait), Q-DESK-530/531 (halter and lead rope flat
- * on top, like tack). Pure functions: no database, no mocks.
+ * on top, like tack), Q-DESK-975 (the grooming products fill the Items part, at most
+ * 10). Pure functions: no database, no mocks.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -23,7 +24,6 @@ import {
   turnoutPoints,
   familiarityPoints,
   foalHandlingPoints,
-  presentationItemsPoints,
   presentationPoints,
   conformationBaseScore,
   scheduledRunDayIndex,
@@ -33,9 +33,10 @@ import {
   groomFamiliarityLiveAt,
 } from '../rules/conformationShowRules.mjs';
 import { calculateConformationShowScore } from '../services/conformationShowScoring.mjs';
+import { groomingProductsOn } from '../../economy/index.mjs';
 import { showHandlingFor } from '../services/conformationShowInputs.mjs';
 import { horseTemperamentValues } from '../../../constants/schema.mjs';
-import { gameDayIndex } from '../../../utils/gameTime.mjs';
+import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import nightlyShowExecutionJob from '../../../services/jobs/nightlyShowExecutionJob.mjs';
 
 const regions = score => ({
@@ -207,9 +208,61 @@ describe('Turnout (Q-DESK-479) and Readiness (Q-DESK-480/481)', () => {
     expect(foalHandlingPoints({ bornInGame: false, groomedFoalDays: 0 })).toBe(5);
   });
 
-  it('the 10-point Items part pays nothing until an item is approved (halters sit on top)', () => {
-    expect(presentationItemsPoints).toBe(0);
-    expect(presentationPoints({ showHandling: 35, turnout: 35, familiarity: 10, foalHandling: 10 })).toBe(90);
+  it('the Items part pays the active grooming products, at most 10, and 0 without one (Q-DESK-975)', () => {
+    const rest = { showHandling: 35, turnout: 35, familiarity: 10, foalHandling: 10 };
+    expect(presentationPoints(rest)).toBe(90);
+    expect(presentationPoints({ ...rest, items: 10 })).toBe(100);
+
+    const day = gameDayIndex(new Date('2026-12-21T17:00:00Z'));
+    const pointsOf = (...keys) =>
+      groomingProductsOn(
+        { groomingProducts: Object.fromEntries(keys.map(k => [k, { usedAt: '2026-12-21T17:00:00Z' }])) },
+        day,
+      ).points;
+    expect(pointsOf()).toBe(0);
+    expect(pointsOf('coatOil')).toBe(4);
+    expect(pointsOf('maneTailConditioner')).toBe(3);
+    expect(pointsOf('braidingBands')).toBe(3);
+    expect(pointsOf('whitener')).toBe(3);
+    expect(pointsOf('maneTailConditioner', 'braidingBands', 'whitener')).toBe(9);
+    expect(pointsOf('coatOil', 'maneTailConditioner', 'braidingBands')).toBe(10);
+    expect(pointsOf('coatOil', 'maneTailConditioner', 'braidingBands', 'whitener')).toBe(10);
+  });
+
+  it('a product week is seven Eastern dates, also across a clock change', () => {
+    // The clocks go back on November 1, 2026 and forward on March 8, 2026.
+    for (const noon of ['2026-10-28T16:00:00Z', '2026-03-05T17:00:00Z']) {
+      const first = gameDayIndex(noon);
+      const lateEvening = new Date(startOfGameDayIndex(first + 1).getTime() - 30 * 60 * 1000);
+      const tack = { groomingProducts: { coatOil: { usedAt: lateEvening.toISOString() } } };
+      const active = [-1, 0, 6, 7].map(offset => groomingProductsOn(tack, first + offset).points);
+      expect(active).toEqual([0, 4, 4, 0]);
+    }
+  });
+
+  it('unreadable product data is no product, never an error', () => {
+    const day = gameDayIndex(new Date());
+    const good = new Date().toISOString();
+    for (const tack of [
+      null,
+      undefined,
+      'coatOil',
+      7,
+      [],
+      {},
+      { groomingProducts: null },
+      { groomingProducts: 'coatOil' },
+      { groomingProducts: [{ usedAt: good }] },
+      { groomingProducts: { coatOil: null } },
+      { groomingProducts: { coatOil: good } },
+      { groomingProducts: { coatOil: {} } },
+      { groomingProducts: { coatOil: { usedAt: null } } },
+      { groomingProducts: { coatOil: { usedAt: Date.now() } } },
+      { groomingProducts: { coatOil: { usedAt: 'yesterday' } } },
+      { groomingProducts: { hoofPolish: { usedAt: good } } },
+    ]) {
+      expect(groomingProductsOn(tack, day)).toEqual({ points: 0, products: [] });
+    }
   });
 });
 
@@ -253,7 +306,7 @@ describe('the whole score (golden)', () => {
     expect(bad.finalScore).toBe(Math.round(74.2607142857 * 0.96));
   });
 
-  it('a perfect horse reaches 98.5 before modifiers (the Items part pays nothing)', () => {
+  it('a perfect horse reaches 98.5 before modifiers (no grooming product)', () => {
     const base = conformationBaseScore({
       conformation: 100,
       movement: 100,

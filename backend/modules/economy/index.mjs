@@ -59,6 +59,8 @@ export {
   paradeItemPlacesUsed,
   withGlitterSpray,
 } from './tackShop/services/paradeDecorationPlaces.mjs';
+// Equoria-gfgdh: the grooming products active on a horse, for the Conformation Show score.
+export { groomingProductsOn } from './tackShop/services/groomingProducts.mjs';
 // Equoria-s6ctz: the one theme-item release gate (Premium T-13, Seasonal T-12). Every writer
 // that publishes or awards a theme piece calls it; the show-prize writer, when built, must too.
 export {

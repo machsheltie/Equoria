@@ -38,9 +38,11 @@
  *   Q-DESK-530 / 531 (2026-12-08, Equoria-2ioxx) The halter and lead rope are
  *                            flat points on top, like tack (rules/tackScoring.mjs),
  *                            so they are NOT also the 10-point Presentation
- *                            Items part. Nothing approved fills that part yet:
- *                            it scores 0 for every horse (gap recorded on
- *                            Equoria-k1p62.9; owner question queued).
+ *                            Items part.
+ *   Q-DESK-975 (Equoria-gfgdh) The four grooming products fill the Items part:
+ *                            Coat Oil 4, the others 3 each, at most 10, while
+ *                            active on the show night. A horse without one
+ *                            scores 0 there.
  */
 
 import { horseTemperamentValues } from '../../../constants/schema.mjs';
@@ -301,19 +303,20 @@ export function foalHandlingPoints({ bornInGame, groomedFoalDays }) {
 }
 
 /**
- * The 10-point Presentation Items part. The halter and lead rope moved on top
- * of the score (Q-DESK-530 / 531), and no other item has an approved value, so
- * the part pays 0 to every horse until Stacey rules (Equoria-k1p62.9 gap).
- */
-export const presentationItemsPoints = 0;
-
-/**
  * Presentation (0..100): Show Handling 35 + Turnout 35 + Readiness 20 + Items 10.
- * @param {{ showHandling: number, turnout: number, familiarity: number, foalHandling: number }} parts
+ * Items is the grooming products' points, already at most 10 (Q-DESK-975).
+ * @param {{ showHandling: number, turnout: number, familiarity: number, foalHandling: number,
+ *   items?: number }} parts
  * @returns {number}
  */
-export function presentationPoints({ showHandling, turnout, familiarity, foalHandling }) {
-  return showHandling + turnout + familiarity + foalHandling + presentationItemsPoints;
+export function presentationPoints({
+  showHandling,
+  turnout,
+  familiarity,
+  foalHandling,
+  items = 0,
+}) {
+  return showHandling + turnout + familiarity + foalHandling + items;
 }
 
 /**
