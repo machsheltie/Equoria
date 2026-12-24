@@ -81,6 +81,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 1,
+  // Equoria-vf5xx: only the weekly Burn-In sets this. There a test that fails and
+  // then passes on a retry fails the run; everywhere else the retry is accepted.
+  failOnFlakyTests: process.env.PW_FAIL_ON_FLAKY === '1',
   // Local workers capped at 2 per the Test-Run Resource Budget (Equoria-ya5wn,
   // user directive 2026-08-18). `undefined` meant "half the logical cores" —
   // each worker is a full browser context driving the real backend, and the

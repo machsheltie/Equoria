@@ -9,6 +9,8 @@
 // The weekly "Burn-In (Flaky Detection)" deals the same tests out the same way and
 // runs them several times (Equoria-peyl9). With a number of passes, every pass has
 // to hold every browser test exactly once; the accessibility suite is not in it.
+// There a test that passed only on a retry is a problem too, and is named: finding
+// those is what Burn-In is for (Equoria-vf5xx).
 //
 // Every spec file git tracks has to be on that list, so a file the Playwright
 // configuration stopped picking up cannot disappear from both sides at once.
@@ -112,7 +114,7 @@ function listProblems(listed, specFiles) {
 }
 
 /** How the tests that ran differ from the unsplit list. */
-function completenessProblems(ran, listed) {
+function completenessProblems(ran, listed, { acceptRetries = true } = {}) {
   const times = new Map(listed.map(({ id }) => [id, 0]));
   const extra = [];
   for (const { id } of ran) {
@@ -132,6 +134,10 @@ function completenessProblems(ran, listed) {
       ran
         .filter(({ status }) => !passed.includes(status))
         .map(({ id, status }) => `${id} (${status})`),
+    ],
+    [
+      'passed only on a retry',
+      acceptRetries ? [] : ran.filter(({ status }) => status === 'flaky').map(({ id }) => id),
     ],
   ]
     .filter(([, ids]) => ids.length > 0)
@@ -244,7 +250,9 @@ export function checkBurnIn({ result, passReports, list, specFiles, shards, pass
     const run = readRun(passReports[name] ?? {}, wanted, shards, `${name}/`);
     problems.push(
       ...run.problems,
-      ...completenessProblems(run.ran, browserTests).map((problem) => `${name}: ${problem}`)
+      ...completenessProblems(run.ran, browserTests, { acceptRetries: false }).map(
+        (problem) => `${name}: ${problem}`
+      )
     );
     summary.push(...run.summary);
   }

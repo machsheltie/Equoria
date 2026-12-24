@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
-import { checkBurnIn, expectedSpecFiles } from '../../scripts/check-e2e-shards.mjs';
+import { checkBurnIn, checkE2eShards, expectedSpecFiles } from '../../scripts/check-e2e-shards.mjs';
 
 const repo = fileURLToPath(new URL('../../', import.meta.url));
 const workflow = readFileSync(path.join(repo, '.github/workflows/test.yml'), 'utf8').replace(/\r\n/g, '\n');
@@ -107,6 +107,18 @@ describe('the weekly Burn-In shards (Equoria-peyl9)', () => {
     expect(passes.run).toMatch(/if \[ "\$FAILURES" -gt 0 \]; then\n.*\n\s*exit 1\n/);
   });
 
+  it('makes Playwright fail on a test that needed a retry, in Burn-In only (Equoria-vf5xx)', () => {
+    const { run: script } = step(shardJob, 'Burn-in E2E');
+    const flag = script.indexOf('export PW_FAIL_ON_FLAKY=1\n');
+    expect(flag).toBeGreaterThan(-1);
+    expect(flag).toBeLessThan(script.indexOf('for i in 1 2 3; do'));
+    const setters = Object.entries(jobs).filter(([, job]) => /^[^#\n]*PW_FAIL_ON_FLAKY/m.test(yaml.dump(job)));
+    expect(setters.map(([id]) => id)).toEqual(['burn-in-shard']);
+    expect(readFileSync(path.join(repo, 'playwright.config.ts'), 'utf8')).toMatch(
+      /^ {2}failOnFlakyTests: process\.env\.PW_FAIL_ON_FLAKY === '1',\r?$/m,
+    );
+  });
+
   it('still runs the backend integration suite three times, on the first shard', () => {
     const suite = step(shardJob, 'Burn-in — Jest integration suite');
     expect(suite.if).toBe('matrix.shard == 1');
@@ -200,6 +212,16 @@ describe('the Burn-In check', () => {
     expect(problems({ passReports: { 'pass-1': red } })).toEqual([
       'pass-1: 1 test(s) reported without passing: [chromium] b.spec.ts › one (unexpected)',
     ]);
+  });
+
+  it('fails when a test passed only on a retry, and names it; the browser job still accepts that (Equoria-vf5xx)', () => {
+    const retried = { ...passOf(), 'shard-2.json': report({ current: 2, total: 2 }, tests.slice(2), 'flaky') };
+    expect(problems({ passReports: { 'pass-2': retried } })).toEqual([
+      'pass-2: 1 test(s) passed only on a retry: [chromium] b.spec.ts › one',
+    ]);
+    const { list, specFiles, shards } = burnIn();
+    const reports = { ...retried, 'a11y.json': report(null, [a11y]) };
+    expect(checkE2eShards({ result: 'success', reports, list, specFiles, shards }).problems).toEqual([]);
   });
 
   it('fails on a pass or a report nobody asked for, and on a broken number of passes', () => {

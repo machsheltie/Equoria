@@ -370,9 +370,9 @@ jobs:
 
     strategy:
       fail-fast: false
-      # The account allows 20 concurrent jobs. Up to 14 other jobs (this
+      # The account allows 20 concurrent jobs. Up to 15 other jobs (this
       # workflow and the other push workflows) run as the shards start, so at
-      # worst two of 22 wait briefly in the queue.
+      # worst three of 23 wait briefly in the queue.
       max-parallel: 8
       matrix:
         include:
@@ -684,12 +684,12 @@ jobs:
     timeout-minutes: 15
     # Equoria-zstml: no needs. A lint failure must not skip the suite.
     # Equoria-orvio: one job ran out of its 15 minutes, so Vitest deals the test
-    # files out over five. Add a shard when one passes about 8 minutes. The
+    # files out over six. Add a shard when one passes about 8 minutes. The
     # list below and the count in frontend-tests' shard check change together.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6]
 
     steps:
       - uses: actions/checkout@v6
@@ -819,7 +819,7 @@ jobs:
           SHARD_RESULT: ${{ needs.frontend-tests-shard.result }}
         run: >-
           node scripts/check-frontend-shards.mjs
-          frontend/vitest-blobs 5 frontend/vitest-shard-files
+          frontend/vitest-blobs 6 frontend/vitest-shard-files
 
       - name: Install root dependencies
         run: npm ci --no-audit --no-fund
@@ -891,7 +891,7 @@ jobs:
       # together; shard 1 gets less for the accessibility suite it also runs.
       # Every shard must see the same value. Playwright does not document this
       # variable: if an upgrade drops it, the split is even again, and complete.
-      PWTEST_SHARD_WEIGHTS: '21:37:19:23'
+      PWTEST_SHARD_WEIGHTS: '18:32:25:25'
       PLAYWRIGHT_HTML_OPEN: never
 
     services:
@@ -1627,7 +1627,7 @@ jobs:
     # the full rationale of each setting.
     env:
       E2E_RATE_LIMIT_MAX: '100000'
-      PWTEST_SHARD_WEIGHTS: '21:37:19:23'
+      PWTEST_SHARD_WEIGHTS: '18:32:25:25'
       PLAYWRIGHT_HTML_OPEN: never
 
     services:
@@ -1723,11 +1723,16 @@ jobs:
       # uploaded (that step runs on failure(), not on cancellation).
       #
       # The JSON report of each pass is what the burn-in job counts.
+      #
+      # PW_FAIL_ON_FLAKY (Equoria-vf5xx): playwright.config.ts retries a failed test
+      # twice in CI. In this job a pass on a retry fails the run, because finding
+      # such a test is the point; the browser job still accepts it.
       - name: Burn-in E2E — 3 iterations
         env:
           BASE_URL: 'http://localhost:3000'
         run: |
           echo "🔥 Starting E2E burn-in — flaky test detection"
+          export PW_FAIL_ON_FLAKY=1
           FAILURES=0
           for i in 1 2 3; do
             echo "━━━ Iteration $i/3 ━━━"
@@ -1791,7 +1796,7 @@ jobs:
   # The burn-in result (Equoria-peyl9). It keeps the job id and check name the
   # single job had, and fails unless every shard passed and every pass holds every
   # browser test exactly once. `always()` keeps a failed, cancelled or skipped
-  # shard from turning it into a skip.
+  # shard from turning it into a skip. A test that passed only on a retry fails it.
   # ──────────────────────────────────────────────────────────────────────────────
   burn-in:
     name: 'Burn-In (Flaky Detection)'
