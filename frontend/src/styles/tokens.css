@@ -1009,11 +1009,11 @@
 
   /* What the stall leaves room for in the window: the top bar and the menu ribbon,
      which stay on screen with it, and on a phone or tablet the plate, one row of
-     tags and the five buttons under the painting. */
+     its tags, the five buttons and the three tags under the painting. */
   --horse-stall-bars: calc(
     var(--roster-pin-top) + var(--bottom-nav-height) + var(--safe-area-bottom)
   );
-  --horse-stall-below: 13.5rem;
+  --horse-stall-below: 16.75rem;
   --horse-stall-smallest-height: 18.75rem; /* 300 px; below this the page scrolls */
 
   /* The painted nameplate, laid over the brass (Equoria-yzupv) */
@@ -1058,6 +1058,22 @@
   --horse-stall-brass-wash: rgba(255, 250, 225, 0.35);
   --horse-stall-screw: #8f7530;
   --horse-stall-screw-slot: #2c220a;
+
+  /* The five buttons (Equoria-mz0at.4): her five colors on a dark red wood panel.
+     The words are at least 7:1 on every plate, and on one that is off. */
+  --horse-stall-action-feed: #5c4316;
+  --horse-stall-action-groom: #64202a;
+  --horse-stall-action-train: #213467;
+  --horse-stall-action-tack: #6b2d1a;
+  --horse-stall-action-show: #174a3a;
+  --horse-stall-action-off: #1c2029;
+  --horse-stall-action-words: #f8ecc4;
+  --horse-stall-action-gilt: #b8973f;
+  --horse-stall-action-edge: rgba(245, 230, 163, 0.28);
+  --horse-stall-action-light: rgba(255, 214, 140, 0.12);
+  --horse-stall-action-panel:
+    repeating-linear-gradient(178deg, rgba(3, 6, 14, 0.28) 0 1px, transparent 1px 9px),
+    linear-gradient(180deg, #451a1a 0%, #2c0f12 100%);
 
   /* The plain timber wall beside the room, where a wide window leaves some */
   --horse-stall-side-wall:

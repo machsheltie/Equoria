@@ -163,7 +163,7 @@ Slate and brass come from section 5.
 | `--horse-stall-foal-size`                                                                   | `0.72`                                                        | A foal's share of that height                           |
 | `--horse-stall-rosettes-width`, `-right`, `-top`, `-height`, `--horse-stall-rosette-count`  | a 44px row at the top right; shares                           | The rosettes on the wall, and the size of their numbers |
 | `--horse-stall-bars`                                                                        | top bar and menu ribbon                                       | Kept clear, so the buttons end above the ribbon         |
-| `--horse-stall-below`                                                                       | `13.5rem`                                                     | Phone and tablet: room for plate, tags and buttons      |
+| `--horse-stall-below`                                                                       | `16.75rem`                                                    | Phone and tablet: room for plate, tags and buttons      |
 | `--horse-stall-shadow`, `--horse-stall-glow`                                                | soft ellipses                                                 | Under the hooves; behind the horse                      |
 | `--horse-stall-gold`, `-blue`, `-red`, `-yellow` (`-shade`, `-light`)                       | ribbon colors                                                 | Title, first, second, third                             |
 | `--horse-stall-rosette-middle`                                                              | `#fbf4df`                                                     | Behind the count                                        |
@@ -174,6 +174,10 @@ Slate and brass come from section 5.
 | `--horse-stall-frame`, `-frame-lit`, `-cast`                                                | woodwork colors                                               | Edges and cast shadow                                   |
 | `--horse-stall-night-glow`, `-lantern-glow`                                                 | soft colors                                                   | Light from the window and lantern                       |
 | `--horse-stall-brass-shine`, `-brass-wash`, `-screw`, `-screw-slot`                         | brass colors                                                  | Nameplate lettering, pencil hover and screws            |
+| `--horse-stall-action-feed`, `-groom`, `-train`, `-tack`, `-show`                           | ochre, red, blue, rust, green                                 | The five button plates (`StallActions.css`)             |
+| `--horse-stall-action-off`                                                                  | `#1c2029`                                                     | A plate that cannot be pressed                          |
+| `--horse-stall-action-words`, `-gilt`, `-edge`, `-light`                                    | cream, gilt, two soft lights                                  | Lettering, edges and shine of a plate                   |
+| `--horse-stall-action-panel`                                                                | gradients                                                     | The red wood behind the five                            |
 
 ---
 

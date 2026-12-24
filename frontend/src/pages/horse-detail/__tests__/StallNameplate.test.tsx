@@ -111,6 +111,7 @@ describe('StallNameplate: what it says', () => {
     ['Moonlight on Water', '9', '1'],
     ['Mammamia', '8', '4'],
     ['BUCEPHALUS', '10', '9'],
+    ['Thunder-and-Lightning', '9', '0'],
   ])('tells the lettering how wide the longest word of %s is', (name, letters, wide) => {
     renderVisitor({ name });
     const heading = screen.getByRole('heading', { level: 1 });

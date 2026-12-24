@@ -19,10 +19,10 @@ const longNameLength = 24;
 /**
  * How wide the longest word is, for the lettering to shrink until no word is
  * split: its letters, and how many of them are wide (m, w, and capitals after the
- * first letter).
+ * first letter). A hyphen ends a word, since a line may break after it.
  */
 function longestWord(name: string) {
-  const words = name.split(/\s+/).map((word) => ({
+  const words = name.split(/\s+|(?<=-)/).map((word) => ({
     letters: [...word].length,
     wide: word.match(/[mwMW]|\B\p{Lu}/gu)?.length ?? 0,
   }));

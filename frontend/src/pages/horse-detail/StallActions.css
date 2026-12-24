@@ -1,0 +1,349 @@
+/**
+ * The five buttons and three tags in the horse's stall (Equoria-mz0at.4;
+ * horsepage.jpg). Colors are the --horse-stall-action-* names in tokens.css.
+ *
+ *   stall-actions      __five (red wood panel) > stall-action, __foal
+ *                      __tags > stall-tag
+ *                      __notes > stall-note (--refused), __groom-notes
+ *   stall-action       --feed, --groom, --train, --tack, --show;
+ *                      __picture, __words, __price
+ *
+ * On a phone and a tablet the panel, the tags and the notes stand under each
+ * other. On a computer all three stand side by side along the bottom of the room
+ * (cqw is a share of the room), because the floor under the horse is too low for
+ * tags beneath the buttons.
+ */
+
+.stall-actions {
+  --action-words: 0.8125rem;
+  --action-picture: 1.375rem;
+
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+  margin: 0 auto;
+  font-family: var(--font-body);
+}
+
+/* ── The panel of five ─────────────────────────────────────────────── */
+
+/* Five across; with large text three and two. Four across for a horse too old
+   to train. */
+.stall-actions__five {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--horse-stall-action-gilt);
+  border-radius: var(--radius-sm);
+  background: var(--horse-stall-action-panel);
+  box-shadow:
+    inset 0 0 0 1px var(--horse-page-groove),
+    0 4px 10px var(--horse-stall-cast);
+}
+
+.stall-action,
+.stall-tag {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: max(44px, 2.75rem);
+  margin: 0;
+  color: var(--horse-stall-action-words);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition-hover);
+}
+
+.stall-action {
+  --plate: var(--horse-stall-action-feed);
+
+  gap: 2px;
+  padding: 3px 1px;
+  border: 1px solid var(--horse-stall-action-gilt);
+  border-radius: var(--radius-sm);
+  background:
+    radial-gradient(ellipse 80% 65% at 50% 30%, var(--horse-stall-action-light), transparent),
+    var(--plate);
+  box-shadow:
+    inset 0 0 0 1px var(--horse-stall-action-edge),
+    inset 0 -8px 12px -6px var(--horse-stall-cast),
+    0 2px 4px var(--horse-stall-cast);
+  font-size: var(--action-words);
+}
+
+.stall-action--groom {
+  --plate: var(--horse-stall-action-groom);
+}
+
+.stall-action--train {
+  --plate: var(--horse-stall-action-train);
+}
+
+.stall-action--tack {
+  --plate: var(--horse-stall-action-tack);
+}
+
+.stall-action--show {
+  --plate: var(--horse-stall-action-show);
+}
+
+.stall-action__picture {
+  display: grid;
+  place-items: center;
+  width: var(--action-picture);
+  height: var(--action-picture);
+  color: var(--gold-light);
+}
+
+.stall-action__picture > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.stall-action__words {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* The trainer's fee, on its own line under "Train". */
+.stall-action__words > .stall-action__price {
+  display: flex;
+  justify-content: center;
+  font-size: max(0.75rem, 0.85em);
+  font-weight: 500;
+}
+
+.stall-action:hover:enabled,
+.stall-tag:hover:enabled {
+  border-color: var(--gold-bright);
+  filter: brightness(1.18);
+}
+
+.stall-action:active:enabled,
+.stall-tag:active:enabled {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+}
+
+.stall-action:focus-visible,
+.stall-tag:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Off: the color goes, the words stay readable. */
+.stall-action:disabled,
+.stall-tag:disabled {
+  border-color: var(--gold-dim);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.stall-action:disabled {
+  background: var(--horse-stall-action-off);
+  box-shadow: inset 0 0 0 1px var(--horse-page-groove);
+}
+
+.stall-action:disabled .stall-action__picture,
+.stall-tag:disabled .stall-action__picture {
+  opacity: 0.45;
+}
+
+.stall-action[aria-busy='true'],
+.stall-tag[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* ── A foal's activities, above the panel and as wide ──────────────── */
+
+.stall-actions__foal {
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + var(--space-1));
+  left: -1px;
+  box-sizing: border-box;
+  max-height: 45svh;
+  padding: var(--space-3);
+  overflow-y: auto;
+  border: 1px solid var(--horse-stall-action-gilt);
+  border-radius: var(--radius-sm);
+  background: var(--horse-page-ground);
+  box-shadow: var(--shadow-floating);
+}
+
+.stall-actions__foal .horse-page-actions {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.stall-actions__foal .horse-page-button {
+  padding-inline: var(--space-3);
+}
+
+/* ── The three tags ────────────────────────────────────────────────── */
+
+.stall-actions__tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
+  gap: var(--space-2);
+}
+
+.stall-tag {
+  flex-direction: row;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--shell-gilt-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--horse-page-plate);
+  box-shadow:
+    inset 0 0 0 1px var(--horse-page-groove),
+    0 2px 4px var(--horse-stall-cast);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+}
+
+.stall-tag .stall-action__picture {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ── Why a button is off, or was refused ───────────────────────────── */
+
+.stall-actions__notes {
+  display: none;
+  gap: var(--space-1);
+}
+
+.stall-actions__notes:has(.stall-note) {
+  display: grid;
+}
+
+.stall-actions__groom-notes {
+  display: contents;
+}
+
+.stall-note {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.stall-note--refused {
+  color: var(--status-danger);
+}
+
+.stall-note__action {
+  color: var(--gold-light);
+  font-weight: 600;
+}
+
+/* ── Along the bottom of the room, on a computer ───────────────────── */
+
+@media (min-width: 64rem) {
+  .stall-actions {
+    --action-words: clamp(0.75rem, 1.2cqw, 1.125rem);
+    --action-picture: clamp(1.5rem, 3.6cqw, 4rem);
+    --floor-gap: 0.9cqw;
+
+    position: relative;
+    display: block;
+    max-width: none;
+    height: 10.1cqw;
+    margin: 0;
+  }
+
+  .stall-actions > * {
+    position: absolute;
+    bottom: var(--floor-gap);
+    pointer-events: auto;
+  }
+
+  .stall-actions__five {
+    right: 25cqw;
+    bottom: 0;
+    left: 25cqw;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.9cqw;
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0.6cqw 1.2cqw;
+    border-bottom: 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+
+  .stall-action {
+    padding: 2px;
+  }
+
+  .stall-actions__foal {
+    max-height: 26cqw;
+  }
+
+  .stall-actions__tags {
+    left: 2cqw;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5cqw;
+    width: 22.5cqw;
+  }
+
+  .stall-tag {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 2px;
+    font-size: clamp(0.75rem, 1cqw, 0.9375rem);
+  }
+
+  /* A plaque that grows upward and ends below the rosettes. */
+  .stall-actions__notes {
+    right: 2cqw;
+    box-sizing: border-box;
+    width: 21.5cqw;
+    max-height: 23cqw;
+    padding: var(--space-2);
+    overflow-y: auto;
+    border: 1px solid var(--shell-gilt-border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--horse-page-ground);
+    box-shadow: 0 4px 10px var(--horse-stall-cast);
+  }
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+@media (forced-colors: active) {
+  .stall-actions__five,
+  .stall-actions__foal,
+  .stall-actions__notes {
+    background: Canvas;
+  }
+
+  .stall-action,
+  .stall-tag {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .stall-action:disabled,
+  .stall-tag:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

@@ -1,9 +1,9 @@
 /**
  * The top of the horse page in a real browser (Equoria-mz0at.3), for
  * tests/e2e/horse-stall-layout.spec.ts, since no live page holds it before
- * Equoria-mz0at.5. The stall, strip and bottom menu are the real ones; the five
- * buttons (Equoria-mz0at.4) are an empty box 62px high where they will be. What
- * the page would read is given in advance, so nothing is requested.
+ * Equoria-mz0at.5. The stall with its buttons, the strip and the bottom menu are
+ * the real ones. What the page would read is given in advance, so nothing is
+ * requested until a button is pressed.
  */
 import { useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,12 +12,17 @@ import { BrowserRouter } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
 import { horseCompetitionHistoryQueryKeys } from '@/hooks/api/useHorseCompetitionHistory';
+import { groomCareKeys } from '@/hooks/api/useGroomCare';
 import { xpQueryKeys } from '@/hooks/api/useHorseXP';
+import { trainerKeys } from '@/hooks/api/useTrainers';
+import { trainingQueryKeys } from '@/hooks/api/useTraining';
+import type { CareStatus } from '@/lib/api/groomCare';
 import type { HorseVisit } from '@/lib/api/studs';
 import { isUnnamed } from '@/lib/horseNamePolicy';
 import '@/styles/navigation.css';
 import type { Horse } from '../HorseDetailPageTypes';
 import { HorseVisitContext } from '../horseVisitContext';
+import StallActions from '../StallActions';
 import StallFront, { EmptyStall } from '../StallFront';
 
 export interface StallScene {
@@ -29,6 +34,12 @@ export interface StallScene {
   record: { wins: number; secondPlaces: number; thirdPlaces: number; totalPrizeMoney: number };
   points: number;
   types: string[];
+  /** What the groom press reads. */
+  care?: Partial<CareStatus>;
+  /** The trainer's fee; 0 is no trainer. */
+  fee?: number;
+  /** When she can train again, while she rests. */
+  nextTraining?: string;
 }
 
 const topBar: CSSProperties = {
@@ -58,8 +69,11 @@ function Front({ horse, visit, sireName }: StallScene & { horse: Horse }) {
         refetch={() => {}}
         actions={
           visit ? undefined : (
-            <div
-              style={{ boxSizing: 'border-box', height: 62, border: '1px dashed var(--gold-dim)' }}
+            <StallActions
+              horse={horse}
+              onAssignRider={() => {}}
+              onListForSale={() => {}}
+              refetch={() => {}}
             />
           )
         }
@@ -79,13 +93,32 @@ export function mountHorseStall(scene: StallScene) {
   page.style.minHeight = '100vh';
   document.body.append(page);
 
-  const { horse, record, points, types } = scene;
-  const client = new QueryClient();
+  const { horse, record, points, types, care, fee = 1250, nextTraining = null } = scene;
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   if (horse) {
     const history = { horseId: horse.id, statistics: record, competitions: [] };
     client.setQueryData(horseCompetitionHistoryQueryKeys.history(horse.id), history);
     client.setQueryData(xpQueryKeys.detail(horse.id), { horseId: horse.id, currentXP: points });
     client.setQueryData(activeDisciplineTypesQueryKeys.byHorse(horse.id), types);
+    client.setQueryData(groomCareKeys.status(horse.id), {
+      horseId: horse.id,
+      horseName: horse.name,
+      groomedToday: false,
+      canGroomToday: true,
+      refusal: null,
+      groom: { id: 1, name: 'Hazel Brook' },
+      foal: null,
+      ...care,
+    });
+    client.setQueryData(
+      trainerKeys.assignments(),
+      fee
+        ? [{ id: 1, trainerId: 1, horseId: horse.id, isActive: true, trainerSessionRate: fee }]
+        : []
+    );
+    client.setQueryData(trainingQueryKeys.overview(horse.id), [
+      { discipline: 'Dressage', nextEligibleDate: nextTraining },
+    ]);
   }
   createRoot(page).render(
     <QueryClientProvider client={client}>
