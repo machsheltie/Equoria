@@ -24,6 +24,8 @@ import { subscribeUserEvents } from '../../../services/eventBus.mjs';
 import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { nominate, vote } from '../controllers/clubController.mjs';
 import { decideClubElection } from '../services/clubElectionDecision.mjs';
+import { setClubPresidentTx } from '../services/clubLeadership.mjs';
+import { lockClubRowTx } from '../services/clubLock.mjs';
 
 const origin = 'http://localhost:3000';
 const prefix = 'eg6wares';
@@ -161,6 +163,24 @@ describe('a won vote', () => {
     expect(await f.leadershipOf(club)).toMatchObject(ledBy(president));
     expect(await f.noticesOf(president)).toEqual([]);
     expect(await f.noticesOf(other)).toEqual([]);
+  });
+});
+
+describe('the change of president itself', () => {
+  it('is undone whole when the new president is not in the club', async () => {
+    const { club, president } = await f.makeClub();
+    const outsider = await f.makePlayer('outsider');
+
+    await expect(
+      prisma.$transaction(async tx => {
+        await lockClubRowTx(tx, club.id);
+        await setClubPresidentTx(tx, club.id, outsider.id);
+      }),
+    ).rejects.toThrow('is not a member');
+    expect(await f.leadershipOf(club)).toEqual({
+      ...ledBy(president),
+      roles: { [president.id]: 'president' },
+    });
   });
 });
 

@@ -274,7 +274,7 @@ model ClubElection {
   endsAt     DateTime
   candidates ClubCandidate[] @relation("ClubCandidateToClubElection")
   /// Equoria-bvddn.22: set when the closing job decides the election; NULL
-  /// while it is not closed, or when it closed with no candidates.
+  /// while it is not closed, or when it closed with nobody to elect or no votes.
   outcome           ElectionOutcome?
   /// The candidate (a row of THIS election) who takes the seat. For an
   /// election decided by run-off it is set once the run-off has a winner.
