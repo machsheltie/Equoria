@@ -1,7 +1,7 @@
 /**
  * The stable page's horse cards in a real browser (Equoria-7ho8q.6.5), for
- * tests/e2e/stable-cards.spec.ts, since no live page holds them before
- * Equoria-7ho8q.6.9. The name plate, painting, cards and bottom menu are the real
+ * tests/e2e/stable-cards.spec.ts, which gives them any horses at any size without a
+ * server. The name plate, painting, cards and bottom menu are the real
  * ones; Tonight's Care (Equoria-7ho8q.6.7) is an empty 320px where it will be.
  */
 import type { CSSProperties } from 'react';

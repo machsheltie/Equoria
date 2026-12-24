@@ -10,8 +10,6 @@
  *
  * The open barn lives in the page link (useRosterView). Place this before
  * StableTools, so that it scrolls away and the tabs stay.
- *
- * No page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import React from 'react';
 import {

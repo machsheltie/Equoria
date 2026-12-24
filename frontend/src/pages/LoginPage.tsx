@@ -76,10 +76,10 @@ const LoginPage: React.FC = () => {
     const rawFrom = (location.state as { from?: string })?.from;
     // CWE-601: validate redirect target before navigating (Equoria-rxkna).
     const target = safeRedirectTarget(rawFrom, '/');
-    // Another player's roster address carries their search and filters.
+    // Another player's stable address, new or old, carries their search and filters.
     const someoneElse = lastPlayerId !== null && lastPlayerId !== result.user.id;
-    const isRoster = /^\/stable\/?(?=[?#])/i.test(target);
-    navigate(someoneElse && isRoster ? '/stable' : target, { replace: true });
+    const isStable = /^\/(?:stable\/?)?(?=[?#])/i.test(target);
+    navigate(someoneElse && isStable ? '/' : target, { replace: true });
   };
 
   /**

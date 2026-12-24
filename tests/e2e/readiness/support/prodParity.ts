@@ -161,7 +161,7 @@ export async function registerAndCompleteOnboarding(
   await page.locator('[data-testid="onboarding-next"]').click();
   expect((await advanceResponse).status()).toBe(200);
 
-  await page.waitForURL(/\/stable$/);
+  await page.waitForURL('/');
 
   // Owner ruling 2026-09-30 (Equoria-bvddn.31). Old: finishing the wizard ended
   // onboarding. New: it hands the player into the guided tour (step 1, completed

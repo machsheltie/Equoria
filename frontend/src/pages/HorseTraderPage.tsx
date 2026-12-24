@@ -331,7 +331,7 @@ const HorseTraderPage: React.FC = () => {
                 🎉 {purchasedHorseName} has been added to your stable!
               </p>
               <Link
-                to="/stable"
+                to="/"
                 className="mt-1 inline-block text-role-link underline underline-offset-2 hover:text-[var(--gold-bright)]"
               >
                 View in Stable →

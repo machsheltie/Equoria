@@ -22,6 +22,7 @@ import { useBackClosesDialog, closeMenuOnLinkClick } from '@/hooks/useBackCloses
 import '@/styles/navigation.css';
 import {
   menuHrefs,
+  overviewHref,
   realmPlaces,
   navRealms,
   currentMenuHref,
@@ -199,11 +200,12 @@ export function NavPanel({ isOpen, onClose, realm = null, avatarOpen = false }: 
         <nav className="flex-1 overflow-y-auto py-3 px-3">
           {shownRealms.map((shown) => {
             const headingId = `nav-panel-${shown.id}`;
+            const ownHref = overviewHref(shown);
             return (
               <section key={shown.id} className="nav-panel__realm" aria-labelledby={headingId}>
-                {shown.href ? (
+                {ownHref ? (
                   <div id={headingId}>
-                    {renderLink({ name: shown.name, href: shown.href, Icon: shown.Icon })}
+                    {renderLink({ name: shown.name, href: ownHref, Icon: shown.Icon })}
                   </div>
                 ) : (
                   <h2 id={headingId} className="nav-panel__realm-name">

@@ -2,7 +2,6 @@
  * The player's own barns as pills on the stable page (Equoria-7ho8q.6.11).
  * Everything today's CustomBarnRail can do has a test here. The row, the page's
  * memory and the barn calls are the real ones; only the network answers are given.
- * No page uses the row before Equoria-7ho8q.6.9.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

@@ -4,8 +4,7 @@
  * cut nothing and cover nothing beside Refine, the pinned tools and the bottom
  * menu, with scroll bars shown, however many barns and however long their names.
  *
- * No page holds the row before Equoria-7ho8q.6.9, so this mounts the real parts
- * beside the public sign-in page with stableToolsHarness.tsx. What each button
+ * This mounts the real parts beside the public sign-in page with stableToolsHarness.tsx. What each button
  * does is in StableBarns.test.tsx.
  */
 import { test, expect, type Page } from '@playwright/test';

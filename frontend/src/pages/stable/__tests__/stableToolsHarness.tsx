@@ -1,10 +1,9 @@
 /**
- * The stable page's tabs and tools put together as the page will have them
+ * The stable page's tabs and tools put together as the page has them
  * (Equoria-7ho8q.6.6), for StableTools.test.tsx and for
- * tests/e2e/stable-tools.spec.ts, since no live page holds them before
- * Equoria-7ho8q.6.9. The tabs, tools, Refine and the page's memory
+ * tests/e2e/stable-tools.spec.ts, which need no server. The tabs, tools, Refine and the page's memory
  * (useRosterView) are the real ones; only the horses and riders are given, and
- * the horses are links by name, as large as a card, where the cards will stand.
+ * the horses are links by name, as large as a card, where the cards stand.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';

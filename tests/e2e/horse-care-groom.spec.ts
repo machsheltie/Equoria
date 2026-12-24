@@ -4,24 +4,24 @@
  * The care action was impossible for a player before this epic, so this spec
  * proves a player can do it, through the real UI against the real backend:
  *
- *  1. Home: tonight's grooming reminder lists the horse (it has a groom and has
- *     not been groomed this Eastern game day).
- *  2. The reminder opens that horse's page, where tonight's care is OPEN: the
+ *  1. Home: the horse stands in the stable (it has a groom and has not been
+ *     groomed this Eastern game day).
+ *  2. Its card opens that horse's page, where tonight's care is OPEN: the
  *     Quick Actions "Groom Horse" press is available.
  *  3. One press, no confirm page: POST /api/v1/grooms/care/:horseId/groom
  *     succeeds and the care is CLOSED: the press reads "Groomed Today" and is
  *     disabled, and the server agrees (groomedToday, cannot groom again).
- *  4. Home again: the reminder no longer lists the horse.
+ *  4. Home again: the horse's card no longer asks for grooming.
  *
  * Contract note (owner ruling 2026-10-28, Equoria-7dje4): the "Tonight's Care"
  * block that bef677bd6 put in the middle of the horse page is gone. Old
  * contract: the open/closed care showed there. Now: it is the Groom Horse
- * button in the Quick Actions bar (data-testid="action-groom-horse"); the home
- * reminder (data-testid="grooming-reminder") is unchanged.
+ * button in the Quick Actions bar (data-testid="action-groom-horse"). The home
+ * reminder is gone too (Q-DESK-1016 B; Equoria-7ho8q.6.9).
  *
  * Fixtures: the spec runs as its own disposable player
  * (tests/e2e/fixtures/seededPlayer.ts) so no other spec's horses or grooms are
- * in the reminder. The player's onboarding starter horse (age 3, an adult, so
+ * in the stable. The player's onboarding starter horse (age 3, an adult, so
  * no foal activity picker) gets a groom through the same real routes
  * global-setup.ts uses: POST /api/v1/groom-marketplace/hire, then
  * POST /api/v1/groom-assignments. Grooming itself is only ever done through the
@@ -111,24 +111,25 @@ const test = base.extend<object, { seededPlayer: SeededPlayerSession; careHorse:
 });
 
 test.describe('Horse care — Groom Horse (Equoria-j765w.2)', () => {
-  test('a player sees care open, presses Groom Horse, sees it closed, and the home reminder follows', async ({
+  test('a player sees care open, presses Groom Horse, and sees it closed', async ({
     page,
     seededPlayer,
     careHorse,
   }) => {
     test.setTimeout(90_000);
     const { horseId, horseName } = careHorse;
-    const reminderLink = page.getByTestId(`grooming-reminder-horse-${horseId}`);
+    // Old contract: a grooming reminder on Home, before and after. Q-DESK-1016 B takes
+    // that line away; the horse's card and Tonight's Care carry its care marks.
+    const card = page.getByTestId('horse-card').filter({ hasText: horseName });
 
-    // 1. Home: the horse is waiting to be groomed tonight.
+    // 1. Home: the horse stands in the stable.
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('grooming-reminder')).toBeVisible({ timeout: 20_000 });
-    await expect(reminderLink).toBeVisible();
-    await expect(reminderLink).toHaveText(horseName);
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('grooming-reminder')).toHaveCount(0);
 
-    // 2. The reminder opens that horse's page at its care press; care is open.
-    await reminderLink.click();
-    await expect(page).toHaveURL(new RegExp(`/horses/${horseId}#care$`), { timeout: 20_000 });
+    // 2. Its card opens its page; care is open.
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/horses/${horseId}$`), { timeout: 20_000 });
     const press = page.getByTestId('action-groom-horse');
     await expect(press).toBeVisible({ timeout: 20_000 });
     await expect(press).toBeEnabled({ timeout: 15_000 });
@@ -153,9 +154,9 @@ test.describe('Horse care — Groom Horse (Equoria-j765w.2)', () => {
     expect(after?.groomedToday).toBe(true);
     expect(after?.canGroomToday).toBe(false);
 
-    // 4. Home again: nobody is waiting any more.
+    // 4. Home again: its card no longer asks for grooming.
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('grooming-reminder-empty')).toBeVisible({ timeout: 20_000 });
-    await expect(reminderLink).toHaveCount(0);
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(card).not.toHaveAccessibleName(/needs [^.]*groom/i);
   });
 });

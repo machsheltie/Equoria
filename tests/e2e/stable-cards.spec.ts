@@ -3,7 +3,7 @@
  * layout can show. How many go across at each size, nothing cut or spilling out of
  * a card, arches level along a row, and a focused card clear of both bars.
  *
- * No page holds them before Equoria-7ho8q.6.9, so this opens the public sign-in
+ * To give them any horses, this opens the public sign-in
  * page and mounts the real ones beside it with stableCardHarness.tsx.
  */
 import { test, expect, type Page } from '@playwright/test';

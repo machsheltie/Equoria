@@ -15,11 +15,11 @@ import { expect, type Page } from '@playwright/test';
  * tour card straight after the wizard, so global setup failed in every Burn-In
  * iteration of run 40171268724 with the welcome dialog on screen.
  *
- * Call this right after the wizard lands on /stable. It answers the welcome
+ * Call this right after the wizard lands on the stable (/). It answers the welcome
  * note the way a player would (Continue, which loads /news), asserts the
  * hand-off to the tour happened (the tour card is showing step 1), skips the
  * tour, waiting for the server to record completion so later navigation, other
- * specs and saved storage state see a finished player, and returns to /stable.
+ * specs and saved storage state see a finished player, and returns to the stable.
  */
 export async function skipGuidedTourAfterWizard(page: Page): Promise<void> {
   const welcome = page.getByRole('dialog', { name: /^Welcome .+!$/ });
@@ -47,6 +47,6 @@ export async function skipGuidedTourAfterWizard(page: Page): Promise<void> {
 
   // Callers continue on the stable the wizard landed on (they check the starter
   // horse there), so walk back to it now that the note took the player to News.
-  await page.goto(new URL('/stable', page.url()).toString(), { waitUntil: 'domcontentloaded' });
-  await page.waitForURL(/\/stable$/, { timeout: 15000 });
+  await page.goto(new URL('/', page.url()).toString(), { waitUntil: 'domcontentloaded' });
+  await page.waitForURL('/', { timeout: 15000 });
 }

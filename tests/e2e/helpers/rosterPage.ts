@@ -1,7 +1,7 @@
 /**
  * The Horse Roster's pieces on a test page in a real browser, for
- * roster-ledger.spec.ts, roster-refine.spec.ts and stable-list.spec.ts. They are on no live page yet
- * (Equoria-1sx3d.9 puts them on /stable), so this opens the public sign-in page
+ * roster-ledger.spec.ts, roster-refine.spec.ts and stable-list.spec.ts. To hold any horses
+ * without a server, this opens the public sign-in page
  * and mounts the real ones beside it with rosterHarness.tsx from the roster's
  * __tests__ folder.
  */

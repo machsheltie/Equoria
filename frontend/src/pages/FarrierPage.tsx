@@ -128,7 +128,7 @@ const FarrierPage: React.FC = () => {
             icon={<Wrench className="w-8 h-8" aria-hidden="true" />}
             title="No horses to shoe"
             description="Bring a horse into your stable and the farrier can shoe it."
-            primaryAction={{ label: 'Go to Stable', onClick: () => navigate('/stable') }}
+            primaryAction={{ label: 'Go to Stable', onClick: () => navigate('/') }}
           />
         </div>
       );

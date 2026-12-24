@@ -88,12 +88,11 @@ export const navRealms: NavRealm[] = [
   {
     id: 'home',
     name: 'Home',
-    // Home stays a page (owner ruling q96); its rooms hang beneath it.
+    // Home stays a page (owner ruling q96): the stable (Q-DESK-1108 A), listed by its name.
     href: '/',
     Icon: Home,
     items: [
-      // D-27 (DECISIONS.md §10): /stable is the roster browser — label "Stable".
-      { name: 'Stable', href: '/stable', Icon: Building2, shortName: 'Stable' },
+      { name: 'Stable', href: '/', Icon: Building2, shortName: 'Stable' },
       { name: 'Staff', href: '/staff', Icon: UsersRound },
       { name: 'Inventory', href: '/inventory', Icon: Package },
       { name: 'Bank', href: '/bank', Icon: Landmark },
@@ -261,16 +260,21 @@ export function realmPlaces(realm: NavRealm, avatarOpen: boolean): NavItem[] {
   return realm.id === 'home' && avatarOpen ? [...realm.items, avatarNavItem] : realm.items;
 }
 
+/** The realm's own page, unless one of its places leads there and is listed already. */
+export function overviewHref({ href, items }: NavRealm): string | undefined {
+  return items.some((item) => item.href === href) ? undefined : href;
+}
+
 /** The links the menu matches the current address against. */
 export function menuHrefs(avatarOpen: boolean): string[] {
   return avatarOpen ? [...navMenuHrefs, avatarNavItem.href] : navMenuHrefs;
 }
 
 /** Every link the main menu shows: each realm's own page, then its places. */
-export const navMenuHrefs: string[] = navRealms.flatMap((realm) => [
-  ...(realm.href ? [realm.href] : []),
-  ...realm.items.map((item) => item.href),
-]);
+export const navMenuHrefs: string[] = navRealms.flatMap((realm) => {
+  const own = overviewHref(realm);
+  return [...(own ? [own] : []), ...realm.items.map((item) => item.href)];
+});
 
 /** The realm the player is in: the one whose page or places holds the current link. */
 export function currentRealmId(pathname: string, search: string): NavRealmId | undefined {

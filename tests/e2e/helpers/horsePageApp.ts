@@ -316,10 +316,10 @@ export async function horsePageApp(page: Page, answers: HorseAnswers) {
     const served = await route.fetch();
     const source = await served.text();
     const body = source.replace(
-      /(function noFullWidthPages\((\w+)\) \{\s*)return null;/,
-      '$1return /^\\/horses\\/\\d+\\/?$$/.test($2) ? "var(--horse-page-ground)" : null;'
+      /(function groundOf\((\w+)\) \{)/,
+      '$1 if (/^\\/horses\\/\\d+\\/?$$/.test($2)) return "var(--horse-page-ground)";'
     );
-    if (body === source) throw new Error('DashboardLayout has no noFullWidthPages to change');
+    if (body === source) throw new Error('DashboardLayout has no groundOf to change');
     await route.fulfill({ response: served, body });
   });
   await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
