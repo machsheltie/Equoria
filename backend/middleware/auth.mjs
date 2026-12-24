@@ -182,6 +182,15 @@ export const authenticateToken = async (req, res, next) => {
       });
     };
 
+    // Equoria-51day: a failed read of our own is not a refusal. A browser takes a
+    // 401 for "signed out"; a 503 it asks again later. Still nothing gets through.
+    const respondUnavailable = () =>
+      res.status(503).json({
+        success: false,
+        message: 'The server could not check your sign-in just now, please retry in a moment.',
+        status: 'error',
+      });
+
     // Read token from httpOnly cookie (primary method)
     let token = req.cookies?.accessToken;
     // Equoria-lax36: record HOW the JWT was presented so the CSRF middleware
@@ -333,7 +342,7 @@ export const authenticateToken = async (req, res, next) => {
           logger.error(
             `[auth:${requestId}] passwordChangedAt lookup failed for user ${user.id}: ${lookupError.message}`,
           );
-          return respondUnauthorized('Authentication unavailable. Please retry.');
+          return respondUnavailable();
         }
       }
       if (
@@ -358,7 +367,7 @@ export const authenticateToken = async (req, res, next) => {
         logger.error(
           `[auth:${requestId}] conduct standing lookup failed for user ${user.id}: ${standingError.message}`,
         );
-        return respondUnauthorized('Authentication unavailable. Please retry.');
+        return respondUnavailable();
       }
       const refusal = standingRefusal(standing);
       if (refusal) {
@@ -381,7 +390,7 @@ export const authenticateToken = async (req, res, next) => {
         logger.error(
           `[auth:${requestId}] session lookup failed for user ${user.id}: ${lookupError.message}`,
         );
-        return respondUnauthorized('Authentication unavailable. Please retry.');
+        return respondUnavailable();
       }
       if (!open) {
         logger.warn(`[auth:${requestId}] Token rejected: session ended for user ${user.id}`);
