@@ -3,8 +3,8 @@
  * horse; the steps batch 7 held back).
  *
  * The four rows equal their seed files, and the data-only migration 20261223170000_breed_color_batch_9 turns the four
- * prior rows into those seeds, twice over, without touching another row. Both contracts are typed here, never derived from
- * today's seed.
+ * prior rows into what it wrote, twice over, without touching another row. Both contracts are typed here, never derived
+ * from today's seed.
  *
  * Rulings: Q-DESK-682 B (one small step, receiving colors included), Q-DESK-692 A (fewer Bosnian chestnuts), Q-DESK-760
  * (no pure-breed evidence for a black Burguete). Real database (equoria_test or a private lane), real SQL, no mocks.
@@ -88,8 +88,22 @@ const breeds = Object.keys(old);
 const seeds = Object.fromEntries(breeds.map(breed => [breed, readBreed(breed)]));
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
+// Equoria-wwrai (owner ruling Q-DESK-682 B; it authorises changing this test). Old contract: this migration leaves today's
+// seed file. New contract: batch 10 moved the Breton keys below again, so this one still ends at the values recorded here,
+// and breedColorBatch10.integration.test.mjs takes them on to the seed.
+const movedAgain = {
+  'Breton horse': { alleleWeights: approved['Breton horse'].alleleWeights },
+};
+const replayed = breed => {
+  const profile = copyOf(seeds[breed].profile);
+  for (const [section, entries] of Object.entries(movedAgain[breed] ?? {})) {
+    Object.assign(profile[section], copyOf(entries));
+  }
+  return profile;
+};
+
 function priorProfile(breed) {
-  const previous = copyOf(seeds[breed].profile);
+  const previous = replayed(breed);
   for (const [section, entries] of Object.entries(old[breed])) {
     Object.assign(previous[section], copyOf(entries));
   }
@@ -118,19 +132,19 @@ describe('breed color batch 9 in the real database', () => {
     expect(statements[0]).not.toContain('"horses"');
   });
 
-  it.each(breeds)('%s: the database row is the seed file, with the approved values', breed => {
+  it.each(breeds)('%s: the database row is the seed file, and the migration ended at the approved values', breed => {
     const row = rows.find(({ name }) => name === breed);
     expect(row).toBeDefined();
     expect(row.breedGeneticProfile).toEqual(seeds[breed].profile);
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, entries] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(entries)) {
-        expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        expect([section, key, replayed(breed)[section][key]]).toEqual([section, key, value]);
       }
     }
   });
 
-  it('turns the four old rows into the seeds, changes nothing on a second run, and leaves other rows alone', async () => {
+  it('turns the four old rows into what it wrote, changes nothing on a second run, and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       const stored = [
@@ -141,7 +155,7 @@ describe('breed color batch 9 in the real database', () => {
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
       }
       const wanted = [
-        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: seeds[name].profile })),
+        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: replayed(name) })),
         { id: breeds.length, name: 'Another Breed', breedGeneticProfile: priorProfile('Burguete horse') },
       ];
       for (const changed of [breeds.length, 0]) {

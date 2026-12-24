@@ -18,6 +18,8 @@
 -- takes one more small step down and black receives it; the bay family and true Dun stay. The steps above were the first.
 -- Third step (Equoria-2b6fq, 2026-12-23): e/e 0.1 -> 0.05 (Q-DESK-692 A) and a/a 0.386 -> 0.4 (Q-DESK-682 B). Chestnut is
 -- rare, not absent, so it stays possible; black and the bay family share what it gives up; true Dun stays.
+-- True Dun, further half step (Equoria-wwrai, 2026-12-24; Q-DESK-682 B; the half size is the orchestrator's decision of
+-- 2026-12-23): D/nd1 0.02 -> 0.03 and D/nd2 0.03 -> 0.045, and the non-dun pairs give that up in their old relative odds.
 -- Rabicano comes out: no pure-breed evidence (Q-DESK-760). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
@@ -51,7 +53,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "E_Extension": {"e/e": 0.05, "E/e": 0.5364, "E/E": 0.4136},
     "A_Agouti": {"a/a": 0.4, "A/a": 0.3054, "A/A": 0.1358, "A/At": 0.0686, "At/At": 0.0086, "At/a": 0.0771, "A+/A": 0.0014, "A+/a": 0.0031},
     "Cr_Cream": {"n/n": 1.0},
-    "D_Dun": {"D/nd1": 0.02, "D/nd2": 0.03, "nd1/nd1": 0.098, "nd1/nd2": 0.147, "nd2/nd2": 0.705},
+    "D_Dun": {"D/nd1": 0.03, "D/nd2": 0.045, "nd1/nd1": 0.0954, "nd1/nd2": 0.1431, "nd2/nd2": 0.6865},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},

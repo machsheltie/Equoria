@@ -1,6 +1,7 @@
 -- Colors (Equoria-r4itc, 2026-12-23): chestnut takes one small step up and roan one small step down (Q-DESK-682 B).
 -- Next step (Equoria-2b6fq, 2026-12-23): the bay family and roan both go down, and chestnut, which gains from both, goes up
 -- one small step (Q-DESK-682 B).
+-- Next step (Equoria-wwrai, 2026-12-24): chestnut goes up and roan goes down one more small step (Q-DESK-682 B).
 -- Rabicano comes out: no pure-breed evidence (Q-DESK-760). Game estimates, never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
@@ -31,14 +32,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"e/e": 0.625, "E/e": 0.2667, "E/E": 0.1083},
+    "E_Extension": {"e/e": 0.665, "E/e": 0.2382, "E/E": 0.0968},
     "A_Agouti": {"a/a": 0.15, "A/a": 0.3564, "A/A": 0.2534, "A/At": 0.128, "At/At": 0.016, "At/a": 0.09, "A+/A": 0.0026, "A+/a": 0.0036},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
-    "Rn_Roan": {"rn/rn": 0.775, "Rn/rn": 0.225},
+    "Rn_Roan": {"rn/rn": 0.8, "Rn/rn": 0.2},
     "W_DominantWhite": {"w/w": 1.0},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
