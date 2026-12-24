@@ -433,6 +433,8 @@ describe('useSessionGuard Hook - Session Management (Story 1-3)', () => {
   });
 
   describe('Error Handling', () => {
+    // Owner ruling Q-DESK-1087 (Equoria-33ivq): a short outage when a page opens keeps
+    // the player there with Try Again. Before it, both of these went to /login.
     it('should handle network errors gracefully', async () => {
       server.use(
         http.get(`${base}/api/v1/auth/profile`, () => HttpResponse.error()),
@@ -441,7 +443,7 @@ describe('useSessionGuard Hook - Session Management (Story 1-3)', () => {
       );
 
       function TestComponent() {
-        const { isLoading, shouldRedirect, sessionMessage } = useSessionGuard();
+        const { isLoading, shouldRedirect, sessionMessage, renewalUnavailable } = useSessionGuard();
 
         if (isLoading) {
           return <div data-testid="loading">Loading...</div>;
@@ -451,6 +453,7 @@ describe('useSessionGuard Hook - Session Management (Story 1-3)', () => {
           <div>
             <div data-testid="should-redirect">{shouldRedirect ? 'yes' : 'no'}</div>
             <div data-testid="message">{sessionMessage || 'no-message'}</div>
+            <div data-testid="try-again">{renewalUnavailable ? 'yes' : 'no'}</div>
           </div>
         );
       }
@@ -459,8 +462,10 @@ describe('useSessionGuard Hook - Session Management (Story 1-3)', () => {
       render(<TestComponent />, { wrapper: Wrapper });
 
       await waitFor(() => {
-        expect(screen.getByTestId('should-redirect')).toHaveTextContent('yes');
+        expect(screen.getByTestId('should-redirect')).toHaveTextContent('no');
       });
+      expect(screen.getByTestId('try-again')).toHaveTextContent('yes');
+      expect(screen.getByTestId('message')).toHaveTextContent('no-message');
     });
 
     it('should handle server errors (500)', async () => {
@@ -474,7 +479,7 @@ describe('useSessionGuard Hook - Session Management (Story 1-3)', () => {
       );
 
       function TestComponent() {
-        const { isLoading, shouldRedirect, sessionMessage } = useSessionGuard();
+        const { isLoading, shouldRedirect, sessionMessage, renewalUnavailable } = useSessionGuard();
 
         if (isLoading) {
           return <div data-testid="loading">Loading...</div>;
@@ -484,6 +489,7 @@ describe('useSessionGuard Hook - Session Management (Story 1-3)', () => {
           <div>
             <div data-testid="should-redirect">{shouldRedirect ? 'yes' : 'no'}</div>
             <div data-testid="message">{sessionMessage || 'no-message'}</div>
+            <div data-testid="try-again">{renewalUnavailable ? 'yes' : 'no'}</div>
           </div>
         );
       }
@@ -492,9 +498,10 @@ describe('useSessionGuard Hook - Session Management (Story 1-3)', () => {
       render(<TestComponent />, { wrapper: Wrapper });
 
       await waitFor(() => {
-        // Should still redirect on error (treated as unauthenticated)
-        expect(screen.getByTestId('should-redirect')).toHaveTextContent('yes');
+        expect(screen.getByTestId('should-redirect')).toHaveTextContent('no');
       });
+      expect(screen.getByTestId('try-again')).toHaveTextContent('yes');
+      expect(screen.getByTestId('message')).toHaveTextContent('no-message');
     });
   });
 });

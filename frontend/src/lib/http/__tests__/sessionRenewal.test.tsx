@@ -365,6 +365,65 @@ describe('a page opened while the renewal cannot be done', () => {
   });
 });
 
+/** Owner ruling Q-DESK-1087: a short outage at a reload keeps her on the page. */
+describe('a page opened while the profile itself cannot be read (Equoria-33ivq)', () => {
+  it.each<RefreshAnswer>(['dropped', 429, 500, 502, 503, 504])(
+    'profile answers %s: no /login, asked once, and Try Again opens the page',
+    async (answer) => {
+      profileFault = answer;
+      openStable();
+
+      const tryAgain = await screen.findByRole('button', { name: 'Try Again' });
+      await act(async () => {
+        await delay(100);
+      });
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByTestId('address')).toHaveTextContent('/stable?view=barn');
+      expect(screen.queryByTestId('stable-page')).not.toBeInTheDocument();
+      expect(profileCalls).toBe(1);
+      expect(refreshCalls).toBe(0);
+
+      profileFault = null;
+      fireEvent.click(tryAgain);
+      expect(await screen.findByText('hay 12')).toBeInTheDocument();
+      expect(screen.getByTestId('address')).toHaveTextContent('/stable?view=barn');
+      expect(loginVisits).toBe(0);
+    }
+  );
+
+  it.each([401, 403])('profile refused with %i: /login at once, no card', async (status) => {
+    profileFault = status;
+    refreshAnswer = 401;
+    openStable();
+    const login = await screen.findByTestId('login-page');
+    expect(JSON.parse(login.textContent || 'null')).toMatchObject({ from: '/stable?view=barn' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(loginVisits).toBe(1);
+  });
+
+  it('an outage after the sign-in was refused does not bring the card', async () => {
+    openStable();
+    await screen.findByText('hay 12');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    accessValid = false;
+    refreshAnswer = 401;
+    profileFault = 503;
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['stable-ledger'] });
+    });
+    await screen.findByTestId('login-page');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(sessionEnds).toEqual(['expired']);
+
+    fireEvent.click(screen.getByTestId('address'));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('barn-page')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('login-page')).toBeInTheDocument();
+  });
+});
+
 describe('once the Try Again card is up', () => {
   type Outage = RefreshAnswer | 'offline';
   const outages: Outage[] = ['offline', 'dropped', 404, 429, 500, 503];
