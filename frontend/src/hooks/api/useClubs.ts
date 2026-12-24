@@ -11,7 +11,8 @@
  *   - useCreateClubParade() → mutation(payload) (club president opens a Parade)
  *   - useClubElections()  → { data: { elections }, isLoading }
  *   - useOpenElectionsCount() → { data: { count }, isLoading }
- *   - useElectionResults()→ { data: { election, candidates }, isLoading }
+ *   - useElectionResults()→ { data: { election, candidates, viewer }, isLoading }
+ *   - useClubVoteResults()→ { data: { results }, isLoading }
  */
 
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -116,6 +117,18 @@ export function useClubElections(clubId: number) {
     select: (data) => ({ elections: data.pages.flatMap((p) => p.elections) }),
     enabled: !!clubId,
     staleTime: 2 * 60_000,
+  });
+}
+
+/** A club's finished monthly President votes, newest first (Equoria-wy2jn). */
+export function useClubVoteResults(clubId: number) {
+  return useInfiniteQuery({
+    queryKey: ['clubs', clubId, 'vote-results'],
+    queryFn: ({ pageParam }) => clubsApi.getVoteResults(clubId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextCursorOf,
+    select: (data) => ({ results: data.pages.flatMap((p) => p.results) }),
+    staleTime: 30_000,
   });
 }
 

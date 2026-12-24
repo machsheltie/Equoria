@@ -5,6 +5,8 @@
  * Their own vote stops counting (Q-DESK-1005). If they stand, they are withdrawn, the votes cast
  * for them are removed so those voters may vote again (Q-DESK-912), and each of those voters is
  * told (Q-DESK-1010). A vote that is closed or past its end is history and is not touched.
+ * In a run-off nobody new may stand, so when the last candidate goes the notice says that nobody
+ * is left (`nobodyLeft`) and not that they may vote again (Equoria-wy2jn).
  *
  * Leaving is the only way a player stops being a member. A ban is not leaving: the count passes a
  * banned voter or candidate over (clubElectionDecision.mjs). Anything that later removes a
@@ -32,7 +34,7 @@ export async function withdrawFromRunningVotesTx(tx, { clubId, userId, now }) {
       id: true,
       electionId: true,
       user: { select: { username: true } },
-      election: { select: { club: { select: { name: true } } } },
+      election: { select: { runoffOfId: true, club: { select: { name: true } } } },
       ballots: { select: { voterId: true } },
     },
     orderBy: { id: 'asc' },
@@ -43,6 +45,11 @@ export async function withdrawFromRunningVotesTx(tx, { clubId, userId, now }) {
   const ids = candidacies.map(candidacy => candidacy.id);
   await tx.clubBallot.deleteMany({ where: { candidateId: { in: ids } } });
   await tx.clubCandidate.deleteMany({ where: { id: { in: ids } } });
+  const stillStanding = await tx.clubCandidate.findMany({
+    where: { electionId: { in: candidacies.map(candidacy => candidacy.electionId) } },
+    select: { electionId: true },
+  });
+  const contested = new Set(stillStanding.map(candidate => candidate.electionId));
 
   const members = await tx.clubMembership.findMany({
     where: { clubId },
@@ -55,6 +62,9 @@ export async function withdrawFromRunningVotesTx(tx, { clubId, userId, now }) {
       clubName: candidacy.election.club.name,
       electionId: candidacy.electionId,
       candidateName: candidacy.user.username,
+      ...(candidacy.election.runoffOfId !== null && !contested.has(candidacy.electionId)
+        ? { nobodyLeft: true }
+        : {}),
     };
     return candidacy.ballots
       .filter(ballot => stillMembers.has(ballot.voterId))

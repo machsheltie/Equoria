@@ -5,7 +5,8 @@
  * `clubVoteWon`: the members voted this player president. `clubPresidencyEnded`: the members
  * voted, and another member took over from this player. `clubLeadershipTransferred`: the last
  * president handed the club to this player. `clubVoteReopened`: the candidate this player voted
- * for left the club, so they may vote again.
+ * for left the club, so they may vote again, unless it was a run-off with nobody else left
+ * (`nobodyLeft`).
  */
 
 import React from 'react';
@@ -27,9 +28,14 @@ export const ClubNewsRow: React.FC<{ notif: GameNotification }> = ({ notif }) =>
   } else if (notif.type === 'clubLeadershipTransferred') {
     line = 'The last president handed the club to you.';
   } else if (notif.type === 'clubVoteReopened') {
-    title = `You can vote again in ${club}`;
     const candidate = text(p.candidateName) ?? 'Your candidate';
-    line = `${candidate} has left the club, so your vote for them does not count.`;
+    if (p.nobodyLeft === true) {
+      title = `Nobody is left to vote for in ${club}`;
+      line = `${candidate} has left the club, and nobody else is standing in the run-off.`;
+    } else {
+      title = `You can vote again in ${club}`;
+      line = `${candidate} has left the club, so your vote for them does not count.`;
+    }
   }
   return (
     <GameNotifShell

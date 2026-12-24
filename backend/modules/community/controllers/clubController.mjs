@@ -29,6 +29,7 @@ import {
   voteNotOpen,
   votingDone,
 } from '../services/clubVoting.mjs';
+import { viewerInVote } from '../services/clubVoteResults.mjs';
 // Equoria-x7ty9: leaving lives in its own file (this one is at the size cap).
 export { leaveClub } from './clubLeaveController.mjs';
 // Equoria-pwwuz (ADR-011): the leadership-transfer producer notifies the
@@ -400,12 +401,14 @@ export async function getElectionResults(req, res) {
       statement: c.statement,
       voteCount: c._count.ballots,
     }));
+    const viewer = await viewerInVote(electionId, userId);
 
     return res.json({
       success: true,
       data: {
         election: { ...election, status: resolveElectionStatus(election) },
         candidates: shaped,
+        viewer,
       },
     });
   } catch (error) {

@@ -203,6 +203,10 @@ export const clubHandlers = [
     HttpResponse.json({ success: true })
   ),
 
+  http.get(`${base}/api/v1/clubs/:id/vote-results`, () =>
+    HttpResponse.json({ results: [], pageInfo: { nextCursor: null, hasMore: false } })
+  ),
+
   http.get(`${base}/api/v1/clubs/:id/elections`, ({ params }) =>
     HttpResponse.json({
       elections: [

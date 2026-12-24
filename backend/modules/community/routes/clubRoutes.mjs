@@ -20,6 +20,7 @@ import {
   getElectionResults,
   transferLeadership,
 } from '../controllers/clubController.mjs';
+import { getPresidentVoteResults } from '../controllers/clubVoteResultsController.mjs';
 // Equoria-jk9oj.2: declare auth at the router that OWNS these mutations rather
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
@@ -89,5 +90,6 @@ router.patch(
 );
 // Read only: nobody starts a club vote by hand (Q-DESK-1002, Equoria-82i2l).
 router.get('/:id/elections', getElections);
+router.get('/:id/vote-results', getPresidentVoteResults);
 
 export default router;

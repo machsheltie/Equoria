@@ -1541,6 +1541,21 @@ paths:
       responses:
         '200': { description: 'Club elections' }
 
+  '/clubs/{id}/vote-results':
+    get:
+      tags: [Clubs]
+      summary: "A club's finished monthly President votes, newest first (members only)"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: limit, in: query, required: false, schema: { type: integer, maximum: 100 } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: 'Month, winner, winner vote count and whether a run-off decided it' }
+        '400': { description: Invalid club ID or cursor }
+        '401': { description: Unauthorized }
+        '403': { description: Not a club member }
+
   '/clubs/elections/{id}/vote':
     post:
       tags: [Clubs]

@@ -11,7 +11,8 @@
  *   GET    /api/v1/clubs/elections/open-count          → { count: number }
  *   POST   /api/v1/clubs/elections/:id/nominate        → void
  *   POST   /api/v1/clubs/elections/:id/vote            → void
- *   GET    /api/v1/clubs/elections/:id/results         → { election, candidates }
+ *   GET    /api/v1/clubs/elections/:id/results         → { election, candidates, viewer }
+ *   GET    /api/v1/clubs/:id/vote-results              → { results: PresidentVoteResult[] }
  *   PATCH  /api/v1/clubs/:id/transfer-leadership       → { success: true }
  *   POST   /api/v1/shows/club                          → { show } (a club president opens a Parade)
  */
@@ -71,6 +72,24 @@ export interface ClubElection {
   status: ElectionStatus;
   startsAt: string;
   endsAt: string;
+  /** The tied round this one decides; null for a monthly vote. */
+  runoffOfId: number | null;
+}
+
+/** The reader's own part in one vote (Equoria-wy2jn). */
+export interface ElectionViewer {
+  votedCandidateId: number | null;
+  standing: boolean;
+}
+
+/** A finished monthly President vote: no winner when nobody was elected. */
+export interface PresidentVoteResult {
+  electionId: number;
+  /** 'YYYY-MM', the Eastern month the vote opened in. */
+  month: string;
+  winnerName: string | null;
+  votes: number | null;
+  runoff: boolean;
 }
 
 export interface ElectionCandidate {
@@ -127,8 +146,14 @@ export const clubsApi = {
   vote: (electionId: number, candidateId: number) =>
     apiClient.post<void>(`/api/v1/clubs/elections/${electionId}/vote`, { candidateId }),
   getResults: (electionId: number) =>
-    apiClient.get<{ election: ClubElection; candidates: ElectionCandidate[] }>(
-      `/api/v1/clubs/elections/${electionId}/results`
+    apiClient.get<{
+      election: ClubElection;
+      candidates: ElectionCandidate[];
+      viewer: ElectionViewer;
+    }>(`/api/v1/clubs/elections/${electionId}/results`),
+  getVoteResults: (clubId: number, cursor?: string) =>
+    apiClient.get<{ results: PresidentVoteResult[]; pageInfo?: ClubPageInfo }>(
+      `/api/v1/clubs/${clubId}/vote-results${withCursor(new URLSearchParams(), cursor)}`
     ),
   /** The club pays the Parade's prize from its treasury; fee and prize cannot change afterwards. */
   createClubParade: (payload: ClubParadeInput) =>

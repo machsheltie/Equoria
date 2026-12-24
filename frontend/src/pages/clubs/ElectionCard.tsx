@@ -1,42 +1,29 @@
 /**
  * ElectionCard (extracted from ClubsPage — ClubsPage split under Equoria-m0ye2)
  *
- * Renders one club election: status badge, member nominate form, and the
- * candidate list with per-candidate vote buttons. Owns its own nominate /
- * vote mutations and local form state.
+ * Renders one running President vote: its last day, the form to stand, and the
+ * candidates with their statements and vote buttons. A run-off is between the
+ * tied candidates, so it has no form; a member who has voted or stands sees
+ * that instead of the control (Equoria-wy2jn). Owns its own nominate / vote
+ * mutations and local form state.
  *
  * Migrated to canonical primitives (Equoria-o5hub community lane):
- * Surface panel/subtle, GameBadge status, canonical Input, role-token
- * colors. Action hierarchy (D-08): Nominate keeps the single gold primary
- * on the card; per-candidate Vote buttons are secondary.
+ * Surface panel/subtle, canonical Input, role-token colors. Action hierarchy
+ * (D-08): standing keeps the single gold primary on the card; per-candidate
+ * Vote buttons are secondary.
  */
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
-import { GameBadge } from '@/components/ui/game';
 import { Input } from '@/components/ui/form';
 import { InlineError, SectionLoading } from '@/components/ui/state';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { nominateRefused, voteRefused } from './clubMessages';
 import { ClubQueryError } from './ClubQueryError';
+import { lastVotingDay } from './clubVoteDates';
 import { useVote, useNominate, useElectionResults } from '@/hooks/api/useClubs';
 import type { ClubElection, ElectionCandidate } from '@/lib/api-client';
-
-// Authored words for an election's stored status (Equoria-bdpvw): a player never
-// reads the stored value.
-const electionStatusLabel = (status: ClubElection['status']) => {
-  if (status === 'open') return 'Open';
-  if (status === 'upcoming') return 'Opens Soon';
-  if (status === 'closed') return 'Closed';
-  return 'Under Way';
-};
-
-const statusVariant = (status: ClubElection['status']) => {
-  if (status === 'open') return 'success' as const;
-  if (status === 'upcoming') return 'warning' as const;
-  return 'secondary' as const;
-};
 
 export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean }> = ({
   election,
@@ -50,17 +37,25 @@ export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean 
 
   // Unknown until the request succeeds: a pending or failed read is not "no candidates".
   const candidates: ElectionCandidate[] = results.data?.candidates ?? [];
+  const viewer = results.data?.viewer;
+  const votedFor = viewer?.votedCandidateId ?? null;
+  const votedName = candidates.find((c) => c.id === votedFor)?.user.username;
+  const isRunoff = election.runoffOfId != null;
+  const canAct = isMember && election.status === 'open';
+  const canStand = canAct && !isRunoff && !!results.data && !viewer?.standing;
 
   return (
     <Surface variant="panel" className="mb-3" data-testid={`election-${election.id}`}>
-      <div className="flex items-center justify-between mb-2">
-        <div>
-          <span className="text-sm font-semibold text-role-primary">{election.position}</span>
-          <GameBadge variant={statusVariant(election.status)} className="ml-2 text-[10px]">
-            {electionStatusLabel(election.status)}
-          </GameBadge>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div className="min-w-0">
+          <h4 className="text-sm font-semibold text-role-primary">
+            {isRunoff ? 'Run-off' : 'President vote'}
+          </h4>
+          <p className="text-xs text-role-muted">
+            Last day to vote: {lastVotingDay(election.endsAt)}.
+          </p>
         </div>
-        {isMember && election.status === 'open' && (
+        {canStand && (
           <Button
             type="button"
             size="sm"
@@ -69,13 +64,27 @@ export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean 
               setShowNominate((v) => !v);
             }}
           >
-            Nominate
+            Stand for president
           </Button>
         )}
       </div>
 
+      {isRunoff && (
+        <p className="text-xs text-role-secondary mb-2">
+          The vote for president was tied, so it is between the tied candidates.
+        </p>
+      )}
+      {viewer?.standing && (
+        <p className="text-xs text-role-secondary mb-2">You are standing in this vote.</p>
+      )}
+      {votedFor !== null && (
+        <p className="text-xs text-role-secondary mb-2 break-words" role="status">
+          {votedName ? `You voted for ${votedName}.` : 'You have voted.'}
+        </p>
+      )}
+
       {/* Nominate form */}
-      {showNominate && (
+      {showNominate && canStand && (
         <div className="mb-3">
           <Input
             className="mb-2 text-xs"
@@ -122,10 +131,15 @@ export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean 
               variant="subtle"
               className="flex items-center justify-between text-xs text-role-secondary p-2"
             >
-              <span className="font-medium break-words min-w-0">{c.user.username}</span>
+              <div className="min-w-0 mr-3">
+                <span className="font-medium break-words">{c.user.username}</span>
+                {c.statement && <p className="text-role-muted break-words">{c.statement}</p>}
+              </div>
               <div className="flex items-center gap-3 flex-shrink-0">
-                <span className="text-role-muted">{c.voteCount} votes</span>
-                {isMember && election.status === 'open' && (
+                <span className="text-role-muted">
+                  {c.voteCount} {c.voteCount === 1 ? 'vote' : 'votes'}
+                </span>
+                {canAct && votedFor === null && (
                   <Button
                     type="button"
                     variant="secondary"
@@ -141,7 +155,9 @@ export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean 
           ))}
         </div>
       ) : (
-        <p className="text-xs text-role-muted">No candidates yet.</p>
+        <p className="text-xs text-role-muted">
+          {isRunoff ? 'Nobody is left to vote for in this run-off.' : 'No candidates yet.'}
+        </p>
       )}
       {vote.isError && (
         <InlineError message={actionMessageFor(vote.error, voteRefused)} className="mt-2" />

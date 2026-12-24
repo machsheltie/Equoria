@@ -71,7 +71,7 @@ async function openMyClubTab() {
 }
 
 describe('ClubElectionsSection fetch states (Equoria-1rsb7)', () => {
-  it('a failed elections fetch shows an error with retry, not "No active elections"', async () => {
+  it('a failed elections fetch shows an error with retry, not "The next President vote opens on"', async () => {
     stubMembership();
     server.use(http.get(`${CLUBS}/101/elections`, () => refusal(500)));
     const { tab } = await openMyClubTab();
@@ -79,7 +79,7 @@ describe('ClubElectionsSection fetch states (Equoria-1rsb7)', () => {
     const alert = await within(tab).findByRole('alert');
     expect(alert).toHaveTextContent(/something went wrong/i);
     expect(within(tab).getByRole('button', { name: /try again/i })).toBeInTheDocument();
-    expect(within(tab).queryByText(/no active elections/i)).not.toBeInTheDocument();
+    expect(within(tab).queryByText(/next president vote opens/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
   });
 
@@ -101,10 +101,10 @@ describe('ClubElectionsSection fetch states (Equoria-1rsb7)', () => {
     await user.click(retry);
 
     expect(await screen.findByTestId('election-7')).toBeInTheDocument();
-    expect(within(tab).queryByText(/no active elections/i)).not.toBeInTheDocument();
+    expect(within(tab).queryByText(/next president vote opens/i)).not.toBeInTheDocument();
   });
 
-  it('does not claim "No active elections" while the elections are still loading', async () => {
+  it('does not claim "The next President vote opens on" while the elections are still loading', async () => {
     stubMembership();
     server.use(
       http.get(`${CLUBS}/101/elections`, async () => {
@@ -117,16 +117,16 @@ describe('ClubElectionsSection fetch states (Equoria-1rsb7)', () => {
     );
     const { tab } = await openMyClubTab();
 
-    expect(within(tab).queryByText(/no active elections/i)).not.toBeInTheDocument();
+    expect(within(tab).queryByText(/next president vote opens/i)).not.toBeInTheDocument();
     expect(await screen.findByTestId('election-7')).toBeInTheDocument();
   });
 
-  it('a successful empty elections list is the honest "No active elections"', async () => {
+  it('a successful empty elections list is the honest "The next President vote opens on"', async () => {
     stubMembership();
     server.use(http.get(`${CLUBS}/101/elections`, () => HttpResponse.json({ elections: [] })));
     const { tab } = await openMyClubTab();
 
-    expect(await within(tab).findByText(/no active elections/i)).toBeInTheDocument();
+    expect(await within(tab).findByText(/next president vote opens/i)).toBeInTheDocument();
     expect(within(tab).queryByRole('alert')).not.toBeInTheDocument();
   });
 });

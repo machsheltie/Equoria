@@ -62,6 +62,17 @@ describe('GameNotifRow: club news', () => {
     expect(r).not.toHaveTextContent('player-9');
   });
 
+  it('clubVoteReopened says so when nobody is left in the run-off', () => {
+    const r = row('clubVoteReopened', { ...voted, candidateName: 'Ada', nobodyLeft: true });
+    expect(
+      screen.getByRole('link', { name: 'Nobody is left to vote for in Silver Bit' })
+    ).toHaveAttribute('href', '/clubs');
+    expect(r).toHaveTextContent(
+      'Ada has left the club, and nobody else is standing in the run-off.'
+    );
+    expect(r).not.toHaveTextContent('You can vote again');
+  });
+
   it.each([
     ['clubVoteWon', 'You are now president of your club'],
     ['clubPresidencyEnded', 'Another member is now president of your club'],

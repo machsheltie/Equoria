@@ -214,7 +214,7 @@ describe('club actions report failure (Equoria-pqor7)', () => {
       const { user } = await openMyClubTab();
       const card = await screen.findByTestId('election-7');
 
-      await user.click(within(card).getByRole('button', { name: /^nominate$/i }));
+      await user.click(await within(card).findByRole('button', { name: /^stand for president$/i }));
       await user.type(within(card).getByLabelText(/nomination statement/i), 'Vote for me');
       await user.click(within(card).getByRole('button', { name: /submit nomination/i }));
 
@@ -231,7 +231,7 @@ describe('club actions report failure (Equoria-pqor7)', () => {
       const { user } = await openMyClubTab();
       const card = await screen.findByTestId('election-7');
 
-      await user.click(within(card).getByRole('button', { name: /^nominate$/i }));
+      await user.click(await within(card).findByRole('button', { name: /^stand for president$/i }));
       await user.type(within(card).getByLabelText(/nomination statement/i), 'Vote for me');
       await user.click(within(card).getByRole('button', { name: /submit nomination/i }));
 

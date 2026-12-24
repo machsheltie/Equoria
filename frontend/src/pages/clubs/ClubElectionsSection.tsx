@@ -1,10 +1,10 @@
 /**
  * ClubElectionsSection (extracted from ClubsPage — ClubsPage split under Equoria-m0ye2)
  *
- * For a single club, loads its elections and renders the active (non-closed)
- * ones as ElectionCards. Loading, a failed fetch (error with retry) and a
- * successful empty list are three different states (Equoria-1rsb7): the empty
- * message appears only after the request succeeded.
+ * For a single club: the running President vote, then the past ones (Equoria-wy2jn). The game
+ * opens each vote itself, so there is nothing here to start one (Q-DESK-1002); with none open the
+ * section says when the next one opens. Loading, a failed fetch (error with retry) and a
+ * successful empty list are three different states (Equoria-1rsb7).
  */
 
 import React from 'react';
@@ -12,7 +12,8 @@ import { useClubElections } from '@/hooks/api/useClubs';
 import { SectionLoading } from '@/components/ui/state';
 import { ElectionCard } from './ElectionCard';
 import { ClubQueryError } from './ClubQueryError';
-import { ClubsMore } from './ClubsMore';
+import { ClubVoteResults } from './ClubVoteResults';
+import { nextVoteDay } from './clubVoteDates';
 
 export const ClubElectionsSection: React.FC<{
   clubId: number;
@@ -21,62 +22,25 @@ export const ClubElectionsSection: React.FC<{
 }> = ({ clubId, clubName, isMember }) => {
   const query = useClubElections(clubId);
 
-  // A background refetch that fails keeps the elections already on screen; only a
-  // read with nothing to show is an error or a loading state.
-  if (!query.data && !query.isError) {
-    return <SectionLoading label={`Loading elections in ${clubName}`} minHeight="48px" />;
-  }
-
-  if (!query.data) {
-    return (
-      <div className="mb-3">
-        <p className="text-xs text-role-secondary mb-1 font-medium break-words">{clubName}</p>
-        <ClubQueryError error={query.error} onRetry={() => void query.refetch()} />
-      </div>
-    );
-  }
-
-  const active = query.data.elections.filter((e) => e.status !== 'closed');
-
-  const more = (
-    <ClubsMore
-      hasMore={query.hasNextPage}
-      failed={query.isFetchNextPageError}
-      error={query.error}
-      pending={query.isFetchingNextPage}
-      onMore={() => void query.fetchNextPage()}
-      noun="elections"
-      testId={`club-${clubId}-elections-more`}
-    />
-  );
-
-  // A page of only closed elections can still hide open ones on the next page.
-  if (active.length === 0 && query.hasNextPage) {
-    return (
-      <div className="mb-3">
-        <p className="text-xs text-role-muted">
-          No active elections yet in <span className="text-role-secondary">{clubName}</span>.
-        </p>
-        {more}
-      </div>
-    );
-  }
-
-  if (active.length === 0) {
-    return (
-      <p className="text-xs text-role-muted mb-3">
-        No active elections in <span className="text-role-secondary">{clubName}</span>.
-      </p>
-    );
-  }
+  // One vote runs per club at a time and the list is newest first, so the running one is on the
+  // first page. A background refetch that fails keeps what is already on screen.
+  const active = query.data?.elections.filter((e) => e.status !== 'closed');
 
   return (
-    <div className="mb-4">
-      <p className="text-xs text-role-secondary mb-2 font-medium break-words">{clubName}</p>
-      {active.map((election) => (
-        <ElectionCard key={election.id} election={election} isMember={isMember} />
-      ))}
-      {more}
+    <div className="mb-6">
+      <h3 className="text-xs text-role-secondary mb-2 font-medium break-words">{clubName}</h3>
+      {!active && query.isError ? (
+        <ClubQueryError error={query.error} onRetry={() => void query.refetch()} />
+      ) : !active ? (
+        <SectionLoading label={`Loading elections in ${clubName}`} minHeight="48px" />
+      ) : active.length === 0 ? (
+        <p className="text-xs text-role-muted">The next President vote opens on {nextVoteDay()}.</p>
+      ) : (
+        active.map((election) => (
+          <ElectionCard key={election.id} election={election} isMember={isMember} />
+        ))
+      )}
+      <ClubVoteResults clubId={clubId} clubName={clubName} />
     </div>
   );
 };
