@@ -14,30 +14,19 @@
  * the button, and choosing an activity grooms (pending owner question q264,
  * which may make the groom choose instead: FoalActivityPicker is the one
  * piece to swap). Labels come from the server as authored text; activity ids
- * and refusal codes are for logic only. Home reminders link to the horse with
- * #care; the press takes focus then, so the player lands where she meant to.
+ * and refusal codes are for logic only. The rules, the refusal words and the
+ * #care focus are in useGroomAction, shared with the stall's Groom button.
  */
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import React, { useLayoutEffect, useRef } from 'react';
+import { useNavigate } from 'react-router';
 import { Brush } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
-import { useCareStatus, useGroomHorse } from '@/hooks/api/useGroomCare';
-import { actionMessageFor } from '@/lib/http/actionMessage';
-import { userMessageFor } from '@/lib/http/userMessage';
 import type { CareStatus } from '@/lib/api/groomCare';
 import { showRefusal } from '@/lib/utils/showRefusal';
+import { useGroomAction } from './useGroomAction';
 import '@/styles/horseCare.css';
-
-/** The refusal copy for the groom press, by the server's refusal code. */
-const groomRefusalCopy = {
-  activityRequired: "Choose today's activity first.",
-  activityNotOffered: "That activity is not on today's list any more. Please choose again.",
-  alreadyGroomedToday: 'This horse has already been groomed today.',
-  noGroomAssigned: 'This horse needs a groom before it can be groomed.',
-  groomCannotWork: 'The groom cannot work right now.',
-};
 
 type Foal = NonNullable<CareStatus['foal']>;
 
@@ -95,28 +84,16 @@ const GroomHorseAction: React.FC<{ horseId: number; className?: string }> = ({
   className,
 }) => {
   const navigate = useNavigate();
-  const care = useCareStatus(horseId);
-  const groom = useGroomHorse(horseId);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const pressRef = useRef<HTMLButtonElement>(null);
+  const action = useGroomAction(horseId);
+  const { pressRef, foal, openList, groomedToday, reason, refusal, careError } = action;
   const listRef = useRef<HTMLDivElement>(null);
-  const { hash } = useLocation();
-  const careReady = care.isSuccess;
 
   useLayoutEffect(() => {
     if (listRef.current && pressRef.current) placeOverButton(listRef.current, pressRef.current);
   });
 
-  // A home reminder opens this horse with #care: move focus to the press.
-  useEffect(() => {
-    if (hash === '#care' && careReady) pressRef.current?.focus();
-  }, [hash, careReady]);
-
-  const status = care.data;
-  const groomError = groom.isError ? actionMessageFor(groom.error, {}, groomRefusalCopy) : null;
-
   // No groom yet (or the status read says so): the bar offers Assign Groom.
-  if (care.isSuccess && status && status.groom === null) {
+  if (action.needsGroom) {
     return (
       <Button
         type="button"
@@ -132,35 +109,15 @@ const GroomHorseAction: React.FC<{ horseId: number; className?: string }> = ({
     );
   }
 
-  const foal = status?.foal ?? null;
-  const groomedToday = status?.groomedToday === true;
-  const canGroom = status?.canGroomToday === true;
-  const reason = groomedToday
-    ? 'Groomed today. Come back tomorrow.'
-    : (status?.refusal?.message ?? (care.isError ? 'Care status could not be read.' : null));
-
-  const press = () => {
-    groom.reset();
-    if (foal) {
-      setPickerOpen((open) => !open);
-      return;
-    }
-    groom.mutate({});
-  };
-
-  const choose = (activityId: string) => {
-    groom.mutate({ activity: activityId }, { onSuccess: () => setPickerOpen(false) });
-  };
-
   return (
     <div className="groom-action">
-      {pickerOpen && foal && canGroom && (
+      {openList && (
         <FoalActivityPicker
           listRef={listRef}
-          foal={foal}
-          horseName={status?.horseName ?? ''}
-          disabled={groom.isPending}
-          onChoose={choose}
+          foal={openList}
+          horseName={action.horseName}
+          disabled={action.pending}
+          onChoose={action.choose}
         />
       )}
       <Button
@@ -168,30 +125,30 @@ const GroomHorseAction: React.FC<{ horseId: number; className?: string }> = ({
         type="button"
         size="sm"
         className={className}
-        onClick={press}
-        disabled={!canGroom || care.isPending}
-        pending={groom.isPending}
-        aria-expanded={foal ? pickerOpen : undefined}
+        onClick={action.press}
+        disabled={action.disabled}
+        pending={action.pending}
+        aria-expanded={foal ? action.listOpen : undefined}
         title={reason ?? 'Groom this horse'}
         data-testid="action-groom-horse"
       >
         <Brush className="w-3.5 h-3.5" />
         {groomedToday ? 'Groomed Today' : 'Groom Horse'}
       </Button>
-      {care.isError && <InlineError message={userMessageFor(care.error).message} />}
-      {care.isError && (
+      {careError && <InlineError message={careError} />}
+      {careError && (
         <button
           type="button"
           className="groom-action__retry"
-          onClick={() => care.refetch()}
+          onClick={action.retryCare}
           data-testid="groom-status-retry"
         >
           Try Again
         </button>
       )}
-      {groomError && (
+      {refusal && (
         <span ref={showRefusal} className="flex-shrink-0">
-          <InlineError message={groomError} className="groom-action__error" />
+          <InlineError message={refusal} className="groom-action__error" />
         </span>
       )}
     </div>

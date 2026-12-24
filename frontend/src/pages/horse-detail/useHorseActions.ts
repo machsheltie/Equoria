@@ -1,0 +1,89 @@
+/**
+ * What the horse page's action buttons may do and what they say when they may
+ * not (Equoria-mz0at.4): one set of rules for the Quick Actions bar and the
+ * stall's five buttons. Each row of buttons only decides how it looks.
+ */
+
+import { useDelistHorse } from '@/hooks/api/useMarketplace';
+import { useFeedHorse } from '@/hooks/api/useFeedHorse';
+import { useHorseTrainer } from '@/hooks/api/useTrainers';
+import { useTrainingOverview } from '@/hooks/api/useTraining';
+import { nextTrainingTime, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
+import { gameDateKey } from '@/lib/gameTime';
+import { formatHealth } from '@/lib/healthWords';
+import { actionMessageFor, delistHorseRefused, feedHorseRefused } from '@/lib/http/actionMessage';
+import type { Horse } from './HorseDetailPageTypes';
+
+export type FeedOffReason = 'noFeed' | 'fedToday' | 'retired';
+
+/** The props of either row of buttons. */
+export interface HorseActionsProps {
+  horse: Horse;
+  onAssignRider: () => void;
+  onListForSale: () => void;
+  refetch: () => void;
+}
+
+function feedOffReason(horse: Horse): FeedOffReason | null {
+  if (!horse.equippedFeedType) return 'noFeed';
+  // Hunger is a fill bar (owner ruling 2026-10-23): a horse below Excellent can be
+  // fed again today; at Excellent it is fed once per Eastern game day. The level is
+  // the server's (feedHealth). Without one, fed today still means no more today.
+  const hungerIsFull =
+    horse.feedHealth === undefined ||
+    horse.feedHealth === null ||
+    formatHealth(horse.feedHealth) === 'Excellent';
+  if (
+    hungerIsFull &&
+    horse.lastFedDate &&
+    gameDateKey(horse.lastFedDate) === gameDateKey(new Date())
+  )
+    return 'fedToday';
+  // A retired mare in foal is still fed (Equoria-7ho8q.6.3).
+  return horse.feedHealth === 'retired' && !horse.inFoalSinceDate ? 'retired' : null;
+}
+
+export function useHorseActions(horse: Horse, refetch: () => void) {
+  const feed = useFeedHorse(Number(horse.id));
+  const delist = useDelistHorse();
+  // Equoria-1poxi: with a trainer assigned the button names the one session charge.
+  const {
+    assignment: horseTrainer,
+    fee,
+    isLoading: trainerLoading,
+    isError: trainerError,
+  } = useHorseTrainer(Number(horse.id));
+  // Equoria-r8a6h (q81): a trainer is required to train, so a horse with none offers
+  // "Assign Trainer" instead. A trainer list still loading or failed offers the plain
+  // button; the server's refusal stays the authority.
+  const needsTrainer = !trainerLoading && !trainerError && horseTrainer === null;
+  // A training read still loading or failed names no day: the plain button stays.
+  const trainingRead = useTrainingOverview(Number(horse.id));
+  const cooldown = useTrainingCooldown(trainingRead.isError ? undefined : trainingRead.data);
+  const offer = trainOffer({ age: horse.age, needsTrainer, cooldown });
+
+  return {
+    feed: {
+      offReason: feedOffReason(horse),
+      pending: feed.isPending,
+      refusal: feed.isError ? actionMessageFor(feed.error, feedHorseRefused) : null,
+      // Owner ruling q173: success is the page changing (the hunger level and the
+      // Feed button's "Fed today" state come back with the response; a stat gain
+      // arrives as a game notification). No pop-up. A refusal is shown beside the
+      // Feed button (q161; Equoria-c1sg6).
+      press: () => feed.mutate(),
+    },
+    train: {
+      offer,
+      fee,
+      /** The day and time it can train, while it rests. */
+      nextTime: offer === 'wait' && cooldown ? nextTrainingTime(cooldown) : null,
+      path: `/${offer === 'assignTrainer' ? 'trainers' : 'training'}?horseId=${horse.id}`,
+    },
+    delist: {
+      pending: delist.isPending,
+      refusal: delist.isError ? actionMessageFor(delist.error, delistHorseRefused) : null,
+      press: () => delist.mutate(horse.id, { onSuccess: () => refetch() }),
+    },
+  };
+}

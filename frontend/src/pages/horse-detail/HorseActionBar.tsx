@@ -27,33 +27,27 @@
  * Equoria-iuh05: during a training cooldown the Train button says when the
  * horse can train, on as many lines as the screen needs, and names no price;
  * a horse too old to train has no Train button (hooks/useTrainingCooldown).
+ *
+ * Equoria-mz0at.4: what each button may do is in useHorseActions, shared with
+ * the stall's buttons (StallActions); this file is only this bar's look.
  */
 
 import React from 'react';
 import { useNavigate } from 'react-router';
-import { gameDateKey } from '@/lib/gameTime';
-import { formatHealth } from '@/lib/healthWords';
 import { Award, Backpack, Dumbbell, Tag, Users, Wheat, Wrench, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
-import { actionMessageFor, delistHorseRefused, feedHorseRefused } from '@/lib/http/actionMessage';
 import Currency from '@/components/ui/Currency';
-import { useHorseTrainer } from '@/hooks/api/useTrainers';
-import { useTrainingOverview } from '@/hooks/api/useTraining';
-import { nextTrainingTime, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
-import { useFeedHorse } from '../../hooks/api/useFeedHorse';
-import { useDelistHorse } from '@/hooks/api/useMarketplace';
-import type { Horse } from './HorseDetailPageTypes';
 import GroomHorseAction from './GroomHorseAction';
+import { useHorseActions, type FeedOffReason, type HorseActionsProps } from './useHorseActions';
 import { showRefusal } from '@/lib/utils/showRefusal';
 import '@/styles/horseCare.css';
 
-interface HorseActionBarProps {
-  horse: Horse;
-  onAssignRider: () => void;
-  onListForSale: () => void;
-  refetch: () => void;
-}
+const feedOffWords: Record<FeedOffReason, string> = {
+  noFeed: 'No feed selected. Click Equip first.',
+  fedToday: 'Fed today. Available again at midnight Eastern time.',
+  retired: 'Retired.',
+};
 
 /**
  * The keyboard's button comes wholly into the row; a browser may leave it cut
@@ -65,57 +59,15 @@ const showInRow = (event: React.FocusEvent<HTMLElement>) => {
     event.target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 };
 
-const HorseActionBar: React.FC<HorseActionBarProps> = ({
+const HorseActionBar: React.FC<HorseActionsProps> = ({
   horse,
   onAssignRider,
   onListForSale,
   refetch,
 }) => {
   const navigate = useNavigate();
-  const feedHorseMutation = useFeedHorse(Number(horse.id));
-  const delistHorseMutation = useDelistHorse();
-  // Equoria-1poxi: with a trainer assigned the button names the one session charge.
-  const {
-    assignment: horseTrainer,
-    fee: trainerFee,
-    isLoading: trainerLoading,
-    isError: trainerError,
-  } = useHorseTrainer(Number(horse.id));
-  // Equoria-r8a6h (q81): a trainer is required to train, so a horse with none offers
-  // "Assign Trainer" instead. A trainer list still loading or failed offers the plain
-  // button; the server's refusal stays the authority.
-  const needsTrainer = !trainerLoading && !trainerError && horseTrainer === null;
-  // A training read still loading or failed names no day: the plain button stays.
-  const trainingRead = useTrainingOverview(Number(horse.id));
-  const cooldown = useTrainingCooldown(trainingRead.isError ? undefined : trainingRead.data);
-  const train = trainOffer({ age: horse.age, needsTrainer, cooldown });
-
-  // Hunger is a fill bar (owner ruling 2026-10-23): a horse below Excellent can be
-  // fed again today; at Excellent it is fed once per Eastern game day. The level is
-  // the server's (feedHealth). Without one, fed today still means no more today.
-  const hungerIsFull =
-    horse.feedHealth === undefined ||
-    horse.feedHealth === null ||
-    formatHealth(horse.feedHealth) === 'Excellent';
-  const isAlreadyFedToday =
-    hungerIsFull && horse.lastFedDate
-      ? gameDateKey(horse.lastFedDate) === gameDateKey(new Date())
-      : false;
-  const feedDisabledReason = !horse.equippedFeedType
-    ? 'No feed selected. Click Equip first.'
-    : isAlreadyFedToday
-      ? 'Fed today. Available again at midnight Eastern time.'
-      : horse.feedHealth === 'retired' && !horse.inFoalSinceDate
-        ? 'Retired.'
-        : null;
-
-  const handleFeed = () => {
-    // Owner ruling q173: success is the page changing (the hunger level and the
-    // Feed button's "Fed today" state come back with the response; a stat gain
-    // arrives as a game notification). No pop-up. A refusal is shown beside the
-    // Feed button (q161; Equoria-c1sg6).
-    feedHorseMutation.mutate();
-  };
+  const { feed, train, delist } = useHorseActions(horse, refetch);
+  const feedDisabledReason = feed.offReason && feedOffWords[feed.offReason];
 
   return (
     /* Fully opaque bg: the bar overlays page content (gold CTAs at load) and a
@@ -139,41 +91,35 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
         <Button
           type="button"
           size="sm"
-          onClick={handleFeed}
-          disabled={feedDisabledReason !== null || feedHorseMutation.isPending}
+          onClick={feed.press}
+          disabled={feedDisabledReason !== null || feed.pending}
           title={feedDisabledReason ?? 'Feed this horse'}
           data-testid="action-feed"
         >
           <Wheat className="w-3.5 h-3.5" />
-          {feedHorseMutation.isPending ? 'Feeding…' : 'Feed'}
+          {feed.pending ? 'Feeding…' : 'Feed'}
         </Button>
-        {feedHorseMutation.isError && (
+        {feed.refusal && (
           <span ref={showRefusal} className="whitespace-nowrap flex-shrink-0">
-            <InlineError message={actionMessageFor(feedHorseMutation.error, feedHorseRefused)} />
+            <InlineError message={feed.refusal} />
           </span>
         )}
-        {train !== 'none' && (
+        {train.offer !== 'none' && (
           <Button
             type="button"
             size="sm"
-            className={train === 'wait' ? 'horse-action-next' : undefined}
-            onClick={() =>
-              navigate(
-                train === 'assignTrainer'
-                  ? `/trainers?horseId=${horse.id}`
-                  : `/training?horseId=${horse.id}`
-              )
-            }
+            className={train.offer === 'wait' ? 'horse-action-next' : undefined}
+            onClick={() => navigate(train.path)}
             data-testid="action-train"
           >
             <Dumbbell className="w-3.5 h-3.5" />
-            {train === 'assignTrainer' ? (
+            {train.offer === 'assignTrainer' ? (
               'Assign Trainer'
-            ) : train === 'wait' && cooldown ? (
-              <span>Can train {nextTrainingTime(cooldown)}</span>
-            ) : trainerFee > 0 ? (
+            ) : train.nextTime ? (
+              <span>Can train {train.nextTime}</span>
+            ) : train.fee > 0 ? (
               <span className="inline-flex items-center gap-1.5">
-                Train Horse <Currency amount={trainerFee} />
+                Train Horse <Currency amount={train.fee} />
               </span>
             ) : (
               'Train'
@@ -224,8 +170,8 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
           <Button
             type="button"
             size="sm"
-            onClick={() => delistHorseMutation.mutate(horse.id, { onSuccess: () => refetch() })}
-            disabled={delistHorseMutation.isPending}
+            onClick={delist.press}
+            disabled={delist.pending}
             data-testid="action-delist"
           >
             <X className="w-3.5 h-3.5" />
@@ -243,11 +189,9 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
           </Button>
         )}
         {/* A refused delist says why beside the button (owner ruling 2026-10-28, q161). */}
-        {delistHorseMutation.isError && (
+        {delist.refusal && (
           <span ref={showRefusal} className="whitespace-nowrap flex-shrink-0">
-            <InlineError
-              message={actionMessageFor(delistHorseMutation.error, delistHorseRefused)}
-            />
+            <InlineError message={delist.refusal} />
           </span>
         )}
       </div>
