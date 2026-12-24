@@ -18,7 +18,7 @@ import { avatarApi } from '@/lib/api/avatar';
 import { clothiersApi } from '@/lib/api/clothiers';
 import type { ClothiersPurchaseResult, ClothiersStorefront } from '@/lib/api/clothiers';
 import type { ApiError } from '@/lib/http/types';
-import { avatarKeys } from './useAvatar';
+import { avatarKeys, type OwnAvatar } from './useAvatar';
 
 export type { ClothiersPurchaseResult, ClothiersStorefront };
 
@@ -65,11 +65,11 @@ const isRefusal = ({ statusCode }: ApiError) =>
  */
 function readWardrobeAgain(queryClient: QueryClient): Promise<void> {
   const queryKey = avatarKeys.own();
-  const { retry = false } = queryClient.defaultQueryOptions({ queryKey });
+  const { retry = false } = queryClient.defaultQueryOptions<OwnAvatar, ApiError>({ queryKey });
   let giveUpAt: number | undefined;
   // Drops any read that began before the purchase; the next line starts a new one.
   void queryClient.cancelQueries({ queryKey });
-  return queryClient.prefetchQuery({
+  return queryClient.prefetchQuery<OwnAvatar, ApiError>({
     queryKey,
     queryFn: () => {
       giveUpAt ??= Date.now() + longestWaitMs;
