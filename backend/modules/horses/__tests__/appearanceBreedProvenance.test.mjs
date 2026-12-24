@@ -11,12 +11,12 @@ import { getVariant, variantRegistry } from '../services/appearanceVariantRegist
 import {
   allProvenanceRuleIds,
   breedProvenanceVersion,
-  drawFounderVariantCopies,
   evaluateBreedProvenance,
   evaluateHomozygousViability,
   evaluateWhitePatternPairViability,
   getBreedProvenanceRule,
 } from '../services/appearanceBreedProvenance.mjs';
+import { drawFounderVariantCopies } from '../services/appearanceFounderCarrierRates.mjs';
 
 describe('complete W1–W39 registry (q327)', () => {
   const expectedWNumbers = [

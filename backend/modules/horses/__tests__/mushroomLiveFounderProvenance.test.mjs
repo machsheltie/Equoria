@@ -30,11 +30,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import {
-  drawFounderVariantCopies,
-  evaluateBreedProvenance,
-  getApprovedFounderCarrierRate,
-} from '../services/appearanceBreedProvenance.mjs';
+import { evaluateBreedProvenance } from '../services/appearanceBreedProvenance.mjs';
+import { drawFounderVariantCopies, getApprovedFounderCarrierRate } from '../services/appearanceFounderCarrierRates.mjs';
 import { fromLegacyColorGenotype } from '../services/legacyColorGenotypeConversion.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 

@@ -11,7 +11,11 @@ import { describe, it, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { productionFiles, relativeProductionPath as relativePath } from './appearanceNotLiveTestUtils.mjs';
 
-const darkSlice5Modules = ['appearanceWhitePatternResolver', 'appearanceBreedProvenance'];
+const darkSlice5Modules = [
+  'appearanceWhitePatternResolver',
+  'appearanceBreedProvenance',
+  'appearanceFounderCarrierRates',
+];
 
 describe('Genetics slice 5 stays dark until cutover (q404 / q440)', () => {
   const files = productionFiles();
@@ -26,6 +30,7 @@ describe('Genetics slice 5 stays dark until cutover (q404 / q440)', () => {
     expect(importers).toEqual([
       'modules/horses/services/appearanceBreedProvenance.mjs',
       'modules/horses/services/appearanceFoalViability.mjs',
+      'modules/horses/services/appearanceFounderCarrierRates.mjs',
       'modules/horses/services/appearanceFounderGeneration.mjs',
       'modules/horses/services/appearanceWhitePatternResolver.mjs',
     ]);

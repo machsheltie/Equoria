@@ -16,7 +16,8 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
 import { buildGenomeNativeRecord } from '../services/appearanceGenomeRecord.mjs';
-import { evaluateBreedProvenance, getApprovedFounderCarrierRate } from '../services/appearanceBreedProvenance.mjs';
+import { evaluateBreedProvenance } from '../services/appearanceBreedProvenance.mjs';
+import { getApprovedFounderCarrierRate } from '../services/appearanceFounderCarrierRates.mjs';
 
 const file = new URL('../../../data/breeds/Thoroughbred.txt', import.meta.url);
 const { name, profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Thoroughbred.txt');

@@ -38,7 +38,8 @@
 
 import { generateGenotype } from './genotypeGenerationService.mjs';
 import { fromLegacyColorGenotype } from './legacyColorGenotypeConversion.mjs';
-import { drawFounderVariantCopies, evaluateBreedProvenance } from './appearanceBreedProvenance.mjs';
+import { evaluateBreedProvenance } from './appearanceBreedProvenance.mjs';
+import { drawFounderVariantCopies } from './appearanceFounderCarrierRates.mjs';
 import { getVariant, listFoundationGenerationUnits } from './appearanceVariantRegistry.mjs';
 import { registryCallRepresentation } from './appearanceCallRecord.mjs';
 import { samplePhaseArrangement } from './appearancePhaseAssignment.mjs';
