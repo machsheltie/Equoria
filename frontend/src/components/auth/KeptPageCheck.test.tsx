@@ -34,6 +34,7 @@ const noSignIn = () => HttpResponse.json({ success: false }, { status: 401 });
 /** What the server says to GET /auth/profile, and how often it was asked. */
 let profileAnswer: () => Response | Promise<Response>;
 let profileCalls: number;
+let logoutAnswer: () => Response | Promise<Response>;
 let client: QueryClient;
 
 /** Where the browser and this tab keep who is signed in. */
@@ -99,6 +100,7 @@ beforeEach(() => {
   client = createAppQueryClient();
   profileAnswer = () => profileOf('ada');
   profileCalls = 0;
+  logoutAnswer = () => HttpResponse.json({ success: true, data: { message: 'Logged out' } });
   server.use(
     http.get(`${base}/api/v1/auth/profile`, () => {
       profileCalls += 1;
@@ -108,9 +110,7 @@ beforeEach(() => {
       HttpResponse.json({ success: true, data: { verified: true } })
     ),
     http.post(`${base}/api/v1/auth/refresh-token`, noSignIn),
-    http.post(`${base}/api/v1/auth/logout`, () =>
-      HttpResponse.json({ success: true, data: { message: 'Logged out' } })
-    )
+    http.post(`${base}/api/v1/auth/logout`, () => logoutAnswer())
   );
 });
 
@@ -159,6 +159,23 @@ describe('a kept page whose player is gone is hidden before anything is drawn', 
     show();
     expect(isHidden()).toBe(true);
   });
+});
+
+it('Log Out was pressed and has not been answered: hidden (Equoria-vsjlv)', async () => {
+  await openBank();
+  let answer = () => {};
+  const out = new Promise<void>((resolve) => (answer = resolve));
+  logoutAnswer = async () => {
+    await out;
+    return HttpResponse.json({ success: true, data: { message: 'Logged out' } });
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+  await waitFor(() => expect(client.isMutating()).toBe(1));
+  show();
+  expect(isHidden()).toBe(true);
+  profileAnswer = noSignIn;
+  answer();
+  await waitFor(() => expect(client.isMutating()).toBe(0));
 });
 
 it('a page that met another player while she was still on it is hidden, also for them', async () => {

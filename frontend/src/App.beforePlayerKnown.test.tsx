@@ -55,6 +55,9 @@ it.each([
   ['/forgot-password', []],
   ['/reset-password?token=x', []],
   ['/support', []],
+  ['/legal', []],
+  ['/terms', []],
+  ['/privacy', []],
   ['/no-such-page', []],
   // The emailed link works without a player and answers for the link alone.
   ['/confirm-email-change?token=x', ['GET /api/v1/auth/email-change/confirm']],

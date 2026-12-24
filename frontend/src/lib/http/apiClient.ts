@@ -213,7 +213,9 @@ export async function getCsrfToken(): Promise<string> {
  * Requests that are not the page's player's own, so they carry no name and their
  * answer always arrives (Equoria-111ea): signing in or up and the emailed links work
  * without a player, the profile read is how a page learns who is signed in, and its
- * callers compare the player it names (hooks/useAuth.ts, useEventStream.ts).
+ * callers compare the player it names (hooks/useAuth.ts, useEventStream.ts). The log-out
+ * names its player itself: its answer counts also once she has left the page
+ * (lib/signOut.ts, Equoria-vsjlv).
  */
 const requestsOfNobody = [
   'GET /api/v1/auth/profile',

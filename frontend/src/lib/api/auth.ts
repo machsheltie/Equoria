@@ -318,11 +318,14 @@ export const authApi = {
   },
 
   /**
-   * Logout user
-   * Clears httpOnly cookies
+   * End the sign-in of this browser: the server clears the httpOnly cookies.
+   * With `playerId` only if she is still the one signed in (409 differentPlayer).
    */
-  logout: () => {
-    return apiClient.post<{ message: string }>('/api/v1/auth/logout');
+  logout: (playerId?: string, signal?: AbortSignal) => {
+    return apiClient.post<{ message: string }>('/api/v1/auth/logout', undefined, {
+      ...(playerId ? { headers: { 'X-Equoria-Player': playerId } } : {}),
+      signal,
+    });
   },
 
   /**

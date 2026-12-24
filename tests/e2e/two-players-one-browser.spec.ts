@@ -106,6 +106,26 @@ test('a tab that missed the change: its button does nothing for the other player
   await expect(collect(page)).toBeEnabled();
 });
 
+test('a tab that missed the change: Log Out there leaves the other player signed in', async ({
+  page,
+  context,
+  first,
+  second,
+}) => {
+  await missChanges(page);
+  await signIn(page, first, firstCoins);
+  await openBank(page);
+  const theirs = await context.newPage();
+  await signIn(theirs, second, secondCoins);
+  await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
+
+  await page.getByTestId('logout-button').click();
+
+  await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
+  await theirs.reload();
+  await expect(coins(theirs)).toHaveText(`${secondCoins} EQ`);
+});
+
 // A typed address is a new page that knows nobody yet, however the first player left.
 for (const how of ['logged out there', 'is still on it, and it missed the change']) {
   test(`an address typed on a tab where the first player ${how}: it opens for the second`, async ({

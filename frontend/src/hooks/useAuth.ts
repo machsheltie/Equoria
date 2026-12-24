@@ -10,14 +10,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient, QueryFunctionContext } from '@tanstack/react-query';
 import {
   isOldAnswer,
+  isPageOfAnother,
   leaveToOtherPlayer,
   noteSignedIn,
   noteSignedOut,
   playerOnPage,
   signedInPlayer,
 } from '@/lib/keptPage';
-import { claimRosterPlace, forgetRosterPlace } from '@/lib/rosterPlace';
+import { dropSignOut } from '@/lib/pendingSignOut';
+import { claimRosterPlace } from '@/lib/rosterPlace';
 import { endSession, isSignInOverError } from '@/lib/sessionEnd';
+import { askSignOut, askUnnamedSignOut, finishSignOut, isSignOutCardUp } from '@/lib/signOut';
+import type { SignOutResult } from '@/lib/signOut';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -176,6 +180,7 @@ async function seedAuthenticatedSession(
   queryClient: QueryClient,
   result: AuthenticatedSessionResult
 ): Promise<void> {
+  dropSignOut(); // a log-out from before is no longer wanted (Equoria-vsjlv)
   endOtherPlayersSignIn(queryClient, result.user.id);
   // Synchronously replace cached profile/verification truth before a page
   // navigates so guards never act on a prior account in the same tab.
@@ -251,6 +256,7 @@ export function useRegister() {
     onSuccess: (result) => {
       // Equoria-nqky1: only seed cached profile when registration opened a session.
       if (result.sessionIssued !== false && result.user) {
+        dropSignOut();
         endOtherPlayersSignIn(queryClient, result.user.id);
         claimRosterPlace(result.user.id);
         queryClient.setQueryData<{ user: User } | undefined>(['profile'], { user: result.user });
@@ -263,23 +269,27 @@ export function useRegister() {
 }
 
 /**
- * Hook to logout user
- * Clears httpOnly cookies
+ * Log Out (Equoria-vsjlv). Only the server can remove the sign-in cookies, so the login
+ * page opens when it says they are gone, or that the sign-in is over. Until then the
+ * page stays hers; if it fails, components/auth/SignOutGate.tsx takes over in every tab.
  */
 export function useLogout() {
   const queryClient = useQueryClient();
 
-  return useMutation<{ message: string }, ApiError>({
-    mutationFn: authApi.logout,
-    onSettled: () => {
-      // Clear all cached data on logout (even if the API call fails,
-      // e.g. due to an already-expired token returning 401)
-      queryClient.clear();
-      forgetRosterPlace();
-      noteSignedOut();
-      // Force redirect to login — ProtectedRoute may not re-evaluate
-      // quickly enough after cache clear, so navigate explicitly
-      window.location.href = '/login';
+  return useMutation<SignOutResult, never>({
+    networkMode: 'always', // offline it fails at once instead of waiting unseen
+    mutationFn: async () => {
+      // An old tab must not end the sign-in of the player who came after her.
+      if (isPageOfAnother()) return 'differentPlayer';
+      const playerId = playerOnPage();
+      return playerId === null ? askUnnamedSignOut() : askSignOut(playerId);
+    },
+    onSuccess: (result) => {
+      // With the card up this page is gone, and the card ends the log-out.
+      if (isSignOutCardUp()) return;
+      if (result === 'finished') finishSignOut(queryClient);
+      // Opens for whoever is signed in now; if nobody is, the login page.
+      else if (result === 'differentPlayer' || result === 'gone') leaveToOtherPlayer();
     },
   });
 }

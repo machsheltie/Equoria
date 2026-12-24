@@ -33,14 +33,17 @@ const openPaths = new Set([
   '/support',
 ]);
 
+/** True for a public page: it opens for a player who has not confirmed, and for nobody. */
+export function isOpenPath(pathname: string): boolean {
+  return openPaths.has(pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname);
+}
+
 const EmailVerificationGuard: React.FC<{ children?: ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
   const location = useLocation();
-  const normalizedPathname =
-    location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
 
   const mustConfirm =
-    !isLoading && !!user && user.emailVerified === false && !openPaths.has(normalizedPathname);
+    !isLoading && !!user && user.emailVerified === false && !isOpenPath(location.pathname);
 
   if (mustConfirm) return <Navigate to="/verify-email" replace />;
   return <>{children}</>;

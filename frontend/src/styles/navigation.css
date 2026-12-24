@@ -298,6 +298,12 @@ html:has(.app-shell) {
   transform: scale(0.96);
 }
 
+/* Log Out was pressed and the server has not answered yet (Equoria-vsjlv) */
+.equoria-hud-medallion:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .equoria-hud-medallion--danger:hover {
   border-color: var(--status-danger);
   color: var(--status-danger);

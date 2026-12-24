@@ -9,6 +9,8 @@
  * So is a page that was left before it knew its player and still waits for an
  * answer, unless the player who opened it is still signed in (lib/keptPage.ts).
  *
+ * And so is every page while a log-out has not ended (Equoria-vsjlv).
+ *
  * If she is still the one signed in, the page is left exactly as it is, and the
  * server is asked too. A refused sign-in ends the session as on any other page
  * (lib/queryClient.ts); a lost connection or a busy server changes nothing.
@@ -19,6 +21,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import type { User } from '@/hooks/useAuth';
 import { isAnotherPlayersPage, pagePlayer } from '@/lib/keptPage';
+import { pendingSignOut } from '@/lib/pendingSignOut';
 
 export function KeptPageCheck(): null {
   const queryClient = useQueryClient();
@@ -32,7 +35,7 @@ export function KeptPageCheck(): null {
     const handlePageShow = async (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       const waiting = queryClient.isFetching() + queryClient.isMutating() > 0;
-      if (isAnotherPlayersPage(waiting)) {
+      if (isAnotherPlayersPage(waiting) || pendingSignOut() !== null) {
         loadAgain();
         return;
       }

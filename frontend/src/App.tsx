@@ -9,6 +9,7 @@ import { ProtectedRoute } from '@/components/auth';
 import OnboardingGuard from '@/components/auth/OnboardingGuard';
 import EmailVerificationGuard from '@/components/auth/EmailVerificationGuard';
 import { KeptPageCheck } from '@/components/auth/KeptPageCheck';
+import { SignOutGate } from '@/components/auth/SignOutGate';
 import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import AppCrashFallback from '@/components/layout/AppCrashFallback';
 import GallopingLoader from '@/components/ui/GallopingLoader';
@@ -65,118 +66,124 @@ const App = () => (
     fallback={({ reset, error }) => <AppCrashFallback onRetry={reset} error={error} />}
   >
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TooltipProvider>
-          {/* RewardToast trigger layer — meaningful-progress toasts queued
+      {/* A log-out that did not reach the server: its card instead of the game (Equoria-vsjlv) */}
+      <SignOutGate>
+        <AuthProvider>
+          <TooltipProvider>
+            {/* RewardToast trigger layer — meaningful-progress toasts queued
               globally (Equoria-vcar, Spec 11.3.10). */}
-          <RewardToastProvider>
-            <BrowserRouter>
-              {/* Back to a page the browser kept: only for its own player (Equoria-qzsgh) */}
-              <KeptPageCheck />
-              {/* Applies body.celestial class — Celestial Night is the only look */}
-              <CelestialThemeProvider />
-              {/* Settings Display switches -> document root attributes (Equoria-apfwp) */}
-              <DisplayPreferencesApplier />
-              {/* Return overlay — shown after 4+ hour absence (authenticated users only).
+            <RewardToastProvider>
+              <BrowserRouter>
+                {/* Back to a page the browser kept: only for its own player (Equoria-qzsgh) */}
+                <KeptPageCheck />
+                {/* Applies body.celestial class — Celestial Night is the only look */}
+                <CelestialThemeProvider />
+                {/* Settings Display switches -> document root attributes (Equoria-apfwp) */}
+                <DisplayPreferencesApplier />
+                {/* Return overlay — shown after 4+ hour absence (authenticated users only).
                   fallback={null} is deliberate (doctrine section 5 exemption): until this lazy
                   chunk loads there is no overlay to stand in for — the player is not waiting
                   on it, and it announces its own loading state once mounted. */}
-              <Suspense fallback={null}>
-                <WhileYouWereGone />
-              </Suspense>
-              {/* OnboardingGuard (wraps Routes below) redirects new users to /onboarding when completedOnboarding === false */}
-              {/* Guided 10-step spotlight tour — active when completedOnboarding === false && onboardingStep >= 1.
+                <Suspense fallback={null}>
+                  <WhileYouWereGone />
+                </Suspense>
+                {/* OnboardingGuard (wraps Routes below) redirects new users to /onboarding when completedOnboarding === false */}
+                {/* Guided 10-step spotlight tour — active when completedOnboarding === false && onboardingStep >= 1.
                   fallback={null} is deliberate (doctrine section 5 exemption): the tour is an
                   optional overlay with nothing to show before its chunk loads. */}
-              <Suspense fallback={null}>
-                <OnboardingSpotlight />
-              </Suspense>
-              {/* One-time welcome note (Equoria-kd2dd): shown once, to a player who has just
+                <Suspense fallback={null}>
+                  <OnboardingSpotlight />
+                </Suspense>
+                {/* One-time welcome note (Equoria-kd2dd): shown once, to a player who has just
                   finished the signup wizard. The guided tour waits until it is dismissed.
                   fallback={null} is deliberate (doctrine section 5 exemption): until this lazy
                   chunk loads there is nothing to stand in for — the note announces itself. */}
-              <Suspense fallback={null}>
-                <WelcomeDialog />
-              </Suspense>
-              {/* EmailVerificationGuard (Equoria-voasj): no play until the email is confirmed. */}
-              <EmailVerificationGuard>
-                <OnboardingGuard>
-                  <Suspense fallback={<GallopingLoader />}>
-                    <Routes>
-                      {/* Equoria-bvddn.36: requires auth (no DashboardLayout nav shell) —
+                <Suspense fallback={null}>
+                  <WelcomeDialog />
+                </Suspense>
+                {/* EmailVerificationGuard (Equoria-voasj): no play until the email is confirmed. */}
+                <EmailVerificationGuard>
+                  <OnboardingGuard>
+                    <Suspense fallback={<GallopingLoader />}>
+                      <Routes>
+                        {/* Equoria-bvddn.36: requires auth (no DashboardLayout nav shell) —
                       a logged-out visitor must not be able to walk the wizard and
                       only fail with a 401 on submit. OnboardingGuard still does the
                       post-registration redirect into this route for an already
                       signed-in player. */}
-                      <Route
-                        path="/onboarding"
-                        element={
-                          <ProtectedRoute>
-                            <OnboardingPage />
-                          </ProtectedRoute>
-                        }
-                      />
-                      {/* Public routes — no nav shell */}
-                      <Route path="/login" element={<LoginPage />} />
-                      <Route path="/register" element={<RegisterPage />} />
-                      <Route path="/verify-email" element={<VerifyEmailPage />} />
-                      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                      <Route path="/reset-password" element={<ResetPasswordPage />} />
-                      <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
-                      {/* Public platform policy & support routes (Equoria-gg8nb / BF-10) */}
-                      <Route path="/legal" element={<LegalPage />} />
-                      <Route path="/terms" element={<TermsOfServicePage />} />
-                      <Route path="/privacy" element={<PrivacyPolicyPage />} />
-                      <Route path="/support" element={<SupportPage />} />
+                        <Route
+                          path="/onboarding"
+                          element={
+                            <ProtectedRoute>
+                              <OnboardingPage />
+                            </ProtectedRoute>
+                          }
+                        />
+                        {/* Public routes — no nav shell */}
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/register" element={<RegisterPage />} />
+                        <Route path="/verify-email" element={<VerifyEmailPage />} />
+                        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                        <Route path="/reset-password" element={<ResetPasswordPage />} />
+                        <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
+                        {/* Public platform policy & support routes (Equoria-gg8nb / BF-10) */}
+                        <Route path="/legal" element={<LegalPage />} />
+                        <Route path="/terms" element={<TermsOfServicePage />} />
+                        <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                        <Route path="/support" element={<SupportPage />} />
 
-                      {/* The Steward's Office (STAFF-CR-17): StewardGate decides before
+                        {/* The Steward's Office (STAFF-CR-17): StewardGate decides before
                       any login redirect or nav shell, so for anyone who is not
                       staff /steward renders exactly like the catch-all below. */}
-                      <Route
-                        path="/steward"
-                        element={
-                          <StewardGate>
+                        <Route
+                          path="/steward"
+                          element={
+                            <StewardGate>
+                              <ProtectedRoute>
+                                <DashboardLayout />
+                              </ProtectedRoute>
+                            </StewardGate>
+                          }
+                        >
+                          <Route index element={<StewardsOfficePage />} />
+                        </Route>
+
+                        {/* Authenticated routes — DashboardLayout provides persistent nav */}
+                        <Route
+                          element={
                             <ProtectedRoute>
                               <DashboardLayout />
                             </ProtectedRoute>
-                          </StewardGate>
-                        }
-                      >
-                        <Route index element={<StewardsOfficePage />} />
-                      </Route>
+                          }
+                        >
+                          <Route path="/horses/:id" element={<HorseDetailPage />} />
+                          <Route path="/horses/:id/equip" element={<HorseEquipPage />} />
+                          <Route
+                            path="/horses/:id/allocate-stats"
+                            element={<AllocateStatsPage />}
+                          />
+                          <Route path="/foals/:id" element={<FoalLinkRedirect />} />
+                          {/* Equoria-vb1n0: the Hall of Fame moved; old links land on it. */}
+                          <Route
+                            path="/my-stable"
+                            element={<Navigate to="/hall-of-fame" replace />}
+                          />
+                          {navItems.map(({ to, Page }) => (
+                            <Route key={to} path={to} element={<Page />} />
+                          ))}
+                        </Route>
 
-                      {/* Authenticated routes — DashboardLayout provides persistent nav */}
-                      <Route
-                        element={
-                          <ProtectedRoute>
-                            <DashboardLayout />
-                          </ProtectedRoute>
-                        }
-                      >
-                        <Route path="/horses/:id" element={<HorseDetailPage />} />
-                        <Route path="/horses/:id/equip" element={<HorseEquipPage />} />
-                        <Route path="/horses/:id/allocate-stats" element={<AllocateStatsPage />} />
-                        <Route path="/foals/:id" element={<FoalLinkRedirect />} />
-                        {/* Equoria-vb1n0: the Hall of Fame moved; old links land on it. */}
-                        <Route
-                          path="/my-stable"
-                          element={<Navigate to="/hall-of-fame" replace />}
-                        />
-                        {navItems.map(({ to, Page }) => (
-                          <Route key={to} path={to} element={<Page />} />
-                        ))}
-                      </Route>
-
-                      {/* Any other address: the one not-found behaviour. */}
-                      <Route path="*" element={<NotFoundPage />} />
-                    </Routes>
-                  </Suspense>
-                </OnboardingGuard>
-              </EmailVerificationGuard>
-            </BrowserRouter>
-          </RewardToastProvider>
-        </TooltipProvider>
-      </AuthProvider>
+                        {/* Any other address: the one not-found behaviour. */}
+                        <Route path="*" element={<NotFoundPage />} />
+                      </Routes>
+                    </Suspense>
+                  </OnboardingGuard>
+                </EmailVerificationGuard>
+              </BrowserRouter>
+            </RewardToastProvider>
+          </TooltipProvider>
+        </AuthProvider>
+      </SignOutGate>
     </QueryClientProvider>
   </ErrorBoundary>
 );

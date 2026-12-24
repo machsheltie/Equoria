@@ -9,6 +9,7 @@ import 'jest-canvas-mock';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeAll, afterAll } from 'vitest';
 import { noteSignedOut } from '@/lib/keptPage';
+import { dropSignOut } from '@/lib/pendingSignOut';
 import { server } from './msw/server';
 
 // Equoria-t1isr: under full-suite parallel load (4 fork workers + a busy
@@ -21,10 +22,12 @@ import { server } from './msw/server';
 configure({ asyncUtilTimeout: 5000 });
 
 // Cleanup after each test. A page lasts as long as its document (lib/keptPage.ts), and
-// a test file has only one: the next test starts with nobody on the page, not hidden.
+// a test file has only one: the next test starts with nobody on the page, not hidden,
+// and no log-out that waits (lib/pendingSignOut.ts).
 afterEach(() => {
   cleanup();
   noteSignedOut();
+  dropSignOut();
   delete document.documentElement.dataset.hidePage;
 });
 

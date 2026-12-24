@@ -40,13 +40,10 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUpdatePreferences } from '@/hooks/api/useUpdatePreferences';
-import {
-  useUpdateProfile,
-  useChangePassword,
-  useLogout,
-  useUpdateEmailLoginCode,
-} from '@/hooks/useAuth';
+import { useUpdateProfile, useChangePassword, useUpdateEmailLoginCode } from '@/hooks/useAuth';
 import { useSound } from '@/hooks/useSound';
+import { forceLogoutStorageKey } from '@/lib/sessionEnd';
+import { finishSignOut } from '@/lib/signOut';
 import type { UserPreferences } from '@/lib/api-client';
 import { sections, defaultPreferences, type DisplayKey } from './settings/constants';
 import { AccountSection } from './settings/AccountSection';
@@ -75,7 +72,6 @@ const SettingsPage: React.FC = () => {
   const updateProfile = useUpdateProfile();
   const updateEmailLoginCode = useUpdateEmailLoginCode();
   const changePassword = useChangePassword();
-  const logout = useLogout();
   const queryClient = useQueryClient();
   const { soundEnabled, setSoundEnabled, playSound } = useSound();
 
@@ -179,39 +175,16 @@ const SettingsPage: React.FC = () => {
         // the login page (below). No pop-up.
         onSuccess: () => {
           resetPasswordForm();
-          // Code-review chunk-A fix: cross-tab cache invalidation. The server
-          // invalidates all sessions on password change, but other tabs in
-          // this browser still hold cached identity / horse / balance data
-          // in React Query until their next request 401s — a brief window
-          // where stale PII is readable. Synchronously clear the cache and
-          // dispatch a storage event so siblings detect the password change
-          // immediately via window.addEventListener('storage', …).
-          queryClient.clear();
+          // The server has ended every session and cleared the cookies, so no
+          // log-out is asked for. Other tabs still hold what they read for her:
+          // each write is one storage event there (lib/sessionEnd.ts).
           try {
-            // setItem-then-removeItem fires a storage event in OTHER tabs
-            // (the originating tab gets nothing). The flag value is
-            // deliberately a timestamp so identical replays still trigger
-            // the storage handler.
-            const flagKey = 'equoria:forceLogoutAt';
-            localStorage.setItem(flagKey, String(Date.now()));
-            localStorage.removeItem(flagKey);
+            localStorage.setItem(forceLogoutStorageKey, String(Date.now()));
+            localStorage.removeItem(forceLogoutStorageKey);
           } catch {
-            // localStorage may be unavailable (quota / private mode); cache
-            // clear above is the primary defense, the storage event is a
-            // secondary nicety.
+            // Blocked storage: another tab learns it from its next request.
           }
-          // Equoria-ocn9 review fix: the server invalidates all sessions on
-          // a password change (CWE-613). The client must follow. Previously
-          // we called `logout.mutate()` and left it at that — but if logout
-          // failed (e.g. CSRF token already invalidated, network blip), the
-          // user would be left in a zombie state: client thinks logged-in,
-          // server returns 401 to every request, no recovery path.
-          // Hard-redirect to /login regardless of mutate outcome.
-          logout.mutate(undefined, {
-            onSettled: () => {
-              window.location.href = '/login';
-            },
-          });
+          finishSignOut(queryClient);
         },
         // A refusal is shown at the password form (q161; Equoria-c1sg6).
       }

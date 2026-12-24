@@ -200,6 +200,7 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
           <button
             type="button"
             onClick={() => logout()}
+            disabled={isLoggingOut}
             className="nav-touch-target equoria-hud-medallion equoria-hud-medallion--danger"
             aria-label="Log out"
             data-testid="logout-button"
