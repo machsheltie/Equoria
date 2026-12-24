@@ -23,6 +23,7 @@ import React, { useCallback, useState } from 'react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import StaffActionLog from '@/components/staff/StaffActionLog';
 import StaffCheckIn from '@/components/staff/StaffCheckIn';
+import StaffClubs from '@/components/staff/StaffClubs';
 import StaffConduct from '@/components/staff/StaffConduct';
 import StaffForumReports from '@/components/staff/StaffForumReports';
 import StaffForumWords from '@/components/staff/StaffForumWords';
@@ -102,6 +103,7 @@ export default function StewardsOfficePage() {
           {can('post.review') && <StaffHeldPosts onCheckinRequired={onCheckinRequired} />}
           {can('report.review') && <StaffForumReports onCheckinRequired={onCheckinRequired} />}
           {can('words.manage') && <StaffForumWords onCheckinRequired={onCheckinRequired} />}
+          {can('clubs.create') && <StaffClubs onCheckinRequired={onCheckinRequired} />}
           {can('rename') && <StaffRenames onCheckinRequired={onCheckinRequired} />}
           {can('accounts.linked.view') && (
             <StaffFlaggedAddresses onCheckinRequired={onCheckinRequired} />

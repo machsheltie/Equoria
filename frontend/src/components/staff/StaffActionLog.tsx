@@ -54,6 +54,7 @@ const actionOptions = [
   { value: 'ticket.reply', label: 'Ticket replies' },
   { value: 'staff.checkin', label: 'Check-ins' },
   { value: 'thread.pin', label: 'Pinning threads' },
+  { value: 'clubs.create', label: 'creating clubs' },
 ];
 
 // Owner ruling 2026-10-23 (Equoria-4tleh): three staff levels.
@@ -110,6 +111,7 @@ const targetWords: Record<string, string> = {
   rider: 'rider',
   report: 'report',
   thread: 'thread',
+  club: 'club',
 };
 
 /** The two forum word lists, in the ledger's words (Equoria-puj1e.3, q381). */
@@ -200,6 +202,8 @@ function describeEntry(
       }
       return `${actor} added “${String(after.word ?? '')}” to ${list}`;
     }
+    case 'clubs.create':
+      return `${actor} created the club “${String(after.name ?? '')}”`;
     case 'report.review':
       if (after.status === 'resolved') {
         return `${actor} resolved forum ${target}`;

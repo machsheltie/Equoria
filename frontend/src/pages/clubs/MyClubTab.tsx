@@ -2,31 +2,28 @@
  * MyClubTab (extracted from ClubsPage — ClubsPage split under Equoria-m0ye2)
  *
  * The "My Club" tab: the player's memberships, active elections per joined
- * club, a create-club form, the largest clubs by members (the club board ranked
+ * club, the largest clubs by members (the club board ranked
  * by wins is on the Leaderboards page), and the transfer-leadership modal
  * (president only).
  *
  * Migrated to canonical primitives (Equoria-o5hub community lane):
- * Surface panels, canonical form controls + FormField, EmptyState,
- * role-token colors. Action hierarchy: the create-club toggle drops to
- * secondary while the form (with its own gold submit) is open (D-08).
+ * Surface panels, EmptyState, role-token colors. Nothing here founds a club:
+ * only the Owner creates them, in the Steward's Office (Equoria-nsgsk).
  */
 
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { Crown, Vote, BarChart3, Trophy, PlusCircle, ArrowRightLeft, Sparkles } from 'lucide-react';
+import { Crown, Vote, BarChart3, Trophy, ArrowRightLeft, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import EmptyState from '@/components/ui/EmptyState';
-import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
+import { ErrorState, SectionLoading } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { actionMessageFor } from '@/lib/http/actionMessage';
-import { FormField, Input, Select, Textarea } from '@/components/ui/form';
-import { useClubs, useMyClubs, useCreateClub } from '@/hooks/api/useClubs';
+import { useClubs, useMyClubs } from '@/hooks/api/useClubs';
 import { ClubsMore } from './ClubsMore';
-import type { ClubType, ClubMembership } from '@/lib/api-client';
+import type { ClubMembership } from '@/lib/api-client';
 import { clubIcon } from './constants';
-import { createClubRefused } from './clubMessages';
+import { noPresidentYet } from './clubMessages';
 import { ClubElectionsSection } from './ClubElectionsSection';
 import { TransferLeadershipModal } from './TransferLeadershipModal';
 import { ClubParadeForm } from './ClubParadeForm';
@@ -50,37 +47,10 @@ export const MyClubTab: React.FC = () => {
   // Same query as the page header's count (shared cache entry, one request).
   const allClubsQuery = useClubs();
   const allClubs = allClubsQuery.data?.clubs ?? [];
-  const createClub = useCreateClub();
 
-  const [showCreate, setShowCreate] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newType, setNewType] = useState<ClubType>('discipline');
-  const [newCategory, setNewCategory] = useState('');
-  const [newDescription, setNewDescription] = useState('');
   const [transferMembership, setTransferMembership] = useState<ClubMembership | null>(null);
   // The club whose Parade form is open (president only).
   const [paradeClubId, setParadeClubId] = useState<number | null>(null);
-
-  const handleCreate = () => {
-    if (!newName.trim() || !newCategory.trim() || !newDescription.trim()) return;
-    // The form keeps what was typed until the server accepts the club (§2).
-    createClub.mutate(
-      {
-        name: newName.trim(),
-        type: newType,
-        category: newCategory.trim(),
-        description: newDescription.trim(),
-      },
-      {
-        onSuccess: () => {
-          setShowCreate(false);
-          setNewName('');
-          setNewCategory('');
-          setNewDescription('');
-        },
-      }
-    );
-  };
 
   // Gather all clubIds the user is in
   const myClubIds = new Set(myMemberships.map((m) => m.club.id));
@@ -101,7 +71,11 @@ export const MyClubTab: React.FC = () => {
           <div className="space-y-3">
             {myMemberships.map((m) => (
               <div key={m.id}>
-                <Surface variant="panel" className="flex flex-wrap items-center gap-3">
+                <Surface
+                  variant="panel"
+                  className="flex flex-wrap items-center gap-3"
+                  data-testid={`my-club-${m.club.id}`}
+                >
                   <span className="text-xl" aria-hidden="true">
                     {clubIcon(m.club)}
                   </span>
@@ -110,6 +84,9 @@ export const MyClubTab: React.FC = () => {
                       {m.club.name}
                     </div>
                     <div className="text-xs text-role-muted capitalize">{m.role}</div>
+                    {!m.club.leader && (
+                      <div className="text-xs text-role-muted break-words">{noPresidentYet}</div>
+                    )}
                   </div>
                   {m.role === 'president' && (
                     <Button
@@ -160,7 +137,7 @@ export const MyClubTab: React.FC = () => {
             variant="first-use"
             icon={<Crown className="h-8 w-8 text-[var(--gold-400)]" aria-hidden="true" />}
             title="Club Governance"
-            description="Join a club to access governance, elections, and member rankings — or create your own."
+            description="You haven't joined a club yet. Pick one from the club lists."
           />
         </div>
       )}
@@ -182,108 +159,6 @@ export const MyClubTab: React.FC = () => {
           ))}
         </div>
       )}
-
-      <div className="mb-8">
-        <Button
-          type="button"
-          variant={showCreate ? 'secondary' : 'default'}
-          onClick={() => {
-            createClub.reset();
-            setShowCreate((v) => !v);
-          }}
-          data-testid="create-club-toggle"
-        >
-          <PlusCircle className="w-4 h-4" />
-          Create a new club
-        </Button>
-
-        {showCreate && (
-          <Surface variant="panel" className="mt-4 space-y-3">
-            <h3 className="text-sm font-semibold text-role-secondary">New Club</h3>
-            <FormField label="Club name">
-              {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  placeholder="Club name"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  maxLength={100}
-                  data-testid="create-club-name"
-                />
-              )}
-            </FormField>
-            <div className="flex gap-2">
-              <FormField label="Type" className="flex-1">
-                {(fieldProps) => (
-                  <Select
-                    {...fieldProps}
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value as ClubType)}
-                    data-testid="create-club-type"
-                    options={[
-                      { value: 'discipline', label: 'Discipline' },
-                      { value: 'breed', label: 'Breed' },
-                    ]}
-                  />
-                )}
-              </FormField>
-              <FormField label="Category" className="flex-1">
-                {(fieldProps) => (
-                  <Input
-                    {...fieldProps}
-                    placeholder="Category (e.g. Dressage)"
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                    data-testid="create-club-category"
-                  />
-                )}
-              </FormField>
-            </div>
-            <FormField label="Description">
-              {(fieldProps) => (
-                <Textarea
-                  {...fieldProps}
-                  className="resize-none h-20"
-                  placeholder="Club description"
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  data-testid="create-club-description"
-                />
-              )}
-            </FormField>
-            {createClub.isError && (
-              <InlineError message={actionMessageFor(createClub.error, createClubRefused)} />
-            )}
-            <div className="flex gap-3 justify-end">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  createClub.reset();
-                  setShowCreate(false);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={
-                  !newName.trim() ||
-                  !newCategory.trim() ||
-                  !newDescription.trim() ||
-                  createClub.isPending
-                }
-                onClick={handleCreate}
-                data-testid="create-club-submit"
-              >
-                {createClub.isPending ? 'Creating…' : 'Create Club'}
-              </Button>
-            </div>
-          </Surface>
-        )}
-      </div>
 
       {/* The largest clubs. */}
       <div>
@@ -328,7 +203,8 @@ export const MyClubTab: React.FC = () => {
                       {club.name}
                     </div>
                     <div className="text-xs text-role-muted break-words">
-                      {club.leader.username} · {club.memberCount} members
+                      {club.leader?.username ?? 'No president yet'} · {club.memberCount}{' '}
+                      {club.memberCount === 1 ? 'member' : 'members'}
                     </div>
                   </div>
                   {idx === 0 && (

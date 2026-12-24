@@ -1,9 +1,10 @@
 /**
- * E2E fixture: open a vote in, and remove, a club a spec created through the
- * real club route (Equoria-m00gp).
+ * E2E fixture: a club led by a spec's player, its vote, and their removal
+ * (Equoria-m00gp).
  *
- * No player-facing route starts a club vote (Q-DESK-1002, Equoria-82i2l) or
- * deletes a club, so the spec's vote is written and its rows are removed here,
+ * No player-facing route creates a club (chat-1224-club-founding,
+ * Equoria-nsgsk), starts a club vote (Q-DESK-1002, Equoria-82i2l) or deletes a
+ * club, so the spec's club and vote are written and removed here,
  * from its own Node process, straight in the test database (the
  * prizeHistory.ts / feedHistory.ts pattern). Elections do not cascade from the
  * club, so they go first; memberships cascade with the club. Fails loudly
@@ -26,7 +27,16 @@ type NewVote = {
   startsAt: Date;
   endsAt: Date;
 };
+type NewClub = {
+  name: string;
+  type: 'discipline' | 'breed';
+  category: string;
+  description: string;
+  leaderId: string;
+  members: { create: { userId: string; role: 'president' } };
+};
 type PrismaSubset = ClubTx & {
+  club: { create: (_a: { data: NewClub }) => Promise<{ id: number }> };
   clubElection: { create: (_a: { data: NewVote }) => Promise<{ id: number }> };
   $transaction: <T>(_fn: (_tx: ClubTx) => Promise<T>) => Promise<T>;
 };
@@ -37,6 +47,22 @@ async function getPrisma(): Promise<PrismaSubset> {
     throw new Error('Could not resolve prisma from packages/database/prismaClient.mjs');
   }
   return prisma as PrismaSubset;
+}
+
+/** A Dressage club with `userId` as its president and only member. Returns its id. */
+export async function createLedClub(userId: string, name: string): Promise<number> {
+  const prisma = await getPrisma();
+  const { id } = await prisma.club.create({
+    data: {
+      name,
+      type: 'discipline',
+      category: 'Dressage',
+      description: 'A club created by the community hub stats spec.',
+      leaderId: userId,
+      members: { create: { userId, role: 'president' } },
+    },
+  });
+  return id;
 }
 
 /** Open a week-long President vote that started a minute ago. */

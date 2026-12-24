@@ -10,7 +10,6 @@ import {
   getClubs,
   getMyClubs,
   getClub,
-  createClub,
   joinClub,
   leaveClub,
   getElections,
@@ -60,7 +59,7 @@ router.post(
 
 router.get('/elections/:id/results', getElectionResults);
 
-// Club CRUD
+// No route here creates a club: only the Owner does, in the Steward's Office (Equoria-nsgsk).
 router.get(
   '/',
   [query('type').optional().isIn(['discipline', 'breed']), handleValidation],
@@ -68,18 +67,6 @@ router.get(
 );
 router.get('/mine', getMyClubs);
 router.get('/:id', getClub);
-
-router.post(
-  '/',
-  [
-    body('name').trim().notEmpty().withMessage('name is required').isLength({ max: 100 }),
-    body('type').isIn(['discipline', 'breed']).withMessage('type must be discipline or breed'),
-    body('category').trim().notEmpty().withMessage('category is required'),
-    body('description').trim().notEmpty().withMessage('description is required'),
-    handleValidation,
-  ],
-  createClub,
-);
 
 router.post('/:id/join', joinClub);
 router.delete('/:id/leave', leaveClub);

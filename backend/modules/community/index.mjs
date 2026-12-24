@@ -42,3 +42,6 @@ export { decideClubElection } from './services/clubElectionDecision.mjs';
 // Equoria-eg6wa.2: the monthly President vote, opened in every club by
 // services/jobs/monthlyPresidentVotesJob.mjs.
 export { openMonthlyPresidentVotes } from './services/clubMonthlyVote.mjs';
+
+// Equoria-nsgsk: creating a club, for the staff module's owner-only route (by port).
+export { createClubTx } from './services/clubCreation.mjs';

@@ -116,31 +116,6 @@ export const clubHandlers = [
     return HttpResponse.json({ clubs });
   }),
 
-  http.post(`${base}/api/v1/clubs`, async ({ request }) => {
-    const body = (await request.json()) as {
-      name: string;
-      type: string;
-      category: string;
-      description: string;
-    };
-    const now = new Date().toISOString();
-    return HttpResponse.json(
-      {
-        club: {
-          id: 200,
-          name: body.name,
-          type: body.type,
-          category: body.category,
-          description: body.description,
-          leader: { id: 'user-1', username: 'testuser' },
-          memberCount: 1,
-          createdAt: now,
-        },
-      },
-      { status: 201 }
-    );
-  }),
-
   http.get(`${base}/api/v1/clubs/:id`, ({ params }) => {
     const id = Number(params.id);
     if (id === 999) {

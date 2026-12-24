@@ -7,7 +7,6 @@
  *   - useClub(id)         → { data: { club: Club }, isLoading }
  *   - useJoinClub()       → mutation(clubId)
  *   - useLeaveClub()      → mutation(clubId)
- *   - useCreateClub()     → mutation(payload)
  *   - useCreateClubParade() → mutation(payload) (club president opens a Parade)
  *   - useClubElections()  → { data: { elections }, isLoading }
  *   - useOpenElectionsCount() → { data: { count }, isLoading }
@@ -76,21 +75,6 @@ export function useLeaveClub() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => clubsApi.leaveClub(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['clubs'] });
-    },
-  });
-}
-
-export function useCreateClub() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: {
-      name: string;
-      type: ClubType;
-      category: string;
-      description: string;
-    }) => clubsApi.createClub(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['clubs'] });
     },

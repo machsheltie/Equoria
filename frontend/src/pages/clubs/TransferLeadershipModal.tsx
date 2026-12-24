@@ -39,7 +39,7 @@ export const TransferLeadershipModal: React.FC<{
 
   // Members of the club excluding the current president
   const otherMembers = (clubData?.club?.members ?? []).filter(
-    (m) => m.user.id !== membership.club.leader.id
+    (m) => m.user.id !== membership.club.leader?.id
   );
 
   const handleTransfer = async () => {

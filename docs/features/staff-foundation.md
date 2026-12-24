@@ -52,6 +52,7 @@ request. The panel shows only tools the account holds.
 | `news.post` (News, Equoria-wbt8l)                              | —         | yes   | yes   |
 | `shows.quarantine.view` (quarantined shows, Equoria-c7mx0.1)   | —         | yes   | yes   |
 | `traits.hidden.view` (hidden trait names; Traits area)         | —         | —     | yes   |
+| `clubs.create` (the only way a club is made)                   | —         | —     | yes   |
 
 Code outside the staff router asks the same policy: `can(req.user, cap)` for an
 inline check. Hidden traits: every JSON response already strips

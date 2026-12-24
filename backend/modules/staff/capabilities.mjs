@@ -100,6 +100,9 @@ const ownerOnly = [
   // Owner rulings 2026-12-11 (Q-DESK-572, 579; Equoria-m1wpx) and 4m2ca E-07: only the Head
   // Admin schedules seasonal content: a month's theme and each week's tasks and reward.
   'seasonal.schedule',
+  // Owner ruling chat-1224-club-founding (2026-12-24, Equoria-nsgsk): only the owner creates
+  // clubs. Never admins, moderators or players.
+  'clubs.create',
 ];
 
 // Private and frozen (STAFF-CR-12): no importer can reach a mutable copy of

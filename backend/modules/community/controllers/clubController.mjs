@@ -5,7 +5,6 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
   InvalidCursorError,
   clampLimit,
@@ -156,43 +155,6 @@ export async function getClub(req, res) {
   } catch (error) {
     logger.error(`[clubController.getClub] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to fetch club' });
-  }
-}
-
-/** POST /api/clubs */
-export async function createClub(req, res) {
-  const { name, type, category, description } = req.body;
-  const leaderId = req.user.id;
-  try {
-    const existing = await prisma.club.findUnique({ where: { name } });
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'Club name already taken' });
-    }
-
-    // Equoria-7x9po: transient P2028 tx-timeout -> retryable 503 (catch honours error.status).
-    const club = await withRetryableTxMapping(
-      prisma.$transaction(async tx => {
-        const c = await tx.club.create({
-          data: { name, type, category, description, leaderId },
-          select: clubSelect,
-        });
-        await tx.clubMembership.create({
-          data: { clubId: c.id, userId: leaderId, role: 'president' },
-        });
-        return c;
-      }),
-      { message: 'Club service is busy right now, please retry in a moment.' },
-    );
-
-    logger.info(`[clubController.createClub] User ${leaderId} created club ${club.id}`);
-    return res.status(201).json({ success: true, data: { club } });
-  } catch (error) {
-    // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
-    if (error?.status === 503) {
-      return res.status(503).json({ success: false, message: error.message });
-    }
-    logger.error(`[clubController.createClub] ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Failed to create club' });
   }
 }
 

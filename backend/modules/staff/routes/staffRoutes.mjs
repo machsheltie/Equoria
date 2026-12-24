@@ -68,6 +68,7 @@ import {
   listForumReports,
   resolveForumReport,
 } from '../controllers/staffForumReportsController.mjs';
+import { createStaffClub } from '../controllers/staffClubsController.mjs';
 import {
   getFlaggedAddresses,
   getLinkedAccounts,
@@ -185,6 +186,9 @@ router.post('/forum/held/:postId/reject', requireStaffCapability('post.review'),
 router.get('/forum/words', requireStaffCapability('words.manage'), listForumWords);
 router.post('/forum/words', requireStaffCapability('words.manage'), addForumWord);
 router.post('/forum/words/:wordId/remove', requireStaffCapability('words.manage'), removeForumWord);
+
+// Owner only (Equoria-nsgsk, owner ruling chat-1224-club-founding): the one way a club is made.
+router.post('/clubs', requireStaffCapability('clubs.create'), createStaffClub);
 
 // Players' reports of forum posts (Equoria-puj1e.3, owner ruling q382): moderators,
 // admins and the owner resolve or dismiss each open report.

@@ -41,6 +41,8 @@ export { registerQuarantinedShowTools } from './services/quarantinedShowToolsPor
 export { registerGroomPayrollRun } from './services/groomPayrollPort.mjs';
 // Equoria-puj1e.3: a steward's horse rename asks the horses module's name rule by port.
 export { registerHorseNameRule } from './services/contentRulesPort.mjs';
+// Equoria-nsgsk: the owner creates a club through the community module's own function, by port.
+export { registerClubCreation } from './services/clubCreationPort.mjs';
 export { registerHorseTraitView } from './services/horseTraitViewPort.mjs';
 // Equoria-wa1ze: a time-back that takes a stallion off stud declines his pending requests by port.
 export { registerStudRequestDecline } from './services/studRequestPort.mjs';

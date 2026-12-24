@@ -16,15 +16,14 @@
  *      network (context.setOffline), not an intercepted response.
  *
  * Each player is registered and onboarded over the real API
- * (fixtures/seededPlayer.ts). The club is created through the real club route
- * (POST /clubs makes the creator its president). No route starts a vote
- * (Q-DESK-1002) or deletes a club, so fixtures/clubs.ts writes the open vote and
- * removes exactly that club afterwards. No route interception, no bypass headers.
+ * (fixtures/seededPlayer.ts). No player route creates a club
+ * (chat-1224-club-founding, Equoria-nsgsk), starts a vote (Q-DESK-1002) or
+ * deletes a club, so fixtures/clubs.ts writes the club, led by the player, and
+ * its open vote, and removes exactly that club afterwards. No route interception, no bypass headers.
  */
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { csrfMutate } from './helpers/api';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
-import { openClubVote, removeClub } from './fixtures/clubs';
+import { createLedClub, openClubVote, removeClub } from './fixtures/clubs';
 
 type ClubMember = { player: SeededPlayerSession; clubId: number };
 
@@ -34,20 +33,10 @@ const test = base.extend<object, { member: ClubMember; outsider: SeededPlayerSes
       const player = await createSeededPlayerSession(browser);
       let clubId: number | undefined;
       try {
-        const clubRes = await csrfMutate(player, 'POST', '/api/v1/clubs', {
-          name: `E2E Hub Club ${player.username}`.slice(0, 100),
-          type: 'discipline',
-          category: 'Dressage',
-          description: 'A club created by the community hub stats spec.',
-        });
-        expect(clubRes.status(), `POST /api/v1/clubs returned ${await clubRes.text()}`).toBe(201);
-        const clubJson = (await clubRes.json()) as { data?: { club?: { id?: unknown } } };
-        const createdId = clubJson.data?.club?.id;
-        expect(
-          Number.isInteger(createdId) && (createdId as number) > 0,
-          `club create must return a positive integer id, got ${JSON.stringify(createdId)}`
-        ).toBe(true);
-        clubId = createdId as number;
+        clubId = await createLedClub(
+          player.userId,
+          `E2E Hub Club ${player.username}`.slice(0, 100)
+        );
 
         await openClubVote(clubId);
 

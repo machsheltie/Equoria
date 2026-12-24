@@ -4,7 +4,6 @@
  *   GET    /api/v1/clubs                               → { clubs: Club[] }
  *   GET    /api/v1/clubs/mine                          → { memberships: ClubMembership[] }
  *   GET    /api/v1/clubs/:id                           → { club: Club & members }
- *   POST   /api/v1/clubs                               → { club: Club }
  *   POST   /api/v1/clubs/:id/join                      → { membership: ClubMembership }
  *   DELETE /api/v1/clubs/:id/leave                     → void
  *   GET    /api/v1/clubs/:id/elections                 → { elections: ClubElection[] }
@@ -29,7 +28,8 @@ export interface Club {
   type: ClubType;
   category: string;
   description: string;
-  leader: { id: string; username: string };
+  /** The president; null until the first vote of a club the Owner created is won. */
+  leader: { id: string; username: string } | null;
   memberCount: number;
   createdAt: string;
 }
@@ -90,6 +90,8 @@ export interface PresidentVoteResult {
   winnerName: string | null;
   votes: number | null;
   runoff: boolean;
+  /** Nobody was elected and the president kept the post; false when the club had none yet. */
+  presidentStayed: boolean;
 }
 
 export interface ElectionCandidate {
@@ -129,8 +131,6 @@ export const clubsApi = {
     ),
   getClub: (id: number) =>
     apiClient.get<{ club: Club & { members: ClubMember[] } }>(`/api/v1/clubs/${id}`),
-  createClub: (payload: { name: string; type: ClubType; category: string; description: string }) =>
-    apiClient.post<{ club: Club }>('/api/v1/clubs', payload),
   joinClub: (id: number) =>
     apiClient.post<{ membership: ClubMembership }>(`/api/v1/clubs/${id}/join`, {}),
   leaveClub: (id: number) => apiClient.delete<void>(`/api/v1/clubs/${id}/leave`),

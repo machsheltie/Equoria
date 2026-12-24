@@ -18,7 +18,7 @@ import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor } from '@/lib/http/actionMessage';
-import { joinRefused } from './clubMessages';
+import { joinRefused, noPresidentYet } from './clubMessages';
 import { useJoinClub, useMyClubs } from '@/hooks/api/useClubs';
 import type { Club } from '@/lib/api-client';
 import { clubIcon } from './constants';
@@ -82,7 +82,7 @@ export const ClubGrid: React.FC<{
           variant="first-use"
           icon={<Users className="h-8 w-8 text-[var(--gold-400)]" aria-hidden="true" />}
           title="No clubs yet"
-          description="Clubs will appear here once they are founded. Create one from the My Club tab."
+          description="Clubs will appear here once they open."
         />
       </div>
     );
@@ -123,7 +123,9 @@ export const ClubGrid: React.FC<{
                     className="w-3.5 h-3.5 flex-shrink-0 text-[var(--gold-400)]"
                     aria-hidden="true"
                   />
-                  <span className="break-words min-w-0">{club.leader.username}</span>
+                  <span className="break-words min-w-0">
+                    {club.leader?.username ?? noPresidentYet}
+                  </span>
                 </span>
               </div>
 

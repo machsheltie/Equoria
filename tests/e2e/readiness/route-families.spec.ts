@@ -464,19 +464,19 @@ test('all beta route families execute real read and write flows', async ({ page,
     }),
     'POST /api/v1/forum/threads/:id/posts'
   );
-  const clubJson = unwrapData<{ club: { id: number } }>(
-    await expectOk(
-      await csrfRequest(page, 'POST', '/api/v1/clubs', {
-        name: `Readiness Club ${suffix}`,
-        type: 'discipline',
-        category: 'Dressage',
-        description: 'Production parity club write flow.',
-      }),
-      'POST /api/v1/clubs'
-    )
-  );
+  // No player route creates a club (chat-1224-club-founding, Equoria-nsgsk), so this one is
+  // written as the Owner makes it: no members and no president.
+  const club: { id: number } = await prisma.club.create({
+    data: {
+      name: `Readiness Club ${suffix}`,
+      type: 'discipline',
+      category: 'Dressage',
+      description: 'Production parity club write flow.',
+    },
+    select: { id: true },
+  });
   await expectOk(
-    await csrfRequest(recipientPage, 'POST', `/api/v1/clubs/${clubJson.club.id}/join`, {}),
+    await csrfRequest(recipientPage, 'POST', `/api/v1/clubs/${club.id}/join`, {}),
     'POST /api/v1/clubs/:id/join as non-member'
   );
   await expectOk(

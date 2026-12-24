@@ -11,9 +11,13 @@ import { ClubQueryError } from './ClubQueryError';
 import { ClubsMore } from './ClubsMore';
 import { voteMonth } from './clubVoteDates';
 
-function outcomeLine({ winnerName, votes, runoff }: PresidentVoteResult, clubName: string) {
+function outcomeLine(
+  { winnerName, votes, runoff, presidentStayed }: PresidentVoteResult,
+  clubName: string
+) {
   if (winnerName === null) {
     const why = runoff ? 'Nobody was left in the run-off' : 'No votes';
+    if (presidentStayed === false) return `${why}, so nobody was elected.`;
     return `${why}, so the president of ${clubName} stayed.`;
   }
   const won = runoff ? `${winnerName} won the run-off` : `${winnerName} won`;

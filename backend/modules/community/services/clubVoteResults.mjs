@@ -60,12 +60,30 @@ async function decidingRounds(clubId, votes) {
 }
 
 /**
+ * Whether a vote that elected nobody left a president in place. A club the Owner created has none
+ * until its first vote is won (Equoria-nsgsk), so before that there was nobody to stay. A club that
+ * has a president but never held a vote with a winner has had one since it was founded.
+ */
+async function presidentAtEachVote(clubId) {
+  const [club, firstWon] = await Promise.all([
+    prisma.club.findUnique({ where: { id: clubId }, select: { leaderId: true } }),
+    prisma.clubElection.findFirst({
+      where: { clubId, outcome: 'won' },
+      orderBy: { startsAt: 'asc' },
+      select: { startsAt: true },
+    }),
+  ]);
+  return vote => (firstWon ? firstWon.startsAt < vote.startsAt : Boolean(club?.leaderId));
+}
+
+/**
  * One page of a club's finished monthly votes, newest first.
  *
  * @param {number} clubId
  * @param {{ limit: number, cursor?: string, skip?: number }} page
  * @returns {Promise<{ results: Array<{ electionId: number, month: string,
- *   winnerName: string | null, votes: number | null, runoff: boolean }>, pageInfo: object }>}
+ *   winnerName: string | null, votes: number | null, runoff: boolean,
+ *   presidentStayed: boolean }>, pageInfo: object }>}
  */
 export async function listPresidentVoteResults(clubId, { limit, cursor, skip }) {
   const { items, pageInfo } = await findKeysetPage(args => prisma.clubElection.findMany(args), {
@@ -88,6 +106,9 @@ export async function listPresidentVoteResults(clubId, { limit, cursor, skip }) 
     },
   });
   const rounds = await decidingRounds(clubId, items);
+  const hadPresident = items.some(vote => !vote.winnerCandidate)
+    ? await presidentAtEachVote(clubId)
+    : () => false;
   const results = items.map(vote => {
     const runoff = vote.outcome === 'runoff';
     const decided = runoff
@@ -100,6 +121,7 @@ export async function listPresidentVoteResults(clubId, { limit, cursor, skip }) 
       winnerName: winner?.user.username ?? null,
       votes: winner ? (decided?._count.ballots ?? null) : null,
       runoff,
+      presidentStayed: !winner && hadPresident(vote),
     };
   });
   return { results, pageInfo };

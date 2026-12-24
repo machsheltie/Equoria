@@ -1,10 +1,12 @@
 /**
  * Steward's Office content moderation (Equoria-puj1e.3, owner rulings q375/q376):
  * renames, forum post edits and removals, and the held-post queue; the forum's
- * word lists (q380/q381) and players' reports of posts (q382).
+ * word lists (q380/q381) and players' reports of posts (q382). The Owner's club
+ * form (Equoria-nsgsk) is here too.
  */
 
 import { apiClient } from '../http/apiClient.js';
+import type { ClubType } from './clubs.js';
 import type { ForumReportReason } from './forum.js';
 
 const BASE = '/api/v1/staff';
@@ -83,7 +85,17 @@ export interface ForumReportsPage {
 
 export type ForumReportDecision = 'resolve' | 'dismiss';
 
+/** What the Owner writes for a new club (Equoria-nsgsk). */
+export interface NewClubInput {
+  name: string;
+  type: ClubType;
+  category: string;
+  description: string;
+}
+
 export const staffContentApi = {
+  createClub: (input: NewClubInput) =>
+    apiClient.post<{ club: NewClubInput & { id: number } }>(`${BASE}/clubs`, input),
   horse: (horseId: number) => apiClient.get<HorseNameView>(`${BASE}/content/horses/${horseId}`),
   renameHorse: (horseId: number, name: string, reason: string) =>
     apiClient.post<{ id: number; name: string }>(`${BASE}/content/horses/${horseId}/rename`, {

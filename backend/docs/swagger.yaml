@@ -1496,25 +1496,6 @@ paths:
       responses:
         '200': { description: 'List of clubs' }
         '401': { description: Unauthorized }
-    post:
-      tags: [Clubs]
-      summary: 'Create a club'
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, type]
-              properties:
-                name: { type: string }
-                type: { type: string }
-                category: { type: string }
-                description: { type: string }
-      responses:
-        '201': { description: 'Club created' }
-        '401': { description: Unauthorized }
 
   /clubs/me:
     get:

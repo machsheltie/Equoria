@@ -14,10 +14,6 @@ export const joinRefused: ActionCopy = {
   409: "You're already a member of this club.",
 };
 
-export const createClubRefused: ActionCopy = {
-  409: 'A club with that name already exists. Choose another name.',
-};
-
 export const nominateRefused: ActionCopy = {
   400: "This election isn't open for nominations.",
   409: "You've already put your name forward in this election.",
@@ -27,3 +23,6 @@ export const voteRefused: ActionCopy = {
   400: "Voting isn't open, or that candidate is no longer on the ballot.",
   409: "You've already voted in this election.",
 };
+
+/** Where a president's name would stand, in a club that has none yet (Equoria-nsgsk). */
+export const noPresidentYet = 'No president yet. A vote opens on the 1st of each month.';

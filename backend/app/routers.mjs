@@ -105,6 +105,7 @@ import staffRoutes from '../modules/staff/routes/staffRoutes.mjs';
 // the staff routes reach them through a port only this layer can fill (staff
 // cannot import competition without a cycle).
 import {
+  registerClubCreation,
   registerGroomPayrollRun,
   registerHorseNameRule,
   registerHorseTraitView,
@@ -112,6 +113,8 @@ import {
   registerQuarantinedShowTools,
   registerStudRequestDecline,
 } from '../modules/staff/index.mjs';
+// Equoria-nsgsk: the Owner creates a club in the Steward's Office, through the club module.
+import { createClubTx } from '../modules/community/index.mjs';
 // Equoria-puj1e.3: a steward's horse rename obeys the players' horse-name rule.
 // Equoria-40uae.4: the horses module's familiarity accrual reads the grooms module's
 // foal care schedule through a port (grooms imports horses, so not the other way).
@@ -197,6 +200,7 @@ export function buildRouters() {
   registerGroomPayrollRun(() => processWeeklySalaries());
   registerPayrollReplays({ groom: replayGroomPayrollTx, rider: replayRiderPayrollTx });
   registerHorseNameRule(horseNameRejectionReason);
+  registerClubCreation(createClubTx);
   registerHorseTraitView(publicTraitModifiers);
   registerStudRequestDecline(declinePendingRequestsForSire);
   registerFoalCareSchedule(foalCareToday);

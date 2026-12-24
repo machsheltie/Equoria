@@ -10,6 +10,7 @@ import {
   staffContentApi,
   type ForumReportDecision,
   type ForumWordList,
+  type NewClubInput,
 } from '@/lib/api/staffContent';
 import { staffKeys } from './useStaff';
 
@@ -157,6 +158,18 @@ export function useDecideForumReport() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: staffKeys.log });
       queryClient.invalidateQueries({ queryKey: forumReportsKey });
+    },
+  });
+}
+
+/** The Owner creates a club (Equoria-nsgsk); the club lists then include it. */
+export function useCreateStaffClub() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewClubInput) => staffContentApi.createClub(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: staffKeys.log });
+      queryClient.invalidateQueries({ queryKey: ['clubs'] });
     },
   });
 }
