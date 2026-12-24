@@ -147,7 +147,9 @@ There are two files, and they do different jobs:
 
 ### Which database am I on
 
-Use two terminal windows and never change what one points at:
+Use two **Git Bash** windows (not PowerShell: the commands differ) and never change
+what one points at. In each, first:
+`export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"`.
 
 | Window        | `DATABASE_URL` and the `PG` variables | Steps done in it                                                          |
 | ------------- | ------------------------------------- | ------------------------------------------------------------------------- |
@@ -163,7 +165,7 @@ Put the connection in the shell, never in a command or a file:
 
 1. `psql -c "SELECT current_database(), (SELECT count(*) FROM horses) AS horses;"`
    gives the name and horse count you expect.
-2. The first line every run of the snapshot script prints,
+2. The line every accepted run of the snapshot script prints near the top,
    `Database "<name>" on host <host>:<port>.`, names the same database, and the host
    and port are the ones you set for this window. Through a tunnel the live database
    also shows as `localhost`: then the port and the name tell the two apart.
@@ -186,8 +188,17 @@ name and horse count on the bead before you start; never the address.
 
 ### Take the backup
 
-LIVE window, Git Bash, from the repository folder. The names hold the time, so a
-second attempt never replaces the first:
+**Only before the first switch script runs with `--apply`.** From then on the
+before-switch snapshot on the bead is the only good one, whatever stops or is
+started over. A snapshot taken later holds any damage already done, and a check
+against it gives an all-clear on wrong coats. Write "first `--apply`" with the date
+and time on the bead when it happens; if you cannot tell whether one has run, treat
+it as run. To take the backup again before that, first run the compare of "Check
+after the scripts ran" against the snapshot already on the bead: it must pass. Then
+mark the old names on the bead as replaced.
+
+LIVE window, from the repository folder. The names hold the time, so a new file never
+replaces an older one:
 
 ```bash
 folder="C:/<path to>/db-backups"
@@ -207,8 +218,9 @@ node backend/scripts/snapshot-horse-appearance.mjs --snapshot="$before"
 `pg_dump` replaces an existing file without asking; the test in front of it stops
 that. The snapshot's `database` must be the live name and its `horses` the live count;
 otherwise stop. **Write both full file names on the bead now**, with the snapshot's
-`database`, `snapshotTakenAt` and `horses`. In any other window, set `before` and
-`dump` again from the bead, never from a guess or the newest file in the folder.
+`database`, `snapshotTakenAt` and `horses`, as "before-switch". In any other window,
+set `folder`, `before` and `dump` again from the bead, never from a guess or the newest
+file in the folder.
 
 Record these counts beside them, never the contents:
 
@@ -230,7 +242,9 @@ answer 1.
 psql -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = 'equoria_test';"
 ```
 
-Then, with no test or build going, make the copy and do the two checks:
+Then, with no test or build going, make the copy and do the two checks. Stop if
+either command prints an error: an `equoria_rehearsal` left from an earlier try would
+be read in its place. Drop it first (`dropdb equoria_rehearsal`, in this window only).
 
 ```bash
 createdb equoria_rehearsal
@@ -270,9 +284,10 @@ node backend/scripts/snapshot-horse-appearance.mjs --compare="$before" [--allow-
 It passes only when all of these hold:
 
 - it exits with 0 (`echo $?` straight after it);
-- the first line names the live host, and `database` and `snapshotDatabase` are
+- its `Database` line names the live host, and `database` and `snapshotDatabase` are
   both the live name;
-- `snapshotFile` and `snapshotTakenAt` are the ones on the bead.
+- `snapshotFile` and `snapshotTakenAt` are those of the **before-switch** file on the
+  bead, and that time is earlier than the first `--apply` written there.
 
 It refuses to run on the rehearsal copy. Never add `--rehearsal-copy` to get past
 that: it means you are in the wrong window.
@@ -280,7 +295,7 @@ that: it means you are in the wrong window.
 `--allow-ids` is for horses whose shown color was corrected on purpose; it excuses
 the coat and the picture, never a gene or a parent. The hidden records are left out
 because the scripts fill them. `starterChosenSinceIds` and `bornSinceIds` are normal
-play, and a horse that had a birthday is not reported. Anything in `different` or
+play (look at each listed starter: its color must fit the breed its player chose), and a horse that had a birthday is not reported. Anything in `different` or
 `missingIds` stops the switch.
 
 ### Way back for damaged coats
@@ -293,7 +308,9 @@ snapshots, and only one is the way back:
 
 - `$before`, **from before the switch**: the good coats. Every step below uses it.
 - `$damaged`, taken in step 1: the coats as they are now, wrong ones included. It is
-  only for undoing this restore. Restoring from it by mistake changes nothing.
+  only for undoing this restore. **Restoring from it by mistake puts the wrong coats
+  back,** and a compare with it then passes. Every command below must show the
+  before-switch file as `snapshotFile`.
 
 1. Take the snapshot of the damage, and write its name on the bead as "damaged":
 
@@ -340,8 +357,9 @@ snapshots, and only one is the way back:
    and has written **nothing**. Restore in smaller groups then, for example 100 ids
    at a time.
 
-5. **The way back ends here, and only when this exits with 0**, read as under
-   "Check after the scripts ran":
+5. **The way back ends here, and only when this exits with 0** and `snapshotFile` is the
+   before-switch file, never the damaged one. Read it as under "Check after the
+   scripts ran":
 
    ```bash
    node backend/scripts/snapshot-horse-appearance.mjs --compare="$before" [--allow-ids=<the keep list>]
