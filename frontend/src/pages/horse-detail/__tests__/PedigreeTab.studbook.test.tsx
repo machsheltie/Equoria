@@ -116,6 +116,27 @@ function renderTab() {
 const spread = () => within(screen.getByTestId('studbook-spread'));
 
 describe('PedigreeTab — the five-generation pedigree across an open book (Equoria-kvaii)', () => {
+  it('names the white pattern that shows on the horse and on an ancestor (Q-DESK-1088 A)', async () => {
+    const sire = entry('Midnight Ledger', { colorName: 'Chestnut', whitePattern: 'Frame Sabino' });
+    serve({
+      success: true,
+      data: entry('Starlit Meadow', {
+        id: 41,
+        shade: 'dark',
+        whitePattern: 'Tobiano',
+        sire,
+        dam: entry('Moonlit Hollow', { sex: 'Mare', colorName: 'Palomino' }),
+      }),
+    });
+    renderTab();
+
+    const root = within(await screen.findByTestId('studbook-horse'));
+    expect(root.getByText('Dark Bay Tobiano')).toBeInTheDocument();
+    const place = (id: string) => within(screen.getByTestId(id));
+    expect(place('pedigree-sire').getByText('Chestnut Frame Sabino')).toBeInTheDocument();
+    expect(place('pedigree-dam').getByText('Palomino')).toBeInTheDocument();
+  });
+
   it('is only the book: the foals are on the Progeny tab (Q-DESK-464 A, Equoria-vdsgk.3)', async () => {
     serve({ success: true, data: fullPedigree() });
     let asked = 0;

@@ -60,6 +60,9 @@ export interface Horse {
   // the one source of a horse's color; the UI shows 'not recorded' when it is
   // absent (Equoria-iwy3).
   phenotype?: { colorName?: string; [key: string]: unknown } | null;
+  // The white pattern that shows, in the server's words (Equoria-mxjkz). The page
+  // never works it out from the phenotype: the game admin's holds the raw flags.
+  whitePattern?: string | null;
   // Feed-system redesign 2026-04-29 (A11/A16): per-horse equipped feed tier
   // and the three derived health bands injected by the backend serializer
   // (backend/utils/horseHealth.mjs withHealth()).

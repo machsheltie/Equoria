@@ -226,6 +226,14 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     expect(screen.queryByText(/eagerLearner/)).not.toBeInTheDocument();
   });
 
+  it('Overview names a white pattern that shows on the visited horse (Q-DESK-1088 A)', async () => {
+    serve({ success: true, data: { ...visit, whitePattern: 'Sabino' } });
+    renderAt('/horses/99');
+    expect(await screen.findByTestId('horse-detail-color')).toHaveTextContent(
+      /^Dark Black Sabino$/
+    );
+  });
+
   it('Conformation, Gaits and Pedigree render from the visit', async () => {
     serve({ success: true, data: visit });
     // Owner ruling BF-05-06 (Equoria-kvaii): the Pedigree tab is now the

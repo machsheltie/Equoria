@@ -130,7 +130,9 @@ const StudbookEntry: React.FC<{ place: StudbookPlace }> = ({ place }) => {
         </span>
       </Link>
       {generation <= 4 && (
-        <p className="studbook-place__coat">{colorWithShade(entry.colorName, entry.shade)}</p>
+        <p className="studbook-place__coat">
+          {colorWithShade(entry.colorName, entry.shade, entry.whitePattern)}
+        </p>
       )}
       {year !== null && <p className="studbook-place__foaled">Foaled {year}</p>}
       <PlaceHonors entry={entry} quiet={generation >= 3} />

@@ -581,6 +581,13 @@
   row-gap: 0;
 }
 
+/* Parents and grandparents have room for a second line: a white pattern is the last
+   word of the coat, so a cut line would lose it (Equoria-mxjkz). */
+.studbook-place--gen1 .studbook-place__coat,
+.studbook-place--gen2 .studbook-place__coat {
+  white-space: normal;
+}
+
 .studbook-place--gen4 .studbook-place__coat {
   flex-basis: 100%;
   order: 2;

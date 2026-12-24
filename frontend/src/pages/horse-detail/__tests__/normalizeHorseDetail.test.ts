@@ -43,6 +43,14 @@ describe('normalizeHorseDetail', () => {
     expect(normalizeHorseDetail(detail({ breed: null })).breed).toBe('');
   });
 
+  it('passes on the word for a white pattern that shows, and only a word (Q-DESK-1088 A)', () => {
+    expect(normalizeHorseDetail(detail({ whitePattern: 'Sabino' })).whitePattern).toBe('Sabino');
+    expect(normalizeHorseDetail(detail({ whitePattern: null })).whitePattern).toBeNull();
+    // The game admin's record holds the raw flags: they never become a word here.
+    const flags = { colorName: 'Bay', hasTobiano: true };
+    expect(normalizeHorseDetail(detail({ phenotype: flags })).whitePattern).toBeNull();
+  });
+
   // Equoria-u0jop: the detail page dropped displayedHealth, so its health badge
   // never showed. The server's displayed health is what every gate checks.
   it('keeps the server-derived feed, vet and displayed health', () => {

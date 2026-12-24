@@ -9,10 +9,24 @@
  * multi-word shade that the color name contains or overlaps ("light blanket" +
  * "Blanket") is merged, never doubled.
  * Unknown color reads "not recorded", never "Unknown".
+ *
+ * On the horse page a white pattern that shows comes last, "Dark Chestnut Sabino"
+ * (owner ruling Q-DESK-1088 A). It is the server's word; lists leave it out.
  */
-export function colorWithShade(colorName: string | null | undefined, shade: unknown): string {
+export function colorWithShade(
+  colorName: string | null | undefined,
+  shade: unknown,
+  whitePattern?: string | null
+): string {
+  const color = shadedColor(colorName, shade);
+  const pattern = whitePattern?.trim();
+  return color && pattern ? `${color} ${pattern}` : color || 'not recorded';
+}
+
+/** Shade and color as one name; empty when the color is unknown. */
+function shadedColor(colorName: string | null | undefined, shade: unknown): string {
   const color = (colorName ?? '').trim().replace(/^standard\s+/i, '');
-  if (!color) return 'not recorded';
+  if (!color) return '';
   const shadeText = typeof shade === 'string' ? shade.trim() : '';
   if (!shadeText || shadeText.toLowerCase() === 'standard') return color;
   const colorWords = color.split(/\s+/);

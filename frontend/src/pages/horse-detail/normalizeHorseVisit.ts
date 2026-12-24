@@ -53,6 +53,7 @@ export function normalizeHorseVisit(visit: HorseVisit): Horse {
     salePrice: visit.salePrice ?? undefined,
     parentIds: { sireId: visit.sire?.id, damId: visit.dam?.id },
     phenotype: { colorName: visit.colorName ?? undefined, shade: visit.shade ?? undefined },
+    whitePattern: visit.whitePattern ?? null,
     markings: hasMarkings
       ? {
           faceMarking: visit.faceMarking ?? undefined,

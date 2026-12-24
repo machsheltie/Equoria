@@ -36,6 +36,8 @@ export interface VisitTrait {
 /** Visitors see everything on a horse's page, read-only (owner ruling q205, 2026-10-28). */
 export interface HorseVisitWholePage {
   shade?: string | null;
+  /** The white pattern that shows on the coat, in words (Q-DESK-1088 A). */
+  whitePattern?: string | null;
   faceMarking?: string | null;
   legMarkings?: Record<string, string> | null;
   dateOfBirth?: string | null;

@@ -66,7 +66,9 @@ const HorseRoot: React.FC<{ root: HorsePedigreeEntry }> = ({ root }) => {
     <div className="studbook-root" data-testid="studbook-horse">
       <StudbookMedallion entry={root} className="studbook-medallion--plate" />
       <h4 className="studbook-root__name">{root.name}</h4>
-      <p className="studbook-root__coat">{colorWithShade(root.colorName, root.shade)}</p>
+      <p className="studbook-root__coat">
+        {colorWithShade(root.colorName, root.shade, root.whitePattern)}
+      </p>
       {sexAndBreed && <p className="studbook-root__line">{sexAndBreed}</p>}
       {root.dateOfBirth && (
         <p className="studbook-root__line">Foaled {formatDate(root.dateOfBirth)}</p>

@@ -42,6 +42,14 @@ function visitFixture(overrides: Partial<HorseVisit> = {}): HorseVisit {
 }
 
 describe('normalizeHorseVisit', () => {
+  it('passes on the word for a white pattern that shows, and only a word (Q-DESK-1088 A)', () => {
+    expect(normalizeHorseVisit(visitFixture({ whitePattern: 'Tovero' })).whitePattern).toBe(
+      'Tovero'
+    );
+    expect(normalizeHorseVisit(visitFixture({ whitePattern: null })).whitePattern).toBeNull();
+    expect(normalizeHorseVisit(visitFixture()).whitePattern).toBeNull();
+  });
+
   it('preserves breedRegistrationStatus and true inherited coat color', () => {
     const ineligible = normalizeHorseVisit(
       visitFixture({ breedRegistrationStatus: 'ineligible', colorName: 'Seal Brown' })

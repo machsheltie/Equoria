@@ -23,7 +23,8 @@
  *
  * The show record moved under the horse's name (owner ruling q225, 2026-10-28;
  * ShowRecordLine in HorseProfileCard). Breed sits above Age (q206) and the
- * Color row carries the coat's shade, "Dark Bay" (Q-DESK-814, was q214).
+ * Color row carries the coat's shade, "Dark Bay" (Q-DESK-814, was q214), and a white
+ * pattern that shows, "Chestnut Sabino" (Q-DESK-1088 A).
  */
 
 import React from 'react';
@@ -178,7 +179,11 @@ const OverviewTab: React.FC<{
                 color. Legacy horses (phenotype: null) never read 'Unknown';
                 'not recorded' is the honest fallback. */}
             <LedgerRow label="Color" testId="horse-detail-color">
-              {colorWithShade(horse.phenotype?.colorName, horse.phenotype?.shade)}
+              {colorWithShade(
+                horse.phenotype?.colorName,
+                horse.phenotype?.shade,
+                horse.whitePattern
+              )}
             </LedgerRow>
             <LedgerRow label="Markings" testId="horse-detail-markings">
               <MarkingsPanel markings={horse.markings} inline />

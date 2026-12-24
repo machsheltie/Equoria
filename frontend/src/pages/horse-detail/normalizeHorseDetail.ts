@@ -161,6 +161,7 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
     phenotype: phenotypeRecord
       ? { ...phenotypeRecord, colorName: stringOrUndefined(phenotypeRecord.colorName) }
       : null,
+    whitePattern: stringOrUndefined(raw.whitePattern) ?? null,
     markings: markingsFrom(phenotypeRecord),
     // In-foal state — feed-system redesign 2026-04-29 (B6, Equoria-ta4s).
     inFoalSinceDate: raw.inFoalSinceDate ?? null,

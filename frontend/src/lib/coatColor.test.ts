@@ -28,6 +28,22 @@ describe('colorWithShade (Q-DESK-814: shade first, one color name)', () => {
     expect(colorWithShade(undefined, null)).toBe('not recorded');
   });
 
+  // Owner ruling Q-DESK-1088 A (Equoria-mxjkz): a white pattern that shows comes last.
+  it.each([
+    ['Chestnut', null, 'Sabino', 'Chestnut Sabino'],
+    ['Chestnut', 'standard', 'Sabino', 'Chestnut Sabino'],
+    ['Standard Bay', 'standard', 'Tobiano', 'Bay Tobiano'],
+    ['Mahogany Bay', 'dark', 'Tovero', 'Dark Mahogany Bay Tovero'],
+    ['Red Roan', 'light', 'Sabino Splash', 'Light Red Roan Sabino Splash'],
+    ['Blanket', 'light blanket', 'Frame Overo', 'Light Blanket Frame Overo'],
+    ['Bay', 'dark', null, 'Dark Bay'],
+    ['Bay', 'dark', undefined, 'Dark Bay'],
+    ['Bay', 'dark', ' ', 'Dark Bay'],
+    [null, 'dark', 'Sabino', 'not recorded'],
+  ])('%s + %s with %s reads %s', (color, shade, whitePattern, expected) => {
+    expect(colorWithShade(color, shade, whitePattern)).toBe(expected);
+  });
+
   it.each([
     ['Light Snowflake Leopard', 'light snowflake', 'Light Snowflake Leopard'],
     ['Moderate Snowflake Leopard', 'moderate snowflake', 'Moderate Snowflake Leopard'],

@@ -20,6 +20,7 @@ import logger from '../../../utils/logger.mjs';
 import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
 import { liveHorseSex } from '../../../utils/horseAge.mjs';
 import { buildPedigreeTree, fetchPedigreeGraph } from './pedigreeWalker.mjs';
+import { visibleWhitePattern } from './storedMarkings.mjs';
 
 /**
  * The horse-list select shape (Equoria-tkyx, Equoria-lvjy, Equoria-u7e6,
@@ -192,8 +193,9 @@ const textOrNull = value => (typeof value === 'string' && value.length > 0 ? val
 
 /**
  * One horse in the studbook: public facts only (the same facts the visitor
- * page shows). The coat is the phenotype's colour name and shade, never the
- * genotype (owner rulings q72/q278: genetics only by vet).
+ * page shows). The coat is the phenotype's colour name and shade and the word
+ * for a white pattern that shows (Q-DESK-1088 A). The genotype is read for that
+ * word and never sent (owner rulings q72/q278: genetics only by vet).
  */
 function studbookEntryOf(row) {
   const phenotype =
@@ -207,6 +209,7 @@ function studbookEntryOf(row) {
     breed: row.breed?.name ?? null,
     colorName: textOrNull(phenotype.colorName),
     shade: textOrNull(phenotype.shade),
+    whitePattern: visibleWhitePattern(row),
     dateOfBirth: row.dateOfBirth ?? null,
     imageUrl: row.imageUrl ?? null,
     title: row.currentTitle ?? null,
@@ -230,6 +233,7 @@ export async function getHorsePedigree(horseId) {
     age: true,
     dateOfBirth: true,
     phenotype: true,
+    colorGenotype: true,
     imageUrl: true,
     currentTitle: true,
     breed: { select: { name: true } },

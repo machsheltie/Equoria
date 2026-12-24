@@ -47,7 +47,7 @@ export interface HorseOffspring {
  * Studbook): public facts only, with its own sire and dam beneath it. The
  * root is the horse itself; five generations of ancestors hang below it. An
  * unrecorded parent (or one beyond the fifth generation) is null. The coat is
- * the colour name and shade only, never the genotype.
+ * the colour name, shade and visible white pattern only, never the genotype.
  */
 export interface HorsePedigreeEntry {
   id: number;
@@ -56,6 +56,8 @@ export interface HorsePedigreeEntry {
   breed: string | null;
   colorName: string | null;
   shade: string | null;
+  /** The white pattern that shows on the coat, in words (Q-DESK-1088 A). */
+  whitePattern?: string | null;
   dateOfBirth: string | null;
   imageUrl: string | null;
   /** The conformation title earned in shows ('Champion'), if any. */

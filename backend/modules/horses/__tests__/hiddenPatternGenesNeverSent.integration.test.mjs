@@ -14,6 +14,7 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
 import { randomBytes } from 'node:crypto';
+import { URLSearchParams } from 'node:url';
 
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -323,6 +324,125 @@ describe('who sees what', () => {
       faceMarking: horse.phenotype.faceMarking,
       legMarkings: horse.phenotype.legMarkings,
     });
+  });
+});
+
+/**
+ * Owner ruling Q-DESK-1088 A (2026-12-23, Equoria-mxjkz): the horse page adds a white
+ * pattern to the color name when it shows on the coat; a carried but unseen one stays a
+ * vet secret. `whitePattern` is that word, in the three answers the page reads.
+ */
+describe('whitePattern names only what shows', () => {
+  const sabinoGenes = { SB1_Sabino1: 'SB1/n' };
+  const frameGenes = { O_FrameOvero: 'O/n' };
+  const made = {};
+  let search;
+
+  /** The twins' coats differ in the frame gene and its flag, and in nothing that can be seen. */
+  const starFaced = genes => {
+    const { colorGenotype, phenotype } = liveColor(genes);
+    const { colorName, shade } = liveColor({}).phenotype;
+    return { colorGenotype, phenotype: { ...phenotype, colorName, shade, faceMarking: 'star' } };
+  };
+
+  beforeAll(async () => {
+    const tag = randomBytes(4).toString('hex');
+    search = `${fixturePrefix}-seen-${tag}`;
+    const horse = (label, coat, extra = {}) =>
+      createTestHorse({ name: `${search}-${label}`, userId: owner.id, temperament: 'Calm', ...coat, ...extra });
+    const sabinoCoat = liveColor(sabinoGenes);
+    made.sabino = await horse('sabino', sabinoCoat, { forSale: true, salePrice: 900 });
+    made.sabinoTested = await horse('sabinoTested', sabinoCoat, { colorGeneticsTested: true });
+    made.sabinoAdmin = await horse('sabinoAdmin', sabinoCoat, { userId: adminHorse.userId });
+    made.carrier = await horse('carrier', starFaced(frameGenes));
+    made.plain = await horse('plain', starFaced({}));
+    made.carrierTested = await horse('carrierTested', starFaced(frameGenes), { colorGeneticsTested: true });
+    made.carrierAdmin = await horse('carrierAdmin', starFaced(frameGenes), { userId: adminHorse.userId });
+    // Foals, so that each twin and the sabino are also read as an ancestor.
+    const foalOf = (label, dam) => horse(label, starFaced({}), { dam: { connect: { id: dam.id } } });
+    made.sabinoFoal = await foalOf('sabinoFoal', made.sabino);
+    made.carrierFoal = await foalOf('carrierFoal', made.carrier);
+    made.plainFoal = await foalOf('plainFoal', made.plain);
+  }, 60000);
+
+  const answer = async (path, as) => {
+    const res = await get(path, as);
+    expect(res.status).toBe(200);
+    return res.body;
+  };
+  const views = [
+    ['the owner', horse => answer(`/api/v1/horses/${horse.id}`)],
+    ['a visitor', horse => answer(`/api/v1/horses/${horse.id}/visit`, otherToken)],
+    ['the pedigree', horse => answer(`/api/v1/horses/${horse.id}/pedigree`, otherToken)],
+  ];
+
+  it.each(views)('%s reads "Sabino" beside the plain color name', async (_label, read) => {
+    const body = await read(made.sabino);
+    expect(body.data.whitePattern).toBe('Sabino');
+    expect(sentHiddenKeys(body)).toEqual([]);
+    expect([...allKeys(body)]).not.toContain('colorGenotype');
+  });
+
+  it('the game admin reads the same word as a player', async () => {
+    const own = await answer(`/api/v1/horses/${made.sabinoAdmin.id}`, adminToken);
+    expect(own.data.whitePattern).toBe('Sabino');
+    const carrier = await answer(`/api/v1/horses/${made.carrierAdmin.id}`, adminToken);
+    expect(carrier.data.phenotype.hasFrameOvero).toBe(true);
+    expect(carrier.data).toHaveProperty('whitePattern', null);
+    const visit = await answer(`/api/v1/horses/${made.carrier.id}/visit`, adminToken);
+    expect(visit.data).toHaveProperty('whitePattern', null);
+  });
+
+  it('an ancestor in the pedigree has its own', async () => {
+    const body = await answer(`/api/v1/horses/${made.sabinoFoal.id}/pedigree`, otherToken);
+    expect(body.data.whitePattern).toBeNull();
+    expect(body.data.dam.whitePattern).toBe('Sabino');
+    expect(sentHiddenKeys(body)).toEqual([]);
+    expect([...allKeys(body)]).not.toContain('colorGenotype');
+  });
+
+  /** The answer without what any two horses differ in: their ids, names and row dates. */
+  const withoutIdentity = body =>
+    JSON.parse(
+      JSON.stringify(body, (key, value) =>
+        ['id', 'damId', 'name', 'createdAt', 'updatedAt'].includes(key) ? undefined : value,
+      ),
+    );
+
+  it.each([
+    ...views,
+    ['the pedigree of its foal', (horse, foal) => answer(`/api/v1/horses/${foal.id}/pedigree`, otherToken)],
+  ])('a hidden frame gene leaves no trace for %s: the answer is its plain twin’s', async (_label, read) => {
+    const carrier = await read(made.carrier, made.carrierFoal);
+    const plain = await read(made.plain, made.plainFoal);
+    expect(carrier.data).toHaveProperty('whitePattern', null);
+    expect(withoutIdentity(carrier)).toEqual(withoutIdentity(plain));
+  });
+
+  it("the vet's test does not change the word, and still gives the owner the genes", async () => {
+    const sabino = await answer(`/api/v1/horses/${made.sabinoTested.id}`);
+    expect(sabino.data.whitePattern).toBe('Sabino');
+    expect(sabino.data.colorGenotype).toEqual(made.sabinoTested.colorGenotype);
+    const carrier = await answer(`/api/v1/horses/${made.carrierTested.id}`);
+    expect(carrier.data).toHaveProperty('whitePattern', null);
+    expect(carrier.data.colorGenotype).toEqual(made.carrierTested.colorGenotype);
+  });
+
+  it('changes no stored coat, and the Marketplace still finds her by the plain color', async () => {
+    const { colorName } = made.sabino.phenotype;
+    expect(colorName).not.toMatch(/sabino/i);
+    const query = new URLSearchParams({ name: search, color: colorName, forSale: 'true' });
+    const found = await answer(`/api/v1/marketplace/search?${query}`, otherToken);
+    expect(found.data.horses.map(({ id, color }) => ({ id, color }))).toEqual([
+      { id: made.sabino.id, color: colorName },
+    ]);
+    for (const horse of Object.values(made)) {
+      const stored = await prisma.horse.findUnique({
+        where: { id: horse.id },
+        select: { phenotype: true, colorGenotype: true },
+      });
+      expect(stored).toEqual({ phenotype: horse.phenotype, colorGenotype: horse.colorGenotype });
+    }
   });
 });
 

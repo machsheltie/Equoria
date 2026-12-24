@@ -123,6 +123,17 @@ describe('OverviewTab Horse Details (Equoria-2w4yo)', () => {
     expect(screen.getByTestId('horse-detail-color')).toHaveTextContent(/^Bay$/);
   });
 
+  it('adds the white pattern that shows, and nothing else, to the color (Q-DESK-1088 A)', () => {
+    overview({ lastShod: null, lastTrainedAt: null, lastGroomed: null });
+    // The game admin's record holds the raw flags; only the server's word is read.
+    const phenotype = { colorName: 'Chestnut', hasFrameOvero: true, hasSabino: true };
+    const { unmount } = renderTab({ ...detailed, phenotype, whitePattern: 'Sabino' });
+    expect(screen.getByTestId('horse-detail-color')).toHaveTextContent(/^Chestnut Sabino$/);
+    unmount();
+    renderTab({ ...detailed, phenotype, whitePattern: null });
+    expect(screen.getByTestId('horse-detail-color')).toHaveTextContent(/^Chestnut$/);
+  });
+
   it('says "not recorded" for a legacy horse with no color, markings or temperament', () => {
     overview({ lastShod: null, lastTrainedAt: null, lastGroomed: null });
     renderTab({ ...HORSE, phenotype: null, markings: null, temperament: null });

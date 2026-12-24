@@ -240,6 +240,9 @@ export interface HorseSummary extends SimpleHorseStats {
   totalEarnings?: number;
   // Full phenotype JSONB — returned by GET /horses/:id; colorName is the player-visible color
   phenotype?: { colorName?: string; [key: string]: unknown } | null;
+  // Equoria-mxjkz (Q-DESK-1088 A): the white pattern that shows on the coat, in
+  // words ("Sabino"); GET /horses/:id only. Null says nothing about what it carries.
+  whitePattern?: string | null;
   // Epic 31D — horse temperament (e.g. "Calm", "Spirited"). Null/undefined for legacy horses.
   // Drives groom synergy + competition modifiers; HorseCard renders a small chip when present.
   temperament?: string | null;

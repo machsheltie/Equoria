@@ -137,6 +137,8 @@ const getPedigree = (horseId, token) => {
   return token ? req.set('Authorization', `Bearer ${token}`) : req;
 };
 
+// Old contract: these fields without whitePattern. New (owner ruling Q-DESK-1088 A,
+// 2026-12-23, Equoria-mxjkz): the word for a white pattern that shows on the coat, too.
 const nodeKeys = [
   'breed',
   'colorName',
@@ -150,6 +152,7 @@ const nodeKeys = [
   'shade',
   'sire',
   'title',
+  'whitePattern',
 ];
 
 /** Every horse in the tree, depth first. */

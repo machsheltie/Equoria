@@ -23,6 +23,7 @@ import {
 import { breedingStateFields } from '../services/breedingPairRules.mjs';
 import { equippedTackNames } from '../services/equippedTackNames.mjs';
 import { camarilloRegistrationStatus } from '../services/camarilloRegistration.mjs';
+import { visibleWhitePattern } from '../services/storedMarkings.mjs';
 import logger from '../../../utils/logger.mjs';
 import { hasStaffCheckin, satisfiesRole } from '../../staff/index.mjs';
 import { withHealth } from '../../../utils/horseHealth.mjs';
@@ -229,6 +230,8 @@ router.get(
           tackNames: equippedTackNames(req.horse.tack),
           // Equoria-5n9gq (Q-DESK-753): automatic Camarillo White registration eligibility.
           breedRegistrationStatus: camarilloRegistrationStatus(req.horse),
+          // Equoria-mxjkz (Q-DESK-1088 A): the white pattern that shows, in words.
+          whitePattern: visibleWhitePattern(req.horse),
         },
       });
     } catch (error) {

@@ -54,6 +54,7 @@ import {
   camarilloRegistrationStatus,
   starterStatKeys,
   storedMarkingsOf,
+  visibleWhitePattern,
 } from '../../modules/horses/index.mjs';
 
 const studModeByStatus = Object.freeze({
@@ -292,6 +293,7 @@ export async function getHorseVisit(
     age: row.dateOfBirth ? getHorseAgeYears(row.dateOfBirth) : null,
     colorName: typeof phenotype.colorName === 'string' ? phenotype.colorName : null,
     ...coatOf(phenotype),
+    whitePattern: visibleWhitePattern(row),
     dateOfBirth: row.dateOfBirth ?? null,
     temperament: row.temperament ?? null,
     showRecord,
