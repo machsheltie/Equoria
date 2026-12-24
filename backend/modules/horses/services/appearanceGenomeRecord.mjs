@@ -289,6 +289,24 @@ function withoutHairOnlyCalls(genome) {
 }
 
 /**
+ * Cream and pearl on opposite copies, spelled as the live game does: `Cr/n` and
+ * `prl/n`. The converter names the cream a second time in the pearl pair
+ * (`cr/prl`) to keep the phase. The live game never writes that spelling, most
+ * breed lists do not hold it, and reading it back adds a legacy observation the
+ * genome never had. So the phase is dropped here, like every other phase; the
+ * record keeps it. A genome converted from a stored `cr/prl` says so in its
+ * observations and keeps that spelling.
+ */
+function withLivePearlSpelling(genotype, genome) {
+  const storedThatWay = genome.legacyObservations.some(
+    o => o.legacyLocus === 'Prl_Pearl' && o.token === 'cr',
+  );
+  return genotype.Prl_Pearl === 'cr/prl' && !storedThatWay
+    ? { ...genotype, Prl_Pearl: 'prl/n' }
+    : genotype;
+}
+
+/**
  * The legacy colorGenotype a genome projects to, and whether the projection
  * is verified: nothing but phase and the hair-only genes is lost, and
  * converting the projection forward again gives back the same colour calls,
@@ -299,7 +317,8 @@ function withoutHairOnlyCalls(genome) {
  */
 export function projectLegacyColorGenotype(genome) {
   const colourGenome = withoutHairOnlyCalls(genome);
-  const { genotype, loss } = toLegacyColorGenotype(colourGenome);
+  const { genotype: converted, loss } = toLegacyColorGenotype(colourGenome);
+  const genotype = withLivePearlSpelling(converted, colourGenome);
   const lost = loss.filter(l => l.code !== 'phaseDropped');
   if (lost.length > 0) {
     return { colorGenotype: genotype, problems: [{ code: 'projectionLoss', loss: lost }] };

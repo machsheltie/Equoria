@@ -5,11 +5,14 @@
  * (appearanceGenomeBreeding.mjs) knows chromosomes but no breeds; the live game's
  * breed rules (breedingColorInheritanceService.mjs: allowed genes, forbidden
  * pairs, q394, q422, q428, q430, Equoria-q39od) are read here in their own words,
- * so both systems agree on what a breed can have:
+ * so no foal is born with genes the live rules forbid:
  *
  *   - a foal the live rules would change is bred again. Nothing is swapped, so no
  *     foal gets a gene its parents could not give;
  *   - no fatal pair is ever born: it is bred again (q394);
+ *   - the reverse does not hold for a few pairs of white genes. The viability rule
+ *     (appearanceFoalViability.mjs) breeds again each pair of one gene's variants
+ *     without proof that such a horse lives, W10/W20 for one; the live rules keep it;
  *   - when no try fits, the answer is a refusal, never a throw. The caller then
  *     uses the live inheritance, so the foal is still born.
  *

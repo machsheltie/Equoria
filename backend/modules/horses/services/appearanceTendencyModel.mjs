@@ -221,6 +221,9 @@ const bandNames = Object.freeze(Object.keys(legacyAgoutiBands));
 
 /** The band a bayBlackDistribution value lies in, or null for anything else. */
 export function agoutiBandOf(value) {
+  if (!Number.isFinite(value)) {
+    return null;
+  }
   return (
     bandNames.find(band => {
       const [low, high] = legacyAgoutiBands[band];
