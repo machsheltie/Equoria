@@ -213,6 +213,20 @@ for (const width of [390, 375]) {
   });
 }
 
+test('a long name with no spaces stays on the screen in the phone back link', async ({ page }) => {
+  const name = 'W'.repeat(40);
+  await open(page, { width: 320, height: 667 }, usualAnswers({ name }), '/horses/7/equip');
+  const back = page.getByRole('navigation', { name: 'Back navigation' }).getByRole('link');
+  await expect(back).toContainText(name);
+  const past = await back.evaluate((link) => {
+    const { clientWidth } = document.documentElement;
+    const text = document.createRange();
+    text.selectNodeContents(link);
+    return [...text.getClientRects()].filter((box) => box.right > clientWidth + 0.5).length;
+  });
+  expect(past).toBe(0);
+});
+
 test("a computer's path ends in the horse's name", async ({ page }) => {
   await open(page, { width: 1366, height: 650 });
   const trail = page.getByRole('navigation', { name: 'Breadcrumb' });

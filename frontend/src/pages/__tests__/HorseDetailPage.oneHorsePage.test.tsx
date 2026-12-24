@@ -144,6 +144,19 @@ function renderPage(path = `/horses/${foalId}`) {
   );
 }
 
+describe('HorseDetailPage while the horse is read (Equoria-ooh8s)', () => {
+  // A phone has no "‹ Stable" link on this page, so the page holds the way back itself.
+  it('keeps a way back to the stable', () => {
+    server.use(http.get(`${base}/api/v1/*`, () => new Promise<never>(() => {})));
+    renderPage();
+    const loading = screen.getByLabelText('Loading horse details');
+    expect(within(loading).getByRole('link', { name: 'Back to Horse List' })).toHaveAttribute(
+      'href',
+      '/stable'
+    );
+  });
+});
+
 describe('HorseDetailPage for a foal (Equoria-jaeot)', () => {
   // Owner ruling 2026-10-28 (Equoria-7dje4): the "Tonight's Care" block in the
   // middle of the page is gone; Groom Horse lives in Quick Actions, and for a

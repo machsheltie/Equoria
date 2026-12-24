@@ -117,7 +117,8 @@ export function Breadcrumb() {
             className="flex items-center gap-1 text-[0.8rem] text-[var(--text-secondary)] hover:text-[var(--gold-primary)] transition-colors"
           >
             <span>&lsaquo;</span>
-            <span>{parentCrumb.label}</span>
+            {/* A horse's name may be one long word. */}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{parentCrumb.label}</span>
           </Link>
         </nav>
       )}

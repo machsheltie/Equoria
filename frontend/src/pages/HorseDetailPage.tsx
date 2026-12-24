@@ -17,7 +17,7 @@
  */
 
 import React, { lazy, Suspense, useState } from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { Link, useParams, useNavigate } from 'react-router';
 import { useHorseTab } from '@/hooks/useHorseTab';
 import { Button } from '@/components/ui/button';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -38,6 +38,7 @@ import {
   Wind,
   Dumbbell,
   TrendingUp,
+  ArrowLeft,
 } from 'lucide-react';
 import { useHorse } from '../hooks/api/useHorses';
 // Visitor mode (owner ruling q205; coordinator directive 2026-10-28): another
@@ -159,6 +160,15 @@ const HorseDetailPage: React.FC = () => {
     return (
       <div className="min-h-screen" aria-label="Loading horse details">
         <PageContainer variant="wide">
+          {/* A phone has no "‹ Stable" link on this page, so the way back is here. */}
+          <Link
+            to={rosterReturnPath()}
+            state={rosterReturnState()}
+            className="md:hidden inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] mb-4"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Back to Horse List
+          </Link>
           <div className="flex flex-col md:flex-row gap-6">
             {/* Portrait skeleton */}
             <div className="w-full md:w-64 flex-shrink-0 space-y-3">
