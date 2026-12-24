@@ -60,19 +60,17 @@ describe('the words', () => {
     ['Tobiano', { TO_Tobiano: 'TO/TO' }, 'none'],
     ['Sabino', sabino, 'none'],
     ['Sabino', { SB1_Sabino1: 'SB1/SB1' }, 'none'],
-    ['Frame Overo', frame, 'blaze'],
-    ['Splash White', splash, 'blaze'],
-    ['Frame Sabino', { ...frame, ...sabino }, 'blaze'],
-    ['Frame Splash', { ...frame, ...splash }, 'blaze'],
-    ['Sabino Splash', { ...sabino, ...splash }, 'blaze'],
-    ['Frame Sabino Splash', { ...frame, ...sabino, ...splash }, 'blaze'],
+    ['Splash White', splashTwice, 'none'],
+    ['Sabino Splash', { ...sabino, ...splashTwice }, 'none'],
+    ['Sabino', { ...sabino, ...frame }, 'blaze'],
+    ['Sabino', { ...sabino, ...splash }, 'blaze'],
     ['Tovero', { ...tobiano, ...sabino }, 'none'],
-    ['Tovero', { ...tobiano, ...frame }, 'blaze'],
-    ['Tovero', { ...tobiano, ...splash }, 'blaze'],
-    ['Tovero', { ...tobiano, ...frame, ...sabino }, 'blaze'],
-    ['Tovero', { ...tobiano, ...sabino, ...splash }, 'blaze'],
-    ['Tovero', { ...tobiano, ...frame, ...splash }, 'blaze'],
-    ['Tovero', allFour, 'blaze'],
+    ['Tovero', { ...tobiano, ...splashTwice }, 'none'],
+    ['Tovero', { ...tobiano, ...sabino, ...splashTwice }, 'blaze'],
+    ['Tovero', { ...tobiano, ...sabino, ...frame }, 'blaze'],
+    ['Tobiano', { ...tobiano, ...frame }, 'blaze'],
+    ['Tobiano', { ...tobiano, ...splash }, 'blaze'],
+    ['Tobiano', { ...tobiano, ...frame, ...splash }, 'blaze'],
   ])('%s: %j with face %s', (words, genes, face) => {
     expect(visibleWhitePattern(horse(genes, face))).toBe(words);
   });
@@ -84,25 +82,38 @@ describe('the words', () => {
 });
 
 describe('a carried pattern that does not show', () => {
-  const plainFaces = ['none', 'star', 'strip', 'snip', undefined, null];
+  // A blaze is rolled apart from these genes, so naming one beside it would give it away.
+  const faces = ['none', 'star', 'strip', 'snip', 'blaze', undefined, null];
 
-  it.each(plainFaces)('frame is silent with face %s', face => {
+  it.each(faces)('frame is never named, face %s', face => {
     expect(visibleWhitePattern(horse(frame, face))).toBeNull();
   });
 
-  it.each(plainFaces)('one splash gene is silent with face %s', face => {
+  it.each(faces)('one splash gene is never named, face %s', face => {
     expect(visibleWhitePattern(horse(splash, face))).toBeNull();
+    expect(visibleWhitePattern(horse({ ...frame, ...splash }, face))).toBeNull();
+  });
+
+  const bases = [
+    ['a plain coat', {}],
+    ['a tobiano', tobiano],
+    ['a sabino', sabino],
+  ];
+  const silentGenes = [
+    ['frame', frame],
+    ['one splash gene', splash],
+  ];
+  it.each(
+    bases.flatMap(([base, genes]) =>
+      silentGenes.flatMap(([silent, extra]) => faces.map(face => [base, silent, face, genes, extra])),
+    ),
+  )('%s reads the same with %s, face %s', (_base, _silent, face, genes, extra) => {
+    expect(visibleWhitePattern(horse({ ...genes, ...extra }, face))).toBe(visibleWhitePattern(horse(genes, face)));
   });
 
   it.each(['SW1/SW1', 'SW1/SW2', 'SW3/SW3'])('two splash genes (%s) always show', pair => {
     expect(visibleWhitePattern(horse({ SW_SplashWhite: pair }, 'none'))).toBe('Splash White');
     expect(visibleWhitePattern(horse(splashTwice, 'star'))).toBe('Splash White');
-  });
-
-  it('never changes the words of the one that shows: "Tovero" would give it away', () => {
-    expect(visibleWhitePattern(horse({ ...tobiano, ...frame }, 'star'))).toBe('Tobiano');
-    expect(visibleWhitePattern(horse({ ...tobiano, ...splash }, 'none'))).toBe('Tobiano');
-    expect(visibleWhitePattern(horse({ ...sabino, ...frame, ...splash }, 'snip'))).toBe('Sabino');
   });
 
   it.each(['W20/w', 'W20/W20'])('W20 (%s) is only in the vet report', pair => {

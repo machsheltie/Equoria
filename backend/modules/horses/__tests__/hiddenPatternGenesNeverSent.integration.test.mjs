@@ -335,14 +335,28 @@ describe('who sees what', () => {
 describe('whitePattern names only what shows', () => {
   const sabinoGenes = { SB1_Sabino1: 'SB1/n' };
   const frameGenes = { O_FrameOvero: 'O/n' };
+  const splashGenes = { SW_SplashWhite: 'SW1/n' };
+  const tobianoGenes = { TO_Tobiano: 'TO/to' };
+  /** Two horses alike in everything but one gene that cannot be seen. */
+  const twins = [
+    { silent: 'frame', face: 'star', base: {}, extra: frameGenes, words: null },
+    { silent: 'frame', face: 'blaze', base: {}, extra: frameGenes, words: null },
+    { silent: 'one splash gene', face: 'blaze', base: {}, extra: splashGenes, words: null },
+    { silent: 'frame', face: 'blaze', base: tobianoGenes, extra: frameGenes, words: 'Tobiano' },
+    { silent: 'one splash gene', face: 'blaze', base: tobianoGenes, extra: splashGenes, words: 'Tobiano' },
+  ];
   const made = {};
   let search;
 
-  /** The twins' coats differ in the frame gene and its flag, and in nothing that can be seen. */
-  const starFaced = genes => {
-    const { colorGenotype, phenotype } = liveColor(genes);
-    const { colorName, shade } = liveColor({}).phenotype;
-    return { colorGenotype, phenotype: { ...phenotype, colorName, shade, faceMarking: 'star' } };
+  /**
+   * A coat with these genes and their flags, and with everything that can be seen taken
+   * from the coat of `base` alone.
+   */
+  const lookingLike = (base, genes, faceMarking) => {
+    const seen = liveColor(base).phenotype;
+    const { colorGenotype, phenotype } = liveColor({ ...base, ...genes });
+    const flags = Object.fromEntries(hiddenKeys.map(key => [key, phenotype[key]]));
+    return { colorGenotype, phenotype: { ...seen, ...flags, faceMarking } };
   };
 
   beforeAll(async () => {
@@ -354,16 +368,21 @@ describe('whitePattern names only what shows', () => {
     made.sabino = await horse('sabino', sabinoCoat, { forSale: true, salePrice: 900 });
     made.sabinoTested = await horse('sabinoTested', sabinoCoat, { colorGeneticsTested: true });
     made.sabinoAdmin = await horse('sabinoAdmin', sabinoCoat, { userId: adminHorse.userId });
-    made.carrier = await horse('carrier', starFaced(frameGenes));
-    made.plain = await horse('plain', starFaced({}));
-    made.carrierTested = await horse('carrierTested', starFaced(frameGenes), { colorGeneticsTested: true });
-    made.carrierAdmin = await horse('carrierAdmin', starFaced(frameGenes), { userId: adminHorse.userId });
+    const carrierCoat = lookingLike({}, frameGenes, 'blaze');
+    made.carrierTested = await horse('carrierTested', carrierCoat, { colorGeneticsTested: true });
+    made.carrierAdmin = await horse('carrierAdmin', carrierCoat, { userId: adminHorse.userId });
     // Foals, so that each twin and the sabino are also read as an ancestor.
-    const foalOf = (label, dam) => horse(label, starFaced({}), { dam: { connect: { id: dam.id } } });
+    const foalOf = (label, dam) => horse(label, lookingLike({}, {}, 'star'), { dam: { connect: { id: dam.id } } });
     made.sabinoFoal = await foalOf('sabinoFoal', made.sabino);
-    made.carrierFoal = await foalOf('carrierFoal', made.carrier);
-    made.plainFoal = await foalOf('plainFoal', made.plain);
-  }, 60000);
+    for (const [n, { face, base, extra }] of twins.entries()) {
+      const carrier = await horse(`carrier${n}`, lookingLike(base, extra, face));
+      const plain = await horse(`plain${n}`, lookingLike(base, {}, face));
+      made[`carrier${n}`] = carrier;
+      made[`plain${n}`] = plain;
+      made[`carrier${n}Foal`] = await foalOf(`carrier${n}Foal`, carrier);
+      made[`plain${n}Foal`] = await foalOf(`plain${n}Foal`, plain);
+    }
+  }, 120000);
 
   const answer = async (path, as) => {
     const res = await get(path, as);
@@ -389,7 +408,7 @@ describe('whitePattern names only what shows', () => {
     const carrier = await answer(`/api/v1/horses/${made.carrierAdmin.id}`, adminToken);
     expect(carrier.data.phenotype.hasFrameOvero).toBe(true);
     expect(carrier.data).toHaveProperty('whitePattern', null);
-    const visit = await answer(`/api/v1/horses/${made.carrier.id}/visit`, adminToken);
+    const visit = await answer(`/api/v1/horses/${made.carrier0.id}/visit`, adminToken);
     expect(visit.data).toHaveProperty('whitePattern', null);
   });
 
@@ -409,14 +428,21 @@ describe('whitePattern names only what shows', () => {
       ),
     );
 
-  it.each([
+  const places = [
     ...views,
+    ['the owner’s own pedigree', horse => answer(`/api/v1/horses/${horse.id}/pedigree`)],
     ['the pedigree of its foal', (horse, foal) => answer(`/api/v1/horses/${foal.id}/pedigree`, otherToken)],
-  ])('a hidden frame gene leaves no trace for %s: the answer is its plain twin’s', async (_label, read) => {
-    const carrier = await read(made.carrier, made.carrierFoal);
-    const plain = await read(made.plain, made.plainFoal);
-    expect(carrier.data).toHaveProperty('whitePattern', null);
-    expect(withoutIdentity(carrier)).toEqual(withoutIdentity(plain));
+    ['the owner’s pedigree of its foal', (horse, foal) => answer(`/api/v1/horses/${foal.id}/pedigree`)],
+  ];
+
+  describe.each(twins.map((twin, n) => ({ ...twin, n })))('$silent, face $face, reading $words', ({ n, words }) => {
+    it.each(places)('%s cannot tell the two apart', async (label, read) => {
+      const carrier = await read(made[`carrier${n}`], made[`carrier${n}Foal`]);
+      const plain = await read(made[`plain${n}`], made[`plain${n}Foal`]);
+      const shown = label.includes('of its foal') ? carrier.data.dam : carrier.data;
+      expect(shown).toHaveProperty('whitePattern', words);
+      expect(withoutIdentity(carrier)).toEqual(withoutIdentity(plain));
+    });
   });
 
   it("the vet's test does not change the word, and still gives the owner the genes", async () => {

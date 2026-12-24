@@ -46,10 +46,11 @@ const hasTwoSplashGenes = pair =>
 /**
  * The words for the white pattern that can be SEEN on a horse ("Sabino"), or null
  * (owner ruling Q-DESK-1088 A, Equoria-mxjkz). The stored flags say only that the horse
- * has the gene. Tobiano and sabino show with one gene. Frame, and a single splash gene,
- * can leave a horse looking plain: they are named only beside a blaze, the widest face
- * marking there is. A carried pattern that does not show is a secret for the vet's test,
- * so null never says which kind of silence it is.
+ * has the gene. Tobiano and sabino show with one gene, splash with two. Frame, and a
+ * single splash gene, can leave a horse looking plain, and the record does not say whether
+ * they show: they are never named. Face markings are rolled apart from these genes, so no
+ * marking may decide it. A carried pattern that does not show is a secret for the vet's
+ * test, so null never says which kind of silence it is.
  *
  * @param {{ phenotype?: object|null, colorGenotype?: object|null }|null|undefined} horse
  * @returns {string|null}
@@ -65,19 +66,13 @@ export function visibleWhitePattern(horse) {
   ) {
     return null;
   }
-  const hasBlaze = phenotype.faceMarking === 'blaze';
-  const overo = [
-    phenotype.hasFrameOvero === true && hasBlaze && 'Frame',
-    phenotype.hasSabino === true && 'Sabino',
-    phenotype.hasSplash === true &&
-      (hasBlaze || hasTwoSplashGenes(colorGenotype.SW_SplashWhite)) &&
-      'Splash',
-  ].filter(Boolean);
+  const sabino = phenotype.hasSabino === true;
+  const splash = phenotype.hasSplash === true && hasTwoSplashGenes(colorGenotype.SW_SplashWhite);
   if (phenotype.hasTobiano === true) {
-    return overo.length > 0 ? 'Tovero' : 'Tobiano';
+    return sabino || splash ? 'Tovero' : 'Tobiano';
   }
-  if (overo.length !== 1) {
-    return overo.join(' ') || null;
+  if (sabino) {
+    return splash ? 'Sabino Splash' : 'Sabino';
   }
-  return { Frame: 'Frame Overo', Sabino: 'Sabino', Splash: 'Splash White' }[overo[0]];
+  return splash ? 'Splash White' : null;
 }
