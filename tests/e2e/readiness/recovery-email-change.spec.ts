@@ -315,6 +315,47 @@ test.describe('Recovery address — Settings to a moved identity', () => {
     guard.assertClean();
   });
 
+  test('a player opens the link where she is signed in: it stays confirmed', async ({ page }) => {
+    const guard = installProductionParityNetworkGuard(page);
+    const player = await registerAndCompleteOnboarding(
+      page,
+      `${Date.now()}_same`,
+      'Keeper Recsame'
+    );
+    const replacement = newAddressFor('same');
+
+    await openRecoveryAddress(page);
+    const staged = await submitAddressChange(page, {
+      email: replacement,
+      password: player.password,
+    });
+    expect(staged.status()).toBe(200);
+
+    const linkAnswers: number[] = [];
+    page.on('response', (response) => {
+      if (response.url().includes('/api/v1/auth/email-change/confirm')) {
+        linkAnswers.push(response.status());
+      }
+    });
+    // The confirmed change ends her sign-in, and this page learns of it.
+    const renewalRefused = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/auth/refresh-token') && response.status() === 401
+    );
+    await page.goto(await confirmationUrlFor(replacement), { waitUntil: 'domcontentloaded' });
+    await renewalRefused;
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByText('Your Way Back In')).toBeVisible();
+    await expect(page.getByText(replacement)).toBeVisible();
+    await expect(page.getByText('This Link Is Spent')).toHaveCount(0);
+    expect(linkAnswers).toEqual([200]);
+
+    await loginViaUi(page, { email: replacement, password: player.password });
+    expect(await liveAccountEmail(page)).toBe(replacement);
+    guard.assertClean();
+  });
+
   test('Settings no longer offers the email field that could not work', async ({ page }) => {
     const guard = installProductionParityNetworkGuard(page);
     await registerAndCompleteOnboarding(page, `${Date.now()}_field`, 'Keeper Recfield');

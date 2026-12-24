@@ -462,9 +462,9 @@ export function useRequestEmailChange() {
  * usable as one), and it is synchronous, which `crypto.subtle.digest` is not.
  *
  * A digest is used rather than a per-page-load id precisely because it is
- * STABLE: the same link re-opened (a browser Back, a remount) hits the same
- * cache entry instead of spending the single-use token a second time and
- * telling the player her own successful change had failed.
+ * STABLE: the same link re-opened (a browser Back, a remount) finds the answer it
+ * already has. The cache key alone does not prevent a second use, because the
+ * cache is emptied when a sign-in ends; `confirmLinkOnce` does.
  */
 function tokenFingerprint(token: string): string {
   let hash = 0x811c9dc5;
@@ -473,6 +473,28 @@ function tokenFingerprint(token: string): string {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
+}
+
+/** What came of each emailed link opened on this page, by `tokenFingerprint`. */
+const linkAnswers = new Map<string, Promise<EmailChangeConfirmResult>>();
+
+/**
+ * Spend a confirmation link once, however often it is asked for (Equoria-iqdk2).
+ *
+ * A confirmed change ends every sign-in, which empties the query cache, and so does
+ * a change of player. The link is then asked for again although it is used, so its
+ * answer is kept here, outside the cache, for as long as the page lasts. Only the
+ * fingerprint and the answer are kept, never the token. A request that failed is
+ * forgotten: a later visit may ask again.
+ */
+function confirmLinkOnce(token: string): Promise<EmailChangeConfirmResult> {
+  const link = tokenFingerprint(token);
+  const asked = linkAnswers.get(link);
+  if (asked) return asked;
+  const answer = authApi.confirmEmailChange(token);
+  linkAnswers.set(link, answer);
+  answer.catch(() => linkAnswers.delete(link));
+  return answer;
 }
 
 /**
@@ -485,7 +507,8 @@ function tokenFingerprint(token: string): string {
  * states come straight from the query.
  *
  * The token travels in the CLOSURE, never in the key (see `tokenFingerprint`).
- * Every refetch trigger is disabled because the link is single-use, and
+ * Every refetch trigger is disabled because the link is single-use (a query that
+ * starts again after its cache was emptied is served by `confirmLinkOnce`), and
  * `gcTime` is left bounded rather than `Infinity` so the closure holding the
  * token is released after the page is left instead of living as long as the
  * tab. `enabled` keeps a tokenless visit from spending a request at all.
@@ -499,7 +522,7 @@ export function useConfirmEmailChange(token: string | null | undefined) {
 
   const query = useQuery<EmailChangeConfirmResult, ApiError>({
     queryKey: ['emailChangeConfirm', token ? tokenFingerprint(token) : null],
-    queryFn: () => authApi.confirmEmailChange(token as string),
+    queryFn: () => confirmLinkOnce(token as string),
     enabled: Boolean(token),
     retry: false,
     staleTime: Infinity,

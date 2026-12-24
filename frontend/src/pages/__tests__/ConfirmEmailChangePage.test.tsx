@@ -12,11 +12,14 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse, delay } from 'msw';
 import { server } from '@/test/msw/server';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import authSessionState from '@/lib/authSessionState';
+import { createAppQueryClient } from '@/lib/queryClient';
 import ConfirmEmailChangePage from '../ConfirmEmailChangePage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -158,5 +161,164 @@ describe('ConfirmEmailChangePage', () => {
     renderPage('/confirm-email-change?token=ec1_bad', true);
     await screen.findByRole('alert');
     expect(screen.queryByText(/signed out/i)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * The app's own AuthProvider and QueryClient, and a server that keeps the link's
+ * one rule: the first request moves the address and ends every sign-in, any later
+ * one is refused with 400.
+ */
+describe('a link opened in a browser where a player is signed in', () => {
+  const nameKey = 'equoria:signedInPlayer';
+  const ok = (data: unknown) => HttpResponse.json({ success: true, data });
+  const refused = (status: number) => HttpResponse.json({ success: false }, { status });
+
+  /** A promise and the function that settles it. */
+  function gate() {
+    let open = () => {};
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    return { open, opened };
+  }
+
+  let signedIn: string | null;
+  let renewals: number;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    authSessionState.clear();
+    signedIn = 'ada';
+    renewals = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        signedIn
+          ? ok({ user: { id: signedIn, username: signedIn, email: 'old-rider@example.com' } })
+          : refused(401)
+      ),
+      http.get(`${base}/api/v1/auth/verification-status`, () =>
+        signedIn ? ok({ verified: true }) : refused(401)
+      ),
+      http.post(`${base}/api/v1/auth/refresh-token`, () => {
+        renewals += 1;
+        return refused(401);
+      })
+    );
+  });
+
+  function stubOneTimeLink(mayAnswer: Promise<void>) {
+    server.use(
+      http.get(confirmPath, async () => {
+        confirmCalls += 1;
+        if (confirmCalls > 1) return refused(400);
+        signedIn = null;
+        await mayAnswer;
+        return ok({ email: newAddress, emailVerified: true });
+      })
+    );
+  }
+
+  function SignedInAs() {
+    const { user } = useAuth();
+    return <p data-testid="signed-in-as">{user?.username ?? 'nobody'}</p>;
+  }
+
+  function openLink(url: string) {
+    const client = createAppQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <SignedInAs />
+          <MemoryRouter initialEntries={[url]}>
+            <ConfirmEmailChangePage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+    return client;
+  }
+
+  async function expectMovedOnce(client: QueryClient) {
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(await screen.findByText(newAddress)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(confirmCalls).toBe(1);
+  }
+
+  it('keeps showing the new address after the change has ended her sign-in', async () => {
+    const link = gate();
+    stubOneTimeLink(link.opened);
+    // Her profile is answered before the link ends the sign-in, whichever is asked first.
+    const profileRead = gate();
+    let first = true;
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () => {
+        if (!first) return refused(401);
+        first = false;
+        profileRead.open();
+        return ok({ user: { id: 'ada', username: 'ada', email: 'old-rider@example.com' } });
+      })
+    );
+    const client = openLink('/confirm-email-change?token=ec1_same_browser');
+    await profileRead.opened;
+    await waitFor(() => expect(screen.getByTestId('signed-in-as')).toHaveTextContent('ada'));
+
+    link.open();
+
+    await waitFor(() => expect(screen.getByTestId('signed-in-as')).toHaveTextContent('nobody'));
+    expect(renewals).toBeGreaterThan(0);
+    await expectMovedOnce(client);
+  });
+
+  it.each([
+    ['while the link is still out', false],
+    ['after the link was answered', true],
+  ])('asks once when another player is named %s', async (label, answeredFirst) => {
+    localStorage.setItem(nameKey, 'ada');
+    const link = gate();
+    const profileAsked = gate();
+    const profile = gate();
+    let reads = 0;
+    stubOneTimeLink(link.opened);
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, async () => {
+        reads += 1;
+        if (reads > 1)
+          return ok({ user: { id: 'bea', username: 'bea', email: 'bea@example.com' } });
+        profileAsked.open();
+        await profile.opened;
+        return ok({ user: { id: 'ada', username: 'ada', email: 'old-rider@example.com' } });
+      }),
+      // The change ended the first player's sign-ins, not hers.
+      http.get(`${base}/api/v1/auth/verification-status`, () => ok({ verified: true }))
+    );
+    const client = openLink(`/confirm-email-change?token=ec1_${label.replace(/ /g, '_')}`);
+    await profileAsked.opened;
+    await waitFor(() => expect(confirmCalls).toBe(1));
+    if (answeredFirst) {
+      link.open();
+      await screen.findByText(newAddress);
+    }
+
+    // She signs in in another tab; the answer that is out was asked for the first one.
+    localStorage.setItem(nameKey, 'bea');
+    profile.open();
+    await waitFor(() => expect(screen.getByTestId('signed-in-as')).toHaveTextContent('bea'));
+    link.open();
+
+    await expectMovedOnce(client);
+  });
+
+  it('asks again on a later visit when the first request got no usable answer', async () => {
+    signedIn = null;
+    stubConfirmRejected(503, 'unavailable');
+    openLink('/confirm-email-change?token=ec1_outage');
+    await screen.findByRole('alert');
+    cleanup();
+
+    stubConfirmAccepted();
+    openLink('/confirm-email-change?token=ec1_outage');
+    expect(await screen.findByText(newAddress)).toBeInTheDocument();
+    expect(confirmCalls).toBe(2);
   });
 });
