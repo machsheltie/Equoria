@@ -20,10 +20,9 @@
  *
  * Colors by name (the engine names them; grey hides everything under it): Chestnut shades, Black shades, Bay shades,
  * six Seal Brown shades, Red Dun (chestnut with Dun), Bay Dun, Grulla (black with Dun), Seal Dun (seal brown with Dun)
- * and six Grey names that a new horse rolls. No Roan, Cream, Silver, Champagne, pattern or white coat can roll. The other
- * Seal Brown modifier names the namer has (Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal
- * Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun, Seal Brown Roan) each have their own
- * never-rolls check; Seal Dun, the one modifier the profile can produce on the seal brown base, has its own share check.
+ * and six Grey names that a new horse rolls. No Roan, Cream, Silver, Champagne, pattern or white coat can roll.
+ * Every other seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check; Seal Dun, the
+ * one modifier the profile can produce on the seal brown base, has its own share check.
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked from the
  * weights (non-grey 0.93, Dun carrier 0.03 of those, Bay and Black shades by slot: Bay 0.3/0.4/0.3, Chestnut 0.3/0.4/0.3,
@@ -94,6 +93,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Yili horse.txt');
@@ -189,20 +189,12 @@ const sealNameOfShade = {
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
+// Seal brown modifier names this breed's own seed genes can roll (D_Dun). Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Dun'];
 // Every name the namer gives a seal brown base with a modifier the Yili horse profile has no gene for (Seal Dun is the
 // one it can produce, checked on its own below).
-const absentSealModifierNames = [
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
-  'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Seal Brown Roan',
-];
+// 'Sable' alone is not a name the namer has; its check was here before and stays.
+const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Equoria-zereb: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [

@@ -18,7 +18,7 @@
  * Seal Brown Dunskin), and the non-Dun Chestnut, Black, Bay shades, Seal Brown shades, Buckskin shades, Palomino shades, Smoky Black
  * and Seal Buckskin. The profile has no gene for Grey, Roan, a second Cream copy, Silver, Champagne, Pearl, a pattern or white, so
  * none of them rolls; every seal brown modifier name the namer has but the profile cannot make has its own never-rolls check, and
- * the two it can make (Seal Dun, Seal Buckskin, Seal Brown Dunskin) have a named share check.
+ * the three it can make (Seal Dun, Seal Buckskin, Seal Brown Dunskin) have a named share check.
  *
  * Every expected share is a hard-coded percent of its stream, worked by hand from the weights (above; Bay shades 0.3/0.4/0.3,
  * Buckskin 0.3/0.4/0.3, Palomino 0.3/0.4/0.3, Seal Brown 1/6 each) and never read from the seed. A tolerance is 4.2 sampling
@@ -71,6 +71,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Henson horse.txt');
@@ -143,40 +144,11 @@ const nonDunNames = [
   'Seal Buckskin',
 ];
 const knownNames = new Set([...dunNames, ...nonDunNames]);
+// Seal brown modifier names this breed's own seed genes can roll (D_Dun and Cr_Cream). Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 // Seal brown names the namer has but the Henson profile cannot make (no Roan, Champagne, Silver, Pearl or second Cream copy).
-const absentSealModifierNames = [
-  'Seal Brown Roan',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Seal Pearl Dun',
-  'Seal Perlino Pearl',
-  'Mushroom Seal Brown',
-  'Sable',
-  'Sable Champagne',
-  'Sable Champagne Dun',
-  'Sable Champagne Pearl',
-  'Sable Cream Champagne',
-  'Sable Cream Dun Champagne',
-  'Sable Cream Pearl Champagne',
-  'Seal Brown Pearl Cream',
-  'Ivory Champagne',
-  'Ivory Dun Champagne',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Silver Ivory Champagne',
-  'Silver Ivory Dun Champagne',
-  'Silver Sable Champagne',
-  'Silver Sable Cream Champagne',
-  'Silver Sable Cream Dun Champagne',
-  'Silver Sable Dun Champagne',
-  'Snowdrop Seal',
-  'Snowdrop Seal Buckskin',
-  'Snowdrop Seal Pearl',
-  'Snowdrop Sunshine Seal',
-  'Sunshine Seal',
-  'Sunshine Seal Buckskin',
-  'Sunshine Seal Pearl',
-];
+// 'Sable' alone is not a name the namer has; its check was here before and stays.
+const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 // Percent of each stream, hard-coded (see the header for the arithmetic); cap in points.
 const wholeTargets = [
   { names: ['Bay Dun'], percent: 39.5808, cap: 0.3 },

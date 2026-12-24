@@ -22,9 +22,8 @@
  *
  * Colors by name (the engine names them; grey hides everything under it): every Bay shade and Wild Bay, every Chestnut shade
  * (e/e 0.02 of founders), Nonfading and Fading Black (0.6/0.4), six Seal Brown names (1/6 each) and six Grey names
- * that a new horse rolls. No Roan, Dun, Cream, Silver, Champagne, pattern or white coat rolls. Every seal brown modifier name the
- * namer could give (Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable,
- * Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check.
+ * that a new horse rolls. No Roan, Dun, Cream, Silver, Champagne, pattern or white coat rolls. Every seal brown modifier name
+ * the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
  *
  * Shade families (every shadeBias entry in the seed, listed by script: Black, Seal Brown). Expected shares are hard-coded percents of the
  * whole breed (non-grey 0.50 x E dominant 0.98 = 0.49: Black a/a 0.75 -> 36.75, Bay A/a + A/A + A/At 0.213334 -> 10.4534, Seal Brown
@@ -72,6 +71,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Kladruber.txt');
@@ -118,21 +118,14 @@ const chestnutNames = [
   'Dark Chestnut',
   'Liver Chestnut',
 ];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 const neverRollNames = [
   'Red Roan',
   'Blue Roan',
   'Bay Roan',
-  'Seal Brown Roan',
-  'Seal Dun',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
   'Buckskin',
   'Palomino',
   'Perlino',

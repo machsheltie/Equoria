@@ -14,8 +14,8 @@
  *
  * Colors by name (the engine names them): four Chestnut names (Light, Red, Dark, Liver), Bay shades (Standard, Golden, Mahogany), Black shades
  * (Nonfading, Fading), six Seal Brown shades and the six Grey names. A new horse rolls its Grey name, whatever its base color. The profile has only nd1 and nd2 at the Dun locus (neither is Dun), rn/rn only at Roan and no Cream, Silver,
- * Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Brown Roan and every other Seal
- * Brown modifier, Dun, Cream, Silver and Roan name have their own never-rolls check.
+ * Champagne, Pearl, Mushroom or pattern gene, so every Seal Brown modifier name the namer has (sealBrownModifierNames.mjs) and
+ * every Dun, Cream, Silver and Roan name have their own never-rolls check.
  *
  * Expected shares are hard-coded percents of the whole breed (or of the family on a forced stream), enumerated by script over every one of the 162
  * genotype combinations of the real generator, with the shade rolled at each of 1400 equal steps through the real namer (1400 is a multiple of every
@@ -47,9 +47,8 @@
  * Every forced-loci family is rolled by the real selectShade on the seed weights; a lockstep check of 30,000 horses, drawn by the real generator with
  * the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's (zero mismatches). Seeds: whole-breed
  * 20269101, forced Seal Brown 20269102, fixed before any run; the six offset seeds are a scratch sweep, not committed. Largest deviation over all
- * seven seeds and every check: 2.33 sampling deviations (Grey names). Every seal-brown modifier the profile can produce has a named check: the seven
- * plain shades (Standard, Dark, Light, Sealskin, Black, Mahogany, Chocolate Seal Brown) roll by name; Seal Buckskin, Seal Dun, Seal Brown Dunskin,
- * Seal Perlino and Seal Brown Roan cannot roll and each has its own never-rolls check.
+ * seven seeds and every check: 2.33 sampling deviations (Grey names). The six plain Seal Brown shades roll by name; every seal
+ * brown modifier name the namer has (sealBrownModifierNames.mjs) cannot roll here and has its own never-rolls check.
  *
  * Documented cost (constants only, Q-DESK-682 B): one 5-point step leaves visible Chestnut at 24.05% of founders against the catalogue's 36.2%, and
  * Bay and Black together at about 36.8% of founders (44% of the non-grey horses) against 24.5% Castano + Negro; later rounds may close the gap.
@@ -69,6 +68,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Hispano-Árabe.txt');
@@ -127,23 +127,16 @@ const forcedStreams = [
     shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
 ];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every name the namer gives a Seal Brown base, a Dun, Cream, Silver, Pearl, Mushroom, Champagne, Roan or pattern coat that this profile has no
 // gene for (nd1 and nd2 are not Dun; Rn_Roan is rn/rn only).
 const neverRollNames = [
-  'Seal Brown Roan',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Red Roan',
   'Bay Roan',
   'Blue Roan',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Seal Dun',
   'Seal Dun Roan',
   'Bay Dun',
   'Red Dun',

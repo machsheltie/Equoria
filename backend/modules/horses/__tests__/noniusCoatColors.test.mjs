@@ -15,9 +15,9 @@
  * Pangare and Flaxen are ordinary shading and stay (Q-DESK-650 retains ordinary shading; silence is no Q-DESK-682 B direction). Nothing else moves; existing horses keep their coats (no horses row is touched).
  *
  * Colors by name (the engine names them): Standard, Golden and Mahogany Bay (0.4/0.3/0.3), Nonfading and Fading Black (0.5/0.5), six
- * Seal Brown names (1/6 each). No Chestnut, Grey, Roan, Dun (nd1/nd2 only), Cream, Silver, Champagne, pattern or white can roll. Every
- * Seal Brown modifier name the namer has (Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom
- * Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its own never-rolls check: the profile has no gene for any.
+ * Seal Brown names (1/6 each). No Chestnut, Grey, Roan, Dun (nd1/nd2 only), Cream, Silver, Champagne, pattern or white can
+ * roll. Every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check: the profile
+ * has no gene for any.
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked by hand from the weights
  * (a/a 0.6 -> Black 60; A/a 0.28 + A/A 0.032 + A/At 0.016 -> Bay 32.8, split 0.4/0.3/0.3 -> 13.12, 9.84, 9.84; At/At 0.002 + At/a 0.07 ->
@@ -68,6 +68,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nonius.txt');
@@ -113,20 +114,11 @@ const forcedStreams = [
     shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
 ];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every name the namer gives a seal brown base with a modifier the Nonius profile has no gene for (Seal Brown Roan included: rn/rn only).
-const absentSealModifierNames = [
-  'Seal Brown Roan',
-  'Seal Dun',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
-  'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-];
+// 'Sable' alone is not a name the namer has; its check was here before and stays.
+const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 // Equoria-widr9: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
   { names: ['Standard Bay'], percent: 15.9191 },

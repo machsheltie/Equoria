@@ -17,10 +17,10 @@
  * Colors by name (the engine names them; grey hides roan and everything under it): Chestnut shades, Black shades, Bay
  * shades, six Seal Brown shades, Bay Roan, Red Roan (chestnut), Blue Roan (black), Seal Brown Roan (a roan on the seal
  * brown base gets its own name, never counted as Bay Roan) and six Grey names that a new horse rolls. No Dun (nd only),
- * Cream, Silver, Champagne, pattern or white coat can roll. Every seal brown modifier name the namer has (Seal Dun, Seal
- * Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal,
- * Silver Seal Brown Dun) has its own never-rolls check; Seal Brown Roan, the one modifier the profile can produce, has
- * its own share check.
+ * Cream, Silver, Champagne, pattern or white coat can roll.
+ * Seal Brown Roan, the one seal brown modifier name the profile
+ * can produce, has its own share check; every other modifier name the namer has (sealBrownModifierNames.mjs) has its own
+ * never-rolls check.
  *
  * Shade families (every family with a shadeBias entry in the seed, listed by script from the seed weights: Chestnut,
  * Bay, Seal Brown, Black, Red Roan and Blue Roan). Every expected share in this file is a hard-coded percent of the
@@ -93,6 +93,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Auxois.txt');
@@ -175,19 +176,11 @@ const sealNameOfShade = {
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
+// Seal brown modifier names this breed's own seed genes can roll (Rn_Roan). Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Brown Roan'];
 // Every name the namer gives a seal brown base with a modifier the Auxois profile has no gene for.
-const absentSealModifierNames = [
-  'Seal Dun',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
-  'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-];
+// 'Sable' alone is not a name the namer has; its check was here before and stays.
+const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Equoria-z57yy: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [

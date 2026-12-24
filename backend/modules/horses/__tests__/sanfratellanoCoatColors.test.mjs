@@ -47,6 +47,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Sanfratellano.txt');
@@ -90,43 +91,11 @@ const familyTargets = [
   { label: 'Seal Brown', names: sealNames, percent: 8.2 },
   { label: 'Bay with Seal Brown', names: [...bayNames, ...sealNames], percent: 45 },
 ];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every seal brown name the real namer can produce besides the plain family (named by shade). The breed has no gene for any of
 // them, so none rolls.
-const absentSealModifierNames = [
-  'Seal Dun',
-  'Seal Brown Roan',
-  'Ivory Champagne',
-  'Ivory Dun Champagne',
-  'Mushroom Seal Brown',
-  'Sable Champagne',
-  'Sable Champagne Dun',
-  'Sable Champagne Pearl',
-  'Sable Cream Champagne',
-  'Sable Cream Dun Champagne',
-  'Sable Cream Pearl Champagne',
-  'Seal Brown Dunskin',
-  'Seal Brown Pearl Cream',
-  'Seal Buckskin',
-  'Seal Pearl',
-  'Seal Pearl Dun',
-  'Seal Perlino',
-  'Seal Perlino Pearl',
-  'Silver Ivory Champagne',
-  'Silver Ivory Dun Champagne',
-  'Silver Sable Champagne',
-  'Silver Sable Cream Champagne',
-  'Silver Sable Cream Dun Champagne',
-  'Silver Sable Dun Champagne',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Snowdrop Seal',
-  'Snowdrop Seal Buckskin',
-  'Snowdrop Seal Pearl',
-  'Snowdrop Sunshine Seal',
-  'Sunshine Seal',
-  'Sunshine Seal Buckskin',
-  'Sunshine Seal Pearl',
-];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
 const knownNames = new Set([...bayNames, ...blackNames, ...sealNames]);
 const patternFlags = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
 
@@ -242,6 +211,10 @@ describe('Sanfratellano coat colors (Equoria-4vnp4)', () => {
       expect([name, Math.abs(share - within) < shareTolerance(within, sealRolls, shadeCap)]).toEqual([name, true]);
     }
     expect(shareTolerance(within, sealRolls, shadeCap) / sampleDeviation(within, sealRolls)).toBeGreaterThanOrEqual(4);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, shadeCounts.has(name), sealCounts.has(name)]).toEqual([name, false, false]);
   });
 
   it('rolls no seal brown modifier, Dun, Roan or pattern, and no color the breed does not carry', () => {

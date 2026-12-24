@@ -18,9 +18,8 @@
  *   Seal Brown 0.6272 -> 0.16 (-0.4672: each of seven names 0.0896 -> 0.022857)      Chestnut 2.00 -> 0 (-2.00)
  * Colors by name: Nonfading and Fading Black (0.5/0.5), Standard, Golden and Mahogany Bay (0.4/0.3/0.3), six Seal Brown names (1/6 each).
  * No Chestnut, Grey, Roan, Dun, Cream, Silver, Champagne, pattern or white coat rolls. nd1 and nd2 are not dun. The Seal Brown base can
- * take no modifier here (no Roan, Dun, Cream, Pearl or Silver gene is allowed): Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown
- * Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal and Silver Seal Brown Dun each have
- * a named never-rolls check below.
+ * take no modifier here (no Roan, Dun, Cream, Pearl or Silver gene is allowed): every seal brown modifier name the namer has
+ * (sealBrownModifierNames.mjs) has a named never-rolls check below.
  *
  * Shade families (every shadeBias entry in the seed, listed by script: Black, Bay, Seal Brown). Expected shares are hard-coded percents of
  * the whole breed, never read from the seed under test. Tolerance = 4.2 sampling deviations capped at 0.15 points (name) or 0.3 (family).
@@ -67,6 +66,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nivernais.txt');
@@ -110,6 +110,8 @@ const bayNameOfShade = {
   copper: 'Copper Bay',
   honey: 'Honey Bay',
 };
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every name the namer gives that this profile cannot roll: Chestnut is out (Equoria-v23qv), Grey and the rest have no gene.
 const neverRollNames = [
   'Red Chestnut',
@@ -125,17 +127,8 @@ const neverRollNames = [
   'Red Roan',
   'Blue Roan',
   'Bay Roan',
-  'Seal Brown Roan',
-  'Seal Dun',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
   'Buckskin',
   'Palomino',
   'Perlino',

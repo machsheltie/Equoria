@@ -22,9 +22,8 @@
  * and Dark or Liver by genotype), Black (two shades), Seal Brown (six shades), Bay Roan, Red Roan, Blue Roan, Seal Brown
  * Roan, Bay Dun, Red Dun, Grulla, Seal Dun, Bay Dun Roan, Red Dun Roan, Grulla Roan and six Grey names that a new horse rolls (the six are the whole of the weighted enumeration of every Grey genotype through the real namer). A dun on the seal
  * brown base is Seal Dun, and a roan dun on it is Seal Brown Roan (the roan hides the dun). Seal Dun and Seal Brown Roan, the
- * two seal brown modifiers the profile can produce, have their own share checks; the ten the profile has no gene for
- * (Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver
- * Seal, Silver Seal Brown Dun, and Seal Brown Dun Roan as a separate name) each have a never-rolls check. Tobiano is a
+ * two seal brown modifiers the profile can produce, have their own share checks; every other modifier name the namer has
+ * (sealBrownModifierNames.mjs), and Seal Brown Dun Roan as a separate name, has its own never-rolls check. Tobiano is a
  * pattern rolled apart from the coat: pinto horses keep their coat name, so every share below is a share of the whole breed.
  *
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), worked by hand from
@@ -88,6 +87,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Guoxia.txt');
@@ -126,17 +126,13 @@ const sealNameOfShade = {
   mahogany: 'Mahogany Seal Brown',
   chocolate: 'Chocolate Seal Brown',
 };
+// Seal brown modifier names this breed's own seed genes can roll (D_Dun and Rn_Roan). Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Dun', 'Seal Brown Roan'];
 // Every name the namer gives a seal brown base with a modifier the Guoxia profile has no gene for.
+// 'Sable' alone is not a name the namer has; its check was here before and stays.
 const absentSealModifierNames = [
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
   'Seal Brown Dun Roan',
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];

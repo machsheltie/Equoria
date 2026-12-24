@@ -27,9 +27,9 @@
  *
  * Colors by name (the engine names them): four Chestnut names (Light, Red, Dark, Liver), Bay shades (Standard, Golden, Mahogany), Black
  * shades (Nonfading, Fading), six Seal Brown shades and the six Grey names. The profile has only nd1 and nd2 at the Dun locus (neither is
- * Dun), rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin,
- * Seal Perlino, Seal Brown Roan, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun and every
- * Dun, Cream, Silver and Roan name have their own never-rolls check. The 22 names above were the only names on all eight measuring runs.
+ * Dun), rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so every Seal Brown modifier name
+ * the namer has (sealBrownModifierNames.mjs) and every Dun, Cream, Silver and Roan name have their own never-rolls check. The
+ * 22 names above were the only names on all eight measuring runs.
  *
  * Coverage table (every family with a shadeBias entry in the seed, plus Grey, which rolls by genotype; shares of the whole breed; tolerances in
  * points; every number measured by script; "worst" is the largest deviation in sampling deviations over seven seeds, the committed
@@ -53,10 +53,9 @@
  * The Seal Brown forced stream is rolled by the real selectShade on the seed weights (seed 20262432); a lockstep check of 30,000 horses, drawn by
  * the real generator with the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's (zero
  * mismatches). Seeds: whole-breed 20262431, forced Seal Brown 20262432, fixed before any run; the six offset seeds are a scratch sweep, not
- * committed. Largest deviation over all seven seeds and every check: 2.80 sampling deviations (White Grey); no check is within 4.2. Every
- * seal-brown modifier the profile can produce has a named check: the six plain shades (Standard, Dark, Light, Black, Mahogany,
- * Chocolate Seal Brown) roll by name; Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal
- * Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun and Seal Brown Roan cannot roll and each has its own never-rolls check.
+ * committed. Largest deviation over all seven seeds and every check: 2.80 sampling deviations (White Grey); no check is within
+ * 4.2. The six plain shades roll by name; every seal brown modifier name the namer has cannot roll here and has its own
+ * never-rolls check.
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
@@ -74,6 +73,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Purosangue Orientale.txt');
@@ -129,23 +129,16 @@ const forcedStream = {
   loci: { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'nd2/nd2', G_Gray: 'g/g', Rn_Roan: 'rn/rn' },
   shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
 };
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every name the namer gives a Seal Brown base, a Dun, Cream, Silver, Pearl, Mushroom, Champagne, Roan or pattern coat that this profile has no
 // gene for (nd1 and nd2 are not Dun; Rn_Roan is rn/rn only; no Cream, Silver, Champagne, Pearl or Mushroom gene).
 const neverRollNames = [
-  'Seal Brown Roan',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Red Roan',
   'Bay Roan',
   'Blue Roan',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Seal Dun',
   'Seal Dun Roan',
   'Bay Dun',
   'Red Dun',

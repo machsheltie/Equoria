@@ -16,8 +16,8 @@
  * Colors by name (the engine names them; Roan shows on the base color): Chestnut shades (Red, Light, Dark, Liver), Bay shades
  * (Standard, Golden, Mahogany), Black shades (Nonfading, Fading), six Seal Brown shades, Red Roan, Bay Roan, Blue Roan and Seal
  * Brown Roan (Roan on the seal base is named for the seal base, per the namer). The profile has only nd1 and nd2 at the Dun locus
- * (neither is Dun) and no Cream, Silver, Champagne, Pearl, Mushroom, Grey or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown
- * Dunskin, every other Seal Brown modifier and every Grey, Dun and Cream name have their own never-rolls check.
+ * (neither is Dun) and no Cream, Silver, Champagne, Pearl, Mushroom, Grey or pattern gene, so every Seal Brown modifier name the
+ * namer has but Seal Brown Roan (sealBrownModifierNames.mjs) and every Grey, Dun and Cream name have their own never-rolls check.
  *
  * Expected shares are hard-coded percents of the whole breed (or of the family on a forced stream), enumerated by script over
  * every E, A, D and Rn genotype combination of the real generator, with the shade rolled at every slot of the real namer (Dark
@@ -75,6 +75,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Estonian Draft.txt');
@@ -138,19 +139,13 @@ const forcedStreams = [
     shares: { light: 40, standard: 40, dark: 20 },
   },
 ];
+// Seal brown modifier names this breed's own seed genes can roll (Rn_Roan). Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Brown Roan'];
 // Every name the namer gives a Seal Brown base, a Dun, Grey, Cream, Silver, Pearl, Mushroom, Champagne or pattern coat that this
 // profile has no gene for (nd1 and nd2 are not Dun).
 const neverRollNames = [
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Seal Dun',
   'Seal Dun Roan',
   'Bay Dun',
   'Red Dun',

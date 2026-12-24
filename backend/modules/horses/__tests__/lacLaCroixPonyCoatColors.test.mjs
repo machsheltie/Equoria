@@ -21,9 +21,8 @@
  * Colors by name: Bay Dun, Seal Dun (Seal Brown + dun), Grulla, Red Dun; Standard, Golden, Blood, Copper, Mahogany and Honey Bay; six Seal
  * Brown names (1/6 each); Nonfading and Fading Black; Standard, Red, Light, Golden and Dark Chestnut (Dark and Liver split one weight, tested together).
  * No Grey, Roan, Cream, Silver, Champagne, pattern or white coat rolls. nd1 and nd2 are not dun; the dun gene here is D (D/nd2 and nd2/nd2).
- * The Seal Brown base can take only Dun here (no Roan, Cream, Pearl, Silver or Grey gene is allowed): Seal Dun is checked by name, and Seal
- * Brown Roan, Seal Buckskin, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal and
- * Silver Seal Brown Dun each have a named never-rolls check.
+ * The Seal Brown base can take only Dun here (no Roan, Cream, Pearl, Silver or Grey gene is allowed): Seal Dun is checked by
+ * name, and every other seal brown modifier name the namer has (sealBrownModifierNames.mjs) has a named never-rolls check.
  *
  * Shade families (every shadeBias entry in the seed, listed by script: Bay, Seal Brown, Chestnut, Black, Bay Dun, Red Dun, Grulla). Expected
  * shares are hard-coded percents of the whole breed, never read from the seed under test. Tolerance = 4.2 sampling deviations capped at 0.15
@@ -79,6 +78,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lac La Croix Pony.txt');
@@ -125,6 +125,8 @@ const chestnutNameOfShade = {
   dark: 'Dark Chestnut',
 };
 const dunNames = ['Bay Dun', 'Seal Dun', 'Grulla', 'Red Dun'];
+// Seal brown modifier names this breed's own seed genes can roll (D_Dun). Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Dun'];
 // Every name the namer gives that this profile cannot roll: every Grey (Equoria-uxim5 took Grey out), Roan, Cream, Silver, pattern and
 // modifier name on the Seal Brown base, and the plain colour names the profile has no gene for.
 const neverRollNames = [
@@ -137,16 +139,8 @@ const neverRollNames = [
   'Red Roan',
   'Blue Roan',
   'Bay Roan',
-  'Seal Brown Roan',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
   'Buckskin',
   'Palomino',
   'Perlino',

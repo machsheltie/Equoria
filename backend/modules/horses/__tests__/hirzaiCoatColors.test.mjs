@@ -14,8 +14,8 @@
  *
  * Colors by name (the engine names them; grey hides everything under it): Chestnut shades, Black shades, Bay shades,
  * six Seal Brown shades and six Grey names that a new horse rolls. No Cream, Dun (nd only), Roan, Silver, Champagne,
- * pattern or white coat can roll. Every seal brown modifier name the namer has has its own never-rolls check; the
- * profile has no gene for any of them.
+ * pattern or white coat can roll. Every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own
+ * never-rolls check; the profile has no gene for any of them.
  *
  * Shade families (every family with a shadeBias entry in the seed, listed by script: Chestnut, Bay, Seal Brown, Black).
  * Every expected share is a hard-coded percent of the whole breed (or of the family on a forced stream), derived from
@@ -69,6 +69,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Hirzai.txt');
@@ -111,19 +112,10 @@ const forcedStream = {
   shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
 };
 const wholeSeed = 20261251;
-const absentSealModifierNames = [
-  'Seal Dun',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
-  'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Seal Brown Roan',
-];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+// 'Sable' alone is not a name the namer has; its check was here before and stays.
+const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [

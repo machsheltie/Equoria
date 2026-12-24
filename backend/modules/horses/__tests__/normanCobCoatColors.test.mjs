@@ -19,9 +19,8 @@
  * Colors by name (the engine names them; grey hides everything under it): Chestnut shades, Black shades, Bay shades,
  * six Seal Brown shades and six Grey names that a new horse rolls. No Roan (Bay Roan, Red Roan, Blue Roan, Seal Brown
  * Roan never roll; each has its own never-rolls check), no Dun (nd only), Cream, Silver, Champagne, pattern or white
- * coat can roll. Every seal brown modifier name the namer has (Seal Dun, Seal Buckskin, Seal Brown Dunskin, Seal
- * Perlino, Seal Pearl, Mushroom Seal Brown, Sable, Seal Brown Pearl Cream, Silver Seal, Silver Seal Brown Dun) has its
- * own never-rolls check as well.
+ * coat can roll. Every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check as
+ * well.
  *
  * Shade families (every family with a shadeBias entry in the seed, listed by script: Chestnut, Bay, Seal Brown, Black,
  * Red Roan, Blue Roan). Every expected share is a hard-coded percent of the whole breed (or of the family on the forced
@@ -76,6 +75,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Norman Cob.txt');
@@ -124,22 +124,15 @@ const forcedStreams = [
     shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
 ];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every name the namer gives a seal brown base with a modifier or roan the Norman Cob profile has no weight for.
 const neverRollNames = [
-  'Seal Brown Roan',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Bay Roan',
   'Red Roan',
   'Blue Roan',
-  'Seal Dun',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Equoria-cfm2s: percent of the whole breed, hard-coded (enumerated by script, see the header).

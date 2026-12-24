@@ -12,8 +12,8 @@
  *
  * Colors by name: four Chestnut names, three Bay, two Black, six Seal Brown and six Grey names. The profile has only nd1 and nd2 at the Dun
  * locus (neither is Dun), rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom, pattern or white gene, so every Dun, Cream,
- * Silver, Roan and seal-brown-modifier name (Seal Brown Roan, Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino, ...) has its own
- * never-rolls check, and the six plain Seal Brown shades each have a named share check.
+ * Silver, Roan and seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check, and the
+ * six plain Seal Brown shades each have a named share check.
  *
  * Expected shares are hard-coded percents of the whole breed (or of the Grey family on a forced stream), worked by hand from the weights (E
  * 0.20/0.42/0.38, Agouti black 0.30, Bay 0.60, Seal Brown 0.10, Grey 0.02) and, for the Grey names, enumerated by script over the 54 E x Agouti x
@@ -44,7 +44,7 @@
  *                                       held to the 0.15 shade limit             Light Dapple 0.0758,
  *                                                                                Fleabitten 0.0591
  *   genotypes (whole breed, 1.5M): e/e 20%, E/e 42%, E/E 38% 0.1372, 0.1693, 0.1665; G/g 2% 0.0480 (all 4.20); rn/rn 100% exact
- *   Roan founders       0%             Rn/rn count 0 of 1.5M, no name or flag with Roan, 40 never-rolls names (exact)
+ *   Roan founders       0%             Rn/rn count 0 of 1.5M, no name or flag with Roan, 54 never-rolls names (exact)
  * Worst deviation of any share check: the committed seeds peak at 2.10 sampling deviations (whole breed Standard Seal Brown; the Grey within-family
  * worst is Dapple Grey at 1.72). Over five other seed offsets (11, 22, 33, 44, 55 added to each seed) the worst whole-breed check is 3.24 sampling
  * deviations (Dark Seal Brown, offset 55, against a limit of 4.2), the worst within-Grey check 1.51 (Steel Grey, offset 44; White 1.19, Rose 1.47,
@@ -72,6 +72,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Pentro horse.txt');
@@ -120,34 +121,18 @@ const patternFlags = [
   'hasTobiano',
 ];
 
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every name the namer gives a Roan, Dun, Cream, Silver, Pearl, Mushroom, Champagne or pattern coat, or a seal brown modifier, that this profile
 // has no gene for (nd1 and nd2 are not Dun; Rn_Roan is rn/rn only).
 const neverRollNames = [
-  'Seal Brown Roan',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Red Roan',
   'Bay Roan',
   'Blue Roan',
   'Chestnut Roan',
   'Black Roan',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Seal Pearl Dun',
-  'Seal Perlino Pearl',
-  'Mushroom Seal Brown',
   'Sable',
-  'Sable Champagne',
-  'Sable Champagne Dun',
-  'Sable Champagne Pearl',
-  'Sable Cream Champagne',
-  'Seal Brown Pearl Cream',
-  'Ivory Champagne',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Snowdrop Seal',
-  'Sunshine Seal',
-  'Seal Dun',
   'Seal Dun Roan',
   'Bay Dun',
   'Red Dun',

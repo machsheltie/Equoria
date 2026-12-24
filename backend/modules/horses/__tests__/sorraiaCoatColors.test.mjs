@@ -14,7 +14,8 @@
  * Colors by name (the engine names them): Grulla (five shades: light, standard, mouse, slate, dark), Bay Dun (light, standard, dark),
  * Seal Dun (the one Seal Brown modifier this profile can roll; the engine gives it one shade). The profile has no Cream, Silver,
  * Champagne, Pearl, Mushroom, Roan, Grey or pattern gene (nd1 and nd2 are not Dun, and every founder carries a true Dun D allele), so
- * Red Dun, Seal Buckskin, Seal Brown Dunskin, Seal Perlino and every other modifier or Roan or Grey name have their own never-rolls check.
+ * Red Dun, every seal brown modifier name the namer has but Seal Dun (sealBrownModifierNames.mjs) and every other modifier or
+ * Roan or Grey name have their own never-rolls check.
  *
  * Expected shares are hard-coded percents of the whole breed, enumerated from the E, A and D genotype weights and the shade maps (each
  * Grulla shade 1/5 of Grulla, Bay Dun 0.3/0.4/0.3), never read from the seed under test. Every tolerance is 4.2 sampling deviations of
@@ -53,6 +54,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Sorraia.txt');
@@ -69,20 +71,15 @@ const shareTolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDev
 const deviationsInTolerance = (percent, count, cap) =>
   shareTolerance(percent, count, cap) / sampleDeviation(percent, count);
 
+// Seal brown modifier names this breed's own seed genes can roll (D_Dun). Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Dun'];
 // Every name the namer gives a Red Dun, Seal Brown modifier, Cream, Silver, Pearl, Mushroom, Champagne, Roan, Grey, white or pattern coat
 // that this profile cannot roll (Red Dun needs e/e, which no founder carries; the rest have no gene).
 const neverRollNames = [
   'Red Dun',
   'Red Dun Roan',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
   'Seal Dun Roan',
   'Bay Dun Roan',
   'Grulla Roan',

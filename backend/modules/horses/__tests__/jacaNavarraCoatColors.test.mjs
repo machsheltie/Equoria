@@ -13,8 +13,8 @@
  *
  * Colors by name (the engine names them): every Chestnut shade, every Bay shade and Wild Bay,
  * Black shades (Nonfading, Fading), six Seal Brown shades. The profile has only nd1 and nd2 at the Dun locus (neither is Dun), g/g only at
- * Grey, rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so Seal Dun, Seal Buckskin, Seal Brown Dunskin,
- * Seal Perlino, Seal Brown Roan and every other Seal Brown modifier, Dun, Cream, Silver, Roan and Grey name have their own never-rolls check.
+ * Grey, rn/rn only at Roan and no Cream, Silver, Champagne, Pearl, Mushroom or pattern gene, so every Seal Brown modifier name
+ * the namer has (sealBrownModifierNames.mjs) and every Dun, Cream, Silver, Roan and Grey name have their own never-rolls check.
  *
  * Expected shares are hard-coded percents of the whole breed (or of the family on a forced stream), enumerated by script over every E, A and
  * D genotype combination of the real generator, with the shade rolled at each of 1400 equal steps through the real namer (1400 is a multiple
@@ -45,9 +45,8 @@
  * Every forced-loci family is rolled by the real selectShade on the seed weights; a lockstep check of 30,000 horses, drawn by the real generator
  * with the loci forced and named by the real namer, proves the namer's shade and color name equal the direct roll's (zero mismatches). Seeds:
  * whole-breed 20268601, forced Seal Brown 20268602, fixed before any run; the six offset seeds are a scratch sweep, not committed. Largest
- * deviation over all seven seeds and every check: 2.77 sampling deviations (Seal Brown names). Every seal-brown modifier the profile can
- * produce has a named check: the six plain shades (Standard, Dark, Light, Black, Mahogany, Chocolate Seal Brown) roll by name;
- * Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino and Seal Brown Roan cannot roll and each has its own never-rolls check.
+ * deviation over all seven seeds and every check: 2.77 sampling deviations (Seal Brown names). The six plain shades roll by
+ * name; every seal brown modifier name the namer has cannot roll here and has its own never-rolls check.
  *
  * Documented cost (constants only, Q-DESK-682 B): the sample gives no breed-wide chestnut rate (0 of 56 typed), so no gap to a target
  * exists; visible Chestnut is still 5% of founders although none of the 56 sampled registered horses was chestnut.
@@ -65,6 +64,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Jaca Navarra.txt');
@@ -114,24 +114,16 @@ const forcedStreams = [
     shares: Object.fromEntries(sealNames.map(name => [name, 16.6667])),
   },
 ];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
 // Every name the namer gives a Seal Brown base, a Dun, Cream, Silver, Pearl, Mushroom, Champagne, Roan or pattern coat that this
 // profile has no gene for (nd1 and nd2 are not Dun; G_Gray is g/g only, so no Grey name rolls either; Rn_Roan is rn/rn only).
 const neverRollNames = [
-  ...greyNames,
-  'Seal Brown Roan',
+  ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Red Roan',
   'Bay Roan',
   'Blue Roan',
-  'Seal Buckskin',
-  'Seal Brown Dunskin',
-  'Seal Perlino',
-  'Seal Pearl',
-  'Mushroom Seal Brown',
   'Sable',
-  'Seal Brown Pearl Cream',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
-  'Seal Dun',
   'Seal Dun Roan',
   'Bay Dun',
   'Red Dun',
@@ -147,6 +139,7 @@ const neverRollNames = [
   'Champagne',
   'Silver Bay',
   'Brindle',
+  ...greyNames,
 ];
 // Equoria-8nfmy: percent of the whole breed, hard-coded (enumerated by script, see the header).
 const shadeTargets = [
