@@ -18,3 +18,8 @@
   flex: 1 1 9rem;
   min-width: 0;
 }
+
+/* The buy box title ends before the Close button in the box's top corner. */
+.market-dialog-title {
+  padding-right: 1.5rem;
+}

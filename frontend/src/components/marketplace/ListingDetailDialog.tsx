@@ -67,7 +67,9 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
         aria-describedby="listing-detail-description"
       >
         <GameDialogHeader>
-          <GameDialogTitle className="market-name">{listing.name}</GameDialogTitle>
+          <GameDialogTitle className="market-name market-dialog-title">
+            {listing.name}
+          </GameDialogTitle>
           <GameDialogDescription id="listing-detail-description" className="market-name">
             {`${listing.breed} · ${listing.age ?? '?'} yr · ${listing.sex} · Seller: ${listing.seller}`}
           </GameDialogDescription>
