@@ -9,13 +9,15 @@
  *   - a restore writes nothing at all when one named horse must not get its old
  *     coat back, when a write fails, or without `--apply` and the database name;
  *   - a snapshot never lands inside a repository, ignored by git or not, and a
- *     cut-off one is refused.
+ *     cut-off or edited one is refused;
+ *   - a horse that the nightly pass made a mare or a stallion is still the same horse;
+ *   - the wrong database and the wrong snapshot never end as a success.
  * Every run is scoped to the horses this file creates.
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
 import { execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,6 +34,8 @@ import {
   safeSnapshotPath,
   snapshotHorseAppearance,
 } from './snapshot-horse-appearance.mjs';
+import { birthDateForAge } from '../utils/horseAge.mjs';
+import { processHorseBirthdays } from '../utils/horseAgingSystem.mjs';
 import { createStarterHorseForNewUser } from '../modules/auth/services/onboardingService.mjs';
 import { claimHorseOwnershipTx } from '../modules/horses/services/horseOwnershipService.mjs';
 import { generateTestToken } from '../tests/helpers/authHelper.mjs';
@@ -90,6 +94,14 @@ async function saveUser(label, settings = { completedOnboarding: true }) {
   return user;
 }
 
+/** A snapshot file's text with a checksum that fits, for a file that is wrong in another way. */
+function sealed({ checksum: _old, ...header }, lines) {
+  const checksum = createHash('sha256')
+    .update(`${[JSON.stringify(header), ...lines].join('\n')}\n`)
+    .digest('hex');
+  return `${[JSON.stringify({ ...header, checksum }), ...lines].join('\n')}\n`;
+}
+
 const rowOf = id => prisma.horse.findUnique({ where: { id } });
 /** Changes the fields given; a field left out stays as it is. */
 const setHorse = (id, changes) =>
@@ -107,11 +119,13 @@ const setHorse = (id, changes) =>
       appearanceGenome: changes.appearanceGenome,
       appearanceTendencies: changes.appearanceTendencies,
       lastBredDate: changes.lastBredDate,
+      dateOfBirth: changes.dateOfBirth,
     },
   });
 /** The game's own change of owner, as a sale does it. */
 const sell = (client, horseId, buyer) =>
   claimHorseOwnershipTx(client, { horseId, fromUserId: null, toUserId: buyer.id });
+const coatOf = ({ phenotype, colorGenotype, imageUrl }) => ({ phenotype, colorGenotype, imageUrl });
 const damagedCoat = {
   phenotype: { colorName: 'damagedName' },
   colorGenotype: { damagedGene: 'x/x' },
@@ -205,7 +219,7 @@ describe('comparing with a snapshot', () => {
       return JSON.stringify({ ...horse, phenotype: JSON.stringify(phenotype) });
     });
     const reordered = newFile();
-    writeFileSync(reordered, `${[header, ...reversed].join('\n')}\n`);
+    writeFileSync(reordered, sealed(JSON.parse(header), reversed));
     expect((await compare(reordered, ids())).different).toEqual([]);
   });
 
@@ -266,6 +280,57 @@ describe('comparing with a snapshot', () => {
     expect((await compare(file, ids(), { compareHidden: true })).different).toEqual([
       { id: foal, fields: ['appearanceGenome', 'appearanceTendencies'] },
     ]);
+  });
+});
+
+describe('a horse that had a birthday since', () => {
+  const agedTonight = [
+    ['filly', 'Filly', 3, 'Mare'],
+    ['colt', 'Colt', 3, 'Stallion'],
+    ['horse that retires', 'Mare', 21, 'Mare'],
+  ];
+
+  it.each(agedTonight)('is the same horse: a %s', async (_label, sex, age, sexAfter) => {
+    const id = await saveHorse(`aged${sex}${age}`, {
+      sex,
+      age: age - 1,
+      dateOfBirth: birthDateForAge(age),
+    });
+    const before = await rowOf(id);
+    const file = await snapshotOf([id]);
+
+    await processHorseBirthdays({ horseIds: [id] });
+    expect(await rowOf(id)).toMatchObject({ sex: sexAfter, age });
+    const summary = await compare(file, [id]);
+    expect(summary.different).toEqual([]);
+    expect(needsAttention(summary)).toBe(false);
+
+    await setHorse(id, damagedCoat);
+    expect(await restore(file, [id], { apply: true })).toMatchObject({ written: 1, blocked: [] });
+    expect(await rowOf(id)).toMatchObject({ ...coatOf(before), sex: sexAfter, age });
+  });
+
+  it('is the same horse when staff made it younger again', async () => {
+    const id = await saveHorse('younger', { age: 3, dateOfBirth: birthDateForAge(3) });
+    const file = await snapshotOf([id]);
+    await setHorse(id, { dateOfBirth: birthDateForAge(2) });
+    await processHorseBirthdays({ horseIds: [id] });
+    expect((await rowOf(id)).sex).toBe('Filly');
+    expect((await compare(file, [id])).different).toEqual([]);
+  });
+
+  it.each([
+    ['Mare', 'Colt'],
+    ['Filly', 'Stallion'],
+    ['Colt', 'Mare'],
+  ])('is not the same horse when a %s became a %s', async (sex, other) => {
+    const id = await saveHorse(`swapped${sex}`, { sex });
+    const file = await snapshotOf([id]);
+    await setHorse(id, { ...damagedCoat, sex: other });
+    expect((await compare(file, [id])).different[0].fields).toContain('sex');
+    const summary = await restore(file, [id], { apply: true });
+    expect(summary.blocked).toEqual([{ id, reason: 'notTheSameHorse', fields: ['sex'] }]);
+    expect(coatOf(await rowOf(id))).toEqual(damagedCoat);
   });
 });
 
@@ -349,8 +414,6 @@ describe('restoring named horses', () => {
     }
   }, 60000);
 
-  const coatOf = ({ phenotype, colorGenotype, imageUrl }) => ({ phenotype, colorGenotype, imageUrl });
-
   it('shows in a dry run what it would do, and writes nothing', async () => {
     const summary = await restore(file, [first]);
     expect(summary).toMatchObject({
@@ -388,7 +451,31 @@ describe('restoring named horses', () => {
     expect(coatOf(await rowOf(second))).toEqual(damagedCoat);
 
     const again = await restore(file, [first], { apply: true });
-    expect(again).toMatchObject({ toWrite: [], alreadyRestored: 1, written: 0 });
+    expect(again).toMatchObject({ toWrite: [], alreadyRestoredIds: [first], written: 0 });
+  });
+
+  it('takes a restore that would change nothing for the wrong snapshot, not for a success', async () => {
+    const ofTheDamage = await snapshotOf(ids());
+    for (const apply of [false, true]) {
+      const summary = await restore(ofTheDamage, [first, second], { apply });
+      expect(summary).toMatchObject({
+        nothingToRestore: true,
+        alreadyRestoredIds: [first, second],
+        written: 0,
+        snapshotDatabase: databaseName,
+        snapshotHorses: 3,
+      });
+      expect(Date.parse(summary.snapshotTakenAt)).not.toBeNaN();
+      expect(needsAttention(summary)).toBe(true);
+    }
+    expect(needsAttention(await compare(file, ids()))).toBe(true);
+
+    // From the right file, a horse that is already back does not make the others a failure.
+    await restore(file, [first], { apply: true });
+    const rest = await restore(file, ids(), { apply: true });
+    expect(rest).toMatchObject({ nothingToRestore: false, alreadyRestoredIds: [first], written: 2 });
+    expect(needsAttention(rest)).toBe(false);
+    expect(needsAttention(await compare(file, ids()))).toBe(false);
   });
 
   it('puts back an empty coat as empty', async () => {
@@ -433,13 +520,22 @@ describe('restoring named horses', () => {
   it('refuses no ids, and a snapshot of another database', async () => {
     await expect(restore(file, [], { apply: true })).rejects.toThrow(/name the horses/);
     await expect(restore(file, undefined, { apply: true })).rejects.toThrow(/name the horses/);
-    const [header, ...rest] = readFileSync(file, 'utf8').split('\n');
+    const [header, ...rest] = readFileSync(file, 'utf8').trimEnd().split('\n');
     const other = newFile();
-    writeFileSync(other, [JSON.stringify({ ...JSON.parse(header), database: 'someOtherGame' }), ...rest].join('\n'));
+    writeFileSync(other, sealed({ ...JSON.parse(header), database: 'someOtherGame' }, rest));
     await expect(restore(other, [first], { apply: true })).rejects.toThrow(/someOtherGame/);
     expect(coatOf(await rowOf(first))).toEqual(damagedCoat);
-    // A rehearsal copy has another name, so comparing with it stays possible.
-    expect((await compare(other, ids())).snapshotDatabase).toBe('someOtherGame');
+  });
+
+  it('compares with a snapshot of another database only when told that this one is a copy', async () => {
+    const [header, ...rest] = readFileSync(file, 'utf8').trimEnd().split('\n');
+    const other = newFile();
+    writeFileSync(other, sealed({ ...JSON.parse(header), database: 'someOtherGame' }, rest));
+    await expect(compare(other, ids())).rejects.toThrow(/someOtherGame/);
+    const summary = await compare(other, ids(), { rehearsalCopy: true });
+    expect(summary).toMatchObject({ rehearsalCopy: true, snapshotDatabase: 'someOtherGame' });
+    expect(summary.different.map(horse => horse.id)).toEqual(ids());
+    await expect(compare(file, ids(), { rehearsalCopy: true })).rejects.toThrow(/not a copy/);
   });
 
   it.each([
@@ -573,7 +669,16 @@ describe('the snapshot file', () => {
       [lines[0], lines[1], lines[1]].join('\n'),
       lines.slice(1).join('\n'),
       '',
+      // Edited: a value, the date, the checksum itself.
+      lines.join('\n').replace('fileHorse.webp', 'otherHorse.webp'),
+      lines.join('\n').replace(header.takenAt, '2026-01-01T00:00:00.000Z'),
+      [JSON.stringify({ ...header, checksum: undefined }), ...lines.slice(1)].join('\n'),
+      // Written wrong from the start: the checksum fits.
+      sealed(header, lines.slice(1, 2)),
+      sealed(header, [lines[1], lines[1]]),
+      sealed({ ...header, kind: 'somethingElse' }, lines.slice(1)),
     ];
+    expect(new Set([lines.join('\n'), ...damaged]).size).toBe(damaged.length + 1);
     for (const text of damaged) {
       const broken = newFile();
       writeFileSync(broken, text);
@@ -599,18 +704,21 @@ describe('the command', () => {
     [['--restore=a', '--ids=1', '--ids=2']],
     [['--restore=a', '--ids=1', '--apply=yes']],
     [['--restore=a', '--ids=1', '--hidden']],
+    [['--restore=a', '--ids=1', '--rehearsal-copy']],
+    [['--compare=a', '--rehearsal-copy=yes']],
     [['--restore=a', 'extra']],
   ])('refuses %j', argv => {
     expect(() => parseCommand(argv)).toThrow(/^Refusing: /);
   });
 
   it('reads its options', () => {
-    expect(parseCommand(['--compare=a.jsonl', '--allow-ids=1,22', '--hidden'])).toEqual({
+    expect(parseCommand(['--compare=a.jsonl', '--allow-ids=1,22', '--hidden', '--rehearsal-copy'])).toEqual({
       mode: 'compare',
       file: 'a.jsonl',
       ids: [],
       allowIds: [1, 22],
       compareHidden: true,
+      rehearsalCopy: true,
     });
   });
 
@@ -645,7 +753,15 @@ describe('the command', () => {
     expect((await rowOf(id)).phenotype).toEqual({ colorName: 'secretColorName' });
     outputs.push(restored);
 
-    const { password } = new URL(process.env.DATABASE_URL);
+    const again = await command(`--restore=${file}`, `--ids=${id}`);
+    expect(again.code).toBe(1);
+    expect(again.output).toMatch(/nothing to put back/i);
+    outputs.push(again);
+
+    const { password, host } = new URL(process.env.DATABASE_URL);
+    for (const { output } of outputs) {
+      expect(output).toContain(`Database "${databaseName}" on host ${host}.`);
+    }
     for (const { output } of outputs) {
       expect(output).not.toMatch(/secretColorName|damagedName|damagedGene/);
       if (password) {

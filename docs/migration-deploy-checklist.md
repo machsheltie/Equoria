@@ -145,6 +145,32 @@ There are two files, and they do different jobs:
   lose everything players did since, and it stops working once a later migration
   has landed.
 
+### Which database am I on
+
+Use two terminal windows and never change what one points at:
+
+| Window        | `DATABASE_URL` and the `PG` variables | Steps done in it                                                          |
+| ------------- | ------------------------------------- | ------------------------------------------------------------------------- |
+| **LIVE**      | the live database                     | Take the backup, the switch itself, Check after the scripts ran, Way back |
+| **REHEARSAL** | the laptop, `equoria_rehearsal`       | Prove it on a copy, Run the game on the copy                              |
+
+Put the connection in the shell, never in a command or a file:
+`read -rs DATABASE_URL && export DATABASE_URL`, then paste; the same for
+`PGPASSWORD`. Set `PGHOST`, `PGPORT`, `PGUSER` and `PGDATABASE` too. Without
+`DATABASE_URL` the scripts read `backend/.env`, which is the laptop.
+
+**At the start of every heading below, and in any new window, check both:**
+
+1. `psql -c "SELECT current_database(), (SELECT count(*) FROM horses) AS horses;"`
+   gives the name and horse count you expect.
+2. The first line every run of the snapshot script prints,
+   `Database "<name>" on host <host>:<port>.`, names the same database, and the host
+   and port are the ones you set for this window. Through a tunnel the live database
+   also shows as `localhost`: then the port and the name tell the two apart.
+
+If either is wrong, close the window and open a new one. Write the live database
+name and horse count on the bead before you start; never the address.
+
 ### Before you start
 
 - Use the PostgreSQL client in `C:/Program Files/PostgreSQL/18/bin/`. Run
@@ -155,24 +181,36 @@ There are two files, and they do different jobs:
   in no repository: `git -C <folder> rev-parse --show-toplevel` must answer
   `not a git repository`. The snapshot script refuses any other kind of place,
   ignored by git or not; `pg_dump` does not, so check before the dump.
-- Put the connection in the shell, never in a command or a file: `PGHOST`,
-  `PGPORT`, `PGUSER` and `PGPASSWORD` for the PostgreSQL tools, `DATABASE_URL`
-  for the script. Without `DATABASE_URL` the script reads `backend/.env`. Every
-  run prints the database name it used: read it.
 - No deploy running, no other landing, and between 10 am and 8 pm Eastern, clear
   of the nightly and Monday jobs. Nobody starts foaling by hand.
 
 ### Take the backup
 
+LIVE window, Git Bash, from the repository folder. The names hold the time, so a
+second attempt never replaces the first:
+
+```bash
+folder="C:/<path to>/db-backups"
+stamp=$(date +%Y-%m-%d-%H%M%S)
+before="$folder/$stamp-before-switch-horses.jsonl"
+dump="$folder/$stamp-before-switch.dump"
+```
+
 The snapshot comes **first**: a horse born between the two is then only listed as
 born since, not reported missing.
 
 ```bash
-node backend/scripts/snapshot-horse-appearance.mjs --snapshot=<folder>/<date>-horses.jsonl
-pg_dump --format=custom --no-owner --no-privileges --file=<folder>/<date>.dump <database>
+node backend/scripts/snapshot-horse-appearance.mjs --snapshot="$before"
+[ ! -e "$dump" ] && pg_dump --format=custom --no-owner --no-privileges --file="$dump" || echo "NO GOOD DUMP: stop"
 ```
 
-Record these counts with the file names on the bead, never the contents:
+`pg_dump` replaces an existing file without asking; the test in front of it stops
+that. The snapshot's `database` must be the live name and its `horses` the live count;
+otherwise stop. **Write both full file names on the bead now**, with the snapshot's
+`database`, `snapshotTakenAt` and `horses`. In any other window, set `before` and
+`dump` again from the bead, never from a guess or the newest file in the folder.
+
+Record these counts beside them, never the contents:
 
 ```sql
 SELECT (SELECT count(*) FROM horses) AS horses,
@@ -183,73 +221,171 @@ SELECT (SELECT count(*) FROM horses) AS horses,
 
 ### Prove it on a copy
 
-`pg_restore --list` reads only the table of contents, so it passes on a cut-off
-file. Only a restore proves the dump. Point the `PG` variables at the laptop's own
-server, and run this with no test or build going:
+REHEARSAL window. `pg_restore --list` reads only the table of contents, so it
+passes on a cut-off file. Only a restore proves the dump. The copy does not exist
+yet, so check this window first: only the laptop has `equoria_test`, so this must
+answer 1.
+
+```bash
+psql -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = 'equoria_test';"
+```
+
+Then, with no test or build going, make the copy and do the two checks:
 
 ```bash
 createdb equoria_rehearsal
-pg_restore --no-owner --no-privileges --exit-on-error --dbname=equoria_rehearsal <folder>/<date>.dump
+pg_restore --no-owner --no-privileges --exit-on-error --dbname=equoria_rehearsal "$dump"
 ```
 
-Never restore over `equoria` (the laptop's game) or `equoria_test`. Then, with
-`DATABASE_URL` naming the copy:
+Never restore over `equoria` (the laptop's game) or `equoria_test`. Then:
 
 1. Run the counts query again: `breeds` and `migrations` match, `horses` and
    `users` are the same or higher only by what arrived while the backup ran.
-2. `node backend/scripts/snapshot-horse-appearance.mjs --compare=<snapshot> --hidden`
-   exits with 0.
+2. This exits with 0:
+
+   ```bash
+   node backend/scripts/snapshot-horse-appearance.mjs --compare="$before" --hidden --rehearsal-copy
+   ```
 
 Go on with the switch only after both. A rehearsal on an older copy does not prove
-the file of the day.
+the file of the day. `--rehearsal-copy` belongs in this window only: a result with
+it says nothing about the live game.
 
 ### Run the game on the copy
 
-In a shell with `DATABASE_URL` naming the copy and a free `PORT`, start
-`node backend/server.mjs`. Never set `NODE_ENV=production` there: that starts the
-nightly jobs. Set no `GMAIL_*` or `SMTP_*`, so no mail is sent. **Never use
-`railway run`**: it passes in the live database and mail settings. The server fills
-the rider pool of the copy when it starts, which is harmless.
+In the REHEARSAL window, with a free `PORT`, start `node backend/server.mjs`. Never
+set `NODE_ENV=production` there: that starts the nightly jobs. Set no `GMAIL_*` or
+`SMTP_*`, so no mail is sent. **Never use `railway run`**: it passes in the live
+database and mail settings. The server fills the rider pool of the copy when it
+starts, which is harmless.
 
 ### Check after the scripts ran
 
+Back to the **LIVE** window. Do the two checks of "Which database am I on" again.
+
 ```bash
-node backend/scripts/snapshot-horse-appearance.mjs --compare=<snapshot> [--allow-ids=1,2]
+node backend/scripts/snapshot-horse-appearance.mjs --compare="$before" [--allow-ids=1,2]
 ```
 
-It must exit with 0. `--allow-ids` is for horses whose shown color was corrected on
-purpose; it excuses the coat and the picture, never a gene or a parent. The hidden
-records are left out because the scripts fill them. `starterChosenSinceIds` and
-`bornSinceIds` are normal play. Anything in `different` or `missingIds` stops the
-switch.
+It passes only when all of these hold:
+
+- it exits with 0 (`echo $?` straight after it);
+- the first line names the live host, and `database` and `snapshotDatabase` are
+  both the live name;
+- `snapshotFile` and `snapshotTakenAt` are the ones on the bead.
+
+It refuses to run on the rehearsal copy. Never add `--rehearsal-copy` to get past
+that: it means you are in the wrong window.
+
+`--allow-ids` is for horses whose shown color was corrected on purpose; it excuses
+the coat and the picture, never a gene or a parent. The hidden records are left out
+because the scripts fill them. `starterChosenSinceIds` and `bornSinceIds` are normal
+play, and a horse that had a birthday is not reported. Anything in `different` or
+`missingIds` stops the switch.
 
 ### Way back for damaged coats
 
 Only when stored coats are wrong. A problem in the release itself is undone by
 reverting its commit, not here.
 
-1. Take a second snapshot, so this step can be undone too.
-2. Take the ids from `different`. Restore only those horses, dry run first:
+LIVE window, after the two checks of "Which database am I on". There are now two
+snapshots, and only one is the way back:
+
+- `$before`, **from before the switch**: the good coats. Every step below uses it.
+- `$damaged`, taken in step 1: the coats as they are now, wrong ones included. It is
+  only for undoing this restore. Restoring from it by mistake changes nothing.
+
+1. Take the snapshot of the damage, and write its name on the bead as "damaged":
 
    ```bash
-   node backend/scripts/snapshot-horse-appearance.mjs --restore=<snapshot> --ids=1,2
-   node backend/scripts/snapshot-horse-appearance.mjs --restore=<snapshot> --ids=1,2 --apply --confirm-database=<database>
+   damaged="$folder/$(date +%Y-%m-%d-%H%M%S)-damaged-horses.jsonl"
+   node backend/scripts/snapshot-horse-appearance.mjs --snapshot="$damaged"
    ```
 
-3. It writes back `phenotype`, `colorGenotype` and `imageUrl` and nothing else, so
-   a sale, a new name or a foal since then stays. If any horse is listed in
-   `blocked`, nothing was written: look at that horse before leaving its id out.
-   `starterChosenSince` means its player picked a breed, and it keeps its new coat.
-4. A horse in `changedDuringRunIds` was skipped. Look at it, then run again. The
-   last run must write 0.
-5. Run the hidden fill-in scripts, then the shade alignment, again for the
-   restored horses: the hidden values were fitted to the coat they had before.
-6. Foals in `foalsBornSinceIds` keep the coat they were born with. Record them.
-7. If a migration renamed colors or pictures since the snapshot, check the
-   restored horses' names and pictures by hand.
+2. List what is wrong, **without `--allow-ids`**, so the horses excused before are
+   listed too:
 
-The script accepts only a snapshot of a database with the same name. To rehearse
-this on the copy, take a snapshot of the copy itself.
+   ```bash
+   node backend/scripts/snapshot-horse-appearance.mjs --compare="$before"
+   ```
+
+   Sort every id in `different` into one of two lists on the bead: **put back**, or
+   **keep** (its shown color was corrected on purpose and the correction is right).
+   A horse with a wrong correction goes under "put back".
+
+3. Dry run for the "put back" list. `snapshotFile` must be the before-switch file,
+   and `snapshotTakenAt` and `snapshotHorses` must match the bead:
+
+   ```bash
+   node backend/scripts/snapshot-horse-appearance.mjs --restore="$before" --ids=1,2
+   ```
+
+   "Nothing to put back" and exit 1 mean the wrong file or the wrong ids, not that
+   the work is done. If any horse is listed in `blocked`, nothing will be written:
+   look at that horse before leaving its id out. `starterChosenSince` means its
+   player picked a breed, and it keeps its new coat. `notTheSameHorse` means its
+   breed, sex or a parent is different, which normal play never does.
+
+4. The same command for real, with the **live** database name:
+
+   ```bash
+   node backend/scripts/snapshot-horse-appearance.mjs --restore="$before" --ids=1,2 --apply --confirm-database=<live name>
+   ```
+
+   It writes back `phenotype`, `colorGenotype` and `imageUrl` and nothing else, so a
+   sale, a new name or a foal since then stays. A horse in `changedDuringRunIds` was
+   skipped: look at it, then run again.
+
+   One run may take 120 seconds. Over that it fails with an error code, exits with 1
+   and has written **nothing**. Restore in smaller groups then, for example 100 ids
+   at a time.
+
+5. **The way back ends here, and only when this exits with 0**, read as under
+   "Check after the scripts ran":
+
+   ```bash
+   node backend/scripts/snapshot-horse-appearance.mjs --compare="$before" [--allow-ids=<the keep list>]
+   ```
+
+   Until then the live game is still wrong. Go back to step 2 with what it lists. A
+   horse that a restore blocks as `notTheSameHorse` keeps failing here: stop, record
+   it on the bead and get help. Never leave it out to get a clean result.
+
+6. Hidden records, next heading.
+7. Foals in `foalsBornSinceIds` keep the coat they were born with. Record them.
+8. If a migration renamed colors or pictures since the snapshot, check the restored
+   horses' names and pictures by hand.
+
+To rehearse this on the copy, take a snapshot of the copy itself, under a name with
+`rehearsal` in it, and use that instead of `$before`.
+
+### Hidden records after a way back
+
+A restore does not touch the hidden records. A record filled in **before** the
+damage was fitted to the right coat and is fine again. One filled in **while the
+coat was wrong** was fitted to the wrong coat, and most of these scripts will not
+replace it. In this order, each in `backend/scripts/`, dry run first:
+
+| Script                           | A finished record                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `backfill-appearance-genome`     | **Replaced** when the horse's genes are no longer the ones it was made from (`toWrite.stale`). The rebuilt record has no curl genes until the last script has run again. |
+| `backfill-appearance-tendencies` | Left alone. Fills only an empty record, or a foal's that waited for its parents.                                                                                         |
+| `backfill-appearance-pigment`    | Left alone. Adds only a missing pigment block.                                                                                                                           |
+| `backfill-appearance-markings`   | Left alone. Adds only missing white and marking blocks.                                                                                                                  |
+| `backfill-appearance-hair`       | Left alone. Adds only a missing hair block, which does not depend on the coat.                                                                                           |
+| Shade alignment                  | Not in the repository yet (Equoria-8xxnf.40, which adds its command here). Planned to correct the hidden shade, not the white markings.                                  |
+| `draw-existing-horse-curls`      | Left alone. Draws curl genes where there are none; needs the **same** `--seed` as before.                                                                                |
+
+- The genome and tendency scripts print no database name and do not ask for one.
+  Run the compare of step 5 right before them, in the same window. The others need
+  `--apply --confirm-database=<live name>`.
+- So a restored horse whose tendencies, pigment or markings were filled in from the
+  wrong coat **stays wrong in its hidden records**, and no script here repairs that.
+  Record those ids on the bead. The new release reads these records, so it does not
+  go out until they are settled.
+- Once the new release is live, run none of these for real: a rebuilt record could
+  change a coat a player has already seen. Do the dry runs, and if one has anything
+  to write, stop and record it on the bead.
 
 ### Clean up
 

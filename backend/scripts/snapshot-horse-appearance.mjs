@@ -8,15 +8,17 @@
  * switch-over's one-time scripts deletes this one too.
  *
  *   --snapshot=<file>  Read only. Writes one line about the snapshot (database,
- *     time, horse count), then one line per horse. Refuses a file that exists,
- *     and any place inside a git checkout or this program's own folder, whether
- *     or not git would ignore it there. The file appears under its name only
- *     when it is complete.
+ *     time, horse count, checksum), then one line per horse. Refuses a file that
+ *     exists, and any place inside a git checkout or this program's own folder,
+ *     whether or not git would ignore it there. The file appears under its name
+ *     only when it is complete. Reading it back refuses a file that was changed.
  *
- *   --compare=<file> [--allow-ids=1,2] [--hidden]  Read only. Names every horse
- *     and field that differs, and every missing horse. The database may have
- *     another name (a rehearsal copy). Not a failure: horses born since, and a
- *     starter horse whose new player chose its breed since. `--allow-ids`
+ *   --compare=<file> [--allow-ids=1,2] [--hidden] [--rehearsal-copy]  Read only.
+ *     Names every horse and field that differs, and every missing horse. Refuses
+ *     a database with another name than the snapshot's, so a check meant for the
+ *     live game cannot pass on the copy; `--rehearsal-copy` is for the copy and
+ *     refuses the snapshot's own database. Not a failure: horses born since, and
+ *     a starter horse whose new player chose its breed since. `--allow-ids`
  *     excuses only `phenotype` and `imageUrl`. The two hidden records are
  *     compared only with `--hidden`: the switch-over changes them on purpose.
  *
@@ -27,25 +29,30 @@
  *       - Stops before writing anything when one named horse is not in the
  *         snapshot or the database, has another breed, sex or parent now, or is
  *         a starter horse whose breed was chosen since: the old coat is not its.
+ *         A filly that became a mare, or a colt a stallion, is the same horse.
  *       - Stops when the snapshot is of a database with another name.
+ *       - Exits with 1 when every named horse already matches the snapshot:
+ *         that is what naming the wrong snapshot looks like.
  *       - All writes are one transaction. Each is guarded by the values it
  *         read, so a horse changed during the run is skipped and listed.
- *       - The hidden records are not restored. When genes were put back
- *         (`genesRestoredIds`), run the hidden fill-in scripts again.
+ *       - The hidden records are not restored. The written steps say which
+ *         scripts to run again, and which of them leave a finished record alone.
  *
  * DATABASE_URL picks the database; without it, backend/.env.
  *
- * Prints database names, counts, horse ids and field names: never a gene, a
+ * Prints the database's host and name, counts, horse ids and field names: never a gene, a
  * value or a credential. Exits with 1 when something needs a look.
  */
 
+import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import prisma from '../../packages/database/prismaClient.mjs';
-import { applyConfirmation } from './backfill-appearance-pigment.mjs';
+import { horseSexFilterValues } from '../../packages/database/horseSexCanonical.mjs';
+import { applyConfirmation, databaseTarget } from './backfill-appearance-pigment.mjs';
 
 const snapshotKind = 'equoriaHorseAppearanceSnapshot';
 const formatVersion = 1;
@@ -66,10 +73,16 @@ export class SnapshotRefusal extends Error {
   name = 'SnapshotRefusal';
 }
 
+/** The game's own sex groups: a filly grows into a mare and a colt into a stallion. */
+const sexGroups = [horseSexFilterValues('Mare'), horseSexFilterValues('Stallion')];
+
 /** JSON columns are carried as their database text, which keeps SQL NULL apart from a JSON null. */
 function sameValue(field, a, b) {
   if (a === b) {
     return true;
+  }
+  if (field === 'sex') {
+    return sexGroups.some(group => group.includes(a) && group.includes(b));
   }
   return (
     jsonFields.has(field) &&
@@ -143,7 +156,16 @@ export function safeSnapshotPath(file, root = programRoot) {
   return target;
 }
 
-/** Reads a snapshot and refuses one that is cut off, edited short or something else. */
+/** The file's text; the checksum covers everything else in it, the first line included. */
+function snapshotText(header, horseLines) {
+  const body = horseLines.map(line => `${line}\n`).join('');
+  const checksum = createHash('sha256')
+    .update(`${JSON.stringify(header)}\n${body}`)
+    .digest('hex');
+  return `${JSON.stringify({ ...header, checksum })}\n${body}`;
+}
+
+/** Reads a snapshot and refuses one that is cut off, changed or something else. */
 export async function readSnapshotFile(file) {
   let text;
   try {
@@ -151,18 +173,21 @@ export async function readSnapshotFile(file) {
   } catch {
     throw new SnapshotRefusal('Refusing: the snapshot file cannot be read.');
   }
+  const [firstLine, ...horseLines] = text.replace(/\n$/, '').split('\n');
   let header;
   let horses;
   try {
-    [header, ...horses] = text
-      .replace(/\n$/, '')
-      .split('\n')
-      .map(line => JSON.parse(line));
+    header = JSON.parse(firstLine);
+    horses = horseLines.map(line => JSON.parse(line));
   } catch {
     throw new SnapshotRefusal('Refusing: the snapshot file is damaged or incomplete.');
   }
   if (header?.kind !== snapshotKind || header.formatVersion !== formatVersion) {
     throw new SnapshotRefusal('Refusing: this is not a horse appearance snapshot.');
+  }
+  const { checksum: _checksum, ...sealed } = header;
+  if (snapshotText(sealed, horseLines) !== text) {
+    throw new SnapshotRefusal('Refusing: the snapshot file was changed after it was written.');
   }
   const byId = new Map(horses.map(horse => [horse?.id, horse]));
   const complete = horses.every(
@@ -198,7 +223,10 @@ export async function snapshotHorseAppearance({
   };
   const partial = `${target}.${process.pid}.partial`;
   try {
-    const text = [header, ...horses].map(line => `${JSON.stringify(line)}\n`).join('');
+    const text = snapshotText(
+      header,
+      horses.map(horse => JSON.stringify(horse)),
+    );
     await writeFile(partial, text, { flag: 'wx', mode: 0o600 });
     await readSnapshotFile(partial);
     if (existsSync(target)) {
@@ -208,33 +236,62 @@ export async function snapshotHorseAppearance({
   } finally {
     await rm(partial, { force: true });
   }
-  const summary = { mode: 'snapshot', database, horses: horses.length };
+  const summary = {
+    mode: 'snapshot',
+    database,
+    snapshotFile: path.basename(target),
+    snapshotTakenAt: header.takenAt,
+    horses: horses.length,
+  };
   log(JSON.stringify(summary, null, 2));
   return summary;
 }
 
+/** Which snapshot a run used, for its summary: the name and date tell two files apart. */
+const snapshotUsed = (file, header) => ({
+  snapshotFile: path.basename(file),
+  snapshotDatabase: header.database,
+  snapshotTakenAt: header.takenAt,
+  snapshotHorses: header.horseCount,
+});
+
+function refuseAnotherDatabase(header, database, hint = '') {
+  if (header.database !== database) {
+    throw new SnapshotRefusal(
+      `Refusing: the snapshot is of database "${header.database}", not of "${database}".${hint}`,
+    );
+  }
+}
+
 /**
- * @param {{ file: string, allowIds?: number[], compareHidden?: boolean, client?: object,
- *   horseIds?: number[]|null, log?: (msg: string) => void }} options
+ * @param {{ file: string, allowIds?: number[], compareHidden?: boolean, rehearsalCopy?: boolean,
+ *   client?: object, horseIds?: number[]|null, log?: (msg: string) => void }} options
  */
 export async function compareHorseAppearance({
   file,
   allowIds = [],
   compareHidden = false,
+  rehearsalCopy = false,
   client = prisma,
   horseIds = null,
   log = console.log,
 }) {
   const { header, horses: before } = await readSnapshotFile(file);
   const database = await databaseName(client);
+  if (!rehearsalCopy) {
+    refuseAnotherDatabase(header, database, ' Only for the copy, add --rehearsal-copy.');
+  } else if (header.database === database) {
+    throw new SnapshotRefusal(
+      `Refusing: "${database}" is the snapshot's own database, not a copy. Leave --rehearsal-copy out.`,
+    );
+  }
   const rows = await readHorses(client, horseIds);
   const now = new Map(rows.map(row => [row.id, row]));
   const summary = {
     mode: 'compare',
     database,
-    snapshotDatabase: header.database,
-    snapshotTakenAt: header.takenAt,
-    snapshotHorses: before.size,
+    rehearsalCopy,
+    ...snapshotUsed(file, header),
     horses: now.size,
     different: [],
     missingIds: [],
@@ -318,20 +375,17 @@ export async function restoreHorseAppearance({
   }
   const { header, horses: before } = await readSnapshotFile(file);
   const database = await databaseName(client);
-  if (header.database !== database) {
-    throw new SnapshotRefusal(
-      `Refusing: the snapshot is of database "${header.database}", not of "${database}".`,
-    );
-  }
+  refuseAnotherDatabase(header, database);
   const wanted = [...new Set(ids)].sort((a, b) => a - b);
   const now = new Map((await readHorses(client, wanted)).map(row => [row.id, row]));
   const summary = {
     mode: apply ? 'apply' : 'dryRun',
     database,
-    snapshotTakenAt: header.takenAt,
+    ...snapshotUsed(file, header),
     stoppedBeforeWriting: false,
+    nothingToRestore: false,
     named: wanted.length,
-    alreadyRestored: 0,
+    alreadyRestoredIds: [],
     toWrite: [],
     written: 0,
     changedDuringRunIds: [],
@@ -347,11 +401,12 @@ export async function restoreHorseAppearance({
     }
     const fields = differingFields(restoredFields, before.get(id), now.get(id));
     if (fields.length === 0) {
-      summary.alreadyRestored++;
+      summary.alreadyRestoredIds.push(id);
     } else {
       summary.toWrite.push({ id, fields });
     }
   }
+  summary.nothingToRestore = summary.alreadyRestoredIds.length === wanted.length;
   // They keep the coat they were born with; the operator only needs to know of them.
   const foals = await client.$queryRaw`
     SELECT id FROM horses
@@ -385,8 +440,11 @@ export async function restoreHorseAppearance({
 
 /** True when the command must exit with 1. */
 export function needsAttention(summary) {
-  return ['different', 'missingIds', 'blocked', 'changedDuringRunIds'].some(
-    list => (summary[list]?.length ?? 0) > 0,
+  return (
+    summary.nothingToRestore === true ||
+    ['different', 'missingIds', 'blocked', 'changedDuringRunIds'].some(
+      list => (summary[list]?.length ?? 0) > 0,
+    )
   );
 }
 
@@ -400,10 +458,10 @@ function parseIds(name, text) {
 
 const modeOptions = {
   '--snapshot': [],
-  '--compare': ['--allow-ids', '--hidden'],
+  '--compare': ['--allow-ids', '--hidden', '--rehearsal-copy'],
   '--restore': ['--ids', '--apply', '--confirm-database'],
 };
-const bareOptions = new Set(['--hidden', '--apply']);
+const bareOptions = new Set(['--hidden', '--rehearsal-copy', '--apply']);
 
 /** Reads the command line; anything unknown, repeated or out of place is refused, never ignored. */
 export function parseCommand(argv) {
@@ -431,18 +489,27 @@ export function parseCommand(argv) {
     ids: ids('--ids'),
     allowIds: ids('--allow-ids'),
     compareHidden: given.has('--hidden'),
+    rehearsalCopy: given.has('--rehearsal-copy'),
   };
 }
 
 async function main() {
   const argv = process.argv.slice(2);
   try {
-    const { mode, file, ids, allowIds, compareHidden } = parseCommand(argv);
+    const { mode, file, ids, allowIds, compareHidden, rehearsalCopy } = parseCommand(argv);
+    const target = databaseTarget(process.env.DATABASE_URL);
+    if (target === null) {
+      throw new SnapshotRefusal('Refusing: DATABASE_URL names no database.');
+    }
+    console.log(`Database "${target.database}" on host ${target.host}.`);
     let summary;
     if (mode === 'snapshot') {
       summary = await snapshotHorseAppearance({ file });
     } else if (mode === 'compare') {
-      summary = await compareHorseAppearance({ file, allowIds, compareHidden });
+      summary = await compareHorseAppearance({ file, allowIds, compareHidden, rehearsalCopy });
+      if (rehearsalCopy) {
+        console.log('This was the rehearsal copy. It says nothing about the live game.');
+      }
     } else {
       const { apply, ok, message } = applyConfirmation({
         argv,
@@ -453,6 +520,11 @@ async function main() {
       }
       console.log(message);
       summary = await restoreHorseAppearance({ file, ids, apply });
+      if (summary.nothingToRestore) {
+        console.log(
+          'Nothing to put back: these horses already match this snapshot. Check that it is the right file.',
+        );
+      }
     }
     if (needsAttention(summary)) {
       process.exitCode = 1;
