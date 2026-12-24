@@ -289,9 +289,11 @@ export function statNameProblem(statName) {
  * Allocate a stat point to a specific horse stat
  * @param {number} horseId - Horse ID
  * @param {string} statName - Name of the stat to increase
+ * @param {{ ownerId?: string }} [options] - ownerId: the player spending; the write
+ *   then matches only while they own the horse (`notOwned: true` otherwise)
  * @returns {Promise<Object>} Result object with success status and updated values
  */
-export async function allocateStatPoint(horseId, statName) {
+export async function allocateStatPoint(horseId, statName, { ownerId } = {}) {
   try {
     // Validation
     if (!horseId) {
@@ -309,8 +311,14 @@ export async function allocateStatPoint(horseId, statName) {
     // can never be driven negative and stat increments can never be minted for
     // free. statName is allow-list-validated above (validateStatName), so it is
     // safe to interpolate as a column key here.
+    // Equoria-8t08u: the owner is part of the same UPDATE. A sale that commits
+    // after the caller's ownership read is re-checked here by Postgres.
     const claim = await prisma.horse.updateMany({
-      where: { id: horseId, availableStatPoints: { gte: 1 } },
+      where: {
+        id: horseId,
+        availableStatPoints: { gte: 1 },
+        ...(ownerId !== undefined && { userId: ownerId }),
+      },
       data: {
         [statName]: { increment: 1 },
         availableStatPoints: { decrement: 1 },
@@ -318,13 +326,25 @@ export async function allocateStatPoint(horseId, statName) {
     });
 
     if (claim.count === 0) {
-      // No row matched: either the horse does not exist or it has no points to
-      // spend. Both are a non-mutating no-op. The HTTP path
-      // (horseXpController.allocateStatPoint) already enforces horse existence +
-      // ownership (404) upstream, so for that path this is exclusively the
-      // no-points case; a direct model caller passing a missing id also lands
-      // here — a benign message delta from the former 'Horse not found.' that no
-      // caller/test depends on (mirrors the Equoria-otii0 hardened sibling).
+      // Nothing was written. With an ownerId, this read only picks the answer:
+      // the horse is no longer theirs (or is gone), or it has no point to spend.
+      // Without one, a missing id gets the no-points answer too.
+      if (ownerId !== undefined) {
+        const current = await prisma.horse.findUnique({
+          where: { id: horseId },
+          select: { userId: true },
+        });
+        if (current?.userId !== ownerId) {
+          return {
+            success: false,
+            notOwned: true,
+            error: 'Horse not found',
+            statName: null,
+            newStatValue: null,
+            remainingStatPoints: null,
+          };
+        }
+      }
       return {
         success: false,
         error: 'No stat points available for allocation.',

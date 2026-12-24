@@ -171,9 +171,12 @@ export async function allocateStatPoint(req, res) {
       throw new NotFoundError('Horse');
     }
 
-    // Allocate stat point using model
-    const result = await horseXpModel.allocateStatPoint(horseIdNum, statName);
+    // The write re-checks the owner: the horse can be sold after the read above.
+    const result = await horseXpModel.allocateStatPoint(horseIdNum, statName, { ownerId: userId });
 
+    if (result.notOwned) {
+      throw new NotFoundError('Horse');
+    }
     if (!result.success) {
       throw new ValidationError(result.error);
     }
