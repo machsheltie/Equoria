@@ -22,11 +22,13 @@ const migrationPath = join(
 );
 // Without the migration, SELECT 1 keeps the run an assertion failure rather than a file-load error. The file wraps itself
 // in BEGIN/COMMIT; the test already runs inside a transaction, and a prepared statement takes one command.
+// Every other statement is kept, whatever table it names, so an added one fails the count below.
 const sql = existsSync(migrationPath) ? readFileSync(migrationPath, 'utf8') : 'SELECT 1;';
 const statements = sql
+  .replace(/^--.*$/gm, '')
   .replace(/^(BEGIN|COMMIT);$/gm, '')
   .split(/;$/m)
-  .filter(statement => /UPDATE "breeds"|SELECT 1/.test(statement));
+  .filter(statement => statement.trim());
 
 const extension = (ee, Ee, EE) => ({ 'e/e': ee, 'E/e': Ee, 'E/E': EE });
 const roan = (plain, carrier) => ({ 'rn/rn': plain, 'Rn/rn': carrier });
@@ -132,14 +134,16 @@ describe('breed color batch 9 in the real database', () => {
     expect(statements[0]).not.toContain('"horses"');
   });
 
-  it.each(breeds)('%s: the database row is the seed file, and the migration ended at the approved values', breed => {
+  it.each(breeds)('%s: the database row is the seed file, with the approved values no later batch moved', breed => {
     const row = rows.find(({ name }) => name === breed);
     expect(row).toBeDefined();
     expect(row.breedGeneticProfile).toEqual(seeds[breed].profile);
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, entries] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(entries)) {
-        expect([section, key, replayed(breed)[section][key]]).toEqual([section, key, value]);
+        if (!movedAgain[breed]?.[section]?.[key]) {
+          expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        }
       }
     }
   });
@@ -160,7 +164,21 @@ describe('breed color batch 9 in the real database', () => {
       ];
       for (const changed of [breeds.length, 0]) {
         expect(await tx.$executeRawUnsafe(statements[0])).toBe(changed);
-        expect(inOrder(await tx.$queryRaw`SELECT * FROM "breeds"`)).toEqual(wanted);
+        const written = inOrder(await tx.$queryRaw`SELECT * FROM "breeds"`);
+        expect(written).toEqual(wanted);
+        for (const [id, breed] of breeds.entries()) {
+          expect([breed, written[id].breedGeneticProfile]).toEqual([
+            breed,
+            expect.objectContaining(
+              Object.fromEntries(
+                Object.entries(approved[breed]).map(([section, entries]) => [
+                  section,
+                  expect.objectContaining(entries),
+                ]),
+              ),
+            ),
+          ]);
+        }
       }
     });
   }, 60000);

@@ -21,11 +21,13 @@ const migrationPath = join(
 );
 // Without the migration, SELECT 1 keeps the run an assertion failure rather than a file-load error. The file wraps itself
 // in BEGIN/COMMIT; the test already runs inside a transaction, and a prepared statement takes one command.
+// Every other statement is kept, whatever table it names, so an added one fails the count below.
 const sql = existsSync(migrationPath) ? readFileSync(migrationPath, 'utf8') : 'SELECT 1;';
 const statements = sql
+  .replace(/^--.*$/gm, '')
   .replace(/^(BEGIN|COMMIT);$/gm, '')
   .split(/;$/m)
-  .filter(statement => /UPDATE "breeds"|SELECT 1/.test(statement));
+  .filter(statement => statement.trim());
 
 const extension = (ee, Ee, EE) => ({ 'e/e': ee, 'E/e': Ee, 'E/E': EE });
 const roan = (plain, carrier) => ({ 'rn/rn': plain, 'Rn/rn': carrier });

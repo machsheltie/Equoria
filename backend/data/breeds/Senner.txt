@@ -2,6 +2,7 @@
 -- takes one small step up and black one down (Q-DESK-682 B). A horse that already carries dun keeps it but no
 -- longer passes it on.
 -- Colors (Equoria-m2q36, 2026-12-23): gray takes one small step down (Q-DESK-682 B). Game estimates, never shown to players.
+-- Colors (Equoria-wk6vq, 2026-12-24): gray takes one more small step down (Q-DESK-682 B).
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -81,8 +82,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "G_Gray": {
-      "g/g": 0.7,
-      "G/g": 0.3
+      "g/g": 0.75,
+      "G/g": 0.25
     },
     "Rn_Roan": {
       "rn/rn": 1

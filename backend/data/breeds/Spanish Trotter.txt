@@ -2,6 +2,7 @@
 -- leg white one small step down: the standard calls them discreet (Q-DESK-783 A).
 -- Colors (Equoria-ncpkv, 2026-12-23): grey becomes very rare (Q-DESK-681 A) and roan takes one small step down
 -- (Q-DESK-682 B). Rabicano stays: the society admits all coats (Q-DESK-1091 A). Game estimates, never shown to players.
+-- Colors (Equoria-wk6vq, 2026-12-24): roan becomes very rare: the stud books register only a few (Q-DESK-681 A).
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -94,8 +95,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "G/g": 0.005
     },
     "Rn_Roan": {
-      "rn/rn": 0.95,
-      "Rn/rn": 0.05
+      "rn/rn": 0.995,
+      "Rn/rn": 0.005
     },
     "W_DominantWhite": {
       "w/w": 1

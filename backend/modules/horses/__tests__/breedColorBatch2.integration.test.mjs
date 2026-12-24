@@ -225,8 +225,15 @@ function priorProfile(breed) {
 // contract: Seal Buckskin rolled four even shades, one of them Sealskin, and this migration leaves today's seed file. New
 // contract: the live row has three even shades, because a later migration removed Sealskin; this one still writes the
 // table recorded here.
+// Equoria-wk6vq (owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: the live Standardbred row
+// holds this batch's Extension weights. New contract: batch 11 lowered chestnut again, so this migration still writes the
+// weights recorded here, and breedColorWk6vq.integration.test.mjs takes them on to the seed.
+const movedAgain = { Standardbred: ['E_Extension'] };
 const replayed = breed => {
   const profile = copyOf(seeds[breed].profile);
+  for (const locus of movedAgain[breed] ?? []) {
+    profile.alleleWeights[locus] = copyOf(approved[breed].alleleWeights[locus]);
+  }
   if (newShadeTables[breed]?.['Seal Buckskin']) {
     profile.shadeBias['Seal Buckskin'] = { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 };
   }
@@ -255,14 +262,16 @@ describe('breed color batch 2 in the real database', () => {
     expect(statements[0]).not.toContain('"horses"');
   });
 
-  it.each(breeds)('%s: the database row is the seed file, with the approved values', breed => {
+  it.each(breeds)('%s: the database row is the seed file, with the approved values no later batch moved', breed => {
     const row = rows.find(({ name }) => name === breed);
     expect(row).toBeDefined();
     expect(row.breedGeneticProfile).toEqual(seeds[breed].profile);
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, values] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(values)) {
-        expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        if (!(section === 'alleleWeights' && movedAgain[breed]?.includes(key))) {
+          expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
+        }
       }
     }
   });

@@ -10,6 +10,9 @@
  * Equoria-m2q36 (owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: gray 35 in 100. New
  * contract: gray 30, one small step.
  *
+ * Equoria-wk6vq (owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: gray 30 in 100. New
+ * contract: gray 25, one more small step.
+ *
  * Streams (coatStreamSuite.mjs), through the real generator and namer:
  *   whole  1,200,000 rolls, the seed as it is;
  *   forced 1,200,000 rolls, forced loci: chestnut a quarter, black, bay, seal brown and wild bay each a quarter of the
@@ -19,17 +22,17 @@
  * Expected shares are hard-coded in sennerCoatShares.mjs. A tolerance is the smaller of its cap (0.15 points for a
  * coat, 0.3 for a genotype, flag or gray) and 4.2 sampling deviations (sd) of its own share. The seeds are arbitrary
  * and were fixed before any run. Five other seed sets (seed + 11000 ... 55000) were run by script over the
- * 65 sampled checks and none failed: largest deviation 0.112 points (G_Gray g/g), largest in sd 2.67 (G_Gray g/g).
+ * 65 sampled checks and none failed: largest deviation 0.116 points (Standard Bay), largest in sd 3.20 (Standard Bay).
  *
  * MEASURED coverage table: each color a founder can be, its share of founders in percent (old, new), then per stream
  * the tolerance in points, the smallest sd multiple, and the worst deviation over the five other seed sets.
  *   color                              old %     new %  streams
- *   GREY                                  35        30  whole 0.18 (4.2 sd; worst 0.11, 2.7 sd)
- *   Bay                                 34.8      37.5  whole 0.052-0.15 (4.2 sd; worst 0.067, 1.9 sd); forced 0.037-0.11 (4.2 sd; worst 0.037, 1.4 sd)
- *   Black                               14.3      15.4  whole 0.1 (4.2 sd; worst 0.051, 2.1 sd); forced 0.11 (4.2 sd; worst 0.028, 1.1 sd)
- *   Chestnut                            9.75      10.5  whole 0.033-0.069 (4.2 sd; worst 0.023, 1.4 sd); forced 0.05-0.1 (4.2 sd; worst 0.041, 1.7 sd)
- *   Seal Brown                          5.85       6.3  whole 0.039 (4.2 sd; worst 0.024, 2.5 sd); forced 0.067 (4.2 sd; worst 0.032, 2.0 sd); seal 0.15 (4.2 sd; worst 0.094, 2.6 sd)
- *   Wild Bay                           0.304     0.327  whole 0.022 (4.2 sd; worst 0.0052, 1.0 sd); forced 0.15 (4.2 sd; worst 0.056, 1.6 sd)
+ *   GREY                                  30        25  whole 0.17 (4.2 sd; worst 0.079, 2.0 sd)
+ *   Bay                                 37.5      40.1  whole 0.054-0.15 (4.1 sd; worst 0.12, 3.2 sd); forced 0.037-0.11 (4.2 sd; worst 0.037, 1.4 sd)
+ *   Black                               15.4      16.5  whole 0.11 (4.2 sd; worst 0.051, 2.0 sd); forced 0.11 (4.2 sd; worst 0.028, 1.1 sd)
+ *   Chestnut                            10.5      11.3  whole 0.034-0.071 (4.2 sd; worst 0.028, 1.6 sd); forced 0.05-0.1 (4.2 sd; worst 0.041, 1.7 sd)
+ *   Seal Brown                           6.3      6.75  whole 0.04 (4.2 sd; worst 0.021, 2.1 sd); forced 0.067 (4.2 sd; worst 0.032, 2.0 sd); seal 0.15 (4.2 sd; worst 0.094, 2.6 sd)
+ *   Wild Bay                           0.327     0.351  whole 0.023 (4.2 sd; worst 0.008, 1.5 sd); forced 0.15 (4.2 sd; worst 0.056, 1.6 sd)
  *   Red Dun                             0.00      0.00  whole, forced: never named
  *   Grulla                              0.00      0.00  whole, forced: never named
  *   Bay Dun                             0.00      0.00  whole, forced: never named
