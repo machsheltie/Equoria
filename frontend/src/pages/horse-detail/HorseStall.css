@@ -9,7 +9,8 @@
  *     __painting       __painted, or __drawn until there is a painting
  *   stall-door         the plate, __owner, __tags
  *   stall-nameplate    __heading, __name, __pencil, __facts; --editing > __form; --blank
- *   stall-board        what an empty stall says, in the buttons' place
+ *   stall-board        what an empty stall says, in the buttons' place;
+ *                      __words > one state > __title
  *   stall-rosettes     __peg (--large) > stall-rosette (--gold, --blue, --red, --yellow)
  *
  * The window's height limits the room, so the plate and the buttons end above the
@@ -598,6 +599,30 @@
   pointer-events: auto;
 }
 
+.stall-board__words > * {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+/* They only hold the focus while a pressed button's place is empty. */
+.horse-page:focus,
+.stall-board__words:focus,
+.stall-board__title:focus {
+  outline: none;
+}
+
+.stall-board__title {
+  margin: 0;
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+}
+
 /* ── The strip's stats ─────────────────────────────────────────────── */
 
 .stall-front__stats .horse-page-engraved__label {
@@ -617,6 +642,25 @@
   .horse-stall__room:has(.stall-door__tags > :nth-child(3), .stall-nameplate__invitation) {
     --horse-stall-below: var(--horse-stall-below-tall-door);
     --horse-stall-smallest-height: var(--horse-stall-lowest-height);
+  }
+
+  /* With no horse there is nothing to keep uncovered: the words hang in the empty
+     stall, as under the painting they would be behind the menu. A board taller than
+     the painting, with large text, moves the plate down. */
+  .horse-stall__room:has(.stall-board) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .horse-stall__room:has(.stall-board) > .horse-stall__scene,
+  .horse-stall__actions:has(.stall-board) {
+    grid-area: 1 / 1;
+  }
+
+  .horse-stall__actions:has(.stall-board) {
+    align-self: center;
+    padding-top: calc(var(--touch-target-min) + 2 * var(--space-2));
+    background: none;
   }
 }
 
