@@ -4,6 +4,9 @@
  *
  * Real transport, hooks, app QueryClient, AuthProvider and ProtectedRoute; MSW
  * answers the network.
+ *
+ * Equoria-6ylxn.2 (old contract: Pay Groom sent no amount): it now sends `price`, the
+ * amount its button shows. Only that input changed.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,7 +81,7 @@ function Actions() {
   return (
     <>
       <p>{user?.username}&apos;s page</p>
-      <button type="button" onClick={() => pay.mutate(7)}>
+      <button type="button" onClick={() => pay.mutate({ groomId: 7, price: 300 })}>
         Pay groom
       </button>
       <button type="button" onClick={() => equip.mutate({ inventoryItemId: 'saddle', horseId: 1 })}>

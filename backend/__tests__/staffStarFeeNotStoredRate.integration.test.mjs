@@ -138,7 +138,8 @@ describe('rider payday charges the star fee, not a stored weekly rate', () => {
     expect(listed.status).toBe(200);
     expect(listed.body.data[0]).toMatchObject({ id: rider.id, weeklyRate: fee });
 
-    const paid = await post(`/api/v1/riders/${rider.id}/pay`);
+    // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
+    const paid = await post(`/api/v1/riders/${rider.id}/pay`).send({ price: fee });
     expect(paid.status).toBe(200);
     expect(paid.body.data.paid).toEqual({ riderId: rider.id, amount: fee });
     expect(await moneyOf(user.id)).toBe(5000 - fee);

@@ -250,7 +250,8 @@ describe('rider paths send no retired column', () => {
       expect((await get('/api/v1/riders/assignments')).status).toBe(200);
       const status = await get('/api/v1/riders/pay-status');
       expect(status.status).toBe(200);
-      const paid = await post(`/api/v1/riders/${unpaid.id}/pay`);
+      // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
+      const paid = await post(`/api/v1/riders/${unpaid.id}/pay`).send({ price: 400 });
       expect(paid.status).toBe(200);
       expect(paid.body.data.paid).toEqual({ riderId: unpaid.id, amount: 400 });
     });

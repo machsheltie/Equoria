@@ -8,6 +8,9 @@
  * leaves.
  *
  * Real DB, real routes (supertest), real week-end settlement scoped to this file's users.
+ *
+ * Equoria-6ylxn.2 (old contract: a press sent no amount): a press now sends `price`, the
+ * amount its button shows. Only that input changed.
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';
@@ -83,13 +86,15 @@ const lastWeek = () => startOfGameDayIndex(gameDayIndex(thisWeek()) - 7);
 // An instant inside NEXT pay week: settling from there settles THIS week.
 const nextWeekInstant = () => new Date(getRiderPayWeekEnd(thisWeek()).getTime() + 12 * 60 * 60 * 1000);
 async function payRoute(token, riderId) {
+  const shown = (await statusRoute(token)).body.data.riders.find(line => line.riderId === riderId);
   const csrf = await fetchCsrf(app);
   return request(app)
     .post(`/api/v1/riders/${riderId}/pay`)
     .set('Origin', 'http://localhost:3000')
     .set('Authorization', `Bearer ${token}`)
     .set('Cookie', csrf.cookieHeader)
-    .set('X-CSRF-Token', csrf.csrfToken);
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .send({ price: shown?.amountDue });
 }
 const statusRoute = token => request(app).get('/api/v1/riders/pay-status').set('Authorization', `Bearer ${token}`);
 

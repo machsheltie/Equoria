@@ -8,6 +8,9 @@
  * a groom unpaid for a full week leaves for the grooms-for-hire pool.
  *
  * Real DB, real routes (supertest), real week-end settlement scoped to this file's users.
+ *
+ * Equoria-6ylxn.2 (old contract: a press sent no amount): a press now sends `price`, the
+ * amount its button shows. Only that input changed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -107,13 +110,15 @@ const moneyOf = async userId =>
 const payments = (userId, status) =>
   prisma.groomSalaryPayment.findMany({ where: { userId, status }, orderBy: { id: 'asc' } });
 async function payRoute(token, groomId) {
+  const shown = (await statusRoute(token)).body.data.grooms.find(line => line.groomId === groomId);
   const csrf = await fetchCsrf(app);
   return request(app)
     .post(`/api/v1/groom-salaries/grooms/${groomId}/pay`)
     .set('Origin', 'http://localhost:3000')
     .set('Authorization', `Bearer ${token}`)
     .set('Cookie', csrf.cookieHeader)
-    .set('X-CSRF-Token', csrf.csrfToken);
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .send({ price: shown?.amountDue });
 }
 const statusRoute = token =>
   request(app).get('/api/v1/groom-salaries/pay-status').set('Authorization', `Bearer ${token}`);

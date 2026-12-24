@@ -248,7 +248,8 @@ describe('the groom system through its canonical routes (Equoria-car5d.5)', () =
       expect.objectContaining({ groomId: unpaid.id, weeklyFee: 100, paidThisWeek: false, canAfford: true }),
     ]);
 
-    const paid = await post(payer, `/api/v1/groom-salaries/grooms/${unpaid.id}/pay`);
+    // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
+    const paid = await post(payer, `/api/v1/groom-salaries/grooms/${unpaid.id}/pay`, { price: 100 });
     expect(paid.status).toBe(200);
     expect(paid.body.data.paid).toEqual({ groomId: unpaid.id, amount: 100 });
     expect(paid.body.data.grooms).toEqual([expect.objectContaining({ groomId: unpaid.id, paidThisWeek: true })]);

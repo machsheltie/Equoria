@@ -7,12 +7,15 @@
  * rider'.") and 2026-10-29 (q268, Equoria-hc96y): each groom and rider row carries a Pay
  * button with the fee on it; one click pays and the row updates in place. Old contract:
  * the game took pay automatically every Monday and the rows only reported paid/unpaid.
+ *
+ * Equoria-6ylxn.2 (old contract: a press sent no amount): a press also sends `price`, the
+ * amount on its button. A `priceChanged` refusal says so and shows the amount now.
  */
 
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import StaffPage from '../StaffPage';
@@ -434,5 +437,217 @@ describe('StaffPage', () => {
     const riderRow = await screen.findByTestId('staff-rider-5');
     expect(within(riderRow).getByText('Unrated')).toBeInTheDocument();
     expect(within(riderRow).queryByText(/seasonedPro/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('StaffPage when the amount moved since the page loaded (Equoria-6ylxn.2)', () => {
+  const words = 'The price changed. The button shows the new price.';
+
+  const staff = {
+    groom: {
+      row: 'staff-groom-1',
+      button: 'pay-groom-1',
+      label: 'Pay Groom',
+      statusUrl: `${base}/api/v1/groom-salaries/pay-status`,
+      payUrl: `${base}/api/v1/groom-salaries/grooms/1/pay`,
+      data: (money: number, line: Line) => ({ weekEndsAt, money, grooms: [groomPay(1, line)] }),
+      serve: (line: Line) =>
+        serveStaff({ grooms: [groom(1, 'Alice Thornton')], groomLines: [groomPay(1, line)] }),
+    },
+    rider: {
+      row: 'staff-rider-5',
+      button: 'pay-rider-5',
+      label: 'Pay Rider',
+      statusUrl: `${base}/api/v1/riders/pay-status`,
+      payUrl: `${base}/api/v1/riders/5/pay`,
+      data: (money: number, line: Line) => ({ weekEndsAt, money, riders: [riderPay(5, line)] }),
+      serve: (line: Line) => serveStaff({ riders: [rider], riderLines: [riderPay(5, line)] }),
+    },
+  };
+  type Kind = keyof typeof staff;
+  const kinds: Kind[] = ['groom', 'rider'];
+
+  const before: Line = { weeklyFee: 100, owed: 100, feeUnpaid: true }; // the button shows 200
+  const now: Line = { weeklyFee: 200, owed: 100, feeUnpaid: true }; // it gained a star: 300
+
+  /** Refuses any amount but 300, as the server does; records what each press sent. */
+  function refuseUnlessShown(kind: Kind) {
+    const sent: unknown[] = [];
+    server.use(
+      http.post(staff[kind].payUrl, async ({ request }) => {
+        const body = (await request.json()) as { price?: unknown };
+        sent.push(body);
+        return body.price === 300
+          ? HttpResponse.json({
+              success: true,
+              data: staff[kind].data(700, { weeklyFee: 200, paidThisWeek: true }),
+            })
+          : HttpResponse.json(
+              {
+                success: false,
+                message: 'server words',
+                data: { code: 'priceChanged', currentPrice: 300 },
+              },
+              { status: 409 }
+            );
+      })
+    );
+    return sent;
+  }
+
+  /** The pay re-read after the refusal answers `how`; the page's first read is the old state. */
+  function secondPayRead(kind: Kind, how: () => Promise<Response> | Response) {
+    const reads = { count: 0 };
+    server.use(
+      http.get(staff[kind].statusUrl, () => {
+        reads.count += 1;
+        return reads.count === 1
+          ? HttpResponse.json({ success: true, data: staff[kind].data(1000, before) })
+          : how();
+      })
+    );
+    return reads;
+  }
+
+  async function pressOld(kind: Kind) {
+    renderPage();
+    const button = await screen.findByTestId(staff[kind].button);
+    expect(button).toHaveTextContent(`${staff[kind].label} · 200 EQ`);
+    await userEvent.click(button);
+    return screen.getByTestId(staff[kind].row);
+  }
+
+  /** The new amount, with no words left that explain the old one. */
+  function expectOnlyTheNewAmount(kind: Kind, row: HTMLElement) {
+    const button = within(row).getByTestId(staff[kind].button);
+    expect(button).toHaveTextContent(`${staff[kind].label} · 300 EQ`);
+    expect(button).toBeEnabled();
+    expect(within(row).queryByText(/EQ a week/)).not.toBeInTheDocument();
+    expect(within(row).queryByText(/owed from earlier weeks/)).not.toBeInTheDocument();
+  }
+
+  it.each(kinds)(
+    '%s: says the price changed, shows it, and the next press sends it',
+    async (kind) => {
+      staff[kind].serve(before);
+      const reads = secondPayRead(kind, () =>
+        HttpResponse.json({ success: true, data: staff[kind].data(1000, now) })
+      );
+      const sent = refuseUnlessShown(kind);
+      const row = await pressOld(kind);
+
+      expect(await within(row).findByText(words)).toBeInTheDocument();
+      expect(await within(row).findByText('200 EQ a week')).toBeInTheDocument();
+      expect(within(row).getByText('Includes 100 EQ owed from earlier weeks')).toBeInTheDocument();
+      expect(reads.count).toBe(2);
+      const button = within(row).getByTestId(staff[kind].button);
+      expect(button).toHaveTextContent(`${staff[kind].label} · 300 EQ`);
+
+      await userEvent.click(button);
+      expect(await within(row).findByText(/Paid this week/)).toBeInTheDocument();
+      expect(within(row).queryByText(words)).not.toBeInTheDocument();
+      expect(sent).toEqual([{ price: 200 }, { price: 300 }]);
+    }
+  );
+
+  it.each(kinds)(
+    '%s: a re-read that never answers leaves the new amount alone on a button that works',
+    async (kind) => {
+      staff[kind].serve(before);
+      const reads = secondPayRead(kind, async () => {
+        await delay('infinite');
+        return HttpResponse.json({ success: true, data: staff[kind].data(1000, now) });
+      });
+      const sent = refuseUnlessShown(kind);
+      const row = await pressOld(kind);
+
+      expect(await within(row).findByText(words)).toBeInTheDocument();
+      await waitFor(() => expect(reads.count).toBe(2));
+      expectOnlyTheNewAmount(kind, row);
+
+      await userEvent.click(within(row).getByTestId(staff[kind].button));
+      expect(await within(row).findByText(/Paid this week/)).toBeInTheDocument();
+      expect(sent).toEqual([{ price: 200 }, { price: 300 }]);
+    }
+  );
+
+  it.each(kinds)('%s: a re-read that fails keeps the row and the new amount', async (kind) => {
+    staff[kind].serve(before);
+    secondPayRead(kind, () =>
+      HttpResponse.json({ success: false, message: 'down' }, { status: 500 })
+    );
+    refuseUnlessShown(kind);
+    await pressOld(kind);
+
+    expect(await screen.findByText('Pay status unavailable')).toBeInTheDocument();
+    const row = screen.getByTestId(staff[kind].row);
+    expect(within(row).getByText(words)).toBeInTheDocument();
+    expectOnlyTheNewAmount(kind, row);
+  });
+
+  it.each(kinds)(
+    '%s: a re-read asked before the pay, answering after it, does not put the old state back',
+    async (kind) => {
+      staff[kind].serve(before);
+      let answerLate = () => {};
+      const held = new Promise<void>((resolve) => {
+        answerLate = resolve;
+      });
+      const paid = {
+        success: true,
+        data: staff[kind].data(700, { weeklyFee: 200, paidThisWeek: true }),
+      };
+      const reads = secondPayRead(kind, async () => {
+        if (reads.count > 2) return HttpResponse.json(paid);
+        await held;
+        return HttpResponse.json({ success: true, data: staff[kind].data(1000, now) });
+      });
+      refuseUnlessShown(kind);
+      const row = await pressOld(kind);
+      await within(row).findByText(words);
+      await waitFor(() => expect(reads.count).toBe(2));
+
+      await userEvent.click(within(row).getByTestId(staff[kind].button));
+      expect(await within(row).findByText(/Paid this week/)).toBeInTheDocument();
+      answerLate();
+      await new Promise((resolve) => setTimeout(resolve, 60));
+
+      expect(within(row).getByText(/Paid this week/)).toBeInTheDocument();
+      expect(within(row).getByTestId(staff[kind].button)).toBeDisabled();
+    }
+  );
+
+  it.each(kinds)('%s: the stars are read again, and a failed read keeps the row', async (kind) => {
+    staff[kind].serve(before);
+    const listUrl = `${base}/api/v1/${kind}s/user/:userId`;
+    let lists = 0;
+    server.use(
+      http.get(listUrl, () => {
+        lists += 1;
+        if (lists > 1) return HttpResponse.json({ success: false }, { status: 500 });
+        return HttpResponse.json(
+          kind === 'groom' ? { success: true, grooms: [groom(1, 'Alice Thornton')] } : [rider]
+        );
+      })
+    );
+    refuseUnlessShown(kind);
+    const row = await pressOld(kind);
+
+    expect(await within(row).findByText(words)).toBeInTheDocument();
+    await waitFor(() => expect(lists).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(screen.getByTestId(staff[kind].button)).toBeInTheDocument();
+  });
+
+  it('already paid elsewhere still says so, not that the price changed', async () => {
+    staff.groom.serve(before);
+    server.use(
+      http.post(staff.groom.payUrl, () =>
+        HttpResponse.json({ success: false, code: 'alreadyPaid', message: 'x' }, { status: 409 })
+      )
+    );
+    const row = await pressOld('groom');
+    expect(await within(row).findByText('Already paid for this week.')).toBeInTheDocument();
+    expect(within(row).queryByText(words)).not.toBeInTheDocument();
   });
 });

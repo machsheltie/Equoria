@@ -238,7 +238,8 @@ describe("a rider's weekly payday charges the level price", () => {
       },
     });
 
-    const res = await send('post', `/api/v1/riders/${rider.id}/pay`, token);
+    // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
+    const res = await send('post', `/api/v1/riders/${rider.id}/pay`, token, { price: 300 });
 
     expect(res.status).toBe(200);
     expect(res.body.data.paid).toEqual({ riderId: rider.id, amount: 300 });
@@ -261,7 +262,8 @@ describe("a rider's weekly payday charges the level price", () => {
     // column is dropped (Equoria-f96c0, owner ruling 2026-12-03 #3), so no stored rate can exist;
     // payday still charges the level price below.
 
-    const res = await send('post', `/api/v1/riders/${rider.id}/pay`, token);
+    // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
+    const res = await send('post', `/api/v1/riders/${rider.id}/pay`, token, { price: 200 });
 
     expect(res.status).toBe(200);
     expect(res.body.data.paid).toEqual({ riderId: rider.id, amount: 200 });

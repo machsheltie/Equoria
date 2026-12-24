@@ -194,8 +194,12 @@ async function send(method, path, { token }, body) {
 export const hire = (player, groom) =>
   send('post', '/api/v1/groom-marketplace/free-agents/hire', player, { groomId: groom.id });
 export const letGo = (player, groom) => send('post', `/api/v1/grooms/${groom.id}/release`, player);
-export const pay = (player, groom) =>
-  send('post', `/api/v1/groom-salaries/grooms/${groom.id}/pay`, player);
+/** One press of Pay Groom carrying exactly `body`. */
+export const press = (player, groom, body) =>
+  send('post', `/api/v1/groom-salaries/grooms/${groom.id}/pay`, player, body);
+/** A press as the page sends it: with the amount its button shows (Equoria-6ylxn.2). */
+export const pay = async (player, groom) =>
+  press(player, groom, { price: (await payLine(player, groom))?.amountDue });
 export const groomHorse = (player, horse) =>
   send('post', `/api/v1/grooms/care/${horse.id}/groom`, player);
 export const enterShow = (player, { horse, show }) =>

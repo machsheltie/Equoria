@@ -152,7 +152,12 @@ export const hire = (player, rider) =>
   send('post', '/api/v1/riders/free-agents/hire', player, { riderId: rider.id });
 export const letGo = (player, rider) =>
   send('delete', `/api/v1/riders/${rider.id}/dismiss`, player);
-export const pay = (player, rider) => send('post', `/api/v1/riders/${rider.id}/pay`, player);
+/** One press of Pay Rider carrying exactly `body`. */
+export const press = (player, rider, body) =>
+  send('post', `/api/v1/riders/${rider.id}/pay`, player, body);
+/** A press as the page sends it: with the amount its button shows (Equoria-6ylxn.2). */
+export const pay = async (player, rider) =>
+  press(player, rider, { price: (await payLine(player, rider))?.amountDue });
 export const deleteBarn = (player, barn) =>
   send('delete', `/api/v1/custom-barns/${barn.id}`, player);
 /** The rider profile page's read: it makes a missing growth profile. */

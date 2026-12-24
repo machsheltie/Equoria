@@ -269,11 +269,16 @@ describe('a Conformation entry while its groom is leaving', () => {
 
 describe('an entry beside the other coin and staff actions of the same player', () => {
   const ok = status => r => r.status === status;
+  // Equoria-6ylxn.2 (old contract: no amount sent): both presses send the amount their button
+  // shows, a Rookie's 100.
   const actions = [
-    { action: 'Pay Rider', run: c => send(c, 'post', `/api/v1/riders/${c.rider.id}/pay`).then(ok(200)) },
+    {
+      action: 'Pay Rider',
+      run: c => send(c, 'post', `/api/v1/riders/${c.rider.id}/pay`, { price: 100 }).then(ok(200)),
+    },
     {
       action: 'Pay Groom',
-      run: c => send(c, 'post', `/api/v1/groom-salaries/grooms/${c.groom.id}/pay`).then(ok(200)),
+      run: c => send(c, 'post', `/api/v1/groom-salaries/grooms/${c.groom.id}/pay`, { price: 100 }).then(ok(200)),
     },
     {
       action: 'hiring a rider',
