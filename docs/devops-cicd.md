@@ -52,7 +52,7 @@ steps. A branch other than `master` is pushed untested, and the hook says so.
 | Check                                | Laptop, `.husky/pre-push`                                                                                                                          | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Backend Jest                         | Not run: `master` needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
-| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 4 shards (`test.yml` Frontend Tests)              |
+| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 5 shards (`test.yml` Frontend Tests)              |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules                                                                                                    | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                                                                                                            | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
 | Doctrine checks                      | `run-all.sh --fast`: all but the whole-tree lint check (~45s)                                                                                      | `run-all.sh`, every check (`doctrine-gate.yml`)                              |
@@ -417,9 +417,10 @@ letters fall in; shards 4, 5, 6 and 7 have the most room
 (Equoria-cecf7 predictions). Eighteen shards run eight at a
 time (Equoria-2rtli; two before). The repository is public and the plan allows 20
 concurrent jobs. A push to `master` starts other jobs in this and other workflows: up to
-11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus two
+11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus the fifth
+frontend shard added since (Equoria-peyl9), plus two
 from the path-filtered cookie authentication workflow, which runs its four jobs in two
-pairs. The worst case is therefore 21 jobs, or 22 with a changed-tests run
+pairs. The worst case is therefore 22 jobs, or 23 with a changed-tests run
 (Equoria-0frao): GitHub queues the ones over 20 until a job ends. About three minutes
 later four were left. Each shard repeats about 1.4 minutes of setup.
 
@@ -502,7 +503,7 @@ every shard. Only the merged map goes to `nyc report`, which enforces
 
 ## Frontend shards (Equoria-orvio)
 
-`test.yml` runs the frontend Vitest suite as four shards
+`test.yml` runs the frontend Vitest suite as five shards
 (`Frontend Tests (Shard n)`), each on its own runner with the same two workers
 as before. One job had run out of its 15 minutes: Quality Gate run 51143101526
 was still logging passing files when it was cancelled. A third of its test time
@@ -512,7 +513,7 @@ of paintings. A shard cannot split a file, so those checks now sit in
 `horseCutOuts.part1.test.ts` to `part11`. A file that reads many pictures should
 be dealt out the same way.
 
-`Frontend Tests (Vitest)` is the required check and stands for all four. It
+`Frontend Tests (Vitest)` is the required check and stands for all five. It
 runs even when a shard fails or is cancelled (`if: always()`, which
 `check-critical-jobs-mirrors.mjs` accepts on this job only). First it runs
 `scripts/check-frontend-shards.mjs`, which fails closed unless the matrix
@@ -522,7 +523,7 @@ under `frontend/src` exactly once, at this commit.
 
 That file comparison is there because a shard can pass while leaving files out.
 `RequireAllProjectsReporter` (Equoria-bnwip) stands down inside a shard, and
-the merge only asks that each project ran something in one of the four. Each
+the merge only asks that each project ran something in one of the five. Each
 shard writes its list with `frontend/src/test/shardFilesReporter.ts`. The check
 lists the expected files from git, not from Vitest, so it cannot repeat what
 Vitest dropped. A new kind of test file, or a new Vitest project, has to be
@@ -545,7 +546,12 @@ then makes every file again.
 
 Add a shard when one passes about 8 minutes: change the matrix list and the
 count on the check's command line together
-(`backend/__tests__/ciFrontendShards.test.mjs` holds them equal).
+(`backend/__tests__/ciFrontendShards.test.mjs` holds them equal). The fifth was
+added when shard 2 of four took 9.3 minutes (run 51482537946). In run 51505353845 the
+five took 3.7, 7.3, 4.7, 4.3 and 6.1 minutes, whole job, and on a second attempt 3.6,
+6.2, 4.4, 5.8 and 4.7. Shards 2 and 5 are the longest because Vitest deals files out
+by a hash of their path, which puts three of the slow `horseCutOuts` parts on shard 2
+and two on shard 5; it cannot weigh them.
 
 ## Browser test shards (Equoria-obet7)
 
@@ -599,7 +605,45 @@ own `playwright-report-<n>`, the accessibility one inside shard 1's.
 - One passes 12 minutes and the shards already take about the same time: add a shard. Change the
   matrix list, the weights (one per shard) and the count on the check's command
   line together; `backend/__tests__/ciE2eShards.test.mjs` holds them equal.
+- Make the same change to Burn-In, below. `ciBurnInShards.test.mjs` is red until you do.
 - Never raise the time limit instead.
+
+## Weekly Burn-In shards (Equoria-peyl9)
+
+The scheduled run on Sunday also runs the browser suite three times over, to find
+tests that only sometimes fail. One pass had grown to about 27 minutes, so three
+no longer fitted the 60 minutes of one job. `Burn-In (Shard n)` deals the tests out
+exactly as the browser shards do (same count, same weights), and each shard runs
+its own part three times in a row against one database. It stops at its first failed
+pass. Shard 1 then runs the backend integration suite three times. The
+accessibility suite is not part of Burn-In, as before the split.
+
+Measured in run 51505353875 (649 tests, three passes):
+
+| Shard | Tests | One pass    | Whole job                     |
+| ----- | ----- | ----------- | ----------------------------- |
+| 1     | 137   | 6.0 min     | 20.5 min, backend 0.8 of them |
+| 2     | 240   | 7.6–7.9 min | 25.4 min                      |
+| 3     | 123   | 10.4 min    | 33.6 min                      |
+| 4     | 149   | 5.0–5.1 min | 18.0 min                      |
+
+Two shards run at a time (`max-parallel: 2`), so Burn-In takes about 55 minutes
+from start to finish. The weekly run and a normal gate each use eight runners for
+backend shards, and the account allows 20 jobs at once: two leaves room for a push
+made at the same moment. Nothing waits for Burn-In except its own result and
+Critical Jobs Ran.
+
+`Burn-In (Flaky Detection)` (job `burn-in`) is the result. It runs even when a shard
+fails, is cancelled or is skipped, and `scripts/check-e2e-shards.mjs`, given the
+number of passes, fails unless every pass holds every browser test, run and passed,
+exactly once. Critical Jobs Ran watches both jobs on the weekly run.
+
+Playwright retries a failed test twice in CI (`playwright.config.ts`), in Burn-In as
+in the browser job. A test that fails and then passes on a retry is listed as flaky
+in the shard's log and does not turn Burn-In red.
+
+When a shard's job passes 45 of its 60 minutes, add a shard to both jobs. The browser
+job's own rule (12 minutes) asks for one sooner.
 
 ## Backend memory records (Equoria-8yra7)
 
