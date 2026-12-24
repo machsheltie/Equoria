@@ -335,6 +335,27 @@ describe('git push through the pre-push hook', () => {
     expect(remoteRefs()).toEqual({ [masterRef]: master, 'refs/heads/bead/x': rewritten });
   });
 
+  it.each([
+    ['--force, from an older commit', ['--force', 'HEAD:master'], false],
+    ['a forced refspec, from an older commit', ['+HEAD:master'], false],
+    ['--force, from another new commit', ['--force', 'HEAD:master'], true],
+    ['a forced refspec, from another new commit', ['+HEAD:master'], true],
+  ])('never rewrites master, whatever is asked for by name: %s', (_name, args, diverge) => {
+    const landed = commit({ 'docs/note.md': 'landed\n' });
+    // An ordinary forward push still goes out.
+    expect(push(['HEAD:master'], { EQUORIA_CHANGED_TESTS: 'local' }).status).toBe(0);
+    git('reset', '-q', '--hard', master);
+    if (diverge) {
+      commit({ 'docs/note.md': 'other\n' });
+    }
+    const { status, log } = push(args, { EQUORIA_CHANGED_TESTS: 'local', EQUORIA_PUSH_ALLOW_NON_FF: '1' });
+    expect(remoteRefs()).toEqual({ [masterRef]: landed });
+    expect(log).toMatch(/not an ancestor/);
+    expect(log).toMatch(/master is never rewritten/);
+    expect(log).not.toMatch(/EQUORIA_PUSH_ALLOW_NON_FF/);
+    expect(status).not.toBe(0);
+  });
+
   it.each([[undefined], ['local']])(
     'says there is nothing to push when the remote already has the commit (%s)',
     mode => {

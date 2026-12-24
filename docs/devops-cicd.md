@@ -315,7 +315,9 @@ and again after the changed-file checks:
   and the root manifests and gate configs) is modified, staged or untracked,
   or when the remote tip is not an ancestor of what is pushed (git would reject
   it after the gate ran). Fails closed on any git error.
-  `EQUORIA_PUSH_ALLOW_NON_FF=1` allows a deliberate non-fast-forward only.
+  `EQUORIA_PUSH_ALLOW_NON_FF=1` allows a deliberate non-fast-forward only, and
+  never on `master`: landed commits are not rewritten, so rebase or land a
+  revert (Equoria-eq9sv).
 - **After:** re-reads `HEAD` and tracked files, so a green result is never
   attached to a tree edited while the checks ran. Untracked artifacts the suite leaves
   behind are tolerated here.

@@ -31,7 +31,8 @@
  * Exit: 0 ok · 1 problems found (printed to stderr) · 2 bad invocation.
  *
  * Opt-in: EQUORIA_PUSH_ALLOW_NON_FF=1 allows a deliberate non-fast-forward push
- * (a rebased feature branch). It never relaxes checks 1 and 2.
+ * (a rebased feature branch). It never relaxes checks 1 and 2, and it never applies
+ * to master, whose landed commits are not rewritten (Equoria-eq9sv).
  *
  * NOT covered, stated rather than hidden:
  *   - Dirty files OUTSIDE the code roots below only produce a note. At least one
@@ -48,6 +49,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const zeroSha = /^0+$/;
+const masterRef = 'refs/heads/master';
 
 // Top-level directories whose contents the gate executes or reads as inputs.
 export const gateRoots = [
@@ -226,9 +228,14 @@ export function inspectCandidate({
         continue;
       }
       const ancestor = git(['merge-base', '--is-ancestor', ref.remoteSha, ref.localSha], cwd);
-      if (ancestor.status === 1 && !allowNonFastForward) {
+      // Decided here, not by the caller, so nothing can ask for master to be rewritten.
+      const isMaster = ref.remoteRef.toLowerCase() === masterRef;
+      if (ancestor.status === 1 && (isMaster || !allowNonFastForward)) {
+        const wayOn = isMaster
+          ? 'master is never rewritten. Fetch and rebase, or land a revert.'
+          : 'Git would reject this push as non-fast-forward after the gate ran. Fetch and rebase first (EQUORIA_PUSH_ALLOW_NON_FF=1 allows a deliberate non-fast-forward).';
         problems.push(
-          `${ref.remoteRef} (${short(ref.remoteSha)}) is not an ancestor of ${short(ref.localSha)}: Git would reject this push as non-fast-forward after the gate ran. Fetch and rebase first (EQUORIA_PUSH_ALLOW_NON_FF=1 allows a deliberate non-fast-forward).`
+          `${ref.remoteRef} (${short(ref.remoteSha)}) is not an ancestor of ${short(ref.localSha)}: ${wayOn}`
         );
       } else if (ancestor.status > 1) {
         problems.push(
