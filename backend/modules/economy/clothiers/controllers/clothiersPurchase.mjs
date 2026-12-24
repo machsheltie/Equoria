@@ -94,16 +94,21 @@ export async function buyClothiersPiece(
 }
 
 /** POST /purchase, body { item, color } */
-export async function purchaseClothiersPiece(req, res, next) {
+export async function purchaseClothiersPiece(
+  req,
+  res,
+  next,
+  { storefront = clothiersStorefront } = {},
+) {
   const { item, color } = req.body;
   let outcome;
   try {
-    outcome = await buyClothiersPiece({ userId: req.user.id, item, color });
+    outcome = await buyClothiersPiece({ userId: req.user.id, item, color }, { storefront });
   } catch (error) {
     if (error instanceof InsufficientFundsError) {
       return res.status(400).json({
         success: false,
-        message: `Not enough EQ. Each piece costs ${clothiersStorefront.price.toLocaleString('en-US')} EQ.`,
+        message: `Not enough EQ. Each piece costs ${storefront.price.toLocaleString('en-US')} EQ.`,
       });
     }
     return next(error);
