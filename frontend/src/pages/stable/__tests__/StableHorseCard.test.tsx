@@ -162,6 +162,18 @@ describe('the card as one link', () => {
     expect(screen.getByText('Foaling Imminent')).toBeInTheDocument();
   });
 
+  it.each([
+    ['Foaling Imminent', { breedingState: 'inFoal', inFoalSinceDate: daysAgo(7) }, true],
+    ['Request Waiting', { breedingState: 'requestWaiting' }, true],
+    ['Ready to Train', {}, false],
+  ] as [string, Partial<HorseListItemDto>, boolean][])(
+    'draws the two longest pills smaller, to fit their arch: %s',
+    (words, changes, isLong) => {
+      renderCard(changes, ready);
+      expect(screen.getByText(words).hasAttribute('data-long')).toBe(isLong);
+    }
+  );
+
   it('says what each row of dots means', () => {
     renderCard({ lastGroomed: daysAgo(2), lastShod: daysAgo(1), lastFedDate: undefined });
     expect(card()).toHaveAccessibleDescription('Not fed yet. Groomed 2 days ago. Shod yesterday.');

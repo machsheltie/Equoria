@@ -393,6 +393,12 @@ button.stable-plate__fed:hover {
     font-size: 0.875rem;
   }
 
+  /* No horses, no meter: the count stands beside the middle of the name. */
+  .stable-plate__count:last-child {
+    grid-row: count-start / meter-end;
+    align-self: center;
+  }
+
   .stable-plate__meter {
     align-self: start;
     height: 11px;

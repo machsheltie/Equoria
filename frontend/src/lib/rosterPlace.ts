@@ -32,6 +32,8 @@ export interface RosterPlace {
   list?: RosterListPlace;
   /** Search words typed but not yet in the address. */
   typed?: string;
+  /** The horse opened from here, to give focus back to on the way back. */
+  openedHorse?: number;
 }
 
 /** Raised by each forget: a roster opened before it saves nothing more. */
@@ -48,7 +50,10 @@ function checkedList(value: unknown): RosterListPlace | undefined {
 
 function checked(value: unknown): RosterPlace | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { entry, search, page, scroll, list, typed } = value as Record<string, unknown>;
+  const { entry, search, page, scroll, list, typed, openedHorse } = value as Record<
+    string,
+    unknown
+  >;
   if (typeof search !== 'string') return null;
   const listPlace = checkedList(list);
   return {
@@ -58,6 +63,7 @@ function checked(value: unknown): RosterPlace | null {
     ...(listPlace ? { list: listPlace } : {}),
     ...(typeof entry === 'string' ? { entry } : {}),
     ...(typeof typed === 'string' ? { typed } : {}),
+    ...(Number.isSafeInteger(openedHorse) ? { openedHorse: openedHorse as number } : {}),
   };
 }
 

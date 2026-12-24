@@ -178,6 +178,8 @@ interface Arrival {
   scroll: number | null;
   /** The list view's own scroll, which is not the page's. */
   list?: RosterListPlace;
+  /** The horse opened from there. Kept once: a refresh later returns to no horse. */
+  openedHorse?: number;
 }
 
 /** What the list view needs to come back to where it was left (RosterLedger). */
@@ -318,6 +320,7 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     visit: 0,
     scroll: returned?.scroll ?? null,
     list: returned?.list,
+    openedHorse: returned?.openedHorse,
   });
   const [savedMode, setSavedMode] = useState<RosterMode>(readSavedMode);
   // The drawing Refine was pressed open on. The router draws its new address in its
@@ -361,7 +364,8 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
       setTyped(saved?.typed ?? null);
       setPage(saved?.page ?? 1);
       if (saved) {
-        setArrived({ visit: arrived.visit + 1, scroll: saved.scroll, list: saved.list });
+        const { scroll, list, openedHorse } = saved;
+        setArrived({ visit: arrived.visit + 1, scroll, list, openedHorse });
       }
     }
   } else if (shown.owner !== owner) {
@@ -543,6 +547,14 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
     setPage,
     /** For the list view, which scrolls inside itself. */
     listPlace,
+
+    /** Raised by each return to a saved place, and the horse opened from it. */
+    visit: arrived.visit,
+    openedHorse: arrived.openedHorse,
+    /** Call as a horse is opened by its own link. */
+    noteOpenedHorse: (horseId: number) => {
+      place.current.openedHorse = horseId;
+    },
 
     openHorse: (horseId: number) => {
       write({}); // the last letters typed

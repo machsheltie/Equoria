@@ -15,7 +15,10 @@ import { ledgerColumnLooks } from './ledgerColumnLooks';
 import { archCrop } from '../stable/archCrop';
 import { crestInitial, useStallPicture } from './stallPicture';
 
-/** The horse's head and neck in a small gold arch, as on the cards. */
+/**
+ * The horse's head and neck in a small gold arch, as on the cards. Not decoded in the
+ * background: Chrome then leaves the arch empty until something in the list moves.
+ */
 function RowPicture({ horse }: { horse: HorseCardData }) {
   const { src, isCutOut, handleError } = useStallPicture(horse);
   return (
@@ -28,7 +31,6 @@ function RowPicture({ horse }: { horse: HorseCardData }) {
             src={src}
             alt=""
             loading="lazy"
-            decoding="async"
             draggable={false}
             onError={handleError}
           />

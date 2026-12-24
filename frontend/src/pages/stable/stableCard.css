@@ -316,7 +316,7 @@
   white-space: nowrap;
 }
 
-/* "Foaling Imminent": no wider than the arch it stands on */
+/* "Foaling Imminent" and "Request Waiting": no wider than the arch they stand on */
 .stable-card__pill[data-long] {
   gap: 0.25rem;
   padding-inline: 0.3125rem;

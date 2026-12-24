@@ -189,6 +189,7 @@ export const StableHorseCard = memo(function StableHorseCard({
 
       <span className="stable-card__frame" aria-hidden="true">
         <HorseArch horse={horse} className="stable-card__arch" />
+        {/* data-long: "Foaling Imminent" and "Request Waiting", drawn smaller */}
         {pill && (
           <span
             className="stable-card__pill"
