@@ -7,8 +7,6 @@
  * It stands at the right of the screen from the top bar to the bottom menu,
  * beside the grid on screens of `careSideMedia` and never beside the list; the page
  * leaves it 320px. On anything narrower the same contents open as CareSheet.
- *
- * No page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import React from 'react';
 import { Link } from 'react-router';

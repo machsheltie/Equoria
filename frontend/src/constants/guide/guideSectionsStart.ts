@@ -93,11 +93,15 @@ export const guideSectionsStart: readonly GuideSection[] = [
     blocks: [
       {
         kind: 'paragraph',
-        text: '**Home** is your yard. **My Stable** shows your horses at a glance, how many are ready to train or need care, and which horses still need grooming today.',
+        text: "**Home** opens on your **Stable**, with every horse you own on one page. The name plate at the top carries your level, your stable's name, how many horses you have and how many are fed today.",
       },
       {
         kind: 'paragraph',
-        text: '**Stable**, under Home, holds every horse you own. Show them as a grid of pictures or as a list.',
+        text: 'Tabs sort your horses into **All**, **Stallions**, **Mares**, **Colts**, **Fillies** and **Retired**, and you can switch between a grid of pictures and a list. **Needs Care** shows only the horses that need something, and **Refine** narrows them by breed, age, health, temperament or rider.',
+      },
+      {
+        kind: 'paragraph',
+        text: "**Tonight's Care** lists the horses that need feed, a groom, the farrier or the vet. On a computer it stands beside your horses; on a phone, press the **Fed** count on the name plate to open it.",
       },
       {
         kind: 'paragraph',

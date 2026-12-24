@@ -21,6 +21,7 @@ import '@/styles/navigation.css';
 import {
   currentMenuHref,
   menuHrefs,
+  overviewHref,
   realmPlaces,
   navRealms,
   type NavRealm,
@@ -59,6 +60,7 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
     ? navRealms.find((entry) => entry.id === realm)
     : undefined;
   const currentHref = currentMenuHref(location.pathname, location.search, menuHrefs(avatarOpen));
+  const ownHref = activeRealm && overviewHref(activeRealm);
   const places = activeRealm ? realmPlaces(activeRealm, avatarOpen) : [];
 
   // Lock body scroll while the attached submenu modal is open (matches NavPanel).
@@ -163,12 +165,12 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
           <nav aria-label={`${activeRealm.name} destinations`}>
             {isWorld ? (
               <ul className="equoria-world-gallery" data-testid="world-submenu-gallery">
-                {activeRealm.href && (
+                {ownHref && (
                   <li>
                     <Link
-                      to={activeRealm.href}
+                      to={ownHref}
                       onClick={closeLink}
-                      aria-current={activeRealm.href === currentHref ? 'page' : undefined}
+                      aria-current={ownHref === currentHref ? 'page' : undefined}
                       data-testid="world-submenu-card-equoria-town"
                       className="equoria-world-card"
                     >
@@ -229,12 +231,12 @@ export function RealmSubmenu({ realm, onClose, avatarOpen = false }: RealmSubmen
                 className="equoria-realm-links"
                 data-testid={`realm-submenu-links-${activeRealm.id}`}
               >
-                {activeRealm.href && (
+                {ownHref && (
                   <li>
                     <Link
-                      to={activeRealm.href}
+                      to={ownHref}
                       onClick={closeLink}
-                      aria-current={activeRealm.href === currentHref ? 'page' : undefined}
+                      aria-current={ownHref === currentHref ? 'page' : undefined}
                       className="equoria-realm-link"
                     >
                       <activeRealm.Icon

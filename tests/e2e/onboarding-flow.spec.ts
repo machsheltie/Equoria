@@ -10,7 +10,7 @@
  *  - Onboarding step 2: Horse selection (BreedSelector)
  *  - Onboarding step 3: Ready confirmation
  *  - Finishing the wizard is recorded by the server (step 1), customizes the
- *    registration starter horse with her choices, lands on /stable, and only
+ *    registration starter horse with her choices, lands on her stable (/), and only
  *    then lets her leave /onboarding; the welcome note + tour skip finish it
  *
  * Uses a fresh session with a NEW user registration to avoid
@@ -234,7 +234,8 @@ test.describe('Onboarding Flow', () => {
       completed: false,
       horse: { id: starterId, name: chosenName, breedId: chosenBreedId, gender: 'Mare' },
     });
-    await page.waitForURL(/\/stable$/, { timeout: 20000 });
+    // Old contract: /stable. The one stable page is at / (Q-DESK-1108 A).
+    await page.waitForURL('/', { timeout: 20000 });
 
     // After the wizard: the server holds her at the start of the guided tour
     // (owner ruling 2026-09-30, Equoria-bvddn.31) and her one horse carries

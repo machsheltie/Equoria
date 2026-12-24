@@ -51,7 +51,7 @@ const screenName = ({ width, height, text }: Screen) => `${width}x${height}, ${t
 
 const pages = [
   { name: 'Bank', path: () => '/bank', ready: '[data-testid="claim-button"]' },
-  { name: 'Stable', path: () => '/stable', ready: 'main [role="tabpanel"] img' },
+  { name: 'Stable', path: () => '/', ready: 'main [role="tabpanel"] img' },
   {
     name: 'horse page',
     path: (player: SeededPlayerSession) => `/horses/${player.starterHorseId}`,
@@ -402,8 +402,7 @@ test.describe('A bar that loses a row after a chapter has landed (Equoria-15h6t)
  * the page's room (navigation.css), and must not be added twice. Going along the
  * Ledger's horses brings the board back to somewhere from flush under the rail to
  * flush above the ribbon (which of the two depends on how far the browser scrolled
- * first), as the bars and the rail are measured on the screen. The
- * Ledger is on no live page yet (Equoria-1sx3d.9), so its own
+ * first), as the bars and the rail are measured on the screen. Its own
  * harness mounts it over a page of the shell, as roster-ledger.spec.ts does.
  */
 test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', () => {

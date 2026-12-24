@@ -124,7 +124,7 @@ async function loginAndOnboard(page: Page, player: Player) {
   await page.locator('[data-testid="onboarding-next"]').click();
   expect((await advanceResp).status()).toBe(200);
 
-  await page.waitForURL(/\/stable$/, { timeout: 30000 });
+  await page.waitForURL('/', { timeout: 30000 });
 
   // Owner ruling 2026-09-30 (Equoria-bvddn.31). Old: finishing the wizard ended
   // onboarding. New: it hands the player into the guided tour (step 1, completed

@@ -1,8 +1,12 @@
 /**
  * Home names every horse that needs the vet, where a player can see it
- * (Equoria-iua97; Stacey, 2026-12-23: nobody swipes through horses), and a
- * card's story line stays inside its card (Equoria-k219j). Only a real browser
- * can measure either.
+ * (Equoria-iua97; Stacey, 2026-12-23: nobody swipes through horses). Only a real
+ * browser can measure that.
+ *
+ * Old contract: a line above the horses for every player, and a "training story" on
+ * each card that stayed inside it (Equoria-k219j). Q-DESK-1108 A: the lines are for a
+ * player's first visits, Tonight's Care names the horses for everyone else, and the
+ * cards carry no story, so its three cases went with it (Equoria-7ho8q.6.9).
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { gameCalendarDate } from '../../backend/utils/gameTime.mjs';
@@ -101,11 +105,13 @@ const screens = [
 ];
 
 for (const { width, height, tallest } of screens) {
-  test(`at ${width} px every horse that needs the vet is in sight without swiping`, async ({
+  test(`at ${width} px a player on the first day sees every horse that needs the vet, without swiping`, async ({
     page,
   }) => {
+    await page.addInitScript(() => sessionStorage.setItem('equoria-day1', '1'));
     await page.setViewportSize({ width, height });
     await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Getting Started' })).toBeVisible();
     await expectEveryPatientInSight(page);
 
     // Compact: the names share rows, so the horses are not pushed far down.
@@ -116,26 +122,20 @@ for (const { width, height, tallest } of screens) {
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(tallest);
   });
 
-  test(`at ${width} px the training story stays inside its card`, async ({ page, player }) => {
+  test(`at ${width} px Tonight's Care names every one to everyone else`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    const card = page.getByTestId(`dashboard-horse-card-${player.starterHorseId}`);
-    const story = card.getByText('Wrapped up training');
-    await expect(story).toBeVisible();
-
-    const outer = (await card.boundingBox())!;
-    const inner = (await story.boundingBox())!;
-    expect(inner.x).toBeGreaterThanOrEqual(outer.x);
-    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
-    // Nor is any of the words cut off inside the line itself.
-    expect(await story.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('horse-card').first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Suggested next actions' })).toHaveCount(0);
+    if (width < 1200) await page.getByRole('button', { name: /Fed/ }).click();
+    const care =
+      width < 1200
+        ? page.getByRole('dialog', { name: "Tonight's Care" })
+        : page.getByRole('complementary', { name: "Tonight's Care" });
+    for (const name of patients) {
+      await expect(care.locator('.care-row').getByText(name, { exact: true })).toBeAttached();
+    }
+    const sideways = await care.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(sideways).toBeLessThanOrEqual(0);
   });
 }
-
-test('at 390 px a player on the first day sees every one too', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('equoria-day1', '1'));
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Getting Started' })).toBeVisible();
-  await expectEveryPatientInSight(page);
-});

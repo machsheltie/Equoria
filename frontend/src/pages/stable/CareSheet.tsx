@@ -3,8 +3,6 @@
  * beside the horses (Equoria-7ho8q.6.7): the name plate's Fed pill opens it.
  * Escape, Back, its button and a press outside it close it, and focus goes back to
  * the pill (components/ui/dialog.tsx).
- *
- * No page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import React from 'react';
 import { X } from 'lucide-react';

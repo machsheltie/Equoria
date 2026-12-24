@@ -11,8 +11,6 @@
  * The choices live in the page link (useRosterView); nothing is decided here.
  * Renders inside <Tabs>, beside the horses, and returns its rows side by side so
  * that the pinned one can stay as long as the page does.
- *
- * No page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import React from 'react';
 import { Heart, LayoutGrid, List, Search } from 'lucide-react';

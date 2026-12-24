@@ -1,7 +1,6 @@
 /**
  * The stable page's tabs and tools (Equoria-7ho8q.6.6), built from Stacey's
  * approved pictures (Q-DESK-1108 A), with Refine and phone search beside them.
- * No page uses them before Equoria-7ho8q.6.9.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

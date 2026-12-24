@@ -6,8 +6,6 @@
  *
  * The whole card is one link with nothing else to press in it. It stands in a
  * `stable-cards` list, which sets how many go across.
- *
- * No page uses it yet; Equoria-7ho8q.6.9 does.
  */
 import { memo, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';

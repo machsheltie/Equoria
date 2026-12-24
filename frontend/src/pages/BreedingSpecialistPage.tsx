@@ -63,7 +63,7 @@ const BreedingSpecialistPage: React.FC = () => {
             icon={<HeartHandshake className="w-8 h-8" aria-hidden="true" />}
             title="Not open yet"
             description="The Breeding Specialist's office has not opened its doors. Until it does, you can pair your mares and stallions from your Stable."
-            primaryAction={{ label: 'Go to Stable', onClick: () => navigate('/stable') }}
+            primaryAction={{ label: 'Go to Stable', onClick: () => navigate('/') }}
           />
         </Surface>
 
@@ -81,7 +81,7 @@ const BreedingSpecialistPage: React.FC = () => {
             </li>
             <li>
               Choose your pairings from your{' '}
-              <Link to="/stable" className="text-role-link underline">
+              <Link to="/" className="text-role-link underline">
                 Stable
               </Link>
             </li>

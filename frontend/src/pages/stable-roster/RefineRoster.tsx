@@ -1,15 +1,14 @@
 /**
  * RefineRoster — the steward's board (Equoria-1sx3d.8; wireframe F4).
  *
- * One set of filters, shown two ways. On a computer a board hangs from the barn
- * wall beside the horses and each choice works at once. On a phone or tablet it
- * is a view of its own: nothing changes until "Show 6 of 22 horses", and Cancel,
+ * One set of filters, shown two ways. On a computer it is a board beside the horses,
+ * and each choice works at once. On a phone or tablet, and over the list view at any
+ * size, it is a view of its own: nothing changes until "Show 6 of 22 horses", and Cancel,
  * "← Back", Escape and the browser's Back leave the roster as it was, down to the scroll
  * place.
  *
- * Give it to RosterFrame as `refineRoster`; the frame places it and keeps what a
- * phone view covers out of reach. The page keeps `open` in its link, so Back
- * closes it. Not used by the live page yet; Equoria-1sx3d.9 puts it on /stable.
+ * StableTools places it on the stable page and keeps what the view covers out of
+ * reach. The page keeps `open` in its link, so Back closes it.
  */
 import React from 'react';
 import { useMediaQuery } from '@/hooks/useMediaQuery';

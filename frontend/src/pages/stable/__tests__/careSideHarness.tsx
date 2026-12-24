@@ -1,8 +1,8 @@
 /**
  * Tonight's Care and the Almanac in a real browser (Equoria-7ho8q.6.7), for
- * tests/e2e/stable-care.spec.ts, since no live page holds them before
- * Equoria-7ho8q.6.9. Everything on the page is the real piece, put together as the
- * page will have it, but for the top bar and the list view, which stand in; only the
+ * tests/e2e/stable-care.spec.ts, which gives them any horses and shows without a
+ * server. Everything on the page is the real piece, put together as the
+ * page has it, but for the top bar and the list view, which stand in; only the
  * horses and shows are given. mountInShell puts it in the game's own shell instead,
  * for tests/e2e/stable-pieces.spec.ts (Equoria-7ho8q.6.12).
  */

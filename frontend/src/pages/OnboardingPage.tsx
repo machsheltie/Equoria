@@ -208,7 +208,7 @@ const ReadyStep: React.FC<ReadyStepProps> = ({ horseName, breedName, gender }) =
         {
           img: '/images/horses/stableicon.png',
           // Equoria-vb1n0: /my-stable is now the Hall of Fame; the horse is in the Stable.
-          path: '/stable',
+          path: '/',
           label: 'View your horse in the stable',
         },
         {
@@ -362,7 +362,7 @@ const OnboardingPage: React.FC = () => {
         /* noop */
       }
       // q173: arriving at the stable, with the guided tour, is the welcome. No pop-up.
-      navigate('/stable', { replace: true });
+      navigate('/', { replace: true });
     },
     onError: (error) => {
       // A 400 is attributed to the NAME only when the name we are about to send

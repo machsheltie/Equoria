@@ -51,7 +51,7 @@ describe('an old /stable link', () => {
     );
     serve();
     const state = { rosterOwner: 'playerA', rosterEntry: 'old' };
-    open({ pathname: '/stable', search: '?barn=mares', state }, '/world');
+    open('/world', { pathname: '/stable', search: '?barn=mares', state }, '/world');
     await go(-1);
     await shows(['Elm', 'Aster']);
     await waitFor(() => expect(top).toBe(800));
@@ -63,7 +63,7 @@ describe('an old /stable link', () => {
   ])('that another player left, %s, is the plain page on Back', async (_which, state) => {
     sessionStorage.setItem('equoria:rosterOwner', 'playerB');
     serve({ user: player('playerB') });
-    open({ pathname: '/stable', search: '?search=e&barn=mares', state }, '/world');
+    open('/world', { pathname: '/stable', search: '?search=e&barn=mares', state }, '/world');
     await act(() => seen.queries.refetchQueries({ queryKey: ['profile'] }));
     await go(-1);
     await shows(everyone);

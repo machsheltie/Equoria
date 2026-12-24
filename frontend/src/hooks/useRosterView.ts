@@ -124,7 +124,7 @@ const loadedFromHistory = () =>
     .some((entry) => (entry as PerformanceNavigationTiming).type === 'back_forward') ?? false;
 
 /** An entry another player left in this tab's history: its choices are not shown. */
-function isForeign(location: Location, type: NavigationType, owner: string | null) {
+export function isForeign(location: Location, type: NavigationType, owner: string | null) {
   if (!owner) return false;
   const by = entryState(location.state).rosterOwner;
   if (by) return by !== owner;

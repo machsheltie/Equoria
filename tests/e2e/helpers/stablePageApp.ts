@@ -1,9 +1,7 @@
 /**
- * The real game in a real browser with the stable page at `/`, for stable-page.spec.ts
- * (Equoria-7ho8q.6.13). No route leads to the page yet, so the two lines
- * Equoria-7ho8q.6.9 will change are changed here, as the browser loads them; once that
- * has landed, only the answers are left. The server's answers are given, so that a
- * stable can have any horses and any answer can be slow or fail.
+ * The real game in a real browser, for stable-page.spec.ts (Equoria-7ho8q.6.13). Only
+ * the server's answers are given, so that a stable can have any horses and any answer
+ * can be slow or fail. stable-page-live.spec.ts has the real server.
  */
 import type { Page, Route } from '@playwright/test';
 
@@ -58,22 +56,6 @@ export function answersOf(stable: StableAnswers): AnswerMap {
 
 /** The game with its answers in place; go to an address after it. */
 export async function stablePageApp(page: Page, answers: AnswerMap) {
-  await page.route('**/src/pages/Index.tsx*', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: "export { default } from '/src/pages/stable/StablePage.tsx';",
-    })
-  );
-  await page.route('**/src/components/layout/DashboardLayout.tsx*', async (route) => {
-    const served = await route.fetch();
-    const source = await served.text();
-    const body = source.replace(
-      /(function noFullWidthPages\((\w+)\) \{\s*)return null;/,
-      "$1return $2 === '/' ? 'var(--stable-night)' : null;"
-    );
-    if (body === source) throw new Error('DashboardLayout has no noFullWidthPages to change');
-    await route.fulfill({ response: served, body });
-  });
   await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const answer = answers[`${route.request().method()} ${path}`] ?? answers[path];
