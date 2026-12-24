@@ -33,6 +33,16 @@ let second;
 /** The second player's sign-in: the cookies this browser now holds. */
 let cookies;
 
+/** The cookies of a new sign-in. */
+async function signIn(player) {
+  const signedIn = await request(app)
+    .post('/api/v1/auth/login')
+    .set('Origin', ORIGIN)
+    .send({ email: player.email, password: player.plainPassword });
+  expect(signedIn.status).toBe(200);
+  return signedIn.headers['set-cookie'].map(cookie => cookie.split(';')[0]);
+}
+
 beforeAll(async () => {
   first = await createTestUser();
   second = await createTestUser();
@@ -42,12 +52,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId } }), 'transactions');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: userId } }), 'users');
 
-  const signedIn = await request(app)
-    .post('/api/v1/auth/login')
-    .set('Origin', ORIGIN)
-    .send({ email: second.email, password: second.plainPassword });
-  expect(signedIn.status).toBe(200);
-  cookies = signedIn.headers['set-cookie'].map(cookie => cookie.split(';')[0]);
+  cookies = await signIn(second);
 }, 60_000);
 
 afterAll(() => cleanup.run(), 60_000);
@@ -129,4 +134,42 @@ it('a page served from another allowed address may send the name', async () => {
     .set('Access-Control-Request-Headers', pagePlayer.toLowerCase());
   expect(answer.status).toBeLessThan(300);
   expect(answer.headers['access-control-allow-headers'].toLowerCase()).toContain(pagePlayer.toLowerCase());
+});
+
+describe('a log-out names its player (Equoria-vsjlv)', () => {
+  async function logOut(jar, playerId) {
+    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: jar });
+    return request(app)
+      .post('/api/v1/auth/logout')
+      .set('Origin', ORIGIN)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .set(pagePlayer, playerId)
+      .send();
+  }
+  const cookiesCleared = answer =>
+    (answer.headers['set-cookie'] ?? []).map(cookie => cookie.split('=')[0]).filter(name => /Token$/.test(name));
+
+  it('the first player’s does not end the second’s sign-in, however often it is sent', async () => {
+    for (let sent = 0; sent < 2; sent += 1) {
+      const answer = await logOut(cookies, first.id);
+      expect(answerOf(answer)).toEqual(refusal);
+      expect(answer.headers['set-cookie']).toBeUndefined();
+    }
+    const profile = await read('/api/v1/auth/profile', { [pagePlayer]: second.id });
+    expect(profile.status).toBe(200);
+    expect(profile.body.data.user.id).toBe(second.id);
+  });
+
+  it('her own ends that sign-in and no other of hers', async () => {
+    const here = await signIn(second);
+
+    const answer = await logOut(here, second.id);
+
+    expect(answer.status).toBe(200);
+    expect(cookiesCleared(answer).sort()).toEqual(['accessToken', 'refreshToken']);
+    const profileWith = jar => request(app).get('/api/v1/auth/profile').set('Origin', ORIGIN).set('Cookie', jar);
+    expect((await profileWith(here)).status).toBe(401);
+    expect((await profileWith(cookies)).status).toBe(200);
+  });
 });
