@@ -12,10 +12,14 @@
  * Each button that is safe to press is also really pressed, by finger and by
  * mouse, while only part of it is on the screen: the row must not move from
  * under the press.
+ *
+ * During a training cooldown the Train button is a whole sentence
+ * (Equoria-iuh05): it must wrap, stay whole and leave Feed in sight.
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
+import { makeHorseReadyToTrain, removeFixtureTrainer } from './fixtures/trainingReadiness';
 import { csrfMutate } from './helpers/api';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 
@@ -24,6 +28,8 @@ interface Horses {
   adultId: number;
   /** Has a groom, so Groom Horse opens the day's activities. */
   foalId: number;
+  /** Has a trainer and trained just now, so it is on cooldown. */
+  restingId: number;
 }
 
 const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }>({
@@ -65,7 +71,19 @@ const test = base.extend<object, { player: SeededPlayerSession; horses: Horses }
       );
       expect(seenCard.ok(), await seenCard.text()).toBe(true);
 
-      await use({ adultId, foalId: foal.id });
+      const resting = await seedOwnedHorse(
+        player,
+        { breedId: breedId!, name: `Bar Resting ${adultId}`, sex: 'mare', age: 5 },
+        { requireHorseListVisibility: false }
+      );
+      const trainerId = await makeHorseReadyToTrain(resting.id);
+      await prisma.horse.update({
+        where: { id: resting.id },
+        data: { trainingCooldown: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+      });
+
+      await use({ adultId, foalId: foal.id, restingId: resting.id });
+      await removeFixtureTrainer(trainerId);
     },
     { scope: 'worker' },
   ],
@@ -297,6 +315,30 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
             })
           )
           .toBeGreaterThanOrEqual(width * 0.6);
+      });
+
+      test(`the cooldown words are whole at ${screen}`, async ({ page, horses }, testInfo) => {
+        await open(page, horses.restingId, width, text);
+        const train = page.getByTestId('action-train');
+        await expect(train).toContainText('Next training available');
+        expect.soft(await inSight(page), 'Feed is in sight first').toContain('action-feed');
+
+        await train.evaluate((button) => button.scrollIntoView({ inline: 'nearest' }));
+        await page.screenshot({ path: testInfo.outputPath('cooldown.png') });
+        expect.soft(await inSight(page), 'the whole button').toContain('action-train');
+        const clipped = await train.evaluate((button) => ({
+          across: button.scrollWidth - button.clientWidth,
+          down: button.scrollHeight - button.clientHeight,
+          height: button.getBoundingClientRect().height,
+        }));
+        console.log(`cooldown button at ${screen}: ${clipped.height} px high`);
+        // The press target reaches 4 px past the button on each side.
+        expect.soft(clipped.across).toBeLessThanOrEqual(4);
+        expect.soft(clipped.down).toBeLessThanOrEqual(4);
+        const sideways = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth
+        );
+        expect.soft(sideways, 'the page does not scroll sideways').toBeLessThanOrEqual(0);
       });
 
       test(`a foal's activities can all be chosen at ${screen}`, async ({

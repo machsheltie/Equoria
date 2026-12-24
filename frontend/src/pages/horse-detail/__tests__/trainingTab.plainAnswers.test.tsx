@@ -14,7 +14,6 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/test/msw/server';
 import { MemoryRouter } from '@/test/utils';
-import { formatDateTime } from '@/lib/formatDate';
 import DisciplinesTab from '../DisciplinesTab';
 import ProgressionTab from '../ProgressionTab';
 import TrainingTab from '../TrainingTab';
@@ -140,13 +139,15 @@ describe('A refusal is said once', () => {
   });
 
   it.each([
-    [2, 'Horse must be at least 3 years old to train'],
-    [21, 'Horse is too old to train'],
-  ])('at age %i with no trainer, the age is said once', async (age, reason) => {
+    [2, 'Horse must be at least 3 years old to train', 1],
+    // Equoria-iuh05: a horse that can never train is offered no trainer.
+    [21, 'Horse is too old to train', 0],
+  ])('at age %i with no trainer, the age is said once', async (age, reason, offers) => {
     stubReads({ trainer: false });
     renderSection(<TrainingTab horse={horseWith({ age })} />);
 
-    expect(await screen.findAllByRole('link', { name: 'Assign Trainer' })).toHaveLength(1);
+    await screen.findByText(/No trainer assigned\./);
+    expect(screen.queryAllByRole('link', { name: 'Assign Trainer' })).toHaveLength(offers);
     expect(await screen.findByTestId('training-status-ineligible')).toBeInTheDocument();
     expect(screen.getAllByText(reason)).toHaveLength(1);
     expect(screen.queryByTestId('discipline-picker')).not.toBeInTheDocument();
@@ -155,20 +156,13 @@ describe('A refusal is said once', () => {
 
 describe('On cooldown', () => {
   it('says the day and time it can train and offers nothing to pick', async () => {
-    const next = new Date(Date.now() + 3 * 864e5).toISOString();
-    stubReads({ nextEligibleDate: next });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-27T17:00:00Z'));
+    stubReads({ nextEligibleDate: '2026-12-30T20:57:00Z' });
     renderSection(<TrainingTab horse={horseWith()} />);
 
-    const when = formatDateTime(next, {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZoneName: 'short',
-    });
     expect(await screen.findByTestId('training-status-cooldown')).toHaveTextContent(
-      `Next training available ${when}`
+      'Next training available Wednesday, December 30 at 3:57 PM EST'
     );
     const choices = within(screen.getByTestId('discipline-picker')).getAllByRole('button');
     expect(choices).toHaveLength(24);

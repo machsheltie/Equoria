@@ -14,3 +14,10 @@ export const retirementAgeYears = 21;
 
 /** The first game-year a horse may train, compete or breed (the backend's minActiveAgeYears). */
 export const minActiveAgeYears = 3;
+
+/**
+ * A horse that will never train again (Equoria-iuh05): offer it neither a
+ * trainer nor a training day. An unknown age says nothing, so keeps the offer.
+ */
+export const isTooOldToTrain = (age: number | null | undefined): boolean =>
+  typeof age === 'number' && age >= retirementAgeYears;

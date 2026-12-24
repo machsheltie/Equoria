@@ -349,8 +349,11 @@ describe('TrainingSessionModal — expected score from the server gain (Equoria-
       expect(screen.getByTestId('expected-score-value')).toHaveTextContent('—');
     });
     expect(screen.getByTestId('expected-score-value')).not.toHaveTextContent('Pending');
-    expect(screen.queryByText(/Score null/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Score —/)).toBeInTheDocument();
+    expect(screen.queryByText(/score null/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Training score —/)).toBeInTheDocument();
+    expect(screen.getByTestId('expected-score-display')).toHaveTextContent(
+      'Expected New Training Score:'
+    );
   });
 
   it('announces loading with role status and aria-busy', () => {

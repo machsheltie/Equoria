@@ -64,7 +64,7 @@ const DisciplineStatusPanel = ({ horseId }: DisciplineStatusPanelProps) => {
                 {disciplineLabel(entry.discipline)}
               </span>
               <span className="text-xs text-role-secondary">
-                Score: {horse?.disciplineScores?.[entry.discipline] ?? '—'}
+                Training score: {horse?.disciplineScores?.[entry.discipline] ?? '—'}
               </span>
             </div>
             <div className="text-xs text-role-secondary">{readinessLabel(entry)}</div>

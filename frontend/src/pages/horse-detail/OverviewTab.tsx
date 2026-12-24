@@ -235,7 +235,12 @@ const OverviewTab: React.FC<{
       {visit ? (
         <VisitorCareTeam careTeam={visit.careTeam ?? null} />
       ) : (
-        <CareTeamSection horseId={horseId} onAssignRider={onAssignRider} careDates={care} />
+        <CareTeamSection
+          horseId={horseId}
+          age={horse.age}
+          onAssignRider={onAssignRider}
+          careDates={care}
+        />
       )}
 
       {isOwnedFoal && <FoalGroomingStrip horseId={horseId} />}

@@ -23,6 +23,10 @@
  * Enter Competition lives here; the middle of the page no longer carries Train
  * or Enter Competition. Old contract: secondary (frosted) buttons here and the
  * two gold buttons in the middle of the page.
+ *
+ * Equoria-iuh05: during a training cooldown the Train button says when the
+ * horse can train, on as many lines as the screen needs, and names no price;
+ * a horse too old to train is offered no trainer (hooks/useTrainingCooldown).
  */
 
 import React from 'react';
@@ -35,6 +39,8 @@ import { InlineError } from '@/components/ui/state';
 import { actionMessageFor, delistHorseRefused, feedHorseRefused } from '@/lib/http/actionMessage';
 import Currency from '@/components/ui/Currency';
 import { useHorseTrainer } from '@/hooks/api/useTrainers';
+import { useTrainingOverview } from '@/hooks/api/useTraining';
+import { nextTrainingWords, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { useFeedHorse } from '../../hooks/api/useFeedHorse';
 import { useDelistHorse } from '@/hooks/api/useMarketplace';
 import type { Horse } from './HorseDetailPageTypes';
@@ -79,6 +85,10 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
   // "Assign Trainer" instead. A trainer list still loading or failed offers the plain
   // button; the server's refusal stays the authority.
   const needsTrainer = !trainerLoading && !trainerError && horseTrainer === null;
+  // A training read still loading or failed names no day: the plain button stays.
+  const trainingRead = useTrainingOverview(Number(horse.id));
+  const cooldown = useTrainingCooldown(trainingRead.isError ? undefined : trainingRead.data);
+  const train = trainOffer({ age: horse.age, needsTrainer, cooldown });
 
   // Hunger is a fill bar (owner ruling 2026-10-23): a horse below Excellent can be
   // fed again today; at Excellent it is fed once per Eastern game day. The level is
@@ -142,27 +152,34 @@ const HorseActionBar: React.FC<HorseActionBarProps> = ({
             <InlineError message={actionMessageFor(feedHorseMutation.error, feedHorseRefused)} />
           </span>
         )}
-        <Button
-          type="button"
-          size="sm"
-          onClick={() =>
-            navigate(
-              needsTrainer ? `/trainers?horseId=${horse.id}` : `/training?horseId=${horse.id}`
-            )
-          }
-          data-testid="action-train"
-        >
-          <Dumbbell className="w-3.5 h-3.5" />
-          {needsTrainer ? (
-            'Assign Trainer'
-          ) : trainerFee > 0 ? (
-            <span className="inline-flex items-center gap-1.5">
-              Train Horse <Currency amount={trainerFee} />
-            </span>
-          ) : (
-            'Train'
-          )}
-        </Button>
+        {train !== 'none' && (
+          <Button
+            type="button"
+            size="sm"
+            className={train === 'wait' ? 'horse-action-next' : undefined}
+            onClick={() =>
+              navigate(
+                train === 'assignTrainer'
+                  ? `/trainers?horseId=${horse.id}`
+                  : `/training?horseId=${horse.id}`
+              )
+            }
+            data-testid="action-train"
+          >
+            <Dumbbell className="w-3.5 h-3.5" />
+            {train === 'assignTrainer' ? (
+              'Assign Trainer'
+            ) : train === 'wait' && cooldown ? (
+              <span>{nextTrainingWords(cooldown)}</span>
+            ) : trainerFee > 0 ? (
+              <span className="inline-flex items-center gap-1.5">
+                Train Horse <Currency amount={trainerFee} />
+              </span>
+            ) : (
+              'Train'
+            )}
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"

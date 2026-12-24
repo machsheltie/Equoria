@@ -3,7 +3,8 @@
  * ruling 2026-10-23). Shows the trainer's name, personality and per-session fee,
  * or a way to assign one. The fee is charged once per weekly session; nothing
  * about trainer fit is shown (it is "Coming soon"). Equoria-mz0at.9: the horse
- * page's shared authored look.
+ * page's shared authored look. Equoria-iuh05: a horse too old to train is
+ * offered no trainer.
  */
 
 import React from 'react';
@@ -11,10 +12,11 @@ import { Link } from 'react-router';
 import Currency from '@/components/ui/Currency';
 import TrainerPersonalityBadge from '@/components/trainer/TrainerPersonalityBadge';
 import { useHorseTrainer } from '@/hooks/api/useTrainers';
+import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import '@/styles/horsePage.css';
 import '@/styles/horseTraining.css';
 
-const HorseTrainerPanel: React.FC<{ horseId: number }> = ({ horseId }) => {
+const HorseTrainerPanel: React.FC<{ horseId: number; age?: number }> = ({ horseId, age }) => {
   const { assignment, fee, isLoading, isError } = useHorseTrainer(horseId);
 
   return (
@@ -41,9 +43,11 @@ const HorseTrainerPanel: React.FC<{ horseId: number }> = ({ horseId }) => {
       ) : (
         <p className="horse-page-text">
           No trainer assigned.{' '}
-          <Link to={`/trainers?horseId=${horseId}`} className="horse-page-link">
-            Assign Trainer
-          </Link>
+          {!isTooOldToTrain(age) && (
+            <Link to={`/trainers?horseId=${horseId}`} className="horse-page-link">
+              Assign Trainer
+            </Link>
+          )}
         </p>
       )}
     </div>

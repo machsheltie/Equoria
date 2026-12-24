@@ -184,11 +184,13 @@ describe('DisciplineStatusPanel — current scores and retired history surface',
     const dressage = await screen.findByText('Dressage');
     await waitFor(() =>
       expect(
-        within(dressage.parentElement as HTMLElement).getByText('Score: 40')
+        within(dressage.parentElement as HTMLElement).getByText('Training score: 40')
       ).toBeInTheDocument()
     );
     const jumping = screen.getByText('Show Jumping');
-    expect(within(jumping.parentElement as HTMLElement).getByText('Score: 12')).toBeInTheDocument();
+    expect(
+      within(jumping.parentElement as HTMLElement).getByText('Training score: 12')
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Training History/i })).not.toBeInTheDocument();
   });
 

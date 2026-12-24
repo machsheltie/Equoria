@@ -141,13 +141,13 @@ const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionMo
     // cached) and never sits on "Awaiting"; the retry is in the box below.
     if (statusFailed) return 'Status unavailable';
     if (!status) return 'Awaiting status...';
-    // A null score is unknown, shown as the honest marker, never "Score null".
+    // A null score is unknown, shown as the honest marker, never "Training score null".
     const scoreText =
       status.score === undefined
-        ? 'Score pending'
+        ? 'Training score pending'
         : status.score === null
-          ? 'Score —'
-          : `Score ${status.score}`;
+          ? 'Training score —'
+          : `Training score ${status.score}`;
     // The server's verdict, not just the cooldown (Equoria-6m8zv): a refused
     // horse shows why instead of "Ready".
     const cooldownText = status.nextEligibleDate
@@ -236,12 +236,12 @@ const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionMo
             {statusSummary}
           </div>
 
-          {/* Expected Score Display */}
+          {/* Expected training score */}
           <div
             className="mt-3 rounded-md border border-[var(--alpha-gold-light-20)] bg-[var(--alpha-gold-light-5)] px-3 py-2 text-sm text-[var(--gold-300)]"
             data-testid="expected-score-display"
           >
-            <span className="font-semibold">Expected New Score:</span>{' '}
+            <span className="font-semibold">Expected New Training Score:</span>{' '}
             <span
               ref={valueRef}
               tabIndex={-1}

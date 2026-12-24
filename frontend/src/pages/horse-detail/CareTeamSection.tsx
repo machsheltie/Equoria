@@ -42,6 +42,7 @@ import { useHorseStaffFamiliarity } from '@/hooks/api/useHorses';
 import type { StaffFamiliarity } from '@/lib/api/horses';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { formatDate } from '@/lib/formatDate';
+import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import type { HorseCareStatus } from '@/lib/api/horseCareStatus';
 import '@/styles/horsePage.css';
 import '@/styles/horseCare.css';
@@ -217,10 +218,12 @@ export const VisitorCareTeam: React.FC<{ careTeam: VisitCareTeam | null }> = ({ 
 
 const CareTeamSection: React.FC<{
   horseId: number;
+  /** In game years. A horse too old to train is offered no trainer. */
+  age?: number;
   onAssignRider?: () => void;
   /** The horse's care dates (Horse Details' read); absent while loading or failed. */
   careDates?: HorseCareStatus;
-}> = ({ horseId, onAssignRider, careDates }) => {
+}> = ({ horseId, age, onAssignRider, careDates }) => {
   const trainer = useHorseTrainer(horseId);
   const care = useCareStatus(horseId);
   const riderAssignments = useRiderAssignments();
@@ -302,9 +305,11 @@ const CareTeamSection: React.FC<{
           ) : (
             <span className="horse-care__vacant">
               No trainer assigned.{' '}
-              <Link to={`/trainers?horseId=${horseId}`} className={assignLinkClass}>
-                Assign Trainer
-              </Link>
+              {!isTooOldToTrain(age) && (
+                <Link to={`/trainers?horseId=${horseId}`} className={assignLinkClass}>
+                  Assign Trainer
+                </Link>
+              )}
             </span>
           )}
         </StaffRow>

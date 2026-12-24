@@ -70,7 +70,7 @@ const TrainingPage = () => {
         <ul className="space-y-1 list-disc list-inside">
           <li>Horses must be at least 3 years old before they can begin formal training</li>
           <li>Each horse can train once every 7 days</li>
-          <li>Training raises your horse&apos;s score in that discipline</li>
+          <li>Training raises your horse&apos;s training score in that discipline</li>
           <li>Horses in Bad health cannot train — visit the Vet first</li>
         </ul>
       </Surface>

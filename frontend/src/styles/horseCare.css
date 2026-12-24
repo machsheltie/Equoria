@@ -353,6 +353,22 @@
   }
 }
 
+/* The Train button during a cooldown is a whole sentence (Equoria-iuh05): it
+   takes the lines it needs and is never wider than the screen, so that a swipe
+   can bring all of it into sight. */
+.horse-action-row > .horse-action-next {
+  flex-shrink: 0;
+  height: auto;
+  min-height: 2.25rem;
+  max-width: min(18rem, calc(100vw - 48px));
+  line-height: 1rem;
+  white-space: normal;
+}
+
+.horse-action-next > svg {
+  flex-shrink: 0;
+}
+
 /* ── Groom Horse in Quick Actions (Equoria-7dje4) ───────────────────── */
 
 .groom-action {
