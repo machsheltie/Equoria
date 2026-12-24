@@ -13,7 +13,7 @@
  * Every run is scoped to the horses this file creates.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from '@jest/globals';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -38,6 +38,7 @@ import { seededRng } from '../__tests__/helpers/seededRng.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
 const curlyBreedName = 'American Bashkir Curly';
+const memoryGuardBytes = 1.5 * 1024 ** 3;
 const stamp = `horseCurls${Date.now()}`;
 const scriptPath = fileURLToPath(new URL('./draw-existing-horse-curls.mjs', import.meta.url));
 const ownedIds = [];
@@ -148,6 +149,10 @@ beforeAll(async () => {
     }
   }
 }, 60000);
+
+afterEach(() => {
+  expect(process.memoryUsage().rss).toBeLessThan(memoryGuardBytes);
+});
 
 afterAll(async () => {
   await prisma.horse.updateMany({ where: { id: { in: ownedIds } }, data: { sireId: null, damId: null } });
@@ -388,6 +393,26 @@ describe('a horse that changes or fails during a real run', () => {
       const { appearanceGenome, breedId, sireId, damId } = before.get(id);
       await prisma.horse.update({ where: { id }, data: { appearanceGenome, breedId, sireId, damId } });
     }
+  });
+
+  it('lists a horse with no foals that changed after it was read, so the run needs attention', async () => {
+    const leaf = await saveHorse('racingLeaf');
+    const leafSeed = findSeed(candidate => expectedFounder(candidate, leaf) !== null);
+    let reads = 0;
+    const racingClient = {
+      $queryRaw: async (strings, ...values) => {
+        const rows = await prisma.$queryRaw(strings, ...values);
+        if (strings.join('').includes('RECURSIVE') && ++reads === 2) {
+          await prisma.horse.update({ where: { id: leaf }, data: { breedId: breeds.other.id } });
+        }
+        return rows;
+      },
+      $transaction: work => prisma.$transaction(work),
+    };
+    const summary = await run([leaf], { seed: leafSeed, apply: true, client: racingClient });
+    expect(summary).toMatchObject({ written: 0, failed: 0, changedDuringRun: 1, changedDuringRunIds: [leaf] });
+    expect(needsAttention(summary)).toBe(true);
+    expect(curlsOf((await rowsOf([leaf])).get(leaf))).toBeUndefined();
   });
 
   it('reports a failed write, lists the foal, and finishes both on the next run', async () => {

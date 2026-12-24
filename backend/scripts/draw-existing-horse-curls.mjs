@@ -24,7 +24,7 @@
  *     from one not drawn yet.
  *   - Only chromosome 11 of the hidden record changes. Each write is one
  *     id-scoped UPDATE in a transaction, guarded by the record, breed and
- *     parents it read, so a horse changed since then is skipped.
+ *     parents it read, so a horse changed since then is skipped and listed.
  *
  * The seed: this code is public and the draw follows from the horse's number,
  * so `--seed=<text>` makes it secret. Use a long random text, and the SAME one
@@ -59,7 +59,13 @@ const curlyBreedName = 'American Bashkir Curly';
 /** The chromosome of both curl genes; it holds no other appearance gene. */
 const curlChromosomeId = 'ECA11';
 const mode = linkageModes.phasedMap;
-const problemLists = ['notCurrentIds', 'cycleIds', 'parentUnresolvedIds', 'differentIds'];
+const problemLists = [
+  'notCurrentIds',
+  'cycleIds',
+  'parentUnresolvedIds',
+  'differentIds',
+  'changedDuringRunIds',
+];
 
 function emptySummary(apply) {
   return {
@@ -80,6 +86,7 @@ function emptySummary(apply) {
     cycleIds: [],
     parentUnresolvedIds: [],
     differentIds: [],
+    changedDuringRunIds: [],
   };
 }
 
@@ -225,6 +232,7 @@ async function applyWrite(client, horse, curls, summary, log) {
     const changed = await client.$transaction(tx => writeCurls(tx, horse, curls));
     if (changed === 0) {
       summary.changedDuringRun++;
+      summary.changedDuringRunIds.push(horse.id);
       return false;
     }
     summary.written++;
