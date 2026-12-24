@@ -514,7 +514,7 @@ be dealt out the same way.
 
 `Frontend Tests (Vitest)` is the required check and stands for all four. It
 runs even when a shard fails or is cancelled (`if: always()`, which
-`check-critical-jobs-mirrors.mjs` accepts on this one job only). First it runs
+`check-critical-jobs-mirrors.mjs` accepts on this job only). First it runs
 `scripts/check-frontend-shards.mjs`, which fails closed unless the matrix
 succeeded, every shard sent its results and its list of files, and the lists
 together hold every `*.test.*`, `*.spec.*` and `*.stories.*` file git tracks
@@ -546,6 +546,60 @@ then makes every file again.
 Add a shard when one passes about 8 minutes: change the matrix list and the
 count on the check's command line together
 (`backend/__tests__/ciFrontendShards.test.mjs` holds them equal).
+
+## Browser test shards (Equoria-obet7)
+
+`test.yml` runs the main Playwright suite as four shards (`E2E Tests (Shard n)`),
+each on its own runner with its own database, backend and frontend, one worker
+and the same retries as before. One job had outgrown its 30 minutes: run
+51480178492 was cancelled with all 604 browser tests (27.2 minutes) and all 19
+accessibility tests (1.7 minutes) green. The accessibility suite runs whole,
+once, on shard 1. A shard may take 20 minutes.
+
+Measured in run 51493398172 (623 tests, all passed):
+
+| Shard | Weight | Tests                  | Test time         | Whole job |
+| ----- | ------ | ---------------------- | ----------------- | --------- |
+| 1     | 21     | 127 + 19 accessibility | 6.1 min + 1.8 min | 10.6 min  |
+| 2     | 37     | 224                    | 7.6 min           | 10.3 min  |
+| 3     | 19     | 115                    | 8.1 min           | 10.8 min  |
+| 4     | 23     | 138                    | 7.9 min           | 10.6 min  |
+
+The result job took under half a minute. An even cut over five shards (run 51493629946) had one shard at 15.4 minutes and another at 6.2, which is why the
+weights matter more than the number of shards.
+
+**How the tests are dealt out.** Playwright cuts the suite, in its own order,
+into four consecutive pieces (`--shard`). A `serial` group is never cut. Any other
+file can be, between two tests: a `beforeAll` then runs again on the next shard,
+but what an earlier _test_ left behind is gone. So a test may rely only on its own
+steps, its `beforeAll` and the global setup; tests that build on each other go in
+`test.describe.serial`. A test that is suddenly red after a shard boundary moved
+is usually breaking this rule. The slow specs sit together, so an even cut by
+count took between 206 and 530 seconds per shard; `PWTEST_SHARD_WEIGHTS` on the
+shard job gives each shard its percentage of the tests instead. Playwright does
+not document that variable. If an upgrade drops it, the cut is even again: slower,
+still complete.
+
+**The result.** `E2E Tests (Playwright)` (job `e2e-tests`) stands for all four, and
+Deployment Gate waits for it. It runs even when a shard fails, is cancelled or is
+skipped (`always()` around the shards' own condition, which
+`check-critical-jobs-mirrors.mjs` requires on this job). It asks Playwright for the
+unsplit list of tests, and `scripts/check-e2e-shards.mjs` fails unless the matrix
+succeeded, every shard and the accessibility suite sent a report, and those
+reports hold every listed test, run and passed, exactly once. A skipped test
+therefore fails it. Every spec file git tracks under `tests/e2e`, except
+`readiness/` (its own gate) and `baseline/` (a screenshot tool), must be on the
+list. Its log gives each shard's test count and minutes. Each shard uploads its
+own `playwright-report-<n>`, the accessibility one inside shard 1's.
+
+**When to change it.**
+
+- One shard's job passes 12 minutes while another is under 8: move the weights.
+  The minutes per shard are in the result job's log.
+- One passes 12 minutes and the shards already take about the same time: add a shard. Change the
+  matrix list, the weights (one per shard) and the count on the check's command
+  line together; `backend/__tests__/ciE2eShards.test.mjs` holds them equal.
+- Never raise the time limit instead.
 
 ## Backend memory records (Equoria-8yra7)
 
