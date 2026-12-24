@@ -5,6 +5,9 @@
  * from its parents' hair breeding values only. Real equoria test database, no
  * mocks; the tendency draws use a seeded or constant source so every expected
  * value is exact.
+ *
+ * Equoria-8xxnf.16.1: a breed with a sourced hair value now starts its
+ * founders there; the Kladruber above has none and keeps the default.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -88,6 +91,21 @@ describe('hair is set once at birth (Equoria-8xxnf.16)', () => {
       seed: '8000000080000000',
       whorls: [{ site: 'forehead', vertical: 0, lateral: 0, direction: 'counterclockwise' }],
     });
+  });
+
+  it('a founder of a breed with a sourced value draws around it on that trait only (Equoria-8xxnf.16.1)', async () => {
+    const clydesdale = await prisma.breed.findUnique({ where: { name: 'Clydesdale' }, select: { id: true } });
+    const founder = await newHorse({ name: `HairClyde${tag}`, sex: 'Mare', breedId: clydesdale.id }, half);
+    const hair = await hairOf(founder.id);
+    // Typed here, not read from the seed: heavy feather, and nothing else sourced.
+    const feathering = { value: 900, status: 'gameplayEstimate', source: 'Clydesdale Horse Society' };
+    expect(hair).toEqual(buildFoundationHairBlock({ rng: half, hairPriorScores: { feathering } }));
+    expect(hair.provenance.axes).toEqual({
+      ...Object.fromEntries(hairTraits.map(trait => [trait, 'populationDefault'])),
+      feathering: 'breedEvidence',
+    });
+    expect(hair.breedingValues.feathering).toBeGreaterThan(0);
+    expect(hair.breedingValues.maneLength).toBe(0);
   });
 
   it('a foal’s hair comes from its parents’ hair breeding values, in its own insert', async () => {

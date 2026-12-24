@@ -6,6 +6,7 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Hair starting values (Equoria-8xxnf.16.1): sourced game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Boulonnais', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -86,6 +87,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "bloodyShoulderProbabilityMultiplier": 1.0,
     "snowflakeProbabilityMultiplier": 0.0,
     "frostProbabilityMultiplier": 0.0
+  },
+  "hairPriorScores": {
+    "maneDensity": {"value": 775, "status": "gameplayEstimate", "source": "ENRx and Syndicat Hippique Boulonnais: https://enrx.fr/wp-content/uploads/2025/02/ANNUAIRE_BOULONNAIS_2025_02_07_WEB.pdf"},
+    "tailDensity": {"value": 775, "status": "gameplayEstimate", "source": "ENRx and Syndicat Hippique Boulonnais: https://enrx.fr/wp-content/uploads/2025/02/ANNUAIRE_BOULONNAIS_2025_02_07_WEB.pdf"}
   },
   "ratingProfiles": {
     "conformation": {

@@ -433,6 +433,8 @@ export const correctingMigrations = {
     'Gotland Russ',
     'Polish Half-bred',
   ],
+  // Hair starting values (Equoria-8xxnf.16.1). Its other breeds came with the base seed load, so no migration inserts them.
+  '20261223210000_breed_hair_starting_values': ['Dales Pony', 'Gypsy horse', 'Shetland pony'],
 };
 
 /**

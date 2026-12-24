@@ -2,9 +2,13 @@
  * Equoria-8xxnf.16 (master spec §5.1, owner rulings Q-760, Q-813, q274,
  * q440): a breed's hair priors are evidence-coded. A breed founder moves off
  * the population default only on a sourced, pure-breed `hairPriorScores`
- * cell; the cell never reaches any viewer. No breed carries one yet: the
- * per-breed research is a follow-up, so every founder today draws around the
- * population default. Pure, no database: reads the real breed seed files.
+ * cell; the cell never reaches any viewer. Pure, no database: reads the real
+ * breed seed files.
+ *
+ * Equoria-8xxnf.16.1 (the per-breed research this file used to wait for).
+ * Old contract: no breed carried a value, so every founder drew around the
+ * population default. New contract: exactly the breeds and traits typed below
+ * carry a sourced value; everything else keeps the population default.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -12,7 +16,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
-import { hairPriorMeans, hairTraits } from '../services/appearanceHairModel.mjs';
+import { hairPriorMeans, hairTraits, isSourcedHairPriorScore } from '../services/appearanceHairModel.mjs';
 import { hairPriorScoreAxes, hairPriorScoreErrors, validateSeedProfile } from '../../../seed/breedProfileValidator.mjs';
 import { withoutBreedTendencyMeans } from '../../../utils/publicBreedProfileView.mjs';
 
@@ -24,6 +28,32 @@ for (const file of readdirSync(dataDir)) {
   seedProfiles[name] = JSON.parse(body.match(/\$json\$([\s\S]*)\$json\$/)[1]);
 }
 
+// Every breed and trait with a sourced value, typed here and never read from the seeds.
+const sourcedValues = {
+  Aegidienberger: { maneDensity: 775, tailDensity: 775 },
+  'Akhal-Teke': { maneDensity: 365, tailDensity: 365 },
+  Andalusian: { maneDensity: 775, tailLength: 700, tailDensity: 775 },
+  Asturcón: { maneLength: 700, maneDensity: 775, tailDensity: 775 },
+  Auvergne: { tailDensity: 775 },
+  'Baise horse': { maneDensity: 775, tailDensity: 775 },
+  'Barb horse': { maneDensity: 775, tailDensity: 775 },
+  Bardigiano: { maneLength: 700, maneDensity: 775, tailDensity: 775 },
+  'Bhutia Horse': { maneLength: 700, tailLength: 700 },
+  Clydesdale: { feathering: 900 },
+  'Gypsy horse': { maneLength: 700, maneDensity: 775, tailLength: 700, tailDensity: 775, feathering: 900 },
+  Friesian: { maneDensity: 775, tailDensity: 775, feathering: 900 },
+  'Dales Pony': { maneLength: 700, tailLength: 700, tailDensity: 775 },
+  'Shetland pony': { maneLength: 700, maneDensity: 775, tailLength: 700, tailDensity: 775 },
+  'Exmoor pony': { maneDensity: 775, tailDensity: 775 },
+  'Icelandic horse': { maneLength: 700, maneDensity: 775, tailLength: 700, tailDensity: 775 },
+  Haflinger: { maneDensity: 775, tailDensity: 775 },
+  Boulonnais: { maneDensity: 775, tailDensity: 775 },
+  Percheron: { tailDensity: 775 },
+  Lusitano: { tailLength: 700, tailDensity: 775 },
+  'Menorquín horse': { maneDensity: 775 },
+  Murgese: { maneDensity: 775 },
+};
+
 const good = { value: 800, status: 'gameplayEstimate', source: 'Author 2020, Journal 1(1) 1-2' };
 
 describe('evidence-coded hair breed priors', () => {
@@ -31,18 +61,39 @@ describe('evidence-coded hair breed priors', () => {
     expect([...hairPriorScoreAxes]).toEqual([...hairTraits]);
   });
 
-  it('every breed in the roster is read and none carries a hair prior yet', () => {
+  it('every breed in the roster is read and exactly the researched breeds carry exactly their sourced values', () => {
     expect(Object.keys(seedProfiles)).toHaveLength(breedRosterCount);
-    const carriers = Object.entries(seedProfiles)
-      .filter(([, profile]) => profile.hairPriorScores !== undefined)
-      .map(([name]) => name);
-    expect(carriers).toEqual([]);
+    const carried = Object.fromEntries(
+      Object.entries(seedProfiles)
+        .filter(([, profile]) => profile.hairPriorScores !== undefined)
+        .map(([name, { hairPriorScores }]) => [
+          name,
+          Object.fromEntries(Object.entries(hairPriorScores).map(([trait, { value }]) => [trait, value])),
+        ]),
+    );
+    expect(carried).toEqual(sourcedValues);
+    expect(Object.keys(sourcedValues)).toHaveLength(22);
+    for (const name of Object.keys(sourcedValues)) {
+      for (const [trait, cell] of Object.entries(seedProfiles[name].hairPriorScores)) {
+        expect([name, trait, isSourcedHairPriorScore(cell)]).toEqual([name, trait, true]);
+        expect([name, trait, cell.source]).toEqual([name, trait, expect.stringMatching(/^[^:]+: https:\/\/\S+$/)]);
+      }
+    }
   });
 
-  it('so every breed founder draws around the population default on every hair trait', () => {
-    for (const profile of Object.values(seedProfiles)) {
-      const { sources } = hairPriorMeans({ hairPriorScores: profile.hairPriorScores });
-      expect(new Set(Object.values(sources))).toEqual(new Set(['populationDefault']));
+  it('a founder draws around the breed value on those traits and the population default on every other', () => {
+    for (const [name, profile] of Object.entries(seedProfiles)) {
+      const { means, sources } = hairPriorMeans({ hairPriorScores: profile.hairPriorScores });
+      for (const trait of hairTraits) {
+        const value = sourcedValues[name]?.[trait];
+        expect([name, trait, sources[trait]]).toEqual([
+          name,
+          trait,
+          value === undefined ? 'populationDefault' : 'breedEvidence',
+        ]);
+        // Above, on or below the middle value of 500, on the side the source describes.
+        expect([name, trait, Math.sign(means[trait])]).toEqual([name, trait, Math.sign((value ?? 500) - 500)]);
+      }
     }
   });
 
