@@ -16,15 +16,15 @@
  *      network (context.setOffline), not an intercepted response.
  *
  * Each player is registered and onboarded over the real API
- * (fixtures/seededPlayer.ts). The club and its election are created through the
- * real club routes (POST /clubs makes the creator its president; a president
- * may open an election). No route deletes a club, so fixtures/clubs.ts removes
- * exactly that club afterwards. No route interception, no bypass headers.
+ * (fixtures/seededPlayer.ts). The club is created through the real club route
+ * (POST /clubs makes the creator its president). No route starts a vote
+ * (Q-DESK-1002) or deletes a club, so fixtures/clubs.ts writes the open vote and
+ * removes exactly that club afterwards. No route interception, no bypass headers.
  */
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { csrfMutate } from './helpers/api';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
-import { removeClub } from './fixtures/clubs';
+import { openClubVote, removeClub } from './fixtures/clubs';
 
 type ClubMember = { player: SeededPlayerSession; clubId: number };
 
@@ -49,21 +49,7 @@ const test = base.extend<object, { member: ClubMember; outsider: SeededPlayerSes
         ).toBe(true);
         clubId = createdId as number;
 
-        // Started a minute ago, so the route records it as open, not upcoming.
-        const now = Date.now();
-        const electionRes = await csrfMutate(player, 'POST', `/api/v1/clubs/${clubId}/elections`, {
-          position: 'president',
-          startsAt: new Date(now - 60_000).toISOString(),
-          endsAt: new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        });
-        expect(
-          electionRes.status(),
-          `POST /api/v1/clubs/${clubId}/elections returned ${await electionRes.text()}`
-        ).toBe(201);
-        const electionJson = (await electionRes.json()) as {
-          data?: { election?: { status?: string } };
-        };
-        expect(electionJson.data?.election?.status).toBe('open');
+        await openClubVote(clubId);
 
         await use({ player, clubId });
       } finally {

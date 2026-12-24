@@ -2,7 +2,7 @@
  * Club shows are paid from the club's treasury (Equoria-yu25a).
  *
  * Owner rulings (2026-12-15):
- *   - Q-DESK-800: a club show carries an automatic prize the officer neither
+ *   - Q-DESK-800: a club show carries an automatic prize the president neither
  *     sets nor pays: 1,000 coins for a regular club show.
  *   - Q-DESK-802: the club's balance pays each club show prize; a club with too
  *     little left cannot start a prize show (P-25o: refused at creation with a
@@ -103,10 +103,9 @@ async function makeUser(money = 0) {
   return user;
 }
 
-/** A club with a president, an officer and a plain member. */
+/** A club with a president and a plain member. */
 async function makeClub(treasuryBalance = 100_000) {
   const president = await makeUser();
-  const officer = await makeUser();
   const member = await makeUser();
   const club = await prisma.club.create({
     data: {
@@ -122,11 +121,10 @@ async function makeClub(treasuryBalance = 100_000) {
   await prisma.clubMembership.createMany({
     data: [
       { clubId: club.id, userId: president.id, role: 'president' },
-      { clubId: club.id, userId: officer.id, role: 'officer' },
       { clubId: club.id, userId: member.id, role: 'member' },
     ],
   });
-  return { club, president, officer, member };
+  return { club, president, member };
 }
 
 async function treasuryOf(clubId) {
@@ -217,12 +215,12 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
     expect(clubShowPrizes).toEqual({ regular: 1_000, showcase: 5_000, championship: 10_000 });
   });
 
-  it('creating a regular club show takes 1,000 from the club and holds it for the show; the officer pays nothing', async () => {
-    const { club, officer } = await makeClub();
-    const officerMoneyBefore = await moneyOf(officer.id);
+  it('creating a regular club show takes 1,000 from the club and holds it for the show; the president pays nothing', async () => {
+    const { club, president } = await makeClub();
+    const presidentMoneyBefore = await moneyOf(president.id);
     const escrowBefore = await escrowAccountBalance();
 
-    const show = await create(club.id, officer.id, { entryFee: 25, prize: 999_999 });
+    const show = await create(club.id, president.id, { entryFee: 25, prize: 999_999 });
 
     expect(show.prize).toBe(1_000);
     expect(show.prizeEscrow).toBe(1_000);
@@ -232,7 +230,7 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
     expect(show.clubShowKind).toBe('regular');
     expect(show.status).toBe('open');
     expect(await treasuryOf(club.id)).toBe(99_000);
-    expect(await moneyOf(officer.id)).toBe(officerMoneyBefore);
+    expect(await moneyOf(president.id)).toBe(presidentMoneyBefore);
     expect(await escrowAccountBalance()).toBe(escrowBefore + 1_000);
   });
 
@@ -248,12 +246,12 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
   });
 
   it('a club that cannot cover the prize is refused with a plain message; nothing changes', async () => {
-    const { club, officer } = await makeClub(999);
+    const { club, president } = await makeClub(999);
     const escrowBefore = await escrowAccountBalance();
     const refusal = await refusalOf(
       createClubShow({
         clubId: club.id,
-        userId: officer.id,
+        userId: president.id,
         name: `${prefix}-${uid()}`,
         discipline: 'Dressage',
         level: 1,
@@ -268,11 +266,11 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
   });
 
   it('a club with enough for a regular show but not a Showcase is refused the Showcase only', async () => {
-    const { club, officer } = await makeClub(4_999);
+    const { club, president } = await makeClub(4_999);
     const refusal = await refusalOf(
       createClubShow({
         clubId: club.id,
-        userId: officer.id,
+        userId: president.id,
         name: `${prefix}-${uid()}`,
         discipline: 'Dressage',
         level: 1,
@@ -282,12 +280,12 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
     );
     expect(refusal?.code).toBe('clubTreasuryShort');
     expect(await treasuryOf(club.id)).toBe(4_999);
-    await create(club.id, officer.id);
+    await create(club.id, president.id);
     expect(await treasuryOf(club.id)).toBe(3_999);
   });
 
-  it('two officers creating at the same moment cannot both spend the last 1,000', async () => {
-    const { club, president, officer } = await makeClub(1_000);
+  it('two requests from the president at the same moment cannot both spend the last 1,000', async () => {
+    const { club, president } = await makeClub(1_000);
     const lockClub = tx => tx.$queryRaw`SELECT "id" FROM "Club" WHERE "id" = ${club.id} FOR UPDATE`;
     const attempt = userId => () =>
       createClubShow({
@@ -305,7 +303,7 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
         error => ({ error }),
       );
 
-    const outcomes = await raceBehindLock(barrierClient, lockClub, [attempt(president.id), attempt(officer.id)]);
+    const outcomes = await raceBehindLock(barrierClient, lockClub, [attempt(president.id), attempt(president.id)]);
 
     const created = outcomes.filter(o => o.show);
     const refused = outcomes.filter(o => o.error);
@@ -316,7 +314,9 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
     expect(await prisma.show.count({ where: { createdByClubId: club.id } })).toBe(1);
   });
 
-  it('only the president or an officer may create a club show', async () => {
+  // Equoria-82i2l, Q-DESK-1003, 1008, 1011 (2026-12-22). Old contract: an president could
+  // create one too (code notClubOfficer). New: clubs have no officers.
+  it('only the president may create a club show', async () => {
     const { club, member } = await makeClub();
     const outsider = await makeUser();
     for (const userId of [member.id, outsider.id]) {
@@ -330,7 +330,7 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
           entryFee: 0,
         }),
       );
-      expect(refusal?.code).toBe('notClubOfficer');
+      expect(refusal?.code).toBe('notClubPresident');
     }
     expect(await treasuryOf(club.id)).toBe(100_000);
   });
@@ -338,15 +338,15 @@ describe('club show prizes are automatic and come from the treasury (Q-DESK-800,
 
 describe('club show limits (P-25b, Q-DESK-803)', () => {
   it('a club holds at most 10 shows a game week, special shows included', async () => {
-    const { club, officer } = await makeClub();
-    await create(club.id, officer.id, { kind: 'showcase' });
+    const { club, president } = await makeClub();
+    await create(club.id, president.id, { kind: 'showcase' });
     for (let i = 0; i < 9; i++) {
-      await create(club.id, officer.id);
+      await create(club.id, president.id);
     }
     const refusal = await refusalOf(
       createClubShow({
         clubId: club.id,
-        userId: officer.id,
+        userId: president.id,
         name: `${prefix}-${uid()}`,
         discipline: 'Dressage',
         level: 1,
@@ -359,9 +359,9 @@ describe('club show limits (P-25b, Q-DESK-803)', () => {
   });
 
   it('a Club Showcase: one at a time, and the next no sooner than two weeks after the last one started', async () => {
-    const { club, officer } = await makeClub();
+    const { club, president } = await makeClub();
     const monday = new Date('2026-12-14T15:00:00Z');
-    const first = await create(club.id, officer.id, { kind: 'showcase' }, { now: monday });
+    const first = await create(club.id, president.id, { kind: 'showcase' }, { now: monday });
     expect(first.clubShowKind).toBe('showcase');
 
     const tooSoon = new Date(monday.getTime() + 13 * msPerDay);
@@ -369,7 +369,7 @@ describe('club show limits (P-25b, Q-DESK-803)', () => {
       createClubShow(
         {
           clubId: club.id,
-          userId: officer.id,
+          userId: president.id,
           name: `${prefix}-${uid()}`,
           discipline: 'Dressage',
           level: 1,
@@ -384,19 +384,19 @@ describe('club show limits (P-25b, Q-DESK-803)', () => {
     // Two weeks later the first one has run; a second may start.
     await prisma.show.update({ where: { id: first.id }, data: { status: 'completed' } });
     const later = new Date(monday.getTime() + 14 * msPerDay);
-    const second = await create(club.id, officer.id, { kind: 'showcase' }, { now: later });
+    const second = await create(club.id, president.id, { kind: 'showcase' }, { now: later });
     expect(second.prizeEscrow).toBe(5_000);
   });
 
   it('a Club Showcase still running blocks another even two weeks on', async () => {
-    const { club, officer } = await makeClub();
+    const { club, president } = await makeClub();
     const start = new Date('2026-11-02T15:00:00Z');
-    await create(club.id, officer.id, { kind: 'showcase' }, { now: start });
+    await create(club.id, president.id, { kind: 'showcase' }, { now: start });
     const refusal = await refusalOf(
       createClubShow(
         {
           clubId: club.id,
-          userId: officer.id,
+          userId: president.id,
           name: `${prefix}-${uid()}`,
           discipline: 'Dressage',
           level: 1,
@@ -410,16 +410,16 @@ describe('club show limits (P-25b, Q-DESK-803)', () => {
   });
 
   it('a Club Championship: once per Eastern calendar month, and never two running', async () => {
-    const { club, officer } = await makeClub();
+    const { club, president } = await makeClub();
     // Dec 1 00:30 Eastern.
     const decFirst = new Date('2026-12-01T05:30:00Z');
-    const first = await create(club.id, officer.id, { kind: 'championship' }, { now: decFirst });
+    const first = await create(club.id, president.id, { kind: 'championship' }, { now: decFirst });
 
     const sameMonth = await refusalOf(
       createClubShow(
         {
           clubId: club.id,
-          userId: officer.id,
+          userId: president.id,
           name: `${prefix}-${uid()}`,
           discipline: 'Dressage',
           level: 1,
@@ -436,7 +436,7 @@ describe('club show limits (P-25b, Q-DESK-803)', () => {
       createClubShow(
         {
           clubId: club.id,
-          userId: officer.id,
+          userId: president.id,
           name: `${prefix}-${uid()}`,
           discipline: 'Dressage',
           level: 1,
@@ -451,7 +451,7 @@ describe('club show limits (P-25b, Q-DESK-803)', () => {
     await prisma.show.update({ where: { id: first.id }, data: { status: 'completed' } });
     const january = await create(
       club.id,
-      officer.id,
+      president.id,
       { kind: 'championship' },
       { now: new Date('2027-01-01T06:00:00Z') },
     );
@@ -461,8 +461,8 @@ describe('club show limits (P-25b, Q-DESK-803)', () => {
 
 describe('the held prize: returned or paid (Q-DESK-811, 812)', () => {
   it('the owner-cancel step returns the held prize to the club, once', async () => {
-    const { club, officer } = await makeClub();
-    const show = await create(club.id, officer.id);
+    const { club, president } = await makeClub();
+    const show = await create(club.id, president.id);
     expect(await treasuryOf(club.id)).toBe(99_000);
     const escrowBefore = await escrowAccountBalance();
 
@@ -479,11 +479,11 @@ describe('the held prize: returned or paid (Q-DESK-811, 812)', () => {
   });
 
   it('a club show nobody entered closes and its whole prize goes back to the club', async () => {
-    const { club, officer } = await makeClub();
-    const show = await create(club.id, officer.id, { kind: 'showcase' });
+    const { club, president } = await makeClub();
+    const show = await create(club.id, president.id, { kind: 'showcase' });
     expect(await treasuryOf(club.id)).toBe(95_000);
     const escrowBefore = await escrowAccountBalance();
-    const officerMoneyBefore = await moneyOf(officer.id);
+    const presidentMoneyBefore = await moneyOf(president.id);
 
     await closeAndRun(show.id);
 
@@ -492,7 +492,7 @@ describe('the held prize: returned or paid (Q-DESK-811, 812)', () => {
     expect(after.prizeEscrow).toBe(0);
     expect(await treasuryOf(club.id)).toBe(100_000);
     expect(await escrowAccountBalance()).toBe(escrowBefore - 5_000);
-    expect(await moneyOf(officer.id)).toBe(officerMoneyBefore);
+    expect(await moneyOf(president.id)).toBe(presidentMoneyBefore);
 
     // A re-run changes nothing.
     await executeClosedShows({ body: { showIds: [show.id] } }, null);
@@ -500,8 +500,8 @@ describe('the held prize: returned or paid (Q-DESK-811, 812)', () => {
   });
 
   it('a club show with entries pays its winners from the held prize and returns nothing', async () => {
-    const { club, officer } = await makeClub();
-    const show = await create(club.id, officer.id);
+    const { club, president } = await makeClub();
+    const show = await create(club.id, president.id);
     const entrants = [];
     for (let i = 0; i < 3; i++) {
       const entrant = await makeEntrant();
@@ -539,13 +539,13 @@ describe('a short field returns the unpaid part of a club prize to the club (Equ
   }
 
   it('one entrant in a 10,000 Club Championship: the winner is paid 5,000 and 5,000 goes back to the club', async () => {
-    const { club, officer } = await makeClub();
-    const show = await create(club.id, officer.id, { kind: 'championship' });
+    const { club, president } = await makeClub();
+    const show = await create(club.id, president.id, { kind: 'championship' });
     expect(show.prizeEscrow).toBe(10_000);
     expect(await treasuryOf(club.id)).toBe(90_000);
     const [entrant] = await enterAll(show.id, 1);
     const escrowAccountBefore = await escrowAccountBalance();
-    const officerMoneyBefore = await moneyOf(officer.id);
+    const presidentMoneyBefore = await moneyOf(president.id);
 
     await closeAndRun(show.id);
 
@@ -555,7 +555,7 @@ describe('a short field returns the unpaid part of a club prize to the club (Equ
     expect(after.prizeEscrow).toBe(0);
     expect(await treasuryOf(club.id)).toBe(95_000);
     expect(await escrowAccountBalance()).toBe(escrowAccountBefore - 10_000);
-    expect(await moneyOf(officer.id)).toBe(officerMoneyBefore);
+    expect(await moneyOf(president.id)).toBe(presidentMoneyBefore);
 
     // A re-run moves nothing more.
     await executeClosedShows({ body: { showIds: [show.id] } }, null);
@@ -564,8 +564,8 @@ describe('a short field returns the unpaid part of a club prize to the club (Equ
   });
 
   it('two entrants in a 10,000 Club Championship: 5,000 and 3,000 are paid and 2,000 goes back to the club', async () => {
-    const { club, officer } = await makeClub();
-    const show = await create(club.id, officer.id, { kind: 'championship' });
+    const { club, president } = await makeClub();
+    const show = await create(club.id, president.id, { kind: 'championship' });
     const entrants = await enterAll(show.id, 2);
     const escrowAccountBefore = await escrowAccountBalance();
 
@@ -620,8 +620,8 @@ describe('a short field returns the unpaid part of a club prize to the club (Equ
   });
 
   it("the owner's Run Show on a quarantined short-field club show returns the unpaid part to the club and the coin count balances", async () => {
-    const { club, officer } = await makeClub();
-    const show = await create(club.id, officer.id, { kind: 'championship' });
+    const { club, president } = await makeClub();
+    const show = await create(club.id, president.id, { kind: 'championship' });
     const [entrant] = await enterAll(show.id, 1);
     await prisma.show.update({
       where: { id: show.id },
@@ -641,7 +641,7 @@ describe('a short field returns the unpaid part of a club prize to the club (Equ
         ],
       },
     });
-    const actor = { id: officer.id, role: 'owner' };
+    const actor = { id: president.id, role: 'owner' };
 
     const tested = await testRunQuarantinedShow(show.id, { actor });
     expect(tested).toMatchObject({ passed: true, unpaidPrizeShareToHost: 5_000, prizeToPlacings: 5_000 });

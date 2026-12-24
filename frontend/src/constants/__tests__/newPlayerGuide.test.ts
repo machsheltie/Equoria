@@ -440,6 +440,13 @@ describe('NEW_PLAYER_GUIDE horse rulings of 2026-10-28', () => {
     expect(blocksOf('competitions').flatMap(textOf).join(' ')).toContain('**Level**');
   });
 
+  it('says a club has a president and members, and no officers (Equoria-82i2l)', () => {
+    const clubs = blocksOf('clubs-and-elections').flatMap(textOf).join(' ');
+    expect(clubs).toContain('Every club has a **president** and **members**.');
+    expect(clubs).not.toMatch(/call elections/i);
+    expect(joined).not.toMatch(/officer/i);
+  });
+
   it('keeps US spelling for Color and favorite (Equoria-at90e)', () => {
     expect(joined).not.toMatch(/colour|favourite|grey/i);
   });

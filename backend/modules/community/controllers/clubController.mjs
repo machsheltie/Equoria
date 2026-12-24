@@ -309,40 +309,6 @@ export async function getOpenElectionsCount(req, res) {
   }
 }
 
-/** POST /api/clubs/:id/elections — officer/president only */
-export async function createElection(req, res) {
-  const clubId = parseInt(req.params.id, 10);
-  const userId = req.user.id;
-  const { position, startsAt, endsAt } = req.body;
-  if (!clubId || clubId <= 0) {
-    return res.status(400).json({ success: false, message: 'Invalid club ID' });
-  }
-  try {
-    const membership = await prisma.clubMembership.findUnique({
-      where: { clubIdUserId: { clubId, userId } },
-    });
-    if (!membership || !['officer', 'president'].includes(membership.role)) {
-      return res
-        .status(403)
-        .json({ success: false, message: 'Only officers and presidents can create elections' });
-    }
-    const startDate = new Date(startsAt);
-    const endDate = new Date(endsAt);
-    if (endDate <= startDate) {
-      return res.status(400).json({ success: false, message: 'endsAt must be after startsAt' });
-    }
-    const now = new Date();
-    const status = startDate <= now ? 'open' : 'upcoming';
-    const election = await prisma.clubElection.create({
-      data: { clubId, position, startsAt: startDate, endsAt: endDate, status },
-    });
-    return res.status(201).json({ success: true, data: { election } });
-  } catch (error) {
-    logger.error(`[clubController.createElection] ${error.message}`);
-    return res.status(500).json({ success: false, message: 'Failed to create election' });
-  }
-}
-
 /** POST /api/clubs/elections/:id/nominate */
 export async function nominate(req, res) {
   const electionId = parseInt(req.params.id, 10);

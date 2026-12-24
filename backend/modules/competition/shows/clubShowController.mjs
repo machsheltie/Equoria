@@ -1,8 +1,8 @@
 /**
- * POST /api/v1/shows/club: a club's president or an officer creates a club show or
+ * POST /api/v1/shows/club: a club's president creates a club show or
  * a club Parade (Equoria-3s28k; Q-DESK-487, 526, 800, 802).
  *
- * The officer sets the name, discipline, level and entry fee, and chooses a show or
+ * The president sets the name, discipline, level and entry fee, and chooses a show or
  * a Parade. The prize is the club show's automatic one, paid from the club's
  * treasury (clubShowService.createClubShow); a prize or a host sent by the client is
  * ignored. There is no edit and no cancel route for a created show (Q-DESK-801).
@@ -15,7 +15,7 @@ import { toCreatedShow } from '../services/playerShowView.mjs';
 
 const refusalStatus = {
   clubNotFound: 404,
-  notClubOfficer: 403,
+  notClubPresident: 403,
   invalidClubShow: 400,
   clubWeeklyShowLimitReached: 409,
   clubShowcaseNotYet: 409,

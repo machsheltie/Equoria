@@ -129,7 +129,6 @@
  * DELETE /api/v1/clubs/:id/leave                  leave club
  * PATCH  /api/v1/clubs/:id/transfer-leadership    transfer presidency
  * GET    /api/v1/clubs/:id/elections              club elections
- * POST   /api/v1/clubs/:id/elections              create election
  * GET    /api/v1/clubs/elections/:id/results      election results
  * POST   /api/v1/clubs/elections/:id/nominate     nominate self
  * POST   /api/v1/clubs/elections/:id/vote         cast vote

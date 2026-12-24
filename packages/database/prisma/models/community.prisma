@@ -187,6 +187,9 @@ enum ClubType {
 
 enum ClubRole {
   member
+  /// Stored by nothing: a club has a president and members only (Q-DESK-1003, 1008, 1011;
+  /// Equoria-82i2l), and a CHECK on ClubMembership.role refuses it. Kept only because dropping
+  /// an enum value rebuilds the type under the server that is still running.
   officer
   president
 }
@@ -248,6 +251,7 @@ model ClubMembership {
   club     Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
   userId   String
   user     User     @relation("ClubMemberships", fields: [userId], references: [id])
+  /// president or member (CHECK)
   role     ClubRole @default(member)
   joinedAt DateTime @default(now())
 

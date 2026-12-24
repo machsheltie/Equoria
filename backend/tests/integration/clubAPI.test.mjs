@@ -7,7 +7,7 @@
  *   `POST /api/v1/clubs` describe creates and asserts its OWN club rather
  *   than mutating the shared id.
  * - The `Club Elections` describe is INTENTIONALLY SEQUENTIAL — it
- *   models the create-election → nominate → vote → results workflow,
+ *   models the nominate → vote → results workflow,
  *   each step depending on the prior. It is consolidated below into a
  *   single `it()` block so the sequencing is explicit and no shared
  *   mutable state leaks across `it()` boundaries.
@@ -206,14 +206,13 @@ describe('🏇 INTEGRATION: Club API', () => {
   });
 
   // Equoria-4kp53: end-to-end election workflow consolidated into a
-  // single `it()`. The create → nominate → vote → results sequence is
+  // single `it()`. The nominate → vote → results sequence is
   // intentionally ordered (each step depends on the prior), so spreading
   // it across 6 `it()` blocks with a shared `createdElectionId` produced
   // exactly the order-dependent failure mode this fix targets.
-  // The negative case (member-blocked) and one-vote enforcement are
-  // included inline.
+  // One-vote enforcement is included inline.
   describe('Club Elections (sequential workflow)', () => {
-    it('creates → blocks-member-create → nominates → votes → blocks-duplicate-vote → returns results', async () => {
+    it('nominates → votes → blocks-duplicate-vote → returns results', async () => {
       // Re-join member so they can participate in election
       await request(app)
         .post(`/api/v1/clubs/${createdClubId}/join`)
@@ -222,36 +221,17 @@ describe('🏇 INTEGRATION: Club API', () => {
         .set('Cookie', __csrfMember__.cookieHeader)
         .set('X-CSRF-Token', __csrfMember__.csrfToken);
 
-      // Create election
-      const createRes = await request(app)
-        .post(`/api/v1/clubs/${createdClubId}/elections`)
-        .set('Authorization', `Bearer ${leaderToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrfLeader__.cookieHeader)
-        .set('X-CSRF-Token', __csrfLeader__.csrfToken)
-        .send({
-          position: 'Club Secretary',
-          startsAt: new Date(Date.now() - 1000).toISOString(),
-          endsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        });
-      expect(createRes.status).toBe(201);
-      const createdElectionId = createRes.body.data.election.id;
-
-      // Block member-create. Uses the member's OWN valid CSRF token so the 403
-      // proves the ROLE gate (non-leader cannot create elections), not a CSRF
-      // mismatch — a leader-bound token here would 403 for the wrong reason.
-      const blockRes = await request(app)
-        .post(`/api/v1/clubs/${createdClubId}/elections`)
-        .set('Authorization', `Bearer ${memberToken}`)
-        .set('Origin', 'http://localhost:3000')
-        .set('Cookie', __csrfMember__.cookieHeader)
-        .set('X-CSRF-Token', __csrfMember__.csrfToken)
-        .send({
-          position: 'Fake Officer',
-          startsAt: new Date().toISOString(),
-          endsAt: new Date().toISOString(),
-        });
-      expect(blockRes.status).toBe(403);
+      // The vote. Nobody starts one by hand (Q-DESK-1002, Equoria-82i2l; old contract:
+      // the president posted one and a member's post got a 403), so its row is written here.
+      const { id: createdElectionId } = await prisma.clubElection.create({
+        data: {
+          clubId: createdClubId,
+          position: 'President',
+          status: 'open',
+          startsAt: new Date(Date.now() - 1000),
+          endsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        },
+      });
 
       // Self-nominate
       const nominateRes = await request(app)

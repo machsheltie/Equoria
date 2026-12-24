@@ -9,18 +9,17 @@
  *   DELETE /api/v1/clubs/:id/leave                     → void
  *   GET    /api/v1/clubs/:id/elections                 → { elections: ClubElection[] }
  *   GET    /api/v1/clubs/elections/open-count          → { count: number }
- *   POST   /api/v1/clubs/:id/elections                 → { election: ClubElection }
  *   POST   /api/v1/clubs/elections/:id/nominate        → void
  *   POST   /api/v1/clubs/elections/:id/vote            → void
  *   GET    /api/v1/clubs/elections/:id/results         → { election, candidates }
  *   PATCH  /api/v1/clubs/:id/transfer-leadership       → { success: true }
- *   POST   /api/v1/shows/club                          → { show } (a club officer opens a Parade)
+ *   POST   /api/v1/shows/club                          → { show } (a club president opens a Parade)
  */
 
 import { apiClient } from '../http/apiClient.js';
 
 export type ClubType = 'discipline' | 'breed';
-export type ClubRole = 'member' | 'officer' | 'president';
+export type ClubRole = 'member' | 'president';
 export type ElectionStatus = 'upcoming' | 'open' | 'closed';
 
 export interface Club {
@@ -49,7 +48,7 @@ export interface ClubMember {
   joinedAt: string;
 }
 
-/** What a club officer sets when the club opens a Parade (Equoria-ni6lx). */
+/** What a club president sets when the club opens a Parade (Equoria-ni6lx). */
 export interface ClubParadeInput {
   clubId: number;
   name: string;
@@ -123,10 +122,6 @@ export const clubsApi = {
   /** Count of open elections across the caller's clubs — Equoria-r4cyk. */
   getOpenElectionsCount: () =>
     apiClient.get<{ count: number }>('/api/v1/clubs/elections/open-count'),
-  createElection: (
-    clubId: number,
-    payload: { position: string; startsAt: string; endsAt: string }
-  ) => apiClient.post<{ election: ClubElection }>(`/api/v1/clubs/${clubId}/elections`, payload),
   nominate: (electionId: number, statement: string) =>
     apiClient.post<void>(`/api/v1/clubs/elections/${electionId}/nominate`, { statement }),
   vote: (electionId: number, candidateId: number) =>

@@ -2,9 +2,10 @@
  * Club Parades in the browser (Equoria-ni6lx; Q-DESK-487, 526, 800, 801, 802).
  *
  * Boundary-level: the REAL My Club tab, hooks and api-client; only the network is
- * stubbed (MSW). A club's president or an officer sees "Hold a Parade" and can open
- * one; an ordinary member cannot. The request goes to POST /api/v1/shows/club as a
- * Parade with only a name, discipline and entry fee (no prize, no host).
+ * stubbed (MSW). A club's president sees "Hold a Parade" and can open one; a member
+ * cannot (Q-DESK-1003, 1008, 1011, Equoria-82i2l. Old contract: an officer could too).
+ * The request goes to POST /api/v1/shows/club as a Parade with only a name, discipline
+ * and entry fee (no prize, no host).
  * Q-DESK-1065 (Equoria-eb13w): a Parade is open to every horse. Old contract: the
  * form offered a horse level and sent it.
  * A refusal is shown in authored words, never the server's text.
@@ -33,7 +34,7 @@ const club = {
   leader: { id: 'user-9', username: 'clublead' },
 };
 
-const asRole = (role: 'member' | 'officer' | 'president') =>
+const asRole = (role: 'member' | 'president') =>
   server.use(
     http.get(`${base}/api/v1/clubs/mine`, () =>
       HttpResponse.json({
@@ -66,7 +67,7 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(fee, '25');
 }
 
-describe('a club officer opens a club Parade', () => {
+describe('a club president opens a club Parade', () => {
   it('shows no Parade button to an ordinary member', async () => {
     asRole('member');
     await openMyClubTab();
@@ -74,63 +75,83 @@ describe('a club officer opens a club Parade', () => {
     expect(screen.queryByTestId('club-parade-toggle-10')).not.toBeInTheDocument();
   });
 
-  it.each(['officer', 'president'] as const)(
-    'lets a club %s open a Parade: only the officer’s choices are sent',
-    async (role) => {
-      asRole(role);
-      let sent: Record<string, unknown> | null = null;
-      server.use(
-        http.post(`${base}/api/v1/shows/club`, async ({ request }) => {
-          sent = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json(
-            {
-              success: true,
-              data: {
-                show: {
-                  id: 77,
-                  name: 'Spring Pageant',
-                  discipline: 'Dressage',
-                  entryFee: 25,
-                  runDate: '2026-12-28T00:00:00Z',
-                },
+  it('lets the president open a Parade: only the president’s choices are sent', async () => {
+    asRole('president');
+    let sent: Record<string, unknown> | null = null;
+    server.use(
+      http.post(`${base}/api/v1/shows/club`, async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            success: true,
+            data: {
+              show: {
+                id: 77,
+                name: 'Spring Pageant',
+                discipline: 'Dressage',
+                entryFee: 25,
+                runDate: '2026-12-28T00:00:00Z',
               },
             },
-            { status: 201 }
-          );
-        })
+          },
+          { status: 201 }
+        );
+      })
+    );
+    const user = await openMyClubTab();
+    await user.click(await screen.findByTestId('club-parade-toggle-10'));
+    // The president is told what the club pays and that it can never be changed.
+    expect(screen.getByText(/1,000 EQ from its own EQ/)).toBeInTheDocument();
+    expect(screen.getByText(/neither the fee nor the prize can change/)).toBeInTheDocument();
+    // Open to every horse: there is no level to choose.
+    expect(screen.queryByLabelText(/level/i)).not.toBeInTheDocument();
+    await fillForm(user);
+    // What the club pays sits on the button; there is no receipt (owner ruling 2026-10-26).
+    expect(screen.getByTestId('club-parade-submit')).toHaveTextContent(
+      'Open the Parade (1,000 EQ)'
+    );
+    await user.click(screen.getByTestId('club-parade-submit'));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('club-parade-form-10')).not.toBeInTheDocument()
+    );
+    expect(screen.queryByText(/Spring Pageant|set aside|is open/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('club-parade-toggle-10')).toHaveAttribute('aria-expanded', 'false');
+    expect(sent).toEqual({
+      clubId: 10,
+      name: 'Spring Pageant',
+      discipline: 'Dressage',
+      entryFee: 25,
+      showType: 'parade',
+    });
+  });
+
+  it.each([{ code: 'notClubPresident' }, {}])(
+    'says only the president can open one when the server refuses with %o',
+    async (refusal) => {
+      asRole('president');
+      server.use(
+        http.post(`${base}/api/v1/shows/club`, () =>
+          HttpResponse.json(
+            { success: false, ...refusal, message: 'RAW-SERVER-TEXT leak' },
+            { status: 403 }
+          )
+        )
       );
       const user = await openMyClubTab();
       await user.click(await screen.findByTestId('club-parade-toggle-10'));
-      // The officer is told what the club pays and that it can never be changed.
-      expect(screen.getByText(/1,000 EQ from its own EQ/)).toBeInTheDocument();
-      expect(screen.getByText(/neither the fee nor the prize can change/)).toBeInTheDocument();
-      // Open to every horse: there is no level to choose.
-      expect(screen.queryByLabelText(/level/i)).not.toBeInTheDocument();
       await fillForm(user);
-      // What the club pays sits on the button; there is no receipt (owner ruling 2026-10-26).
-      expect(screen.getByTestId('club-parade-submit')).toHaveTextContent(
-        'Open the Parade (1,000 EQ)'
-      );
       await user.click(screen.getByTestId('club-parade-submit'));
 
-      await waitFor(() =>
-        expect(screen.queryByTestId('club-parade-form-10')).not.toBeInTheDocument()
-      );
-      expect(screen.queryByText(/Spring Pageant|set aside|is open/)).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-      expect(screen.getByTestId('club-parade-toggle-10')).toHaveAttribute('aria-expanded', 'false');
-      expect(sent).toEqual({
-        clubId: 10,
-        name: 'Spring Pageant',
-        discipline: 'Dressage',
-        entryFee: 25,
-        showType: 'parade',
-      });
+      expect(
+        await screen.findByText('Only the club’s president can open a Parade.')
+      ).toBeInTheDocument();
     }
   );
 
   it('keeps the form and explains a club that cannot cover the prize', async () => {
-    asRole('officer');
+    asRole('president');
     server.use(
       http.post(`${base}/api/v1/shows/club`, () =>
         HttpResponse.json(
@@ -169,7 +190,7 @@ describe('a club officer opens a club Parade', () => {
   });
 
   it('cannot be sent without a name and a discipline, or with a fee over 100,000', async () => {
-    asRole('officer');
+    asRole('president');
     const user = await openMyClubTab();
     await user.click(await screen.findByTestId('club-parade-toggle-10'));
     const submit = await screen.findByTestId('club-parade-submit');

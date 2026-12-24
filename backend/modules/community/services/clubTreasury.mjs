@@ -32,7 +32,7 @@ export const clubWeeklyPay = 10_000;
 /** Monday, as startOfGameWeek numbers days (0 = Sunday). */
 const payWeekStartDay = 1;
 
-/** The plain refusal an officer sees when the club cannot cover a prize (P-25o). */
+/** The plain refusal the president sees when the club cannot cover a prize (P-25o). */
 export const clubTreasuryShortMessage = "Your club's treasury cannot cover this prize yet.";
 
 /** A club's balance cannot cover an amount; nothing was taken. */

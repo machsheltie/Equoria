@@ -2,7 +2,7 @@
  * Show Routes (Epic BACKEND-A)
  *
  * BA-2: POST /api/v1/shows/create     — create a player-run show
- * 3s28k: POST /api/v1/shows/club    — a club officer creates a club show or Parade
+ * 3s28k: POST /api/v1/shows/club    — a club president creates a club show or Parade
  * BA-3: GET  /api/v1/shows            — browse shows (paginated)
  * BA-3: POST /api/v1/shows/:id/enter  — RETIRED (owner ruling Q-DESK-511 A,
  *       Equoria-xfzxz); the game enters shows through POST /api/v1/competition/enter.
@@ -22,7 +22,7 @@ const router = express.Router();
 
 // Static routes before :id parameterised routes
 router.post('/create', createShow);
-// A club's president or officer creates a club show or Parade (Equoria-3s28k). Create only:
+// A club's president creates a club show or Parade (Equoria-3s28k). Create only:
 // no edit and no cancel route exists for a created show (Q-DESK-801).
 router.post('/club', createClubShowRoute);
 

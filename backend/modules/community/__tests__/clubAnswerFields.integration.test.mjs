@@ -64,7 +64,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.club.deleteMany({ where: { id: { in: createdClubIds } } }), 'club');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds() } } }), 'user');
 
-  for (const label of ['president', 'officer', 'member', 'outsider', 'joiner']) {
+  for (const label of ['president', 'member', 'outsider', 'joiner']) {
     players[label] = await createPlayer(label);
   }
 
@@ -79,7 +79,7 @@ beforeAll(async () => {
   });
   createdClubIds.push(club.id);
   await prisma.clubMembership.createMany({
-    data: ['president', 'officer', 'member'].map(role => ({
+    data: ['president', 'member'].map(role => ({
       clubId: club.id,
       userId: players[role].id,
       role,
@@ -90,31 +90,31 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 30000);
 
 describe('club answers list only the fields a screen uses', () => {
-  it.each(['president', 'officer', 'member', 'outsider'])('GET /api/v1/clubs, asked by the %s', async role => {
+  it.each(['president', 'member', 'outsider'])('GET /api/v1/clubs, asked by the %s', async role => {
     const res = await get('/api/v1/clubs?limit=100', players[role]);
 
     expect(res.status).toBe(200);
     const listed = res.body.data.clubs.find(c => c.id === club.id);
     expect(keysOf(listed)).toEqual(listKeys);
-    expect(listed.memberCount).toBe(3);
+    expect(listed.memberCount).toBe(2);
     for (const other of res.body.data.clubs) {
       expect(keysOf(other)).toEqual(listKeys);
     }
   });
 
-  it.each(['president', 'officer', 'member', 'outsider'])('GET /api/v1/clubs/:id, asked by the %s', async role => {
+  it.each(['president', 'member', 'outsider'])('GET /api/v1/clubs/:id, asked by the %s', async role => {
     const res = await get(`/api/v1/clubs/${club.id}`, players[role]);
 
     expect(res.status).toBe(200);
     expect(keysOf(res.body.data.club)).toEqual(detailKeys);
-    expect(res.body.data.club.members).toHaveLength(3);
+    expect(res.body.data.club.members).toHaveLength(2);
     expect(res.body.data.club.leader).toEqual({
       id: players.president.id,
       username: players.president.username,
     });
   });
 
-  it.each(['president', 'officer', 'member'])('GET /api/v1/clubs/mine, asked by the %s', async role => {
+  it.each(['president', 'member'])('GET /api/v1/clubs/mine, asked by the %s', async role => {
     const res = await get('/api/v1/clubs/mine', players[role]);
 
     expect(res.status).toBe(200);
@@ -122,7 +122,7 @@ describe('club answers list only the fields a screen uses', () => {
     const [membership] = res.body.data.memberships;
     expect(membership.role).toBe(role);
     expect(keysOf(membership.club)).toEqual(myClubKeys);
-    expect(membership.club._count).toEqual({ members: 3 });
+    expect(membership.club._count).toEqual({ members: 2 });
   });
 
   it('POST /api/v1/clubs', async () => {

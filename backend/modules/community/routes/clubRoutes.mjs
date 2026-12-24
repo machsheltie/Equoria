@@ -15,7 +15,6 @@ import {
   leaveClub,
   getElections,
   getOpenElectionsCount,
-  createElection,
   nominate,
   vote,
   getElectionResults,
@@ -88,17 +87,7 @@ router.patch(
   [body('newPresidentId').notEmpty().withMessage('newPresidentId is required'), handleValidation],
   transferLeadership,
 );
+// Read only: nobody starts a club vote by hand (Q-DESK-1002, Equoria-82i2l).
 router.get('/:id/elections', getElections);
-
-router.post(
-  '/:id/elections',
-  [
-    body('position').trim().notEmpty().withMessage('position is required'),
-    body('startsAt').isISO8601().withMessage('startsAt must be a valid date'),
-    body('endsAt').isISO8601().withMessage('endsAt must be a valid date'),
-    handleValidation,
-  ],
-  createElection,
-);
 
 export default router;

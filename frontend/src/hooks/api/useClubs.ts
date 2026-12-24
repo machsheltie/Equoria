@@ -8,7 +8,7 @@
  *   - useJoinClub()       → mutation(clubId)
  *   - useLeaveClub()      → mutation(clubId)
  *   - useCreateClub()     → mutation(payload)
- *   - useCreateClubParade() → mutation(payload) (club officer opens a Parade)
+ *   - useCreateClubParade() → mutation(payload) (club president opens a Parade)
  *   - useClubElections()  → { data: { elections }, isLoading }
  *   - useOpenElectionsCount() → { data: { count }, isLoading }
  *   - useElectionResults()→ { data: { election, candidates }, isLoading }
@@ -96,7 +96,7 @@ export function useCreateClub() {
   });
 }
 
-/** A club officer opens a club Parade (Equoria-ni6lx); the shows lists then include it. */
+/** A club president opens a club Parade (Equoria-ni6lx); the shows lists then include it. */
 export function useCreateClubParade() {
   const queryClient = useQueryClient();
   return useMutation({

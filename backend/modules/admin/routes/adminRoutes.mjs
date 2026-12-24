@@ -60,7 +60,7 @@ router.post('/horses/:id/set-age', ...ownerOnly, setHorseAge);
 // ── Shows ─────────────────────────────────────────────────────────────────────
 // Owner only (owner ruling Q-DESK-801, Equoria-mm47a): after creation a show's fee
 // and prize cannot be changed and only the game owner can cancel a show that has
-// not run. An admin, a moderator, a host and a club officer are refused.
+// not run. An admin, a moderator, a host and a club president are refused.
 router.post('/shows/:id/cancel', ...ownerOnly, cancelShow);
 
 // ── Foaling ───────────────────────────────────────────────────────────────────

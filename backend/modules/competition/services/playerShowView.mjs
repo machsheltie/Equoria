@@ -163,7 +163,7 @@ export async function listBrowseShows(where, { skip, take }, { client = prisma }
 }
 
 /**
- * The show a host or a club officer has just created, as the create answers send it:
+ * The show a host or a club president has just created, as the create answers send it:
  * the list's fields and who holds the show.
  *
  * @param {object} show the created Show row

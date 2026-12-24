@@ -1,9 +1,9 @@
 /**
- * E2E fixture: remove a club a spec created through the real club routes
- * (Equoria-m00gp).
+ * E2E fixture: open a vote in, and remove, a club a spec created through the
+ * real club route (Equoria-m00gp).
  *
- * There is no player-facing route that deletes a club, so the spec creates its
- * club and election through the real API and removes exactly those rows here,
+ * No player-facing route starts a club vote (Q-DESK-1002, Equoria-82i2l) or
+ * deletes a club, so the spec's vote is written and its rows are removed here,
  * from its own Node process, straight in the test database (the
  * prizeHistory.ts / feedHistory.ts pattern). Elections do not cascade from the
  * club, so they go first; memberships cascade with the club. Fails loudly
@@ -19,7 +19,15 @@ type ClubTx = {
   clubElection: { deleteMany: (_a: { where: { clubId: number } }) => Promise<{ count: number }> };
   club: { deleteMany: (_a: { where: { id: number } }) => Promise<{ count: number }> };
 };
+type NewVote = {
+  clubId: number;
+  position: string;
+  status: 'open';
+  startsAt: Date;
+  endsAt: Date;
+};
 type PrismaSubset = ClubTx & {
+  clubElection: { create: (_a: { data: NewVote }) => Promise<{ id: number }> };
   $transaction: <T>(_fn: (_tx: ClubTx) => Promise<T>) => Promise<T>;
 };
 
@@ -29,6 +37,21 @@ async function getPrisma(): Promise<PrismaSubset> {
     throw new Error('Could not resolve prisma from packages/database/prismaClient.mjs');
   }
   return prisma as PrismaSubset;
+}
+
+/** Open a week-long President vote that started a minute ago. */
+export async function openClubVote(clubId: number): Promise<void> {
+  const prisma = await getPrisma();
+  const now = Date.now();
+  await prisma.clubElection.create({
+    data: {
+      clubId,
+      position: 'President',
+      status: 'open',
+      startsAt: new Date(now - 60_000),
+      endsAt: new Date(now + 7 * 24 * 60 * 60 * 1000),
+    },
+  });
 }
 
 /** Delete one club and its elections (memberships cascade). */

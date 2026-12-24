@@ -2,7 +2,7 @@
  * Only the game owner can cancel a show (Equoria-mm47a, owner ruling Q-DESK-801).
  *
  * Old contract: after creation a show's fee and prize cannot be changed and it
- * cannot be cancelled, and no player, officer, host or club route does either.
+ * cannot be cancelled, and no player, host or club route does either.
  * New ruling (the same one): exactly one owner-only admin action cancels a show
  * that has not run. Every entry fee is refunded in full, the prize is never
  * paid (a club show's held prize goes back to its club's treasury), it is one
@@ -123,7 +123,6 @@ function fakeRes() {
 
 async function makeClub(treasuryBalance = 100_000) {
   const president = await makeUser();
-  const officer = await makeUser();
   const club = await prisma.club.create({
     data: {
       name: `${prefix}-${uid()}`,
@@ -136,18 +135,15 @@ async function makeClub(treasuryBalance = 100_000) {
   });
   clubIds.push(club.id);
   await prisma.clubMembership.createMany({
-    data: [
-      { clubId: club.id, userId: president.id, role: 'president' },
-      { clubId: club.id, userId: officer.id, role: 'officer' },
-    ],
+    data: [{ clubId: club.id, userId: president.id, role: 'president' }],
   });
-  return { club, president, officer };
+  return { club, president };
 }
 
-async function makeClubShow(club, officer, entryFee = 25) {
+async function makeClubShow(club, president, entryFee = 25) {
   const show = await createClubShow({
     clubId: club.id,
-    userId: officer.id,
+    userId: president.id,
     name: `${prefix}-${uid()}`,
     discipline: 'Dressage',
     level: 1,
@@ -221,8 +217,8 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
   it.each([['admin'], ['moderator'], ['user']])(
     'refuses a checked-in %s (403) and leaves the show, its fees and its prize as they were',
     async role => {
-      const { club, officer } = await makeClub();
-      const show = await makeClubShow(club, officer);
+      const { club, president } = await makeClub();
+      const show = await makeClubShow(club, president);
       const entrant = await makeEntrant(100);
       await enter(entrant, show.id);
       const treasuryBefore = await treasuryOf(club.id);
@@ -239,11 +235,11 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
     },
   );
 
-  it('refuses the club officer who created the show, even checked in as a player (403)', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubShow(club, officer);
-    const token = generateTestToken({ id: officer.id, email: officer.email, role: 'user' });
-    const device = await checkedInDeviceCookie(officer.id);
+  it('refuses the club president who created the show, even checked in as a player (403)', async () => {
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
+    const token = generateTestToken({ id: president.id, email: president.email, role: 'user' });
+    const device = await checkedInDeviceCookie(president.id);
 
     const res = await cancelAs({ token, device }, show.id);
 
@@ -252,8 +248,8 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
   });
 
   it('the owner cancels a club show: every fee refunded, the held prize back in the treasury', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubShow(club, officer);
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
     const first = await makeEntrant(100);
     const second = await makeEntrant(40);
     await enter(first, show.id);
@@ -304,8 +300,8 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
   });
 
   it('a second cancel is refused and changes nothing; two at once refund once', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubShow(club, officer);
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
     const entrant = await makeEntrant(100);
     await enter(entrant, show.id);
 
@@ -322,8 +318,8 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
   });
 
   it('refuses a show that has already run (409) and changes nothing', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubShow(club, officer);
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
     await prisma.show.update({
       where: { id: show.id },
       data: { closeDate: new Date(Date.now() - 60 * 60 * 1000) },
@@ -371,8 +367,8 @@ describe('the owner-only cancel of a show that has not run (Q-DESK-801)', () => 
   });
 
   it('a cancelled show is not run by the overnight executor and takes no more entries', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubShow(club, officer, 0);
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president, 0);
     await cancelAs(accounts.owner, show.id);
     await prisma.show.update({
       where: { id: show.id },
@@ -403,8 +399,8 @@ describe('a cancelled show leaves no trace for its entrants (P-25m)', () => {
   }, 60000);
 
   it('frees the horse discipline slot the cancelled show was using', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubShow(club, officer, 0);
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president, 0);
     const entrant = await makeEntrant(10);
     await enter(entrant, show.id);
     expect((await loadActiveDisciplineTypes(prisma, [entrant.horse.id])).get(entrant.horse.id)).toHaveLength(1);
@@ -415,9 +411,9 @@ describe('a cancelled show leaves no trace for its entrants (P-25m)', () => {
   });
 
   it('drops the cancelled show from the entrant horse show list', async () => {
-    const { club, officer } = await makeClub();
-    const kept = await makeClubShow(club, officer, 0);
-    const cancelled = await makeClubShow(club, officer, 0);
+    const { club, president } = await makeClub();
+    const kept = await makeClubShow(club, president, 0);
+    const cancelled = await makeClubShow(club, president, 0);
     const entrant = await makeEntrant(10);
     await enter(entrant, kept.id);
     await enter(entrant, cancelled.id);
@@ -431,8 +427,8 @@ describe('a cancelled show leaves no trace for its entrants (P-25m)', () => {
   });
 
   it('shows players nothing about a cancelled show: entries answer 404, results carry no show', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubShow(club, officer, 0);
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president, 0);
     const entrant = await makeEntrant(10);
     await enter(entrant, show.id);
     await cancelAs(ownerAccount, show.id);
@@ -458,9 +454,9 @@ describe('a cancelled show is not listed to players and does not lock its club o
   it.each([['status=cancelled'], ['status='], ['status=open'], ['']])(
     'GET /api/v1/shows?%s never returns the cancelled show to a player',
     async query => {
-      const { club, officer } = await makeClub();
-      const kept = await makeClubShow(club, officer, 0);
-      const cancelled = await makeClubShow(club, officer, 0);
+      const { club, president } = await makeClub();
+      const kept = await makeClubShow(club, president, 0);
+      const cancelled = await makeClubShow(club, president, 0);
       expect((await cancelAs(ownerAccount, cancelled.id)).status).toBe(200);
       const player = await makeAccount('user');
 
@@ -480,10 +476,10 @@ describe('a cancelled show is not listed to players and does not lock its club o
   );
 
   it('after the owner cancels a Showcase the club may start another once the gap has passed', async () => {
-    const { club, officer } = await makeClub();
+    const { club, president } = await makeClub();
     const first = await createClubShow({
       clubId: club.id,
-      userId: officer.id,
+      userId: president.id,
       name: `${prefix}-${uid()}`,
       discipline: 'Dressage',
       level: 1,
@@ -499,7 +495,7 @@ describe('a cancelled show is not listed to players and does not lock its club o
 
     const second = await createClubShow({
       clubId: club.id,
-      userId: officer.id,
+      userId: president.id,
       name: `${prefix}-${uid()}`,
       discipline: 'Dressage',
       level: 1,
@@ -562,7 +558,7 @@ describe('no player or club route edits or cancels a created show (P-25k)', () =
     expect(cancelRoutes).toEqual([{ method: 'post', path: '/api/v1/admin/shows/:id/cancel' }]);
   });
 
-  it('a club officer cannot reach the club show service by any route but create', () => {
+  it('a club president cannot reach the club show service by any route but create', () => {
     const clubShowRoutes = routes.filter(
       route => /club/i.test(route.path) && /show/i.test(route.path) && route.method !== 'get',
     );

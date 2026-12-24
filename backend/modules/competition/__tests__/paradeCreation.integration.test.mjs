@@ -110,7 +110,6 @@ async function makeUser(money = 0) {
 
 async function makeClub(treasuryBalance = 100_000) {
   const president = await makeUser();
-  const officer = await makeUser();
   const outsider = await makeUser();
   const club = await prisma.club.create({
     data: {
@@ -124,12 +123,9 @@ async function makeClub(treasuryBalance = 100_000) {
   });
   clubIds.push(club.id);
   await prisma.clubMembership.createMany({
-    data: [
-      { clubId: club.id, userId: president.id, role: 'president' },
-      { clubId: club.id, userId: officer.id, role: 'officer' },
-    ],
+    data: [{ clubId: club.id, userId: president.id, role: 'president' }],
   });
-  return { club, president, officer, outsider };
+  return { club, president, outsider };
 }
 
 const treasuryOf = async clubId =>
@@ -203,10 +199,10 @@ async function makeEventParade(entryFee) {
   });
 }
 
-async function makeClubParade(club, officer, entryFee) {
+async function makeClubParade(club, president, entryFee) {
   const show = await createClubShow({
     clubId: club.id,
-    userId: officer.id,
+    userId: president.id,
     name: `${prefix}-parade-${uid()}`,
     discipline: 'Dressage',
     entryFee,
@@ -243,12 +239,12 @@ describe('a player cannot create a Parade (Q-DESK-487)', () => {
     expect(res.body.data.show.showType).toBe('ridden');
   });
 
-  it('a club show cannot be made another type, and a non-officer cannot create a club Parade', async () => {
-    const { club, outsider, officer } = await makeClub();
+  it('a club show cannot be made another type, and an outsider cannot create a club Parade', async () => {
+    const { club, outsider, president } = await makeClub();
     await expect(
       createClubShow({
         clubId: club.id,
-        userId: officer.id,
+        userId: president.id,
         name: `${prefix}-x-${uid()}`,
         discipline: 'Dressage',
         showType: 'conformation',
@@ -268,9 +264,9 @@ describe('a player cannot create a Parade (Q-DESK-487)', () => {
 });
 
 describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
-  it('an officer creates one: it is a Parade, the treasury pays the automatic 1,000 and holds it', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubParade(club, officer, 40);
+  it('the president creates one: it is a Parade, the treasury pays the automatic 1,000 and holds it', async () => {
+    const { club, president } = await makeClub();
+    const show = await makeClubParade(club, president, 40);
     expect(show).toMatchObject({
       showType: 'parade',
       createdByClubId: club.id,
@@ -284,11 +280,11 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
   });
 
   it('is refused, changing nothing, when the treasury cannot cover the prize', async () => {
-    const { club, officer } = await makeClub(999);
+    const { club, president } = await makeClub(999);
     await expect(
       createClubShow({
         clubId: club.id,
-        userId: officer.id,
+        userId: president.id,
         name: `${prefix}-p-${uid()}`,
         discipline: 'Dressage',
         showType: 'parade',
@@ -327,12 +323,12 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
   // opened for one level (Q-DESK-526 left the level choice). New: a Parade is open to
   // every horse, so a level is refused and nothing is charged.
   it('takes no level: a Parade is open to every horse', async () => {
-    const { club, officer } = await makeClub();
+    const { club, president } = await makeClub();
     const name = `${prefix}-levelled-${uid()}`;
     await expect(
       createClubShow({
         clubId: club.id,
-        userId: officer.id,
+        userId: president.id,
         name,
         discipline: 'Dressage',
         level: 3,
@@ -341,13 +337,13 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
     ).rejects.toMatchObject({ code: 'invalidClubShow' });
     expect(await prisma.show.count({ where: { name } })).toBe(0);
     expect(await treasuryOf(club.id)).toBe(100_000);
-    const open = await makeClubParade(club, officer, 0);
+    const open = await makeClubParade(club, president, 0);
     expect(open).toMatchObject({ levelMin: 1, levelMax: 999 });
   });
 
-  it('an officer creates one over HTTP, ignoring a prize or host the client sends; edit and cancel doors do not exist', async () => {
-    const { club, officer } = await makeClub();
-    const token = generateTestToken({ id: officer.id, email: `${officer.email}`, role: 'user' });
+  it('the president creates one over HTTP, ignoring a prize or host the client sends; edit and cancel doors do not exist', async () => {
+    const { club, president } = await makeClub();
+    const token = generateTestToken({ id: president.id, email: `${president.email}`, role: 'user' });
     const csrf = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
     const send = (method, path, body) => {
       const agent = request(app);
@@ -366,7 +362,7 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
       entryFee: 25,
       showType: 'parade',
       prize: 999_999,
-      createdByUserId: officer.id,
+      createdByUserId: president.id,
     });
     expect(res.status).toBe(201);
     const created = res.body.data.show;
@@ -402,7 +398,7 @@ describe('a club creates a Parade (Q-DESK-526, 800, 802)', () => {
       .set('X-CSRF-Token', csrf.csrfToken)
       .send({ clubId: club.id, name: `${prefix}-no-${uid()}`, discipline: 'Dressage', showType: 'parade' });
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('notClubOfficer');
+    expect(res.body.code).toBe('notClubPresident');
   });
 });
 
@@ -489,8 +485,8 @@ describe('a game-run Parade pays 100% of its entry fees to the top three 50/30/2
 
 describe('a club Parade pays the club prize, shared in full on a short field (Q-DESK-551, 820)', () => {
   it('two entrants: the 1,000 prize goes 625/375, the 80 in fees to the club, nothing comes back', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubParade(club, officer, 40);
+    const { club, president } = await makeClub();
+    const show = await makeClubParade(club, president, 40);
     const entrants = [await makeEntrant(100), await makeEntrant(100)];
     await enterAll(show, entrants);
     const burnBefore = await accountBalance('burn');
@@ -505,14 +501,14 @@ describe('a club Parade pays the club prize, shared in full on a short field (Q-
   }, 120_000);
 
   it('one entrant takes the whole 1,000; three or more split 500/300/200', async () => {
-    const { club, officer } = await makeClub();
-    const one = await makeClubParade(club, officer, 0);
+    const { club, president } = await makeClub();
+    const one = await makeClubParade(club, president, 0);
     await enterAll(one, [await makeEntrant(0)]);
     await runShow(one);
     expect(await prizesByPlacement(one.id)).toEqual([1000]);
     expect(await treasuryOf(club.id)).toBe(99_000);
 
-    const three = await makeClubParade(club, officer, 0);
+    const three = await makeClubParade(club, president, 0);
     await enterAll(three, [await makeEntrant(0), await makeEntrant(0), await makeEntrant(0)]);
     await runShow(three);
     expect(await prizesByPlacement(three.id)).toEqual([500, 300, 200]);
@@ -520,8 +516,8 @@ describe('a club Parade pays the club prize, shared in full on a short field (Q-
   }, 120_000);
 
   it('a club Parade nobody entered returns its whole prize to the club (Q-DESK-812)', async () => {
-    const { club, officer } = await makeClub();
-    const show = await makeClubParade(club, officer, 10);
+    const { club, president } = await makeClub();
+    const show = await makeClubParade(club, president, 10);
     expect(await treasuryOf(club.id)).toBe(99_000);
     await runShow(show);
     expect(await treasuryOf(club.id)).toBe(100_000);

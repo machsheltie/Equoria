@@ -6,7 +6,7 @@
  * test against the equoria_test database.
  *
  * Coverage: getClubs, getMyClubs, createClub, getClub, joinClub, leaveClub,
- * getElections, createElection, nominate, vote, getElectionResults,
+ * getElections, nominate, vote, getElectionResults,
  * transferLeadership.
  *
  * Removed (per doctrine):
@@ -27,7 +27,6 @@ import {
   joinClub,
   leaveClub,
   getElections,
-  createElection,
   nominate,
   vote,
   getElectionResults,
@@ -452,88 +451,6 @@ describe('clubController (real DB)', () => {
     });
   });
 
-  describe('createElection', () => {
-    it('creates election when requester is president, returns 201', async () => {
-      const user = await createUser();
-      const club = await createClubInDb(user.id);
-
-      const h = makeReqRes(user.id, {
-        params: { id: String(club.id) },
-        body: {
-          position: 'vice-president',
-          startsAt: new Date(Date.now() + 86400000).toISOString(),
-          endsAt: new Date(Date.now() + 172800000).toISOString(),
-        },
-      });
-      await createElection(h.req, h.res);
-
-      expect(h.res.statusValue).toBe(201);
-      expect(h.res.jsonValue.data.election.position).toBe('vice-president');
-
-      const persisted = await prisma.clubElection.findFirst({
-        where: { clubId: club.id, position: 'vice-president' },
-      });
-      expect(persisted).not.toBeNull();
-    });
-
-    it('returns 403 when requester is just a member', async () => {
-      const president = await createUser();
-      const member = await createUser();
-      const club = await createClubInDb(president.id);
-      await joinClubInDb(club.id, member.id);
-
-      const h = makeReqRes(member.id, {
-        params: { id: String(club.id) },
-        body: {
-          position: 'officer',
-          startsAt: new Date().toISOString(),
-          endsAt: new Date(Date.now() + 86400000).toISOString(),
-        },
-      });
-      await createElection(h.req, h.res);
-
-      expect(h.res.statusValue).toBe(403);
-    });
-
-    it('returns 403 when requester has no membership', async () => {
-      const president = await createUser();
-      const stranger = await createUser();
-      const club = await createClubInDb(president.id);
-
-      const h = makeReqRes(stranger.id, {
-        params: { id: String(club.id) },
-        body: {
-          position: 'officer',
-          startsAt: new Date().toISOString(),
-          endsAt: new Date(Date.now() + 86400000).toISOString(),
-        },
-      });
-      await createElection(h.req, h.res);
-
-      expect(h.res.statusValue).toBe(403);
-    });
-
-    it('sets status to open when startsAt is in the past', async () => {
-      const user = await createUser();
-      const club = await createClubInDb(user.id);
-
-      const h = makeReqRes(user.id, {
-        params: { id: String(club.id) },
-        body: {
-          position: 'vice-president',
-          startsAt: new Date(Date.now() - 1000).toISOString(),
-          endsAt: new Date(Date.now() + 86400000).toISOString(),
-        },
-      });
-      await createElection(h.req, h.res);
-
-      const persisted = await prisma.clubElection.findFirst({
-        where: { clubId: club.id, position: 'vice-president' },
-      });
-      expect(persisted.status).toBe('open');
-    });
-  });
-
   describe('nominate', () => {
     it('creates candidacy and returns 201', async () => {
       const user = await createUser();
@@ -907,13 +824,13 @@ describe('clubController (real DB)', () => {
 
     it('returns 403 when caller is not the current president', async () => {
       const president = await createUser();
-      const officer = await createUser();
+      const member = await createUser();
       const target = await createUser();
       const club = await createClubInDb(president.id);
-      await joinClubInDb(club.id, officer.id, 'officer');
+      await joinClubInDb(club.id, member.id);
       await joinClubInDb(club.id, target.id);
 
-      const h = makeReqRes(officer.id, {
+      const h = makeReqRes(member.id, {
         params: { id: String(club.id) },
         body: { newPresidentId: target.id },
       });

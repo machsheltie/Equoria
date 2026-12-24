@@ -1,14 +1,14 @@
 /**
  * ClubParadeForm (Equoria-ni6lx)
  *
- * A club's president or an officer opens a Parade for the club. Owner rulings:
+ * A club's president opens a Parade for the club (Q-DESK-1003, 1008, 1011). Owner rulings:
  * Q-DESK-487 (only the game's seasonal events and clubs make Parades), Q-DESK-800 and
  * Q-DESK-802 (the club's own EQ pays a fixed prize), Q-DESK-801 (fee and prize can
  * never change and nobody at the club can call it off), Q-DESK-527 (any player may
  * enter), and Q-DESK-1065 (a Parade is open to every horse, so no level is chosen).
- * The officer sets only the name, discipline and entry fee.
+ * The president sets only the name, discipline and entry fee.
  *
- * The prize is the club's regular show prize. The number is shown only so the officer
+ * The prize is the club's regular show prize. The number is shown only so the president
  * knows what the club pays; the server decides it and ignores anything sent. It sits on
  * the button, and the form simply closes once the Parade is open: no receipt (owner
  * ruling 2026-10-26, just a game).
@@ -30,12 +30,12 @@ const clubParadePrize = 1_000;
 const maxEntryFee = 100_000;
 
 const paradeRefused: ActionCopy = {
-  403: 'Only the club’s president or an officer can open a Parade.',
+  403: 'Only the club’s president can open a Parade.',
   404: 'That club can’t be found any more.',
 };
 
 const paradeRefusedByCode: ActionCodeCopy = {
-  notClubOfficer: 'Only the club’s president or an officer can open a Parade.',
+  notClubPresident: 'Only the club’s president can open a Parade.',
   clubTreasuryShort:
     'The club doesn’t have enough EQ for the prize right now. It can try again after the club’s next weekly pay.',
   clubWeeklyShowLimitReached:

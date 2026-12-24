@@ -3,7 +3,7 @@
  *
  * Owner rulings 2026-12-15 (design draft 3.5, P-25g..P-25q, and 3.5a):
  *   - Q-DESK-800: a club show carries an automatic prize, 1,000 coins for a
- *     regular club show; the officer neither sets nor pays it.
+ *     regular club show; the president neither sets nor pays it.
  *   - Q-DESK-802 / P-25o: the club's treasury pays the prize; a club that cannot
  *     cover it is refused at creation with a plain message, checked inside the
  *     same transaction that creates the show.
@@ -17,11 +17,11 @@
  *     Equoria-mm47a).
  *   - Q-DESK-812 / P-25q: a club show nobody entered returns its whole prize to
  *     the treasury (settleUnenteredShowPrizeInTx, called by the overnight run).
- *   - P-25 / P-25j: the club's president or an officer creates it and sets only
- *     the entry fee, 0 to 100,000.
+ *   - P-25 / P-25j: the club's president creates it and sets only the entry fee,
+ *     0 to 100,000. Clubs have no officers (Q-DESK-1003, 1008, 1011; Equoria-82i2l).
  *
- * A club show records the club (createdByClubId), never the officer, as its
- * creator: the officer's own 10-a-week hosting count, coins and fees are not
+ * A club show records the club (createdByClubId), never the president, as its
+ * creator: the president's own 10-a-week hosting count, coins and fees are not
  * touched by it.
  *
  * Lock order: the Club row first, then the showEscrow account, then the show
@@ -33,7 +33,7 @@
  * (Q-DESK-820), and a short field shares the whole prize 50:30:20 with nothing returned
  * (Q-DESK-551, planPlacementPayouts).
  *
- * Not built here (owned elsewhere): the officer's create-show screen; the owner-only
+ * Not built here (owned elsewhere): the president's create-show screen; the owner-only
  * cancel itself (Equoria-mm47a).
  */
 
@@ -72,9 +72,6 @@ export class ClubShowRefusal extends Error {
     this.code = code;
   }
 }
-
-/** Club roles that may create a club show (P-25). */
-const creatorRoles = new Set(['president', 'officer']);
 
 /** The show types a club may create: a ridden show or a Parade (Q-DESK-487). */
 const clubShowTypes = new Set(['ridden', 'parade']);
@@ -193,14 +190,14 @@ async function checkSpecialShowTx(tx, clubId, kind, now) {
 }
 
 /**
- * Create a club show: the club's president or an officer chooses the name,
- * discipline, level and entry fee; the prize is the kind's automatic prize,
+ * Create a club show: the club's president chooses the name, discipline,
+ * level and entry fee; the prize is the kind's automatic prize,
  * taken from the club's treasury and held for the show, all in one transaction.
  * The show runs exactly 7 days after creation, as every show does.
  *
  * Throws ClubShowRefusal (with a `code` and a plain `message`) and changes
- * nothing when the club is gone, the player is not its president or an
- * officer, the club has created 10 shows this game week, a special show's
+ * nothing when the club is gone, the player is not its president,
+ * the club has created 10 shows this game week, a special show's
  * timing rule refuses it, or the treasury cannot cover the prize.
  *
  * @param {{ clubId: number, userId: string, name: string, discipline: string,
@@ -217,7 +214,7 @@ export async function createClubShow(input, { now = new Date() } = {}) {
 
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
-      // The club row first: two officers creating at once queue here, so the
+      // The club row first: two requests at once queue here, so the
       // second one counts the first one's show and sees its prize gone.
       if (!(await lockClubRowTx(tx, clubId))) {
         throw new ClubShowRefusal('clubNotFound', 'That club no longer exists.');
@@ -226,10 +223,10 @@ export async function createClubShow(input, { now = new Date() } = {}) {
         where: { clubIdUserId: { clubId, userId } },
         select: { role: true },
       });
-      if (!membership || !creatorRoles.has(membership.role)) {
+      if (membership?.role !== 'president') {
         throw new ClubShowRefusal(
-          'notClubOfficer',
-          "Only the club's president or an officer can create a club show.",
+          'notClubPresident',
+          "Only the club's president can create a club show.",
         );
       }
       const thisWeek = await tx.show.count({

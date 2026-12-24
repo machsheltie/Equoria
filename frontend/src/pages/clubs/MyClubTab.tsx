@@ -58,7 +58,7 @@ export const MyClubTab: React.FC = () => {
   const [newCategory, setNewCategory] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [transferMembership, setTransferMembership] = useState<ClubMembership | null>(null);
-  // The club whose Parade form is open (president or officer only).
+  // The club whose Parade form is open (president only).
   const [paradeClubId, setParadeClubId] = useState<number | null>(null);
 
   const handleCreate = () => {
@@ -111,7 +111,7 @@ export const MyClubTab: React.FC = () => {
                     </div>
                     <div className="text-xs text-role-muted capitalize">{m.role}</div>
                   </div>
-                  {(m.role === 'president' || m.role === 'officer') && (
+                  {m.role === 'president' && (
                     <Button
                       type="button"
                       variant="secondary"

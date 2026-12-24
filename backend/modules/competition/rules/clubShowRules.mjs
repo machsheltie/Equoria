@@ -2,7 +2,7 @@
  * Club show kinds and their automatic prizes (Equoria-yu25a).
  *
  * Owner rulings 2026-12-15:
- *   - Q-DESK-800: a club show carries an automatic prize that the officer
+ *   - Q-DESK-800: a club show carries an automatic prize that the president
  *     neither sets nor pays: 1,000 coins for a regular club show.
  *   - Q-DESK-803 (A): two special club shows, a Club Showcase every second week
  *     (5,000 coins) and a Club Championship once a month (10,000 coins); at most

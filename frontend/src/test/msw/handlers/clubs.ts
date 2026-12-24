@@ -226,25 +226,4 @@ export const clubHandlers = [
   http.get(`${base}/api/v1/riders/free-agents`, () =>
     HttpResponse.json({ success: true, data: { riders: [], total: 0 } })
   ),
-
-  http.post(`${base}/api/v1/clubs/:id/elections`, async ({ request, params }) => {
-    const body = (await request.json()) as {
-      position: string;
-      startsAt: string;
-      endsAt: string;
-    };
-    return HttpResponse.json(
-      {
-        election: {
-          id: 600,
-          clubId: Number(params.id),
-          position: body.position,
-          status: 'upcoming',
-          startsAt: body.startsAt,
-          endsAt: body.endsAt,
-        },
-      },
-      { status: 201 }
-    );
-  }),
 ];
