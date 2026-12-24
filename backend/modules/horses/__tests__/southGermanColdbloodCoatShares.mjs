@@ -161,7 +161,7 @@ export const expected = {
     [
       'Varnish Roan',
       { D_Dun: 'nd1/nd1', LP_LeopardComplex: 'LP/lp' },
-      { 'Varnish Roan / roan wash': 40, 'Varnish Roan / peppered': 40, 'Varnish Roan / faded': 20 },
+      { 'Varnish Roan / standard': 40, 'Varnish Roan / dark': 40, 'Varnish Roan / light': 20 },
     ],
     [
       'Light Snowflake Leopard',

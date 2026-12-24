@@ -40,8 +40,9 @@
  *
  * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they
  * authorise changing this test).
- * Old contract: the sable, ivory and Silver champagnes had older words (faded, rich, medium, deep, silver, charcoal...).
- * New contract: three words each at the same even thirds.
+ * Old contract: the sable, ivory and Silver champagnes had older words (faded, rich, medium, deep, silver, charcoal...),
+ * three each at even thirds, but only two (ice and peachy, half each) for the two ivory ones.
+ * New contract: light, standard and dark for each, at even thirds. Each color is as common as it was.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

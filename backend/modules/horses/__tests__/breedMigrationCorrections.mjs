@@ -422,6 +422,17 @@ export const correctingMigrations = {
   ],
   // Breed color batch 8. Its other two breeds came with the base seed load, so no migration inserts them.
   '20261223130000_breed_color_batch_8': ['Shetland pony', 'Gypsy horse'],
+  // Renames the three Varnish Roan shades (Equoria-2x8b5, owner rulings Q-DESK-1080 and Q-DESK-1105 B).
+  '20261223200000_varnish_roan_shade_names': [
+    'American Miniature Horse',
+    'AraAppaloosa',
+    'British Spotted Pony',
+    'Colonial Spanish horse',
+    'Dutch Miniature',
+    'German Classic Pony',
+    'Gotland Russ',
+    'Polish Half-bred',
+  ],
 };
 
 /**

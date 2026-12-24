@@ -134,9 +134,16 @@ const earlierShadeLabels = {
   'Silver Sable Cream Champagne': { light: 0.333, rich: 0.333, dark: 0.333 },
   'Silver Ivory Champagne': { ice: 0.5, peachy: 0.5 },
 };
+// Equoria-2x8b5 (owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise changing this test). Old contract:
+// the Varnish Roan words the Leopard migration wrote are today's seed. New contract: migration 20261223200000 renames
+// them later, so the two migrations replayed below still leave the older words.
+const withEarlierVarnishRoan = () => ({
+  ...profile,
+  shadeBias: { ...profile.shadeBias, 'Varnish Roan': { 'roan wash': 0.4, peppered: 0.4, faded: 0.2 } },
+});
 // Right after the Leopard migration (20261217760000) Pattern 1 stood at 0.5; the Pattern 1 migration moves it to the seed.
 const afterLeopardMigration = () => ({
-  ...profile,
+  ...withEarlierVarnishRoan(),
   alleleWeights: { ...profile.alleleWeights, PATN1_Pattern1: { 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 } },
 });
 const profileAfterMigration = () => ({
@@ -193,7 +200,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
     expect(row.breedGeneticProfile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1.0);
     expect(shadeBias.Leopard).toEqual({ 'light spotted': 0.4, freckled: 0.4, 'bold spotted': 0.2 });
     expect(shadeBias.Snowcap).toEqual({ cream: 0.4, porcelain: 0.4, ivory: 0.2 });
-    expect(shadeBias['Varnish Roan']).toEqual({ 'roan wash': 0.4, peppered: 0.4, faded: 0.2 });
+    expect(shadeBias['Varnish Roan']).toEqual({ standard: 0.4, dark: 0.4, light: 0.2 });
   });
 
   it('replays the Leopard migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -260,7 +267,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
         await tx.$executeRawUnsafe(patn1Sql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: withEarlierVarnishRoan() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

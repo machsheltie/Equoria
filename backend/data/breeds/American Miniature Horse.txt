@@ -143,7 +143,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Snowcap": {"cream": 0.4, "porcelain": 0.4, "ivory": 0.2},
     "Leopard": {"light spotted": 0.4, "freckled": 0.4, "bold spotted": 0.2},
     "Blanket": {"light blanket": 0.4, "mottled blanket": 0.4, "spotted blanket": 0.2},
-    "Varnish Roan": {"roan wash": 0.4, "peppered": 0.4, "faded": 0.2},
+    "Varnish Roan": {"standard": 0.4, "dark": 0.4, "light": 0.2},
     "Light Snowflake Leopard": {"light snowflake": 1},
     "Moderate Snowflake Leopard": {"moderate snowflake": 1},
     "Heavy Snowflake Leopard": {"heavy snowflake": 1},

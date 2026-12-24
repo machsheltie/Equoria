@@ -13,6 +13,10 @@ describe('colorWithShade (Q-DESK-814: shade first, one color name)', () => {
     ['Standard Smoky Black', 'standard', 'Smoky Black'],
     ['Standard Seal Brown', 'standard', 'Seal Brown'],
     ['Dark Seal Brown', 'dark', 'Dark Seal Brown'],
+    // Q-DESK-1080 and Q-DESK-1105 B. Old contract: the first shade read "Roan Wash Varnish Roan".
+    ['Varnish Roan', 'standard', 'Varnish Roan'],
+    ['Varnish Roan', 'light', 'Light Varnish Roan'],
+    ['Varnish Roan', 'dark', 'Dark Varnish Roan'],
     ['Bay', null, 'Bay'],
     ['Bay', '', 'Bay'],
   ])('%s + %s reads %s', (color, shade, expected) => {
@@ -34,7 +38,6 @@ describe('colorWithShade (Q-DESK-814: shade first, one color name)', () => {
     ['Blanket', 'light blanket', 'Light Blanket'],
     ['Blanket', 'mottled blanket', 'Mottled Blanket'],
     ['Blanket', 'spotted blanket', 'Spotted Blanket'],
-    ['Varnish Roan', 'roan wash', 'Roan Wash Varnish Roan'],
     ['Silver Smoky Black', 'rich black', 'Rich Black Silver Smoky Black'],
     ['Silver Smoky Cream', 'dark cream', 'Dark Cream Silver Smoky Cream'],
   ])('multi-word shade: %s + %s reads %s', (color, shade, expected) => {

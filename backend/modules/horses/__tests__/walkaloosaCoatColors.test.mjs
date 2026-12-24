@@ -100,9 +100,9 @@ const leopardShares = {
   'Snowcap|cream': 6.5682,
   'Snowcap|ivory': 3.2841,
   'Snowcap|porcelain': 6.5682,
-  'Varnish Roan|faded': 1.9401,
-  'Varnish Roan|peppered': 3.8802,
-  'Varnish Roan|roan wash': 3.8802,
+  'Varnish Roan|dark': 3.8802,
+  'Varnish Roan|light': 1.9401,
+  'Varnish Roan|standard': 3.8802,
 };
 /** Share of the non-leopard horses, per cent, of each name and shade. */
 const nonLeopardShares = {

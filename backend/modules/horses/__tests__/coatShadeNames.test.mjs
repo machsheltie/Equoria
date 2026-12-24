@@ -1,8 +1,9 @@
 /**
- * Coat shade names for the 44 colors with ruled words: the 28 colors without an earlier
- * owner-approved set (Equoria-rm07z; owner rulings Q-DESK-804..810, 2026-12-15) and the
+ * Coat shade names for the 45 colors with ruled words: the 28 colors without an earlier
+ * owner-approved set (Equoria-rm07z; owner rulings Q-DESK-804..810, 2026-12-15), the
  * sixteen seal, sable, ivory and silver colors that eight breeds still held in older
- * words (Equoria-2zivy; Q-DESK-810 and the 2026-12-22 rulings on every shade).
+ * words (Equoria-2zivy; Q-DESK-810 and the 2026-12-22 rulings on every shade), and
+ * Varnish Roan (Equoria-2x8b5; Q-DESK-1080 and Q-DESK-1105 B, 2026-12-23).
  *
  * Every breed seed that carries one of these colors in shadeBias holds exactly the
  * ruled shade words, and no placeholder word (rose, wine, steel, gunmetal, peachy...)
@@ -75,6 +76,8 @@ export const ruledShades = {
   'Silver Classic Cream Champagne': three,
   'Silver Sable Cream Champagne': three,
   'Silver Ivory Champagne': three,
+  // Equoria-2x8b5: roan wash, faded and peppered before.
+  'Varnish Roan': three,
 };
 
 const placeholders = [
@@ -124,6 +127,8 @@ const placeholders = [
   'pale apricot',
   'pale mane',
   'pale tan',
+  'roan wash',
+  'peppered',
 ];
 
 /** The problems with one breed's shadeBias for the ruled colors (empty when it is right). */
@@ -152,7 +157,7 @@ export function shadeProblems(shadeBias) {
   return problems;
 }
 
-describe('the 44 colors carry exactly their ruled shades (Equoria-rm07z, Equoria-2zivy)', () => {
+describe('the 45 colors carry exactly their ruled shades (Equoria-rm07z, Equoria-2zivy, Equoria-2x8b5)', () => {
   let rows;
   beforeAll(async () => {
     rows = await loadBreedSourceRows();
@@ -168,11 +173,24 @@ describe('the 44 colors carry exactly their ruled shades (Equoria-rm07z, Equoria
     expect(bad).toEqual([]);
   });
 
-  it('names 44 colors', () => {
-    expect(Object.keys(ruledShades)).toHaveLength(44);
+  it('names 45 colors', () => {
+    expect(Object.keys(ruledShades)).toHaveLength(45);
   });
 
-  it('every one of the 44 colors is carried by some breed with its full ruled set', () => {
+  it('Varnish Roan has one table in all 29 breeds that carry it, each word as common as the word it replaced', () => {
+    const tables = [...rows.values()].map(({ profile }) => profile.shadeBias?.['Varnish Roan']).filter(Boolean);
+    expect(tables).toHaveLength(29);
+    for (const table of tables) {
+      // Entries, not the object: the order of the words is part of the check.
+      expect(Object.entries(table)).toEqual([
+        ['standard', 0.4],
+        ['dark', 0.4],
+        ['light', 0.2],
+      ]);
+    }
+  });
+
+  it('every one of the 45 colors is carried by some breed with its full ruled set', () => {
     for (const [color, ruled] of Object.entries(ruledShades)) {
       const full = [...rows.values()].filter(({ profile }) => {
         const shades = profile.shadeBias?.[color];
@@ -204,6 +222,7 @@ describe('the 44 colors carry exactly their ruled shades (Equoria-rm07z, Equoria
       3,
     );
     expect(shadeProblems({ 'Ivory Champagne': { ice: 0.5, peachy: 0.5 } })).toHaveLength(3);
+    expect(shadeProblems({ 'Varnish Roan': { 'roan wash': 0.4, peppered: 0.4, faded: 0.2 } })).toHaveLength(4);
     expect(shadeProblems({ Grulla: { light: 0.5, standard: 0.5 } }).length).toBeGreaterThan(0);
     expect(shadeProblems({ 'Red Roan': { light: 0.4, standard: 0.4, dark: 0.4 } }).length).toBeGreaterThan(0);
     expect(shadeProblems({ 'Red Roan': { light: 0.3, standard: 0.4, dark: 0.3 } })).toEqual([]);

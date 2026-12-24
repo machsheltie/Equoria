@@ -93,7 +93,7 @@ describe('the Sealskin migration (Equoria-jrqpy)', () => {
 });
 
 describe('breed rows', () => {
-  it('turns every breed with a Seal Buckskin table from its old row into its seed, and changes nothing twice', async () => {
+  it('turns every old Seal Buckskin table into the new one (in every breed but the Saddlebred, its seed), and changes nothing twice', async () => {
     const seeds = await loadBreedSourceRows();
     const breeds = [...seeds].filter(([, { profile }]) => profile.shadeBias?.[sealBuckskin]).map(([name]) => name);
     expect(breeds.length).toBeGreaterThan(100);
