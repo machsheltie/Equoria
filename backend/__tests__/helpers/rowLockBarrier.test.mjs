@@ -29,7 +29,7 @@
  * own two fixture users, deleted fail-loud in afterAll.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 
 import prisma from '../../../packages/database/prismaClient.mjs';
@@ -274,4 +274,19 @@ describe('rowLockBarrier proves itself (Equoria-sgkjp)', () => {
       await holder;
     }
   }, 60000);
+
+  it('still times out while a test holds the clock still, and lets go of the row (Equoria-ozsly)', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+    try {
+      const barrier = await holdLock(barrierClient, userRowLock(user.id));
+      try {
+        await expect(barrier.waitForQueued(1, 400)).rejects.toThrow(/Timed out waiting for 1 session/);
+      } finally {
+        await barrier.release();
+      }
+    } finally {
+      clock.mockRestore();
+    }
+    expect(await rowIsLocked(user.id)).toBe(false);
+  }, 15000);
 });

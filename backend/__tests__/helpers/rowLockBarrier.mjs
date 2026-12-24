@@ -100,7 +100,8 @@ export async function waitForBlockedSessions(
   timeoutMs = 15000,
   { among = null } = {},
 ) {
-  const deadline = Date.now() + timeoutMs;
+  // Not Date.now(): a test that sets the clock by hand would never time out here.
+  const deadline = performance.now() + timeoutMs;
   for (;;) {
     const rows = among
       ? await client.$queryRaw`
@@ -126,7 +127,7 @@ export async function waitForBlockedSessions(
     if (seen >= count) {
       return seen;
     }
-    if (Date.now() > deadline) {
+    if (performance.now() > deadline) {
       throw new Error(
         `Timed out waiting for ${count} session(s) blocked by pid ${barrierPid}; saw ${seen}`,
       );
