@@ -9,6 +9,7 @@
  * each time she comes back to the browser tab.
  */
 import { useHorse } from '@/hooks/api/useHorses';
+import { useNameOfHorse } from '@/hooks/api/useNameOfHorse';
 import { useHorseVisit } from '@/hooks/api/useStuds';
 import type { HorseVisit } from '@/lib/api/studs';
 import type { Horse } from './HorseDetailPageTypes';
@@ -28,13 +29,6 @@ export type HorsePageRead =
       sireName: string | null;
       refetch: () => void;
     };
-
-/** A horse's name, whoever owns him; 0 reads nothing. */
-function useNameOfHorse(id: number) {
-  const own = useHorse(id);
-  const visit = useHorseVisit(id, own.error?.statusCode === 404);
-  return own.data?.name ?? visit.data?.name ?? null;
-}
 
 export function useHorsePage(id: number): HorsePageRead {
   const own = useHorse(id);

@@ -330,6 +330,13 @@ html:has(.app-shell) {
   background: var(--shell-slate-breadcrumb);
 }
 
+/* The horse page: only the computer's path, no way back on a phone (Equoria-ooh8s). */
+@media (max-width: 767.98px) {
+  .equoria-top-hud__breadcrumb--wide-only {
+    display: none;
+  }
+}
+
 .equoria-top-hud__breadcrumb-inner {
   max-width: 1440px;
   margin: 0 auto;
@@ -507,6 +514,17 @@ html:has(.app-shell) {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+/* Small phones: COMMUNITY is whole, at the same type size (Equoria-ooh8s). */
+@media (max-width: 399.98px) {
+  .equoria-realm-btn {
+    padding-inline: 0;
+  }
+
+  .equoria-realm-btn__label {
+    letter-spacing: 0.02em;
+  }
 }
 
 @media (min-width: 768px) {

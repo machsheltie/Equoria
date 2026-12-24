@@ -202,6 +202,24 @@ for (const screen of [usual[0], usual[3], usual[6], usual[7], usual[8]]) {
   });
 }
 
+for (const width of [390, 375]) {
+  test(`a phone ${width} px wide shows one way back, and no empty strip above it`, async ({
+    page,
+  }) => {
+    await open(page, { width, height: 667 });
+    await expect(page.getByRole('link', { name: 'Back to Horse List' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Back navigation' })).toHaveCount(0);
+    await expect(page.locator('.equoria-top-hud__breadcrumb')).toBeHidden();
+  });
+}
+
+test("a computer's path ends in the horse's name", async ({ page }) => {
+  await open(page, { width: 1366, height: 650 });
+  const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(trail.getByRole('listitem').last()).toHaveText(/Thunder$/);
+  await expect(trail.getByText('7', { exact: true })).toHaveCount(0);
+});
+
 test('every section fits the smallest phone at twice the text size', async ({ page }) => {
   await open(page, smallestWithLargeText, usualAnswers());
   await expect(plate(page, 'Thunder')).toBeVisible();

@@ -180,6 +180,21 @@ for (const [screen, text] of [
   });
 }
 
+// The scroll bar takes 15 px that a phone does not lose: 335 is a phone 320 px wide.
+for (const width of [335, 360, 375]) {
+  test(`every word of the menu is whole on a phone ${width} px wide`, async ({ page }) => {
+    await open(page, { width, height: 667 });
+    const cut = await page.locator('.equoria-realm-btn__label').evaluateAll((labels) =>
+      labels.map((label) => ({
+        word: label.textContent,
+        isCut: label.scrollWidth > label.clientWidth,
+      }))
+    );
+    expect(cut.map(({ word }) => word)).toContain('Community');
+    expect(cut.filter(({ isCut }) => isCut)).toEqual([]);
+  });
+}
+
 test("a new player's welcome fits a small phone at twice the text size", async ({ page }) => {
   await doubleTextSize(page);
   const answers = answersOf({ ...stable, user: { completedOnboarding: false } });

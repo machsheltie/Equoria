@@ -6,11 +6,15 @@
  * Rules:
  * - Hub (/): no breadcrumb shown
  * - Spoke pages: "Home > Training"
- * - Detail pages: "Home > Stable > HorseName"
- * - Mobile (<768px): collapsed to "< Back" link
+ * - Detail pages: "Home > Stable > HorseName", "Horse" until the name is read
+ * - Mobile (<768px): collapsed to "< Back" link; none on the horse page, whose own
+ *   "Back to Horse List" returns to the list as she left it (Equoria-ooh8s)
  */
 
-import { Link, useLocation } from 'react-router';
+import type { ReactNode } from 'react';
+import { Link, useLocation, useMatch } from 'react-router';
+import { useNameOfHorse } from '@/hooks/api/useNameOfHorse';
+import { isUnnamed } from '@/lib/horseNamePolicy';
 
 /** Override href for segments that don't have their own route */
 const routeHrefOverride: Record<string, string> = {
@@ -62,15 +66,24 @@ const routeLabels: Record<string, string> = {
   terms: 'Terms of Service',
   privacy: 'Privacy Policy',
   support: 'Support',
+  equip: 'Equip',
+  'allocate-stats': 'Allocate Stats',
 };
 
 interface Crumb {
-  label: string;
+  label: ReactNode;
   href: string;
+}
+
+/** The horse's name; a plain word while it is loading or the horse has none. */
+function HorseCrumbName({ id }: { id: number }) {
+  const name = useNameOfHorse(id);
+  return <>{name && !isUnnamed(name) ? name : 'Horse'}</>;
 }
 
 export function Breadcrumb() {
   const location = useLocation();
+  const isHorsePage = useMatch('/horses/:id') !== null;
   const segments = location.pathname.split('/').filter(Boolean);
 
   // Hub — no breadcrumb
@@ -81,7 +94,12 @@ export function Breadcrumb() {
 
   for (const segment of segments) {
     path += `/${segment}`;
-    const label = pathLabelOverrides[path] || routeLabels[segment] || decodeURIComponent(segment);
+    const horseId = /^\/horses\/(\d+)$/.exec(path)?.[1];
+    const label = horseId ? (
+      <HorseCrumbName id={Number(horseId)} />
+    ) : (
+      pathLabelOverrides[path] || routeLabels[segment] || decodeURIComponent(segment)
+    );
     const href = routeHrefOverride[segment] || path;
     crumbs.push({ label, href });
   }
@@ -92,15 +110,17 @@ export function Breadcrumb() {
   return (
     <>
       {/* Mobile: "< Back" link */}
-      <nav aria-label="Back navigation" className="md:hidden">
-        <Link
-          to={parentCrumb.href}
-          className="flex items-center gap-1 text-[0.8rem] text-[var(--text-secondary)] hover:text-[var(--gold-primary)] transition-colors"
-        >
-          <span>&lsaquo;</span>
-          <span>{parentCrumb.label}</span>
-        </Link>
-      </nav>
+      {!isHorsePage && (
+        <nav aria-label="Back navigation" className="md:hidden">
+          <Link
+            to={parentCrumb.href}
+            className="flex items-center gap-1 text-[0.8rem] text-[var(--text-secondary)] hover:text-[var(--gold-primary)] transition-colors"
+          >
+            <span>&lsaquo;</span>
+            <span>{parentCrumb.label}</span>
+          </Link>
+        </nav>
+      )}
 
       {/* Desktop: full breadcrumb trail */}
       <nav aria-label="Breadcrumb" className="hidden md:block">

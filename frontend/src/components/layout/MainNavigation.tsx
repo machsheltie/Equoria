@@ -12,7 +12,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useMatch } from 'react-router';
 import { Bell, LogOut, Mail, Settings } from 'lucide-react';
 import { useUnreadCount } from '@/hooks/api/useMessages';
 import { useGameNotifications } from '@/hooks/api/useGameNotifications';
@@ -91,6 +91,8 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
   // Unknown balance is "—", never a believable 0 (Equoria-bvddn.39); a real 0 stays 0.
   const displayMoney = user?.money == null ? '—' : `${user.money.toLocaleString()} EQ`;
   const showBreadcrumb = location.pathname !== '/';
+  // The horse page has its own way back, so on a phone the strip would stand empty.
+  const isHorsePage = useMatch('/horses/:id') !== null;
 
   return (
     <header ref={headerRef} role="banner" className="equoria-top-hud" data-testid="main-navigation">
@@ -212,7 +214,12 @@ const MainNavigation: React.FC<MainNavigationProps> = ({ onOpenNav, hideHamburge
 
       {/* Route breadcrumb trail — tucked beneath the HUD bar on spoke/detail pages */}
       {showBreadcrumb && (
-        <div className="equoria-top-hud__breadcrumb">
+        <div
+          className={cn(
+            'equoria-top-hud__breadcrumb',
+            isHorsePage && 'equoria-top-hud__breadcrumb--wide-only'
+          )}
+        >
           <div className="equoria-top-hud__breadcrumb-inner">
             <Breadcrumb />
           </div>
