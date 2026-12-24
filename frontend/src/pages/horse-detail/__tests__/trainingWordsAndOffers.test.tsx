@@ -1,8 +1,7 @@
 /**
  * Training words and offers (Equoria-iuh05): the Train button in Quick Actions
  * says when a horse on cooldown can train, a horse of 21 or older is offered no
- * trainer it could never use, the Training Status line is announced, and the
- * Training Grounds calls its number the training score.
+ * trainer it could never use, and the Training Status line is announced.
  *
  * Real components and React Query; the network boundary is stubbed with MSW.
  */
@@ -12,8 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/test/msw/server';
-import { MemoryRouter, MockAuthProvider } from '@/test/utils';
-import TrainingPage from '@/pages/TrainingPage';
+import { MemoryRouter } from '@/test/utils';
 import HorseActionBar from '../HorseActionBar';
 import OverviewTab from '../OverviewTab';
 import TrainingTab from '../TrainingTab';
@@ -191,19 +189,5 @@ describe('Training Status is announced', () => {
 
     await waitFor(() => expect(region).toHaveTextContent('Ready to train!'));
     expect(screen.getByTestId('training-status-line')).toBe(region);
-  });
-});
-
-describe('Training Grounds', () => {
-  it('says training raises the training score', () => {
-    renderWith(
-      <MockAuthProvider>
-        <TrainingPage />
-      </MockAuthProvider>
-    );
-
-    expect(
-      screen.getByText("Training raises your horse's training score in that discipline")
-    ).toBeInTheDocument();
   });
 });

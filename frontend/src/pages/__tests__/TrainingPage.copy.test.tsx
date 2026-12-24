@@ -1,7 +1,8 @@
 /**
  * Training Grounds words (Equoria-mn7ld). Weekly training raises the horse's
  * score in the discipline trained; the game has no caps or ceilings, so the
- * page claims neither stat gains nor higher limits.
+ * page claims neither stat gains nor higher limits. Equoria-iuh05: that number
+ * is called the training score, as on the Training tab.
  */
 
 import React from 'react';
@@ -36,7 +37,9 @@ describe('TrainingPage words (Equoria-mn7ld)', () => {
       "Each session builds your horse's skill in the discipline you train."
     );
     expect(page).toHaveTextContent('Each horse can train once every 7 days');
-    expect(page).toHaveTextContent("Training raises your horse's score in that discipline");
+    expect(page).toHaveTextContent(
+      "Training raises your horse's training score in that discipline"
+    );
     expect(page.textContent).not.toMatch(/potential|ceiling|primary stats|stat stacking/i);
   });
 });
