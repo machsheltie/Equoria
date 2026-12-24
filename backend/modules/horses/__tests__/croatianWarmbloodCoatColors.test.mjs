@@ -14,9 +14,9 @@
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At with the original
  * A/a share set at 0.4, so 12.3% of the bay-expressing horses roll as a seal brown coat (6.16% of
  * the breed) and the bay coats keep the rest (43.83%): Standard Bay 43.83 x 0.49 and so on. No
- * roan, dun, cream, silver or pinto are allowed, so no modifier on the seal brown base (Seal Brown
- * Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin) rolls; each of those four names is checked to
- * be absent. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together.
+ * roan, dun, cream, silver or pinto are allowed, so no modifier on the seal brown base rolls;
+ * every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
+ * Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested together.
  * Wild Bay has no shade weight.
  *
  * The fit reaches every target (the only gap is 4-decimal weight rounding, under 0.01 points), so
@@ -40,6 +40,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Croatian Warmblood.txt');
@@ -147,6 +148,10 @@ const blackShadeChecks = [
 ].map(check => ({ ...check, tolerance: 0.15, family: 'Black', familyPercent: blackTarget }));
 const shadeChecks = [...bayShadeChecks, ...chestnutShadeChecks, ...blackShadeChecks];
 
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Croatian Warmblood coat colors (Equoria-c1mts)', () => {
   let profile;
   let breedName;
@@ -178,6 +183,10 @@ describe('Croatian Warmblood coat colors (Equoria-c1mts)', () => {
       for (const name of sealModifierNames) {
         expect([name, sample.counts.has(name)]).toEqual([name, false]);
       }
+    });
+
+    it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+      expect([name, sample.counts.has(name)]).toEqual([name, false]);
     });
 
     it('rolls the families at the Q-DESK-660 default A targets: bay 50, chestnut 25, black 15, gray 10', () => {

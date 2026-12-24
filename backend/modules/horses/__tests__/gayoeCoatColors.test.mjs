@@ -9,8 +9,8 @@
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At, so about 14.7% of the
  * bay share (At/At and At/a) rolls as seal brown and the bay coats keep 85.3% (bayKept). The Bay 8 total
  * is the bay + seal brown total. The breed has no dun, roan or cream, so no modifier can sit on the seal
- * brown base: Seal Dun, Seal Brown Roan, Seal Buckskin and Seal Brown Dunskin are each checked by their
- * own name and never roll, and no roan is ever called Bay Roan.
+ * brown base: every seal brown modifier name the namer has (sealBrownModifierNames.mjs) is
+ * checked by its own name and never rolls, and no roan is ever called Bay Roan.
  *
  * Documented cost: none against the bead's listed families; the only gap is the Q-DESK-660 default for
  * the unknown share, checked below as a constants-only comparison (bead constants plus the default split
@@ -33,6 +33,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Gayoe.txt');
@@ -58,7 +59,9 @@ const chestnutNames = [
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 // every modifier on the seal brown base, each checked by its own name (none can roll in this breed)
-const sealModifierNames = ['Seal Dun', 'Seal Brown Roan', 'Seal Buckskin', 'Seal Brown Dunskin'];
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const sealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
 
 // Hard-coded from the bead (Equoria-a8ol3), percent of all horses.
 const beadChestnut = 39;

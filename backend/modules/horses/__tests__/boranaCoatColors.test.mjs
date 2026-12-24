@@ -16,7 +16,8 @@
  * Targets are percentages of the whole breed, hard-coded. The seed has no Grey, Cream, Dun, Roan, Pinto or Silver
  * allele pair, so only Bay, Seal Brown, Chestnut and Black coats roll (Seal Brown counts inside the Bay family of
  * the draw). Plain shares: Black 7.0005, Bay 79.638, Seal Brown 10.8615, Chestnut 2.5. Chestnut had one
- * shade before Equoria-j6cg4. Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin cannot roll, and each is checked by name.
+ * shade before Equoria-j6cg4. No seal brown modifier coat can roll;
+ * every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
  *
  * Streams, each on its own fixed arbitrary seed, sized so each tolerance is at least about 4 standard deviations of
  * sampling error (checked on five other seeds in a scratch run): family 0.3 points on 320,000 rolls; shade streams
@@ -33,6 +34,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Borana.txt', import.meta.url);
 const familyRolls = 320000;
@@ -164,6 +166,10 @@ const forcedProfile = (profile, loci) => {
   return forced;
 };
 
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Borana coat colors (Equoria-jpaka)', () => {
   let name;
   let profile;
@@ -261,5 +267,9 @@ describe('Borana coat colors (Equoria-jpaka)', () => {
   it('records the documented cost to the field description, naming the owner question', () => {
     expect(documentedCosts.question).toBe('Q-DESK-682');
     expect(documentedCosts.bayGameGenotypePercent).toBeLessThan(documentedCosts.bayFieldDescriptionPercent);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, allStreams().some(stream => stream.counts.has(name))]).toEqual([name, false]);
   });
 });

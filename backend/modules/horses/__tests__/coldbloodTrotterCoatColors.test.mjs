@@ -16,7 +16,8 @@
  * Targets are hard-coded percentages of the whole breed. The Bay family splits into Seal Brown
  * (At/At and At/a with E_, 6.503) and Bay (38.997 = 45.5 less that, the Q-DESK-672 At split kept
  * in proportion). The seed has no dun, roan, cream, silver, gray or pinto allele pair, so no
- * seal brown modifier coat may ever roll; each is checked by name.
+ * seal brown modifier coat may ever roll;
+ * every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
  *
  * Streams, each on its own fixed arbitrary seed (the bead date and the days after it, not selected
  * from a scan). Each is sized so its tolerance is at least about 4 standard deviations of the
@@ -31,6 +32,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Coldblood Trotter.txt', import.meta.url);
 const familyRolls = 450000;
@@ -129,6 +131,10 @@ function roll(profile, seed, rolls) {
   return { counts, flags, rolls };
 }
 
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Coldblood Trotter coat colors (Equoria-4tzfe, Equoria-wumgt)', () => {
   let name;
   let profile;
@@ -218,5 +224,9 @@ describe('Coldblood Trotter coat colors (Equoria-4tzfe, Equoria-wumgt)', () => {
       });
       expect([names, shadeTolerance < Math.min(...shifts)]).toEqual([names, true]);
     }
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, allStreams().some(stream => stream.counts.has(name))]).toEqual([name, false]);
   });
 });

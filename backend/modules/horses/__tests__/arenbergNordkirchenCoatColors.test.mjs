@@ -40,8 +40,8 @@
  *   Black Fading / Nonfading              10.512 each      0.15  4.9     0.063 / 0.086
  *   Seal Brown, each of 7 shades          0.886 each      0.15  16.0    0.017
  *
- * No Seal Brown Roan, Seal Dun, Seal Buckskin or Seal Brown Dunskin can roll in this seed (Roan rn/rn only, Dun
- * nd1/nd2 only, no Cream); each has a named zero check.
+ * No seal brown modifier coat can roll in this seed (Roan rn/rn only, Dun nd1/nd2 only, no Cream);
+ * every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
@@ -56,6 +56,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Arenberg-Nordkirchen.txt');
@@ -79,6 +80,10 @@ const onlyLoci = (profile, loci) => ({
   alleleWeights: Object.fromEntries(loci.map(locus => [locus, profile.alleleWeights[locus]])),
 });
 const within = (actual, expected, tol) => expect(Math.abs(actual - expected)).toBeLessThan(tol);
+
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
 
 describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
   let profile;
@@ -275,5 +280,9 @@ describe('Arenberg-Nordkirchen coat colors (Equoria-pkflz)', () => {
       ...sealNames,
     ]);
     expect([...shadeNames.keys()].filter(name => !known.has(name))).toEqual([]);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, shadeNames.has(name)]).toEqual([name, false]);
   });
 });

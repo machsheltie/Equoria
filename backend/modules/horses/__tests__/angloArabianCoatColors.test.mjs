@@ -13,9 +13,9 @@
  *     in the direction of IFCE-record counts (Equisearch, roughly 10% Grey), never to a quoted number.
  * Not changed here: Roan (waits on Dot color research, Q-DESK-752/684), white markings (Q-DESK-683), Sabino 1, Dun,
  * Frame, Champagne, Silver, dominant white (the linked W35/W37 route already lives in the founder-provenance rule),
- * agouti, extension, shades. There is no Roan, no true Dun and no double Cream in this breed, so the Seal Brown Roan, Seal
- * Dun, Seal Brown Dunskin and double-Cream coats cannot roll (each has a named zero check); Seal Buckskin is the one Cream
- * coat on the Seal Brown base (named check).
+ * agouti, extension, shades. There is no Roan, no true Dun and no double Cream in this breed, so the only seal brown
+ * modifier coat that may roll is Seal Buckskin, the one Cream coat on the Seal Brown base (named check); every other seal
+ * brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check. No double-Cream coat rolls.
  *
  * Coverage (fix round 2). Families with a shadeBias entry in the seed, with founder share (non-Grey, non-Cream horses, per
  * cent of all founders): Chestnut 23.333, Bay 26.831, Black 12.133, Seal Brown 4.368. Only Seal Brown is under 5 per cent,
@@ -60,6 +60,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Anglo-Arabian.txt');
@@ -126,6 +127,10 @@ const families = {
   black: { E_Extension: ['E/e', 'E/E'], A_Agouti: ['a/a'] },
   seal: { E_Extension: ['E/e', 'E/E'], A_Agouti: ['At/At', 'At/a'] },
 };
+
+// Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Buckskin'];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
 
 describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', () => {
   let profile;
@@ -359,5 +364,9 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.35, 'E/e': 0.42, 'E/E': 0.23 });
     expect(profile.markingBias.face).toEqual({ none: 0.25, star: 0.28, strip: 0.18, blaze: 0.17, snip: 0.12 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.45);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, sealNamesRolled.has(name) || wholeNames.has(name)]).toEqual([name, false]);
   });
 });

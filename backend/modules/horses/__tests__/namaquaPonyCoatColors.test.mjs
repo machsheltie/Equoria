@@ -14,8 +14,9 @@
  *
  * Seal brown (owner ruling 2026-12-11, Q-DESK-672): 20% of the A copies became At, so 14.67% of the
  * bay share (At/At and At/a) rolls as seal brown and the bay coats keep 85.33% (bayKept). The Bay 50
- * target is the bay + seal brown total. The breed has no dun, cream or roan, so there is no Seal Dun,
- * no Seal Brown Dunskin, no Seal Buckskin and no Seal Brown Roan; the test asserts none of them rolls.
+ * target is the bay + seal brown total. The breed has no dun, cream or roan, so no modifier can sit on the seal
+ * brown base: every seal brown modifier name the namer has (sealBrownModifierNames.mjs)
+ * has its own never-rolls check.
  *
  * No documented cost: the fit reaches every coat share above, so the rolled shares are pinned to those
  * targets themselves. The 50 / 25 / 15 / 10 split of the unknown 100 is the Q-DESK-660 default and is
@@ -38,6 +39,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Namaqua Pony.txt');
@@ -149,6 +151,10 @@ const sharePercent = (sample, names) =>
   (names.reduce((sum, name) => sum + (sample.counts.get(name) ?? 0), 0) / sample.rolls) * 100;
 const category = (sample, key) => ((sample.categories.get(key) ?? 0) / sample.rolls) * 100;
 
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Namaqua Pony coat colors (Equoria-8ho69)', () => {
   let profile;
   let breedName;
@@ -254,5 +260,9 @@ describe('Namaqua Pony coat colors (Equoria-8ho69)', () => {
     expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, family.counts.has(name) || shades.counts.has(name)]).toEqual([name, false]);
   });
 });

@@ -18,7 +18,9 @@
  *
  * Targets are hard-coded constants. Seal Brown (At/At and At/a with E_, 4.522) is part of the Bay
  * family (33.25); plain Bay is 28.728. The seed has no dun, roan, cream, silver or pinto allele
- * pair, so no seal brown modifier coat may roll; each is checked by name. Breeding keeps any
+ * pair, so no seal brown modifier coat may roll;
+ * every seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
+ * Breeding keeps any
  * non-lethal genotype whose alleles belong to the breed, so these are starting rolls only.
  *
  * Streams (Equoria-bllre; the real generator costs about 65 microseconds a horse under jest, the shade roll about 1):
@@ -66,6 +68,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Budyonny.txt', import.meta.url);
 const familyTolerance = 0.3;
@@ -281,6 +284,10 @@ function rollForced(profile, stream) {
   return { rolls, tallies, namesByShade, mismatches };
 }
 
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Budyonny coat colors (Equoria-juw85)', () => {
   let name;
   let profile;
@@ -398,5 +405,14 @@ describe('Budyonny coat colors (Equoria-juw85)', () => {
     expect(familyTolerance).toBeLessThanOrEqual(0.3);
     expect(shadeTolerance).toBeLessThanOrEqual(0.15);
     expect(multiples.filter(([, multiple]) => multiple < 4 - 1e-9)).toEqual([]);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([
+      name,
+      whole.counts.has(name) ||
+        named.names.has(name) ||
+        [...forced.values()].some(({ namesByShade }) => [...namesByShade.values()].some(names => names.has(name))),
+    ]).toEqual([name, false]);
   });
 });

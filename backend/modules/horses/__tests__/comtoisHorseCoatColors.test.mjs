@@ -16,8 +16,9 @@
  * Targets are percentages of the whole breed. Chestnut 55. Black 12.0015 splits into plain Black
  * 10.2013 and Silver Black 1.8002. Seal Brown (At/At and At/a with E_) 4.4865 splits into plain
  * 3.8135 and Silver Seal 0.673. Bay 28.512 splits into plain 24.2352 and Silver Bay 4.2768. The seed
- * has no dun, roan, cream, gray or pinto allele pair, so no seal brown modifier coat may roll; each
- * is checked by name. Silver shade keys (Silver Bay, Silver Black) are unchanged by this bead and
+ * has no dun, roan, cream, gray or pinto allele pair, so the only seal brown modifier coat that may roll is
+ * Silver Seal; every other seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls
+ * check. Silver shade keys (Silver Bay, Silver Black) are unchanged by this bead and
  * are not re-measured.
  *
  * Streams, each on its own fixed arbitrary seed, sized so each tolerance is at least about 4
@@ -32,6 +33,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Comtois horse.txt', import.meta.url);
 const familyRolls = 450000;
@@ -178,6 +180,10 @@ const forcedProfile = (profile, loci) => {
   return forced;
 };
 
+// Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
+const rollingSealModifierNames = ['Silver Seal'];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Comtois horse coat colors (Equoria-fx4xa)', () => {
   let name;
   let profile;
@@ -298,5 +304,9 @@ describe('Comtois horse coat colors (Equoria-fx4xa)', () => {
     expect(documentedCosts.silverAnyGamePercent).toBeLessThan(documentedCosts.silverBayThesisPercent);
     expect(documentedCosts.bayFamilyGamePercent).toBeLessThan(documentedCosts.bayFamilyThesisPercent);
     expect(documentedCosts.chestnutGamePercent).toBeGreaterThan(documentedCosts.chestnutThesisPercent);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, allStreams().some(stream => stream.counts.has(name))]).toEqual([name, false]);
   });
 });

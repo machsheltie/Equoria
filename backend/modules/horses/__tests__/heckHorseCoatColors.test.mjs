@@ -14,6 +14,7 @@
  * Documented cost: Grulla stays at half the starters and Bay Dun and Red Dun stay present, because the sources do not say
  * Bay Dun or Red Dun is absent; later steps and any attributed Bay Dun/Red Dun share await Stacey or Dot's research.
  * Seal Dun, the one seal brown modifier this profile rolls, has its own named check; it has a single shade (standard).
+ * Every other seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
  * Roan, buckskin, dunskin, silver and cream modifiers cannot roll (no Rn, Cr, Z; every starter is a Dun).
  *
  * Drives the real generator with the real seed profile and fixed seeds. Expected values are hard-coded and nothing in the seed
@@ -44,6 +45,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Heck horse.txt');
@@ -179,6 +181,10 @@ const failuresIn = (measured, group) =>
     .filter(check => check.group === group && !(check.deviation < check.cap))
     .map(check => `${check.label}: got ${check.got.toFixed(3)}, expected ${check.expected}, cap ${check.cap}`);
 
+// Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Dun'];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Heck horse seed (Equoria-1k5hh)', () => {
   let profile;
   let breedName;
@@ -298,5 +304,12 @@ describe('Heck horse phenotypes: dun families, shades and seal brown modifiers (
         ),
       ]).toEqual([modifier, false]);
     }
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([
+      name,
+      [rolled.main, rolled.sealDun].some(stream => [...stream.names.keys()].some(key => key.startsWith(`${name}|`))),
+    ]).toEqual([name, false]);
   });
 });

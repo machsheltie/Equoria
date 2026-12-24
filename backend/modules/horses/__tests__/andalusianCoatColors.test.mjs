@@ -190,7 +190,7 @@ describe('Andalusian coat colors (Equoria-bdfp3)', () => {
     );
   });
 
-  it('pins the Seal Brown modifier coats that exist by name', () => {
+  it('pins the Dun, Buckskin, Perlino and Dunskin Seal Brown coats by name', () => {
     const rng = () => 0.5;
     const seal = {
       E_Extension: 'E/e',

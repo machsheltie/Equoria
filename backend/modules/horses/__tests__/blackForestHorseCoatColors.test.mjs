@@ -19,7 +19,8 @@
  * Phenotype checks (real generator and namer): Chestnut shades, Bay shades, Black shades and the 6 Seal Brown shades are
  * checked within their family on forced-loci streams at 0.15 points; Silver shows only on a Bay, Black or Seal Brown base (Silver
  * Bay, Silver Black, Silver Seal) and never on Chestnut, and Silver Seal, the one seal brown modifier this profile can roll,
- * has its own named check. Roan, dun, buckskin, dunskin and cream modifiers cannot roll (no Rn, no Cr, nd1/nd2 only).
+ * has its own named check. Every other seal brown modifier name the namer has (sealBrownModifierNames.mjs)
+ * has its own never-rolls check. Roan, dun, buckskin, dunskin and cream modifiers cannot roll (no Rn, no Cr, nd1/nd2 only).
  * Documented cost: the shares still stay short of the reported 98% Chestnut base and 0.8% Silver; later steps await Stacey, since
  * the figures come from one program and one sample, not a studbook count.
  *
@@ -54,6 +55,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Black Forest Horse.txt');
@@ -237,6 +239,10 @@ const failuresIn = (measured, group) =>
     .filter(check => check.group === group && !(check.deviation < check.cap))
     .map(check => `${check.label}: got ${check.got.toFixed(3)}, expected ${check.expected}, cap ${check.cap}`);
 
+// Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
+const rollingSealModifierNames = ['Silver Seal'];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Black Forest Horse coat colors (Equoria-gfn41)', () => {
   let profile;
   let breedName;
@@ -376,5 +382,12 @@ describe('Black Forest Horse phenotypes: shades, Silver and seal brown modifiers
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, [rolled.main, rolled.seal, rolled.silverSeal].some(stream => stream.names.has(name))]).toEqual([
+      name,
+      false,
+    ]);
   });
 });

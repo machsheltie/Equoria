@@ -18,9 +18,9 @@
  * any base; the remaining 98.5 percent is split by genotype, and one-copy Cream (1 percent) turns
  * Black into Smoky Black, Bay into Buckskin, Chestnut into Palomino and Seal Brown into Seal
  * Buckskin. Plain (no Cream, no Grey) shares: Black 47.7827, Bay 27.285, Seal Brown 4.6897,
- * Chestnut 17.7575. The seed has no dun, roan, pinto or silver allele pair, so Seal Brown Roan,
- * Seal Dun and Seal Brown Dunskin may never roll; each is checked by name. Seal Buckskin is a Cream
- * coat and rolls only with Cream.
+ * Chestnut 17.7575. The seed has no dun, roan, pinto or silver allele pair, so the only seal brown modifier coat
+ * that may roll is Seal Buckskin, a Cream coat that rolls only with Cream; every other seal brown modifier name the namer
+ * has (sealBrownModifierNames.mjs) has its own never-rolls check.
  *
  * Streams, each on its own fixed arbitrary seed, sized so each tolerance is at least about 4
  * standard deviations of sampling error (checked on five other seeds in a scratch run): family 0.3
@@ -41,6 +41,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Canadian horse.txt', import.meta.url);
 const familyRolls = 480000;
@@ -196,6 +197,10 @@ const forcedProfile = (profile, loci) => {
   return forced;
 };
 
+// Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Buckskin'];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Canadian horse coat colors (Equoria-jpvze)', () => {
   let name;
   let profile;
@@ -327,5 +332,9 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
   it('records the documented cost to the association description, naming the owner question', () => {
     expect(documentedCosts.question).toBe('Q-DESK-682');
     expect(documentedCosts.blackGameGenotypePercent).toBeLessThan(documentedCosts.blackDescriptionPercent);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, allStreams().some(stream => stream.counts.has(name))]).toEqual([name, false]);
   });
 });

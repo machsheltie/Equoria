@@ -179,7 +179,7 @@ describe('Paso Fino coat colors (Equoria-hnino)', () => {
     expect(Math.abs(share(roanStream.roan, roanStream.rolls) - 1.74)).toBeLessThan(0.17);
   });
 
-  it('pins the Seal Brown modifier coats that exist by name', () => {
+  it('pins the Roan, Dun, Buckskin and Dunskin Seal Brown coats by name', () => {
     const rng = () => 0.5;
     const seal = {
       E_Extension: 'E/e',

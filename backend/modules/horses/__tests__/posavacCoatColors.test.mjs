@@ -71,8 +71,8 @@
  * rolls 5, 4, 2 of 11 slots (light 45.4545%, standard 36.3636%, dark 18.1818% of the family; the Red Roan forced stream is 1.8M rolls, up from 1.6M, so the 4 sampling-deviation sizing rule still holds for the wider shares) and Blue Roan (0.4, 0.4, 0.2) rolls 4, 4, 2 of 10; the six Seal Brown names
  * roll 1/6 each.
  * Seals and modifiers: the six plain Seal Brown shades (Standard, Dark, Light, Black, Mahogany, Chocolate Seal Brown) roll by
- * name; Seal Brown Roan has its own share check; Seal Buckskin, Seal Dun, Seal Brown Dunskin, Seal Perlino, Seal Pearl, Mushroom Seal
- * Brown, Sable, Seal Brown Pearl Cream, Silver Seal and Silver Seal Brown Dun cannot roll and each has its own never-rolls check.
+ * name; Seal Brown Roan has its own share check; every other seal brown modifier name the namer has (sealBrownModifierNames.mjs)
+ * cannot roll and each has its own never-rolls check.
  * Seeds: whole-breed stream 20261281, forced streams 20261282, 20261283 and 20261284 (fixed arbitrary values, never picked until a test
  * passed; five other seeds were tried by scratch script and all checks passed on each).
  * Runtime about 120 s whole file (beforeAll timeout about 2x the measured 115 s).

@@ -17,8 +17,9 @@
  *   Seal Brown shades 0.7289 each (six shades, equal)
  * Seal brown is only At/At and At/a (A/At shows bay). The dun share is far too small to read the base split from the main stream, so a stream with
  * D/nd2 forced and gray off checks the dun bases within the family (Red Dun 30, Grulla 28,
- * Bay Dun 35.84, Seal Dun 6.16 percent of dun). No cream or roan locus is open, so Seal Buckskin,
- * Seal Brown Dunskin and Seal Brown Roan never roll; each is checked by its own name.
+ * Bay Dun 35.84, Seal Dun 6.16 percent of dun). No cream or roan locus is open, so Seal Dun is the only seal brown
+ * modifier that rolls; every other seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own
+ * never-rolls check.
  *
  * Tolerances: family 0.3 points on a 100,000-roll stream, shade 0.15 points on its own 400,000-roll stream. A 0.05 change
  * of any shade weight moves that shade by more than 0.3 points, so these detect it.
@@ -36,6 +37,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Hequ horse.txt');
@@ -62,7 +64,9 @@ const chestnutNames = [
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
 const dunNames = ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun'];
-const absentSealModifiers = ['Seal Buckskin', 'Seal Brown Dunskin', 'Seal Brown Roan'];
+// Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Dun'];
+const absentSealModifiers = absentSealBrownModifierNames(rollingSealModifierNames);
 
 const rollStream = (profile, seed, mutate, rolls = defaultRolls) => {
   const rng = seededRng(seed);
@@ -193,6 +197,13 @@ describe('Hequ horse coat colors (Equoria-0bo81)', () => {
       'Red Dun',
       'Seal Brown',
       'Seal Dun',
+    ]);
+  });
+
+  it.each(absentSealModifiers)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, [familyStream, shadeStream, dunStream].some(stream => stream.counts.has(name))]).toEqual([
+      name,
+      false,
     ]);
   });
 });

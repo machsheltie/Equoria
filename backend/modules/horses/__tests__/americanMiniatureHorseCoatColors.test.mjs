@@ -83,7 +83,7 @@ const sealBrownNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-// every modifier on the seal brown base, by its own name
+// four modifiers on the seal brown base, by name (the genes can roll others, not listed here)
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
 const chestnutNames = [
   'Standard Chestnut',
@@ -283,7 +283,7 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     within(['Copper Buckskin'], buckskin, 0.1);
   });
 
-  it('rolls every modifier on the seal brown base, each by its own name', () => {
+  it('rolls the Roan, Dun, Buckskin and Dunskin seal brown modifiers, each by its own name', () => {
     for (const modifier of sealModifierNames) {
       expect([modifier, (shade.named.get(modifier) ?? 0) > 0]).toEqual([modifier, true]);
     }

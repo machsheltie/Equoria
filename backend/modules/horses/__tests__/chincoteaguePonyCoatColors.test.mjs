@@ -17,8 +17,9 @@
  * 0.482), Smoky Black 2.012, double cream 1.102 (Cremello, Perlino, Smoky Cream, Seal Perlino).
  * Wild Bay rolls rarely. Dark and Liver Chestnut share one shade weight and split it evenly, so the two are tested
  * together. No gray, dun, roan, silver, champagne or leopard, so none
- * of the seal brown modifiers except Seal Buckskin and Seal Perlino (cream) may roll; each is checked
- * by name. Breeding keeps any non-lethal genotype whose alleles belong to the breed, so this covers
+ * of the seal brown modifiers except Seal Buckskin and Seal Perlino (cream) may roll; every other
+ * seal brown modifier name the namer has (sealBrownModifierNames.mjs) has its own never-rolls check.
+ * Breeding keeps any non-lethal genotype whose alleles belong to the breed, so this covers
  * starting horses only.
  *
  * DOCUMENTED COST (Q-DESK-664 / Q-DESK-667, cream fit): cream rolls on every base coat, so Smoky
@@ -40,6 +41,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Chincoteague pony.txt', import.meta.url);
 const familyRolls = 450000;
@@ -160,6 +162,10 @@ const tolerance = (percent, rolls, cap) => {
   return Math.min(cap, Math.ceil(sigmas * Math.sqrt((p * (1 - p)) / rolls) * 10000) / 100);
 };
 
+// Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
+const rollingSealModifierNames = ['Seal Buckskin', 'Seal Perlino'];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
+
 describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
   let name;
   let profile;
@@ -277,5 +283,9 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
       'Wild Buckskin',
       'Wild Perlino',
     ]);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+    expect([name, familyStream.counts.has(name) || shadeStream.counts.has(name)]).toEqual([name, false]);
   });
 });

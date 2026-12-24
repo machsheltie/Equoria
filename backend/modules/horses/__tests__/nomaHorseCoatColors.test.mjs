@@ -36,6 +36,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Noma horse.txt', import.meta.url);
 const { name, profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Noma horse.txt');
@@ -99,6 +100,10 @@ const total = counts => Object.values(counts).reduce((sum, value) => sum + value
 const greyNames = counts => Object.keys(counts).filter(key => key.endsWith('Grey'));
 const within = (counts, names, percent, tolerance) =>
   expect([names, Math.abs(share(counts, names) - percent) < tolerance]).toEqual([names, true]);
+
+// Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
+const rollingSealModifierNames = [];
+const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
 
 describe('Noma horse founder coats (Equoria-nixgi)', () => {
   it('parses the Noma horse seed and carries the stepped weights', () => {
@@ -209,7 +214,7 @@ describe('Noma horse founder coats (Equoria-nixgi)', () => {
       within(counts, [shade], 10 / 6, shadeTolerance);
     }
     // No modifier on the seal brown base can roll: no roan, dun, buckskin or dunskin coat exists.
-    for (const absent of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin']) {
+    for (const absent of absentSealModifierNames) {
       expect(counts[absent] ?? 0).toBe(0);
     }
     expect(greyNames(counts)).toEqual([]);
