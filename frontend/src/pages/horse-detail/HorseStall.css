@@ -2,25 +2,33 @@
  * The stall at the top of the horse page (Equoria-mz0at.12; horsepage.jpg).
  * Places, colors and the drawn room are the HORSE STALL block in tokens.css.
  *
+ *   stall-front        horse-stall, then the strip (horsePage.css) with its __stats
  *   horse-stall        __room > __back, __scene, __door, __actions
  *     __scene          __painting, __horse (--young) > __layer, stall-rosettes
+ *     __painting       __painted, or __drawn until there is a painting
  *   stall-door         the plate, __owner, __tags
- *   stall-nameplate    __heading, __name, __pencil, __facts; --editing > __form
+ *   stall-nameplate    __heading, __name, __pencil, __facts; --editing > __form; --blank
  *   stall-rosettes     __peg (--large) > stall-rosette (--gold, --blue, --red, --yellow)
  *
- * From 1024 px the window's height limits the room's width, so the painting and
- * the buttons on it end above the menu ribbon (Q-DESK-982 A); timber wall fills
- * the sides. Places inside the room are shares of the room (cqw).
+ * The window's height limits the room, so the plate and the buttons end above the
+ * menu ribbon (Q-DESK-982 A). A computer makes the whole room smaller and a tablet
+ * the painting, with timber wall at the sides; a phone shows only the painting's
+ * lower part. Places inside the room are shares of the room (cqw).
  *
- * What keeps the horse uncovered: up to 1023 px the plate, tags and buttons are
- * under the painting. From 1024 px the plate, the horse and the rosettes each
- * have their own part of the width, so a plate that grows only moves up its own.
+ * What keeps the horse uncovered: on a phone and a tablet the plate, tags and
+ * buttons are under the painting. On a computer the plate, the horse and the
+ * rosettes each have their own part of the width, so a plate that grows only
+ * moves up its own.
+ *
+ * The three layouts change at 40rem and 64rem (640 and 1024 px), so a player with
+ * large text in the browser gets the roomier one.
  */
 
 /* ── The room ──────────────────────────────────────────────────────── */
 
 .horse-stall {
   container-type: inline-size;
+  background: var(--horse-stall-side-wall);
   color: var(--text-primary);
   font-family: var(--font-body);
 }
@@ -30,11 +38,16 @@
 }
 
 /* Its own stacking order, so nothing in the painting can cover the back link,
-   the plate or the buttons. */
+   the plate or the buttons. On a phone it is as high as the window leaves, and
+   the painting's top is cut off. */
 .horse-stall__scene {
   position: relative;
   isolation: isolate;
-  aspect-ratio: var(--horse-stall-shape);
+  height: clamp(
+    min(var(--horse-stall-smallest-height), 133.33cqw),
+    100svh - var(--horse-stall-bars) - var(--horse-stall-below),
+    133.33cqw
+  );
   overflow: hidden;
 }
 
@@ -43,21 +56,34 @@
   z-index: 1;
   top: var(--space-2);
   left: var(--space-2);
-  padding-inline: var(--space-4);
+  max-width: calc(100% - var(--horse-stall-rosettes-width) - 3 * var(--space-2));
+  padding-inline: var(--space-3);
 }
 
-/*
- * The painting is one layer behind everything. Its parts below stand in for the
- * painted stall and are drawn by eye, not measured.
- */
+/* The painting is one layer behind everything, standing on the bottom edge. */
 .horse-stall__painting {
+  position: absolute;
+  isolation: isolate;
+  inset: auto 0 0;
+  aspect-ratio: var(--horse-stall-shape);
+}
+
+.horse-stall__painted {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The parts below stand in for the painted stall and are drawn by eye. */
+.horse-stall__drawn {
   position: absolute;
   inset: 0;
   background: var(--horse-stall-wall);
 }
 
 /* The beam across the top and a post at each side. */
-.horse-stall__painting::before {
+.horse-stall__drawn::before {
   position: absolute;
   z-index: 1;
   inset: 0;
@@ -69,7 +95,7 @@
 }
 
 /* Stone flags. */
-.horse-stall__painting::after {
+.horse-stall__drawn::after {
   position: absolute;
   inset: auto 0 0;
   height: 27%;
@@ -177,7 +203,7 @@
   position: absolute;
   top: var(--horse-stall-rosettes-top);
   right: var(--horse-stall-rosettes-right);
-  left: var(--horse-stall-rosettes-left);
+  width: var(--horse-stall-rosettes-width);
   display: grid;
   grid-template-columns: 1.25fr repeat(3, 1fr);
   height: var(--horse-stall-rosettes-height);
@@ -227,6 +253,19 @@
 
 .stall-rosettes__peg--large .stall-rosette {
   height: 100%;
+}
+
+/* A painted ribbon with its count laid over it. */
+.stall-rosette--painted {
+  display: grid;
+}
+
+.stall-rosette--painted > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 
 .stall-rosette--gold {
@@ -291,7 +330,7 @@
 
 .stall-rosette__count {
   fill: var(--horse-page-brass-ink);
-  font-size: 19px;
+  font-size: var(--horse-stall-rosette-count);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-anchor: middle;
@@ -305,13 +344,15 @@
 
 /* Under the painting it is a timber rail. */
 .horse-stall__door {
-  padding: var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border-top: 2px solid var(--horse-page-groove);
   background: var(--horse-stall-timber);
 }
 
 .stall-door {
+  container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-2);
   max-width: 30rem;
@@ -337,15 +378,24 @@
   max-width: 100%;
 }
 
-/* Brass, screwed to the wood at each end. */
+/* Brass, screwed to the wood at each end. The painted plate, once there is one,
+   is laid over it as a border picture. */
 .stall-nameplate {
+  --plate-side: var(--space-5);
+  --screw-side: var(--space-2);
+  --name-size: var(--text-3xl);
+  --long-name-size: clamp(1rem, 5.4cqi, var(--text-lg));
+  /* What the lettering cannot use: both sides, the edge, and any pencil. */
+  --plate-taken: calc(2 * var(--plate-side) + 4px);
+
   position: relative;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  padding: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--plate-side);
   border: 2px solid var(--horse-page-brass-edge);
   border-radius: var(--horse-page-focus-radius);
+  border-image: var(--horse-stall-plate-image) 30% fill / 1 / 0 stretch;
   background: var(--horse-page-brass);
   box-shadow:
     inset 0 0 0 2px var(--gold-bright),
@@ -355,11 +405,26 @@
   text-align: center;
 }
 
+.stall-nameplate:has(.stall-nameplate__pencil) {
+  --plate-taken: calc(2 * var(--plate-side) + 4px + 34px);
+}
+
+/* A long name needs the width: less padding, and the screws move out. */
+.stall-nameplate:has(.stall-nameplate__name--long) {
+  --plate-side: var(--space-4);
+  --screw-side: var(--space-1);
+}
+
+/* Holds the plate's place while there is no horse. */
+.stall-nameplate--blank {
+  min-height: calc(2rem + 1.35 * var(--text-sm) + 2 * var(--space-3) + 6px);
+}
+
 .stall-nameplate::before,
 .stall-nameplate::after {
   position: absolute;
   top: calc(50% - 4px);
-  left: 9px;
+  left: var(--screw-side);
   width: 8px;
   height: 8px;
   border-radius: var(--radius-circle);
@@ -376,7 +441,7 @@
 }
 
 .stall-nameplate::after {
-  right: 9px;
+  right: var(--screw-side);
   left: auto;
 }
 
@@ -387,12 +452,19 @@
   gap: var(--space-1);
 }
 
-/* The name stays in the middle of the plate; the pencil sits at its end. */
+/* The name stays in the middle of the plate; the pencil sits at its end. The
+   lettering shrinks until the longest word fits on a line: in this typeface words
+   average up to 0.7em a letter, and a wide letter takes about 0.55em more. Only a
+   word that cannot fit at the size of reading text is broken. */
 .stall-nameplate__name {
   min-width: 0;
   margin: 0;
   font-family: var(--font-entity);
-  font-size: var(--text-3xl);
+  font-size: clamp(
+    min(1rem, 24px),
+    (100cqi - var(--plate-taken)) / (var(--longest-word) * 0.7 + var(--wide-letters) * 0.55),
+    var(--name-size)
+  );
   font-weight: 400;
   font-synthesis: none;
   line-height: 1.1;
@@ -402,7 +474,7 @@
 }
 
 .stall-nameplate__name--long {
-  font-size: var(--text-lg);
+  --name-size: var(--long-name-size);
 }
 
 .stall-nameplate__name--unnamed {
@@ -447,6 +519,7 @@
 .stall-nameplate--editing {
   padding: var(--space-4);
   border-color: var(--gold-primary);
+  border-image: none;
   background: var(--horse-page-ground);
   box-shadow: 0 4px 10px var(--horse-stall-cast);
   color: var(--text-secondary);
@@ -478,16 +551,51 @@
   gap: var(--space-2);
 }
 
+.stall-nameplate__buttons .horse-page-button {
+  padding-inline: var(--space-4);
+}
+
 /* ── The five buttons' place ───────────────────────────────────────── */
 
 .horse-stall__actions {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   background: var(--horse-page-slate);
+}
+
+/* ── The strip's stats ─────────────────────────────────────────────── */
+
+.stall-front__stats .horse-page-engraved__label {
+  text-transform: capitalize;
+}
+
+/* With large text, fewer than ten across on a computer too. */
+@media (min-width: 1024px) and (max-width: 63.99rem) {
+  .stall-front__stats.horse-page-engraved {
+    grid-template-columns: repeat(auto-fit, minmax(max(4rem, 18%), 1fr));
+  }
 }
 
 /* ── Wider screens ─────────────────────────────────────────────────── */
 
-@media (min-width: 640px) {
+@media (min-width: 40rem) {
+  /* A low window makes the painting narrower, so nothing of it is cut off. */
+  .horse-stall__scene {
+    --scene-fit: max(
+      var(--horse-stall-smallest-height),
+      100svh - var(--horse-stall-bars) - var(--horse-stall-below)
+    );
+
+    width: min(100%, var(--scene-fit) / 0.75);
+    height: auto;
+    margin-inline: auto;
+    aspect-ratio: var(--horse-stall-shape);
+  }
+
+  .horse-stall a.horse-stall__back {
+    max-width: none;
+    padding-inline: var(--space-4);
+  }
+
   .horse-stall__window {
     top: 20%;
     left: 4.5%;
@@ -515,11 +623,7 @@
   }
 }
 
-@media (min-width: 1024px) {
-  .horse-stall {
-    background: var(--horse-stall-side-wall);
-  }
-
+@media (min-width: 64rem) {
   /*
    * On a short laptop screen the room is a little lower than the painting, and
    * the painting keeps its bottom edge: at most 12% of the rafters is cut off
@@ -540,6 +644,7 @@
   .horse-stall__scene {
     position: absolute;
     inset: auto 0 0;
+    width: auto;
   }
 
   .horse-stall__gate {
@@ -594,25 +699,17 @@
     background: none;
   }
 
-  .stall-nameplate__name {
-    font-size: var(--text-2xl);
+  /* The plate is narrow here: a long word needs the width. */
+  .stall-nameplate {
+    --plate-side: var(--space-4);
+    --screw-side: var(--space-1);
+    --name-size: clamp(var(--text-2xl), 8cqi, 2.25rem);
+    --long-name-size: var(--text-base);
   }
 
-  .stall-nameplate__name--long {
-    font-size: var(--text-base);
-  }
-
-  /* A long name needs the plate's width: less padding, and the screws move out. */
-  .stall-nameplate:has(.stall-nameplate__name--long) {
-    padding-inline: 1.25rem;
-  }
-
-  .stall-nameplate:has(.stall-nameplate__name--long)::before {
-    left: 5px;
-  }
-
-  .stall-nameplate:has(.stall-nameplate__name--long)::after {
-    right: 5px;
+  /* On a low window the open form needs the room up to the back link. */
+  .stall-door:has(.stall-nameplate--editing) .stall-door__tags {
+    display: none;
   }
 
   .horse-stall__actions {

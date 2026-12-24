@@ -106,6 +106,18 @@ describe('StallNameplate: what it says', () => {
     expect(heading).toHaveClass('stall-nameplate__name--long');
   });
 
+  it.each([
+    ['Thunder', '7', '0'],
+    ['Moonlight on Water', '9', '1'],
+    ['Mammamia', '8', '4'],
+    ['BUCEPHALUS', '10', '9'],
+  ])('tells the lettering how wide the longest word of %s is', (name, letters, wide) => {
+    renderVisitor({ name });
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.style.getPropertyValue('--longest-word')).toBe(letters);
+    expect(heading.style.getPropertyValue('--wide-letters')).toBe(wide);
+  });
+
   it('hangs the tags it is given', () => {
     renderVisitor({ children: <span>Excellent</span> });
     expect(screen.getByText('Excellent')).toBeInTheDocument();

@@ -12,6 +12,7 @@
 import { useHorseCompetitionHistory } from '@/hooks/api/useHorseCompetitionHistory';
 import type { ShowRecordValues } from './ShowRecordLine';
 import './HorseStall.css';
+import { stallArt, type RosetteColor, type StallArtPicture } from './stallArt';
 
 type StallRecord = Pick<ShowRecordValues, 'wins' | 'secondPlaces' | 'thirdPlaces'>;
 
@@ -30,9 +31,26 @@ const pleatFolds = Array.from({ length: pleats }, (_, i) => {
   return `M${(30 + 15 * x).toFixed(2)} ${(28 + 15 * y).toFixed(2)}L${(30 + 23 * x).toFixed(2)} ${(28 + 23 * y).toFixed(2)}`;
 }).join('');
 
-type RosetteColor = 'gold' | 'blue' | 'red' | 'yellow';
+interface RosetteProps {
+  color: RosetteColor;
+  count?: number;
+  /** The painted ribbon; drawn here until there is one. */
+  art?: StallArtPicture;
+}
 
-function Rosette({ color, count }: { color: RosetteColor; count?: number }) {
+export function Rosette({ color, count, art = stallArt.rosettes?.[color] }: RosetteProps) {
+  if (art) {
+    return (
+      <div className="stall-rosette stall-rosette--painted" data-testid={`stall-rosette-${color}`}>
+        <img src={art.src} width={art.width} height={art.height} alt="" draggable={false} />
+        {count !== undefined && (
+          <svg viewBox="0 0 60 100">
+            <RosetteCount count={count} />
+          </svg>
+        )}
+      </div>
+    );
+  }
   return (
     <svg
       className={`stall-rosette stall-rosette--${color}`}
@@ -52,18 +70,24 @@ function Rosette({ color, count }: { color: RosetteColor; count?: number }) {
           d="M30 17.5l3 7 7.5.6-5.7 4.9 1.8 7.4-6.6-4-6.6 4 1.8-7.4-5.7-4.9 7.5-.6z"
         />
       ) : (
-        <text
-          className={
-            count > 99 ? 'stall-rosette__count stall-rosette__count--wide' : 'stall-rosette__count'
-          }
-          x="30"
-          y="28"
-          dy="0.36em"
-        >
-          {count > 99 ? '99+' : count}
-        </text>
+        <RosetteCount count={count} />
       )}
     </svg>
+  );
+}
+
+function RosetteCount({ count }: { count: number }) {
+  return (
+    <text
+      className={
+        count > 99 ? 'stall-rosette__count stall-rosette__count--wide' : 'stall-rosette__count'
+      }
+      x="30"
+      y="28"
+      dy="0.36em"
+    >
+      {count > 99 ? '99+' : count}
+    </text>
   );
 }
 

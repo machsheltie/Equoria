@@ -147,29 +147,33 @@ Gradients are listed by their color stops, top to bottom.
 ## 6. Horse Stall
 
 Defined in `tokens.css` under `HORSE STALL` (Equoria-mz0at.12; Q-DESK-922). The
-stall at the top of the horse page. Every place is a share of the painting, so
-these are the numbers to set when the painted stalls arrive (Equoria-uoww); the
-drawn room goes then. Used by `pages/horse-detail/HorseStall.css`; the four signs
+stall at the top of the horse page. Places are shares of the painting, so these
+are the numbers to set when the painted stalls arrive (Equoria-uoww); the drawn
+room goes then. The files themselves are named in `pages/horse-detail/stallArt.ts`.
+Three values below are for phone, tablet and computer. They change at `40rem` and
+`64rem`: 640 and 1024px, or later when the player's browser text is larger. Used by `pages/horse-detail/HorseStall.css`; the four signs
 (`HorseChapters.css`, Equoria-mz0at.13) borrow the timber, frame and cast shadow.
 Slate and brass come from section 5.
 
-| Token                                                                                       | Value                                             | Applies to                                    |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------- |
-| `--horse-stall-shape`                                                                       | `3 / 4`; `4 / 3` from 640px; `16 / 9` from 1024px | The painting                                  |
-| `--horse-stall-horse-side-left`, `-side-right`                                              | `4%`, `4%`; `22%`, `22%`; `35%`, `31%`            | Clear space beside the horse                  |
-| `--horse-stall-horse-ground`, `-horse-height`                                               | `16%`, `62%`; `16%`, `68%`; `19%`, `63%`          | Where the hooves stand, and the tallest horse |
-| `--horse-stall-foal-size`                                                                   | `0.72`                                            | A foal's share of that height                 |
-| `--horse-stall-rosettes-left`, `-right`, `-top`, `-height`                                  | shares per size                                   | The rosettes on the wall                      |
-| `--horse-stall-bars`                                                                        | top bar and menu ribbon                           | Kept clear on a short laptop screen           |
-| `--horse-stall-shadow`, `--horse-stall-glow`                                                | soft ellipses                                     | Under the hooves; behind the horse            |
-| `--horse-stall-gold`, `-blue`, `-red`, `-yellow` (`-shade`, `-light`)                       | ribbon colors                                     | Title, first, second, third                   |
-| `--horse-stall-rosette-middle`                                                              | `#fbf4df`                                         | Behind the count                              |
-| `--horse-stall-wall`, `-timber`, `-post`, `-floor`, `-straw`, `-night`, `-gate`, `-lantern` | gradients, one line drawing                       | The room, drawn until it is painted           |
-| `--horse-stall-smallest-height`                                                             | `460px` from 1024px                               | The room is never lower than this             |
-| `--horse-stall-side-wall`                                                                   | gradients                                         | Plain timber beside a width-limited room      |
-| `--horse-stall-frame`, `-frame-lit`, `-cast`                                                | woodwork colors                                   | Edges and cast shadow                         |
-| `--horse-stall-night-glow`, `-lantern-glow`                                                 | soft colors                                       | Light from the window and lantern             |
-| `--horse-stall-brass-shine`, `-brass-wash`, `-screw`, `-screw-slot`                         | brass colors                                      | Nameplate lettering, pencil hover and screws  |
+| Token                                                                                       | Value                                                         | Applies to                                              |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `--horse-stall-shape`                                                                       | `3 / 4`; `4 / 3`; `16 / 9`                                    | The painting                                            |
+| `--horse-stall-horse-side-left`, `-side-right`                                              | `4%`, `4%`; `22%`, `22%`; `35%`, `31%`                        | Clear space beside the horse                            |
+| `--horse-stall-horse-ground`, `-horse-height`                                               | by the width, under the back link; `16%`, `68%`; `19%`, `63%` | Where the hooves stand, and the tallest horse           |
+| `--horse-stall-foal-size`                                                                   | `0.72`                                                        | A foal's share of that height                           |
+| `--horse-stall-rosettes-width`, `-right`, `-top`, `-height`, `--horse-stall-rosette-count`  | a 44px row at the top right; shares                           | The rosettes on the wall, and the size of their numbers |
+| `--horse-stall-bars`                                                                        | top bar and menu ribbon                                       | Kept clear, so the buttons end above the ribbon         |
+| `--horse-stall-below`                                                                       | `13.5rem`                                                     | Phone and tablet: room for plate, tags and buttons      |
+| `--horse-stall-shadow`, `--horse-stall-glow`                                                | soft ellipses                                                 | Under the hooves; behind the horse                      |
+| `--horse-stall-gold`, `-blue`, `-red`, `-yellow` (`-shade`, `-light`)                       | ribbon colors                                                 | Title, first, second, third                             |
+| `--horse-stall-rosette-middle`                                                              | `#fbf4df`                                                     | Behind the count                                        |
+| `--horse-stall-wall`, `-timber`, `-post`, `-floor`, `-straw`, `-night`, `-gate`, `-lantern` | gradients, one line drawing                                   | The room, drawn until it is painted                     |
+| `--horse-stall-smallest-height`                                                             | `18.75rem`; `20rem`; `25rem`                                  | The room is never lower than this                       |
+| `--horse-stall-plate-image`                                                                 | `none`                                                        | The painted nameplate, when it arrives                  |
+| `--horse-stall-side-wall`                                                                   | gradients                                                     | Plain timber beside a width-limited room                |
+| `--horse-stall-frame`, `-frame-lit`, `-cast`                                                | woodwork colors                                               | Edges and cast shadow                                   |
+| `--horse-stall-night-glow`, `-lantern-glow`                                                 | soft colors                                                   | Light from the window and lantern                       |
+| `--horse-stall-brass-shine`, `-brass-wash`, `-screw`, `-screw-slot`                         | brass colors                                                  | Nameplate lettering, pencil hover and screws            |
 
 ---
 
@@ -241,3 +245,4 @@ section 5.
 | 2026-12-22 | Horse Stall tokens (Equoria-mz0at.12)                                                      |
 | 2026-12-22 | Stable Home tokens (Equoria-7ho8q.5)                                                       |
 | 2026-12-23 | Stall fits the window height; raw stall colors became tokens (Equoria-mz0at.13)            |
+| 2026-12-23 | Stall fits phones and low windows; names never split (Equoria-mz0at.3)                     |

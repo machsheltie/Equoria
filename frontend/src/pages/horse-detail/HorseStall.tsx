@@ -8,7 +8,8 @@
  *
  * It is told only what it shows; it never receives the horse record.
  *
- * Until the painted stalls arrive (Equoria-uoww) the room is drawn in CSS.
+ * Until the painted stalls arrive (Equoria-uoww) the room is drawn in CSS;
+ * stallArt.ts names the paintings.
  */
 
 import React from 'react';
@@ -16,6 +17,7 @@ import { Link } from 'react-router';
 import type { HorseStallPicture } from '@/hooks/useHorseStallPicture';
 import '@/styles/horsePage.css';
 import './HorseStall.css';
+import { stallArt, type StallPaintings } from './stallArt';
 
 interface HorseStallProps {
   /** null: an empty stall, while a horse is read or when there is none. */
@@ -39,6 +41,47 @@ interface HorseStallProps {
   horseLayers?: React.ReactNode;
 }
 
+/** The empty room: the painting cut for this screen, or the drawn one. */
+export function StallPainting({ paintings }: { paintings: StallPaintings | null }) {
+  if (!paintings) {
+    return (
+      <div className="horse-stall__drawn">
+        <div className="horse-stall__window" />
+        <div className="horse-stall__gate" />
+        <div className="horse-stall__lantern" />
+        <div className="horse-stall__straw" />
+      </div>
+    );
+  }
+  const { wide, tablet, phone } = paintings;
+  return (
+    <picture>
+      <source
+        media="(min-width: 64rem)"
+        srcSet={wide.src}
+        width={wide.width}
+        height={wide.height}
+      />
+      <source
+        media="(min-width: 40rem)"
+        srcSet={tablet.src}
+        width={tablet.width}
+        height={tablet.height}
+      />
+      <img
+        className="horse-stall__painted"
+        src={phone.src}
+        width={phone.width}
+        height={phone.height}
+        alt=""
+        fetchPriority="high"
+        decoding="async"
+        draggable={false}
+      />
+    </picture>
+  );
+}
+
 export function HorseStall({
   horse,
   backLink,
@@ -60,10 +103,7 @@ export function HorseStall({
         </Link>
         <div className="horse-stall__scene">
           <div className="horse-stall__painting" aria-hidden="true">
-            <div className="horse-stall__window" />
-            <div className="horse-stall__gate" />
-            <div className="horse-stall__lantern" />
-            <div className="horse-stall__straw" />
+            <StallPainting paintings={stallArt.paintings} />
           </div>
           {horse && picture?.src && (
             <div

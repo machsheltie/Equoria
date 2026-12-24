@@ -993,17 +993,31 @@
 /* ─────────────────────────────────────────────────────────────────────────── */
 
 :root {
-  /* Where things stand, on a phone: the tall painting */
+  /* Where things stand, on a phone: the tall painting. Its top is cut off to fit
+     the window, so heights go by its width (cqw) and stop under the back link. */
   --horse-stall-shape: 3 / 4;
   --horse-stall-horse-side-left: 4%;
   --horse-stall-horse-side-right: 4%;
-  --horse-stall-horse-ground: 16%; /* the hooves, up from the bottom edge */
-  --horse-stall-horse-height: 62%;
+  --horse-stall-horse-ground: 10.7cqw; /* the hooves, up from the bottom edge */
+  --horse-stall-horse-height: min(82.7cqw, 100% - 3.25rem - 10.7cqw);
   --horse-stall-foal-size: 0.72; /* a foal's share of a grown horse's height */
-  --horse-stall-rosettes-left: 54%;
-  --horse-stall-rosettes-right: 3%;
-  --horse-stall-rosettes-top: 9%;
-  --horse-stall-rosettes-height: 13%;
+  --horse-stall-rosettes-width: 124px;
+  --horse-stall-rosettes-right: 8px;
+  --horse-stall-rosettes-top: 8px;
+  --horse-stall-rosettes-height: 44px;
+  --horse-stall-rosette-count: 22px; /* in the drawing's 60 by 100 */
+
+  /* What the stall leaves room for in the window: the top bar and the menu ribbon,
+     which stay on screen with it, and on a phone or tablet the plate, one row of
+     tags and the five buttons under the painting. */
+  --horse-stall-bars: calc(
+    var(--roster-pin-top) + var(--bottom-nav-height) + var(--safe-area-bottom)
+  );
+  --horse-stall-below: 13.5rem;
+  --horse-stall-smallest-height: 18.75rem; /* 300 px; below this the page scrolls */
+
+  /* The painted nameplate, laid over the brass (Equoria-yzupv) */
+  --horse-stall-plate-image: none;
 
   /* Light round the horse */
   --horse-stall-shadow: radial-gradient(
@@ -1079,34 +1093,35 @@
   --horse-stall-lantern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 56'%3E%3Cpath d='M14 9a6 6 0 0 1 12 0' fill='none' stroke='%238b7635' stroke-width='1.6'/%3E%3Cpath d='M12 16l4-6h8l4 6z' fill='%234a3a1c' stroke='%238b7635'/%3E%3Cpath d='M12 17h16l-2 30H14z' fill='%23ffb347'/%3E%3Cpath d='M20 24c4 5 4 9 4 11a4 4 0 0 1-8 0c0-2 0-6 4-11z' fill='%23fff3c4'/%3E%3Cpath d='M12 17h16l-2 30H14zM20 17v30' fill='none' stroke='%233a2c14' stroke-width='1.6'/%3E%3Cpath d='M11 47h18v5H11z' fill='%234a3a1c' stroke='%238b7635'/%3E%3C/svg%3E");
 }
 
-@media (min-width: 640px) {
+/* 640 and 1024 px, or later with large text in the browser */
+@media (min-width: 40rem) {
   :root {
     --horse-stall-shape: 4 / 3;
     --horse-stall-horse-side-left: 22%;
     --horse-stall-horse-side-right: 22%;
+    --horse-stall-horse-ground: 16%;
     --horse-stall-horse-height: 68%;
-    --horse-stall-rosettes-left: 80%;
+    --horse-stall-rosettes-width: 17%;
     --horse-stall-rosettes-right: 3%;
     --horse-stall-rosettes-top: 26%;
     --horse-stall-rosettes-height: 38%;
+    --horse-stall-rosette-count: 19px;
+    --horse-stall-smallest-height: 20rem;
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   :root {
     --horse-stall-shape: 16 / 9;
     --horse-stall-horse-side-left: 35%;
     --horse-stall-horse-side-right: 31%;
     --horse-stall-horse-ground: 19%;
     --horse-stall-horse-height: 63%;
-    --horse-stall-rosettes-left: 71%;
+    --horse-stall-rosettes-width: 16%;
     --horse-stall-rosettes-right: 13%;
     --horse-stall-rosettes-top: 38%;
     --horse-stall-rosettes-height: 18%;
-
-    /* The top bar and the menu ribbon, which stay on screen with the stall */
-    --horse-stall-bars: calc(5.125rem + 2px + var(--bottom-nav-height) + var(--safe-area-bottom));
-    --horse-stall-smallest-height: 460px;
+    --horse-stall-smallest-height: 25rem;
   }
 }
 

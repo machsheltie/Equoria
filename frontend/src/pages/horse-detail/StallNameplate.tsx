@@ -16,6 +16,21 @@ import './HorseStall.css';
 /** Past this many characters a name is lettered smaller, to fit in two lines. */
 const longNameLength = 24;
 
+/**
+ * How wide the longest word is, for the lettering to shrink until no word is
+ * split: its letters, and how many of them are wide (m, w, and capitals after the
+ * first letter).
+ */
+function longestWord(name: string) {
+  const words = name.split(/\s+/).map((word) => ({
+    letters: [...word].length,
+    wide: word.match(/[mwMW]|\B\p{Lu}/gu)?.length ?? 0,
+  }));
+  const width = ({ letters, wide }: (typeof words)[number]) => letters + wide;
+  const { letters, wide } = words.reduce((a, b) => (width(b) > width(a) ? b : a));
+  return { '--longest-word': Math.max(1, letters), '--wide-letters': wide } as React.CSSProperties;
+}
+
 interface StallNameplateProps {
   name: string;
   breed: string;
@@ -71,6 +86,7 @@ export function StallNameplate({
               ]
                 .filter(Boolean)
                 .join(' ')}
+              style={longestWord(name)}
               data-testid={unnamed && rename ? 'horse-unnamed-title' : undefined}
             >
               {name}
