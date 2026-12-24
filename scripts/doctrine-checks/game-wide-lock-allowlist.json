@@ -1001,7 +1001,7 @@
     {
       "name": "recordHorsePrestigeTx",
       "files": ["backend/modules/horses/services/horsePrestige.mjs"],
-      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and writes at most one ledger row for it (Equoria-jyf8c); it never visits another player's rows."
+      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and, without a lock, the event class of the one show being settled (Equoria-jyf8c.3), and writes at most one ledger row for it (Equoria-jyf8c); it never visits another player's rows."
     },
     {
       "name": "recordClassPrestigeTx",

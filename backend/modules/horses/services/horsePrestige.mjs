@@ -64,10 +64,12 @@ export const horsePrestigeRules = Object.freeze({
 });
 
 /**
- * The V6 event class of a show. Every show Equoria runs today is a Regular
- * Competition: game Seasonal Events, Qualifiers, Championships, Invitationals and
- * Registry Championships do not exist yet (Equoria-286xv, Equoria-3siaj); when
- * they are built, they map here.
+ * The V6 event class of a show and the occurrence it belongs to, as stored on the show row
+ * (Equoria-jyf8c.3). Only game code stores a class; every other show is `regular`.
+ *
+ * A ledger row is never rewritten, so a class that cannot be trusted throws and stops the
+ * settlement; it is never read as `regular`. That covers a class the rules do not know, an
+ * event without an occurrence key, and a class on a show that a player or a club made.
  *
  * Club shows (a regular club show, a Club Showcase and a Club Championship) are
  * not a separate class and are not excluded. Q-DESK-803 says the special club
@@ -76,11 +78,28 @@ export const horsePrestigeRules = Object.freeze({
  * deliberately not read here (orchestrator reading of Q-DESK-803, 2026-12-17;
  * pinned by prestigeSettlement.integration.test.mjs).
  *
- * @param {{ showType?: string, clubShowKind?: string|null }} _show
- * @returns {keyof typeof horsePrestigeRules.eventClassWeights}
+ * @param {{ id: number, prestigeEventClass: string, prestigeOccurrenceKey: string|null,
+ *   hostUserId: string|null, createdByUserId: string|null, createdByClubId: number|null }} row
+ * @returns {{ eventClass: keyof typeof horsePrestigeRules.eventClassWeights,
+ *   occurrenceKey: string|null }}
  */
-export function prestigeEventClassOf(_show) {
-  return 'regular';
+export function prestigeEventOf(row) {
+  if (!row) {
+    throw new Error('There is no show to read a Prestige event class from');
+  }
+  const { prestigeEventClass: eventClass, prestigeOccurrenceKey: occurrenceKey } = row;
+  if (!Object.hasOwn(horsePrestigeRules.eventClassWeights, eventClass)) {
+    throw new Error(`Show ${row.id} has an unknown Prestige event class: ${eventClass}`);
+  }
+  if (eventClass !== 'regular') {
+    if (!occurrenceKey?.trim()) {
+      throw new Error(`Show ${row.id} is a ${eventClass} but has no occurrence key`);
+    }
+    if (row.hostUserId || row.createdByUserId || row.createdByClubId) {
+      throw new Error(`Show ${row.id} is a ${eventClass} but was made by a player or a club`);
+    }
+  }
+  return { eventClass, occurrenceKey };
 }
 
 /**
@@ -191,13 +210,20 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
     WHERE "horseId" = ${horseId}
     ORDER BY "settledAt" DESC, "id" DESC
     LIMIT 1`;
+  // Read here, not from `show`: the shared client never reads these columns out. No lock, a
+  // show's class is set when it is created and never changes.
+  const [event] = await tx.$queryRaw`
+    SELECT "id", "prestigeEventClass", "prestigeOccurrenceKey",
+           "hostUserId", "createdByUserId", "createdByClubId"
+    FROM "shows" WHERE "id" = ${show.id}`;
+  const { eventClass, occurrenceKey } = prestigeEventOf(event);
 
   const e = scoreHorsePrestigeEvent({
     placement: mine.placement,
     fieldSize: competing.length,
     distinctOwnerCount,
     eventLevel: prestigeEventLevelOf(show),
-    eventClass: prestigeEventClassOf(show),
+    eventClass,
     streakBefore: last?.streakAfter ?? 0,
   });
   const inserted = await tx.$queryRaw`
@@ -205,13 +231,15 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
       "horseId", "showId", "discipline", "showType", "eventClass", "eventLevel",
       "fieldSize", "distinctOwnerCount", "placement", "prestigeValid", "placementBase",
       "fieldWeight", "levelWeight", "eventClassWeight", "basePrestige", "repeatWinBonus",
-      "streakBefore", "streakAfter", "prestigeAwarded", "rulesVersion", "settledAt")
+      "streakBefore", "streakAfter", "prestigeAwarded", "rulesVersion", "settledAt",
+      "prestigeOccurrenceKey")
     VALUES (
       ${horseId}, ${show.id}, ${show.discipline}, ${show.showType}, ${e.eventClass}, ${e.eventLevel},
       ${e.fieldSize}, ${e.distinctOwnerCount}, ${e.placement}, ${e.prestigeValid}, ${e.placementBase},
       ${e.fieldWeight}::numeric, ${e.levelWeight}::numeric, ${e.eventClassWeight}::numeric, ${e.basePrestige}, ${e.repeatWinBonus},
       ${e.streakBefore}, ${e.streakAfter}, ${e.prestigeAwarded}, ${horsePrestigeRulesVersion},
-      (${settledAt.toISOString()}::timestamptz AT TIME ZONE 'UTC'))
+      (${settledAt.toISOString()}::timestamptz AT TIME ZONE 'UTC'),
+      ${occurrenceKey})
     ON CONFLICT ("showId", "horseId") DO NOTHING
     RETURNING "prestigeAwarded"`;
   return inserted.length === 1 ? inserted[0].prestigeAwarded : null;
