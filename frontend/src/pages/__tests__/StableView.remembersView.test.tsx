@@ -7,8 +7,8 @@
  */
 
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -62,7 +62,7 @@ const profileHorse = {
 let ownBarns: { id: number; name: string; isActive: boolean; horses: unknown[] }[];
 let address = '';
 let signedInId = 'playerA';
-let queries: QueryClient;
+let queries = new QueryClient();
 let goTo: ReturnType<typeof useNavigate>;
 
 function AddressBar() {
@@ -96,7 +96,15 @@ function HorsePage() {
   );
 }
 
+/**
+ * A browser drops a page it leaves with every answer it still waits for. Here the old
+ * client would go on: its late word on who is signed in would name that player on the
+ * next page, which then drops its own horses as somebody else's (Equoria-omada).
+ */
+const dropLastPage = () => queries.clear();
+
 function open(...entries: InitialEntry[]) {
+  dropLastPage();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queries = qc;
   return render(
@@ -197,6 +205,11 @@ describe('the Horse Roster remembers its view (Equoria-1sx3d.5)', () => {
         ])
       )
     );
+  });
+
+  afterEach(() => {
+    cleanup();
+    dropLastPage();
   });
 
   it('opens with all browser storage blocked (Equoria-o675t)', async () => {
