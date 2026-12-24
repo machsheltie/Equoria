@@ -199,3 +199,49 @@ describe('two players at once', () => {
     expect(answers.map(res => res.status)).toEqual([200, 200]);
   }, 60000);
 });
+
+describe('a request that fails half way', () => {
+  it('a listing stopped at its last step leaves the piece in the inventory', async () => {
+    const piece = craftedRecord(goodId);
+    const seller = await player({ inventory: [piece] });
+    await stock(seller, []);
+    // FOR UPDATE stops the new piece's key check, which comes after the inventory write.
+    const held = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "goodId" FROM "shop_shelves" WHERE "goodId" = ${goodId} FOR UPDATE`,
+    );
+    const inFlight = Promise.resolve(seller.list(piece.id, 300));
+    let seen;
+    try {
+      await held.waitForQueued(1);
+      seen = [await seller.inventoryNow(), await seller.pieces()];
+      const [pid] = await blockedSessionPids(barrierClient, held.pid);
+      await barrierClient.$queryRaw`SELECT pg_cancel_backend(${pid}::int)`;
+      expect((await inFlight).status).toBe(500);
+    } finally {
+      await held.release();
+    }
+    // Until both are done, nobody sees either.
+    expect(seen).toEqual([[piece], []]);
+    expect(await seller.inventoryNow()).toEqual([piece]);
+    expect(await seller.pieces()).toEqual([]);
+  }, 60000);
+
+  it('a piece that cannot be given back stays on the shelf', async () => {
+    const seller = await player();
+    // A good that no recipe makes any more.
+    const retired = `retired-${seller.id}`;
+    await prisma.shopShelf.create({ data: { goodId: retired } });
+    try {
+      const piece = await prisma.shopShelfPiece.create({
+        data: { goodId: retired, sellerId: seller.id, price: 300 },
+      });
+      expect((await seller.takeBack(piece.id)).status).toBe(500);
+      expect(await prisma.shopShelfPiece.count({ where: { id: piece.id } })).toBe(1);
+      expect(await seller.inventoryNow()).toEqual([]);
+    } finally {
+      await prisma.shopShelfPiece.deleteMany({ where: { goodId: retired } });
+      await prisma.shopShelf.deleteMany({ where: { goodId: retired } });
+    }
+  }, 60000);
+});
