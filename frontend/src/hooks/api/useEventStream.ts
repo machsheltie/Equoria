@@ -46,6 +46,8 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - groomRetired           (groomRetirementService — a groom reached their hidden retirement age, Equoria-m9lz1)
  *   - groomRetiring          (groomRetirementService — a groom retires within a week, Equoria-ewzgt)
  *   - riderRetiring          (riderRetirementService — a rider retires within a week, Equoria-or2ua)
+ *   - clubVoteWon            (clubElectionDecision — the members voted you president, Equoria-eg6wa.1)
+ *   - clubPresidencyEnded    (clubElectionDecision — the members voted another president, Equoria-eg6wa.1)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
@@ -79,6 +81,9 @@ export const sseEventNames = [
   // Equoria-gafyt (owner q111): the same two moments for a rider's weekly pay.
   'riderFeeUnpaid',
   'riderReleased',
+  // Equoria-eg6wa.1: a President vote was decided, for the winner and the old president.
+  'clubVoteWon',
+  'clubPresidencyEnded',
 ] as const;
 
 /**
@@ -111,6 +116,16 @@ const moneyEventNames = new Set<(typeof sseEventNames)[number]>([
   'competitionPlacement',
   'groomFeeUnpaid',
   'riderFeeUnpaid',
+]);
+
+/**
+ * Equoria-eg6wa.1: the player's own place in a club changed, so every club read (['clubs', ...]
+ * in useClubs.ts) is out of date.
+ */
+const clubEventNames = new Set<(typeof sseEventNames)[number]>([
+  'clubLeadershipTransferred',
+  'clubVoteWon',
+  'clubPresidencyEnded',
 ]);
 
 interface EventStreamInput {
@@ -179,6 +194,10 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
       queryClient.invalidateQueries({ queryKey: ['messages', 'inbox'] });
     };
 
+    const invalidateClubs = () => {
+      queryClient.invalidateQueries({ queryKey: ['clubs'] });
+    };
+
     // Server frames are named events (e.g. `event: statGain`). A named
     // EventSource event does NOT fire the generic `message` handler, so we
     // must register a listener for every concrete event type the backend
@@ -191,6 +210,9 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
         source.addEventListener(name, invalidate);
         if (moneyEventNames.has(name)) {
           source.addEventListener(name, invalidateBalance);
+        }
+        if (clubEventNames.has(name)) {
+          source.addEventListener(name, invalidateClubs);
         }
       }
       // Equoria-9qsmo: the DM frame (`event: message`) is the only path that
@@ -226,6 +248,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
         invalidate();
         invalidateInbox();
         invalidateBalance();
+        invalidateClubs();
       },
       onOtherPlayer,
     });

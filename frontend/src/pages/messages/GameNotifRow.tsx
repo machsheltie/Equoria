@@ -20,6 +20,7 @@ import { formatDate, toValidDate } from '@/lib/formatDate';
 import { GameNotifShell } from './GameNotifShell';
 import { TraitNewsRow } from './TraitNewsRow';
 import { StaffNewsRow } from './StaffNewsRow';
+import { ClubNewsRow } from './ClubNewsRow';
 import { PlacingRow } from './PlacingRow';
 import { HorseSaleRow } from './HorseSaleRow';
 import '@/styles/seasonalEvents.css';
@@ -582,6 +583,10 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
     case 'staffStarGained':
     case 'staffItemRevealed':
       return <StaffNewsRow notif={notif} />;
+    case 'clubVoteWon':
+    case 'clubPresidencyEnded':
+    case 'clubLeadershipTransferred':
+      return <ClubNewsRow notif={notif} />;
     case 'horseSold':
     case 'horsePurchased':
       return <HorseSaleRow notif={notif} />;

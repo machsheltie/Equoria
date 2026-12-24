@@ -10,108 +10,21 @@
  * cronJobs.test.mjs real-DB suite calls it directly on the singleton), which
  * forwards here.
  *
- * Equoria-bvddn.22 (owner ruling 2026-10-22): closing an election decides it.
- *   - One candidate with the most votes: outcome `won`, that candidate takes
- *     the seat (winnerCandidateId).
- *   - The top vote count is tied: outcome `runoff`, and a run-off round opens
- *     at once between ONLY the tied candidates (same club and position, their
- *     statements carried over) for one Eastern game day. When the run-off has
- *     a winner, the run-off records `won` and every round it decides, back to
- *     the original election, seats that candidate's candidacy on that round.
- *   - Owner ruling 2026-10-23: a run-off that is itself tied is decided the
- *     same way — outcome `runoff` and ANOTHER one-day run-off between the
- *     still-tied candidates, repeating until someone wins. (This replaced a
- *     fail-safe that stopped a tied run-off with outcome `tied` and no seat;
- *     the enum value stays in the schema but nothing writes it.)
- *   - No candidates: closed with no outcome.
+ * Deciding a vote that has ended belongs to the community module
+ * (modules/community/services/clubElectionDecision.mjs); this job opens the votes that are due
+ * to open and asks for each ended one to be decided.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { decideClubElection } from '../../../modules/community/index.mjs';
 import logger from '../../../utils/logger.mjs';
-import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
-
-/**
- * Close one due election and decide it, in one transaction. The close is a
- * guarded claim (status still not closed), so a second run — or a concurrent
- * one — finds nothing to do and cannot open a second run-off.
- *
- * @param {number} electionId
- * @param {Date} now
- * @returns {Promise<null|'won'|'runoff'|'none'>} null when already closed
- */
-async function closeAndDecide(electionId, now) {
-  return prisma.$transaction(async tx => {
-    const claim = await tx.clubElection.updateMany({
-      where: { id: electionId, status: { not: 'closed' } },
-      data: { status: 'closed' },
-    });
-    if (claim.count === 0) {
-      return null;
-    }
-
-    const election = await tx.clubElection.findUnique({
-      where: { id: electionId },
-      select: { id: true, clubId: true, position: true, runoffOfId: true },
-    });
-    const candidates = await tx.clubCandidate.findMany({
-      where: { electionId },
-      select: { id: true, userId: true, statement: true, _count: { select: { ballots: true } } },
-      orderBy: { id: 'asc' },
-    });
-    if (candidates.length === 0) {
-      return 'none';
-    }
-
-    const topVotes = Math.max(...candidates.map(c => c._count.ballots));
-    const leaders = candidates.filter(c => c._count.ballots === topVotes);
-
-    if (leaders.length === 1) {
-      const [winner] = leaders;
-      await tx.clubElection.update({
-        where: { id: electionId },
-        data: { outcome: 'won', winnerCandidateId: winner.id },
-      });
-      // The run-off winner takes the seat of every tied round it decides,
-      // back to the original election.
-      let decidedId = election.runoffOfId;
-      while (decidedId !== null) {
-        const seat = await tx.clubCandidate.findFirst({
-          where: { electionId: decidedId, userId: winner.userId },
-          select: { id: true },
-        });
-        const decided = await tx.clubElection.update({
-          where: { id: decidedId },
-          data: { winnerCandidateId: seat?.id ?? null },
-          select: { runoffOfId: true },
-        });
-        decidedId = decided.runoffOfId;
-      }
-      return 'won';
-    }
-
-    await tx.clubElection.update({ where: { id: electionId }, data: { outcome: 'runoff' } });
-    await tx.clubElection.create({
-      data: {
-        clubId: election.clubId,
-        position: election.position,
-        status: 'open',
-        startsAt: now,
-        endsAt: sameGameClockDaysLater(now, 1),
-        runoffOfId: election.id,
-        candidates: {
-          create: leaders.map(c => ({ userId: c.userId, statement: c.statement })),
-        },
-      },
-    });
-    return 'runoff';
-  });
-}
 
 /**
  * Transitions ClubElection status fields to match the current time:
  *   upcoming → open  when startsAt <= now
  *   open     → closed when endsAt  <= now, deciding the election (see above)
- * Returns counts of each transition type.
+ * Returns counts of each transition type. Each vote is decided on its own: one that fails stays
+ * open for the next run and does not hold up the others, and the run then fails with every error.
  *
  * @param {Date} [now=new Date()]
  * @returns {Promise<{ opened: number, closed: number, runoffs: number }>}
@@ -137,8 +50,15 @@ export async function transitionElectionStatuses(now = new Date()) {
 
   let closed = 0;
   let runoffs = 0;
+  const failures = [];
   for (const { id } of due) {
-    const outcome = await closeAndDecide(id, now);
+    let outcome;
+    try {
+      outcome = await decideClubElection(id, now);
+    } catch (error) {
+      failures.push(new Error(`club vote ${id}: ${error.message}`, { cause: error }));
+      continue;
+    }
     if (outcome === null) {
       continue;
     }
@@ -146,6 +66,15 @@ export async function transitionElectionStatuses(now = new Date()) {
     if (outcome === 'runoff') {
       runoffs += 1;
     }
+  }
+
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      `${failures.length} of ${due.length} ended club votes could not be decided: ${failures
+        .map(failure => failure.message)
+        .join('; ')}`,
+    );
   }
 
   const duration = Date.now() - startTime;

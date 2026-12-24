@@ -1089,9 +1089,24 @@
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },
     {
+      "name": "decideClubElection",
+      "files": ["backend/modules/community/services/clubElectionDecision.mjs"],
+      "reason": "Equoria-eg6wa.1: decideClubElection(electionId, now): decides the one club vote named, writing that vote's rounds and that club's president only."
+    },
+    {
+      "name": "setClubPresidentTx",
+      "files": ["backend/modules/community/services/clubLeadership.mjs"],
+      "reason": "Equoria-eg6wa.1: setClubPresidentTx(tx, clubId, userId): changes the president of the one club named."
+    },
+    {
+      "name": "bannedUserIds",
+      "files": ["backend/modules/staff/services/conductEnforcementService.mjs"],
+      "reason": "Equoria-eg6wa.1: bannedUserIds(client, userIds): a read that returns which of the players named are banned; it writes nothing."
+    },
+    {
       "name": "lockClubRowTx",
-      "files": ["backend/modules/competition/shows/clubShowService.mjs"],
-      "reason": "Equoria-yu25a: locks the one club row (FOR NO KEY UPDATE) whose show the nightly settlement is closing, before that show's row; it never visits another club's or player's rows."
+      "files": ["backend/modules/community/services/clubLock.mjs"],
+      "reason": "Equoria-yu25a, Equoria-eg6wa.1: locks the one club row (FOR NO KEY UPDATE) whose show the nightly settlement is closing, or whose President vote is being decided; it never visits another club's or player's rows."
     },
     {
       "name": "lockShowCreatorRowsTx",

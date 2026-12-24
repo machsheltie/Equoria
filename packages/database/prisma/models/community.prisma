@@ -255,6 +255,9 @@ model ClubMembership {
   role     ClubRole @default(member)
   joinedAt DateTime @default(now())
 
+  /// Equoria-eg6wa.1: a club has one president. Kept by a partial unique index on clubId where
+  /// role is president (ClubMembership_one_president_per_club, migration
+  /// 20261224100000_club_one_president); Prisma cannot express one.
   @@unique([clubId, userId], name: "clubIdUserId")
   /// Equoria-bvddn.23: the unique index above leads with clubId, so it cannot
   /// serve a by-user membership lookup; this FK index does.

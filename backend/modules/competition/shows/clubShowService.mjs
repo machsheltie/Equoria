@@ -49,6 +49,7 @@ import {
 } from '../../economy/index.mjs';
 import {
   ClubTreasuryShortError,
+  lockClubRowTx,
   returnToClubTreasuryTx,
   takeFromClubTreasuryTx,
 } from '../../community/index.mjs';
@@ -64,6 +65,9 @@ import {
 } from '../rules/clubShowRules.mjs';
 import { lockUserRowsTx, refundUnpaidPrizeShareInTx } from './showEscrowTx.mjs';
 
+// The show settlements take the club's lock from here (Equoria-yu25a).
+export { lockClubRowTx };
+
 /** A club show creation that was refused; nothing was changed. */
 export class ClubShowRefusal extends Error {
   constructor(code, message) {
@@ -75,22 +79,6 @@ export class ClubShowRefusal extends Error {
 
 /** The show types a club may create: a ridden show or a Parade (Q-DESK-487). */
 const clubShowTypes = new Set(['ridden', 'parade']);
-
-/**
- * Lock a club's row (FOR NO KEY UPDATE, as the other money paths take theirs).
- * No-op for a null id. Returns false when the club no longer exists.
- *
- * @param {import('@prisma/client').Prisma.TransactionClient} tx
- * @param {number|null|undefined} clubId
- * @returns {Promise<boolean>}
- */
-export async function lockClubRowTx(tx, clubId) {
-  if (!clubId) {
-    return false;
-  }
-  const rows = await tx.$queryRaw`SELECT "id" FROM "Club" WHERE "id" = ${clubId} FOR NO KEY UPDATE`;
-  return rows.length === 1;
-}
 
 /** The inputs createClubShow accepts, checked before any database work. */
 function readCreateInput({

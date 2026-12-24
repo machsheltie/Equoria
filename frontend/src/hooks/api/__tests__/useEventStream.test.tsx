@@ -194,7 +194,37 @@ describe('useEventStream', () => {
       // Equoria-gafyt: riderSalaryService / riderUnpaidService, same moments for riders.
       'riderFeeUnpaid',
       'riderReleased',
+      // Equoria-eg6wa.1: clubElectionDecision emits these when a President vote is decided.
+      'clubVoteWon',
+      'clubPresidencyEnded',
     ]);
+  });
+
+  // Equoria-eg6wa.1: who leads the club changed, so an open club page must ask again.
+  it.each(['clubLeadershipTransferred', 'clubVoteWon', 'clubPresidencyEnded'])(
+    'refreshes the club reads and the notices when "%s" arrives',
+    (eventName) => {
+      const qc = new QueryClient();
+      const spy = vi.spyOn(qc, 'invalidateQueries');
+      renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+      spy.mockClear();
+      lastSource!.emit(eventName);
+
+      expect(spy).toHaveBeenCalledWith({ queryKey: ['clubs'] });
+      expect(spy).toHaveBeenCalledWith({ queryKey: ['game-notifications'] });
+    }
+  );
+
+  it('leaves the club reads alone on an event that is not about a club', () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+    spy.mockClear();
+    lastSource!.emit('statGain');
+
+    expect(spy).not.toHaveBeenCalledWith({ queryKey: ['clubs'] });
   });
 
   it('does NOT register the dead "competitionResult" listener (no backend producer)', () => {

@@ -18,6 +18,7 @@ export {
   SignInRefusedError,
   accountStanding,
   assertMaySignInTx,
+  bannedUserIds,
   cachedAccountStanding,
   postingCooldownRefusal,
   postingCooldownUntil,

@@ -13,9 +13,15 @@
  * member's role. Lock order is always president row, then target row (a leave
  * only ever takes its own row), so the two cannot deadlock, and the club can
  * never end up with zero presidents or a half-applied transfer.
+ *
+ * Equoria-eg6wa.1: both lock the Club row before any membership row, as the count of a
+ * President vote does (clubElectionDecision.mjs), so a transfer, a leave and a count of one
+ * club queue. Who is president changes only in setClubPresidentTx; the database refuses a
+ * second one (ClubMembership_one_president_per_club).
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { lockClubRowTx } from './clubLock.mjs';
 
 export const leadershipTransferred = 'transferred';
 export const leadershipChanged = 'leadershipChanged';
@@ -25,11 +31,39 @@ export const membershipMissing = 'notMember';
 export const membershipIsPresident = 'isPresident';
 
 /**
+ * Make one member the club's only president; whoever was president becomes a member. The role and
+ * Club.leaderId change together. The caller holds the Club lock (lockClubRowTx).
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {number} clubId
+ * @param {string} userId a current member of the club
+ * @returns {Promise<string[]>} the players who stopped being president
+ */
+export async function setClubPresidentTx(tx, clubId, userId) {
+  const others = { clubId, role: 'president', userId: { not: userId } };
+  const replaced = await tx.clubMembership.findMany({ where: others, select: { userId: true } });
+  // Demote first: the one-president index is checked on every statement.
+  await tx.clubMembership.updateMany({ where: others, data: { role: 'member' } });
+  const installed = await tx.clubMembership.updateMany({
+    where: { clubId, userId },
+    data: { role: 'president' },
+  });
+  if (installed.count !== 1) {
+    throw new Error(`Club ${clubId}: the new president is not a member, so nothing was changed`);
+  }
+  await tx.club.update({ where: { id: clubId }, data: { leaderId: userId }, select: { id: true } });
+  return replaced.map(row => row.userId);
+}
+
+/**
  * @returns {Promise<'transferred'|'leadershipChanged'|'targetLeft'>}
  */
 export function transferPresidency({ clubId, userId, newPresidentId }) {
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
+      if (!(await lockClubRowTx(tx, clubId))) {
+        return leadershipChanged;
+      }
       const [locked] = await tx.$queryRaw`
         SELECT role FROM "ClubMembership"
         WHERE "clubId" = ${clubId} AND "userId" = ${userId} FOR UPDATE
@@ -44,15 +78,7 @@ export function transferPresidency({ clubId, userId, newPresidentId }) {
       if (!targetRow) {
         return leadershipTargetLeft;
       }
-      await tx.clubMembership.update({
-        where: { clubIdUserId: { clubId, userId } },
-        data: { role: 'member' },
-      });
-      await tx.clubMembership.update({
-        where: { clubIdUserId: { clubId, userId: newPresidentId } },
-        data: { role: 'president' },
-      });
-      await tx.club.update({ where: { id: clubId }, data: { leaderId: newPresidentId } });
+      await setClubPresidentTx(tx, clubId, newPresidentId);
       return leadershipTransferred;
     }),
     { message: 'Club service is busy right now, please retry in a moment.' },
@@ -69,6 +95,9 @@ export function transferPresidency({ clubId, userId, newPresidentId }) {
 export function leaveMembership({ clubId, userId }) {
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
+      if (!(await lockClubRowTx(tx, clubId))) {
+        return membershipMissing;
+      }
       const [locked] = await tx.$queryRaw`
         SELECT role FROM "ClubMembership"
         WHERE "clubId" = ${clubId} AND "userId" = ${userId} FOR UPDATE

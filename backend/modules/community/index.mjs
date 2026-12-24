@@ -32,3 +32,9 @@ export {
   returnToClubTreasuryTx,
   takeFromClubTreasuryTx,
 } from './services/clubTreasury.mjs';
+
+// Equoria-eg6wa.1: the one lock on a club, which the competition module takes for its club
+// shows, and the count of a due President vote, run by the election job
+// (services/jobs/impl/electionTransition.mjs).
+export { lockClubRowTx } from './services/clubLock.mjs';
+export { decideClubElection } from './services/clubElectionDecision.mjs';

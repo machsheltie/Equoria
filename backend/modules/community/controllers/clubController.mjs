@@ -17,6 +17,18 @@ import {
   leadershipTargetLeft,
   transferPresidency,
 } from '../services/clubLeadership.mjs';
+import {
+  alreadyStanding,
+  alreadyVoted,
+  candidateNotInVote,
+  castBallot,
+  resolveElectionStatus,
+  standForPresident,
+  voteIsRunoff,
+  voteNotFound,
+  voteNotOpen,
+  votingDone,
+} from '../services/clubVoting.mjs';
 // Equoria-x7ty9: leaving lives in its own file (this one is at the size cap).
 export { leaveClub } from './clubLeaveController.mjs';
 // Equoria-pwwuz (ADR-011): the leadership-transfer producer notifies the
@@ -256,24 +268,6 @@ export async function getElections(req, res) {
 }
 
 /**
- * Derives effective election status from startsAt/endsAt at read-time without writing to the DB.
- * A manually-closed election is always closed regardless of dates.
- */
-function resolveElectionStatus(election) {
-  if (election.status === 'closed') {
-    return 'closed';
-  }
-  const now = new Date();
-  if (election.endsAt <= now) {
-    return 'closed';
-  }
-  if (election.startsAt <= now) {
-    return 'open';
-  }
-  return 'upcoming';
-}
-
-/**
  * GET /api/clubs/elections/open-count
  *
  * Count of elections currently OPEN across the clubs the caller belongs to
@@ -309,6 +303,21 @@ export async function getOpenElectionsCount(req, res) {
   }
 }
 
+const standRefusals = {
+  [voteNotFound]: [404, 'Election not found'],
+  [voteNotOpen]: [400, 'Election is not open for nominations'],
+  [voteIsRunoff]: [400, 'A run-off is between the tied candidates only'],
+  [alreadyStanding]: [409, 'Already nominated'],
+};
+const voteRefusals = {
+  [voteNotFound]: [404, 'Election not found'],
+  [voteNotOpen]: [400, 'Election is not open'],
+  [candidateNotInVote]: [400, 'Invalid candidate for this election'],
+  [alreadyVoted]: [409, 'Already voted in this election'],
+};
+const sendRefusal = (res, [status, message]) =>
+  res.status(status).json({ success: false, message });
+
 /** POST /api/clubs/elections/:id/nominate */
 export async function nominate(req, res) {
   const electionId = parseInt(req.params.id, 10);
@@ -318,43 +327,15 @@ export async function nominate(req, res) {
     return res.status(400).json({ success: false, message: 'Invalid election ID' });
   }
   try {
-    // CWE-639 (Equoria-w386): scope election lookup by club membership so a
-    // non-member of the election's club is indistinguishable from not-found.
-    // Status-based 400 ('Election is closed') comes AFTER the scoped lookup,
-    // so it can't leak existence either.
-    const election = await prisma.clubElection.findFirst({
-      where: {
-        id: electionId,
-        club: { members: { some: { userId } } },
-      },
-    });
-    if (!election) {
-      return res.status(404).json({ success: false, message: 'Election not found' });
+    const { outcome, candidate } = await standForPresident({ electionId, userId, statement });
+    if (outcome !== votingDone) {
+      return sendRefusal(res, standRefusals[outcome]);
     }
-    if (resolveElectionStatus(election) !== 'open') {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Election is not open for nominations' });
-    }
-    // Equoria-bvddn.22: a run-off is between the tied candidates only.
-    if (election.runoffOfId !== null) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'A run-off is between the tied candidates only' });
-    }
-
-    const existing = await prisma.clubCandidate.findUnique({
-      where: { electionIdUserId: { electionId, userId } },
-    });
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'Already nominated' });
-    }
-
-    const candidate = await prisma.clubCandidate.create({
-      data: { electionId, userId, statement },
-    });
     return res.status(201).json({ success: true, data: { candidate } });
   } catch (error) {
+    if (error?.status === 503) {
+      return res.status(503).json({ success: false, message: error.message });
+    }
     logger.error(`[clubController.nominate] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to nominate' });
   }
@@ -369,39 +350,11 @@ export async function vote(req, res) {
     return res.status(400).json({ success: false, message: 'Invalid election ID' });
   }
   try {
-    // CWE-639 (Equoria-c1cv): scope election lookup by club membership so a
-    // non-member of the election's club is indistinguishable from not-found.
-    // Status-based 400 ('Election is not open') comes AFTER the scoped lookup,
-    // so it can't leak existence either.
-    const election = await prisma.clubElection.findFirst({
-      where: {
-        id: electionId,
-        club: { members: { some: { userId: voterId } } },
-      },
-    });
-    if (!election) {
-      return res.status(404).json({ success: false, message: 'Election not found' });
+    const { outcome, ballot } = await castBallot({ electionId, voterId, candidateId });
+    if (outcome !== votingDone) {
+      return sendRefusal(res, voteRefusals[outcome]);
     }
-    if (resolveElectionStatus(election) !== 'open') {
-      return res.status(400).json({ success: false, message: 'Election is not open' });
-    }
-
-    const candidate = await prisma.clubCandidate.findUnique({ where: { id: candidateId } });
-    if (!candidate || candidate.electionId !== electionId) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Invalid candidate for this election' });
-    }
-
-    try {
-      const ballot = await prisma.clubBallot.create({ data: { electionId, candidateId, voterId } });
-      return res.status(201).json({ success: true, data: { ballot } });
-    } catch (uniqueError) {
-      if (uniqueError.code === 'P2002') {
-        return res.status(409).json({ success: false, message: 'Already voted in this election' });
-      }
-      throw uniqueError;
-    }
+    return res.status(201).json({ success: true, data: { ballot } });
   } catch (error) {
     if (error.status) {
       return res.status(error.status).json({ success: false, message: error.message });

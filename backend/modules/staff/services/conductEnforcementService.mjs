@@ -68,6 +68,35 @@ export async function accountStanding(client, userId, now = new Date()) {
   return endsAt === null ? null : { state: 'frozen', endsAt };
 }
 
+/**
+ * Which of these players are banned now, by accountStanding's rule: a lift ends every ban
+ * issued before it. A freeze is not a ban. One read, for the count of a club vote.
+ *
+ * @param {object} client the caller's transaction, or prisma
+ * @param {string[]} userIds
+ * @returns {Promise<Set<string>>}
+ */
+export async function bannedUserIds(client, userIds) {
+  const banned = new Set();
+  const ids = [...new Set(userIds)];
+  if (ids.length === 0) {
+    return banned;
+  }
+  const records = await client.conductRecord.findMany({
+    where: { userId: { in: ids }, kind: { in: ['ban', 'lift'] } },
+    select: { userId: true, kind: true },
+    orderBy: { id: 'asc' },
+  });
+  for (const { userId, kind } of records) {
+    if (kind === 'ban') {
+      banned.add(userId);
+    } else {
+      banned.delete(userId);
+    }
+  }
+  return banned;
+}
+
 /** accountStanding through a short cache, for the per-request check. */
 export async function cachedAccountStanding(userId) {
   const hit = standingCache.get(userId);
