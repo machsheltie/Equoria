@@ -27,6 +27,7 @@ import HorseProfileCard from '../horse-detail/HorseProfileCard';
 import LoginPage from '../LoginPage';
 import StableView from '../StableView';
 import { useLogout, useProfile } from '@/hooks/useAuth';
+import { noteSignedOut, signedInKey } from '@/lib/keptPage';
 import { endSession } from '@/lib/sessionEnd';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -674,6 +675,10 @@ describe('the Horse Roster remembers its view (Equoria-1sx3d.5)', () => {
     await screen.findByText('Horse 1');
     page.unmount();
 
+    // Player A logged out and player B signed in on this tab. A typed address is a new
+    // document, which starts with nobody on it: this test page is the same one throughout.
+    noteSignedOut();
+    localStorage.setItem(signedInKey, 'playerB');
     sessionStorage.setItem('equoria:rosterOwner', 'playerB');
     sessionStorage.removeItem('equoria:rosterPlace');
     signedInId = 'playerB';

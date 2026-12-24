@@ -256,6 +256,8 @@ describe('the next player in the same tab', () => {
     sessionStorage.setItem('equoria-day1', '1');
     await user.click(screen.getByText('Menu Stable'));
     expect(await screen.findByText('Getting Started')).toBeInTheDocument();
+    // From here on the server knows nobody, also if this page asks once more.
+    nowSays({ user: () => Response.json({ success: false }, { status: 401 }) });
     await user.click(screen.getByRole('button', { name: 'Log Out' }));
     await waitFor(() => expect(sessionStorage.getItem('equoria-day1')).toBeNull());
     page.unmount();

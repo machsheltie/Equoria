@@ -49,6 +49,12 @@ async function openBank(page: Page) {
   await expect(collect(page)).toBeEnabled();
 }
 
+/** The browser's own message about a change of player never reaches this tab. */
+const missChanges = (page: Page) =>
+  page.addInitScript(() =>
+    window.addEventListener('storage', (event) => event.stopImmediatePropagation(), true)
+  );
+
 /** Every page the tab opens from now on. */
 function watchLoads(page: Page) {
   const loads: string[] = [];
@@ -83,9 +89,7 @@ test('a tab that missed the change: its button does nothing for the other player
   first,
   second,
 }) => {
-  await page.addInitScript(() =>
-    window.addEventListener('storage', (event) => event.stopImmediatePropagation(), true)
-  );
+  await missChanges(page);
   await signIn(page, first, firstCoins);
   await openBank(page);
   await signIn(await context.newPage(), second, secondCoins);
@@ -101,6 +105,46 @@ test('a tab that missed the change: its button does nothing for the other player
   await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
   await expect(collect(page)).toBeEnabled();
 });
+
+// A typed address is a new page that knows nobody yet, however the first player left.
+for (const how of ['logged out there', 'is still on it, and it missed the change']) {
+  test(`an address typed on a tab where the first player ${how}: it opens for the second`, async ({
+    page,
+    context,
+    first,
+    second,
+  }) => {
+    const missed = how !== 'logged out there';
+    if (missed) await missChanges(page);
+    await signIn(page, first, firstCoins);
+    await page.goto('/stable?search=seeded');
+    await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
+    await expect(page.getByRole('button', { name: /^View Seeded Starter/ })).toBeVisible();
+    if (!missed) {
+      await page.getByTestId('logout-button').click();
+      await page.waitForURL('**/login');
+    }
+    await signIn(missed ? await context.newPage() : page, second, secondCoins);
+    if (missed) await expect(coins(page)).toHaveText(`${firstCoins} EQ`);
+
+    const askedAs: (string | undefined)[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/v1/horses') {
+        askedAs.push(request.headers()['x-equoria-player']);
+      }
+    });
+    const loads = watchLoads(page);
+    await page.goto('/stable?search=starter');
+
+    await expect(page.getByRole('button', { name: /^View Seeded Starter/ })).toBeVisible();
+    await expect(page.getByRole('searchbox')).toHaveValue('starter');
+    await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
+    expect(askedAs.length).toBeGreaterThan(0);
+    expect(askedAs).not.toContain(first.userId);
+    expect(loads).toEqual(['/stable']);
+    expect(new URL(page.url()).search).toBe('?search=starter');
+  });
+}
 
 test('she signs in again in the next tab: her open tab stays as it is, and works', async ({
   page,
