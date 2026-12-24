@@ -40,6 +40,11 @@ const daysUntilRetirement = 21 * 7; // a horse retires at 21 game-years; 7 days 
  * `column` and `id` (the primary key column, 'id' unless given) are the
  * database names. `type` is the SQL type a recorded value is cast back to on
  * undo.
+ *
+ * `afterCounters`: a staff assignment. Letting a groom or trainer go locks them and then
+ * their assignments. The job counters are what first locks a paid-up groom or trainer, so
+ * apply and undo move these after the counters (Equoria-n92w8). The counters themselves
+ * cannot come earlier: a groom is locked after the shows, as in a show entry.
  */
 const fieldRules = Object.freeze([
   // Equoria-0p4lt: first, so apply locks a player's membership and job before any horse. Undo
@@ -77,8 +82,18 @@ const fieldRules = Object.freeze([
   { key: 'Horse.lastShod', table: 'horses', column: 'lastShod' },
   { key: 'Horse.lastFedDate', table: 'horses', column: 'lastFedDate' },
   { key: 'TrainingLog.trainedAt', table: 'training_logs', column: 'trainedAt' },
-  { key: 'GroomAssignment.createdAt', table: 'groom_assignments', column: 'createdAt' },
-  { key: 'GroomAssignment.startDate', table: 'groom_assignments', column: 'startDate' },
+  {
+    key: 'GroomAssignment.createdAt',
+    table: 'groom_assignments',
+    column: 'createdAt',
+    afterCounters: true,
+  },
+  {
+    key: 'GroomAssignment.startDate',
+    table: 'groom_assignments',
+    column: 'startDate',
+    afterCounters: true,
+  },
   // Interactions inside the trailing care windows (the longest is 60 days).
   {
     key: 'GroomInteraction.timestamp',
@@ -185,6 +200,10 @@ export const movedFieldRules = Object.freeze(
   fieldRules.map(rule => Object.freeze({ id: 'id', ...rule, rule: ruleOf(rule.key) })),
 );
 
+/** The moved fields in the order apply and undo lock them: these, the job counters, the rest. */
+export const rulesBeforeCounters = Object.freeze(movedFieldRules.filter(r => !r.afterCounters));
+export const rulesAfterCounters = Object.freeze(movedFieldRules.filter(r => r.afterCounters));
+
 /**
  * Rule 3: job counters. Each row gives back exactly the career weeks the weekly
  * pass recorded for it inside the window (staff_career_ticks, written with each
@@ -226,20 +245,21 @@ export async function careerTicksCoverWindow(client, window) {
 
 const birthDateKey = 'Horse.dateOfBirth';
 
+const restorableField = r => ({
+  key: r.key,
+  table: r.table,
+  column: r.column,
+  id: r.id,
+  type: r.type ?? 'timestamp(3)',
+});
+
 /**
  * Active columns and retired audit keys undo restores one by one. A horse's birth
  * date and what follows from it are restored together by restoreBirthDatesTx (timeBackBirthDates.mjs).
+ * The order is apply's lock order.
  */
 export const restorableColumns = Object.freeze([
-  ...movedFieldRules
-    .filter(r => r.key !== birthDateKey)
-    .map(r => ({
-      key: r.key,
-      table: r.table,
-      column: r.column,
-      id: r.id,
-      type: r.type ?? 'timestamp(3)',
-    })),
+  ...rulesBeforeCounters.filter(r => r.key !== birthDateKey).map(restorableField),
   ...jobCounterRules.map(r => ({
     key: r.key,
     table: r.table,
@@ -248,6 +268,7 @@ export const restorableColumns = Object.freeze([
     type: 'int',
     counter: true,
   })),
+  ...rulesAfterCounters.map(restorableField),
   // Audit labels only. Earlier releases recorded time_back_changes rows under
   // these two names; Equoria-z4v77.4 dropped both columns, so undo reports
   // those rows as skipped from time_back_changes alone and never reads or

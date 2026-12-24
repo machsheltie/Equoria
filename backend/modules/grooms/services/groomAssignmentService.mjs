@@ -332,15 +332,23 @@ export async function removeAssignment(assignmentId, userId, reason = 'Manual re
   // Deactivate the assignment. The groom's row is locked first (Equoria-6y89o), as a
   // release and a retirement write it first: a show entry holds that row while it takes
   // the fee, so the groom cannot leave the horse between its check and its commit.
+  // The read above is old by then: only an assignment still active under that lock is
+  // ended (Equoria-n92w8), so one that just ended keeps the date it ended on.
   const updatedAssignment = await withRetryableTxMapping(
     prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${assignment.groom.id} FOR NO KEY UPDATE`;
-      return tx.groomAssignment.update({
-        where: { id: assignmentId },
+      const ended = await tx.groomAssignment.updateMany({
+        where: { id: assignmentId, isActive: true },
         data: {
           isActive: false,
           endDate: new Date(),
         },
+      });
+      if (ended.count !== 1) {
+        throw new Error('Assignment is already inactive');
+      }
+      return tx.groomAssignment.findUnique({
+        where: { id: assignmentId },
         include: {
           groom: {
             select: { id: true, name: true },

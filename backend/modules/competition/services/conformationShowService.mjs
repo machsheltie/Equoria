@@ -237,10 +237,11 @@ export async function validateConformationEntry(
  * between this check and the entry's commit (both write the Groom row; both take
  * the User row before it, as here, so they cannot deadlock with this). The
  * entry has locked the show row before this, as the settlement takes the show
- * before the grooms (Equoria-qc7cx). Every
+ * before the grooms (Equoria-qc7cx), and the horse row (holdEntryStaffTx), which
+ * replacing a groom locks without locking the groom it replaces (Equoria-n92w8). Every
  * rule then reads the rows as they are now: the groom still on the entrant's
  * staff, allowed to work (checkGroomMayWork: not retired, active, fee paid),
- * assigned to the horse long enough, and the horse Fair or better (not Bad) and
+ * assigned to the horse, and the horse Fair or better (not Bad) and
  * otherwise eligible (validateConformationEntry, on this transaction).
  *
  * @param {Object} tx - the entry transaction

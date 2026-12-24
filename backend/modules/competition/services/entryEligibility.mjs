@@ -18,6 +18,7 @@ import {
   loadActiveAssignments,
   loadActiveDisciplineTypes,
   paradeGroomRefusal,
+  riderRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
 import { holdReadyGroomTx, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
@@ -58,10 +59,11 @@ export async function checkEntryEligibility(
   // entries for new types must not both read the same count. A guarded no-op
   // update of the owner's User row takes its row lock: every entry for the
   // horse (only its owner can enter it) serializes here, and the paid path's
-  // later User debit is already under this lock. No horse lock: the entry
+  // later User debit is already under this lock. No horse lock here: the entry
   // locks its show next (enterShowTx), and no place for the horse fits both of
   // the others: a settlement takes the show, then the horse; the owner's
-  // time-back takes the horses, then the shows (Equoria-puj1e.5.2).
+  // time-back takes the horses, then the shows (Equoria-puj1e.5.2). After the show
+  // the entry takes the horse in the one mode neither of them blocks (holdEntryStaffTx).
   const serialized = await tx.user.updateMany({
     where: { id: userId },
     data: { money: { increment: 0 } },
@@ -119,16 +121,43 @@ export async function checkEntryEligibility(
 }
 
 /**
- * Parades only (owner ruling Q-DESK-549, Equoria-6y89o): decide the groom rule
- * again with the groom's row held, so the groom cannot leave between this check and
- * the entry's commit. checkEntryEligibility only reads it, before the show row is
- * locked; the groom has to come after the show (enterShowTx, lock order). Call it
- * before any money moves. Throws the same refusal; other shows take no lock here.
+ * Keep the horse's rider and groom until the entry commits, and decide the rider and
+ * Parade groom rules (owner ruling Q-DESK-549) again now that they cannot change
+ * (Equoria-6y89o, Equoria-n92w8). checkEntryEligibility only reads them, before the
+ * show row is locked. Call this with the User and show rows held and before any money
+ * moves; it throws the same refusals.
+ *
+ * The HORSE row (FOR KEY SHARE) holds the rider and orders a groom being replaced:
+ * assigning, replacing, unassigning, letting a rider go, an unpaid week and a rider's
+ * retirement all lock the horse FOR UPDATE before they end anything. The lock comes
+ * before the groom, as the assignments and the settlements take them. A sale meets the
+ * entry at the seller's User row. A Conformation Show has no rider; prepareEntry
+ * (checkConformationEntryInTx) then reads its groom under this lock and the groom's own.
+ *
+ * Not locked, on purpose:
+ * - The rider's row: ridden results hold the show-fee account and then take the rider,
+ *   and this entry takes that account next. They would deadlock.
+ * - The horse more strongly: FOR SHARE would wait for the horses the Owner's time-back
+ *   holds, while it waits for this show.
+ *
+ * Two rare moments stay open. Each ends as if the rider had left just after a valid entry:
+ * - An unpaid week and a retirement list a rider's horses before they lock them, so an
+ *   assignment made in between ends without its horse locked.
+ * - A 21st birthday or a foaling ends a retired horse's staff under a weaker horse lock.
+ *   The entry has already refused a horse of 21, so only a birthday in mid-entry fits.
  *
  * @param {object} tx - the entry transaction's Prisma client
  * @param {{ show: { showType?: string }, horseId: number, userId: string }} input
  */
-export async function holdParadeGroomTx(tx, { show, horseId, userId }) {
+export async function holdEntryStaffTx(tx, { show, horseId, userId }) {
+  await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR KEY SHARE`;
+  if (show.showType !== 'conformation') {
+    const assignment = (await loadActiveAssignments(tx, [horseId])).get(horseId);
+    const riderCode = riderRefusal(assignment, userId);
+    if (riderCode) {
+      throw new EntryRefusalError(riderCode);
+    }
+  }
   if (show.showType !== 'parade') {
     return;
   }

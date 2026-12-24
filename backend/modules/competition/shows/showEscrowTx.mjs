@@ -20,7 +20,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { checkEntryEligibility, holdParadeGroomTx } from '../services/entryEligibility.mjs';
+import { checkEntryEligibility, holdEntryStaffTx } from '../services/entryEligibility.mjs';
 import { isGameHeldConformationShow, isGameRunParade } from '../rules/competitionRewards.mjs';
 import {
   systemAccountShowEscrow,
@@ -97,8 +97,8 @@ export function enterShowTx(
         // moves — so a refusal leaves the wallet untouched and creates no
         // ShowEntry; INSIDE the tx so the reads are atomic with the entry.
         await checkEntryEligibility(tx, { show, showId, horseId, userId });
-        // Lock order (Equoria-qc7cx): the show row BEFORE the groom, whether the
-        // Parade horse's (holdParadeGroomTx, Equoria-6y89o) or the presenting one
+        // Lock order (Equoria-qc7cx): the show row BEFORE the horse and the groom, the
+        // Parade horse's (holdEntryStaffTx, Equoria-n92w8) or the presenting one
         // prepareEntry locks, as the conformation settlement claims the show
         // and then locks the grooms presenting in it. Taken after the groom, an
         // entry at the close with a groom already presenting in this show held
@@ -112,7 +112,7 @@ export function enterShowTx(
         // (Equoria-fzmiy).
         const enteredAt = new Date();
         await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
-        await holdParadeGroomTx(tx, { show, horseId, userId });
+        await holdEntryStaffTx(tx, { show, horseId, userId });
         const extra = prepareEntry ? await prepareEntry(tx) : {};
         if (show.entryFee > 0) {
           const debited = await tx.user.updateMany({
