@@ -44,6 +44,10 @@
  *   Blue Roan                      0.284      0.00  gone
  *   Bay Roan                       0.569      0.00  gone
  *   Seal Brown Roan               0.0948      0.00  gone
+ *
+ * Varnish Roan, Light and Dark Varnish Roan (Equoria-2x8b5; owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise
+ * changing the shade shares this test reads). Old contract: roan wash, faded and peppered. New contract: standard, light
+ * and dark, each as common as the word it replaced.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './southGermanColdbloodCoatShares.mjs';

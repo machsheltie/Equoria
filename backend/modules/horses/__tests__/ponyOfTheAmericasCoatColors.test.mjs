@@ -60,6 +60,10 @@
  *   Silver Seal Brown Dun                 0.00  0.000145  forced 0.082 (4.2 sd; worst 0.029, 1.5 sd)
  *   Silver Dunskin                        0.00  0.000118  forced 0.11 (4.2 sd; worst 0.021, 0.8 sd)
  *   Silver Dapple Grulla                  0.00 0.0000592  forced 0.082 (4.2 sd; worst 0.022, 1.1 sd)
+ *
+ * Varnish Roan, Light and Dark Varnish Roan (Equoria-2x8b5; owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise
+ * changing the shade shares this test reads). Old contract: roan wash, faded and peppered. New contract: standard, light
+ * and dark, each as common as the word it replaced.
  */
 import { describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './ponyOfTheAmericasCoatShares.mjs';

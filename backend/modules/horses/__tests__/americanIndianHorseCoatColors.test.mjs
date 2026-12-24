@@ -96,6 +96,10 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ *
+ * Varnish Roan, Light and Dark Varnish Roan (Equoria-2x8b5; owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise
+ * changing the shade shares this test reads). Old contract: roan wash, faded and peppered. New contract: standard, light
+ * and dark, each as common as the word it replaced.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

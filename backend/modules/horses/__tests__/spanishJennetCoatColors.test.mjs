@@ -55,6 +55,10 @@
  *   Dunalino                         0.00975   0.00975  whole 0.0038 (4.2 sd; worst 0.0013, 1.5 sd); forced 0.12 (4.2 sd; worst 0.066, 2.3 sd)
  *   Smoky Grulla                     0.00731   0.00731  whole 0.0033 (4.2 sd; worst 0.0011, 1.4 sd); forced 0.11 (4.2 sd; worst 0.04, 1.6 sd)
  *   Seal Brown Dunskin               0.00298        0.00298  forced 0.11 (4.2 sd; worst 0.018, 0.7 sd)
+ *
+ * Varnish Roan, Light and Dark Varnish Roan (Equoria-2x8b5; owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise
+ * changing the shade shares this test reads). Old contract: roan wash, faded and peppered. New contract: standard, light
+ * and dark, each as common as the word it replaced.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './spanishJennetCoatShares.mjs';
