@@ -343,7 +343,11 @@ describe('Refine', () => {
       await user.selectOptions(within(board()).getByLabelText('Breed'), 'Morgan');
       await user.click(screen.getByRole('button', { name: 'List view' }));
       await noBoard();
-      await waitFor(() => expect(window.location.search).not.toContain('refine'));
+      // Closing Refine steps back in history; the page then writes the filters into that entry.
+      await waitFor(() => {
+        expect(window.location.search).not.toContain('refine');
+        expect(window.location.search).toContain('breed=Morgan');
+      });
       expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
         'aria-pressed',
         'true'
