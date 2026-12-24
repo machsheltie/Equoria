@@ -9,6 +9,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 import { rankScoredEntries, scoreShowEntries } from '../services/competitionScoring.mjs';
 import { turnoutDaysByHorse } from '../services/conformationShowInputs.mjs';
+import { clubIdsByOwnerTx } from '../services/runOwnerClubs.mjs';
 import { scoreParadeEntries } from '../services/paradeShowScoring.mjs';
 
 /**
@@ -119,32 +120,63 @@ export async function scoreOrdering(show, entries, scoreRng, now) {
 const stagingTxOptions = { timeout: 30000, maxWait: 10000 };
 
 /**
+ * The run facts of a field already saved on its show, by horse, or null unless the owner of
+ * every horse was saved. Each horse's facts are taken as they are: what is missing stays
+ * missing. The saved value may be null, a held class or damaged.
+ */
+function savedRunFacts(stagedOrdering, horseIds) {
+  const saved = new Map();
+  for (const staged of Array.isArray(stagedOrdering) ? stagedOrdering : []) {
+    if (staged?.runOwnerUserId !== undefined) {
+      const { runOwnerUserId, runOwnerClubIds, ranAt } = staged;
+      saved.set(staged.horseId, { runOwnerUserId, runOwnerClubIds, ranAt });
+    }
+  }
+  return horseIds.every(id => saved.has(id)) ? saved : null;
+}
+
+/** The run facts of a field that runs now: its owners, their clubs, and the time. */
+async function readRunFactsTx(tx, horseIds, now) {
+  const horses = await tx.horse.findMany({
+    where: { id: { in: horseIds } },
+    select: { id: true, userId: true },
+  });
+  const ownerByHorseId = new Map(horses.map(horse => [horse.id, horse.userId]));
+  const clubIdsByOwner = await clubIdsByOwnerTx(tx, [...ownerByHorseId.values()]);
+  return new Map(
+    horseIds.map(id => {
+      const runOwnerUserId = ownerByHorseId.get(id) ?? null;
+      const runOwnerClubIds = clubIdsByOwner.get(runOwnerUserId) ?? [];
+      return [id, { runOwnerUserId, runOwnerClubIds, ranAt: now.toISOString() }];
+    }),
+  );
+}
+
+/**
  * Save a freshly scored ordering on its show, with the owner of each horse at the run
- * (Equoria-vc855; rules/runOwner.mjs), in one transaction.
+ * (Equoria-vc855; rules/runOwner.mjs), that player's clubs (Equoria-ay5wq) and the time of the
+ * run (Equoria-o9d15), in one transaction.
  *
  * The guarded show update comes first: it proves the show is still in `from`, holds its row
  * and closes its entries. The owners are then read in ONE statement, so they are the owners
  * at one instant: a sale committed by then counts for the buyer, a sale still open counts
  * for the seller. That read takes no row lock, so it never waits for a sale and no sale waits
- * for it: the only lock held here is the show row, which a sale never takes.
+ * for it: the only lock held here is the show row, which a sale never takes. The clubs are read
+ * the same way, right after.
  *
- * `claimedOrdering` is the ordering this one replaces when a claimed show's entries turned out
- * different. If it already holds the run's owner of every horse, those are kept (a held
- * Parade that lost an entry ran days ago); otherwise the whole field is read again, never a
- * mix of two moments.
+ * The show may already hold an ordering that this one replaces, because its entries turned out
+ * different or a crashed run has lost one. It is read here, under the claim. If it holds the
+ * run's owner of every horse, each horse keeps what was saved then (a held Parade that lost an
+ * entry ran days ago); otherwise the whole field is read again, never a mix of two moments.
  *
  * @param {number} showId
  * @param {Array<object>} ordering - scoreOrdering's result
- * @param {{ from: string, claim?: object, claimedOrdering?: Array<object> }} options `from` is
- *   the status the show must have; `claim` the columns a claim writes with the ordering
+ * @param {{ from: string, claim?: object, now: Date }} options `from` is the status the show
+ *   must have; `claim` the columns a claim writes with the ordering; `now` the time of this run
  * @returns {Promise<Array<object>|null>} the ordering as saved, or null when the show has left
  *   `from` (nothing is written)
  */
-export async function stageScoredOrdering(
-  showId,
-  ordering,
-  { from, claim = {}, claimedOrdering = [] },
-) {
+export async function stageScoredOrdering(showId, ordering, { from, claim = {}, now }) {
   return prisma.$transaction(async tx => {
     const held = await tx.show.updateMany({
       where: { id: showId, status: from },
@@ -153,25 +185,16 @@ export async function stageScoredOrdering(
     if (held.count !== 1) {
       return null;
     }
-    const saved = new Map(
-      claimedOrdering
-        .filter(staged => staged.runOwnerUserId !== undefined)
-        .map(staged => [staged.horseId, staged.runOwnerUserId]),
-    );
     const horseIds = ordering.map(staged => staged.horseId);
-    const ownerByHorseId = horseIds.every(id => saved.has(id))
-      ? saved
-      : new Map(
-          (
-            await tx.horse.findMany({
-              where: { id: { in: horseIds } },
-              select: { id: true, userId: true },
-            })
-          ).map(horse => [horse.id, horse.userId]),
-        );
+    const replaced = await tx.show.findUnique({
+      where: { id: showId },
+      select: { stagedOrdering: true },
+    });
+    const factsByHorseId =
+      savedRunFacts(replaced.stagedOrdering, horseIds) ?? (await readRunFactsTx(tx, horseIds, now));
     const stagedOrdering = ordering.map(staged => ({
       ...staged,
-      runOwnerUserId: ownerByHorseId.get(staged.horseId) ?? null,
+      ...factsByHorseId.get(staged.horseId),
     }));
     await tx.show.update({ where: { id: showId }, data: { stagedOrdering } });
     return stagedOrdering;

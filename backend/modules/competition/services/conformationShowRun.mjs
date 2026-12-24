@@ -40,7 +40,7 @@ import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
 import { recordClassPrestigeTx } from '../../horses/index.mjs';
 import { paidPlaceCount } from '../rules/competitionRewards.mjs';
-import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
+import { runFactsOf, runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { rankConformationClasses } from './conformationShowRanking.mjs';
 import { breedingBoostCap } from './conformationShowScoring.mjs';
 import { conformationClasses } from '../rules/conformationClassRules.mjs';
@@ -219,6 +219,7 @@ function scoreInputsOf(f, scored, tieRolls) {
     horseName: _name,
     entrantUserId: _user,
     runOwnerUserId: _runOwner,
+    runOwnerClubIds: _runOwnerClubs,
     feePaid: _fee,
     liveGroomId: _live,
     ageClass: _class,
@@ -237,11 +238,12 @@ function scoreInputsOf(f, scored, tieRolls) {
 
 /**
  * Score, rank and pay out a show's classes from its frozen entries. The caller holds the User
- * row of every entrant and the show.
+ * row of every entrant and the show. `ranAt` is when the show ran, which for a held show is
+ * days before `now`.
  * @returns {Promise<{ status: 'completed', results: Array<object>, staffNews: Array<object>,
  *   placings: Array<object> }>} `placings`: each class's top three, to be told after the commit
  */
-async function settleClasses(tx, show, frozen, withdrawn, { now, rng }) {
+async function settleClasses(tx, show, frozen, withdrawn, { ranAt, now, rng }) {
   const showId = show.id;
   const presentHorseIds = await lockPresentHorsesTx(
     tx,
@@ -302,13 +304,15 @@ async function settleClasses(tx, show, frozen, withdrawn, { now, rng }) {
 
   // Equoria-jyf8c: the Prestige Event Ledger rows of the placed horses (a withdrawn
   // horse is not in the field), in this transaction; the rewards above hold the horses. Each
-  // horse counts for its owner at the run, frozen then (Equoria-vc855). The field is the class.
+  // horse counts for its owner at the run, frozen then (Equoria-vc855), and its row keeps the
+  // run facts (Equoria-o9d15, Equoria-ay5wq). The field is the class.
   for (const ranking of classes) {
     await recordClassPrestigeTx(tx, {
       show,
       field: ranking.map(p => ({
         horseId: p.f.horseId,
         ownerId: runOwnerOrEntrant(p.f, p.entrantUserId),
+        ...runFactsOf(p.f, ranAt),
         placement: p.placement,
         horseGone: p.horseGone,
       })),
@@ -472,7 +476,7 @@ async function runOpenShow(tx, show, { now, rng }) {
       entries: frozen,
     });
   }
-  return settleClasses(tx, show, frozen, [], { now, rng });
+  return settleClasses(tx, show, frozen, [], { ranAt: now, now, rng });
 }
 
 /** A later nightly run of a held class (Q-DESK-482). */
@@ -527,7 +531,7 @@ async function runHeldShow(tx, show, { now, rng }) {
     show,
     entries.filter(f => !withdrawn.includes(f)),
     withdrawn,
-    { now, rng },
+    { ranAt: hold.heldAt, now, rng },
   );
 }
 

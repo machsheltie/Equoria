@@ -418,7 +418,7 @@ async function stageOrderingIfMissing(showId, { scoreRng, now }) {
     return false;
   }
   const ordering = await scoreOrdering(show, show.entries, scoreRng, now);
-  if (!(await stageScoredOrdering(showId, ordering, { from: 'quarantined' }))) {
+  if (!(await stageScoredOrdering(showId, ordering, { from: 'quarantined', now }))) {
     throw refusal('This show is no longer quarantined', 409, 'showNotQuarantined');
   }
   return true;

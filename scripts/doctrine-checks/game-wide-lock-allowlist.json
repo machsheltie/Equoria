@@ -636,7 +636,12 @@
     {
       "name": "stageScoredOrdering",
       "files": ["backend/modules/competition/shows/showOrdering.mjs"],
-      "reason": "stageScoredOrdering(showId, ordering, ...): claims or restages one show and saves its scored ordering on that show's row; reads the owners of the horses in that ordering only (Equoria-vc855)."
+      "reason": "stageScoredOrdering(showId, ordering, ...): claims or restages one show and saves its scored ordering on that show's row; reads the owners of the horses in that ordering and those owners' clubs only (Equoria-vc855, Equoria-ay5wq)."
+    },
+    {
+      "name": "clubIdsByOwnerTx",
+      "files": ["backend/modules/competition/services/runOwnerClubs.mjs"],
+      "reason": "clubIdsByOwnerTx(tx, ownerIds): reads the club memberships of the owners handed (one show's field) without a lock; writes nothing (Equoria-ay5wq)."
     },
     {
       "name": "claimReplay",
@@ -1001,12 +1006,12 @@
     {
       "name": "settledFieldTx",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
-      "reason": "settledFieldTx(tx, showId): reads the staged ordering of the one show being settled, for its Prestige field (Equoria-jyf8c); writes nothing."
+      "reason": "settledFieldTx(tx, showId): reads the staged ordering of the one show being settled, for its Prestige field and the run facts saved in it (Equoria-jyf8c, Equoria-o9d15); writes nothing."
     },
     {
       "name": "recordHorsePrestigeTx",
       "files": ["backend/modules/horses/services/horsePrestige.mjs"],
-      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and, without a lock, the event class of the one show being settled (Equoria-jyf8c.3), and writes at most one ledger row for it (Equoria-jyf8c); it never visits another player's rows."
+      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and, without a lock, the event class of the one show being settled (Equoria-jyf8c.3), and writes at most one ledger row for it (Equoria-jyf8c), with the run facts it is handed (Equoria-o9d15, Equoria-ay5wq); it never visits another player's rows."
     },
     {
       "name": "recordClassPrestigeTx",

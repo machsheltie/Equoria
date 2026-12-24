@@ -29,6 +29,7 @@ import { lockUserRowsTx, refundWithdrawnEntryFeeInTx } from '../shows/showEscrow
 import { paradeOrderingFromInputs, scoringHorseSelect } from '../shows/showOrdering.mjs';
 import { brokenCoreInputs } from '../rules/conformationShowRules.mjs';
 import { turnoutDaysByHorse } from './conformationShowInputs.mjs';
+import { clubIdsByOwnerTx } from './runOwnerClubs.mjs';
 import { paradeScoreInputsVersion } from './paradeShowScoring.mjs';
 import { rollLuckPercent } from './competitionScoring.mjs';
 import { brokenDataRepairDays } from './conformationShowRun.mjs';
@@ -125,9 +126,15 @@ export async function holdBrokenParade(show, { now, scoreRng = Math.random }) {
       : [];
     const assignmentByHorseId = new Map(assignments.map(a => [a.horseId, a]));
     const groomedDays = await turnoutDaysByHorse(tx, horseIds, show.closeDate);
+    const clubIdsByOwner = await clubIdsByOwnerTx(
+      tx,
+      entries.map(e => e.horse.userId),
+    );
     const frozen = entries.map(entry => ({
       horseId: entry.horseId,
       entrantUserId: entry.userId,
+      // Equoria-ay5wq: the clubs of the horse's owner tonight; the owner is saved with the horse.
+      runOwnerClubIds: clubIdsByOwner.get(entry.horse.userId) ?? [],
       feePaid: entry.feePaid,
       horse: asJson(entry.horse),
       assignment: assignmentByHorseId.has(entry.horseId)
@@ -254,8 +261,18 @@ export async function runHeldParade(showId, { now, scoreRng }) {
     const repairedByHorseId = new Map(
       kept.filter(f => f.repaired).map(f => [f.horseId, f.repaired]),
     );
-    // Equoria-vc855: the owner on the run night, as the hold recorded the horse then.
-    const runOwnerByHorseId = new Map(kept.map(f => [f.horseId, f.horse.userId ?? null]));
+    // Equoria-vc855, Equoria-ay5wq, Equoria-o9d15: the owner, that player's clubs and the time of
+    // the run night, as the hold recorded them. A hold from before the clubs were saved has none.
+    const runFactsByHorseId = new Map(
+      kept.map(f => [
+        f.horseId,
+        {
+          runOwnerUserId: f.horse.userId ?? null,
+          runOwnerClubIds: f.runOwnerClubIds,
+          ranAt: hold.heldAt,
+        },
+      ]),
+    );
     const ordering = paradeOrderingFromInputs({
       show,
       entries: kept.map(f => ({ horseId: f.horseId, userId: f.entrantUserId, horse: f.horse })),
@@ -269,7 +286,7 @@ export async function runHeldParade(showId, { now, scoreRng }) {
       now: new Date(hold.heldAt),
     }).map(staged => ({
       ...staged,
-      runOwnerUserId: runOwnerByHorseId.get(staged.horseId),
+      ...runFactsByHorseId.get(staged.horseId),
       ...(repairedByHorseId.has(staged.horseId)
         ? {
             scoreInputs: { ...staged.scoreInputs, repaired: repairedByHorseId.get(staged.horseId) },

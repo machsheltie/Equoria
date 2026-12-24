@@ -262,10 +262,7 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
     include: { horse: { select: scoringHorseSelect } },
   });
   const scored = await scoreOrdering(show, entries, scoreRng, now);
-  const stagedOrdering = await stageScoredOrdering(show.id, scored, {
-    from: 'executing',
-    claimedOrdering,
-  });
+  const stagedOrdering = await stageScoredOrdering(show.id, scored, { from: 'executing', now });
   if (!stagedOrdering) {
     throw new Error(`Show ${show.id} left 'executing' while its final entries were scored`);
   }
@@ -389,11 +386,11 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   // status: a concurrent loser matches nothing and skips (no duplicate results, no double pay).
   // Equoria-c7mx0: the SAME commit persists claimedAt + the ordering its recovery replays (one
   // readStagedOrdering rejects, if an entry slipped in, until it is restaged, Equoria-fzmiy).
-  // Equoria-vc855: a fresh one is saved with its horses' owners now; a replay keeps its own.
+  // Equoria-vc855: a fresh one is saved with its horses' run facts; a replay keeps its own.
   const claim = { status: 'executing', claimedAt: now };
   const claimedOrdering = replayed
     ? await claimReplay(show.id, replayed, claim)
-    : await stageScoredOrdering(show.id, scored, { from: 'open', claim });
+    : await stageScoredOrdering(show.id, scored, { from: 'open', claim, now });
   if (!claimedOrdering) {
     logger.info(
       `Skipping show ${show.id} (${show.name}) — already claimed by a concurrent executor`,

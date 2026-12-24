@@ -24,7 +24,7 @@ import {
   paidPlaceCount,
   paysWholePot,
 } from '../rules/competitionRewards.mjs';
-import { runOwnerOrEntrant } from '../rules/runOwner.mjs';
+import { runFactsOf, runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
 import { lockUserRowsTx, moveGameHeldFeesToPotInTx } from './showEscrowTx.mjs';
 import {
@@ -356,7 +356,8 @@ export async function recordFailedSettlementAttempt(showId, { status = 'complete
  * from the row in this transaction because every settlement path (nightly,
  * recovery, the owner's quarantine tools) settles exactly that ordering and
  * clears it only after the last placing. Each horse counts for the owner it had
- * at the run, as staged then (Equoria-vc855), never its owner today. A missing
+ * at the run, as staged then (Equoria-vc855), never its owner today, and carries the
+ * run facts its ledger row keeps (Equoria-o9d15, Equoria-ay5wq). A missing
  * ordering throws (fail closed): the placing rolls back and its show is retried,
  * never settled with a made-up field.
  */
@@ -368,6 +369,7 @@ export async function settledFieldTx(tx, showId) {
   return row.stagedOrdering.map(s => ({
     horseId: s.horseId,
     ownerId: runOwnerOrEntrant(s, s.userId),
+    ...runFactsOf(s, s.ranAt),
     placement: s.placement ?? null,
   }));
 }

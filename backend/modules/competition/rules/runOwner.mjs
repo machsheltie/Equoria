@@ -24,3 +24,26 @@
 export function runOwnerOrEntrant(record, entrantUserId) {
   return (record.runOwnerUserId === undefined ? entrantUserId : record.runOwnerUserId) ?? null;
 }
+
+/**
+ * The run facts one saved horse gives its Prestige ledger row (Equoria-o9d15, Equoria-ay5wq):
+ * its owner at the run, every club that player was in then, and when the show ran.
+ *
+ * A ledger row is never rewritten, so what the run did not save is null, "not known". It is
+ * never filled from the entrant, from today or from the time of the payout. An empty club list
+ * is known: the owner was in no club, or nobody owned the horse.
+ *
+ * @param {{ runOwnerUserId?: string|null, runOwnerClubIds?: number[] }} record - one staged or
+ *   frozen horse
+ * @param {Date|string|null|undefined} ranAt - when its show ran, as saved
+ * @returns {{ runOwnerId: string|null, runOwnerClubIds: number[]|null, ranAt: Date|string|null }}
+ */
+export function runFactsOf(record, ranAt) {
+  // Clubs say nothing without the player they belong to.
+  const ownerSaved = record.runOwnerUserId !== undefined;
+  return {
+    runOwnerId: record.runOwnerUserId ?? null,
+    runOwnerClubIds: (ownerSaved ? record.runOwnerClubIds : null) ?? null,
+    ranAt: ranAt ?? null,
+  };
+}

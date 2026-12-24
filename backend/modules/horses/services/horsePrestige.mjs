@@ -188,9 +188,14 @@ export function scoreHorsePrestigeEvent(input, rules = horsePrestigeRules) {
  * horse (null placing) is not in the field and gets no row. Returns the Prestige
  * awarded, or null when nothing was written (withdrawn, or the row already exists).
  *
+ * The row keeps the run facts the settlement saved at the run: the owner, every club that
+ * player was in then, and when the show ran (Equoria-o9d15, Equoria-ay5wq). A missing one is
+ * stored as NULL, "not known"; `ownerId` may fall back to the entrant, so it never fills one.
+ *
  * @param {object} tx - Prisma transaction client.
  * @param {{ show: { id: number, discipline: string, showType: string, levelMin: number },
- *   field: Array<{ horseId: number, ownerId: string|null, placement: number|null }>,
+ *   field: Array<{ horseId: number, ownerId: string|null, placement: number|null,
+ *     runOwnerId?: string|null, runOwnerClubIds?: number[]|null, ranAt?: Date|string|null }>,
  *   horseId: number, settledAt: Date }} input
  * @returns {Promise<number|null>}
  */
@@ -226,20 +231,23 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
     eventClass,
     streakBefore: last?.streakAfter ?? 0,
   });
+  // Saved with a ranking as text, handed over by a direct run as a Date.
+  const ranAt = mine.ranAt ? new Date(mine.ranAt).toISOString() : null;
   const inserted = await tx.$queryRaw`
     INSERT INTO "horse_prestige_events" (
       "horseId", "showId", "discipline", "showType", "eventClass", "eventLevel",
       "fieldSize", "distinctOwnerCount", "placement", "prestigeValid", "placementBase",
       "fieldWeight", "levelWeight", "eventClassWeight", "basePrestige", "repeatWinBonus",
       "streakBefore", "streakAfter", "prestigeAwarded", "rulesVersion", "settledAt",
-      "prestigeOccurrenceKey")
+      "prestigeOccurrenceKey", "runOwnerId", "runOwnerClubIds", "ranAt")
     VALUES (
       ${horseId}, ${show.id}, ${show.discipline}, ${show.showType}, ${e.eventClass}, ${e.eventLevel},
       ${e.fieldSize}, ${e.distinctOwnerCount}, ${e.placement}, ${e.prestigeValid}, ${e.placementBase},
       ${e.fieldWeight}::numeric, ${e.levelWeight}::numeric, ${e.eventClassWeight}::numeric, ${e.basePrestige}, ${e.repeatWinBonus},
       ${e.streakBefore}, ${e.streakAfter}, ${e.prestigeAwarded}, ${horsePrestigeRulesVersion},
       (${settledAt.toISOString()}::timestamptz AT TIME ZONE 'UTC'),
-      ${occurrenceKey})
+      ${occurrenceKey}, ${mine.runOwnerId ?? null}, ${mine.runOwnerClubIds ?? null}::integer[],
+      (${ranAt}::timestamptz AT TIME ZONE 'UTC'))
     ON CONFLICT ("showId", "horseId") DO NOTHING
     RETURNING "prestigeAwarded"`;
   return inserted.length === 1 ? inserted[0].prestigeAwarded : null;
