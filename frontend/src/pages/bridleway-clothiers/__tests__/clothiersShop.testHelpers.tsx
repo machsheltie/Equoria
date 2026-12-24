@@ -94,7 +94,8 @@ export function renderPage(qc = newClient()) {
 /**
  * A shop that keeps its own books, like the real server: a purchase takes the coins and
  * adds the entry, and the wardrobe read shows it. `answer` decides what the player's
- * browser hears back, so an answer can be lost after the purchase was saved.
+ * browser hears back, so an answer can be lost after the purchase was saved. A refusal (4xx)
+ * undoes the purchase, as the server's transaction does: nothing charged, nothing in the wardrobe.
  */
 export function shopWithBooks(answer: () => Response | Promise<Response>) {
   const books = { charges: 0, storefrontReads: 0, entries: [] as Record<string, string>[] };
@@ -108,9 +109,15 @@ export function shopWithBooks(answer: () => Response | Promise<Response>) {
     http.post(PURCHASE, async ({ request }) => {
       const { item, color } = (await request.json()) as { item: string; color: string };
       books.charges += 1;
-      const entry = { id: `attirefixture0${books.charges}`, itemId: item, color };
-      books.entries = [...books.entries, { ...entry, itemLabel: 'x', colorLabel: 'x' }];
-      return answer();
+      const id = `attirefixture0${books.charges}`;
+      const entry = { id, itemId: item, color, itemLabel: 'x', colorLabel: 'x' };
+      books.entries = [...books.entries, entry];
+      const response = await answer();
+      if (response.status >= 400 && response.status < 500) {
+        books.charges -= 1;
+        books.entries = books.entries.filter((saved) => saved !== entry);
+      }
+      return response;
     })
   );
   return books;
