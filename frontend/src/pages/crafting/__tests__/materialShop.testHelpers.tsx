@@ -2,7 +2,8 @@
  * The stubbed materials shop and the page around it, for MaterialCounter.test.tsx. The
  * real page, hooks and API client run; MSW is the HTTP boundary. The shop keeps its own
  * books by the server's rule: a purchase whose `have` is not the count on the books, or
- * whose `price` is not the price today, is refused, uncharged.
+ * whose `price` is not the price today, is refused, uncharged; a repeat of a paid press
+ * (same key, material and quantity) is answered as bought, uncharged.
  */
 
 import type React from 'react';
@@ -78,9 +79,12 @@ export function openShop({
     shelf: { leather: 2, cloth: 2, dye: 2, metal: 0, thread: 1, ...shelf } as Shelf,
     money,
     sent: [] as Purchase[],
+    /** The Idempotency-Key of each purchase sent. */
+    keys: [] as (string | null)[],
     charges: 0,
     forSale: forSale?.map((entry) => ({ ...entry })),
   };
+  const paid = new Set<string>();
   server.use(
     http.get(`${base}/api/v1/auth/profile`, () =>
       HttpResponse.json({
@@ -114,12 +118,23 @@ export function openShop({
     http.post(BUY, async ({ request }) => {
       const purchase = (await request.json()) as Purchase;
       books.sent.push(purchase);
+      const key = request.headers.get('Idempotency-Key');
+      books.keys.push(key);
+      const press = `${key}:${purchase.material}:${purchase.quantity}`;
+      if (key && paid.has(press)) {
+        return ok({
+          material: purchase.material,
+          have: books.shelf[purchase.material],
+          remainingMoney: books.money,
+        });
+      }
       const { price } = books.forSale!.find((entry) => entry.material === purchase.material)!;
       if (books.shelf[purchase.material] !== purchase.have) return refused('stockChanged', 409);
       if (purchase.price !== price) return refused('priceChanged', 409);
       const cost = price * purchase.quantity;
       if (books.money < cost) return refused('insufficientFunds', 400);
       books.charges += 1;
+      paid.add(press);
       books.money -= cost;
       books.shelf[purchase.material] += purchase.quantity;
       const saved = {

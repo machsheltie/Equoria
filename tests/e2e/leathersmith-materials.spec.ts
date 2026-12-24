@@ -77,6 +77,39 @@ test('a purchase whose answer is lost is charged once and shown as bought', asyn
   expect(after.money).toBe(before.money - 5);
 });
 
+test('a craft in another tab hides a purchase whose answer is lost: Buy again is not charged', async ({
+  page,
+  context,
+}) => {
+  await openCounter(page);
+  const otherTab = await context.newPage();
+  await openCounter(otherTab);
+  const before = await onTheBooks(page);
+  // Saved; then the other tab makes a Basic Halter (one leather, 75 EQ); then no answer.
+  await page.route(
+    buyRoute,
+    async (route) => {
+      await route.fetch();
+      const crafted = otherTab.waitForResponse('**/api/v1/crafting/craft');
+      await otherTab.getByRole('button', { name: 'Craft for 75 EQ' }).click();
+      expect((await crafted).status()).toBe(200);
+      await route.abort('connectionreset');
+    },
+    { times: 1 }
+  );
+  const leather = page.getByRole('listitem', { name: 'Leather', exact: true });
+  const buy = leather.getByRole('button', { name: 'Leather: Buy 1 for 20 EQ' });
+  await buy.click();
+  await expect(leather.getByRole('alert')).toBeVisible();
+  await buy.click();
+  await expect(leather.getByRole('alert')).toHaveCount(0);
+  await expect(buy).toBeEnabled();
+  const after = await onTheBooks(page);
+  expect(after.materials.leather).toBe(before.materials.leather);
+  expect(after.money).toBe(before.money - 20 - 75);
+  await otherTab.close();
+});
+
 test('a price changed since the page was read is not charged; the button then shows it', async ({
   page,
 }) => {

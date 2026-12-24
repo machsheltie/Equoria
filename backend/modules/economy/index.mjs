@@ -27,6 +27,12 @@ export { assertShownPrice, PriceChangedError, sendPriceChanged } from './service
 // Equoria-ozsly: what each Premium level gives, and whether a player is Premium now.
 export { premiumLevels } from './membership/premiumLevels.mjs';
 export { readPremiumStatus } from './membership/services/premiumStatus.mjs';
+// Equoria-7apqc: recognizing a purchase that is sent twice.
+export {
+  findEarlierPurchase,
+  purchaseMarkOf,
+  requestKeyRefusal,
+} from './services/purchaseRepeat.mjs';
 export {
   TransferPayeeNotFoundError,
   transferUserMoneyOrThrow,

@@ -25,10 +25,9 @@
  * keeps a mark of the purchase key with the piece and color. A repeat waits for the User
  * row lock, finds the mark and is answered as bought; nothing is written. The mark lives
  * only in that row, so clearing old ledger rows would forget it. A key reused for another
- * piece, or by another player, is another purchase.
+ * piece, or by another player, is another purchase. The mark also keeps catalog ids out of
+ * the ledger (X-02b); it is no secret, since the page's keys are fixed texts.
  */
-
-import { createHash } from 'node:crypto';
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
@@ -38,6 +37,7 @@ import {
   systemAccountBurn,
   InsufficientFundsError,
 } from '../../services/financialLedgerService.mjs';
+import { findEarlierPurchase, purchaseMarkOf } from '../../services/purchaseRepeat.mjs';
 import { grantAttireEntryTx } from '../services/clothiersGrantPort.mjs';
 import {
   clothiersStorefront,
@@ -50,13 +50,6 @@ import {
 export function getStorefront(_req, res) {
   res.status(200).json({ success: true, message: 'Bridleway Clothiers', data: storefrontView() });
 }
-
-/**
- * What the ledger remembers of a purchase. It keeps catalog ids out of the ledger (X-02b); it
- * is no secret, since the page's keys are fixed texts. Only the player's own rows are searched.
- */
-const purchaseMarkOf = (requestKey, item, color) =>
-  createHash('sha256').update(`${requestKey}:${item}:${color}`).digest('hex');
 
 /**
  * Buy one piece in one color. Refusals that need no database (not sold here, not on
@@ -88,14 +81,10 @@ export async function buyClothiersPiece(
     prisma.$transaction(async tx => {
       if (purchaseMark) {
         await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
-        const earlier = await tx.userTransaction.findFirst({
-          where: {
-            userId,
-            type: 'debit',
-            category: 'clothiersPurchase',
-            metadata: { path: ['purchaseMark'], equals: purchaseMark },
-          },
-          select: { amount: true },
+        const earlier = await findEarlierPurchase(tx, {
+          userId,
+          category: 'clothiersPurchase',
+          purchaseMark,
         });
         if (earlier) {
           const player = await tx.user.findUnique({

@@ -90,8 +90,11 @@ export interface MaterialPurchaseResult {
 export const craftingApi = {
   getMaterials: () => apiClient.get<CraftingStock>('/api/v1/crafting/materials'),
 
-  buyMaterial: (purchase: MaterialPurchase) =>
-    apiClient.post<MaterialPurchaseResult>('/api/v1/crafting/materials/buy', purchase),
+  /** `requestKey` names one press: the server does not charge a repeat of it again. */
+  buyMaterial: (purchase: MaterialPurchase, requestKey: string) =>
+    apiClient.post<MaterialPurchaseResult>('/api/v1/crafting/materials/buy', purchase, {
+      headers: { 'Idempotency-Key': requestKey },
+    }),
 
   getRecipes: () =>
     apiClient.get<{ workshopTier: number; recipes: CraftingRecipe[] }>('/api/v1/crafting/recipes'),

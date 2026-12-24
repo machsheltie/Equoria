@@ -6,9 +6,14 @@
  * player's User row first, the lock a craft's debit takes, so a craft and a purchase at
  * the same moment queue and neither overwrites the other.
  *
- * `have` is the count the player was looking at. A repeat of a request that already went
- * through (a double click, a retry after a lost answer) carries the old count and is
- * refused before any coins move, so no purchase key has to be stored.
+ * `requestKey` names one press of Buy. A repeat of a press that was already charged finds
+ * its mark on the player's ledger row and is answered as bought, with the counts of now;
+ * nothing is written (economy's purchaseRepeat.mjs, Equoria-7apqc). The count alone cannot
+ * tell: a craft in another tab can use the material before the page looks again. The same
+ * key for another material or quantity is another purchase.
+ *
+ * `have` is the count the player was looking at. Any other count is refused before coins
+ * move, so a player buys only on top of what the page showed.
  *
  * `price` is the price of one that the button showed. A deploy can change a price while a
  * page is open, so any other price is refused: a player pays what was shown, or nothing.
@@ -19,7 +24,9 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import {
   debitMoneyOrThrow,
+  findEarlierPurchase,
   InsufficientFundsError,
+  purchaseMarkOf,
   recordTransactionTx,
   systemAccountBurn,
 } from '../../economy/index.mjs';
@@ -57,11 +64,12 @@ export function materialsForSale() {
  * Buy `quantity` of one material.
  *
  * @param {{ userId: string, material: unknown, quantity: unknown, have: unknown,
- *   price: unknown }} purchase all but `userId` straight from the request; checked here.
+ *   price: unknown, requestKey?: string }} purchase the first four after `userId` come straight
+ *   from the request and are checked here; without a `requestKey` no repeat is recognized.
  * @returns {Promise<{ material: string, have: number, remainingMoney: number }>} `have` is the new count
  * @throws {MaterialPurchaseRefusedError} when the shop turns it down
  */
-export async function buyMaterial({ userId, material, quantity, have, price }) {
+export async function buyMaterial({ userId, material, quantity, have, price, requestKey }) {
   // hasOwn, and text only: "toString" is not on sale, and neither is ["leather"].
   if (typeof material !== 'string' || !Object.hasOwn(materialPrices, material)) {
     throw new MaterialPurchaseRefusedError('notSoldHere');
@@ -70,6 +78,7 @@ export async function buyMaterial({ userId, material, quantity, have, price }) {
     throw new MaterialPurchaseRefusedError('invalidQuantity');
   }
   const cost = materialPrices[material] * quantity;
+  const purchaseMark = requestKey ? purchaseMarkOf(requestKey, material, quantity) : null;
   const entry = { description: 'Leathersmith materials', metadata: { material, quantity } };
 
   try {
@@ -78,15 +87,20 @@ export async function buyMaterial({ userId, material, quantity, have, price }) {
         await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
         const locked = await tx.user.findUnique({
           where: { id: userId },
-          select: { settings: true },
+          select: { settings: true, money: true },
         });
+        const stock = getMaterials(locked?.settings)[material];
+        // Before every other check: whatever has changed since, this press is already paid.
+        if (
+          purchaseMark &&
+          (await findEarlierPurchase(tx, { userId, category: 'craftingMaterials', purchaseMark }))
+        ) {
+          return { material, have: stock, remainingMoney: locked.money };
+        }
         // Before the coins, so a double click by a player with EQ for only one is not
         // told that the EQ ran out for something they just bought.
         // The second half: a count too large to add to exactly would be charged for nothing.
-        if (
-          getMaterials(locked?.settings)[material] !== have ||
-          !Number.isSafeInteger(have + quantity)
-        ) {
+        if (stock !== have || !Number.isSafeInteger(have + quantity)) {
           throw new MaterialPurchaseRefusedError('stockChanged');
         }
         // Also before the coins. A request that names no price (a page left open from
@@ -109,6 +123,7 @@ export async function buyMaterial({ userId, material, quantity, have, price }) {
           amount: cost,
           category: 'craftingMaterials',
           ...entry,
+          metadata: purchaseMark ? { ...entry.metadata, purchaseMark } : entry.metadata,
         });
 
         const haveNow = have + quantity;

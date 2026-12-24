@@ -21,6 +21,7 @@ import {
 import { craftingApi } from '@/lib/api-client';
 import type { CraftingStock, MaterialPurchase, MaterialPurchaseResult } from '@/lib/api-client';
 import type { ApiError } from '@/lib/http/types';
+import { purchaseKeyFor, settlePurchaseKey } from '@/lib/utils/materialPurchaseKey';
 
 /** `all` also covers both mutations: a purchase and a craft each change the materials. */
 export const craftingKeys = {
@@ -121,11 +122,13 @@ export function useBuyingMaterial(): boolean {
 
 /**
  * Buy materials. The server refuses, uncharged, a purchase whose `have` is no longer the
- * count, so a repeat of one that went through is never charged again.
+ * count. Each press carries a key, kept until it is known to be bought.
  *
  * An answer can be lost after the purchase was saved. The materials are then read again:
  * when exactly what was asked for has arrived, it was bought, and the player is not told
- * to try again (a new press would send the new count and buy more).
+ * to try again. When something else arrived, a craft in another tab may have used what was
+ * bought. It then shows as failed, and pressing Buy again is safe: it sends the same key, and
+ * the server answers a press it has already charged as bought (Equoria-7apqc).
  */
 export function useBuyMaterial() {
   const queryClient = useQueryClient();
@@ -137,8 +140,9 @@ export function useBuyMaterial() {
   >({
     mutationKey: craftingKeys.buy(),
     mutationFn: async (purchase) => {
+      const requestKey = purchaseKeyFor(purchase.material, purchase.quantity);
       try {
-        return await craftingApi.buyMaterial(purchase);
+        return await craftingApi.buyMaterial(purchase, requestKey);
       } catch (error) {
         const { material, quantity, have } = purchase;
         // A code is the shop's own refusal: it did answer.
@@ -149,7 +153,8 @@ export function useBuyMaterial() {
         return { material, have: have + quantity };
       }
     },
-    onSuccess: ({ remainingMoney }) => {
+    onSuccess: ({ remainingMoney }, { material, quantity }) => {
+      settlePurchaseKey(material, quantity);
       if (remainingMoney !== undefined) showMoney(queryClient, remainingMoney);
     },
     onSettled: () => settleMaterials(queryClient),

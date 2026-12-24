@@ -1872,6 +1872,13 @@ paths:
       tags: [Services]
       summary: 'Buy an ordinary crafting material from the leathersmith'
       security: [{ bearerAuth: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema: { type: string, minLength: 1, maxLength: 100 }
+          description: >-
+            Names one press of Buy. A repeat for the same material and quantity is answered
+            as bought, with the count and EQ of now, and is not charged again
       requestBody:
         required: true
         content:
@@ -1892,6 +1899,7 @@ paths:
           description: >-
             Nothing was charged: the count changed since it was shown (data.code stockChanged),
             or the price sent is missing or not the price now (data.code priceChanged)
+        '428': { description: 'The Idempotency-Key is empty or too long; nothing was charged' }
 
   /crafting/recipes:
     get:
