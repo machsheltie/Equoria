@@ -199,6 +199,16 @@ function openStable(address = '/stable?view=barn') {
   );
 }
 
+/** She looks at another tab and comes back: the profile is asked for again. */
+const leaveAndReturn = () => {
+  const state = vi.spyOn(document, 'visibilityState', 'get');
+  for (const visibility of ['hidden', 'visible'] as const) {
+    state.mockReturnValue(visibility);
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  }
+  state.mockRestore();
+};
+
 const failureOf = (request: Promise<unknown>) =>
   request.then(
     () => null,
@@ -422,20 +432,42 @@ describe('a page opened while the profile itself cannot be read (Equoria-33ivq)'
     expect(screen.queryByTestId('barn-page')).not.toBeInTheDocument();
     expect(await screen.findByTestId('login-page')).toBeInTheDocument();
   });
+
+  // The profile itself answers 401 and the renewal it needs meets the outage.
+  it.each(hiccups)('a renewal answering %s after that does not bring it either', async (answer) => {
+    openStable();
+    await screen.findByText('hay 12');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    accessValid = false;
+    refreshAnswer = 401;
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['stable-ledger'] });
+    });
+    await screen.findByTestId('login-page');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(sessionEnds).toEqual(['expired']);
+
+    refreshAnswer = answer;
+    const [profilesBefore, refreshesBefore] = [profileCalls, refreshCalls];
+    await act(async () => leaveAndReturn());
+    await waitFor(() => expect(refreshCalls).toBe(refreshesBefore + 1));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(profileCalls).toBe(profilesBefore + 1);
+
+    fireEvent.click(screen.getByTestId('address'));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('barn-page')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('login-page')).toBeInTheDocument();
+    expect(screen.getByTestId('address')).toHaveTextContent('/login');
+  });
 });
 
 describe('once the Try Again card is up', () => {
   type Outage = RefreshAnswer | 'offline';
   const outages: Outage[] = ['offline', 'dropped', 404, 429, 500, 503];
   const pressTryAgain = () => fireEvent.click(screen.getByRole('button', { name: /^Try/ }));
-  const leaveAndReturn = () => {
-    const state = vi.spyOn(document, 'visibilityState', 'get');
-    for (const visibility of ['hidden', 'visible'] as const) {
-      state.mockReturnValue(visibility);
-      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-    }
-    state.mockRestore();
-  };
   const triggers: [string, () => void][] = [
     ['pressing Try Again', pressTryAgain],
     ['returning to the tab', leaveAndReturn],

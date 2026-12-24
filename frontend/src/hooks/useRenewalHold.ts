@@ -29,9 +29,12 @@ function nextHold(
 ): ApiError | null {
   if (hasProfile) return null;
   if (!error) return held;
-  if (isRenewalUnavailableError(error)) return error;
   // The newest cause is the one worth telling the player.
-  const isOutage = error.statusCode === 0 || error.statusCode === 429 || error.statusCode >= 500;
+  const isOutage =
+    isRenewalUnavailableError(error) ||
+    error.statusCode === 0 ||
+    error.statusCode === 429 ||
+    error.statusCode >= 500;
   if (isOutage) return held || !ended ? error : null;
   // A proxy's 404 during a deploy keeps the cause already shown: "not found" would
   // read as if her page were gone.
