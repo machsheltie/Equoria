@@ -235,6 +235,27 @@ describe('founders of the breed', () => {
     expect(compared.curly).toBeGreaterThan(0);
     expect(compared.straight).toBeGreaterThan(0);
   });
+
+  it('are the same horse as without curls: no other call or phase moves', () => {
+    let compared = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const { genome } = founder(seed);
+      // The same odds and the same random sequence under a breed that is never curly.
+      const plain = generateFounderAppearanceGenome({
+        breedName: 'Bashkir horse',
+        breedGeneticProfile: curlyProfile,
+        sex: 'Mare',
+        rng: seededRng(seed),
+      });
+      expect(plain.status).toBe('generated');
+      if (plain.provenanceAdjustments.length > 0) {
+        continue;
+      }
+      expect(withoutEca11(genome)).toEqual(plain.genome);
+      compared += curlCopies(genome).flat().length > 0 ? 1 : 0;
+    }
+    expect(compared).toBeGreaterThan(100);
+  });
 });
 
 describe('saving a horse with curl genes', () => {
