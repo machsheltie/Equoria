@@ -1,0 +1,20 @@
+/*
+ * Long player and horse names on the Marketplace (Equoria-19y1z).
+ *
+ * A name with no spaces breaks where the line ends, so it stays whole and on
+ * screen. `anywhere` rather than `break-word`: only `anywhere` lets a flex or
+ * grid column shrink below the length of the name.
+ */
+.market-name {
+  overflow-wrap: anywhere;
+}
+
+/* A My Listings row: on a phone, Delist drops below before the words get thin. */
+.market-listing {
+  flex-wrap: wrap;
+}
+
+.market-listing__words {
+  flex: 1 1 9rem;
+  min-width: 0;
+}

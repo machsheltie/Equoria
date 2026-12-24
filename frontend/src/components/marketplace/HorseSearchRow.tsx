@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { humanizeTraitKey } from '@/hooks/useHorseTraits';
 import { HorsePicture } from '@/components/horse/HorsePicture';
 import type { MarketplaceListing, MarketplaceSearchHorse } from '@/lib/api-client';
+import './marketplaceNames.css';
 
 /** The shape the purchase dialog takes. Only called for a horse that is for sale. */
 export function toListing(h: MarketplaceSearchHorse): MarketplaceListing {
@@ -47,7 +48,7 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
     <li className="flex flex-wrap items-start gap-x-4 gap-y-3 py-4">
       <HorsePicture imageUrl={horse.imageUrl} breed={horse.breed} alt="" size="card" />
       <div className="flex-1 min-w-[12rem]">
-        <h3 className="font-[var(--font-entity)] text-xl text-[var(--text-primary)] truncate">
+        <h3 className="font-[var(--font-entity)] text-xl text-[var(--text-primary)] market-name">
           <Link
             to={`/horses/${horse.id}`}
             className="hover:text-[var(--gold-400)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-primary)] rounded-sm"
@@ -56,7 +57,7 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
           </Link>{' '}
           <span className="text-xs font-normal text-[var(--text-muted)]">#{horse.id}</span>
         </h3>
-        <p className="text-sm text-[var(--text-muted)]">
+        <p className="market-name text-sm text-[var(--text-muted)]">
           {facts} · Kept by{' '}
           {horse.owner.username && horse.owner.username !== 'Unknown' ? (
             <Link

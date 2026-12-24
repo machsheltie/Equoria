@@ -134,7 +134,8 @@ export default function CinematicMoment({
         {subtitle && (
           <p
             className="text-sm"
-            style={{ color: 'var(--text-muted)' }}
+            // A long name with no spaces wraps inside the card (Equoria-19y1z).
+            style={{ color: 'var(--text-muted)', overflowWrap: 'anywhere' }}
             data-testid="cinematic-moment-subtitle"
           >
             {subtitle}

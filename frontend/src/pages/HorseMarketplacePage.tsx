@@ -35,6 +35,7 @@ import { useMyListings, useSaleHistory, useDelistHorse } from '@/hooks/api/useMa
 import { useProfile } from '@/hooks/useAuth';
 import type { MyListing } from '@/lib/api-client';
 import { HorsePicture } from '@/components/horse/HorsePicture';
+import '@/components/marketplace/marketplaceNames.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -107,10 +108,10 @@ const MyListingsTab: React.FC = () => {
   return (
     <div className="space-y-3">
       {(listings as MyListing[]).map((l) => (
-        <Surface variant="panel" key={l.id} className="flex items-center gap-4">
+        <Surface variant="panel" key={l.id} className="market-listing flex items-center gap-4">
           <HorsePicture imageUrl={l.imageUrl} breed={l.breed} alt={l.name} size="listing" />
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-[var(--text-primary)] truncate">{l.name}</p>
+          <div className="market-listing__words">
+            <p className="market-name font-semibold text-[var(--text-primary)]">{l.name}</p>
             <p className="text-xs text-[var(--text-muted)]">
               {l.breed} · {l.age ?? '?'} yr · {l.sex}
             </p>
@@ -181,10 +182,10 @@ const HistoryTab: React.FC = () => {
             aria-hidden="true"
           />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+            <p className="market-name text-sm font-medium text-[var(--text-primary)]">
               {entry.horseName}
             </p>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="market-name text-xs text-[var(--text-muted)]">
               {entry.type === 'sold'
                 ? `Sold to ${entry.counterparty}`
                 : `Bought from ${entry.counterparty}`}

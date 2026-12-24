@@ -27,6 +27,7 @@ import {
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
 import type { MarketplaceListing } from '@/lib/api-client';
 import { HorsePicture } from '@/components/horse/HorsePicture';
+import './marketplaceNames.css';
 
 export interface ListingDetailDialogProps {
   listing: MarketplaceListing;
@@ -66,8 +67,8 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
         aria-describedby="listing-detail-description"
       >
         <GameDialogHeader>
-          <GameDialogTitle>{listing.name}</GameDialogTitle>
-          <GameDialogDescription id="listing-detail-description">
+          <GameDialogTitle className="market-name">{listing.name}</GameDialogTitle>
+          <GameDialogDescription id="listing-detail-description" className="market-name">
             {`${listing.breed} · ${listing.age ?? '?'} yr · ${listing.sex} · Seller: ${listing.seller}`}
           </GameDialogDescription>
         </GameDialogHeader>
@@ -84,7 +85,9 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
               <p className="text-sm text-[var(--text-secondary)] mb-1">
                 {listing.breed} · {listing.age ?? '?'} yr · {listing.sex}
               </p>
-              <p className="text-xs text-[var(--text-muted)] mb-3">Seller: {listing.seller}</p>
+              <p className="market-name text-xs text-[var(--text-muted)] mb-3">
+                Seller: {listing.seller}
+              </p>
               <Currency
                 amount={shownPrice}
                 className="text-2xl font-bold text-[var(--role-success-text)]"

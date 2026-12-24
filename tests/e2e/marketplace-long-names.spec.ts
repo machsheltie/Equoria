@@ -58,7 +58,8 @@ test('the longest player and horse names fit the Marketplace at 320 px', async (
     username: longName('W', 30, stamp),
   });
   const buyer = await createSeededPlayerSession(browser, {
-    username: longName('M', 30, stamp),
+    // W is the widest letter; one more on the stamp keeps the two apart.
+    username: longName('W', 30, String(Number(stamp) + 1)),
   });
   try {
     const breeds = (await (await seller.request.get('/api/v1/breeds')).json()) as {
