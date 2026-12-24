@@ -9,6 +9,9 @@
  * `have` is the count the player was looking at. A repeat of a request that already went
  * through (a double click, a retry after a lost answer) carries the old count and is
  * refused before any coins move, so no purchase key has to be stored.
+ *
+ * `price` is the price of one that the button showed. A deploy can change a price while a
+ * page is open, so any other price is refused: a player pays what was shown, or nothing.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -30,6 +33,7 @@ const refusals = Object.freeze({
   notSoldHere: { status: 404, message: "The leathersmith isn't selling that right now." },
   invalidQuantity: { status: 400, message: `Choose between 1 and ${maxQuantity}.` },
   stockChanged: { status: 409, message: 'Your shelf just changed. Here is what you have now.' },
+  priceChanged: { status: 409, message: 'The price changed. The button shows the new price.' },
   insufficientFunds: { status: 400, message: 'Not enough EQ for that.' },
 });
 
@@ -52,12 +56,12 @@ export function materialsForSale() {
 /**
  * Buy `quantity` of one material.
  *
- * @param {{ userId: string, material: unknown, quantity: unknown, have: unknown }} purchase
- *   the last three straight from the request; they are checked here.
+ * @param {{ userId: string, material: unknown, quantity: unknown, have: unknown,
+ *   price: unknown }} purchase all but `userId` straight from the request; checked here.
  * @returns {Promise<{ material: string, have: number, remainingMoney: number }>} `have` is the new count
  * @throws {MaterialPurchaseRefusedError} when the shop turns it down
  */
-export async function buyMaterial({ userId, material, quantity, have }) {
+export async function buyMaterial({ userId, material, quantity, have, price }) {
   // hasOwn, and text only: "toString" is not on sale, and neither is ["leather"].
   if (typeof material !== 'string' || !Object.hasOwn(materialPrices, material)) {
     throw new MaterialPurchaseRefusedError('notSoldHere');
@@ -84,6 +88,11 @@ export async function buyMaterial({ userId, material, quantity, have }) {
           !Number.isSafeInteger(have + quantity)
         ) {
           throw new MaterialPurchaseRefusedError('stockChanged');
+        }
+        // Also before the coins. A request that names no price (a page left open from
+        // before the price was sent) is refused like any other that does not match.
+        if (price !== materialPrices[material]) {
+          throw new MaterialPurchaseRefusedError('priceChanged');
         }
 
         const remainingMoney = await debitMoneyOrThrow(tx, {

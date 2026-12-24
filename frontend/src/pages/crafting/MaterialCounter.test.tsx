@@ -4,7 +4,7 @@
  *
  * The real page, hooks and API client run; MSW is the HTTP boundary. The stubbed shop
  * keeps its own books by the server's rule: a purchase whose `have` is not the count on
- * the books is refused, uncharged.
+ * the books, or whose `price` is not the price today, is refused, uncharged.
  */
 
 import { afterEach, describe, it, expect } from 'vitest';
@@ -26,6 +26,7 @@ interface Purchase {
   material: keyof Shelf;
   quantity: number;
   have: number;
+  price: number;
 }
 
 const ruledPrices = [
@@ -74,6 +75,7 @@ function openShop({
     money,
     sent: [] as Purchase[],
     charges: 0,
+    forSale: forSale?.map((entry) => ({ ...entry })),
   };
   server.use(
     http.get(`${base}/api/v1/auth/profile`, () =>
@@ -83,7 +85,11 @@ function openShop({
       })
     ),
     http.get(MATERIALS, () =>
-      ok({ materials: { ...books.shelf }, workshopTier: 0, ...(forSale ? { forSale } : {}) })
+      ok({
+        materials: { ...books.shelf },
+        workshopTier: 0,
+        ...(books.forSale ? { forSale: books.forSale } : {}),
+      })
     ),
     http.get(`${base}/api/v1/crafting/recipes`, () =>
       ok({
@@ -104,8 +110,9 @@ function openShop({
     http.post(BUY, async ({ request }) => {
       const purchase = (await request.json()) as Purchase;
       books.sent.push(purchase);
-      const price = ruledPrices.find((entry) => entry.material === purchase.material)!.price;
+      const { price } = books.forSale!.find((entry) => entry.material === purchase.material)!;
       if (books.shelf[purchase.material] !== purchase.have) return refused('stockChanged', 409);
+      if (purchase.price !== price) return refused('priceChanged', 409);
       const cost = price * purchase.quantity;
       if (books.money < cost) return refused('insufficientFunds', 400);
       books.charges += 1;
@@ -184,7 +191,7 @@ describe('the counter', () => {
     expect(button).toHaveTextContent('Buy 3 for 60 EQ');
     await user.click(button);
     await waitFor(() => expect(leather).toHaveTextContent('You have 5'));
-    expect(books.sent).toEqual([{ material: 'leather', quantity: 3, have: 2 }]);
+    expect(books.sent).toEqual([{ material: 'leather', quantity: 3, have: 2, price: 20 }]);
     expect(books.money).toBe(940);
     expect(screen.getByRole('status')).toHaveTextContent('You now have 5 leather.');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -266,6 +273,27 @@ describe('a purchase that is refused', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(books.charges).toBe(0);
     expect(buyButton(await row('Leather'))).toBeEnabled();
+  });
+
+  it('shows the new price when it changed since the page was read, and sells on a new press', async () => {
+    const books = openShop();
+    const user = userEvent.setup();
+    renderPage();
+    const leather = await row('Leather');
+    expect(buyButton(leather)).toHaveTextContent('Buy 1 for 20 EQ');
+    books.forSale!.find((entry) => entry.material === 'leather')!.price = 25;
+    await user.click(buyButton(leather));
+    expect(await within(leather).findByRole('alert')).toHaveTextContent(
+      'The price changed. The button shows the new price.'
+    );
+    expect(buyButton(leather)).toHaveAccessibleName('Leather: Buy 1 for 25 EQ');
+    expect(leather).toHaveTextContent('You have 2');
+    expect(books).toMatchObject({ charges: 0, money: 1000 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(buyButton(leather));
+    await waitFor(() => expect(leather).toHaveTextContent('You have 3'));
+    expect(books.sent.map(({ price }) => price)).toEqual([20, 25]);
+    expect(books).toMatchObject({ charges: 1, money: 975 });
   });
 
   it('shows the new count when the shelf changed elsewhere, uncharged', async () => {
@@ -420,7 +448,7 @@ describe('a purchase is charged once', () => {
     expect(leather).toHaveTextContent('You have 1');
     await user.click(buyButton(leather));
     await waitFor(() =>
-      expect(books.sent).toEqual([{ material: 'leather', quantity: 1, have: 1 }])
+      expect(books.sent).toEqual([{ material: 'leather', quantity: 1, have: 1, price: 20 }])
     );
   });
 });

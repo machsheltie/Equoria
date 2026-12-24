@@ -77,6 +77,38 @@ test('a purchase whose answer is lost is charged once and shown as bought', asyn
   expect(after.money).toBe(before.money - 5);
 });
 
+test('a price changed since the page was read is not charged; the button then shows it', async ({
+  page,
+}) => {
+  // The page reads leather at 18 EQ, as before a change of price. The server charges 20.
+  await page.route(
+    '**/api/v1/crafting/materials',
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const entry of body.data.forSale) {
+        if (entry.material === 'leather') entry.price = 18;
+      }
+      await route.fulfill({ response, json: body });
+    },
+    { times: 1 }
+  );
+  await openCounter(page);
+  const before = await onTheBooks(page);
+  const leather = page.getByRole('listitem', { name: 'Leather', exact: true });
+  await leather.getByRole('button', { name: 'Leather: Buy 1 for 18 EQ' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(leather.getByRole('alert')).toHaveText(
+    'The price changed. The button shows the new price.'
+  );
+  const buy = leather.getByRole('button', { name: 'Leather: Buy 1 for 20 EQ' });
+  await expect(buy).toBeFocused();
+  expect(await onTheBooks(page)).toEqual(before);
+  await page.keyboard.press('Enter');
+  await expect(leather).toContainText(`You have ${before.materials.leather + 1}`);
+  expect((await onTheBooks(page)).money).toBe(before.money - 20);
+});
+
 for (const width of [320, 390, 768, 1366]) {
   test(`the counter fits and every control is 44px at ${width} px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });

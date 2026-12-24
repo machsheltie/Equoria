@@ -233,6 +233,7 @@ export const buyMaterialRefusalCodes: ActionCodeCopy = {
   notSoldHere: "The leathersmith isn't selling that right now.",
   invalidQuantity: 'Choose between 1 and 99.',
   stockChanged: 'Your shelf just changed. Here is what you have now.',
+  priceChanged: 'The price changed. The button shows the new price.',
   insufficientFunds: 'Not enough EQ for that.',
 };
 

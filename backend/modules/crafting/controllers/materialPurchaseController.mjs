@@ -2,12 +2,13 @@ import { buyMaterial, MaterialPurchaseRefusedError } from '../services/materialP
 
 /**
  * POST /crafting/materials/buy
- * Body: { material, quantity, have }, where `have` is the count the page was showing.
+ * Body: { material, quantity, have, price }, where `have` is the count and `price` the
+ * price of one that the page was showing.
  */
 export async function buyMaterialEndpoint(req, res, next) {
-  const { material, quantity, have } = req.body;
+  const { material, quantity, have, price } = req.body;
   try {
-    const data = await buyMaterial({ userId: req.user.id, material, quantity, have });
+    const data = await buyMaterial({ userId: req.user.id, material, quantity, have, price });
     return res.json({ success: true, message: 'Bought', data });
   } catch (error) {
     if (error instanceof MaterialPurchaseRefusedError) {

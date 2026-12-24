@@ -1835,16 +1835,20 @@ paths:
           application/json:
             schema:
               type: object
-              required: [material, quantity, have]
+              required: [material, quantity, have, price]
               properties:
                 material: { type: string, enum: [leather, cloth, dye, metal, thread] }
                 quantity: { type: integer, minimum: 1, maximum: 99 }
                 have: { type: integer, minimum: 0, description: 'The count the player was shown' }
+                price: { type: integer, description: 'The price of one shown to the player' }
       responses:
         '200': { description: 'Materials bought' }
         '400': { description: 'Quantity out of range, or not enough EQ' }
         '404': { description: 'Not sold here' }
-        '409': { description: 'The count changed since it was shown; nothing was charged' }
+        '409':
+          description: >-
+            Nothing was charged: the count changed since it was shown (data.code stockChanged),
+            or the price sent is missing or not the price now (data.code priceChanged)
 
   /crafting/recipes:
     get:

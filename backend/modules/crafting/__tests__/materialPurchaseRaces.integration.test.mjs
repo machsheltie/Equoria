@@ -38,7 +38,9 @@ describe('a material purchase at the same moment as something else (Equoria-8kwr
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
       .send(body);
-  const buy = (material, quantity, have) => post('/api/v1/crafting/materials/buy', { material, quantity, have });
+  const prices = { leather: 20, cloth: 15, dye: 10, metal: 20, thread: 5 };
+  const buy = (material, quantity, have) =>
+    post('/api/v1/crafting/materials/buy', { material, quantity, have, price: prices[material] });
   const craftHalter = () => post('/api/v1/crafting/craft', { recipeId: 'basic-halter' });
   const claimPay = () => post('/api/v1/bank/claim', {});
 

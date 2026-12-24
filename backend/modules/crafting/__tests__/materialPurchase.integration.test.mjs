@@ -60,7 +60,8 @@ describe('POST /crafting/materials/buy (Equoria-8kwrq.1)', () => {
       .set('X-CSRF-Token', csrf.csrfToken)
       .send(body);
   }
-  const buy = body => post(buyPath, body);
+  /** As the page sends it: with the price it showed, unless the case names another. */
+  const buy = body => post(buyPath, { price: ruledPrices[body.material], ...body });
 
   const readPlayer = () => prisma.user.findUnique({ where: { id: userId }, select: { money: true, settings: true } });
   const ledger = () =>
@@ -232,10 +233,29 @@ describe('POST /crafting/materials/buy (Equoria-8kwrq.1)', () => {
     60000,
   );
 
-  it('ignores a price sent with the request', async () => {
-    const res = await buy({ material: 'leather', quantity: 1, have: 2, price: 1 });
-    expect(res.status).toBe(200);
-    expect((await readPlayer()).money).toBe(startingMoney - 20);
+  const priceChanged = {
+    status: 409,
+    code: 'priceChanged',
+    message: 'The price changed. The button shows the new price.',
+  };
+
+  // A player pays what the button showed, or nothing (Equoria-8kwrq.2, Codex).
+  it.each([
+    ['a lower price than the shop charges now', 19],
+    ['a higher price', 21],
+    ['a price of 1', 1],
+    ['no price, as a page left open from before sends', undefined],
+    ['no price as null', null],
+    ['the price as text', '20'],
+  ])(
+    'refuses %s uncharged',
+    (_label, price) => expectRefusedUncharged({ material: 'leather', quantity: 1, have: 2, price }, priceChanged),
+    60000,
+  );
+
+  it('a player short of EQ with an out-of-date price is told the price changed', async () => {
+    await makePlayer({ money: 0 });
+    await expectRefusedUncharged({ material: 'leather', quantity: 1, have: 2, price: 19 }, priceChanged);
   }, 60000);
 
   it('sells 99 at once', async () => {

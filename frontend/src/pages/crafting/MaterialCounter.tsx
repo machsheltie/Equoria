@@ -3,10 +3,11 @@
  * (owner rulings Q-DESK-994 A, Q-DESK-1059 A). Just a shop (2026-10-26): one click buys,
  * the fee is on the button, and the visible change is the count. No receipt.
  *
- * A purchase carries the count shown here, and the server refuses one that no longer
- * matches, uncharged. Nothing is sold while a purchase or a craft is running, and both
- * run until the materials have been read again (useCrafting.ts). The pressed button is
- * disabled meanwhile, which drops keyboard focus, so focus is put back afterward.
+ * A purchase carries the count and the price of one shown here, and the server refuses one
+ * where either no longer matches, uncharged; the materials and prices are then read again,
+ * so the button shows what is true. Nothing is sold while a purchase or a craft is running,
+ * and both run until the materials have been read again (useCrafting.ts). The pressed button
+ * is disabled meanwhile, which drops keyboard focus, so focus is put back afterward.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -67,12 +68,17 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
     if (purchase.isError && purchase.variables.material === material) purchase.reset();
   };
 
-  const buy = (material: keyof CraftingMaterials, quantity: number, button: HTMLButtonElement) => {
+  const buy = (
+    material: keyof CraftingMaterials,
+    quantity: number,
+    price: number,
+    button: HTMLButtonElement
+  ) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (queryClient.isMutating({ mutationKey: craftingKeys.all }) > 0) return;
     pressed.current = button;
     focusOwed.current = true;
-    purchase.mutate({ material, quantity, have: materials[material] });
+    purchase.mutate({ material, quantity, have: materials[material], price });
   };
 
   const boughtLabel = shelf.find((entry) => entry.material === purchase.data?.material)?.label;
@@ -162,7 +168,7 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
                     aria-label={`${label}: ${offer}`}
                     disabled={busy || quantity < 1}
                     pending={isLast && purchase.isPending}
-                    onClick={(event) => buy(material, quantity, event.currentTarget)}
+                    onClick={(event) => buy(material, quantity, price, event.currentTarget)}
                   >
                     {offer}
                   </Button>

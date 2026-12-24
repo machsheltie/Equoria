@@ -150,8 +150,10 @@ is a layout, a page structure or a copy deck.
   of one material at a time. The coins, the ledger rows and the materials move
   in one transaction under the player's User row lock. A purchase carries the
   count the player was shown; when that is no longer the count, it is refused
-  uncharged, so a repeated request is never charged twice. Themed materials are
-  won, never sold here. The price is on the Buy button and there is no receipt.
+  uncharged, so a repeated request is never charged twice. It also carries the
+  price of one that the button showed; a missing or different price is refused
+  uncharged, and the button then shows the price now. Themed materials are won,
+  never sold here. The price is on the Buy button and there is no receipt.
 - A craft is one transaction: the coin debit (paired with the `burn` account,
   category `craftingFeeBurn`), the material deduction recomputed from the locked
   row, the new inventory item and the ledger row commit together or not at all.

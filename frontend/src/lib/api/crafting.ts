@@ -76,6 +76,8 @@ export interface MaterialPurchase {
   quantity: number;
   /** The count the player was shown; the server refuses a purchase when it is out of date. */
   have: number;
+  /** The price of one shown on the button; the server refuses any other. */
+  price: number;
 }
 
 export interface MaterialPurchaseResult {
