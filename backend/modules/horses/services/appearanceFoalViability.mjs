@@ -6,7 +6,7 @@
  * aborted foals. A combination that is fatal, or unproven and owner-designated
  * to re-roll, is silently re-rolled before the foal exists; confirmed viable
  * homozygotes and pairs are born (W15/W15, W19/W19, W20/W20, EDXW1/EDXW1,
- * EDXW3/EDXW3, SW1/SW1, SW2/SW2, SW1/SW2, W4/W20, TO/TO, SB1/SB1, ...).
+ * EDXW3/EDXW3, SW1/SW1, SW2/SW2, SW1/SW2, SW1/SW3, W4/W20, TO/TO, SB1/SB1, ...).
  * q410: this is a modeling choice, never a health effect.
  *
  * The verdicts come from the dark policy in appearanceBreedProvenance.mjs

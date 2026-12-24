@@ -12,7 +12,10 @@
  *     the way a founder's is (appearancePhaseAssignment.mjs), from a random source
  *     seeded by the horse id: every foal of that horse sees the same one, and
  *     nothing is written to the parent. An arrangement a living horse could have
- *     is preferred, and copies that are already known stay as they are;
+ *     is preferred, and copies that are already known stay as they are. Two
+ *     splashed whites of one gene are the exception: the old pair (`SW3/SW5`) says
+ *     one came from each parent, so they stay on opposite copies even when a new
+ *     foal could not have both (Q-DESK-1140 leaves living horses as they are);
  *   - an empty genotype says nothing about the horse, so it is refused, not read as
  *     a plain bay. The live game rolls such a parent's genes for the foal's breed;
  *   - genes with no known chromosome (an old splash with no exact type) are
@@ -25,6 +28,7 @@
 import { parentChromosomeCopies } from './appearanceMeiosis.mjs';
 import { samplePhaseArrangement } from './appearancePhaseAssignment.mjs';
 import { isViableChromosome } from './appearanceFoalViability.mjs';
+import { getVariant } from './appearanceVariantRegistry.mjs';
 import {
   buildAppearanceGenomeRecord,
   readAppearanceGenomeRecord,
@@ -36,6 +40,19 @@ const arrangementSeedVersion = 1;
 
 function refused(reason, details = {}) {
   return { status: 'refused', reason, ...details };
+}
+
+/** Pairs of unplaced splashed whites of one gene: one from each parent, so never on one copy. */
+function splashTransPairs(calls) {
+  const splashes = calls
+    .map(({ variantId }) => ({ variantId, entry: getVariant(variantId) }))
+    .filter(({ entry }) => entry?.phenotypeModelId === 'splashWhite');
+  return splashes.flatMap((a, i) =>
+    splashes
+      .slice(i + 1)
+      .filter(b => a.entry.gene === b.entry.gene)
+      .map(b => [a.variantId, b.variantId]),
+  );
 }
 
 /** The chromosome with every call on a copy, or null when no arrangement is possible. */
@@ -62,7 +79,10 @@ function settledChromosome(chromosome, chromosomeId, horseId) {
       seededTendencyRandom(horseId, `arrangement:${chromosomeId}`, arrangementSeedVersion),
       {
         copyCount: chromosome.copies.length,
-        transPairs: (chromosome.phaseConstraints ?? []).map(c => c.variantIds),
+        transPairs: [
+          ...(chromosome.phaseConstraints ?? []).map(c => c.variantIds),
+          ...splashTransPairs(chromosome.unphasedCalls),
+        ],
         accept,
       },
     );

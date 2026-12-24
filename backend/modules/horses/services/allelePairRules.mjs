@@ -13,10 +13,39 @@
 // ---------------------------------------------------------------------------
 
 /**
+ * The numbered splashed white variants by gene, as `gene` in the variant registry
+ * (appearanceVariantRegistry.mjs) has them. splashedWhitePairs.test.mjs compares
+ * every pair with the registry, so a variant that is missing here or listed under
+ * the wrong gene fails.
+ */
+const splashVariantsByGene = {
+  MITF: ['SW1', 'SW3', 'SW5', 'SW6', 'SW7', 'SW8', 'SW9'],
+  PAX3: ['SW2', 'SW4', 'SW10'],
+};
+
+/** Two different variants of one gene that a foal can have (Q-DESK-1140). */
+const bornSplashPairs = new Set(['SW1/SW3', 'SW1/SW5', 'SW1/SW6', 'SW1/SW7']);
+
+/**
+ * Every other pair of two different splashed white variants of one gene. A pair
+ * across the two genes (SW1/SW2) is not here: that foal is born.
+ */
+function splashReRollPairs() {
+  return Object.values(splashVariantsByGene).flatMap(variants =>
+    variants.flatMap((first, i) =>
+      variants
+        .slice(i + 1)
+        .map(second => `${first}/${second}`)
+        .filter(pair => !bornSplashPairs.has(pair)),
+    ),
+  );
+}
+
+/**
  * Map of locus → Set of allele pairs a foal is never born with. Every pair
  * here re-rolls during generation and inheritance (isLethalCombination). The
  * name `lethalCombinations` is historical: most entries are NOT proven lethal,
- * they are two-copy combinations with no recorded live horse.
+ * they are combinations with no recorded live horse.
  *
  * Owner rulings: q394 (2026-11-20) the game has no foal deaths or aborted
  * foals, and a combination that would kill the foal re-rolls; combinations
@@ -41,6 +70,10 @@
  *     SW9 are UNOBSERVED; SW6, SW7, SW8 and SW10 are UNKNOWN. SW1 and SW2 are
  *     observedViable and are not listed.
  *   - EDXW2 two-copy: UNKNOWN, no live horse published (McFadden 2024).
+ *
+ * Two different splashed whites (owner ruling Q-DESK-1140, 2026-12-24): see
+ * splashReRollPairs. Write each pair once, in any order: isLethalCombination
+ * matches both spellings.
  */
 export const lethalCombinations = {
   O_FrameOvero: new Set(['O/O']),
@@ -54,9 +87,21 @@ export const lethalCombinations = {
     'SW8/SW8',
     'SW9/SW9',
     'SW10/SW10',
+    ...splashReRollPairs(),
   ]),
   EDXW: new Set(['EDXW2/EDXW2']),
 };
+
+/**
+ * The same pairs in both spellings ('SW3/SW5' and 'SW5/SW3'). Built once, because
+ * isLethalCombination runs for every pair of every horse that is rolled.
+ */
+const lethalSpellings = Object.fromEntries(
+  Object.entries(lethalCombinations).map(([locus, pairs]) => [
+    locus,
+    new Set([...pairs].flatMap(pair => [pair, pair.split('/').reverse().join('/')])),
+  ]),
+);
 
 /**
  * Build a per-locus Set of breed-disallowed allele pairs from a breed profile's
@@ -135,26 +180,16 @@ export function splitAlleles(allelePair) {
 }
 
 /**
- * Check whether an allele pair is lethal for the given locus.
- *
- * NOTE (Equoria-k8d7, 2026-05-15): Every entry in lethalCombinations is currently
- * a symmetric homozygous pair (e.g. 'O/O', 'W20/W20'). The reversed-pair check
- * that previously lived here was dead code under the current biological model.
- * If an asymmetric lethal becomes biologically known, restore reversed-ordering
- * logic with:
- *   const [a, b] = allelePair.split('/');
- *   if (lethalSet.has(`${b}/${a}`)) return true;
+ * Check whether an allele pair re-rolls for the given locus, whichever allele is
+ * written first (Equoria-8xxnf.46).
  *
  * @param {string} locus - genotype locus key (e.g. 'O_FrameOvero')
  * @param {string} allelePair - assembled pair (e.g. 'O/O')
  * @returns {boolean}
  */
 export function isLethalCombination(locus, allelePair) {
-  const lethalSet = lethalCombinations[locus];
-  if (!lethalSet) {
-    return false;
-  }
-  return lethalSet.has(allelePair);
+  const spellings = lethalSpellings[locus];
+  return spellings ? spellings.has(allelePair) : false;
 }
 
 /**

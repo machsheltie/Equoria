@@ -288,10 +288,16 @@ function orderedPairKey(a, b) {
   return a <= b ? `${a}+${b}` : `${b}+${a}`;
 }
 
-/** Confirmed viable white-pattern compound/cis pairs (q422, q428, published literature). */
+/**
+ * Confirmed viable white-pattern compound/cis pairs (q422, q428, published literature),
+ * and the four SW1 pairs the owner allows (Q-DESK-1140). The live game's list is in
+ * allelePairRules.mjs; splashedWhitePairs.test.mjs keeps the two in step.
+ */
 const viableWhiteCompoundPairs = new Set(
   [
     ['MITF_SW1', 'PAX3_SW2'],
+    ['MITF_SW1', 'MITF_SW3'],
+    ['MITF_SW1', 'MITF_SW5'],
     ['MITF_SW1', 'MITF_SW6'],
     ['MITF_SW1', 'MITF_SW7'],
     ['KIT_W4', 'KIT_W20'],
@@ -504,7 +510,7 @@ export function evaluateHomozygousViability(variantId) {
 
 /**
  * Evaluate whether a pair of white-pattern variants (homozygous or compound)
- * is viable or requires silent re-roll (q394, q422, q428).
+ * is viable or requires silent re-roll (q394, q422, q428, Q-DESK-1140).
  *
  * @param {string} variantA
  * @param {string} variantB

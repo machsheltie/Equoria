@@ -6,7 +6,7 @@
  * Mendelian inheritance: one random allele from each parent per locus.
  *
  * Re-roll combinations (allelePairRules `lethalCombinations`: confirmed lethal
- * or two-copy pairs with no recorded live horse; the evidence tier is in the
+ * pairs and pairs with no recorded live horse; the evidence tier is in the
  * variant registry) are detected immediately and rerolled up to 100 times;
  * heterozygous fallback used if still matched after 100 attempts. No foal ever
  * dies (owner ruling q394); the re-roll is a modeling choice, not a health
@@ -161,6 +161,11 @@ export function inheritLocus(locus, sireAllelePair, damAllelePair, rng, disallow
     `[breedingColorInheritanceService] Locus ${locus}: exhausted ${maxRerollAttempts} reroll attempts — using heterozygous fallback`,
   );
   const fallback = buildHeterozygousFallback(sireAlleles, damAlleles);
+  if (isLethalCombination(locus, fallback)) {
+    // Two different alleles that re-roll together (SW3/SW5, Q-DESK-1140): the foal
+    // gets the sire's allele and the locus's wild type, so it is still born.
+    return `${sireAlleles[0]}/${splitAlleles(genericDefaults[locus])[1]}`;
+  }
   // If even the heterozygous fallback is forbidden (e.g. both parents homozygous
   // for a disallowed/lethal allele), the post-inheritance enforceBreedRestrictions
   // pass will replace it with an allowed allele. Returning it here keeps inheritLocus
