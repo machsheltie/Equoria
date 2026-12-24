@@ -253,12 +253,19 @@ export async function assignRider(req, res) {
         // active on two horses. Horse before staff keeps the lock order.
         // Equoria-r9u5k: the lock is a guarded write that re-checks `retired`,
         // so a rider the weekly job retired after the read above is refused.
+        // Equoria-jj38m: and the player, so a rider let go meanwhile is refused too.
         const lockedRider = await tx.rider.updateMany({
-          where: { id: riderId, retired: false },
+          where: { id: riderId, userId, retired: false },
           data: { updatedAt: new Date() },
         });
         if (lockedRider.count !== 1) {
-          throw httpError(400, 'Cannot assign a retired rider');
+          const stillHeld = await tx.rider.findFirst({
+            where: { id: riderId, userId },
+            select: { id: true },
+          });
+          throw stillHeld
+            ? httpError(400, 'Cannot assign a retired rider')
+            : httpError(404, 'Rider not found');
         }
 
         // One rider rides up to twenty horses (owner ruling 2026-10-28, q254,

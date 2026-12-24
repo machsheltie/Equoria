@@ -212,7 +212,21 @@ export async function assignTrainer(req, res) {
         // existing-assignment read below, so a concurrent assign request for
         // this same trainerId blocks here until this transaction commits,
         // then re-reads the now-committed state instead of racing it.
-        await tx.trainer.update({ where: { id: trainerId }, data: { updatedAt: new Date() } });
+        // Equoria-n7mxo: the write re-checks the player and `retired`, because the
+        // trainer may have left since the read above.
+        const lockedTrainer = await tx.trainer.updateMany({
+          where: { id: trainerId, userId, retired: false },
+          data: { updatedAt: new Date() },
+        });
+        if (lockedTrainer.count !== 1) {
+          const stillHeld = await tx.trainer.findFirst({
+            where: { id: trainerId, userId },
+            select: { id: true },
+          });
+          throw stillHeld
+            ? httpError(400, 'Cannot assign a retired trainer')
+            : httpError(404, 'Trainer not found');
+        }
 
         const existingAssignment = await tx.trainerAssignment.findFirst({
           where: { trainerId, isActive: true },
@@ -303,23 +317,24 @@ export async function dismissTrainer(req, res) {
     // Equoria-bvddn.8: deactivating the active assignment rows and retiring
     // the trainer were two separate, unwrapped statements — a crash or a
     // concurrent assign between them could leave assignments deactivated but
-    // the trainer not retired (or vice versa). Both now commit together, in
-    // the same trainer-row-lock order as assignTrainer, mirroring
-    // riderController.mjs's dismissRider. There is no Horse.trainer field to
-    // clear (unlike Horse.rider), so this transaction only ever locks the
-    // trainer row, not a horse row.
+    // the trainer not retired (or vice versa). Both now commit together.
+    // Equoria-n7mxo: the trainer row first, then its assignments, the order
+    // assignTrainer uses. An assign already holding the trainer finishes first and
+    // the assignment it made is ended here; a later one finds the trainer retired.
+    // No horse row is locked.
     await withRetryableTxMapping(
       prisma.$transaction(async tx => {
-        const trainer = await tx.trainer.findFirst({ where: { id: trainerId, userId } });
-        if (!trainer) {
+        const left = await tx.trainer.updateMany({
+          where: { id: trainerId, userId },
+          data: { retired: true },
+        });
+        if (left.count !== 1) {
           throw httpError(404, 'Trainer not found');
         }
-
         await tx.trainerAssignment.updateMany({
           where: { trainerId, isActive: true },
           data: { isActive: false },
         });
-        await tx.trainer.update({ where: { id: trainerId }, data: { retired: true } });
       }),
       { message: 'Trainer assignments are busy right now, please retry in a moment.' },
     );

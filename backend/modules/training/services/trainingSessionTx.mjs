@@ -74,8 +74,9 @@ function trainingFeeFor(trainer) {
  * The horse's active, not-retired trainer, with its assignment locked until the
  * session commits (Equoria-jt69g). Unassigning, dismissing, retiring and
  * replacing a trainer all change the assignment row, so none can land between
- * this read and the fee. Only that row is locked: a dismissal locks the
- * assignment and then the trainer, so locking the trainer here could deadlock.
+ * this read and the fee. Only that row is locked. Assigning, letting go and
+ * retiring lock the trainer and then the assignment (Equoria-n7mxo), so anyone who
+ * later needs the trainer row here must lock it BEFORE the assignment.
  *
  * A failed read is not "no trainer": it throws a 503 coded trainerUnavailable.
  *

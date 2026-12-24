@@ -59,7 +59,9 @@ export async function autoRetireOverdueTrainers() {
   // Equoria-g8fhu: one transaction, like the rider pass. As two separate writes,
   // a failure after the retire left the trainer still on its horses, and a
   // re-run skipped it (already retired), so the assignments never ended.
-  // Horse rows are locked before staff rows (ascending ids; Equoria-r9u5k).
+  // Horse rows are locked before staff rows (ascending ids; Equoria-r9u5k), and
+  // the trainers retire before their assignments end, so an assign that was
+  // already holding a trainer has its assignment ended too (Equoria-n7mxo).
   const { updateResult, assignmentResult } = await prisma.$transaction(async tx => {
     const active = await tx.trainerAssignment.findMany({
       where: { trainerId: { in: ids }, isActive: true },
@@ -69,13 +71,13 @@ export async function autoRetireOverdueTrainers() {
     if (horseIds.length > 0) {
       await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ANY(${horseIds}) ORDER BY "id" FOR UPDATE`;
     }
-    const ended = await tx.trainerAssignment.updateMany({
-      where: { trainerId: { in: ids }, isActive: true },
-      data: { isActive: false },
-    });
     const flipped = await tx.trainer.updateMany({
       where: { id: { in: ids }, retired: false },
       data: { retired: true },
+    });
+    const ended = await tx.trainerAssignment.updateMany({
+      where: { trainerId: { in: ids }, isActive: true },
+      data: { isActive: false },
     });
     return { updateResult: flipped, assignmentResult: ended };
   });

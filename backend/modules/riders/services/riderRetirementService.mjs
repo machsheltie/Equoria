@@ -31,7 +31,9 @@
  * backfilled) are left alone: the pass never draws an age itself.
  *
  * Retiring ends the RiderAssignment rows in one transaction, Horse rows locked
- * before staff rows (ascending ids; Equoria-r9u5k).
+ * before staff rows (ascending ids; Equoria-r9u5k). The riders retire before their
+ * assignments end, so an assign that was already holding a rider has its assignment
+ * ended too (Equoria-n7mxo).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -92,13 +94,15 @@ export async function retireRidersAtTheirAge() {
     if (horseIds.length > 0) {
       await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ANY(${horseIds}) ORDER BY "id" FOR UPDATE`;
     }
-    const ended = await tx.riderAssignment.updateMany({
-      where: { riderId: { in: ids }, isActive: true },
-      data: { isActive: false },
-    });
+    // In id order, as Pay Rider takes the same rows; an updateMany promises no order.
+    await tx.$queryRaw`SELECT "id" FROM "riders" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`;
     const flipped = await tx.rider.updateMany({
       where: { id: { in: ids }, retired: false },
       data: { retired: true },
+    });
+    const ended = await tx.riderAssignment.updateMany({
+      where: { riderId: { in: ids }, isActive: true },
+      data: { isActive: false },
     });
     return { retired: flipped, deactivated: ended };
   });
