@@ -228,6 +228,14 @@ export const craftItemRefused: ActionCopy = {
   409: 'Your inventory changed while you were crafting. Try again.',
 };
 
+/** Buying materials from the Leathersmith (Equoria-8kwrq.2); each refusal has its own code. */
+export const buyMaterialRefusalCodes: ActionCodeCopy = {
+  notSoldHere: "The leathersmith isn't selling that right now.",
+  invalidQuantity: 'Choose between 1 and 99.',
+  stockChanged: 'Your shelf just changed. Here is what you have now.',
+  insufficientFunds: 'Not enough EQ for that.',
+};
+
 /**
  * Feed, inventory and Settings refusals (Equoria-c1sg6, same ruling as above:
  * q161). These pages toasted the server's message. Some of those messages are

@@ -6,7 +6,7 @@
  *
  * Sections:
  *   - Workshop header with tier indicator
- *   - Material stockpile at a glance
+ *   - Materials: the counter that sells them, or the bare stockpile while none are on sale
  *   - Recipe list grouped by tier, with locked/unlocked/affordable state
  *   - Craft button per recipe: one click, the EQ cost on the button
  *
@@ -28,6 +28,7 @@ import { actionMessageFor, craftItemRefused } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
 import { useCraftingMaterials, useCraftingRecipes, useCraftItem } from '@/hooks/api/useCrafting';
 import { useProfile } from '@/hooks/useAuth';
+import { MaterialCounter } from './crafting/MaterialCounter';
 import type { CraftingRecipe, CraftingMaterials } from '@/lib/api-client';
 
 // ── Tier labels ───────────────────────────────────────────────────────────────
@@ -230,6 +231,7 @@ const CraftingPage: React.FC = () => {
     metal: 0,
     thread: 0,
   };
+  const forSale = materialsData?.forSale ?? [];
   const recipes = recipesData?.recipes ?? [];
 
   // Group recipes by tier
@@ -280,26 +282,30 @@ const CraftingPage: React.FC = () => {
               <Wrench className="w-8 h-8 text-[var(--gold-400)]" aria-hidden="true" />
             </Surface>
 
-            {/* Material stockpile */}
-            <section>
-              <h2 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-3 flex items-center gap-2">
-                <Package className="w-4 h-4" aria-hidden="true" />
-                Material Stockpile
-              </h2>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-                {Object.entries(materialMeta).map(([mat]) => (
-                  <MaterialChip
-                    key={mat}
-                    mat={mat}
-                    qty={materials[mat as keyof typeof materials] ?? 0}
-                  />
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-[var(--text-muted)]">
-                This is the supply that came with your stable. The leathersmith has no other store
-                to draw from, so spend it where it counts.
-              </p>
-            </section>
+            {/* Materials */}
+            {forSale.length > 0 ? (
+              <MaterialCounter materials={materials} forSale={forSale} recipes={recipes} />
+            ) : (
+              <section>
+                <h2 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-3 flex items-center gap-2">
+                  <Package className="w-4 h-4" aria-hidden="true" />
+                  Material Stockpile
+                </h2>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                  {Object.entries(materialMeta).map(([mat]) => (
+                    <MaterialChip
+                      key={mat}
+                      mat={mat}
+                      qty={materials[mat as keyof typeof materials] ?? 0}
+                    />
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-[var(--text-muted)]">
+                  This is the supply that came with your stable. The leathersmith has no other store
+                  to draw from, so spend it where it counts.
+                </p>
+              </section>
+            )}
 
             {/* Recipe list by tier */}
             {tierKeys.length === 0 ? (

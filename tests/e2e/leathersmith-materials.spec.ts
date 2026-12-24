@@ -1,0 +1,123 @@
+/**
+ * Buying materials at the Leathersmith, on the real server (Equoria-8kwrq.2).
+ */
+import { test as base, expect, type Page } from '@playwright/test';
+import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
+
+const test = base.extend<object, { crafter: SeededPlayerSession }>({
+  crafter: [
+    async ({ browser }, use) => {
+      const player = await createSeededPlayerSession(browser);
+      await use(player);
+      await player.context.close();
+    },
+    { scope: 'worker' },
+  ],
+  storageState: async ({ crafter }, use) => {
+    await use(crafter.storageStatePath);
+  },
+});
+
+const buyRoute = '**/api/v1/crafting/materials/buy';
+
+async function openCounter(page: Page) {
+  await page.goto('/crafting', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('listitem', { name: 'Leather', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+/** What the server holds: the player's materials and EQ. */
+async function onTheBooks(page: Page) {
+  const stock = await (await page.request.get('/api/v1/crafting/materials')).json();
+  const profile = await (await page.request.get('/api/v1/auth/profile')).json();
+  return {
+    materials: stock.data.materials as Record<string, number>,
+    money: profile.data.user.money as number,
+  };
+}
+
+test('one click by keyboard buys at the price on the button, and focus stays there', async ({
+  page,
+}) => {
+  await openCounter(page);
+  const before = await onTheBooks(page);
+  const leather = page.getByRole('listitem', { name: 'Leather', exact: true });
+  await leather.getByRole('textbox', { name: 'How much leather' }).focus();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('3');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  const buy = leather.getByRole('button', { name: 'Leather: Buy 3 for 60 EQ' });
+  await expect(buy).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(leather).toContainText(`You have ${before.materials.leather + 3}`);
+  await expect(buy).toBeEnabled();
+  await expect(buy).toBeFocused();
+  const after = await onTheBooks(page);
+  expect(after.materials.leather).toBe(before.materials.leather + 3);
+  expect(after.money).toBe(before.money - 60);
+});
+
+test('a purchase whose answer is lost is charged once and shown as bought', async ({ page }) => {
+  await openCounter(page);
+  const before = await onTheBooks(page);
+  // The server saves the purchase; the browser never hears back.
+  await page.route(buyRoute, async (route) => {
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
+  const thread = page.getByRole('listitem', { name: 'Thread', exact: true });
+  await thread.getByRole('button', { name: 'Thread: Buy 1 for 5 EQ' }).dblclick();
+  await expect(thread).toContainText(`You have ${before.materials.thread + 1}`);
+  await expect(thread.getByRole('button', { name: /buy/i })).toBeEnabled();
+  await expect(thread.getByRole('alert')).toHaveCount(0);
+  const after = await onTheBooks(page);
+  expect(after.materials.thread).toBe(before.materials.thread + 1);
+  expect(after.money).toBe(before.money - 5);
+});
+
+for (const width of [320, 390, 768, 1366]) {
+  test(`the counter fits and every control is 44px at ${width} px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openCounter(page);
+    // The longest button.
+    const leather = page.getByRole('listitem', { name: 'Leather', exact: true });
+    await leather.getByRole('textbox').fill('99');
+    await expect(leather.getByRole('button', { name: /buy/i })).toContainText('1,980 EQ');
+    await page.evaluate(() => document.fonts.ready);
+    const size = await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      const controls = [
+        ...document.querySelectorAll('.leathersmith-counter button, .leathersmith-counter input'),
+      ].map((control) => ({
+        name: control.getAttribute('aria-label'),
+        box: control.getBoundingClientRect(),
+        clipped: control.scrollWidth > control.clientWidth + 1,
+      }));
+      return {
+        scrollWidth,
+        clientWidth,
+        count: controls.length,
+        bad: controls
+          .filter(
+            ({ box, clipped }) =>
+              clipped ||
+              box.left < 0 ||
+              box.right > clientWidth ||
+              box.width < 43.9 ||
+              box.height < 43.9
+          )
+          .map(({ name }) => name),
+      };
+    });
+    expect(size.count).toBe(20);
+    expect.soft(size.scrollWidth, 'page width').toBeLessThanOrEqual(size.clientWidth);
+    expect.soft(size.bad, 'controls cut off or too small').toEqual([]);
+    // A window as tall as the page: the night sky is fixed to the window, so a full-page
+    // capture would leave it out below the first screen.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: testInfo.outputPath(`counter-${width}.png`) });
+  });
+}

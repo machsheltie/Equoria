@@ -145,13 +145,21 @@ is a layout, a page structure or a copy deck.
   item. A recipe names a minimum workshop tier, a coin cost, a material list and
   the item it yields. The craft fails with 403 below the tier, 400 on a material
   or coin shortfall, and 404 for an unknown recipe.
+- The Leathersmith sells ordinary materials for EQ at the owner's prices
+  (Q-DESK-1059 A): leather 20, metal 20, cloth 15, dye 10, thread 5, up to 99
+  of one material at a time. The coins, the ledger rows and the materials move
+  in one transaction under the player's User row lock. A purchase carries the
+  count the player was shown; when that is no longer the count, it is refused
+  uncharged, so a repeated request is never charged twice. Themed materials are
+  won, never sold here. The price is on the Buy button and there is no receipt.
 - A craft is one transaction: the coin debit (paired with the `burn` account,
   category `craftingFeeBurn`), the material deduction recomputed from the locked
   row, the new inventory item and the ledger row commit together or not at all.
   Two simultaneous crafts cannot spend the same materials.
 - Crafted saddles and bridles carry a discipline list in their recipe and score
-  by the tack rules above. Crafted halters, blankets and cosmetics score nothing
-  and are marked "Coming soon". The Handcrafted Bridle, Dyed Leather Bridle,
+  by the tack rules above. A crafted halter counts as a basic halter in
+  Conformation Shows (+2). Crafted blankets and saddle pads score nothing and
+  are marked "Coming soon". The Handcrafted Bridle, Dyed Leather Bridle,
   Artisan Event Saddle and Legacy Tack Set were deleted by the owner on
   2026-10-23; their saved copies were removed (no refund: the crafting fee was
   burned and the ledger has no pattern for paying a burn back).
@@ -161,10 +169,9 @@ is a layout, a page structure or a copy deck.
 These are facts about the code today, not promises. Fixing any of them is an
 owner decision and a fresh issue.
 
-- **Crafting is a starter-kit sink.** Materials are granted once at registration
-  (and by a backfill script for older accounts), and every account begins at
-  workshop tier 0. No shipped route grants more materials or raises the
-  workshop tier, so tier 1 to 3 recipes cannot be unlocked by play.
+- **The workshop does not grow yet.** Every account begins at workshop tier 0
+  and no shipped route raises it, so tier 1 to 3 recipes cannot be unlocked by
+  play. Until one is, no open recipe uses metal, and the counter says so.
 
 ## Live implementation map
 

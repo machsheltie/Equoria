@@ -58,11 +58,38 @@ export interface CraftResult {
   newBalance: number;
 }
 
+/** One material the Leathersmith sells, and what one of it costs in EQ. */
+export interface MaterialForSale {
+  material: string;
+  price: number;
+}
+
+export interface CraftingStock {
+  materials: CraftingMaterials;
+  workshopTier: number;
+  /** Absent from an older server: nothing is on sale. */
+  forSale?: MaterialForSale[];
+}
+
+export interface MaterialPurchase {
+  material: keyof CraftingMaterials;
+  quantity: number;
+  /** The count the player was shown; the server refuses a purchase when it is out of date. */
+  have: number;
+}
+
+export interface MaterialPurchaseResult {
+  material: keyof CraftingMaterials;
+  /** The new count. */
+  have: number;
+  remainingMoney: number;
+}
+
 export const craftingApi = {
-  getMaterials: () =>
-    apiClient.get<{ materials: CraftingMaterials; workshopTier: number }>(
-      '/api/v1/crafting/materials'
-    ),
+  getMaterials: () => apiClient.get<CraftingStock>('/api/v1/crafting/materials'),
+
+  buyMaterial: (purchase: MaterialPurchase) =>
+    apiClient.post<MaterialPurchaseResult>('/api/v1/crafting/materials/buy', purchase),
 
   getRecipes: () =>
     apiClient.get<{ workshopTier: number; recipes: CraftingRecipe[] }>('/api/v1/crafting/recipes'),

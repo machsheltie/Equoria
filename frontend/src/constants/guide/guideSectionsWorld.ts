@@ -403,7 +403,8 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       {
         kind: 'list',
         items: [
-          '**Feed Shop**, **Tack Shop** (saddles, bridles and decorations), **Vet Clinic**, **Farrier**, and the **Leathersmith** for crafting.',
+          '**Feed Shop**, **Tack Shop** (saddles, bridles and decorations), **Vet Clinic**, **Farrier**, and the **Leathersmith** for crafting and materials.',
+          'The **Leathersmith** sells materials by the piece: leather 20 EQ, metal 20 EQ, cloth 15 EQ, dye 10 EQ and thread 5 EQ.',
           "**Horse Trader** sells horses bred by the game. They arrive in Excellent health and fully fed, with no parents and their breed's +5 birth discipline. Their stats total 200, with each stat between 1 and 20, and each carries between one and five hidden traits, none of them revealed.",
           '**Horse Marketplace** is where players sell to each other. The seller sets the price, and there are no listing fees or commissions. Its search covers every horse: tick **For sale**, **At stud**, or both.',
         ],

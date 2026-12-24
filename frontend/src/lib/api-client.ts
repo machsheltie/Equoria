@@ -232,8 +232,12 @@ export { craftingApi } from './api/crafting.js';
 export type {
   CraftingMaterials,
   CraftingRecipe,
+  CraftingStock,
   CraftedItem,
   CraftResult,
+  MaterialForSale,
+  MaterialPurchase,
+  MaterialPurchaseResult,
 } from './api/crafting.js';
 
 // -- Auth --
