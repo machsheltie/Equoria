@@ -197,6 +197,8 @@ describe('useEventStream', () => {
       // Equoria-eg6wa.1: clubElectionDecision emits these when a President vote is decided.
       'clubVoteWon',
       'clubPresidencyEnded',
+      // Equoria-oxpp5: clubVoteWithdrawal emits this when a candidate leaves mid-vote.
+      'clubVoteReopened',
     ]);
   });
 
@@ -215,6 +217,20 @@ describe('useEventStream', () => {
       expect(spy).toHaveBeenCalledWith({ queryKey: ['game-notifications'] });
     }
   );
+
+  // Equoria-oxpp5: the candidate list and its counts are read under ['elections'].
+  it('refreshes the candidates and their votes when "clubVoteReopened" arrives', () => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+    spy.mockClear();
+    lastSource!.emit('clubVoteReopened');
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['elections'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['clubs'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['game-notifications'] });
+  });
 
   it('refreshes the club reads when a broken connection comes back', () => {
     const qc = new QueryClient();

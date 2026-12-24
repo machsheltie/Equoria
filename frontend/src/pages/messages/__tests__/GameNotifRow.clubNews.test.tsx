@@ -1,6 +1,7 @@
 /**
  * Club news rows (Equoria-eg6wa.1): a won President vote, a presidency that ended with one, and
- * a club handed over (which used to show as "New notification").
+ * a club handed over (which used to show as "New notification"). Equoria-oxpp5: a candidate the
+ * player voted for has left, so they may vote again.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -43,6 +44,12 @@ describe('GameNotifRow: club news', () => {
       'You are now president of your club',
       'The last president handed the club to you.',
     ],
+    [
+      'clubVoteReopened',
+      { ...voted, candidateName: 'Ada' },
+      'You can vote again in Silver Bit',
+      'Ada has left the club, so your vote for them does not count.',
+    ],
   ])('%s says what happened and links to the clubs page', (type, payload, title, line) => {
     const r = row(type, payload);
     const link = screen.getByRole('link', { name: title });
@@ -61,5 +68,13 @@ describe('GameNotifRow: club news', () => {
   ])('%s falls back to plain words when the names are missing', (type, title) => {
     row(type, { clubName: '  ', newPresidentName: null });
     expect(screen.getByRole('link', { name: title })).toBeInTheDocument();
+  });
+
+  it('clubVoteReopened falls back to plain words when the names are missing', () => {
+    const r = row('clubVoteReopened', { candidateName: '' });
+    expect(
+      screen.getByRole('link', { name: 'You can vote again in your club' })
+    ).toBeInTheDocument();
+    expect(r).toHaveTextContent('Your candidate has left the club');
   });
 });

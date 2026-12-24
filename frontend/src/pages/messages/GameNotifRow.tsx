@@ -586,6 +586,7 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
     case 'clubVoteWon':
     case 'clubPresidencyEnded':
     case 'clubLeadershipTransferred':
+    case 'clubVoteReopened':
       return <ClubNewsRow notif={notif} />;
     case 'horseSold':
     case 'horsePurchased':

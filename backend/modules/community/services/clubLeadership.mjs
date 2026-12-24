@@ -18,10 +18,15 @@
  * President vote does (clubElectionDecision.mjs), so a transfer, a leave and a count of one
  * club queue. Who is president changes only in setClubPresidentTx; the database refuses a
  * second one (ClubMembership_one_president_per_club).
+ *
+ * Equoria-oxpp5: leaving also takes the member out of the club's running President votes
+ * (clubVoteWithdrawal.mjs), in the same transaction.
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { lockClubRowTx } from './clubLock.mjs';
+import { withdrawFromRunningVotesTx } from './clubVoteWithdrawal.mjs';
 
 export const leadershipTransferred = 'transferred';
 export const leadershipChanged = 'leadershipChanged';
@@ -88,29 +93,37 @@ export function transferPresidency({ clubId, userId, newPresidentId }) {
 /**
  * Leave a club. The role is read under the member's own row lock (the lock a
  * transfer to this member takes), so a transfer that committed first is seen
- * and the president is never deleted.
+ * and the president is never deleted. A member who may leave is first taken out
+ * of the club's running votes, and the voters that frees are told, all or nothing.
  *
  * @returns {Promise<'left'|'notMember'|'isPresident'>}
  */
-export function leaveMembership({ clubId, userId }) {
-  return withRetryableTxMapping(
+export async function leaveMembership({ clubId, userId }) {
+  const { outcome, notices = [] } = await withRetryableTxMapping(
     prisma.$transaction(async tx => {
       if (!(await lockClubRowTx(tx, clubId))) {
-        return membershipMissing;
+        return { outcome: membershipMissing };
       }
       const [locked] = await tx.$queryRaw`
         SELECT role FROM "ClubMembership"
         WHERE "clubId" = ${clubId} AND "userId" = ${userId} FOR UPDATE
       `;
       if (!locked) {
-        return membershipMissing;
+        return { outcome: membershipMissing };
       }
       if (locked.role === 'president') {
-        return membershipIsPresident;
+        return { outcome: membershipIsPresident };
       }
+      // Whether a vote is still running is read behind the lock, as a voter reads it.
+      const told = await withdrawFromRunningVotesTx(tx, { clubId, userId, now: new Date() });
       await tx.clubMembership.delete({ where: { clubIdUserId: { clubId, userId } } });
-      return membershipLeft;
+      return { outcome: membershipLeft, notices: told };
     }),
     { message: 'Club service is busy right now, please retry in a moment.' },
   );
+
+  for (const notice of notices) {
+    finalizeNotificationAfterCommit(notice.userId, notice.type, notice.payload);
+  }
+  return outcome;
 }

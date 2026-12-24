@@ -49,6 +49,7 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - riderRetiring          (riderRetirementService — a rider retires within a week, Equoria-or2ua)
  *   - clubVoteWon            (clubElectionDecision — the members voted you president, Equoria-eg6wa.1)
  *   - clubPresidencyEnded    (clubElectionDecision — the members voted another president, Equoria-eg6wa.1)
+ *   - clubVoteReopened       (clubVoteWithdrawal — your candidate left the club, Equoria-oxpp5)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
@@ -85,6 +86,8 @@ export const sseEventNames = [
   // Equoria-eg6wa.1: a President vote was decided, for the winner and the old president.
   'clubVoteWon',
   'clubPresidencyEnded',
+  // Equoria-oxpp5: a candidate left mid-vote, for each player who had voted for them.
+  'clubVoteReopened',
 ] as const;
 
 /**
@@ -120,13 +123,14 @@ const moneyEventNames = new Set<(typeof sseEventNames)[number]>([
 ]);
 
 /**
- * Equoria-eg6wa.1: the player's own place in a club changed, so every club read (['clubs', ...]
- * in useClubs.ts) is out of date.
+ * Equoria-eg6wa.1: the player's own place in a club or in its vote changed, so every club read
+ * (['clubs', ...] and a vote's candidates, ['elections', ...], in useClubs.ts) is out of date.
  */
 const clubEventNames = new Set<(typeof sseEventNames)[number]>([
   'clubLeadershipTransferred',
   'clubVoteWon',
   'clubPresidencyEnded',
+  'clubVoteReopened',
 ]);
 
 interface EventStreamInput {
@@ -197,6 +201,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
 
     const invalidateClubs = () => {
       queryClient.invalidateQueries({ queryKey: ['clubs'] });
+      queryClient.invalidateQueries({ queryKey: ['elections'] });
     };
 
     // Server frames are named events (e.g. `event: statGain`). A named
