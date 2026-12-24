@@ -4,9 +4,11 @@
  * page, and the cards are drawn again then and at no other time.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as StatePill from '../statePill';
 import { statePill } from '../statePill';
+import { useStableClock } from '../useStableClock';
 import { card, cards, horse, nowSays, open, seen, serve, screenIs } from './stablePageHelpers';
 
 // The real one, counted: each card asks it once each time it is drawn.
@@ -98,7 +100,27 @@ describe('when a rest ends', () => {
 });
 
 describe('with a new answer', () => {
-  it('counts from that moment: a mare bred since the page was opened', async () => {
+  it.each(['horses', 'trainable'] as const)('the clock moves to that moment: %s', async (which) => {
+    const answers = { horses: [], trainable: [] };
+    const queries = new QueryClient();
+    const { result, rerender } = renderHook(
+      ({ horses, trainable }) => useStableClock(horses, trainable),
+      {
+        initialProps: answers,
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    const opened = result.current;
+    await wait(10 * minute);
+    rerender(answers);
+    expect(result.current, 'no new answer').toBe(opened);
+    rerender({ ...answers, [which]: [] });
+    expect(result.current).toBeGreaterThanOrEqual(opened + 10 * minute);
+  });
+
+  it('a mare bred since the page was opened has all seven days left', async () => {
     await openPage([horse(1, 'Aster')]);
     await wait(10 * minute);
     const bred = { breedingState: 'inFoal', inFoalSinceDate: new Date().toISOString() };

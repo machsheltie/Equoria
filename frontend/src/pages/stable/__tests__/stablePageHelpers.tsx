@@ -79,6 +79,20 @@ export interface Answers {
 export const fails = () => HttpResponse.json({ message: 'No' }, { status: 500 });
 export const never = () => new Promise<Response>(() => {});
 
+/** An answer that comes when the test says so. */
+export function later() {
+  let resolve: (response: Response) => void = () => {};
+  const answer = new Promise<Response>((done) => (resolve = done));
+  return {
+    answer: () => answer,
+    come: (data: unknown) =>
+      act(async () =>
+        resolve(Response.json({ success: true, data, pageInfo: { hasMore: false } }))
+      ),
+    fail: () => act(async () => resolve(fails())),
+  };
+}
+
 const usual = (): Answers => ({
   horses: fiveHorses(),
   trainable: [1, 2, 4, 5].map((id) => ({

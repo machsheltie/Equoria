@@ -6,7 +6,6 @@
  * Which horses, in what order and in which view is the page link's (useRosterView).
  */
 import { useCallback, useMemo } from 'react';
-import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { useHorses } from '@/hooks/api/useHorses';
 import { useRiderAssignments } from '@/hooks/api/useRiders';
 import { useStableHome } from '@/hooks/api/useStableHome';
@@ -35,11 +34,11 @@ function countFed(horses: HorseListItemDto[], now: number) {
 export function useStablePage() {
   const horsesRead = useHorses();
   const horses = horsesRead.data;
-  const view = useRosterView(horses);
+  // It alone says when to wait, so the scroll place is put back with the horses drawn.
+  const view = useRosterView(horses, { waitsOnce: true });
   const user = useProfile().data?.user;
   const training = useTrainableHorses(user?.id ?? '');
   const stableHome = useStableHome();
-  const barns = useCustomBarns();
   const riders = useRiderAssignments();
 
   // After a failed read an old answer may no longer be true: nobody is called ready.
@@ -83,9 +82,6 @@ export function useStablePage() {
   );
   const fed = useMemo(() => horses && countFed(horses, now), [horses, now]);
 
-  // The row of barns stands above the horses: drawn later, it would push them down.
-  const awaitsBarns = !barns.data && barns.failureCount === 0 && barns.fetchStatus !== 'paused';
-
   return {
     view,
     now,
@@ -94,7 +90,7 @@ export function useStablePage() {
     horsesFailed: horsesRead.isError && !horses,
     mayBeOutOfDate: horsesRead.isError && !!horses,
     retryHorses: () => void horsesRead.refetch(),
-    isWaiting: !horses || awaitsBarns || view.isLoading,
+    isWaiting: !horses || view.isLoading,
     isList,
     fed,
     trainableOf: rows,

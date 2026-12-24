@@ -42,7 +42,7 @@ export interface StableBarnsProps {
 }
 
 export function StableBarns({ view }: StableBarnsProps) {
-  const { data: roster, isError, errorUpdateCount, refetch } = useCustomBarns();
+  const { data: roster, errorUpdateCount, refetch } = useCustomBarns();
   // What holds the row and the tabs, once Try Again has been pressed.
   const [retriedIn, setRetriedIn] = React.useState<HTMLElement | null>(null);
   const hasNoSpaces = roster?.slots === 0;
@@ -55,8 +55,9 @@ export function StableBarns({ view }: StableBarnsProps) {
     if (hasNoSpaces) return null;
     return <BarnRow roster={roster} view={view} takesFocus={retriedIn !== null} />;
   }
-  // It stays while the barns are read again: taken away, its button would drop focus.
-  if (!isError && !retriedIn) return null;
+  // It stays while the barns are read again: taken away, its button would drop focus,
+  // and the horses below would move.
+  if (errorUpdateCount === 0) return null;
   return (
     <div className="stable-barns" role="alert">
       {/* Drawn anew after each failure, so that each one is read out. */}

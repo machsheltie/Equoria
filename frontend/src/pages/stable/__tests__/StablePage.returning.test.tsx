@@ -11,6 +11,7 @@ import {
   cards,
   fiveHorses,
   go,
+  later,
   nowSays,
   open,
   openTab,
@@ -125,6 +126,84 @@ describe('focus after a horse', () => {
     await allCards();
     await settle();
     expect(document.body).toHaveFocus();
+  });
+});
+
+describe('the scroll place after a refresh', () => {
+  const noBarns = { slots: 0, horses: [], barns: [] };
+  const place = () => JSON.parse(sessionStorage.getItem('equoria:rosterPlace')!).at(-1).scroll;
+  let top = 0;
+  let asked: { top: number; blanks: number }[] = [];
+
+  beforeEach(() => {
+    top = 0;
+    asked = [];
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => top);
+    // As a browser does: the page of blank cards is too short to go far down.
+    vi.spyOn(window, 'scrollTo').mockImplementation(((_left: number, to: number) => {
+      asked.push({ top: to, blanks: document.querySelectorAll('.stable-blank').length });
+      top = cards().length ? to : Math.min(to, 576);
+      fireEvent.scroll(window);
+    }) as typeof window.scrollTo);
+  });
+
+  type Late = ReturnType<typeof later>;
+  it.each<[string, (horses: Late, barns: Late) => Promise<void>]>([
+    [
+      'the horses answer first',
+      async (horses, barns) => {
+        await horses.come(fiveHorses());
+        await settle();
+        expect(cards()).toEqual([]);
+        await barns.come(noBarns);
+      },
+    ],
+    [
+      'the barns answer first',
+      async (horses, barns) => {
+        await barns.come(noBarns);
+        await settle();
+        await horses.come(fiveHorses());
+      },
+    ],
+    [
+      'the horses answer first, and the barns fail',
+      async (horses, barns) => {
+        await horses.come(fiveHorses());
+        await settle();
+        await barns.fail();
+      },
+    ],
+    [
+      'the barns fail first',
+      async (horses, barns) => {
+        await barns.fail();
+        await settle();
+        await horses.come(fiveHorses());
+      },
+    ],
+  ])('is put back once, with the horses there: %s', async (_when, answerBoth) => {
+    serve();
+    const page = open();
+    await allCards();
+    top = 2600;
+    fireEvent.scroll(window);
+    fireEvent(window, new Event('pagehide'));
+    page.unmount();
+    expect(place()).toBe(2600);
+
+    top = 0;
+    const horses = later();
+    const barns = later();
+    nowSays({ horses: horses.answer, barns: barns.answer });
+    open();
+    await answerBoth(horses, barns);
+    await allCards();
+    await waitFor(() => expect(top).toBe(2600));
+    await settle();
+    expect(asked).toEqual([{ top: 2600, blanks: 0 }]);
+    fireEvent(window, new Event('pagehide'));
+    expect(place()).toBe(2600);
   });
 });
 

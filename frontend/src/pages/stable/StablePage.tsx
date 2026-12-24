@@ -251,8 +251,15 @@ const StablePage = () => {
     panel.current?.focus({ preventScroll: true });
     read();
   };
-  const focusTab = (which: string) =>
-    document.querySelector<HTMLElement>(`.stable-tabs [role="tab"]${which}`)?.focus();
+  const focusFirstTab = () =>
+    document.querySelector<HTMLElement>('.stable-tabs [role="tab"]')?.focus();
+  // One of the player's own barns has no tab, and a player with no horses has none.
+  const focusHorses = () =>
+    (
+      document.querySelector<HTMLElement>('.stable-tabs [aria-selected="true"]') ??
+      panel.current ??
+      document.querySelector<HTMLElement>('.stable-message a')
+    )?.focus();
 
   const care = {
     horses,
@@ -307,7 +314,7 @@ const StablePage = () => {
             (first, horse) => (first && first.id < horse.id ? first : horse),
             horses[0]
           )}
-          onDismissed={() => focusTab('[aria-selected="true"]')}
+          onDismissed={focusHorses}
         />
       )}
 
@@ -338,7 +345,7 @@ const StablePage = () => {
                   className="stable-summary__clear"
                   onClick={() => {
                     // This button leaves with the line.
-                    focusTab('');
+                    focusFirstTab();
                     view.showAll();
                   }}
                 >

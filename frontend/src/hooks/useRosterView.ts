@@ -28,6 +28,7 @@ import {
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { useRiderAssignments } from '@/hooks/api/useRiders';
 import { useRosterArrival } from '@/hooks/useRosterArrival';
+import { useRosterWaits, type RosterWaits } from '@/hooks/useRosterWaits';
 import type { HorseListItemDto } from '@/lib/api-client';
 import {
   changeRosterLink,
@@ -168,10 +169,6 @@ function readEntry(location: Location, type: NavigationType, owner: string | nul
   };
 }
 
-/** No answer is coming: the read failed, or there is no connection. */
-const gaveUp = (query: { data?: unknown; isError: boolean; fetchStatus: string }) =>
-  !query.data && (query.isError || query.fetchStatus === 'paused');
-
 /** A return to a saved place, and the scroll it should put back. */
 interface Arrival {
   visit: number;
@@ -295,7 +292,10 @@ function useKeptPlace(
   return { place, listPlace };
 }
 
-export function useRosterView(horses: HorseListItemDto[] | undefined) {
+export function useRosterView(
+  horses: HorseListItemDto[] | undefined,
+  { waitsOnce = false }: Partial<Pick<RosterWaits, 'waitsOnce'>> = {}
+) {
   const location = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
@@ -378,7 +378,13 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   const link = useMemo(() => readRosterLink(current.params), [current.params]);
   const search = typed ?? link.search;
 
-  const ridersFailed = gaveUp(riders);
+  const { awaitingBarn, ridersFailed } = useRosterWaits({
+    barns,
+    riders,
+    opensOwnBarn: link.ownBarnId !== null,
+    player: current.since,
+    waitsOnce,
+  });
   const filters = useMemo(() => {
     const read = readRosterFilters(current.params, horses, riders.data);
     return ridersFailed ? { ...read, rider: '' } : read;
@@ -388,7 +394,6 @@ export function useRosterView(horses: HorseListItemDto[] | undefined) {
   const ownBarn = barns.data?.slots
     ? barns.data.barns.find((barn) => barn.id === link.ownBarnId)
     : undefined;
-  const awaitingBarn = link.ownBarnId !== null && !barns.data && !gaveUp(barns);
   const selectedBarnId = ownBarn || awaitingBarn ? link.ownBarnId : null;
   const awaitingRiders = filters.rider !== '' && !riders.data;
   const isLoading = arrival.isLoading || awaitingBarn || awaitingRiders;

@@ -67,9 +67,23 @@ export function FirstVisitCard({ isNewPlayer, firstHorse, onDismissed }: FirstVi
     <div className="first-visit">
       <NextActionsBar vetOnly />
       <section className="first-visit__card" aria-labelledby="first-visit-title">
-        <h2 className="first-visit__title" id="first-visit-title">
-          {isNewPlayer ? 'Your Adventure Begins' : 'Getting Started'}
-        </h2>
+        <div className="first-visit__head">
+          <h2 className="first-visit__title" id="first-visit-title">
+            {isNewPlayer ? 'Your Adventure Begins' : 'Getting Started'}
+          </h2>
+          {!isNewPlayer && (
+            <button
+              type="button"
+              className="stable-pill stable-pill--press"
+              onClick={() => {
+                finish();
+                onDismissed();
+              }}
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
         {isNewPlayer ? (
           <>
             <p className="first-visit__words">
@@ -92,27 +106,15 @@ export function FirstVisitCard({ isNewPlayer, firstHorse, onDismissed }: FirstVi
             </div>
           </>
         ) : (
-          <>
-            <button
-              type="button"
-              className="stable-pill stable-pill--press first-visit__dismiss"
-              onClick={() => {
-                finish();
-                onDismissed();
-              }}
-            >
-              Dismiss
-            </button>
-            <ul className="first-visit__steps">
-              {firstDayLinks.map(({ words, about, to }) => (
-                <li key={to}>
-                  <Link to={to} className="first-visit__step" onClick={finish}>
-                    <b>{words}</b> <span>{about}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+          <ul className="first-visit__steps">
+            {firstDayLinks.map(({ words, about, to }) => (
+              <li key={to}>
+                <Link to={to} className="first-visit__step" onClick={finish}>
+                  <b>{words}</b> <span>{about}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>

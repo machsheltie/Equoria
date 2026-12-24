@@ -77,7 +77,8 @@
 /* ── The card ──────────────────────────────────────────────────────── */
 
 /* A card off the screen is kept in the page but not drawn. The height is the usual
-   one, used until the card has been on screen once. */
+   one, without padding and border, used until the card has been on screen once. A wrong
+   one moves every horse below it after a refresh. */
 .stable-card {
   position: relative;
   display: flex;
@@ -85,7 +86,7 @@
   box-sizing: border-box;
   container-type: inline-size;
   content-visibility: auto;
-  contain-intrinsic-height: auto 14.5rem;
+  contain-intrinsic-height: auto 13.4825rem;
   min-width: 0;
   padding: 0.5625rem 0.5rem 0.5rem;
   border: 1px solid var(--stable-line);

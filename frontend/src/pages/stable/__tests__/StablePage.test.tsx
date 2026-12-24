@@ -7,8 +7,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onlineManager } from '@tanstack/react-query';
+import { HttpResponse } from 'msw';
 import {
   beside,
   card,
@@ -16,7 +18,9 @@ import {
   daysAgo,
   fails,
   fiveHorses,
+  go,
   horse,
+  later,
   never,
   nowSays,
   open,
@@ -204,6 +208,105 @@ describe('while the answers are on their way', () => {
   });
 });
 
+describe('once the barns have failed, every later try goes on behind the horses', () => {
+  const words = 'Your barns could not be loaded.';
+  const comeBack = () => act(async () => void window.dispatchEvent(new Event('visibilitychange')));
+  const tryAgain = () => userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  const barnsFetch = () => seen.queries.getQueryState(['custom-barns'])?.fetchStatus;
+  const oneBarn = {
+    slots: 1,
+    horses: [],
+    barns: [{ id: 20, name: 'Show String', isActive: false, horses: [{ id: 4, name: 'Dune' }] }],
+  };
+  /** The very same cards, not new ones: focus and place stay with them. */
+  const stay = (first: HTMLElement) => {
+    expect(cards()).toEqual(byAge);
+    expect(card('Birch')).toBe(first);
+    expect(screen.queryByText('Loading your horses')).not.toBeInTheDocument();
+  };
+
+  it.each([
+    ['Try Again', tryAgain],
+    ['the player comes back to the tab', comeBack],
+  ])('%s: fails again, then brings the barns', async (_way, again) => {
+    serve({ barns: fails });
+    open();
+    await allCards();
+    const first = card('Birch');
+    const second = later();
+    nowSays({ barns: second.answer });
+    await again();
+    expect(barnsFetch()).toBe('fetching');
+    stay(first);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    await second.fail();
+    await waitFor(() => expect(barnsFetch()).toBe('idle'));
+    stay(first);
+    const third = later();
+    nowSays({ barns: third.answer });
+    await again();
+    expect(barnsFetch()).toBe('fetching');
+    stay(first);
+    await third.come(oneBarn);
+    expect(await screen.findByRole('heading', { name: 'Your Barns' })).toBeInTheDocument();
+    stay(first);
+  });
+
+  it('with a barn of their own in the link too, which opens once it is known', async () => {
+    serve({ barns: fails });
+    open('/?barn=20');
+    await allCards();
+    const first = card('Birch');
+    const second = later();
+    nowSays({ barns: second.answer });
+    await comeBack();
+    expect(barnsFetch()).toBe('fetching');
+    stay(first);
+    await second.come(oneBarn);
+    await waitFor(() => expect(cards()).toEqual(['Dune']));
+  });
+
+  it('with a rider in the link, when it is the riders that failed', async () => {
+    serve({ assignments: fails });
+    open('/?rider=none');
+    await allCards();
+    const first = card('Birch');
+    nowSays({ assignments: never });
+    await comeBack();
+    expect(seen.queries.getQueryState(['riders', 'assignments'])?.fetchStatus).toBe('fetching');
+    stay(first);
+  });
+
+  it('when the connection comes back', async () => {
+    onlineManager.setOnline(false);
+    try {
+      serve({ barns: never });
+      open();
+      await allCards();
+      const first = card('Birch');
+      expect(barnsFetch()).toBe('paused');
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(barnsFetch()).toBe('fetching'));
+      stay(first);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('on the way back from a horse', async () => {
+    serve({ barns: fails });
+    open();
+    await allCards();
+    nowSays({ barns: never });
+    await userEvent.click(card('Dune'));
+    await screen.findByText('Back to Horse List');
+    await go(-1);
+    expect(barnsFetch()).toBe('fetching');
+    expect(cards()).toEqual(byAge);
+    await waitFor(() => expect(card('Dune')).toHaveFocus());
+  });
+});
+
 describe('when an answer fails', () => {
   it('says that the horses could not be loaded, and reads them again', async () => {
     const user = userEvent.setup();
@@ -272,6 +375,25 @@ describe('when an answer fails', () => {
     void seen.queries.refetchQueries({ queryKey: ['horses'], exact: true });
     expect(await screen.findByText('This list may be out of date.')).toBeInTheDocument();
     expect(cards()).toEqual(byAge);
+  });
+});
+
+describe('with no connection', () => {
+  it('says that the horses could not be loaded, and reads them again', async () => {
+    onlineManager.setOnline(false);
+    try {
+      serve({ horses: () => HttpResponse.error() as Response });
+      open();
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Your horses could not be loaded');
+      expect(screen.queryByText('Loading your horses')).not.toBeInTheDocument();
+      onlineManager.setOnline(true);
+      nowSays({ horses: fiveHorses() });
+      await userEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
+      await allCards();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });
 
@@ -477,6 +599,32 @@ describe('the first visits', () => {
     open();
     await allCards();
     expect(screen.queryByText('Getting Started')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the horses of an open barn', '/?barn=20', fiveHorses(), () => panel()],
+    [
+      'the first way to get a horse',
+      '/',
+      [],
+      () => screen.getByRole('link', { name: 'Horse Trader' }),
+    ],
+  ])('leave focus on %s when no tab is open', async (_what, address, horses, next) => {
+    firstDay();
+    serve({
+      horses,
+      barns: {
+        slots: 1,
+        horses: [],
+        barns: [
+          { id: 20, name: 'Show String', isActive: false, horses: [{ id: 4, name: 'Dune' }] },
+        ],
+      },
+    });
+    open(address);
+    await screen.findByRole('heading', { name: 'Your Barns' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    expect(next()).toHaveFocus();
   });
 
   it.each([

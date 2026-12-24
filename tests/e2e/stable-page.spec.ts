@@ -26,6 +26,7 @@ const makeHorses = (count: number) =>
     ageYears: 6,
     breed: { id: 1, name: 'Morgan' },
     imageUrl: '/images/breeds/morgan/whitegrey.webp',
+    phenotype: { colorName: 'White Grey' },
     displayedHealth: 'Good',
     vetHealth: 'Good',
     feedHealth: 'Good',
@@ -65,6 +66,20 @@ async function open(
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** How far the page can be slid sideways: 0 when everything fits. */
+const slidesBy = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    return root.scrollWidth - root.clientWidth;
+  });
+
+/** As a player sets it in the browser. */
+async function doubleTextSize(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Page.enable');
+  await session.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+}
+
 /** Longer than the page holds back the second half of a double click. */
 const secondClickIsOver = (page: Page) => page.waitForTimeout(450);
 
@@ -84,13 +99,8 @@ test.describe('at every size', () => {
       page,
     }) => {
       await open(page, screen);
-      const slides = () =>
-        page.evaluate(() => {
-          const root = document.documentElement;
-          return root.scrollWidth - root.clientWidth;
-        });
       await expect(cards(page)).toHaveCount(60);
-      expect(await slides(), 'cards').toBe(0);
+      expect(await slidesBy(page), 'cards').toBe(0);
       const hasSide = await page.locator('.care-side').count();
       expect(hasSide).toBe(screen.width >= 1200 ? 1 : 0);
       if (hasSide) {
@@ -111,12 +121,12 @@ test.describe('at every size', () => {
 
       await viewButton(page, 'List view').click();
       await expect(page.getByRole('table')).toBeVisible();
-      expect(await slides(), 'list').toBe(0);
+      expect(await slidesBy(page), 'list').toBe(0);
       await expect(page.locator('.stable-scene')).toHaveCount(0);
       await secondClickIsOver(page);
       await page.getByRole('button', { name: 'Refine' }).click();
       await expect(page.getByRole('heading', { name: 'Refine' })).toBeVisible();
-      expect(await slides(), 'Refine').toBe(0);
+      expect(await slidesBy(page), 'Refine').toBe(0);
     });
   }
 });
@@ -128,18 +138,55 @@ for (const screen of [
   test(`nothing slides sideways at twice the text size, at ${screenName(screen)}`, async ({
     page,
   }) => {
-    const session = await page.context().newCDPSession(page);
-    await session.send('Page.enable');
-    await session.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+    await doubleTextSize(page);
     await open(page, screen);
-    expect(
-      await page.evaluate(() => {
-        const root = document.documentElement;
-        return root.scrollWidth - root.clientWidth;
-      })
-    ).toBe(0);
+    expect(await slidesBy(page)).toBe(0);
   });
 }
+
+for (const [screen, text] of [
+  [{ width: 1440, height: 900 }, 'usual'],
+  [{ width: 390, height: 844 }, 'usual'],
+  [{ width: 320, height: 640 }, 'usual'],
+  [{ width: 390, height: 844 }, 'double'],
+  [{ width: 320, height: 640 }, 'double'],
+] as const) {
+  test(`Dismiss covers nothing of the first day's card, at ${screenName(screen)}, ${text} text size`, async ({
+    page,
+  }) => {
+    if (text === 'double') await doubleTextSize(page);
+    await page.addInitScript(() => sessionStorage.setItem('equoria-day1', '1'));
+    await open(page, screen);
+    const dismiss = page.getByRole('button', { name: 'Dismiss' });
+    await dismiss.scrollIntoViewIfNeeded();
+    const covered = await dismiss.evaluate((button) => {
+      const pill = button.getBoundingClientRect();
+      return [...button.closest('.first-visit__card')!.querySelectorAll('h2, b, li span')]
+        .filter((part) => {
+          const words = document.createRange();
+          words.selectNodeContents(part);
+          return [...words.getClientRects()].some(
+            (line) =>
+              line.left < pill.right &&
+              line.right > pill.left &&
+              line.top < pill.bottom &&
+              line.bottom > pill.top
+          );
+        })
+        .map((part) => part.textContent);
+    });
+    expect(covered).toEqual([]);
+    expect(await slidesBy(page), 'sideways').toBe(0);
+  });
+}
+
+test("a new player's welcome fits a small phone at twice the text size", async ({ page }) => {
+  await doubleTextSize(page);
+  const answers = answersOf({ ...stable, user: { completedOnboarding: false } });
+  await open(page, { width: 320, height: 640 }, answers);
+  await expect(page.getByRole('heading', { name: 'Your Adventure Begins' })).toBeVisible();
+  expect(await slidesBy(page)).toBe(0);
+});
 
 test.describe('a double click on the view switch', () => {
   for (const screen of [
@@ -273,6 +320,112 @@ test.describe('back from a horse', () => {
       await expect(horse(page)).toBeFocused();
       expect(await hasRing(page)).toBe(true);
       expect(await focused(page)).toBe('/horses/47');
+    });
+  }
+});
+
+test.describe('with 108 horses, far down the page', () => {
+  const many = answersOf({ ...stable, horses: makeHorses(108) });
+  const horse = (page: Page) => page.locator('.stable-panel a[href="/horses/49"]');
+  const topOf = (page: Page) =>
+    horse(page).evaluate((link) => Math.round(link.getBoundingClientRect().top));
+
+  /** Scrolled so that horse 49 stands just under the pinned tabs. */
+  async function openAtHorse(page: Page, answers: typeof many) {
+    await open(page, { width: 1440, height: 900 }, answers);
+    await expect(
+      page.getByRole('heading', { name: 'Your Barns' }).or(failedBarns(page))
+    ).toBeVisible();
+    // A card has its own height once it has been on screen: go there as a player does.
+    for (let left = 40; left > 0 && (await topOf(page)) > 300; left -= 1) {
+      await page.mouse.move(600, 600);
+      await page.mouse.wheel(0, 200);
+      await page.waitForTimeout(50);
+    }
+    await page.evaluate((by) => scrollBy(0, by), (await topOf(page)) - 180);
+    await page.waitForTimeout(400);
+    expect(await topOf(page)).toBeGreaterThan(150);
+    expect(await topOf(page)).toBeLessThan(210);
+    return topOf(page);
+  }
+  const failedBarns = (page: Page) => page.getByText('Your barns could not be loaded.');
+
+  for (const [when, horsesMs, barnsMs] of [
+    ['long after the horses', 0, 1500],
+    ['just after the horses', 0, 400],
+    ['before the horses', 600, 0],
+  ] as const) {
+    test(`a refresh keeps the place when the barns answer ${when}`, async ({ page }) => {
+      const answers = { ...many };
+      const before = await openAtHorse(page, answers);
+      for (const [path, ms] of [
+        ['/horses', horsesMs],
+        ['/custom-barns', barnsMs],
+      ] as const) {
+        answers[path] = async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, ms));
+          return many[path](route);
+        };
+      }
+      await page.reload();
+      await expect(horse(page)).toBeVisible();
+      await page.waitForTimeout(800);
+      expect(Math.abs((await topOf(page)) - before), 'moved by').toBeLessThan(3);
+
+      // The same after a refresh on the horse's own page.
+      await horse(page).click();
+      await expect(page).toHaveURL(/\/horses\/49$/);
+      await page.reload();
+      await page.goBack();
+      await expect(horse(page)).toBeFocused();
+      await page.waitForTimeout(400);
+      expect(Math.abs((await topOf(page)) - before), 'moved by, after a horse').toBeLessThan(3);
+    });
+  }
+
+  for (const [way, again] of [
+    ['Try Again', (page: Page) => page.getByRole('button', { name: 'Try Again' }).press('Enter')],
+    [
+      'coming back to the tab',
+      (page: Page) =>
+        page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+        ),
+    ],
+  ] as const) {
+    test(`barns that failed take no horse away on a new try: ${way}`, async ({ page }) => {
+      const answers = { ...many };
+      let asked = 0;
+      // A refusal, which the game does not ask for again by itself.
+      answers['/custom-barns'] = async (route) => {
+        asked += 1;
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return route.fulfill({ status: 404, json: { success: false, message: 'No' } });
+      };
+      await openAtHorse(page, answers);
+      if (way === 'Try Again') {
+        await page.getByRole('button', { name: 'Try Again' }).focus();
+        await page.waitForTimeout(200);
+      }
+      const askedBefore = asked;
+      await page.evaluate(() => {
+        const seen: string[] = [];
+        Object.assign(window, { seenPlaces: seen });
+        const look = () => {
+          const at = `${document.querySelectorAll('.stable-card').length} cards at ${Math.round(scrollY)}`;
+          if (seen.at(-1) !== at) seen.push(at);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await again(page);
+      await expect.poll(() => asked).toBeGreaterThan(askedBefore);
+      await page.waitForTimeout(1200);
+      const seen = await page.evaluate(
+        () => (window as unknown as { seenPlaces: string[] }).seenPlaces
+      );
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatch(/^108 cards/);
     });
   }
 });
