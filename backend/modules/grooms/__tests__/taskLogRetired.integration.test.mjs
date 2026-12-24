@@ -1,13 +1,19 @@
 /**
- * Horse.taskLog is retired, landing 1 (Equoria-6iqw).
+ * Horse.taskLog is retired (Equoria-6iqw).
  *
  * Owner ruling 2026-12-04 (BF-07-FINAL): FoalActivity and GroomInteraction are the records of groom
  * care; the duplicate Horse.taskLog count map is dropped. It overrides the older "keep taskLog as a
  * count cache" decision (Equoria-2emg).
  *
- * Two landings (docs/migration-deploy-checklist.md): in this one the field leaves the Prisma model and
- * nothing reads or writes the column. The physical "horses"."taskLog" column stays until the drop
- * migration of landing 2, so the raw statements below can still set and read it.
+ * Two landings (docs/migration-deploy-checklist.md): landing 1 (c77201447) took the field out of the
+ * Prisma model and stopped every read and write; landing 2 (migration 20261224130000) drops the
+ * column, checked in horses/__tests__/horseTaskLogDropMigration.integration.test.mjs.
+ *
+ * Contract changed with the drop (same ruling), because no test can set or read the column any more:
+ *  - Old: a press leaves the stored map as it found it. New: that case is gone; a press never names
+ *    the column, and writes one interaction row and one activity row.
+ *  - Old: a foal with a matching old map and a foal with a wrong one get the same written-out trait,
+ *    milestone, streak and bond results. New: one foal, no map, the same written-out results.
  *
  * The shared client handle is pointed (before the app loads) at a REAL PrismaClient with query-event
  * logging, as tenStatCutoverDeploy1 does. Real database, real HTTP, real auth and CSRF. No mocks.
@@ -167,15 +173,6 @@ const press = (horse, body = {}) =>
     .set('Cookie', csrf.cookieHeader)
     .send(body);
 
-// The column outlives the Prisma field until landing 2, so only raw SQL reaches it now.
-const setColumn = (horseId, value) =>
-  prisma.$executeRaw`UPDATE "horses" SET "taskLog" = ${JSON.stringify(value)}::jsonb WHERE "id" = ${horseId}`;
-
-async function readColumn(horseId) {
-  const [row] = await prisma.$queryRaw`SELECT "taskLog" AS "stored" FROM "horses" WHERE "id" = ${horseId}`;
-  return row.stored;
-}
-
 describe('the detector can fail', () => {
   it('a statement naming "taskLog" is flagged and another is not', () => {
     const statements = [
@@ -186,7 +183,7 @@ describe('the detector can fail', () => {
   });
 });
 
-describe('Horse.taskLog is neither read nor written (BF-07-FINAL, landing 1)', () => {
+describe('Horse.taskLog is neither read nor written (BF-07-FINAL)', () => {
   it('create, whole-row read, update, list, the horse page and a groom press never name it', async () => {
     const data = await horseData('seen', { ageDays: 3 });
     const { result: row, statements: createStatements } = await recorder.measure(() =>
@@ -234,21 +231,8 @@ describe('Horse.taskLog is neither read nor written (BF-07-FINAL, landing 1)', (
     expect(await deriveTaskCountsFromActivities(foal.id)).toEqual({ leading: 1 });
   }, 60000);
 
-  // Landing 2 drops the column and this case with it.
-  it('a press leaves the retired column as it found it: no count cache is written', async () => {
-    const untouched = await makeHorse('empty', { ageDays: 2100 });
-    const old = await makeHorse('old', { ageDays: 2100 });
-    await setColumn(old.id, { groomHorse: 7 });
-    for (const horse of [untouched, old]) {
-      await giveGroom(horse, `cache-${horse.id}`);
-      expect((await press(horse)).status).toBe(200);
-    }
-    expect(await readColumn(untouched.id)).toBeNull();
-    expect(await readColumn(old.id)).toEqual({ groomHorse: 7 });
-  }, 60000);
-
-  // A check of unchanged behaviour, green before and after: the old count map never decided these.
-  it('trait changes, milestones, streak and bond are the same whatever the old map held', async () => {
+  // The expected values are the ones landing 1 proved equal whatever the old count map held.
+  it('trait changes, milestones, streak and bond come from the rows and the horse, with no count map', async () => {
     const now = new Date();
     const today = gameDayIndex(now);
     const groomedDaysOfLife = [
@@ -257,8 +241,8 @@ describe('Horse.taskLog is neither read nor written (BF-07-FINAL, landing 1)', (
       { day: 3, type: 'leading' },
     ];
 
-    /** A day-4 foal groomed on days 1 to 3, with its rows, and the given old map. */
-    async function makeCaredFoal(label, oldMap) {
+    /** A day-4 foal groomed on days 1 to 3, with its rows. */
+    async function makeCaredFoal(label) {
       const foal = await makeHorse(label, {
         ageDays: 3,
         now,
@@ -285,7 +269,6 @@ describe('Horse.taskLog is neither read nor written (BF-07-FINAL, landing 1)', (
           },
         });
       }
-      await setColumn(foal.id, oldMap);
       return foal;
     }
 
@@ -317,10 +300,7 @@ describe('Horse.taskLog is neither read nor written (BF-07-FINAL, landing 1)', (
       };
     }
 
-    const matching = await careFor(await makeCaredFoal('match', { gentleTouch: 2, leading: 1 }));
-    const wrong = await careFor(await makeCaredFoal('wrong', { gentleTouch: 400, hoofHandling: 90 }));
-
-    const expected = {
+    expect(await careFor(await makeCaredFoal('cared'))).toEqual({
       changes: [{ trait: 'brave', change: 'revealed', polarity: 'positive', dayOfLife: 3, groomed: true }],
       milestonesBeforePress: ['first-trait'],
       milestones: ['bond-25', 'first-trait'],
@@ -335,8 +315,6 @@ describe('Horse.taskLog is neither read nor written (BF-07-FINAL, landing 1)', (
         revealEvaluatedThroughDay: 3,
       },
       rowCounts: { gentleTouch: 2, leading: 2 },
-    };
-    expect(matching).toEqual(expected);
-    expect(wrong).toEqual(expected);
+    });
   }, 120000);
 });
