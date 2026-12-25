@@ -15,6 +15,7 @@ import {
   createNotificationTx,
   finalizeNotificationAfterCommit,
 } from '../../../utils/notificationService.mjs';
+import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import AppError from '../../../errors/AppError.mjs';
 import { assertActionableTarget, hasCapability, rolesWithCapability } from '../capabilities.mjs';
 import { recordStaffActionTx } from './staffActionLogService.mjs';
@@ -201,7 +202,7 @@ async function withTargetUsernames(tickets) {
 
 export async function fileTicket(staff, { targetType, targetId, targetUsername, category, note }) {
   const notes = [];
-  const outcome = await prisma.$transaction(async tx => {
+  const transaction = prisma.$transaction(async tx => {
     const isPlayer = targetType === 'user';
     const target = isPlayer
       ? await findPlayer(tx, { targetId, targetUsername })
@@ -248,6 +249,7 @@ export async function fileTicket(staff, { targetType, targetId, targetUsername, 
     });
     return { ticket: created, emailKeys };
   });
+  const outcome = await withRetryableTxMapping(transaction);
   if (outcome.error) {
     return outcome;
   }
@@ -308,7 +310,7 @@ export async function getTicket(staff, id, before = null) {
 
 export async function addReply(staff, id, body) {
   const notes = [];
-  const result = await prisma.$transaction(async tx => {
+  const transaction = prisma.$transaction(async tx => {
     const ticket = await tx.staffTicket.findFirst({ where: visibleWhere(staff, id) });
     if (!ticket) {
       return notFound();
@@ -346,13 +348,14 @@ export async function addReply(staff, id, body) {
     }
     return { reply };
   });
+  const result = await withRetryableTxMapping(transaction);
   finalizeAll(notes);
   return result;
 }
 
 export async function setStatus(staff, id, status) {
   const notes = [];
-  const result = await prisma.$transaction(async tx => {
+  const transaction = prisma.$transaction(async tx => {
     const ticket = await tx.staffTicket.findUnique({ where: { id } });
     if (!ticket) {
       return notFound();
@@ -387,6 +390,7 @@ export async function setStatus(staff, id, status) {
     }
     return { ticket: await tx.staffTicket.findUnique({ where: { id } }) };
   });
+  const result = await withRetryableTxMapping(transaction);
   finalizeAll(notes);
   return result;
 }
