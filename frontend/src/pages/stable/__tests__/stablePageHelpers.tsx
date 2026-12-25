@@ -204,8 +204,13 @@ const HorsePage = () => (
   </Link>
 );
 
+/** How often a failed read is tried again by itself; a test that sets it puts it back. */
+export const tries = { again: 0 };
+
 export function open(...entries: InitialEntry[]) {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queries = new QueryClient({
+    defaultOptions: { queries: { retry: tries.again, retryDelay: 0 } },
+  });
   seen.queries = queries;
   return render(
     <QueryClientProvider client={queries}>
