@@ -459,7 +459,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
             {!horsesLoading && !horsesError && (!horses || horses.length === 0) && (
               <p className="text-sm text-role-muted text-center py-4">No horses available.</p>
             )}
-            <div className="space-y-2 max-h-60 overflow-y-auto">
+            <div className="trainer-horse-choices">
               <TrainerHorseChoices
                 trainerId={selectedTrainerIdForAssign}
                 horses={horses ?? []}

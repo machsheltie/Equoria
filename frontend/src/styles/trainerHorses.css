@@ -12,6 +12,14 @@
   overflow-y: auto;
 }
 
+/* The assign list: as many horses at once as the window has room for. */
+.trainer-horse-choices {
+  display: grid;
+  gap: 0.5rem;
+  max-height: min(50vh, 32rem);
+  overflow-y: auto;
+}
+
 .trainer-horse-choice {
   display: grid;
   gap: 0.125rem;
