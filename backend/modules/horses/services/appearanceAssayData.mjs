@@ -7,13 +7,15 @@
  *
  * Sourcing rule (blind review 1, fix round 1): an entry claims a provider only
  * where a Vault source documents that exact test, and it carries the date that
- * source observed it. The only such observation is the UC Davis VGL
+ * source observed it. The only such disclosure-ready catalog observation at that cutoff is the UC Davis VGL
  * splashed-white page for SW1-SW8, documented at the 2026-10-30 audit cutoff
  * (precision audit, MITF/PAX3 section; master spec §4.5). The precision audit
  * says routine-panel context "is context, not seed data; provider claims
  * require dated verification before player use".
  *
- * Every other target is listed with availability 'unknown' (or 'researchOnly'
+ * Later primary-provider observations are recorded separately below, without
+ * changing the disclosure gate or activating candidates (Equoria-m81nh).
+ * Every other disclosure catalog target is listed with availability 'unknown' (or 'researchOnly'
  * where the Vault describes only study genotyping), provider
  * 'noDocumentedProvider', and no verification, effective or expiry date. No
  * assembly, transcript or method is attributed to a provider that is not
@@ -226,4 +228,154 @@ export const rawAssayEntries = [
     'Bisbee 2020, PMID 31961951',
     'Single-family research variant; excluded from ordinary commercial results.',
   ),
+];
+
+/**
+ * Dated primary-provider observations, separate from disclosure-ready entries
+ * above (Equoria-m81nh). A listing or observed offer neither activates a target
+ * nor supplies an assay version, build, or effective date. The dated source
+ * observations can be consumed by the existing cutover/disclosure owner after
+ * review; they must not themselves select a virtual DNA result (q274).
+ */
+function providerObservation(observationId, fields) {
+  return {
+    observationId,
+    observedOn: '2026-12-25',
+    publicationDate: null,
+    assayVersion: null,
+    effectiveFrom: null,
+    method: null,
+    reportedAssembly: null,
+    reportedTranscript: null,
+    ...fields,
+  };
+}
+
+export const rawProviderAssayObservations = [
+  providerObservation('vglDominantWhite', {
+    provider: 'UC Davis VGL',
+    offerStatus: 'offered',
+    scope: 'Routine Dominant White test',
+    targetIds: ['KIT_W5', 'KIT_W10', 'KIT_W13', 'KIT_W20', 'KIT_W22'],
+    source: 'https://vgl.ucdavis.edu/test/dominant-white-horse',
+    knownCis: [['KIT_W20', 'KIT_W22']],
+    notes: 'W22 reporting includes the W20 background; suspected nonviability is not a confirmed outcome.',
+  }),
+  providerObservation('vglAphaWhitePatternPanel', {
+    provider: 'UC Davis VGL',
+    offerStatus: 'offered',
+    scope: 'APHA White Pattern Registration Eligibility Panel; W31/W32/W34/W35 exclusive to this VGL panel',
+    publicationDate: '2025-09-03',
+    targetIds: [
+      'KIT_W5', 'KIT_W10', 'KIT_W13', 'KIT_W20', 'KIT_W22', 'KIT_W31', 'KIT_W32',
+      'KIT_W34', 'KIT_W35', 'KIT_TO', 'KIT_SB1', 'EDNRB_O', 'MITF_SW1', 'PAX3_SW2',
+      'MITF_SW3', 'PAX3_SW4', 'MITF_SW5', 'MITF_SW6', 'MITF_SW7', 'MITF_SW8',
+    ],
+    source: 'https://vgl.ucdavis.edu/test/apha-white-pattern-panel',
+    releaseSource: 'https://vgl.ucdavis.edu/news/uc-davis-vgl-launches-apha-paint-horse-panel',
+    panelExclusiveTargetIds: ['KIT_W31', 'KIT_W32', 'KIT_W34', 'KIT_W35'],
+    knownCis: [['KIT_W20', 'KIT_W22'], ['KIT_W19', 'KIT_W34']],
+    unresolvedResult: {
+      reported: 'One copy each of W32 and W35, phase unresolved',
+      alternatives: [
+        [['KIT_W32', 'KIT_W35'], []],
+        [['KIT_W32'], ['KIT_W35']],
+      ],
+    },
+    registrationPolicy: {
+      source: 'https://apha.com/registration/genetics-101/',
+      recognizedTargetIds: [
+        'KIT_W5', 'KIT_W10', 'KIT_W20', 'KIT_W22', 'KIT_W31', 'KIT_W32', 'KIT_W34',
+        'KIT_W35', 'KIT_TO', 'KIT_SB1', 'EDNRB_O', 'MITF_SW1', 'PAX3_SW2',
+        'MITF_SW3', 'MITF_SW5', 'MITF_SW6', 'MITF_SW7', 'MITF_SW8',
+      ],
+      testedButNotRecognized: ['KIT_W13', 'PAX3_SW4'],
+    },
+    notes: 'Policy is Regular Registry consideration, not individual registration or biological presence. The dual W32/W35 call cannot always resolve phase.',
+  }),
+  providerObservation('vglGrayCopyNumber', {
+    provider: 'UC Davis VGL',
+    offerStatus: 'offered',
+    scope: 'Gray Copy Number, distinct from ordinary presence-only gray panel',
+    targetIds: ['STX17_G2', 'STX17_G3'],
+    source: 'https://vgl.vetmed.ucdavis.edu/test/gray_copy_number',
+    unresolvedResult: {
+      reported: 'Four total copies, genotype unresolved',
+      alternatives: [['G1', 'G3'], ['G2', 'G2']],
+    },
+    notes: 'VGL calls G1 N; do not infer a phased genotype from four total copies.',
+  }),
+  providerObservation('gluckCurly', {
+    provider: 'University of Kentucky Gluck Equine Research Center',
+    offerStatus: 'offered',
+    scope: 'Curly Coat',
+    targetIds: ['CURLY_KRT25', 'CURLY_SP6'],
+    source: 'https://gluck.mgcafe.uky.edu/disease-mutation-trait-testing',
+    notes: 'Separate loci; KRT25 can reduce hair density. Negative known-variant calls do not exclude unexplained curly.',
+  }),
+  providerObservation('laboklinCurly8298', {
+    provider: 'LABOKLIN',
+    offerStatus: 'offered',
+    scope: 'Curly (service ID 8298, not an assay version)',
+    serviceId: '8298',
+    method: 'sequencing',
+    targetIds: ['CURLY_KRT25', 'CURLY_SP6'],
+    source: 'https://laboklin.com/en/products/genetics/coat-colour-coat-structure-coat-length/horse/curly/',
+    notes: 'Both variants examined separately; no provider-specific genotype phase established.',
+  }),
+  providerObservation('vglBrindle1', {
+    provider: 'UC Davis VGL',
+    offerStatus: 'offered',
+    scope: 'Brindle Coat Texture',
+    targetIds: ['MBTPS2_BR1'],
+    source: 'https://vgl.ucdavis.edu/test/brindle-1-horse',
+    notes: 'X-linked: XX one-copy striped; XX two-copy and XY variant-copy sparse mane/tail without typical stripe texture. Provider phenotype guidance is not new viability evidence.',
+  }),
+  providerObservation('etalonRoanMarkers', {
+    provider: 'Etalon',
+    offerStatus: 'offered',
+    scope: 'Roan multi-marker haplotype panel',
+    targetIds: ['KIT_RN1', 'KIT_RN2', 'KIT_RN3'],
+    source: 'https://m.etalondx.com/horse-genetics/horse-color/roan/',
+    targetKind: 'linkedMarker',
+    notes: 'Associated haplotypes, not established causal variants; a marker-negative result does not exclude other roan sources.',
+  }),
+  providerObservation('etalonSplash9And10', {
+    provider: 'Etalon',
+    offerStatus: 'offered',
+    scope: 'SW9 and SW10, individual tests or bundle',
+    targetIds: ['MITF_SW9', 'PAX3_SW10'],
+    source: 'https://m.etalondx.com/news-media/etalon-equine-genetics-discovers-two-new-genetic-variants-in-pura-raza-espanola-horses-for-blue-eyes/',
+    targetSources: [
+      'https://m.etalondx.com/horse-genetics/horse-color/splashed-white-9-sw9/',
+      'https://m.etalondx.com/horse-genetics/horse-color/splashed-white-10-sw10/',
+    ],
+    notes: 'SW10 homozygous outcome remains unknown; commercial offering does not alter evidence tier.',
+  }),
+  providerObservation('etalonEdenWhites', {
+    provider: 'Etalon',
+    offerStatus: 'offered',
+    scope: 'Ultimate Whites',
+    targetIds: ['HPS5_EDXW1', 'HPS5_EDXW2', 'HPS5_EDXW3'],
+    source: 'https://dna.etalondx.com/eden-whites',
+    notes: 'Provider advertises these targets; phase and exact assay methods not established.',
+  }),
+  providerObservation('etalonW37Announcement', {
+    provider: 'Etalon',
+    offerStatus: 'researchAnnouncement',
+    scope: 'W37 discovery announcement; dedicated commercial offer not verified',
+    publicationDate: '2025-04-03',
+    targetIds: ['KIT_W37'],
+    source: 'https://m.etalondx.com/news-media/etalon-discovers-three-new-KIT-mutations-w37-w38-w39/',
+    notes: 'Not a verified orderable assay or proof of new natural haplotypes.',
+  }),
+  providerObservation('etalonW38AndW39Listings', {
+    provider: 'Etalon',
+    offerStatus: 'listingOnly',
+    scope: 'Individual W38 and W39 trait listings',
+    targetIds: ['KIT_W38', 'KIT_W39'],
+    source: 'https://m.etalondx.com/horse-genetics/horse-color/dominant-white-38-w38/',
+    targetSources: ['https://m.etalondx.com/horse-genetics/horse-color/dominant-white-39-w39/'],
+    notes: 'Trait listing and order link do not establish validated method, effective date, viability or breed-wide eligibility.',
+  }),
 ];
