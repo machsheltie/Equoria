@@ -227,6 +227,28 @@ function maxMarkedLegs(markingBias, founderSex) {
 }
 
 /**
+ * Clear the white legs above the breed's limit (Equoria-2r7xv). Legs are inherited one by
+ * one, so parents marked on different legs could give a one-leg breed a foal with two; the
+ * first marked legs in leg order stay (as in generateLegMarkings). Draws nothing.
+ *
+ * @param {Object} legMarkings - in leg order; not changed
+ * @param {Object|null} markingBias
+ * @param {string} [founderSex] - as for maxMarkedLegs
+ * @returns {Object} the limited leg markings
+ */
+export function limitMarkedLegs(legMarkings, markingBias, founderSex) {
+  const maxLegs = maxMarkedLegs(markingBias, founderSex);
+  let markedLegs = 0;
+  return Object.fromEntries(
+    Object.entries(legMarkings).map(([leg, marking]) => {
+      const isMarked = marking !== 'none' && marking !== null && marking !== undefined;
+      markedLegs += isMarked ? 1 : 0;
+      return [leg, isMarked && markedLegs > maxLegs ? 'none' : marking];
+    }),
+  );
+}
+
+/**
  * Generate independent leg markings for all 4 legs.
  * Each leg first rolls against `legsGeneralProbability`.
  * If a leg is marked, the type is drawn from `legSpecificProbabilities`.
@@ -493,28 +515,8 @@ export function inheritMarkings(
     );
   }
 
-  // Equoria-2r7xv: the breed's cap on marked legs holds for inherited foals too.
-  // Legs are inherited one by one, so parents marked on different legs could
-  // give a cap-1 breed a foal with two or more; keep the first marked legs in
-  // leg order (as generateLegMarkings does) and clear the rest. Applied after
-  // the loop so every roll is still drawn and later seeded values do not shift.
-  const maxLegs = maxMarkedLegs(markingBias);
-  let markedLegs = 0;
-  // legMarkings was filled in leg order above.
-  for (const leg of Object.keys(legMarkings)) {
-    if (
-      legMarkings[leg] === 'none' ||
-      legMarkings[leg] === null ||
-      legMarkings[leg] === undefined
-    ) {
-      continue;
-    }
-    if (markedLegs >= maxLegs) {
-      legMarkings[leg] = 'none';
-    } else {
-      markedLegs++;
-    }
-  }
+  // Applied after the loop, so every roll is still drawn and later seeded values do not shift.
+  const limitedLegMarkings = limitMarkedLegs(legMarkings, markingBias);
 
   // P-2: Pre-compute per-flag probabilities so each reroll uses exactly 1 rng() draw
   // (calling generateAdvancedMarkings() would consume 3 draws but discard 2)
@@ -581,7 +583,7 @@ export function inheritMarkings(
 
   // Equoria-41k97: rolled fresh from the foal's own breed, never a parent's
   return withSparseManeTail(
-    { faceMarking, legMarkings, advancedMarkings, modifiers },
+    { faceMarking, legMarkings: limitedLegMarkings, advancedMarkings, modifiers },
     breedName,
     rng,
   );
