@@ -1,6 +1,6 @@
 /**
- * The Horse Roster's pieces on a test page in a real browser, for
- * roster-ledger.spec.ts, roster-refine.spec.ts and stable-list.spec.ts. To hold any horses
+ * The stable page's list view on a test page in a real browser, for
+ * roster-ledger.spec.ts and stable-list.spec.ts. To hold any horses
  * without a server, this opens the public sign-in page
  * and mounts the real ones beside it with rosterHarness.tsx from the roster's
  * __tests__ folder.
@@ -78,13 +78,12 @@ export async function setTextSize(page: Page, px: number) {
 export async function openRosterHarness(
   page: Page,
   screen: Screen,
-  mount: 'mountRosterLedger' | 'mountRefineRoster' | 'mountStableList',
-  stable: object,
-  link = ''
+  mount: 'mountRosterLedger' | 'mountStableList',
+  stable: object
 ) {
   await page.setViewportSize({ width: screen.width, height: screen.height });
   if (screen.text) await setTextSize(page, screen.text);
-  await page.goto(`/login${link}`);
+  await page.goto('/login');
   // A string, so the test runner leaves the import for the browser and Vite.
   await page.evaluate(
     `import('/src/pages/stable-roster/__tests__/rosterHarness.tsx').then((harness) =>

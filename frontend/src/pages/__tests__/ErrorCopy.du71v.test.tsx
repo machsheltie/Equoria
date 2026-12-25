@@ -20,7 +20,7 @@ import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import BankPage from '../BankPage';
 import PrizeHistoryPage from '../PrizeHistoryPage';
-import StableView from '../StableView';
+import StablePage from '../stable/StablePage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = '42';
@@ -181,18 +181,21 @@ describe('PrizeHistoryPage error copy (Equoria-du71v)', () => {
   });
 });
 
-describe('StableView horses error copy (Equoria-du71v)', () => {
+describe('StablePage horses error copy (Equoria-du71v)', () => {
   it('does not render the raw server message', async () => {
-    server.use(http.get(`${base}/api/v1/horses`, () => fail(500)));
+    server.use(
+      http.get(`${base}/api/v1/horses`, () => fail(500)),
+      http.get(`${base}/api/v1/stable-home`, () => fail(500))
+    );
     render(
       <QueryClientProvider client={newClient()}>
         <MemoryRouter>
-          <StableView />
+          <StablePage />
         </MemoryRouter>
       </QueryClientProvider>
     );
 
-    expect(await screen.findByText(/went wrong on our end/i)).toBeInTheDocument();
+    expect(await screen.findByText('Your horses could not be loaded')).toBeInTheDocument();
     expect(screen.queryByText(/RAW-SERVER-DETAIL/)).not.toBeInTheDocument();
   });
 });

@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
@@ -76,8 +76,7 @@ function open(named?: string) {
 describe('a roster-return REPLACE', () => {
   it('restores the named entry, not a newer visit with the same search', async () => {
     const page = open('older');
-    await waitFor(() => expect(page.current.page).toBe(old.page));
-    expect(page.current.search).toBe(old.typed);
+    await waitFor(() => expect(page.current.search).toBe(old.typed));
     expect(page.current.openedHorse).toBe(old.openedHorse);
     expect(page.current.listPlace.read()).toEqual(old.list);
     await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, old.scroll));
@@ -85,18 +84,20 @@ describe('a roster-return REPLACE', () => {
 
   it('keeps the newest matching place for an unnamed roster return', async () => {
     const page = open();
-    await waitFor(() => expect(page.current.page).toBe(newer.page));
-    expect(page.current.search).toBe(newer.typed);
+    await waitFor(() => expect(page.current.search).toBe(newer.typed));
     expect(page.current.openedHorse).toBe(newer.openedHorse);
     expect(page.current.listPlace.read()).toEqual(newer.list);
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, newer.scroll));
   });
 
   it('does not borrow another entry’s saved place if the named one is gone', async () => {
     const page = open('forgotten');
     await waitFor(() => expect(page.current.barn).toBe('mares'));
-    expect(page.current.page).toBe(1);
     expect(page.current.search).toBe('');
     expect(page.current.openedHorse).toBeUndefined();
     expect(page.current.listPlace.read()).toBeUndefined();
+    // One frame on, where a saved place would have been put back.
+    await act(() => new Promise((done) => window.requestAnimationFrame(() => done(undefined))));
+    expect(window.scrollTo).not.toHaveBeenCalled();
   });
 });

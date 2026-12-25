@@ -72,11 +72,11 @@ function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }
   const choices = {
     filters: view.filters,
     search: view.search,
-    order: stableCardOrder(view.portraitOrder),
+    order: view.portraitOrder,
   };
   const shown = sortHorses(
     narrowRoster(inBarn ?? [], choices, view.riderAssignments),
-    choices.order
+    stableCardOrder(view.portraitOrder)
   );
 
   const tabs = (

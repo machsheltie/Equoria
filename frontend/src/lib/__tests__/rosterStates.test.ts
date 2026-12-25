@@ -12,6 +12,7 @@ import {
   rosterTrainingWords,
 } from '../rosterStates';
 import type { RosterBreedingState } from '../api/horseList';
+import { trainingMarks } from '../utils/training-marks';
 
 // Noon Eastern on 22 December 2026.
 const now = new Date('2026-12-22T17:00:00.000Z').getTime();
@@ -152,6 +153,38 @@ describe('rosterStates', () => {
       training: null,
       breeding: null,
     });
+  });
+});
+
+describe('a horse in Bad health that is also resting from training', () => {
+  // The server refuses it for its health and sends no wait (Equoria-c1pq1).
+  const horse = {
+    ...caredFor(),
+    displayedHealth: 'Bad' as const,
+    trainingCooldown: at(3 * day),
+    breedingState: 'badHealth' as const,
+  };
+  const refused = {
+    age: 7,
+    canTrain: false,
+    nextEligibleAt: null,
+    ineligibleReason: 'Ember is in Bad health and cannot train. Feed and vet.',
+  };
+
+  it('still counts as Bad health, never as Well or as only waiting', () => {
+    expect(rosterStates(horse, refused, now)).toEqual({
+      care: 'Needs Care',
+      training: 'Bad health',
+      breeding: 'Bad health',
+    });
+  });
+
+  it('is never marked ready, before the answer or after it', () => {
+    for (const answer of [undefined, refused, { ...refused, canTrain: true }]) {
+      expect(trainingMarks(horse, answer, now).chip.status).not.toBe('good');
+      const rested = { ...horse, trainingCooldown: null };
+      expect(trainingMarks(rested, answer, now).chip.status).not.toBe('good');
+    }
   });
 });
 

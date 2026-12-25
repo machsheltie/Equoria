@@ -463,10 +463,10 @@ test.describe('The Horse Ledger is not given the bars twice (Equoria-15h6t)', ()
       places.push(
         await page.evaluate(() => {
           const box = (query: string) => document.querySelector(query)!.getBoundingClientRect();
-          const rail = document.querySelector('.roster-pinned')!;
+          const rail = document.querySelector('[data-harness-row]')!;
           const isPinned = getComputedStyle(rail).position === 'sticky';
           const underRail =
-            box('.roster-pin-probe').bottom + (isPinned ? box('.roster-pinned').height : 0);
+            box('[data-harness-top]').height + (isPinned ? box('[data-harness-row]').height : 0);
           const ribbon = [...document.querySelectorAll('[data-harness] > div')].find(
             (each) => getComputedStyle(each).position === 'fixed'
           )!;

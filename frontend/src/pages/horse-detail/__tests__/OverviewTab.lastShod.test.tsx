@@ -1,8 +1,7 @@
 /**
  * OverviewTab: which horses Last Shod is marked on (Equoria-56o3q).
  *
- * A horse of 21 or over is not counted for shoes, in foal or not, as on its card
- * (lib/careMarks canBeShod). The page marks a younger horse when it was shod more
+ * A horse of 21 or over is not counted for shoes, in foal or not (lib/careMarks canBeShod). The page marks a younger horse when it was shod more
  * than a week ago, from the 8th Eastern day (owner ruling 2026-10-23). Driven against MSW overrides of the real /overview endpoint.
  */
 
@@ -13,7 +12,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
 import { gameDayIndex } from '@/lib/gameTime';
-import { shodChipStatus } from '@/lib/utils/care-status-utils';
 import OverviewTab from '../OverviewTab';
 import type { Horse } from '../HorseDetailPageTypes';
 
@@ -72,9 +70,7 @@ describe('OverviewTab Last Shod (Equoria-56o3q)', () => {
     [27, null],
     [27, daysAgoIso(30)],
   ])('marks nothing on a horse of %i (shod %s)', async (ageYears, lastShod) => {
-    const horse = horseOf(ageYears);
-    expect(shodChipStatus(horse)).toBe('none');
-    const row = await lastShodRow(horse, lastShod);
+    const row = await lastShodRow(horseOf(ageYears), lastShod);
     expect(row).toHaveAttribute('data-glow', 'none');
     expect(row).not.toHaveTextContent('more than a week ago');
   });

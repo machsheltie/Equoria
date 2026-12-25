@@ -175,7 +175,7 @@ describe('the sort, on a computer', () => {
     expect(screen.getByText('Tap a heading to sort')).toBeInTheDocument();
     await user.selectOptions(sort(), 'Sort: Age, oldest first');
     expect(window.location.search).toBe('?mode=ledger&column=age&direction=descending');
-    expect(screen.getByText('Sorted: Age, oldest first')).toBeInTheDocument();
+    expect(screen.getByText('Sorted: Age, oldest first')).toHaveAttribute('aria-live', 'polite');
   });
 
   it('says which column a heading chose', () => {
@@ -249,6 +249,22 @@ describe('Find a horse and the view switch', () => {
     show();
     await user.type(screen.getByRole('searchbox', { name: 'Find a horse' }), 'ast');
     expect(names()).toEqual(['Aster']);
+  });
+
+  it('says how many were found, and that none were, in the one status region', async () => {
+    const user = userEvent.setup();
+    show();
+    const status = screen.getByRole('status');
+    const search = screen.getByRole('searchbox', { name: 'Find a horse' });
+    await user.type(search, 'aster');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('1 horse found');
+    expect(search).toHaveFocus();
+
+    await user.type(search, '9');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('0 horses found');
+    expect(search).toHaveFocus();
   });
 
   it('switches between grid and list', async () => {

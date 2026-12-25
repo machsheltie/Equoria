@@ -6,17 +6,13 @@
  */
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
-import { HttpResponse, http } from 'msw';
+import { renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AsidePanel } from '@/components/layout/AsidePanel';
 import type { HorseListItemDto } from '@/lib/api-client';
-import { server } from '@/test/msw/server';
+import { careCounts } from '@/pages/stable/careRows';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { useRosterArrival } from '../useRosterArrival';
-import { useStableYard } from '../useStableYard';
 
-const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const horse = (id: number, daysSinceFed: number) => ({
   id,
@@ -34,15 +30,6 @@ const horses = [horse(1, 0), horse(2, 3), horse(3, 5)] as unknown as HorseListIt
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  server.use(
-    http.get(`${base}/api/v1/horses`, () =>
-      HttpResponse.json({
-        success: true,
-        data: horses,
-        pageInfo: { hasMore: false, nextCursor: null },
-      })
-    )
-  );
   return (
     <QueryClientProvider client={client}>
       <MockAuthProvider>
@@ -58,15 +45,9 @@ describe('horses fed some days ago need care', () => {
     expect(result.current.horses?.map(({ id }) => id)).toEqual([2, 3]);
   });
 
-  it('in the count that link shows', async () => {
-    const { result } = renderHook(() => useStableYard(), { wrapper });
-    await waitFor(() => expect(result.current.counts['needs-care']).toBe(2));
-  });
-
-  it('in the Stable Summary', async () => {
-    render(<AsidePanel />, { wrapper });
-    await waitFor(() =>
-      expect(screen.getByText('Needs Care').nextElementSibling).toHaveTextContent('2')
-    );
+  it("in Tonight's Care, whose count goes by the same clock", () => {
+    expect(careCounts(horses, Date.now()).fed).toBe(2);
+    // The moment given is the one counted from: 5 days earlier none was due.
+    expect(careCounts(horses, Date.now() - 5 * 86_400_000).fed).toBe(0);
   });
 });

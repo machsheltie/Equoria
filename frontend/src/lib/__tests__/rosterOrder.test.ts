@@ -7,6 +7,8 @@ import type { HorseCardData } from '@/lib/api-client';
 import {
   changeRosterLink,
   countWithRosterChoice,
+  getHorseCategory,
+  horseMatchesRosterSearch,
   ledgerColumns,
   ledgerFact,
   ledgerSortWords,
@@ -71,6 +73,60 @@ describe('the roster link', () => {
   });
 });
 
+describe('which tab a horse stands under', () => {
+  it.each([
+    ['Stallion', 2, 'colts'],
+    ['Mare', 2, 'fillies'],
+    ['Colt', 0, 'colts'],
+    ['Filly', 0, 'fillies'],
+    ['Colt', 3, 'stallions'], // an adult still under a foal's name
+    ['Filly', 20, 'mares'],
+    ['Stallion', 20, 'stallions'],
+    ['Mare', 21, 'retired'],
+    ['Stallion', 21, 'retired'],
+  ])('goes by age and sex: %s of %i under %s', (sex, ageYears, tab) => {
+    expect(getHorseCategory({ ...horse(1, 'Arabian', ageYears), sex })).toBe(tab);
+  });
+});
+
+describe('Find a horse (Equoria-t1vz2)', () => {
+  const finds = (name: string, search: string) =>
+    horseMatchesRosterSearch({ ...horse(1, 'Arabian', 5), name }, search);
+
+  it('takes no notice of capitals, or of spaces round the words', () => {
+    expect(finds('Horse 203', '  hOrSe 203  ')).toBe(true);
+    expect(finds('Horse 214', '  hOrSe 203  ')).toBe(false);
+  });
+
+  it('finds an accent however it was typed, and leaves the name as it is', () => {
+    expect(finds('Lune\u0301', 'Lun\u00e9')).toBe(true);
+    expect(finds('Lun\u00e9', 'Lune\u0301')).toBe(true);
+    expect(finds('Horse 2', 'Lun\u00e9')).toBe(false);
+  });
+
+  it('finds the start of a Greek name wherever its sigma stands', () => {
+    expect(finds('ΔΙΟΣΚΟΥΡΟΣ', 'ΔΙΟΣ')).toBe(true);
+    expect(finds('ΔΙΟΣΚΟΥΡΟΣ', 'διος')).toBe(true);
+  });
+
+  it('finds a letter written as two, and keeps different letters apart', () => {
+    expect(finds('Straße', 'STRASSE')).toBe(true);
+    expect(finds('STRAẞE', 'STRASSE')).toBe(true);
+    expect(finds('Isik', 'IK')).toBe(true);
+    expect(finds('Işık', 'IK')).toBe(false);
+    expect(finds('ϴεσσαλία', 'θεσ')).toBe(true);
+  });
+
+  it('answers a very large paste', () => {
+    expect(finds('Horse 1', 'x'.repeat(100_000))).toBe(false);
+  });
+
+  it('reads punctuation as itself', () => {
+    expect(finds('Horse 1', '.*')).toBe(false);
+    expect(finds('Horse .*', '.*')).toBe(true);
+  });
+});
+
 describe('counts for the filters', () => {
   it('counts what a choice would leave with the other filters as they are', () => {
     const filters = { ...noRosterFilters, breed: 'Arabian' };
@@ -109,8 +165,8 @@ describe('the saved place', () => {
       expect(readRosterPlace()).toBeNull();
       expect(rosterReturnPath()).toBe('/');
     }
-    sessionStorage.setItem('equoria:rosterPlace', '{"search":"barn=mares","page":-2}');
-    expect(readRosterPlace()).toEqual({ search: 'barn=mares', page: 1, scroll: 0 });
+    sessionStorage.setItem('equoria:rosterPlace', '{"search":"barn=mares","page":-2,"scroll":-5}');
+    expect(readRosterPlace()).toMatchObject({ search: 'barn=mares', scroll: 0 });
   });
 
   it('gives the last roster address', () => {

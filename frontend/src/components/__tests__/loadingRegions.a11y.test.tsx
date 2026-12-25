@@ -8,17 +8,12 @@
  * aria-busy. Repeated placeholders (a grid of cards, a run of rows) share ONE
  * region rather than announcing once per block.
  *
- * Real components and hooks; where a hook owns the request, MSW holds it open
- * (a request that never resolves) so the loading branch is what is rendered.
+ * Real components.
  */
 
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
-import { http } from 'msw';
-import { server } from '@/test/msw/server';
 import ActivityFeed from '../common/ActivityFeed';
 import XPLevelDisplay from '../common/XPLevelDisplay';
 import StatisticsCard from '../common/StatisticsCard';
@@ -27,26 +22,6 @@ import CompetitionCard from '../competition/CompetitionCard';
 import RankSummaryCard from '../leaderboard/RankSummaryCard';
 import UserRankDashboard from '../leaderboard/UserRankDashboard';
 import LeaderboardHorseDetailModal from '../leaderboard/LeaderboardHorseDetailModal';
-import { NextActionsBar } from '../hub/NextActionsBar';
-
-function withProviders(ui: React.ReactElement) {
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
-  );
-}
-
-/** A request that never settles, so a hook-owned component stays in its loading branch. */
-function holdEveryRequest() {
-  server.use(
-    http.get('*', () => new Promise(() => {})),
-    http.post('*', () => new Promise(() => {}))
-  );
-}
 
 function expectOneBusyStatus() {
   const status = screen.getByRole('status');
@@ -103,12 +78,6 @@ describe('loading skeletons expose a live region (Equoria-2fzcy)', () => {
 
   it('LeaderboardHorseDetailModal', () => {
     render(<LeaderboardHorseDetailModal isOpen onClose={() => {}} horseData={null} isLoading />);
-    expectOneBusyStatus();
-  });
-
-  it('NextActionsBar', () => {
-    holdEveryRequest();
-    withProviders(<NextActionsBar />);
     expectOneBusyStatus();
   });
 });

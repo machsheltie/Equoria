@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
-import Index from '../Index';
+import { FirstVisitCard } from '../stable/FirstVisitCard';
 import WorldHubPage from '../WorldHubPage';
 import TrainersPage from '../TrainersPage';
 import TrainerPage from '../TrainerPage';
@@ -46,7 +46,7 @@ describe('training and trainer words (Equoria-mn7ld)', () => {
 
   it('Getting Started: training builds a discipline score, not stats', async () => {
     sessionStorage.setItem('equoria-day1', '1');
-    renderAt(<Index />);
+    renderAt(<FirstVisitCard isNewPlayer={false} onDismissed={() => {}} />);
     expect(
       await screen.findByText("Build your horse's score in a discipline of your choice")
     ).toBeInTheDocument();

@@ -13,7 +13,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import type { HorseCardData } from '@/lib/api-client';
 import { ledgerColumns, ledgerSortWords, type LedgerOrder } from '@/lib/rosterOrder';
 import { rosterStates, type RosterStateRanks, type RosterStates } from '@/lib/rosterStates';
-import { RosterFrame } from '../RosterFrame';
 import { RosterLedger } from '../RosterLedger';
 
 const computerHeadings = [
@@ -68,21 +67,14 @@ interface LedgerProps {
   ranksOf?: (horse: HorseCardData) => RosterStateRanks;
 }
 
-/** Holds the order and says it in the frame, as the page will. */
+/** Holds the order and says it above the list, as the page's tools do. */
 function Ledger({ horses, start, statesOf = () => states, ranksOf = () => ranks }: LedgerProps) {
   const [order, setOrder] = React.useState<LedgerOrder>(
     start ?? { column: 'horse', direction: 'ascending' }
   );
   return (
-    <RosterFrame
-      status="ready"
-      barn="all"
-      onBarnChange={() => {}}
-      counts={null}
-      mode="ledger"
-      onModeChange={() => {}}
-      sortWords={ledgerSortWords(order)}
-    >
+    <>
+      <p>{ledgerSortWords(order)}</p>
       <RosterLedger
         horses={horses}
         statesOf={statesOf}
@@ -90,7 +82,7 @@ function Ledger({ horses, start, statesOf = () => states, ranksOf = () => ranks 
         order={order}
         onOrderChange={setOrder}
       />
-    </RosterFrame>
+    </>
   );
 }
 
@@ -252,7 +244,7 @@ describe('sorting', () => {
     renderLedger({ horses: names.map((name, index) => makeHorse({ id: index + 1, name })) });
     expect(horseNames()).toEqual(['ashen Reed', 'Brightwater', 'Iron Vale']);
     expect(heading('Horse')).toHaveAttribute('aria-sort', 'ascending');
-    expect(screen.getByText('Sorted: Horse, A–Z')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByText('Sorted: Horse, A–Z')).toBeInTheDocument();
     await press('Horse');
     expect(horseNames()).toEqual(['Iron Vale', 'Brightwater', 'ashen Reed']);
     expect(heading('Horse')).toHaveAttribute('aria-sort', 'descending');

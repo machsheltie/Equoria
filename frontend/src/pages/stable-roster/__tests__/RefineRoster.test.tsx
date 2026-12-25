@@ -1,7 +1,7 @@
 /**
- * Refine Roster (Equoria-1sx3d.8; wireframe F4, Q-DESK-849 A) on the real frame,
- * with the page's real memory. Sizes, contrast and what covers what are checked
- * in a real browser (tests/e2e/roster-refine.spec.ts). Its own words are the
+ * Refine (Equoria-1sx3d.8; wireframe F4, Q-DESK-849 A) under the stable page's real
+ * tabs and tools, with the page's real memory. Sizes, contrast and what covers what are
+ * checked in a real browser (tests/e2e/stable-tools.spec.ts). Its own words are the
  * approved page's (Q-DESK-1108 A): "Refine", "Close" and "← Back".
  */
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,15 @@ import userEvent from '@testing-library/user-event';
 import { createRoot } from 'react-dom/client';
 import type { HorseListItemDto } from '@/lib/api-client';
 import type { RiderAssignment } from '@/lib/api/types';
-import { RefinePage, type RefineStable } from './rosterRefinePage';
+import { ToolsPage } from '@/pages/stable/__tests__/stableToolsHarness';
+import {
+  cards,
+  nowSays,
+  open,
+  fails,
+  never,
+  serve,
+} from '@/pages/stable/__tests__/stablePageHelpers';
 
 const today = new Date().toISOString();
 const horse = (id: number, name: string, facts: Record<string, unknown> = {}) => ({
@@ -58,19 +66,17 @@ function screenIs(first: Kind) {
     });
 }
 
-const show = (link = '', riders?: RefineStable['riders']) => {
+const show = (link = '') => {
   window.history.replaceState(null, '', `/stable${link}`);
-  return render(
-    <RefinePage horses={horses} trainable={{}} assignments={assignments} riders={riders} />
-  );
+  return render(<ToolsPage horses={horses} assignments={assignments} />);
 };
-const refine = () => screen.getByRole('button', { name: 'Refine Roster' });
+const refine = () => screen.getByRole('button', { name: /^Refine(,|$)/ });
 const board = () => screen.getByRole('region', { name: 'Refine' });
 const isClosed = () =>
   waitFor(() => expect(screen.queryByRole('region', { name: 'Refine' })).not.toBeInTheDocument());
-/** The horses on the page, also under a phone's view. */
+/** The horses on the page, youngest first; also under a phone's view. */
 const names = () =>
-  [...document.querySelectorAll('.roster-portrait__name')].map((name) => name.textContent);
+  [...document.querySelectorAll('ul[aria-label="Horses"] > li')].map((name) => name.textContent);
 const countOf = (choice: HTMLElement) =>
   Number(
     document.getElementById(choice.getAttribute('aria-describedby')!)!.textContent!.split(' ')[0]
@@ -88,13 +94,12 @@ afterEach(() => {
 describe('on a computer', () => {
   beforeEach(() => screenIs('computer'));
 
-  it('has exactly the five filters, the order, and no discipline', async () => {
+  it('has exactly the five filters, and no order, search or discipline', async () => {
     const user = userEvent.setup();
     show();
     await user.click(refine());
     const boxes = within(board()).getAllByRole('combobox');
     expect(boxes.map((box) => (box as HTMLSelectElement).labels[0].textContent)).toEqual([
-      'Order',
       'Breed',
       'Temperament',
       'Rider',
@@ -169,10 +174,10 @@ describe('on a computer', () => {
       window.history.replaceState(null, '', '/stable');
       const press = new MutationObserver(() => {
         press.disconnect();
-        box.querySelector<HTMLButtonElement>('.roster-refine')!.click();
+        box.querySelector<HTMLButtonElement>('.stable-refine-pill')!.click();
       });
       press.observe(box, { childList: true });
-      root.render(<RefinePage horses={horses} trainable={{}} assignments={assignments} />);
+      root.render(<ToolsPage horses={horses} assignments={assignments} />);
       await waitFor(() => expect(names()).toHaveLength(4));
       await new Promise((done) => setTimeout(done, 100));
       expect(window.location.search).toBe('?refine=open');
@@ -210,7 +215,7 @@ describe('on a computer', () => {
     await isClosed();
   });
 
-  it('has no order in the Ledger, whose headings sort it', () => {
+  it('has no order in the list view, whose headings sort it', () => {
     show('?refine=open&mode=ledger');
     expect(within(board()).queryByLabelText('Order')).not.toBeInTheDocument();
   });
@@ -292,14 +297,13 @@ describe('on a phone', () => {
 
   it('changes nothing until it is applied, and then everything at once', async () => {
     const user = userEvent.setup();
-    show();
+    show('?order=oldest');
     await user.click(refine());
     expect(apply()).toHaveTextContent('Show all 4 horses');
     await user.selectOptions(within(board()).getByLabelText('Breed'), 'Arabian');
-    await user.selectOptions(within(board()).getByLabelText('Order'), 'Oldest first');
     await user.type(within(board()).getByLabelText('Find a horse'), 'e');
-    expect(names()).toEqual(['Aster', 'Birch', 'Cedar', 'Dune']);
-    expect(window.location.search).toBe('?refine=open');
+    expect(names()).toEqual(['Cedar', 'Aster', 'Birch', 'Dune']);
+    expect(window.location.search).toBe('?order=oldest&refine=open');
     expect(apply()).toHaveTextContent('Show 2 of 4 horses');
 
     await user.click(apply());
@@ -338,12 +342,12 @@ describe('on a phone', () => {
     }
   });
 
-  it('covers the roster: nothing under it can be reached', async () => {
+  it('covers the page: nothing under it can be reached', async () => {
     const user = userEvent.setup();
     show();
     expect(document.querySelectorAll('[inert]')).toHaveLength(0);
     await user.click(refine());
-    for (const part of ['.roster-title', '.roster-pinned', '.roster-panel']) {
+    for (const part of ['.stable-bar', '.stable-harness__panel']) {
       expect(document.querySelector(part)!.closest('[inert]'), part).not.toBeNull();
     }
     expect(board().closest('[inert]')).toBeNull();
@@ -403,19 +407,23 @@ describe('on a tablet that is turned', () => {
 describe('the riders', () => {
   beforeEach(() => screenIs('computer'));
 
-  it('are never counted before they are known', () => {
-    show('?refine=open', { assignments: undefined });
+  it('are never counted before they are known', async () => {
+    serve({ horses, assignments: never });
+    open('/?refine=open');
+    await waitFor(() => expect(cards()).toHaveLength(4));
     expect(board()).toHaveTextContent('Fetching your riders…');
     expect(within(board()).queryByLabelText('Rider')).not.toBeInTheDocument();
   });
 
   it('say so when they could not load, and can be tried again', async () => {
     const user = userEvent.setup();
-    const onRetryRiders = vi.fn();
-    show('?refine=open', { assignments: undefined, ridersFailed: true, onRetryRiders });
-    expect(board()).toHaveTextContent('Your riders could not load.');
+    serve({ horses, assignments: fails });
+    open('/?refine=open');
+    await waitFor(() => expect(board()).toHaveTextContent('Your riders could not load.'));
+    nowSays({ assignments });
     await user.click(within(board()).getByRole('button', { name: 'Try Again' }));
-    expect(onRetryRiders).toHaveBeenCalledOnce();
+    const rider = await within(board()).findByLabelText('Rider');
+    expect(within(rider).getByRole('option', { name: 'Mira (1)' })).toBeInTheDocument();
   });
 });
 

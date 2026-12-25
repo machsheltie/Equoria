@@ -5,9 +5,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { onlineManager } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
 import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import { trainingQueryKeys } from '@/hooks/api/useTraining';
-import { cards, fails, nowSays, open, panel, screenIs, seen, serve } from './stablePageHelpers';
+import { server } from '@/test/msw/server';
+import {
+  cards,
+  fails,
+  nowSays,
+  go,
+  open,
+  panel,
+  screenIs,
+  seen,
+  serve,
+  tab,
+} from './stablePageHelpers';
 
 beforeEach(() => {
   localStorage.clear();
@@ -76,4 +90,79 @@ describe('refreshing a previously answered roster arrival', () => {
       expect(seen.address).toBe(`/?show=${show}`);
     }
   );
+});
+
+describe('Can Train without a connection (Equoria-f1gh2)', () => {
+  afterEach(() => void onlineManager.setOnline(true));
+
+  it('ends in Try Again, not on the waiting cards, and loads once she is back', async () => {
+    const user = userEvent.setup();
+    serve();
+    open('/');
+    await waitFor(() => expect(cards()).toHaveLength(5));
+    await waitFor(() =>
+      expect(seen.queries.getQueryData(trainingQueryKeys.trainable('playerA'))).toBeDefined()
+    );
+    // The horses and the player are known; only the training read is new.
+    await go('/world');
+    seen.queries.removeQueries({ queryKey: trainingQueryKeys.all });
+
+    onlineManager.setOnline(false);
+    server.use(
+      http.get('*/api/v1/training/trainable/:userId', () => HttpResponse.error(), { once: true })
+    );
+    await go('/?show=can-train');
+    expect(await within(panel()).findByRole('alert')).toHaveTextContent(
+      'This list could not be loaded'
+    );
+
+    onlineManager.setOnline(true);
+    await user.click(within(panel()).getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(cards()).toEqual(['Aster', 'Dune']));
+  });
+});
+
+describe('inside a list from a link (Equoria-7ho8q.4)', () => {
+  const note = () => screen.getByTestId('roster-arrival');
+  const openCanTrain = async () => {
+    open('/?show=can-train');
+    await waitFor(() => expect(cards()).toEqual(['Aster', 'Dune']));
+  };
+
+  it('search, tabs and filters work, and the line keeps counting the whole list', async () => {
+    const user = userEvent.setup();
+    serve();
+    await openCanTrain();
+    const search = screen.getByRole('searchbox', { name: 'Find a horse' });
+    await user.type(search, 'du');
+    expect(cards()).toEqual(['Dune']);
+    await user.clear(search);
+    await user.click(tab('Mares'));
+    expect(cards()).toEqual(['Aster']);
+    await user.click(tab('All'));
+    await user.click(screen.getByRole('button', { name: 'Needs Care' }));
+    expect(cards()).toEqual(['Dune']);
+    expect(note()).toHaveTextContent('Can Train: 2 of 5');
+  });
+
+  it('says that a choice emptied it, not that the work is done', async () => {
+    const user = userEvent.setup();
+    serve({ trainable: [{ id: 1, canTrain: true }] });
+    open('/?show=can-train');
+    await waitFor(() => expect(cards()).toEqual(['Aster']));
+    await user.click(screen.getByRole('button', { name: 'Needs Care' }));
+    expect(within(panel()).getByRole('heading')).toHaveTextContent(/match/);
+    expect(panel()).not.toHaveTextContent('No horse is ready to train right now.');
+    await user.click(screen.getByRole('button', { name: 'Needs Care' }));
+
+    await user.click(tab('Colts'));
+    expect(panel()).toHaveTextContent('The one horse on this list is waiting under All.');
+  });
+
+  it('claims no work done for a stable with no horses', async () => {
+    serve({ horses: [], trainable: [] });
+    open('/?show=needs-care');
+    expect(await screen.findByText('Your stalls are ready')).toBeInTheDocument();
+    expect(screen.queryByText('Everyone is looked after for now.')).not.toBeInTheDocument();
+  });
 });

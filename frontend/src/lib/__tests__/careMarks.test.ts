@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { careMarks, type CareKind, type CareMarkFields } from '../careMarks';
-import { careChipStatus, horseNeedsCare, vettedChipStatus } from '../utils/care-status-utils';
+import { horseNeedsCare } from '../utils/care-status-utils';
 
 /** Noon Eastern (winter) on a December day. */
 const december = (day: number, time = '12:00:00') =>
@@ -164,27 +164,37 @@ describe('careMarks, the reasons', () => {
   });
 });
 
-describe('the needs-care answer and the card marks count the same days', () => {
+describe('the needs-care answer and the marks count the same days', () => {
   const at = (ms: number) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(ms);
   };
+  /** On the marks' own clock, as the needs-care answer is asked. */
+  const isDue = (kind: CareKind, horse: CareMarkFields) =>
+    careMarks(horse).find((m) => m.kind === kind)?.isDue;
 
   it('fed at 11 pm: due at 1 am', () => {
     const horse = { ...caredFor, lastFedDate: moment(22, '23:00:00') };
     at(december(22, '23:30:00'));
-    expect(careChipStatus(horse.lastFedDate, 1, 3)).toBe('good');
+    expect([horseNeedsCare(horse), isDue('fed', horse)]).toEqual([false, false]);
     at(december(23, '01:00:00'));
-    expect(horseNeedsCare(horse)).toBe(true);
-    expect(careChipStatus(horse.lastFedDate, 1, 3)).toBe('warn');
+    expect([horseNeedsCare(horse), isDue('fed', horse)]).toEqual([true, true]);
   });
 
   it('vetted 7 days ago: well; 8 days ago: needs care', () => {
     at(now);
     const seven = { ...caredFor, lastVettedDate: vetDate(16) };
     const eight = { ...caredFor, lastVettedDate: vetDate(15) };
-    expect([horseNeedsCare(seven), vettedChipStatus(seven)]).toEqual([false, 'good']);
-    expect([horseNeedsCare(eight), vettedChipStatus(eight)]).toEqual([true, 'warn']);
+    expect([horseNeedsCare(seven), isDue('vetted', seven)]).toEqual([false, false]);
+    expect([horseNeedsCare(eight), isDue('vetted', eight)]).toEqual([true, true]);
+  });
+
+  it('shod 6 days ago: well; 7 days ago: needs care', () => {
+    at(now);
+    const six = { ...caredFor, lastShod: moment(17) };
+    const seven = { ...caredFor, lastShod: moment(16) };
+    expect([horseNeedsCare(six), isDue('shod', six)]).toEqual([false, false]);
+    expect([horseNeedsCare(seven), isDue('shod', seven)]).toEqual([true, true]);
   });
 
   it('a retired mare in foal is not counted for her shoes', () => {

@@ -46,20 +46,31 @@ function drawnStable() {
   return { horses, assignments: [] };
 }
 
+/** Of every health, and a rider for the first horse, so that every choice has its words. */
+function mixedStable(count = Infinity) {
+  const healths = ['Excellent', 'Very Good', 'Good', 'Fair', 'Bad'];
+  return {
+    horses: drawnStable()
+      .horses.slice(0, count)
+      .map((horse, index) => ({ ...horse, healthStatus: healths[index % 5] })),
+    assignments: [{ id: 1, riderId: 7, horseId: 1, riderName: 'Mirabel Ashdown', isActive: true }],
+  };
+}
+
 async function setTextSize(page: Page, px: number) {
   const session = await page.context().newCDPSession(page);
   await session.send('Page.enable');
   await session.send('Page.setFontSizes', { fontSizes: { standard: px, fixed: 13 } });
 }
 
-async function openTools(page: Page, screen: Screen, link = '') {
+async function openTools(page: Page, screen: Screen, link = '', stable: object = drawnStable()) {
   await page.setViewportSize({ width: screen.width, height: screen.height });
   if (screen.text) await setTextSize(page, screen.text);
   await page.goto(`/login${link}`);
   // A string, so the test runner leaves the import for the browser and Vite.
   await page.evaluate(
     `import('/src/pages/stable/__tests__/stableToolsHarness.tsx').then((harness) =>
-      harness.mountStableTools(${JSON.stringify(drawnStable())}))`
+      harness.mountStableTools(${JSON.stringify(stable)}))`
   );
   await page.evaluate(() => document.querySelector('[data-harness]')!.classList.add('app-shell'));
   await expect(page.getByRole('tab', { name: 'All', exact: true })).toBeVisible();
@@ -503,4 +514,265 @@ test('no horse shows beside the bottom menu under the full Refine view, at 1024 
     };
   }, foot);
   expect(seen).toEqual({ beside: Array(8).fill(true), isMenuOnTop: true });
+});
+
+/* ─── Refine: what is on it, and the place it gives back (Equoria-1sx3d.8) ───────── */
+
+const refinePill = (page: Page) => page.getByRole('button', { name: /^Refine/ });
+const refineRegion = (page: Page) => page.getByRole('region', { name: 'Refine', exact: true });
+const refineTitle = (page: Page) => page.getByRole('heading', { name: 'Refine', exact: true });
+const horseCards = (page: Page) => page.locator('ul[aria-label="Horses"] > li');
+const scrolled = (page: Page) => page.evaluate(() => scrollY);
+
+for (const screen of [
+  { width: 320, height: 568 },
+  { width: 320, height: 568, text: 32 },
+  { width: 375, height: 667 },
+  { width: 375, height: 667, text: 32 },
+  { width: 768, height: 1024 },
+  { width: 768, height: 1024, text: 32 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
+  { width: 1280, height: 800, text: 20 },
+  { width: 1280, height: 800, text: 32 },
+] as Screen[]) {
+  test(`everything on Refine is seen whole and reached with Tab, at ${screenName(screen)}`, async ({
+    page,
+  }, info) => {
+    await openTools(page, screen, '', mixedStable());
+    await refinePill(page).click();
+    await expect(refineTitle(page)).toBeFocused();
+    await page.screenshot({ path: info.outputPath('refine.png') });
+    const before = await scrolled(page);
+    const bad: string[] = [];
+    let seen = 0;
+    for (let step = 0; step < 40; step += 1) {
+      await page.keyboard.press('Tab');
+      const found = await page.evaluate(() => {
+        const focused = document.activeElement as HTMLElement;
+        const region = document.querySelector('.refine-board, .refine-view')!;
+        if (!region.contains(focused)) return null;
+        const shown = focused.closest('.refine-choice') ?? focused;
+        const box = shown.getBoundingClientRect();
+        // Its top and foot must be what is drawn there, not a bar over it.
+        const isCovered = [box.top + 2, box.bottom - 2].some((y) => {
+          const top = document.elementFromPoint(box.left + box.width / 2, y);
+          return !top || !(shown.contains(top) || top.contains(shown));
+        });
+        // How tall it is to a finger. A top button may be drawn smaller than it can be
+        // pressed; a row or a field is drawn as tall as that.
+        const middle = box.top + box.height / 2;
+        const reach = (way: 1 | -1) => {
+          let far = 0;
+          while (far < 60) {
+            const at = document.elementFromPoint(box.left + box.width / 2, middle + way * far);
+            if (!at || !shown.contains(at)) break;
+            far += 0.5;
+          }
+          return far;
+        };
+        const press = focused.matches('.roster-control') ? reach(-1) + reach(1) : box.height;
+        return { name: (shown.textContent || focused.id).slice(0, 40), isCovered, press };
+      });
+      if (!found) break;
+      seen += 1;
+      if (found.isCovered) bad.push(`${found.name}: covered`);
+      // Half a pixel each way is rounding.
+      if (found.press < 43) bad.push(`${found.name}: ${found.press} px to press`);
+      // Asked here, while focus is on Refine: from the panel, Tab goes on to the horses.
+      if ((await scrolled(page)) !== before) bad.push(`${found.name}: moved the page`);
+    }
+    expect(seen).toBeGreaterThanOrEqual(6);
+    expect(bad).toEqual([]);
+    // The full view keeps the page still even once Tab has left it.
+    if (screen.width < 1200) expect(await scrolled(page), 'the page under it').toBe(before);
+
+    const cut = await page.evaluate(() => {
+      const region = document.querySelector('.refine-board, .refine-view')!;
+      const words = '.refine-choice__words, legend, label, h2, p:not(.roster-spoken), button';
+      return [...region.querySelectorAll<HTMLElement>(words)]
+        .filter((each) => each.scrollWidth > each.clientWidth + 1 && each.clientWidth > 1)
+        .map((each) => each.textContent);
+    });
+    expect(cut, 'cut words').toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      'sideways'
+    ).toBeLessThanOrEqual(screen.width);
+  });
+}
+
+test('the open panel’s own controls do not move the page', async ({ page }) => {
+  await openTools(page, { width: 1280, height: 800 }, '?refine=open');
+  await page.evaluate(() => scrollTo(0, 900));
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(700);
+  const before = await scrolled(page);
+  await refineTitle(page).evaluate((title) => title.focus({ preventScroll: true }));
+  let reached = 0;
+  for (let press = 0; press < 30; press += 1) {
+    await page.keyboard.press('Tab');
+    const isInside = await page.evaluate(() => !!document.activeElement!.closest('.refine-board'));
+    if (!isInside) break;
+    reached += 1;
+    expect(await scrolled(page)).toBe(before);
+  }
+  expect(reached).toBeGreaterThanOrEqual(6);
+});
+
+test('a choice that would leave no horse is dimmed, and only such a choice', async ({ page }) => {
+  for (const width of [375, 1280]) {
+    await openTools(
+      page,
+      { width, height: 800 },
+      '?barn=mares&health=needsCare&refine=open',
+      mixedStable()
+    );
+    const looks = await refineRegion(page).evaluate((region) => {
+      const light = (element: Element) =>
+        getComputedStyle(element)
+          .color.match(/[\d.]+/g)!
+          .slice(0, 3)
+          .reduce((sum, part) => sum + Number(part), 0);
+      const choices = [...region.querySelectorAll('.refine-choice:not(:has(:checked))')].map(
+        (choice) => ({
+          count: parseInt(choice.querySelector('.refine-choice__count')!.textContent!, 10),
+          lights: ['words', 'count'].map((part) =>
+            light(choice.querySelector(`.refine-choice__${part}`)!)
+          ),
+        })
+      );
+      const options = [...region.querySelectorAll('option')]
+        .filter((option) => /\(\d+\)$/.test(option.text))
+        .map((option) => ({
+          count: Number(/\((\d+)\)$/.exec(option.text)![1]),
+          lights: [light(option)],
+        }));
+      return { choices, options };
+    });
+    for (const [kind, all] of Object.entries(looks)) {
+      const none = all.filter(({ count }) => count === 0);
+      const some = all.filter(({ count }) => count > 0);
+      expect(none.length, kind).toBeGreaterThan(0);
+      expect(some.length, kind).toBeGreaterThan(0);
+      for (const part of none[0].lights.keys()) {
+        const brightest = Math.max(...none.map(({ lights }) => lights[part]));
+        const dullest = Math.min(...some.map(({ lights }) => lights[part]));
+        expect(brightest, `${kind} at ${width} px`).toBeLessThan(dullest - 60);
+      }
+    }
+  }
+});
+
+test('says why nothing matches, and the button named puts it right', async ({ page }, info) => {
+  for (const width of [375, 1280]) {
+    const refineOpen = width > 1000 ? '&refine=open' : '';
+    await openTools(
+      page,
+      { width, height: 800 },
+      `?barn=mares&age=under3&health=needsCare${refineOpen}`
+    );
+    await expect(page.getByText('You have 41 mares:')).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`no-match-${width}.png`) });
+    await page.getByRole('button', { name: 'Remove Under 3' }).click();
+    await expect(horseCards(page)).toHaveCount(13);
+  }
+});
+
+test('a long line of what is on wraps, and nothing scrolls sideways', async ({ page }) => {
+  test.setTimeout(90_000);
+  const link =
+    '?barn=stallions&breed=Arabian&age=3to20&health=status%3AVery%20Good&temperament=Spirited';
+  for (const screen of screens) {
+    await openTools(page, screen, link, mixedStable());
+    await expect(page.locator('.stable-summary__words')).toHaveText(
+      /^Stallions · Arabian · 3 to 20 · Health: Very Good · Spirited: \d of 19$/
+    );
+    expect(await cutOff(page), screenName(screen)).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      screenName(screen)
+    ).toBeLessThanOrEqual(screen.width);
+  }
+});
+
+test('the phone view covers a short page, down to the menu', async ({ page }) => {
+  await openTools(page, { width: 375, height: 667 }, '', mixedStable(2));
+  await refinePill(page).click();
+  await expect(refineRegion(page)).toBeVisible();
+  const { foot } = await openRoom(page);
+  const uncovered = await page.evaluate((menu) => {
+    const bar = document.querySelector('[data-harness] > div')!.getBoundingClientRect().bottom;
+    const places: number[] = [];
+    for (let y = bar + 2; y < menu - 1; y += 20) places.push(y);
+    return [...places, menu - 2].filter(
+      (y) => !document.elementFromPoint(innerWidth / 2, y)!.closest('.refine-view')
+    );
+  }, foot);
+  expect(uncovered).toEqual([]);
+});
+
+/** The horses drawn, three hundred of them. */
+const threeHundred = () => {
+  const { horses, assignments } = drawnStable();
+  return {
+    assignments,
+    horses: Array.from({ length: 300 }, (_, index) => ({
+      ...horses[index % horses.length],
+      id: index + 1,
+      name: `Horse ${index + 1}`,
+    })),
+  };
+};
+
+for (const screen of [
+  { width: 375, height: 667 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+]) {
+  test(`closed without a change, Refine gives the place back among 300 horses, at ${screenName(screen)}`, async ({
+    page,
+  }) => {
+    await openTools(page, screen, '', threeHundred());
+    const isPhone = screen.width < 720;
+    // A phone's Refine goes by with the page: as far down as it can still be pressed,
+    // which is where the page puts a control it scrolls to. Any lower, and the press
+    // below would itself move the page.
+    await refinePill(page).evaluate((pill, stays) => {
+      if (stays) scrollTo(0, 5000);
+      else pill.scrollIntoView({ block: 'start' });
+    }, !isPhone);
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(isPhone ? 50 : 4000);
+    const before = await scrolled(page);
+    const isView = screen.width < 1200;
+
+    for (const close of isView ? ['Cancel', 'Back', 'back'] : ['Close', 'back']) {
+      await refinePill(page).click();
+      await expect(refineTitle(page)).toBeFocused();
+      if (isView) {
+        await refineRegion(page).getByText('Under 3', { exact: true }).click();
+        await refineTitle(page).hover();
+        await page.mouse.wheel(0, 900); // over the view's own top: the page must not move
+      }
+      if (close === 'back') await page.goBack();
+      else await refineRegion(page).getByRole('button', { name: close }).click();
+      await expect(refineRegion(page)).toBeHidden();
+      await expect(refinePill(page)).toBeFocused();
+      await expect(horseCards(page)).toHaveCount(300);
+      expect(await scrolled(page), close).toBe(before);
+    }
+  });
+}
+
+// So short a screen that the row is not pinned: the control that gets focus back is
+// far above, and the page must not go there.
+test('closed with Escape on a short screen, the page stays where it is', async ({ page }) => {
+  await openTools(page, { width: 1280, height: 400 }, '?refine=open');
+  await refineTitle(page).focus();
+  await page.evaluate(() => scrollTo(0, 1500));
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(1200);
+  const before = await scrolled(page);
+  await page.keyboard.press('Escape');
+  await expect(refineRegion(page)).toBeHidden();
+  await expect(refinePill(page)).toBeFocused();
+  expect(await scrolled(page)).toBe(before);
 });

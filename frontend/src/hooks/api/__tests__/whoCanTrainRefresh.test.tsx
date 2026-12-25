@@ -11,25 +11,28 @@
  * fee its button shows. Only that input changed.
  */
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
-import { HorseCard } from '@/components/horse/HorseCard';
-import type { HorseCardData } from '@/lib/api-client';
+import StablePage from '@/pages/stable/StablePage';
+import {
+  card,
+  fails,
+  horse,
+  nowSays,
+  screenIs,
+  serve,
+} from '@/pages/stable/__tests__/stablePageHelpers';
 import {
   useAssignTrainer,
   useDeleteTrainerAssignment,
   useDismissTrainer,
   useHireTrainer,
 } from '../useTrainers';
-import {
-  trainingQueryKeys,
-  useReadyToTrainCount,
-  useTrainableRows,
-  useTrainHorse,
-} from '../useTraining';
+import { trainingQueryKeys, useTrainHorse } from '../useTraining';
 import { nextActionsKeys } from '../useNextActions';
 import { useBookVetAppointment } from '../useVet';
 import { useFeedHorse } from '../useFeedHorse';
@@ -90,6 +93,8 @@ function setUp() {
 }
 
 describe('changes to who can train (Equoria-k219j)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it.each(changes)('$what refreshes the answers and Next Actions', async ({ useChange, input }) => {
     // One reply that every one of these hooks can read.
     const done = () =>
@@ -113,75 +118,63 @@ describe('changes to who can train (Equoria-k219j)', () => {
     expect(client.getQueryState(nextActionsKeys.all)?.isInvalidated).toBe(true);
   });
 
-  const blaze = {
-    id: 7,
-    name: 'Blaze',
-    sex: 'Mare',
-    ageYears: 6,
-    breed: { id: 1, name: 'Thoroughbred' },
-    displayedHealth: 'Excellent',
-  } as HorseCardData;
-
-  function BlazeCard() {
+  /** The real stable page, with a vet visit to press beside it. */
+  function StableAndVet() {
     const book = useBookVetAppointment();
-    const trainableOf = useTrainableRows('user-1');
-    const ready = useReadyToTrainCount('user-1');
     return (
       <>
-        <HorseCard horse={blaze} trainable={trainableOf(7)} onClick={() => {}} />
-        <p>Ready: {ready ?? 'unknown'}</p>
+        <StablePage />
         <button onClick={() => book.mutate({ horseId: 7, serviceId: 'checkup', price: 100 })}>
           Vet
         </button>
       </>
     );
   }
+  const showStable = () => {
+    screenIs(1440);
+    const { client } = setUp();
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <StableAndVet />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    return client;
+  };
+  const answer = (row: object) => [{ id: 7, age: 6, ...row }];
 
-  it("a card's Can't Train is gone after the vet", async () => {
-    let healthy = false;
+  it('a card says Ready to Train again after the vet', async () => {
+    serve({
+      horses: [horse(7, 'Blaze')],
+      trainable: answer({ canTrain: false, ineligibleReason: 'Blaze is in Bad health' }),
+    });
     server.use(
-      http.get(`${base}/api/v1/training/trainable/:userId`, () =>
-        HttpResponse.json({
-          success: true,
-          data: [
-            healthy
-              ? { id: 7, canTrain: true, age: 6 }
-              : { id: 7, canTrain: false, age: 6, ineligibleReason: 'Blaze is in Bad health' },
-          ],
-        })
-      ),
       http.post(`${base}/api/v1/vet/book-appointment`, () => {
-        healthy = true;
+        nowSays({ trainable: answer({ canTrain: true }) });
         return HttpResponse.json({ success: true, data: {} });
       })
     );
-    const { wrapper } = setUp();
-    render(<BlazeCard />, { wrapper });
-    expect(await screen.findByText("✗ Can't Train")).toBeInTheDocument();
+    const client = showStable();
+    await waitFor(() => expect(card('Blaze')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(client.getQueryState(trainingQueryKeys.trainable('playerA'))?.status).toBe('success')
+    );
+    expect(card('Blaze')).not.toHaveAccessibleName(/ready to train/i);
 
     act(() => screen.getByRole('button', { name: 'Vet' }).click());
 
-    expect(await screen.findByText('✓ Can Train')).toBeInTheDocument();
-    expect(screen.getByText('Ready: 1')).toBeInTheDocument();
+    await waitFor(() => expect(card('Blaze')).toHaveAccessibleName(/ready to train/i));
   });
 
-  it('a failed re-read leaves no Can Train and no count behind', async () => {
-    let fails = false;
-    server.use(
-      http.get(`${base}/api/v1/training/trainable/:userId`, () =>
-        fails
-          ? HttpResponse.json({ success: false, message: 'boom' }, { status: 500 })
-          : HttpResponse.json({ success: true, data: [{ id: 7, canTrain: true, age: 6 }] })
-      )
-    );
-    const { client, wrapper } = setUp();
-    render(<BlazeCard />, { wrapper });
-    expect(await screen.findByText('✓ Can Train')).toBeInTheDocument();
+  it('a failed re-read leaves no Ready to Train behind', async () => {
+    serve({ horses: [horse(7, 'Blaze')], trainable: answer({ canTrain: true }) });
+    const client = showStable();
+    await waitFor(() => expect(card('Blaze')).toHaveAccessibleName(/ready to train/i));
 
-    fails = true;
+    nowSays({ trainable: fails });
     await act(() => client.refetchQueries({ queryKey: trainingQueryKeys.all }));
 
-    await waitFor(() => expect(screen.getByText('Ready: unknown')).toBeInTheDocument());
-    expect(screen.queryByText(/can train/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(card('Blaze')).not.toHaveAccessibleName(/ready to train/i));
   });
 });
