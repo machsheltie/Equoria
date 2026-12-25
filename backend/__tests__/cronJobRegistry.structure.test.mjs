@@ -33,6 +33,7 @@ import { describe, it, expect, afterEach } from '@jest/globals';
 import { cronJobRegistry } from '../services/jobs/index.mjs';
 import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
 import { runStaffPayCatchUp } from '../services/jobs/staffPayCatchUpJob.mjs';
+import { runPrestigeRankCatchUp } from '../services/jobs/prestigeRankCatchUpJob.mjs';
 import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
 import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs';
 import { runClubTreasuryWeeklyPay } from '../services/jobs/clubTreasuryWeeklyPayJob.mjs';
@@ -163,6 +164,9 @@ const expectedJobs = [
     lockKey: 'cronJobService:weeklySalaries',
     staleAfterMs: 30 * 60 * 60 * 1000,
   },
+  // Equoria-jyf8c.5: gives horses the Prestige ranks they had already earned, nightly 05:25
+  // Eastern (a free minute, after the shows have paid), appended last.
+  { jobName: 'prestigeRankCatchUp', schedule: '25 5 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
 ];
 
 afterEach(() => {
@@ -238,6 +242,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       riderPoolFill: runRiderPoolFill,
       monthlyPresidentVotes: runMonthlyPresidentVotes,
       staffPayCatchUp: runStaffPayCatchUp,
+      prestigeRankCatchUp: runPrestigeRankCatchUp,
     };
 
     for (const job of cronJobRegistry) {

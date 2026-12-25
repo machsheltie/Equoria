@@ -83,6 +83,12 @@ describe('the kind of competition a result belongs to', () => {
     }
   });
 
+  it('all 24 ridden disciplines are a kind of their own', () => {
+    const keys = competitionDisciplines.map(discipline => prestigeScopeOf({ showType: 'ridden', discipline }).scopeKey);
+    expect(new Set(keys).size).toBe(24);
+    expect(keys).toEqual(competitionDisciplines.map(discipline => `ridden/${discipline}`));
+  });
+
   it('the overall scope has no show type and no discipline, as the database asks', () => {
     expect(overallPrestigeScope).toEqual({ scopeKey: 'overall', showType: null, discipline: null });
   });
@@ -93,6 +99,9 @@ describe('the kind of competition a result belongs to', () => {
     ['an unknown show type', { showType: 'exhibition', discipline: 'Dressage' }],
     ['a ridden result without a discipline', { showType: 'ridden', discipline: null }],
     ['a ridden result with a blank discipline', { showType: 'ridden', discipline: ' ' }],
+    ['a misspelled ridden discipline', { showType: 'ridden', discipline: 'Dresage' }],
+    ['a ridden discipline in the wrong case', { showType: 'ridden', discipline: 'dressage' }],
+    ['a ridden result named after another kind', { showType: 'ridden', discipline: 'Conformation' }],
   ])('%s is an error, never the overall scope', (_label, row) => {
     expect(() => prestigeScopeOf(row)).toThrow(/Prestige scope/i);
   });

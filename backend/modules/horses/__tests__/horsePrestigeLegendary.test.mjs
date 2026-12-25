@@ -278,8 +278,7 @@ describe('12. the four ways to Legendary', () => {
 
 describe("13. Stacey's answers to the open questions", () => {
   // Q-DESK-988 A is in group 1 (Conformation points) and Q-DESK-989 A in group 5.
-  // Q-DESK-1131 is NOT answered yet: this test holds option A until it is.
-  it('Q-DESK-1131, option A meanwhile: Conformation is a third kind at its own 125 points', () => {
+  it('Q-DESK-1131 A: Conformation is a third kind at its own 125 points', () => {
     expect(conformationPointsForMultiDisciplineGreat).toBe(0);
     const held = [{ scopeKey: 'overall', rank: 'renowned', prestigeEventId: 1, reachedAt: settled(1) }];
     const pathAt = conformationPoints => {
@@ -322,6 +321,14 @@ describe('the evidence kept with a rank', () => {
       elite: [6],
       renowned: [7, 8, 9],
     });
+  });
+
+  it('proves its own rank only: two ranks in a row may name the same result (Equoria-jyf8c.5)', () => {
+    // The Championship win makes it Accomplished. A Qualifier win can stand for that later, which
+    // frees the Championship win for Distinguished; the first list is not worked out again.
+    const rows = ledger(points(1000), championship(1), points(1500), qualifier(1));
+    expect(idsByRank(rows)).toEqual({ recognized: [], accomplished: [2], distinguished: [2] });
+    expect(idsByRank(rows.slice(0, 3))).toEqual({ recognized: [], accomplished: [2] });
   });
 
   it('names each result in full, and the new major event for Legendary only', () => {
