@@ -9,8 +9,9 @@
  * things on the road; everything else is a short line.
  */
 
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, type MouseEvent } from 'react';
 import type { NewsItem } from '@/lib/api/news';
+import { keepClearOfTopBar } from '@/lib/utils/keepClearOfTopBar';
 import { NewsEmblem } from './NewsEmblem';
 import { AheadRow, NewsEntryRow } from './NewsEntryRow';
 import { NewsFeaturePost } from './NewsFeaturePost';
@@ -118,6 +119,31 @@ export function MonthRibbon({ event, today, postOnRoad }: MonthRibbonProps) {
   const last = event.lastGameDate ?? today;
   const left = nightsRemaining(today, last);
   const titleId = `news-ribbon-${event.id}`;
+  const targetId = `news-item-${event.id}`;
+  const stopWatching = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      stopWatching.current?.();
+      stopWatching.current = undefined;
+    };
+  }, [targetId, postOnRoad]);
+
+  function watchLanding(click: MouseEvent<HTMLAnchorElement>) {
+    if (
+      click.defaultPrevented ||
+      click.metaKey ||
+      click.ctrlKey ||
+      click.shiftKey ||
+      click.altKey
+    ) {
+      return;
+    }
+    stopWatching.current?.();
+    const target = document.getElementById(targetId);
+    stopWatching.current = target ? keepClearOfTopBar(target) : undefined;
+  }
+
   return (
     <section className="news-ribbon" aria-labelledby={titleId}>
       <div className="news-ribbon__title">
@@ -131,7 +157,7 @@ export function MonthRibbon({ event, today, postOnRoad }: MonthRibbonProps) {
         </div>
       </div>
       {postOnRoad && (
-        <a className="news-ribbon__link" href={`#news-item-${event.id}`}>
+        <a className="news-ribbon__link" href={`#${targetId}`} onClick={watchLanding}>
           Read the announcement
         </a>
       )}

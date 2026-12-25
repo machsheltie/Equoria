@@ -272,3 +272,89 @@ ordinaryTest.describe('Top bar on a phone held sideways (Equoria-0uou6)', () => 
     });
   }
 });
+
+ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equoria-im3rx)', () => {
+  let takeDown: () => Promise<void>;
+  ordinaryTest.beforeAll(async () => {
+    takeDown = await postSeasonalEvent();
+  });
+  ordinaryTest.afterAll(async () => {
+    await takeDown();
+  });
+
+  async function landBeforeTheFont(page: Page, textSize: number) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const session = await page.context().newCDPSession(page);
+    await session.send('Page.setFontSizes', { fontSizes: { standard: textSize } });
+
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/fonts/proda-sans-600.woff2', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      document.addEventListener(
+        'readystatechange',
+        () =>
+          document.documentElement.style.setProperty(
+            '--font-body',
+            "'Proda Sans', Verdana, 'DejaVu Sans', sans-serif"
+          ),
+        { once: true }
+      );
+    });
+
+    await page.goto('/news', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('coins-display')).toHaveText('10,000 EQ');
+    expect(await page.locator('html').evaluate((root) => getComputedStyle(root).fontSize)).toBe(
+      `${textSize}px`
+    );
+    const link = page.getByRole('link', { name: 'Read the announcement' });
+    const target = (await link.getAttribute('href'))!;
+    await link.click();
+    await scrollSettled(page);
+
+    return {
+      measure: () =>
+        page.evaluate((selector) => {
+          const bar = document.querySelector('.equoria-top-hud')!.getBoundingClientRect();
+          const post = document.querySelector(selector)!.getBoundingClientRect();
+          return { bar: bar.height, gap: post.top - bar.bottom };
+        }, target),
+      letFontIn: async () => {
+        release();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await scrollSettled(page);
+      },
+    };
+  }
+
+  for (const textSize of [16, 32]) {
+    ordinaryTest(`${textSize} px text: the post moves up with the bar`, async ({ page }) => {
+      const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
+      const before = await measure();
+      expect(Math.abs(before.gap - 12)).toBeLessThanOrEqual(1.5);
+
+      await letFontIn();
+      const after = await measure();
+      expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+      expect(Math.abs(after.gap - 12)).toBeLessThanOrEqual(1.5);
+    });
+
+    ordinaryTest(`${textSize} px text: a player who has read on stays there`, async ({ page }) => {
+      const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
+      await page.mouse.move(160, 350);
+      await page.mouse.wheel(0, 300);
+      await expect.poll(async () => (await measure()).gap).toBeLessThan(-200);
+      await scrollSettled(page);
+      const before = await measure();
+
+      await letFontIn();
+      const after = await measure();
+      expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+      expect(after.gap, 'still reading further down the post').toBeLessThan(-100);
+    });
+  }
+});
