@@ -89,7 +89,12 @@ describe('audit-appearance-tendencies: ignored pigment blocks', () => {
 
   it('lists the same horses as the pigment backfill dry run', async () => {
     const audit = await auditAppearanceTendencies({ horseIds: Object.values(ids), log: () => {} });
-    const dryRun = await backfillAppearancePigment({ horseIds: Object.values(ids), log: () => {}, apply: false });
+    const dryRun = await backfillAppearancePigment({
+      seed: `${stamp}seed`,
+      horseIds: Object.values(ids),
+      log: () => {},
+      apply: false,
+    });
 
     expect(dryRun.unreadablePigmentIds).toEqual(audit.ids.ignoredPigment);
     expect(dryRun.unreadablePigmentKept).toBe(audit.states.ignoredPigment);
