@@ -1,6 +1,7 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { createLedClub, removeClub } from './fixtures/clubs';
 import { createSeededPlayerSession } from './fixtures/seededPlayer';
+import { setTextSize } from './helpers/rosterPage';
 
 type Club = { id: number; name: string };
 type ClubSession = { clubs: Club[]; storageStatePath: string };
@@ -43,8 +44,7 @@ test.use({ hasTouch: true });
 async function openMyClub(page: Page, width: number, fontSize: number): Promise<void> {
   await page.setViewportSize({ width, height: width < 400 ? 844 : 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const session = await page.context().newCDPSession(page);
-  await session.send('Page.setFontSizes', { fontSizes: { standard: fontSize } });
+  await setTextSize(page, fontSize);
   await page.goto('/clubs', { waitUntil: 'domcontentloaded' });
   await page.getByRole('tab', { name: 'My Club', exact: true }).click();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
