@@ -248,10 +248,9 @@ app.use('/api/v1/avatar', createRouteJsonBodyLimit({ limit: '2kb' }));
 app.use('/api/v1/crest', createRouteJsonBodyLimit({ limit: '2kb' }));
 // Equoria-g8g7t: the community routes take at most 64 KB. A longest message (10,000 characters)
 // fits as a browser sends it, also when it is all emoji.
-app.use(
-  ['/api/v1/forum', '/api/v1/messages', '/api/v1/clubs'],
-  createRouteJsonBodyLimit({ limit: '64kb' }),
-);
+app.use('/api/v1/forum', createRouteJsonBodyLimit({ limit: '64kb' }));
+app.use('/api/v1/messages', createRouteJsonBodyLimit({ limit: '64kb' }));
+app.use('/api/v1/clubs', createRouteJsonBodyLimit({ limit: '64kb' }));
 
 // Body parsing middleware
 // Equoria-rit5r: inflate:false refuses compressed request bodies. body-parser 1.20.8 lets a gzip body
