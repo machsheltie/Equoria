@@ -4,8 +4,12 @@
  */
 
 import express from 'express';
-import { body, query, validationResult } from 'express-validator';
-import logger from '../../../utils/logger.mjs';
+import { body, query } from 'express-validator';
+import {
+  clubCategoryMaxLength,
+  clubStatementMaxLength,
+  clubTypes,
+} from '../../../constants/clubTextLimits.mjs';
 import {
   getClubs,
   getMyClubs,
@@ -24,27 +28,22 @@ import { getPresidentVoteResults } from '../controllers/clubVoteResultsControlle
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
 import { authenticateToken } from '../../../middleware/auth.mjs';
+import { checkRequiredText, checkText, refuseInvalid } from '../validators/playerText.mjs';
 
 const router = express.Router();
 router.use(authenticateToken);
 
-const handleValidation = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    logger.warn(`[clubRoutes] Validation errors: ${JSON.stringify(errors.array())}`);
-    return res
-      .status(400)
-      .json({ success: false, message: 'Validation failed', errors: errors.array() });
-  }
-  next();
-};
+const handleValidation = refuseInvalid('clubRoutes');
 
 // Static election routes BEFORE /:id to avoid route conflicts
 router.get('/elections/open-count', getOpenElectionsCount);
 
 router.post(
   '/elections/:id/nominate',
-  [body('statement').optional().isString(), handleValidation],
+  [
+    checkText(body('statement').optional(), 'statement', clubStatementMaxLength),
+    refuseInvalid('clubRoutes', 'textNotAccepted'),
+  ],
   nominate,
 );
 
@@ -62,7 +61,14 @@ router.get('/elections/:id/results', getElectionResults);
 // No route here creates a club: only the Owner does, in the Steward's Office (Equoria-nsgsk).
 router.get(
   '/',
-  [query('type').optional().isIn(['discipline', 'breed']), handleValidation],
+  [
+    query('type')
+      .optional()
+      .custom(type => clubTypes.includes(type))
+      .withMessage('Invalid type'),
+    checkText(query('category').optional(), 'category', clubCategoryMaxLength),
+    handleValidation,
+  ],
   getClubs,
 );
 router.get('/mine', getMyClubs);
@@ -72,7 +78,7 @@ router.post('/:id/join', joinClub);
 router.delete('/:id/leave', leaveClub);
 router.patch(
   '/:id/transfer-leadership',
-  [body('newPresidentId').notEmpty().withMessage('newPresidentId is required'), handleValidation],
+  [checkRequiredText(body('newPresidentId'), 'newPresidentId', 100), handleValidation],
   transferLeadership,
 );
 // Read only: nobody starts a club vote by hand (Q-DESK-1002, Equoria-82i2l).

@@ -12,8 +12,7 @@
  */
 
 import express from 'express';
-import { body, query, validationResult } from 'express-validator';
-import logger from '../../../utils/logger.mjs';
+import { body, query } from 'express-validator';
 import { requireRole, requireStaffCheckin } from '../../../middleware/auth.mjs';
 import {
   getThreads,
@@ -24,19 +23,11 @@ import {
   pinThread,
 } from '../controllers/forumController.mjs';
 import { reportPost } from '../controllers/forumReportController.mjs';
+import { checkRequiredText, checkTags, refuseInvalid } from '../validators/playerText.mjs';
 
 const router = express.Router();
 
-const handleValidation = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    logger.warn(`[forumRoutes] Validation errors: ${JSON.stringify(errors.array())}`);
-    return res
-      .status(400)
-      .json({ success: false, message: 'Validation failed', errors: errors.array() });
-  }
-  next();
-};
+const handleValidation = refuseInvalid('forumRoutes');
 
 const validSections = ['general', 'art', 'sales', 'services', 'clubs', 'venting'];
 
@@ -56,21 +47,11 @@ router.post(
   '/threads',
   [
     body('section')
-      .isIn(validSections)
+      .custom(section => validSections.includes(section))
       .withMessage(`section must be one of: ${validSections.join(', ')}`),
-    body('title')
-      .trim()
-      .notEmpty()
-      .withMessage('title is required')
-      .isLength({ max: 200 })
-      .withMessage('title max 200 chars'),
-    body('content')
-      .trim()
-      .notEmpty()
-      .withMessage('content is required')
-      .isLength({ max: 10000 })
-      .withMessage('content max 10000 chars'),
-    body('tags').optional().isArray().withMessage('tags must be an array'),
+    checkRequiredText(body('title'), 'title', 200),
+    checkRequiredText(body('content'), 'content', 10000),
+    checkTags(body('tags').optional(), 5, 30),
     handleValidation,
   ],
   createThread,
@@ -78,15 +59,7 @@ router.post(
 
 router.post(
   '/threads/:id/posts',
-  [
-    body('content')
-      .trim()
-      .notEmpty()
-      .withMessage('content is required')
-      .isLength({ max: 10000 })
-      .withMessage('content max 10000 chars'),
-    handleValidation,
-  ],
+  [checkRequiredText(body('content'), 'content', 10000), handleValidation],
   createPost,
 );
 

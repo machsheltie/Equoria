@@ -13,8 +13,7 @@
  */
 
 import express from 'express';
-import { body, validationResult } from 'express-validator';
-import logger from '../../../utils/logger.mjs';
+import { body } from 'express-validator';
 import {
   getInbox,
   getSent,
@@ -29,20 +28,10 @@ import { reportMessage } from '../controllers/forumReportController.mjs';
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
 import { authenticateToken } from '../../../middleware/auth.mjs';
+import { checkRequiredText, checkText, refuseInvalid } from '../validators/playerText.mjs';
 
 const router = express.Router();
 router.use(authenticateToken);
-
-const handleValidation = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    logger.warn(`[messageRoutes] Validation errors: ${JSON.stringify(errors.array())}`);
-    return res
-      .status(400)
-      .json({ success: false, message: 'Validation failed', errors: errors.array() });
-  }
-  next();
-};
 
 router.get('/inbox', getInbox);
 router.get('/sent', getSent);
@@ -54,16 +43,11 @@ router.get('/:id', getMessage);
 router.post(
   '/',
   [
-    body('recipientId').notEmpty().withMessage('recipientId is required'),
-    body('subject').trim().notEmpty().withMessage('subject is required').isLength({ max: 200 }),
-    body('content')
-      .trim()
-      .notEmpty()
-      .withMessage('content is required')
-      .isLength({ max: 10000 })
-      .withMessage('content max 10000 chars'),
-    body('tag').optional().isString(),
-    handleValidation,
+    checkRequiredText(body('recipientId'), 'recipientId', 100),
+    checkRequiredText(body('subject'), 'subject', 200),
+    checkRequiredText(body('content'), 'content', 10000),
+    checkText(body('tag').optional(), 'tag', 30),
+    refuseInvalid('messageRoutes'),
   ],
   sendMessage,
 );

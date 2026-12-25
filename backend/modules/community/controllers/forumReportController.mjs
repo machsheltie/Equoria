@@ -20,6 +20,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 import { hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
 
@@ -69,7 +70,7 @@ function readReportBody(req, res, what) {
     return null;
   }
   const rawNote = req.body?.note;
-  if (rawNote !== undefined && rawNote !== null && typeof rawNote !== 'string') {
+  if (rawNote !== undefined && rawNote !== null && !isSavableText(rawNote)) {
     refuse(res, 400, 'forumReportNote', 'The note must be words.');
     return null;
   }

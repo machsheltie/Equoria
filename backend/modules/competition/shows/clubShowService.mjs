@@ -63,6 +63,7 @@ import {
   clubWeeklyShowLimit,
   isClubShowKind,
 } from '../rules/clubShowRules.mjs';
+import { showTextProblem } from '../rules/showTextRules.mjs';
 import { lockUserRowsTx, refundUnpaidPrizeShareInTx } from './showEscrowTx.mjs';
 
 // The show settlements take the club's lock from here (Equoria-yu25a).
@@ -83,14 +84,16 @@ const clubShowTypes = new Set(['ridden', 'parade']);
 /** The inputs createClubShow accepts, checked before any database work. */
 function readCreateInput({
   name,
+  description,
   discipline,
   level,
   entryFee = 0,
   kind = 'regular',
   showType = 'ridden',
 }) {
-  if (!name || typeof name !== 'string' || name.trim().length < 2) {
-    throw new ClubShowRefusal('invalidClubShow', 'Show name must be at least 2 characters');
+  const textProblem = showTextProblem({ name, description });
+  if (textProblem) {
+    throw new ClubShowRefusal('invalidClubShow', textProblem);
   }
   if (!discipline || !isKnownDiscipline(discipline)) {
     throw new ClubShowRefusal('invalidClubShow', 'Invalid discipline');
@@ -124,7 +127,16 @@ function readCreateInput({
     levelMin = level;
     levelMax = level;
   }
-  return { name: name.trim(), discipline, entryFee, kind, showType, levelMin, levelMax };
+  return {
+    name: name.trim(),
+    description: description ?? null,
+    discipline,
+    entryFee,
+    kind,
+    showType,
+    levelMin,
+    levelMax,
+  };
 }
 
 /** The club's shows that have not finished running (a cancelled show never runs, so is never running). */
@@ -195,7 +207,7 @@ async function checkSpecialShowTx(tx, clubId, kind, now) {
  * @returns {Promise<object>} the created show
  */
 export async function createClubShow(input, { now = new Date() } = {}) {
-  const { clubId, userId, description } = input;
+  const { clubId, userId } = input;
   const show = readCreateInput(input);
   const prize = clubShowPrizes[show.kind];
   const closeDate = new Date(now.getTime() + msPerWeek);
@@ -250,7 +262,7 @@ export async function createClubShow(input, { now = new Date() } = {}) {
           name: show.name,
           discipline: show.discipline,
           entryFee: show.entryFee,
-          description: description ?? null,
+          description: show.description,
           levelMin: show.levelMin,
           levelMax: show.levelMax,
           prize,

@@ -28,6 +28,7 @@ import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
 // Equoria-whfj4: a player hosts at most weeklyShowCreationLimit shows per game-time week.
 import { startOfShowWeek, weeklyShowCreationLimit } from '../rules/showHostingLimits.mjs';
+import { showTextProblem } from '../rules/showTextRules.mjs';
 // Equoria-54vp8: the only fields a player is sent about a show.
 import {
   browsableShowStatuses,
@@ -73,10 +74,9 @@ export async function createShow(req, res) {
       });
     }
 
-    if (!name || typeof name !== 'string' || name.trim().length < 2) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Show name must be at least 2 characters' });
+    const textProblem = showTextProblem({ name, description });
+    if (textProblem) {
+      return res.status(400).json({ success: false, message: textProblem });
     }
     if (!discipline || !isKnownDiscipline(discipline)) {
       return res.status(400).json({ success: false, message: 'Invalid discipline' });
