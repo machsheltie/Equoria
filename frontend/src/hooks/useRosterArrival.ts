@@ -36,9 +36,14 @@ export const rosterViewSpent: Record<RosterView, string> = {
 /**
  * `show` is what this player may see of the address (useRosterView): until the page has
  * written over it, the address itself can still be another player's. Left out, the
- * address is read.
+ * address is read. `now` is the moment a page with a clock of its own counts care
+ * from; left out, this moment.
  */
-export function useRosterArrival(horses: HorseListItemDto[] | undefined, show?: string | null) {
+export function useRosterArrival(
+  horses: HorseListItemDto[] | undefined,
+  show?: string | null,
+  now?: number
+) {
   const [params, setParams] = useSearchParams();
   const asked = show === undefined ? params.get('show') : show;
   const view = rosterViews.find((v) => v === asked) ?? null;
@@ -65,7 +70,7 @@ export function useRosterArrival(horses: HorseListItemDto[] | undefined, show?: 
   }
 
   let inView: HorseListItemDto[] | undefined;
-  if (view === 'needs-care') inView = horses?.filter((horse) => horseNeedsCare(horse));
+  if (view === 'needs-care') inView = horses?.filter((horse) => horseNeedsCare(horse, now));
   else if (view) inView = ids && horses?.filter((h) => ids.has(h.id));
   else inView = horses;
 

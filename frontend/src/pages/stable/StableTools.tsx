@@ -75,6 +75,7 @@ const sortChoices: { value: string; words: string; list: LedgerOrder }[] = [
 type View = Pick<
   ReturnType<typeof useRosterView>,
   | 'barn'
+  | 'dropUnopenedBarn'
   | 'isLoading'
   | 'mode'
   | 'setMode'
@@ -365,7 +366,7 @@ export function StableTools({
       )}
 
       <div ref={bar} className="stable-bar">
-        <StableTabs barn={view.barn} stable={stable} />
+        <StableTabs barn={view.barn} stable={stable} onPressAll={view.dropUnopenedBarn} />
         <div className="stable-tools">
           {!isPhone && find}
           {!isPhone && refine}
