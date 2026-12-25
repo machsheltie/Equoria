@@ -404,10 +404,10 @@ describe('when the hidden white cannot be built, the foal still has complete mar
 
   it('a second build that fails leaves the live words, never the unlimited ones', () => {
     const parentRng = seededRng(0x3e2);
-    const sire = parentShowing('star', 'none', parentRng);
-    const dam = parentShowing('star', 'none', parentRng);
-    const breedGeneticProfile = profileOf('Konik');
-    const family = { sire, dam, breedName: 'Konik', sex: 'Colt' };
+    const sire = parentShowing('blaze', 'stocking', parentRng);
+    const dam = parentShowing('none', 'sock', parentRng);
+    const breedGeneticProfile = profileOf('Camargue horse');
+    const family = { sire, dam, breedName: 'Camargue horse', sex: 'Colt' };
     /** One colt; the hidden random source breaks after `usable` draws. */
     const birthWith = (seed, usable) => {
       const source = seededRng(seed + 1);
@@ -429,17 +429,23 @@ describe('when the hidden white cannot be built, the foal still has complete mar
       });
       return { birth, draws };
     };
-    // A colt whose first, free build was limited, so a second one followed.
-    const seed = [...Array(200).keys()].find(
-      s => birthWith(s, Infinity).birth.ordinaryWhite.provenance.conditionedOn === 'liveMarkings',
-    );
+    const liveWords = seed => liveFoal({ ...family, rng: seededRng(seed) });
+    // A colt whose first, free build was limited, so a second one followed, and whose limited
+    // words are not the live ones, so the two cannot be mistaken for each other.
+    const seed = [...Array(200).keys()].find(s => {
+      const { markings, ordinaryWhite } = birthWith(s, Infinity).birth;
+      return (
+        ordinaryWhite.provenance.conditionedOn === 'liveMarkings' &&
+        JSON.stringify(faceAndLegs(markings)) !== JSON.stringify(faceAndLegs(liveWords(s)))
+      );
+    });
     expect(seed).toBeDefined();
     const { birth } = birthWith(seed, birthWith(seed, Infinity).draws - 1);
     expect(birth.ordinaryWhite.status).toBe('quarantined');
     expect(birth.ordinaryWhite.problems).toEqual([{ code: 'buildFailed', message: 'the random source broke' }]);
     expect(birth.development).toBeNull();
-    expect(birth.markings).toEqual(liveFoal({ ...family, rng: seededRng(seed) }));
-    expect(birth.markings.faceMarking).toBe('none');
+    expect(birth.markings).toEqual(liveWords(seed));
+    expect(markedLegs(birth.markings.legMarkings)).toBeLessThanOrEqual(2);
   });
 });
 
