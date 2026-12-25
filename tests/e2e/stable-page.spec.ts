@@ -274,19 +274,22 @@ async function emptyArches(page: Page): Promise<number> {
   );
 }
 
-test('every horse in sight in the list has its picture painted', async ({ page }) => {
-  // Different pictures, as in a real stable: one shared by all is painted at once.
+/** The horses, each with another picture, as in a real stable: one shared by all is painted at once. */
+function withCoats() {
   const coats = readdirSync(
     new URL('../../frontend/public/images/breeds/morgan', import.meta.url)
   ).filter((name) => name.endsWith('.webp'));
-  const varied = horses.map((horse, index) => ({
+  return horses.map((horse, index) => ({
     ...horse,
     imageUrl: `/images/breeds/morgan/${coats[index % coats.length]}`,
   }));
+}
+
+test('every horse in sight in the list has its picture painted', async ({ page }) => {
   await open(
     page,
     { width: 1920, height: 1080 },
-    answersOf({ ...stable, horses: varied }),
+    answersOf({ ...stable, horses: withCoats() }),
     '/?mode=ledger'
   );
   await expect
@@ -300,6 +303,81 @@ test('every horse in sight in the list has its picture painted', async ({ page }
   await page.waitForTimeout(3000);
   expect(await emptyArches(page)).toBe(0);
 });
+
+/**
+ * The pictures in sight that are loaded and still not painted: the screen is the same
+ * there with the picture as without it. An arch has stars of its own, so an even blue
+ * is no sign here.
+ */
+async function unpainted(page: Page): Promise<string[]> {
+  const pictures = await page.locator('.stable-scene img, .stable-arch__horse').evaluateAll((all) =>
+    all.flatMap((image) => {
+      const { x, y, width, height } = image.parentElement!.getBoundingClientRect();
+      const menu = document.querySelector('.equoria-bottom-ribbon')!.getBoundingClientRect().top;
+      const name = image.closest('.care-row, .stable-card')?.textContent?.slice(0, 20) ?? 'scene';
+      if (y < 0 || y + height > menu || !(image as HTMLImageElement).complete) return [];
+      return [{ name, box: [x, y, width, height].map(Math.round) }];
+    })
+  );
+  expect(pictures.length).toBeGreaterThan(10);
+  const shoot = async () => (await page.screenshot({ animations: 'disabled' })).toString('base64');
+  const withThem = await shoot();
+  const hidden = await page.addStyleTag({
+    content: '.stable-scene img, .stable-arch__horse { visibility: hidden !important; }',
+  });
+  const withoutThem = await shoot();
+  await hidden.evaluate((style) => (style as HTMLElement).remove());
+  return page.evaluate(
+    async ([one, other, all]) => {
+      const pixels = await Promise.all(
+        [one, other].map(async (png) => {
+          const picture = new Image();
+          picture.src = `data:image/png;base64,${png}`;
+          await picture.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = picture.width;
+          canvas.height = picture.height;
+          const pen = canvas.getContext('2d')!;
+          pen.drawImage(picture, 0, 0);
+          return pen;
+        })
+      );
+      return all
+        .filter(({ box: [x, y, width, height] }) => {
+          const [seen, bare] = pixels.map((pen) => pen.getImageData(x, y, width, height).data);
+          let changed = 0;
+          for (let at = 0; at < seen.length; at += 4) {
+            if (Math.abs(seen[at] - bare[at]) + Math.abs(seen[at + 2] - bare[at + 2]) > 6) {
+              changed += 1;
+            }
+          }
+          return changed < (width * height) / 50;
+        })
+        .map(({ name }) => name);
+    },
+    [withThem, withoutThem, pictures] as const
+  );
+}
+
+for (const screen of [
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+]) {
+  test(`every horse in sight on the cards and in Tonight's Care is painted, at ${screenName(screen)}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const missing: string[] = [];
+    // Which one stays empty changes from load to load.
+    for (let load = 1; load <= 8; load += 1) {
+      await open(page, screen, answersOf({ ...stable, horses: withCoats() }));
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(1500);
+      missing.push(...(await unpainted(page)).map((name) => `load ${load}: ${name}`));
+    }
+    expect(missing).toEqual([]);
+  });
+}
 
 test.describe('back from a horse', () => {
   const hasRing = (page: Page) => page.evaluate(() => !!document.querySelector(':focus-visible'));
