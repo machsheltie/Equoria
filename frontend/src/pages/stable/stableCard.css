@@ -112,6 +112,16 @@
   outline-offset: 2px;
 }
 
+/* On a short screen a card with large words is about as tall as the room between the
+   bars: it stands closer to them, and is a little lower. In em, so it goes by the
+   player's text. */
+@media (max-height: 29.99em) {
+  .stable-card {
+    scroll-margin-block: calc(var(--space-1) - var(--shell-scroll-gap, var(--space-1)));
+    padding-block: 0.25rem;
+  }
+}
+
 /* A show winner's gold edge */
 .stable-card--winner {
   border-color: transparent;
