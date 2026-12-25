@@ -143,13 +143,16 @@ export function CareBoard({
           <div key={kind} className="care-counts__box" data-kind={kind}>
             <dt>{label}</dt>
             <dd>
-              {care ? (
-                care.counts[kind].toLocaleString()
-              ) : (
-                <>
-                  – <span className="care-side__spoken">not known yet</span>
-                </>
-              )}
+              {/* Apart from the icon beside it, so its contrast can be measured. */}
+              <span>
+                {care ? (
+                  care.counts[kind].toLocaleString()
+                ) : (
+                  <>
+                    – <span className="care-side__spoken">not known yet</span>
+                  </>
+                )}
+              </span>
             </dd>
           </div>
         ))}
