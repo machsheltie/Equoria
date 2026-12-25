@@ -51,7 +51,7 @@ const screenName = ({ width, height, text }: Screen) => `${width}x${height}, ${t
 
 const pages = [
   { name: 'Bank', path: () => '/bank', ready: '[data-testid="claim-button"]' },
-  { name: 'Stable', path: () => '/', ready: 'main [role="tabpanel"] img' },
+  { name: 'Stable', path: () => '/', ready: '[data-testid="horse-card"]' },
   {
     name: 'horse page',
     path: (player: SeededPlayerSession) => `/horses/${player.starterHorseId}`,

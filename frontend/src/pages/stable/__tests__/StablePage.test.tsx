@@ -317,6 +317,30 @@ describe('once the barns have failed, every later try goes on behind the horses'
   });
 });
 
+describe('the keyboard, after the tools', () => {
+  it('goes to the first horse, not to the panel around them all', async () => {
+    const user = userEvent.setup();
+    serve();
+    open();
+    await allCards();
+    screen.getByRole('button', { name: 'List view' }).focus();
+    await user.tab();
+    expect(card('Birch')).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveFocus();
+  });
+
+  it('stops at the panel when it has only words', async () => {
+    const user = userEvent.setup();
+    serve();
+    open('/?barn=colts');
+    await screen.findByText(/^No colts yet/);
+    screen.getByRole('button', { name: 'List view' }).focus();
+    await user.tab();
+    expect(panel()).toHaveFocus();
+  });
+});
+
 describe('when an answer fails', () => {
   it('says that the horses could not be loaded, and reads them again', async () => {
     const user = userEvent.setup();
