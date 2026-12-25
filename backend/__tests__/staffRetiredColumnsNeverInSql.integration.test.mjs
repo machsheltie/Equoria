@@ -230,33 +230,34 @@ describe('rider paths send no retired column', () => {
       },
     });
 
-    let riderId;
-    const { statements } = await trackNewcomerReplacements(poolCleanup, waiting.id, () =>
-      recorder.measure(async () => {
-        const hired = await post('/api/v1/riders/free-agents/hire').send({ riderId: waiting.id });
-        expect(hired.status).toBe(201);
-        expect(hired.body.data.rider.id).toBe(waiting.id);
-        riderId = hired.body.data.rider.id;
-        expect((await get('/api/v1/riders/free-agents')).status).toBe(200);
-        expect((await get(`/api/v1/riders/user/${user.id}`)).status).toBe(200);
-        const assigned = await post('/api/v1/riders/assignments').send({ riderId, horseId: horse.id });
-        expect(assigned.status).toBe(201);
-        expect((await get('/api/v1/riders/assignments')).status).toBe(200);
-        const status = await get('/api/v1/riders/pay-status');
-        expect(status.status).toBe(200);
-        // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
-        const paid = await post(`/api/v1/riders/${unpaid.id}/pay`).send({ price: 400 });
-        expect(paid.status).toBe(200);
-        expect(paid.body.data.paid).toEqual({ riderId: unpaid.id, amount: 400 });
-      }),
-    );
+    const { statements } = await recorder.measure(async () => {
+      // Track the replacement before assignment rewrites the hired rider's PostgreSQL xmin.
+      const hired = await trackNewcomerReplacements(poolCleanup, waiting.id, () =>
+        post('/api/v1/riders/free-agents/hire').send({ riderId: waiting.id }),
+      );
+      expect(hired.status).toBe(201);
+      const riderId = hired.body.data.rider.id;
+      expect(riderId).toBe(waiting.id);
+      expect((await get('/api/v1/riders/free-agents')).status).toBe(200);
+      expect((await get(`/api/v1/riders/user/${user.id}`)).status).toBe(200);
+      const assigned = await post('/api/v1/riders/assignments').send({ riderId, horseId: horse.id });
+      expect(assigned.status).toBe(201);
+      expect((await get('/api/v1/riders/assignments')).status).toBe(200);
+      const status = await get('/api/v1/riders/pay-status');
+      expect(status.status).toBe(200);
+      // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
+      const paid = await post(`/api/v1/riders/${unpaid.id}/pay`).send({ price: 400 });
+      expect(paid.status).toBe(200);
+      expect(paid.body.data.paid).toEqual({ riderId: unpaid.id, amount: 400 });
+    });
 
     // Payment history keeps the level price the rider was paid (an Advanced rider's week is 400).
     const payments = await prisma.riderSalaryPayment.findMany({ where: { riderId: unpaid.id } });
     expect(payments.map(payment => payment.amount)).toEqual([400]);
 
     // Not vacuous: the paths really queried and wrote the Rider table.
-    expect(statements.filter(touchesRider).length).toBeGreaterThan(5);
+    // The recorder also sees the fixture tracker SELECT, so require more than five route queries.
+    expect(statements.filter(touchesRider).length).toBeGreaterThan(6);
     expect(statements.some(sql => /INSERT INTO "public"\."riders"/.test(sql))).toBe(true);
     expect(leaks(statements)).toEqual([]);
   });

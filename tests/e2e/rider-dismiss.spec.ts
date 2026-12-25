@@ -14,7 +14,7 @@
  *       -> confirm "Dismiss Rider" in the real GameDialog
  *       -> assert the REAL DELETE /api/v1/riders/:id/dismiss fires (2xx)
  *       -> assert the rider row is GONE from the active roster after the real
- *          GET /api/v1/riders/user/:id refetch (getUserRiders filters retired:false)
+ *          GET /api/v1/riders/user/:id refetch (getUserRiders filters by owner)
  *       -> assert the rider's active assignment was DEACTIVATED by the dismiss
  *       -> assert the same rider is available in the shared pool again.
  *
@@ -199,7 +199,7 @@ test.describe('Rider Dismiss — real mutation (Equoria-oey96.27, FR-RIDER-4)', 
     await refetchResp;
 
     // ── Assert the rider is GONE from the active roster after refetch ──
-    // getUserRiders filters retired:false, so the dismissed rider drops out.
+    // Dismissal clears the rider's owner, and getUserRiders filters by owner.
     await expect(card).toHaveCount(0, { timeout: 20_000 });
 
     // ── Assert the active assignment was deactivated by the dismiss ──
