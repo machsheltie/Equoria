@@ -20,10 +20,14 @@
  * LoginPage suites already use. Nothing Equoria-owned is mocked.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import { apiClient } from '../apiClient';
+import { groomsApi } from '../../api/grooms';
+import { trainersApi } from '../../api/trainers';
+import { createAppQueryClient } from '../../queryClient';
+import { subscribeSessionEnd } from '../../sessionEnd';
 import authSessionState from '../../authSessionState';
 import type { ApiError } from '../types';
 
@@ -252,5 +256,137 @@ describe('apiClient — email-change refusals and expired sessions', () => {
 
     expect(refreshCalls).toBe(1);
     expect(emailChangeCalls).toBe(2);
+  });
+});
+
+/**
+ * Only the renewal's own two addresses skip the renewal (Equoria-srg56). The
+ * marketplace Refresh addresses end in /refresh too, and were taken for them,
+ * so a player whose short sign-in had run out was sent to login.
+ */
+describe('apiClient — marketplace Refresh and the renewal addresses', () => {
+  const marketplaces: [string, (force: boolean) => Promise<unknown>][] = [
+    ['groom-marketplace/refresh', groomsApi.refreshMarketplace],
+    ['trainers/marketplace/refresh', trainersApi.refreshMarketplace],
+  ];
+  const profile = { user: { id: 'user-1' } };
+
+  let accessValid: boolean;
+  /** Every request that arrived, and those the server's sign-in check let through. */
+  let asked: string[];
+  let performed: string[];
+  let sessionEnds: string[];
+  let unsubscribe: () => void;
+  let client: ReturnType<typeof createAppQueryClient>;
+
+  beforeEach(() => {
+    accessValid = false;
+    asked = [];
+    performed = [];
+    sessionEnds = [];
+    unsubscribe = subscribeSessionEnd((reason) => sessionEnds.push(reason));
+    client = createAppQueryClient();
+    client.setQueryData(['profile'], profile);
+    server.use(
+      ...marketplaces.map(([path]) =>
+        http.post(`${base}/api/v1/${path}`, async ({ request }) => {
+          const sent = `${path} ${await request.text()}`;
+          asked.push(sent);
+          // As on the server: a 401 is answered before anything is charged or rerolled.
+          if (!accessValid) {
+            return HttpResponse.json({ message: 'Access token expired' }, { status: 401 });
+          }
+          performed.push(sent);
+          return HttpResponse.json({ success: true, data: { offers: path } });
+        })
+      )
+    );
+  });
+
+  afterEach(() => {
+    unsubscribe();
+    client.clear();
+  });
+
+  function stubRenewal() {
+    server.use(
+      http.post(`${base}/api/v1/auth/refresh-token`, () => {
+        refreshCalls += 1;
+        accessValid = true;
+        return HttpResponse.json({ success: true, message: 'Token refreshed' });
+      })
+    );
+  }
+
+  /** The press as the pages send it: a mutation of the app's own QueryClient. */
+  const press = (refresh: (force: boolean) => Promise<unknown>) =>
+    client
+      .getMutationCache()
+      .build(client, { mutationFn: () => refresh(true) })
+      .execute(undefined);
+
+  it.each(marketplaces)(
+    '%s: renews once, repeats the request once, stays signed in',
+    async (path, refresh) => {
+      stubRenewal();
+
+      await expect(press(refresh)).resolves.toEqual({ offers: path });
+
+      const sent = `${path} {"force":true}`;
+      expect(refreshCalls).toBe(1);
+      expect(asked).toEqual([sent, sent]);
+      expect(performed).toEqual([sent]);
+      expect(sessionEnds).toEqual([]);
+      expect(client.getQueryData(['profile'])).toEqual(profile);
+    }
+  );
+
+  it('two at once share one renewal, and each is carried out once', async () => {
+    stubRenewal();
+
+    await expect(Promise.all(marketplaces.map(([, refresh]) => press(refresh)))).resolves.toEqual(
+      marketplaces.map(([path]) => ({ offers: path }))
+    );
+
+    expect(refreshCalls).toBe(1);
+    expect(asked).toHaveLength(4);
+    expect([...performed].sort()).toEqual(marketplaces.map(([path]) => `${path} {"force":true}`));
+    expect(sessionEnds).toEqual([]);
+  });
+
+  it.each(marketplaces)('%s: a refused renewal still ends the sign-in', async (_path, refresh) => {
+    stubRefreshRejected();
+
+    await expect(press(refresh)).rejects.toMatchObject({ statusCode: 401, sessionExpired: true });
+
+    expect(sessionEnds).toEqual(['expired']);
+    expect(refreshCalls).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect(performed).toEqual([]);
+  });
+
+  // A renewal that renewed itself would never stop asking.
+  it.each([
+    '/api/v1/auth/refresh-token',
+    '/api/v1/auth/refresh',
+    '/api/v1/auth/refresh-token?again=1',
+  ])('a 401 from %s does not renew again', async (address) => {
+    let asks = 0;
+    stubRefreshRejected();
+    server.use(
+      http.post(`${base}${address.split('?')[0]}`, () => {
+        asks += 1;
+        return HttpResponse.json({ message: 'refused' }, { status: 401 });
+      })
+    );
+
+    await expect(apiClient.post(address)).rejects.toMatchObject({
+      statusCode: 401,
+      sessionExpired: true,
+    });
+
+    expect(asks).toBe(1);
+    // A renewal would show here, or above when it asks the address just overridden.
+    expect(refreshCalls).toBe(0);
   });
 });
