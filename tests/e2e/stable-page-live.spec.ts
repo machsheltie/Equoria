@@ -132,7 +132,7 @@ test("the player's own barns: made, filled, renamed, made Active, emptied and re
   await expect(barn('Show String')).toBeVisible();
 
   await press('Move a Horse');
-  await barns.getByLabel('Horse', { exact: true }).selectOption({ label: 'Meadow 1' });
+  await barns.getByRole('combobox', { name: 'Horse' }).selectOption({ label: 'Meadow 1' });
   await barns.getByLabel('To barn').selectOption({ label: 'Show String' });
   await press('Move Horse');
   await expect(barn('Show String')).toContainText('1');
