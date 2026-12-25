@@ -26,6 +26,7 @@ import {
   normalizeLegacyPair,
 } from '../services/legacyColorGenotypeConversion.mjs';
 import { resolveMolecularPhenotypeName } from '../services/appearancePhenotypeNaming.mjs';
+import { dilutedColorName } from '../services/coatColorNaming.mjs';
 import { compareAppearanceEquivalence } from '../services/appearanceLegacyEquivalence.mjs';
 import { breedFoalAppearanceGenome } from '../services/appearanceGenomeBreeding.mjs';
 import { linkageModes } from '../services/appearanceRecombinationMap.mjs';
@@ -203,7 +204,7 @@ describe('genome-native founders', () => {
   });
 
   it('keep both Snowdrop copies of a Gypsy horse and none in another breed (q322, Equoria-hu3w2)', () => {
-    // Cream shares the Snowdrop gene and would re-roll the founder, so it is held off here; the two together are below.
+    // Cream is held off so only Snowdrop is counted here; the two together are below (Q-DESK-1146 A).
     const forced = { Sdp_Snowdrop: { 'sdp/sdp': 1 }, Cr_Cream: { 'n/n': 1 } };
     for (let seed = 0; seed < 20; seed++) {
       const gypsy = founder('Gypsy horse', planted('Gypsy horse', forced), seed);
@@ -216,53 +217,57 @@ describe('genome-native founders', () => {
     expect(dosage(arabian.genome, 'SLC45A2_Sno')).toBe(0);
   });
 
-  it('treat Cream and Snowdrop as one gene (Equoria-8xxnf.39)', () => {
+  it.each([
+    ['Snowdrop Palomino', 'e/e', 'a/a'],
+    ['Snowdrop Buckskin', 'E/E', 'A/A'],
+    ['Snowdrop Wild Buckskin', 'E/E', 'A+/a'],
+    ['Snowdrop Seal Buckskin', 'E/E', 'At/At'],
+    ['Snowdrop Smoky Black', 'E/E', 'a/a'],
+  ])('can draw a %s Gypsy horse whose hidden genes agree with that coat (Q-DESK-1146 A)', (coat, extension, agouti) => {
     const profile = planted('Gypsy horse', {
-      Cr_Cream: { 'n/n': 0.4, 'n/Cr': 0.4, 'Cr/Cr': 0.2 },
-      Sdp_Snowdrop: { 'n/n': 0.4, 'sdp/n': 0.3, 'sdp/sdp': 0.3 },
+      E_Extension: { [extension]: 1 },
+      A_Agouti: { [agouti]: 1 },
+      Cr_Cream: { 'n/Cr': 1 },
+      Sdp_Snowdrop: { 'sdp/sdp': 1 },
+      D_Dun: { 'nd2/nd2': 1 },
+      Z_Silver: { 'n/n': 1 },
+      Ch_Champagne: { 'n/n': 1 },
+      G_Gray: { 'g/g': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+      LP_LeopardComplex: { 'lp/lp': 1 },
     });
-    const kept = new Set();
-    let rerolled = 0;
-    for (let seed = 0; seed < 600; seed++) {
+    for (let seed = 0; seed < 10; seed++) {
       const result = founder('Gypsy horse', profile, seed);
       expect(result.status).toBe('generated');
-      const cream = dosage(result.genome, 'SLC45A2_Cr');
-      const snowdrop = dosage(result.genome, 'SLC45A2_Sno');
-      expect(cream + snowdrop).toBeLessThanOrEqual(2);
-      for (const ids of copyIds(result.genome, 'ECA21')) {
-        expect(ids.includes('SLC45A2_Cr') && ids.includes('SLC45A2_Sno')).toBe(false);
-      }
-      kept.add(`${cream}${snowdrop}`);
-      rerolled += result.attempts > 1 ? 1 : 0;
+      expect(result.attempts).toBe(1);
+      expect([dosage(result.genome, 'SLC45A2_Cr'), dosage(result.genome, 'SLC45A2_Sno')]).toEqual([1, 2]);
+      const { colorGenotype } = buildGenomeNativeRecord(result.genome);
+      expect(colorGenotype).toMatchObject({
+        E_Extension: extension,
+        A_Agouti: agouti,
+        Cr_Cream: 'n/Cr',
+        Sdp_Snowdrop: 'sdp/sdp',
+      });
+      expect(dilutedColorName(colorGenotype, false)).toBe(coat);
+      expect(hiddenName(result.genome)).toBe(coat);
     }
-    // Every combination two chromosome copies can hold is still born, one of each included.
-    expect([...kept].sort()).toEqual(['00', '01', '02', '10', '11', '20']);
-    expect(rerolled).toBeGreaterThan(0);
   });
 
-  it('leave every other real Gypsy founder exactly as the live game rolls it', () => {
+  it('leave every real Gypsy founder exactly as the live game rolls it (Q-DESK-1146 A)', () => {
     const profile = seedProfiles['Gypsy horse'];
-    const seen = { rerolled: 0, snowdrop: 0 };
+    let creamWithTwoSnowdrops = 0;
     for (let seed = 0; seed < 20000; seed++) {
       const { genome, attempts } = founder('Gypsy horse', profile, seed);
       const live = generateGenotype(profile, seededRng(seed));
       const liveCream = live.Cr_Cream.split('/').filter(token => token === 'Cr').length;
       const liveSnowdrop = live.Sdp_Snowdrop.split('/').filter(token => token === 'sdp').length;
-      const tooMany = liveCream + liveSnowdrop > 2;
-      if (attempts > 1 !== tooMany) {
-        throw new Error(`seed ${seed}: ${attempts} attempts for ${live.Cr_Cream} ${live.Sdp_Snowdrop}`);
-      }
       const got = [dosage(genome, 'SLC45A2_Cr'), dosage(genome, 'SLC45A2_Sno')];
-      if (tooMany) {
-        seen.rerolled++;
-        expect(got[0] + got[1]).toBeLessThanOrEqual(2);
-      } else if (got[0] !== liveCream || got[1] !== liveSnowdrop) {
-        throw new Error(`seed ${seed}: ${got} for ${live.Cr_Cream} ${live.Sdp_Snowdrop}`);
+      if (attempts !== 1 || got[0] !== liveCream || got[1] !== liveSnowdrop) {
+        throw new Error(`seed ${seed}: ${attempts} attempts, ${got} for ${live.Cr_Cream} ${live.Sdp_Snowdrop}`);
       }
-      seen.snowdrop += got[1] === 2 ? 1 : 0;
+      creamWithTwoSnowdrops += liveCream > 0 && liveSnowdrop === 2 ? 1 : 0;
     }
-    expect(seen.rerolled).toBeGreaterThan(0);
-    expect(seen.snowdrop).toBeGreaterThan(0);
+    expect(creamWithTwoSnowdrops).toBeGreaterThan(0);
   });
 
   it.each(['Andalusian', 'American Quarter Horse'])('can still make a Perlino Pearl %s (q317)', breed => {
