@@ -53,6 +53,37 @@ test('two halters by keyboard use up the lace, and the pieces won are all that i
   ).toHaveLength(2);
 });
 
+test('a craft whose answer is lost is made and paid once, and the page says it is made', async ({
+  page,
+}) => {
+  const read = async (path: string) => (await (await page.request.get(path)).json()).data;
+  await openWorkshop(page);
+  const { money } = (await read('/api/v1/auth/profile')).user;
+  const keys: (string | undefined)[] = [];
+  await page.route('**/api/v1/crafting/craft', async (route) => {
+    keys.push(route.request().headers()['idempotency-key']);
+    if (keys.length > 1) return route.continue();
+    // The real server makes the item; only its answer never reaches the page.
+    expect((await route.fetch()).status()).toBe(200);
+    return route.abort('connectionreset');
+  });
+
+  await page.getByRole('button', { name: 'Snowflake Lace Halter: Craft for 75 EQ' }).click();
+  await expect(lace(page, '1 piece')).toBeVisible();
+  const words = page.getByRole('region', { name: 'Themed tack' });
+  await expect(words.getByRole('status')).toHaveText(
+    'Snowflake Lace Halter made. You have 1 piece of Snowflake Lace left.'
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  expect(keys).toEqual([expect.any(String), keys[0]]);
+  expect((await read('/api/v1/auth/profile')).user.money).toBe(money - 75);
+  const { items } = await read('/api/v1/inventory');
+  expect(
+    items.filter(({ name }: { name: string }) => name === 'Snowflake Lace Halter')
+  ).toHaveLength(1);
+});
+
 test('the themed materials fit and every button is 44px, on a phone and on a computer', async ({
   page,
 }, testInfo) => {

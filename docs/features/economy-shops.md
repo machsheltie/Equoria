@@ -217,7 +217,12 @@ is a layout, a page structure or a copy deck.
 - A craft is one transaction: the coin debit (paired with the `burn` account,
   category `craftingFeeBurn`), the material deduction recomputed from the locked
   row, the new inventory item and the ledger row commit together or not at all.
-  Two simultaneous crafts cannot spend the same materials.
+  Two simultaneous crafts cannot spend the same materials. A craft carries a key
+  that names one press of Craft, as a material purchase does: a repeat of a press
+  that made its item is answered as made, with the counts of now, and takes
+  nothing. The mark is on the player's `crafting` ledger row
+  (`metadata.purchaseMark`); a refused or failed craft leaves none, so its key
+  still crafts. A page from before the key sends none and crafts as before.
 - Each of the four recipes can also be made from one themed material
   (Q-DESK-981 A): Halter 1 piece, Blanket 4, Precision Bridle 5, Saddle Pad 7.
   A themed item takes no ordinary material, costs the same coins, scores exactly
@@ -225,14 +230,14 @@ is a layout, a page structure or a copy deck.
   (Q-DESK-955 A). The pieces are the sum of the player's
   `crafting_material_entries` rows, never `settings.craftingMaterials`. The craft
   carries the count the player was shown; when that is no longer the count, it is
-  refused before any coins move, so a repeat of a craft whose answer was lost does
-  not make a second item. `GET /crafting/recipes` lists them in `themedRecipes`,
+  refused before any coins move. After a lost answer the page sends the same press
+  once more and believes the server; it never judges by the counts, which a show
+  or another tab changes too. `GET /crafting/recipes` lists them in `themedRecipes`,
   only for materials the player holds.
 - Players read about themed materials in five places. The Leathersmith's "Themed
-  materials" section lists the pieces held and what each can make; it takes the
-  counts from `GET /crafting/materials` (`themed`), and a craft whose answer was
-  lost is checked against them before it is called failed. A placing notice names
-  the pieces won. The Parade entry screen says what the top three take home
+  tack" section lists the pieces held and what each can make; it takes the
+  counts from `GET /crafting/materials` (`themed`). A placing notice names the
+  pieces won. The Parade entry screen says what the top three take home
   (`themeMaterial` of the entry options), and Seasonal Events names the month's
   material (`materialName`) while a Parade that gives it takes entries. Both read
   the rule the settlement pays by (`materialOfThemeShow`). The guide explains it.

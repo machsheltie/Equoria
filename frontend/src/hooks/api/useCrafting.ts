@@ -20,9 +20,15 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { craftingApi } from '@/lib/api-client';
-import type { CraftingStock, MaterialPurchase, MaterialPurchaseResult } from '@/lib/api-client';
+import type {
+  CraftingStock,
+  MaterialPurchase,
+  MaterialPurchaseResult,
+  ThemedCraftResult,
+} from '@/lib/api-client';
 import type { ApiError } from '@/lib/http/types';
 import { purchaseKeyFor, settlePurchaseKey } from '@/lib/utils/materialPurchaseKey';
+import { pressKeyFor, settlePressKey } from '@/lib/utils/pressKey';
 
 /** `all` also covers both mutations: a purchase and a craft each change the materials. */
 export const craftingKeys = {
@@ -86,19 +92,27 @@ export function useCraftingRecipes() {
   });
 }
 
+const craftPress = (recipeId: string) => `craft:${recipeId}`;
+
 /**
  * Mutation to craft an item from a recipe.
  * Settled once the materials have been read again. The workshop's material
  * counts and the EQ balance changing are the feedback (owner ruling q173: no
  * pop-up); a refusal shows on the recipe card (CraftingPage).
+ *
+ * Each press carries a key, kept until the workshop says it is made. A craft whose answer
+ * was lost shows as failed, and pressing again is safe: the server answers a press that has
+ * already made its item as made, uncharged (Equoria-hmm14.4).
  */
 export function useCraftItem() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationKey: craftingKeys.craft(),
-    mutationFn: (recipeId: string) => craftingApi.craftItem(recipeId),
-    onSuccess: (data) => {
+    mutationFn: (recipeId: string) =>
+      craftingApi.craftItem(recipeId, pressKeyFor(craftPress(recipeId))),
+    onSuccess: (data, recipeId) => {
+      settlePressKey(craftPress(recipeId));
       showMoney(queryClient, data.newBalance);
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
@@ -108,44 +122,41 @@ export function useCraftItem() {
 
 interface ThemedCraft {
   recipeId: string;
-  material: string;
-  /** How many pieces it takes. */
-  pieces: number;
   /** The count the player was shown. */
   have: number;
 }
 
-/** No answer, or none about the craft: it may have been saved all the same. */
-const answerWasLost = ({ statusCode, code }: ApiError) =>
-  !code && (!statusCode || statusCode === 408 || statusCode >= 500);
+/** The workshop's answer never came, so the craft may have been made all the same. */
+const answerWasLost = ({ statusCode }: ApiError) =>
+  !statusCode || [408, 502, 504].includes(statusCode);
 
 /**
- * Craft an item from a themed material; answers with the pieces `left`. The pieces cannot be
- * bought, so a craft that was saved but whose answer was lost must not look like a failed one
- * and be made twice: the counts are read again, and when exactly its pieces are gone, it was made.
+ * Craft an item from a themed material. Each press carries a key, as an ordinary craft does.
+ *
+ * The pieces cannot be bought, so a craft that was made must not look like a failed one. When
+ * the answer is lost the same request is sent once more, and the server says what became of
+ * the press: made, once, or refused. The counts cannot tell, since a show or another tab
+ * changes them too. An ordinary craft is not sent again by itself: it carries no `have`, so
+ * an older server, which knows no keys, would make a second item.
  */
 export function useCraftThemedItem() {
   const queryClient = useQueryClient();
 
-  return useMutation<{ left: number; newBalance?: number }, ApiError, ThemedCraft>({
+  return useMutation<ThemedCraftResult, ApiError, ThemedCraft>({
     mutationKey: craftingKeys.craft(),
-    mutationFn: async ({ recipeId, material, pieces, have }) => {
+    mutationFn: async ({ recipeId, have }) => {
+      const requestKey = pressKeyFor(craftPress(recipeId));
+      const send = () => craftingApi.craftThemedItem(recipeId, have, requestKey);
       try {
-        const made = await craftingApi.craftThemedItem(recipeId, have);
-        return { left: made.remainingPieces.quantity, newBalance: made.newBalance };
+        return await send();
       } catch (error) {
         if (!answerWasLost(error as ApiError)) throw error;
-        const readBefore = queryClient.getQueryState(craftingKeys.materials())?.dataUpdatedAt;
-        await readMaterialsAgain(queryClient);
-        const read = queryClient.getQueryState<CraftingStock>(craftingKeys.materials());
-        const now = read?.data?.themed?.find((held) => held.material === material)?.quantity ?? 0;
-        const isRead = read?.status === 'success' && read.dataUpdatedAt !== readBefore;
-        if (!isRead || now !== have - pieces) throw error;
-        return { left: now };
+        return send();
       }
     },
-    onSuccess: ({ newBalance }) => {
-      if (newBalance !== undefined) showMoney(queryClient, newBalance);
+    onSuccess: ({ newBalance }, { recipeId }) => {
+      settlePressKey(craftPress(recipeId));
+      showMoney(queryClient, newBalance);
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
     onSettled: () => settleMaterials(queryClient),

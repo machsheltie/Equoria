@@ -23,12 +23,15 @@ import { craftingRecipes, findRecipe, themedRecipes } from '../data/craftingReci
 import { materialsForSale } from '../services/materialPurchase.mjs';
 import { getMaterials, materialNames } from '../services/materialStock.mjs';
 import {
-  lockPiecesForCraftTx,
+  checkPiecesForCraft,
+  piecesHeldOf,
   takePiecesForCraftTx,
   themedPiecesHeld,
   ThemedCraftRefusedError,
 } from '../services/themedPieces.mjs';
 import {
+  findEarlierPurchase,
+  purchaseMarkOf,
   recordTransactionTx,
   debitMoneyOrThrow,
   InsufficientFundsError,
@@ -127,11 +130,11 @@ function themedRecipesFor(piecesHeld, workshopTier) {
   );
 }
 
-/** Thrown inside the craft tx when the post-lock materials no longer cover the recipe. */
-class InsufficientMaterialsError extends Error {
-  constructor(deficit) {
-    super(`Insufficient materials: need ${deficit}`);
-    this.deficit = deficit;
+/** Thrown inside the craft tx when the workshop turns the craft down; nothing is taken. */
+class CraftRefusedError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
   }
 }
 
@@ -218,6 +221,12 @@ export async function getRecipes(req, res) {
  * Validates materials + coins + workshop tier, deducts resources, adds crafted item to inventory.
  * A themed recipe takes pieces of its one material instead of the ordinary five, and needs
  * `have`, the pieces the page was showing.
+ *
+ * Header: Idempotency-Key names one press of Craft (the route checks it, `req.requestKey`).
+ * A repeat of a press that made its item finds the mark on the player's ledger row and is
+ * answered as made, with the counts of now and without the item, which may be on a horse or
+ * gone since; nothing is written (economy's purchaseRepeat.mjs, Equoria-hmm14.4). The same key
+ * for another recipe is another craft. A page from before the key sends none.
  */
 export async function craftItem(req, res) {
   try {
@@ -229,38 +238,7 @@ export async function craftItem(req, res) {
       return res.status(404).json({ success: false, message: 'Recipe not found' });
     }
     const isThemed = Boolean(recipe.material);
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, money: true, settings: true },
-    });
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-
-    const workshopTier = getWorkshopTier(user.settings);
-
-    // Tier check
-    if (recipe.tier > workshopTier) {
-      return res.status(403).json({
-        success: false,
-        message: notYetAvailable,
-      });
-    }
-
-    // Material check (coin check moved INTO the tx below via debitMoneyOrThrow
-    // — Equoria-6g8wm). Materials checked here for fast 400 feedback only; the
-    // authoritative check re-runs post-lock inside the tx (Equoria-cmvmy). A themed
-    // recipe's pieces are checked only there.
-    const deficit = isThemed
-      ? null
-      : getMaterialDeficit(getMaterials(user.settings), recipe.materials);
-    if (deficit) {
-      return res.status(400).json({
-        success: false,
-        message: `Insufficient materials: need ${deficit}`,
-      });
-    }
+    const purchaseMark = req.requestKey ? purchaseMarkOf(req.requestKey, recipe.id) : null;
 
     const newItem = {
       // A real unique id: a millisecond timestamp collides for two crafts in the same
@@ -280,24 +258,63 @@ export async function craftItem(req, res) {
       equippedToHorseName: null,
     };
 
-    // Equoria-6g8wm: wrap the money debit + settings update + ledger row in
-    // ONE $transaction. Pre-fix the user.update was outside any tx and the
-    // recordTransaction was fire-and-forget — meaning a debit failure left
-    // no audit row, and an audit failure had already been swallowed before
-    // the response went out. Post-fix the helper guards money atomically;
-    // InsufficientFundsError on count===0 rolls back the settings update
-    // and the ledger row, surfacing as a 400 with the original envelope.
-    let newBalance;
-    let newMaterials;
-    let remainingPieces;
+    // Equoria-6g8wm: the money debit, the settings update and the ledger row commit in ONE
+    // $transaction or not at all.
+    let made;
     try {
-      newBalance = await withRetryableTxMapping(
+      made = await withRetryableTxMapping(
         prisma.$transaction(async tx => {
-          const piecesHeld = isThemed
-            ? await lockPiecesForCraftTx(tx, { userId, recipe, have })
-            : null;
+          // The User row first, the lock every settings writer takes (Equoria-cmvmy): what is
+          // read below stays true until this craft is saved, and a repeat of the same press
+          // waits here until the first one is.
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+          const player = await tx.user.findUnique({
+            where: { id: userId },
+            select: { money: true, settings: true },
+          });
+          if (!player) {
+            throw new CraftRefusedError(404, 'User not found');
+          }
+          const materials = getMaterials(player.settings);
+          const piecesHeld = isThemed ? await piecesHeldOf(tx, userId, recipe.material) : 0;
+          const piecesLeft = quantity =>
+            isThemed
+              ? {
+                  remainingPieces: {
+                    material: recipe.material,
+                    name: recipe.materialName,
+                    quantity,
+                  },
+                }
+              : {};
+
+          // Before every check: whatever has changed since, this press is already paid.
+          const earlier =
+            purchaseMark &&
+            (await findEarlierPurchase(tx, { userId, category: 'crafting', purchaseMark }));
+          if (earlier) {
+            return {
+              remainingMaterials: materials,
+              ...piecesLeft(piecesHeld),
+              coinsSpent: earlier.amount,
+              newBalance: player.money,
+            };
+          }
+
+          if (recipe.tier > getWorkshopTier(player.settings)) {
+            throw new CraftRefusedError(403, notYetAvailable);
+          }
+          if (isThemed) {
+            checkPiecesForCraft({ recipe, held: piecesHeld, have });
+          } else {
+            const deficit = getMaterialDeficit(materials, recipe.materials);
+            if (deficit) {
+              throw new CraftRefusedError(400, `Insufficient materials: need ${deficit}`);
+            }
+          }
+
           // Equoria-kl16c: paired SystemAccount burn credit (money conservation).
-          const moneyAfter = await debitMoneyOrThrow(tx, {
+          const newBalance = await debitMoneyOrThrow(tx, {
             userId,
             amount: recipe.cost,
             systemAccount: systemAccountBurn,
@@ -305,48 +322,29 @@ export async function craftItem(req, res) {
             description: `Crafting fee — ${recipe.resultName}`,
             metadata: { recipeId, result: recipe.result },
           });
-          // Equoria-cmvmy: the materials + inventory read-modify-write runs on a
-          // read taken AFTER the debit, whose User row lock serialises every
-          // settings writer — a concurrent craft that already spent the
-          // materials is seen here and rejected as a 400, never a second item.
-          const fresh = await tx.user.findUnique({
-            where: { id: userId },
-            select: { settings: true },
-          });
-          const freshMaterials = getMaterials(fresh?.settings);
           if (isThemed) {
-            newMaterials = freshMaterials;
             await takePiecesForCraftTx(tx, { userId, recipe, itemId: newItem.id });
-            remainingPieces = {
-              material: recipe.material,
-              name: recipe.materialName,
-              quantity: piecesHeld - recipe.pieces,
-            };
-          } else {
-            const freshDeficit = getMaterialDeficit(freshMaterials, recipe.materials);
-            if (freshDeficit) {
-              throw new InsufficientMaterialsError(freshDeficit);
-            }
-            newMaterials = deductMaterials(freshMaterials, recipe.materials);
           }
-          const existingInventory = getInventory(fresh?.settings);
+          const remainingMaterials = isThemed
+            ? materials
+            : deductMaterials(materials, recipe.materials);
+          const inventory = getInventory(player.settings);
           // Finding 1 (Equoria-6p398.1): only the two keys this craft owns are
           // written, by path, so a concurrent bank claim's `lastWeeklyClaimDate`
           // survives. The inventory compare-and-swap stays as a second guard.
           // A themed craft owns only the inventory.
           const affectedSettings = await updateUserSettingsPaths(tx, userId, {
             set: {
-              ...(isThemed ? {} : { craftingMaterials: newMaterials }),
-              inventory: [...existingInventory, newItem],
+              ...(isThemed ? {} : { craftingMaterials: remainingMaterials }),
+              inventory: [...inventory, newItem],
             },
-            expect: { inventory: { equals: existingInventory, whenMissing: [] } },
+            expect: { inventory: { equals: inventory, whenMissing: [] } },
           });
           if (affectedSettings !== 1) {
-            const conflict = new Error(
+            throw new CraftRefusedError(
+              409,
               'Your inventory changed while this craft was in flight. Please retry.',
             );
-            conflict.status = 409;
-            throw conflict;
           }
           // Equoria-4539b: tx-first ledger writer (Equoria-pqp69). Drops the
           // caller-supplied balanceAfter — recordTransactionTx reads the
@@ -358,9 +356,19 @@ export async function craftItem(req, res) {
             amount: recipe.cost,
             category: 'crafting',
             description: `Crafted ${recipe.resultName}`,
-            metadata: { recipeId, result: recipe.result },
+            metadata: {
+              recipeId,
+              result: recipe.result,
+              ...(purchaseMark ? { purchaseMark } : {}),
+            },
           });
-          return moneyAfter;
+          return {
+            item: newItem,
+            remainingMaterials,
+            ...piecesLeft(piecesHeld - recipe.pieces),
+            coinsSpent: recipe.cost,
+            newBalance,
+          };
         }),
         { message: 'The workshop is busy right now, please retry in a moment.' },
       );
@@ -370,14 +378,8 @@ export async function craftItem(req, res) {
           .status(txErr.status)
           .json({ success: false, message: txErr.message, data: { code: txErr.code } });
       }
-      if (txErr instanceof InsufficientMaterialsError) {
-        return res.status(400).json({
-          success: false,
-          message: `Insufficient materials: need ${txErr.deficit}`,
-        });
-      }
-      if (txErr?.status === 409) {
-        return res.status(409).json({ success: false, message: txErr.message });
+      if (txErr instanceof CraftRefusedError) {
+        return res.status(txErr.status).json({ success: false, message: txErr.message });
       }
       if (txErr instanceof InsufficientFundsError) {
         return res.status(400).json({
@@ -389,20 +391,12 @@ export async function craftItem(req, res) {
     }
 
     logger.info(
-      `[craftingController] craftItem: user ${userId} crafted ${recipe.resultName} (recipe: ${recipeId})`,
+      `[craftingController] craftItem: user ${userId} ${
+        made.item ? 'crafted' : 'was told again of'
+      } ${recipe.resultName} (recipe: ${recipeId})`,
     );
 
-    return res.json({
-      success: true,
-      message: `You crafted ${recipe.resultName}!`,
-      data: {
-        item: newItem,
-        remainingMaterials: newMaterials,
-        ...(remainingPieces ? { remainingPieces } : {}),
-        coinsSpent: recipe.cost,
-        newBalance,
-      },
-    });
+    return res.json({ success: true, message: `You crafted ${recipe.resultName}!`, data: made });
   } catch (err) {
     // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
     if (err?.status === 503) {

@@ -59,10 +59,11 @@ export async function themedPlayer(cleanup, { money = 1000, workshopTier = 0, pi
   const token = generateTestToken({ id, email: user.email, role: 'user' });
   const csrf = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
   const signedIn = req => req.set('Authorization', `Bearer ${token}`).set('Origin', origin);
-  const post = (path, body) =>
+  const post = (path, body, headers = {}) =>
     signedIn(request(app).post(path))
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
+      .set(headers)
       .send(body);
 
   return {

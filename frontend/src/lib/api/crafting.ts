@@ -52,7 +52,8 @@ export interface CraftedItem {
 }
 
 export interface CraftResult {
-  item: CraftedItem;
+  /** Absent when the server answers a repeat of a press that already made its item. */
+  item?: CraftedItem;
   remainingMaterials: CraftingMaterials;
   coinsSpent: number;
   newBalance: number;
@@ -133,10 +134,19 @@ export const craftingApi = {
       themedRecipes?: ThemedRecipe[];
     }>('/api/v1/crafting/recipes'),
 
-  craftItem: (recipeId: string) =>
-    apiClient.post<CraftResult>('/api/v1/crafting/craft', { recipeId }),
+  /** `requestKey` names one press: the server makes nothing again for a repeat of it. */
+  craftItem: (recipeId: string, requestKey: string) =>
+    apiClient.post<CraftResult>(
+      '/api/v1/crafting/craft',
+      { recipeId },
+      { headers: { 'Idempotency-Key': requestKey } }
+    ),
 
   /** `have` is the count the player was shown; the server refuses the craft when it is not. */
-  craftThemedItem: (recipeId: string, have: number) =>
-    apiClient.post<ThemedCraftResult>('/api/v1/crafting/craft', { recipeId, have }),
+  craftThemedItem: (recipeId: string, have: number, requestKey: string) =>
+    apiClient.post<ThemedCraftResult>(
+      '/api/v1/crafting/craft',
+      { recipeId, have },
+      { headers: { 'Idempotency-Key': requestKey } }
+    ),
 };

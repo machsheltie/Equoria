@@ -3,11 +3,12 @@
  *
  * The real page, hooks and API client run; MSW is the HTTP boundary. The workshop keeps its
  * own books by the server's rule: a themed craft whose `have` is not the count on the books
- * is refused, and nothing is taken.
+ * is refused, and nothing is taken; a repeat of a press that was made (same key and recipe)
+ * is answered as made, and nothing is taken.
  */
 
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -38,17 +39,35 @@ interface CraftBody {
   have: number;
 }
 
-/** `answer` is what the browser hears after a craft is saved. `pieces: null`: an older server. */
+const answerLost = () => HttpResponse.error() as unknown as Response;
+
+/**
+ * `arrives` answers a request, numbered from 1, before the workshop sees it. `answer` is what
+ * the browser hears after a craft is saved. `pieces: null` and `knowsKeys: false`: an older
+ * server.
+ */
 function openWorkshop({
   pieces = {},
   money = 1000,
+  arrives,
   answer,
+  knowsKeys = true,
 }: {
   pieces?: Pieces | null;
   money?: number;
-  answer?: (_saved: unknown) => Response | Promise<Response>;
+  arrives?: (_request: number) => Response | undefined;
+  answer?: (_saved: unknown, _request: number) => Response | Promise<Response>;
+  knowsKeys?: boolean;
 } = {}) {
-  const books = { pieces: { ...pieces }, money, sent: [] as CraftBody[] };
+  const books = {
+    pieces: { ...pieces } as Pieces,
+    money,
+    sent: [] as CraftBody[],
+    /** The Idempotency-Key of each craft sent. */
+    keys: [] as (string | null)[],
+    made: 0,
+  };
+  const madePresses = new Set<string>();
   const held = () =>
     (Object.keys(materialNames) as (keyof typeof materialNames)[])
       .filter((material) => (books.pieces[material] ?? 0) > 0)
@@ -97,23 +116,37 @@ function openWorkshop({
       books.sent.push(body);
       const material = body.recipeId.split('-').at(-1) as keyof typeof materialNames;
       const item = items.find((entry) => body.recipeId === `${entry.base}-${material}`)!;
+      const key = request.headers.get('Idempotency-Key');
+      books.keys.push(key);
+      const nth = books.sent.length;
+      const turnedAway = arrives?.(nth);
+      if (turnedAway) return turnedAway;
+      const madeNow = () => ({
+        remainingPieces: {
+          material,
+          name: materialNames[material],
+          quantity: books.pieces[material] ?? 0,
+        },
+        coinsSpent: item.cost,
+        newBalance: books.money,
+      });
+      const press = `${key}:${body.recipeId}`;
+      if (knowsKeys && key && madePresses.has(press)) {
+        return answer ? answer(madeNow(), nth) : ok(madeNow());
+      }
       const have = books.pieces[material] ?? 0;
       if (body.have !== have) return refused(409, 'stockChanged');
       if (have < item.pieces) return refused(400, 'notEnoughPieces');
       if (books.money < item.cost) return refused(400);
       books.pieces[material] = have - item.pieces;
       books.money -= item.cost;
+      books.made += 1;
+      madePresses.add(press);
       const saved = {
         item: { id: 'made', name: `${materialNames[material]} ${item.noun}` },
-        remainingPieces: {
-          material,
-          name: materialNames[material],
-          quantity: books.pieces[material],
-        },
-        coinsSpent: item.cost,
-        newBalance: books.money,
+        ...madeNow(),
       };
-      return answer ? answer(saved) : ok(saved);
+      return answer ? answer(saved, nth) : ok(saved);
     })
   );
   return books;
@@ -135,6 +168,8 @@ function renderPage() {
 const section = () => screen.findByRole('region', { name: 'Themed tack' });
 const item = (name: string) => screen.findByRole('listitem', { name });
 const craftButton = (row: HTMLElement) => within(row).getByRole('button', { name: /craft for/i });
+
+beforeEach(() => window.sessionStorage.clear());
 
 describe('Themed materials at the Leathersmith', () => {
   it('says how to win some to a player who holds none', async () => {
@@ -275,20 +310,160 @@ describe('Themed materials at the Leathersmith', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Your pieces just changed.');
   });
+});
+
+describe('a themed craft whose answer is lost, or that fails', () => {
+  const pressHalter = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(craftButton(await item('Snowflake Lace Halter')));
+  const said = (words: string) =>
+    waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(words));
+  /** The first answer never comes back; `meanwhile` is what other tabs and shows do. */
+  const firstAnswerLost =
+    (meanwhile = () => {}) =>
+    (saved: unknown, nth: number) => {
+      if (nth > 1) return ok(saved);
+      meanwhile();
+      return answerLost();
+    };
 
   it('a craft that was saved but whose answer was lost shows as made, not as failed', async () => {
+    const books = openWorkshop({ pieces: { snowflakeLace: 3 }, answer: firstAnswerLost() });
+    renderPage();
+    await pressHalter(userEvent.setup());
+    await screen.findByRole('group', { name: 'Snowflake Lace, 2 pieces' });
+    await said('Snowflake Lace Halter made. You have 2 pieces of Snowflake Lace left.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // Asked again with the same key, so it was made and paid once.
+    expect(books.keys[0]).toBeTruthy();
+    expect(books.keys).toEqual([books.keys[0], books.keys[0]]);
+    expect(books).toMatchObject({ made: 1, money: 925 });
+  });
+
+  it('also when it used the last piece', async () => {
+    const books = openWorkshop({ pieces: { snowflakeLace: 1 }, answer: firstAnswerLost() });
+    renderPage();
+    await pressHalter(userEvent.setup());
+    await said('Snowflake Lace Halter made. You have no Snowflake Lace left.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(books).toMatchObject({ made: 1, money: 925 });
+  });
+
+  it('also when three pieces are won meanwhile: made, and never a second one', async () => {
+    const books: ReturnType<typeof openWorkshop> = openWorkshop({
+      pieces: { snowflakeLace: 3 },
+      answer: firstAnswerLost(() => {
+        books.pieces.snowflakeLace! += 3;
+      }),
+    });
+    renderPage();
+    await pressHalter(userEvent.setup());
+    await said('Snowflake Lace Halter made. You have 5 pieces of Snowflake Lace left.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(books).toMatchObject({ made: 1, money: 925 });
+  });
+
+  it('is not called made when it never arrived and another tab used as many pieces', async () => {
+    const books: ReturnType<typeof openWorkshop> = openWorkshop({
+      pieces: { snowflakeLace: 3 },
+      arrives: (nth) => {
+        if (nth > 1) return undefined;
+        books.pieces.snowflakeLace = 2;
+        return answerLost();
+      },
+    });
+    renderPage();
+    await pressHalter(userEvent.setup());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your pieces just changed. Here is what you have now.'
+    );
+    await screen.findByRole('group', { name: 'Snowflake Lace, 2 pieces' });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(books).toMatchObject({ made: 0, money: 1000 });
+  });
+
+  it('one press is one item when the first request never arrived', async () => {
     const books = openWorkshop({
       pieces: { snowflakeLace: 3 },
-      answer: () => HttpResponse.error() as unknown as Response,
+      arrives: (nth) => (nth === 1 ? answerLost() : undefined),
+    });
+    renderPage();
+    await pressHalter(userEvent.setup());
+    await said('Snowflake Lace Halter made. You have 2 pieces of Snowflake Lace left.');
+    expect(books).toMatchObject({ made: 1, money: 925 });
+  });
+
+  it('a workshop that says it failed (503) is believed, though another tab used as many pieces', async () => {
+    const books: ReturnType<typeof openWorkshop> = openWorkshop({
+      pieces: { snowflakeLace: 3 },
+      arrives: (nth) => {
+        if (nth > 1) return undefined;
+        books.pieces.snowflakeLace = 2;
+        return refused(503);
+      },
     });
     const user = userEvent.setup();
     renderPage();
-    await user.click(craftButton(await item('Snowflake Lace Halter')));
-    await screen.findByRole('group', { name: 'Snowflake Lace, 2 pieces' });
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Snowflake Lace Halter made.')
+    await pressHalter(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Something went wrong on our end. Try again in a moment.'
     );
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await screen.findByRole('group', { name: 'Snowflake Lace, 2 pieces' });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(books).toMatchObject({ made: 0, money: 1000 });
     expect(books.sent).toHaveLength(1);
+
+    // Pressing again is still that press: it makes the one item.
+    await waitFor(async () =>
+      expect(craftButton(await item('Snowflake Lace Halter'))).toBeEnabled()
+    );
+    await pressHalter(user);
+    await said('Snowflake Lace Halter made. You have 1 piece of Snowflake Lace left.');
+    expect(books.keys).toEqual([books.keys[0], books.keys[0]]);
+    expect(books).toMatchObject({ made: 1, money: 925 });
+  });
+
+  it('with no answer at all it shows as failed, and pressing again finds it made', async () => {
+    const books = openWorkshop({
+      pieces: { snowflakeLace: 3 },
+      answer: (saved, nth) => (nth < 3 ? answerLost() : ok(saved)),
+    });
+    const user = userEvent.setup();
+    const visit = renderPage();
+    await pressHalter(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Can't reach the stable. Check your connection and try again."
+    );
+    expect(books.sent).toHaveLength(2);
+
+    // Also after leaving the workshop and coming back.
+    await screen.findByRole('group', { name: 'Snowflake Lace, 2 pieces' });
+    visit.unmount();
+    renderPage();
+    await pressHalter(user);
+    await said('Snowflake Lace Halter made. You have 2 pieces of Snowflake Lace left.');
+    expect(new Set(books.keys).size).toBe(1);
+    expect(books).toMatchObject({ made: 1, money: 925 });
+
+    // That press is settled: the next one makes another.
+    await waitFor(async () =>
+      expect(craftButton(await item('Snowflake Lace Halter'))).toBeEnabled()
+    );
+    await pressHalter(user);
+    await screen.findByRole('group', { name: 'Snowflake Lace, 1 piece' });
+    expect(new Set(books.keys).size).toBe(2);
+    expect(books).toMatchObject({ made: 2, money: 850 });
+  });
+
+  it('an older server, which knows no keys, still makes one: the count refuses the repeat', async () => {
+    const books = openWorkshop({
+      pieces: { snowflakeLace: 3 },
+      answer: firstAnswerLost(),
+      knowsKeys: false,
+    });
+    renderPage();
+    await pressHalter(userEvent.setup());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your pieces just changed.');
+    await screen.findByRole('group', { name: 'Snowflake Lace, 2 pieces' });
+    expect(books).toMatchObject({ made: 1, money: 925 });
   });
 });

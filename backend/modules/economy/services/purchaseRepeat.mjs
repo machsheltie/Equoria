@@ -1,5 +1,6 @@
 /**
- * Recognizing a purchase that is sent twice (Equoria-e31ko.18, Equoria-7apqc).
+ * Recognizing a purchase that is sent twice (Equoria-e31ko.18, Equoria-7apqc), or a craft
+ * at the Leathersmith (Equoria-hmm14.4): its fee is a purchase too.
  *
  * The page names one purchase with a key (the Idempotency-Key header). The shop keeps a mark
  * of it in `metadata.purchaseMark` on the player's own ledger row, written in the purchase's

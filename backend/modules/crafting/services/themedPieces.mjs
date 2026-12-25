@@ -41,21 +41,30 @@ export async function themedPiecesHeld(db, userId) {
 }
 
 /**
- * Lock the player's User row, the lock every craft, purchase and show award takes, then check
- * the pieces. Call it before the coins, so a refusal takes none.
+ * How many pieces of one themed material a player holds.
+ * @param {object} db - the Prisma client, or a transaction's
+ * @param {string} userId
+ * @param {string} material
+ * @returns {Promise<number>}
+ */
+export async function piecesHeldOf(db, userId, material) {
+  const held = await themedPiecesHeld(db, userId);
+  return held.find(entry => entry.material === material)?.quantity ?? 0;
+}
+
+/**
+ * Check the pieces for a craft. Call it before the coins, so a refusal takes none, with the
+ * pieces `held` as read under the player's User row lock, the lock every craft, purchase and
+ * show award takes.
  *
- * `have` is the count the player was shown. Any other count is refused: a repeat of a craft
- * whose answer was lost must not make a second item from pieces that cannot be bought.
+ * `have` is the count the player was shown. Any other count is refused: a page from before
+ * the press key sends only this, and a repeat of a craft whose answer it lost must not make a
+ * second item from pieces that cannot be bought.
  *
- * @param {object} tx
- * @param {{ userId: string, recipe: object, have: unknown }} craft
- * @returns {Promise<number>} the pieces held
+ * @param {{ recipe: object, held: number, have: unknown }} craft
  * @throws {ThemedCraftRefusedError}
  */
-export async function lockPiecesForCraftTx(tx, { userId, recipe, have }) {
-  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
-  const pieces = await themedPiecesHeld(tx, userId);
-  const held = pieces.find(({ material }) => material === recipe.material)?.quantity ?? 0;
+export function checkPiecesForCraft({ recipe, held, have }) {
   if (have !== held) {
     throw new ThemedCraftRefusedError(
       'stockChanged',
@@ -69,11 +78,10 @@ export async function lockPiecesForCraftTx(tx, { userId, recipe, have }) {
       `This takes ${takes} of ${recipe.materialName}. You have ${held === 0 ? 'none' : held}.`,
     );
   }
-  return held;
 }
 
 /**
- * Take a craft's pieces, on the transaction that locked and checked them.
+ * Take a craft's pieces, on the transaction that locked the player's row and checked them.
  * @param {object} tx
  * @param {{ userId: string, recipe: object, itemId: string }} craft - `itemId`: the new inventory record's id
  */

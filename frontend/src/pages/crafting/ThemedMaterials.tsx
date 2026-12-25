@@ -54,11 +54,10 @@ export const ThemedMaterials: React.FC<ThemedMaterialsProps> = ({ coins }) => {
     if (queryClient.isMutating({ mutationKey: craftingKeys.all }) > 0) return;
     focus.pressed(button);
     setSaid('');
-    const { id: recipeId, material, pieces } = recipe;
     craft.mutate(
-      { recipeId, material, pieces, have },
+      { recipeId: recipe.id, have },
       {
-        onSuccess: ({ left }) =>
+        onSuccess: ({ remainingPieces: { quantity: left } }) =>
           setSaid(
             `${recipe.name} made. You have ${
               left > 0 ? `${piecesLabel(left)} of` : 'no'

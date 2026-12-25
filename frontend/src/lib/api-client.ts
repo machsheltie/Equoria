@@ -238,6 +238,7 @@ export type {
   ThemedRecipe,
   CraftedItem,
   CraftResult,
+  ThemedCraftResult,
   MaterialForSale,
   MaterialPurchase,
   MaterialPurchaseResult,

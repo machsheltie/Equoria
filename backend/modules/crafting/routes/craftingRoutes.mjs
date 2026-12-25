@@ -20,6 +20,7 @@ import { financialRateLimiter } from '../../../middleware/rateLimiting/rateLimit
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
 import { authenticateToken } from '../../../middleware/auth.mjs';
+import { requestKeyRefusal } from '../../economy/index.mjs';
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -35,6 +36,20 @@ const handleValidationErrors = (req, res, next) => {
   next();
 };
 
+/**
+ * The Idempotency-Key names one press of Craft, so that a repeat of it makes nothing again.
+ * A page from before the key sends none.
+ */
+const readRequestKey = (req, res, next) => {
+  const requestKey = req.get('Idempotency-Key');
+  const refusal = requestKey === undefined ? null : requestKeyRefusal(requestKey);
+  if (refusal) {
+    return res.status(refusal.status).json({ success: false, message: refusal.message });
+  }
+  req.requestKey = requestKey;
+  next();
+};
+
 router.get('/materials', getMaterialsEndpoint);
 
 // The service checks the body itself: each refusal has its own words for the player.
@@ -46,6 +61,7 @@ router.post(
   '/craft',
   financialRateLimiter,
   [body('recipeId').notEmpty().withMessage('recipeId is required'), handleValidationErrors],
+  readRequestKey,
   craftItem,
 );
 
