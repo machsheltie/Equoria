@@ -334,7 +334,9 @@ export const expectedLegacyGaps = Object.freeze([
     channels: ['mushroomExpression'],
     // Live coatColorNaming.readState shows mushroom from any copy of M, so a
     // one-copy M/N horse is named Mushroom. MFSD12 mushroom is recessive: one
-    // copy is a carrier. The owner decides at cutover; slice 3 changes nothing.
+    // copy is a carrier. Decided (Q-DESK-1089 B): from the cutover a new horse is
+    // named Mushroom only with a copy from each parent; until then the live rule
+    // stays, and horses already born keep their name.
     //
     // Narrow: exactly one mushroom copy on both sides, live expressed, genome a
     // carrier. A genome that lost or gained a copy is not this gap.
@@ -358,7 +360,8 @@ export const expectedLegacyGaps = Object.freeze([
     // MFSD12 mushroom dilutes red pigment, so two copies on a body-wide black
     // coat have nothing to act on: the resolver reads them as cryptic. Live
     // coatColorNaming.readState shows mushroom on any base (it names Mushroom
-    // Black). The owner decides at cutover; slice 3 changes nothing.
+    // Black). Decided (q315/q316): it looks black but is named, so two copies on
+    // black keep the Mushroom Black name after the cutover too.
     //
     // Narrow: two mushroom copies on both sides, the genome's base readable and
     // black, the live base black too, live expressed, genome cryptic. A genome
