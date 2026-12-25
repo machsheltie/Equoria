@@ -301,13 +301,13 @@ describe('every gene a breed file rolls is allowed for that breed (Equoria-8xxnf
     expect(genesTakenFromFounders(withoutOneRow).taken).toContain('American Paint Horse: KIT_W22');
   });
 
-  it('labels the breeds whose society or registry allows a gene as gameplay only, the studied ones as documented', () => {
+  it('labels a breed allowed a gene by its society, registry or parent breeds as gameplay only, a studied one as documented', () => {
     const documented = [
-      ...['KIT_W3', 'KIT_W10', 'KIT_W22', 'PAX3_SW2', 'MITF_SW3', 'MITF_SW6'].map(id => [id, 'Quarab']),
       ...['KIT_W10', 'KIT_W22'].map(id => [id, 'American Paint Horse']),
       ...['KIT_W22', 'MITF_SW6'].map(id => [id, 'American Quarter Horse']),
     ];
     const gameplayOnly = [
+      ...['KIT_W3', 'KIT_W10', 'KIT_W22', 'PAX3_SW2', 'MITF_SW3', 'MITF_SW6'].map(id => [id, 'Quarab']),
       ['KIT_W22', 'American Warmblood'],
       ['PAX3_SW2', 'American Warmblood'],
       ['PAX3_SW2', 'American Indian Horse'],
@@ -315,6 +315,15 @@ describe('every gene a breed file rolls is allowed for that breed (Equoria-8xxnf
     const basisOf = ([unitId, breed]) => [unitId, breed, evaluateBreedProvenance(unitId, breed).evidenceBasis];
     expect(documented.map(basisOf)).toEqual(documented.map(row => [...row, 'documented']));
     expect(gameplayOnly.map(basisOf)).toEqual(gameplayOnly.map(row => [...row, 'xGameplayOnly']));
+  });
+
+  it('never lists an approved crossbreed among the studied breeds (Q-DESK-813, Q-DESK-946)', () => {
+    const listed = allProvenanceRuleIds.flatMap(id =>
+      getBreedProvenanceRule(id)
+        .documentedBreeds.filter(breed => ['Quarab', 'Welara'].includes(breed))
+        .map(breed => `${id}: ${breed}`),
+    );
+    expect(listed).toEqual([]);
   });
 });
 

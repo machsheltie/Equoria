@@ -110,13 +110,12 @@ const warmbloodFamilyBreeds = [
 
 const stockFamilyBreeds = ['American Quarter Horse', 'American Paint Horse'];
 
-// Equoria-8xxnf.39: a founder may carry every gene its breed file rolls. The Quarab
-// carries what the Quarter Horse and Arabian carry (Q-DESK-946 C); W10, W22 and SW6
-// were found in both stock-horse books (Avila 2022, PMC9498372). Breeds listed as
-// gameplay only have no study of their own: the American Warmblood is an open
+// Equoria-8xxnf.39: a founder may carry every gene its breed file rolls. W10, W22 and
+// SW6 were found in both stock-horse books (Avila 2022, PMC9498372). Breeds listed as
+// gameplay only have no study of their own: the Quarab carries what its parents, the
+// Quarter Horse and Arabian, carry (Q-DESK-946 C), the American Warmblood is an open
 // registry (Q-DESK-786 B), and the American Indian Horse keeps a pattern its society
 // allows (Q-DESK-1091 A).
-const stockAndQuarabBreeds = [...stockFamilyBreeds, 'Quarab'];
 
 const w35DocumentedBreeds = [
   ...stockFamilyBreeds,
@@ -172,14 +171,14 @@ const provenanceRules = Object.freeze({
   // q327 — KIT W1–W39 (no W29, no W36) & cis haplotypes
   KIT_W1: documentedRule(['Freiberger']),
   KIT_W2: documentedRule(['Thoroughbred']),
-  KIT_W3: documentedRule(['Arabian', 'Quarab']),
+  KIT_W3: documentedRule(['Arabian'], { gameplayOnlyBreeds: ['Quarab'] }),
   KIT_W4: documentedRule(['Camarillo White Horse', 'Camarillo White']),
   KIT_W5: documentedRule(['Thoroughbred']),
   KIT_W6: documentedRule(['Thoroughbred']),
   KIT_W7: documentedRule(['Thoroughbred']),
   KIT_W8: documentedRule(['Icelandic horse']),
   KIT_W9: documentedRule(['Holsteiner']),
-  KIT_W10: documentedRule(stockAndQuarabBreeds),
+  KIT_W10: documentedRule(stockFamilyBreeds, { gameplayOnlyBreeds: ['Quarab'] }),
   KIT_W11: documentedRule(['South German Coldblood']),
   KIT_W12: documentedRule(['Thoroughbred']),
   // Equoria-tknio (Q-DESK-683): W13 is also documented in American Miniatures (Genes 12:1985, 1 of 80).
@@ -195,8 +194,8 @@ const provenanceRules = Object.freeze({
   KIT_W20: broadRule('q327'),
   KIT_W20_W22: documentedRule(['Thoroughbred']),
   KIT_W21: documentedRule(['Icelandic horse']),
-  KIT_W22: documentedRule(['Thoroughbred', ...stockAndQuarabBreeds], {
-    gameplayOnlyBreeds: ['American Warmblood'],
+  KIT_W22: documentedRule(['Thoroughbred', ...stockFamilyBreeds], {
+    gameplayOnlyBreeds: ['Quarab', 'American Warmblood'],
   }),
   KIT_W23: documentedRule(['Arabian']),
   KIT_W24: documentedRule(['Italian Trotter']),
@@ -220,15 +219,21 @@ const provenanceRules = Object.freeze({
   MITF_SW1: broadRule('q408'),
   // Druml et al. found PAX3 p.C70Y in Lipizzan and Noriker (Table 1, PMC6001536).
   // Avila et al. identify p.C70Y as SW2 (PMC9498372). Presence alone sets no odds or markings.
-  PAX3_SW2: documentedRule([...stockAndQuarabBreeds, 'Lipizzan', 'Noriker horse'], {
+  PAX3_SW2: documentedRule([...stockFamilyBreeds, 'Lipizzan', 'Noriker horse'], {
     rulingRef: 'q408',
     rareFounder: false,
-    gameplayOnlyBreeds: ['American Warmblood', 'American Indian Horse'],
+    gameplayOnlyBreeds: ['Quarab', 'American Warmblood', 'American Indian Horse'],
   }),
-  MITF_SW3: documentedRule(stockAndQuarabBreeds, { rulingRef: 'q408' }),
+  MITF_SW3: documentedRule(stockFamilyBreeds, {
+    rulingRef: 'q408',
+    gameplayOnlyBreeds: ['Quarab'],
+  }),
   PAX3_SW4: documentedRule(['Appaloosa'], { rulingRef: 'q408' }),
   MITF_SW5: documentedRule(stockFamilyBreeds, { rulingRef: 'q408' }),
-  MITF_SW6: documentedRule(stockAndQuarabBreeds, { rulingRef: 'q408' }),
+  MITF_SW6: documentedRule(stockFamilyBreeds, {
+    rulingRef: 'q408',
+    gameplayOnlyBreeds: ['Quarab'],
+  }),
   MITF_SW7: documentedRule(stockFamilyBreeds, { rulingRef: 'q408' }),
   MITF_SW8: documentedRule(['Thoroughbred'], { rulingRef: 'q408' }),
   MITF_SW9: documentedRule(['Andalusian'], { rulingRef: 'q408' }),
