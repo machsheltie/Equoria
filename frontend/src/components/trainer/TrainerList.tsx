@@ -48,6 +48,7 @@ import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
   actionMessageFor,
+  assignStaffRefusalCodes,
   hireRefusalCodes,
   hireRefused,
   refreshRefused,
@@ -390,11 +391,10 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
                   {hireMutation.isError &&
                     selectedTrainer?.marketplaceId === trainer.marketplaceId && (
                       <InlineError
-                        message={actionMessageFor(
-                          hireMutation.error,
-                          hireRefused,
-                          hireRefusalCodes('trainer')
-                        )}
+                        message={actionMessageFor(hireMutation.error, hireRefused, {
+                          ...assignStaffRefusalCodes,
+                          ...hireRefusalCodes('trainer'),
+                        })}
                         className="mt-3"
                       />
                     )}

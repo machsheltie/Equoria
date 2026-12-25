@@ -24,7 +24,11 @@ import {
   GameDialogTitle,
 } from '@/components/ui/game';
 import { useAssignRider, type Rider } from '@/hooks/api/useRiders';
-import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
+import {
+  actionMessageFor,
+  assignStaffRefusalCodes,
+  assignStaffRefused,
+} from '@/lib/http/actionMessage';
 import { personalityLabel } from '@/lib/staffLabels';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import '@/styles/horsePage.css';
@@ -139,7 +143,7 @@ const RiderPickerModal: React.FC<RiderPickerModalProps> = ({
         {assignRiderMutation.isError && (
           <div className="tack-room__refusal">
             <InlineError
-              message={`Failed to assign rider. ${actionMessageFor(assignRiderMutation.error, {}, assignStaffRefusalCodes)}`}
+              message={`Failed to assign rider. ${actionMessageFor(assignRiderMutation.error, assignStaffRefused, assignStaffRefusalCodes)}`}
             />
           </div>
         )}

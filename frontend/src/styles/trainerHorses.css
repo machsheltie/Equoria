@@ -1,0 +1,50 @@
+/**
+ * A trainer and their many horses (Equoria-sriba): the horses on a trainer's card, the
+ * note beside a horse in the assign list, and the way from hiring to the player's own
+ * trainers.
+ */
+
+/* Any number of horses: past about four, the list scrolls and the card keeps its size. */
+.trainer-horses {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 17rem;
+  overflow-y: auto;
+}
+
+.trainer-horse-choice {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.trainer-horse-choice__name {
+  font-weight: 700;
+}
+
+.trainer-horse-choice__detail,
+.trainer-horse-choice__note {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.trainer-horse-choice__note {
+  font-style: italic;
+}
+
+.own-trainers-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.own-trainers-note__words {
+  flex: 1 1 16rem;
+  color: var(--text-primary);
+}

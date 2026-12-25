@@ -18,6 +18,7 @@ import {
 // Equoria-95yrv fix round 1 (F1): the assignment is now a transaction, and a
 // client-facing mutation's transient timeout must surface as a retryable 503.
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { staffAssignRefusal } from '../../../errors/staffAssignRefusalCodes.mjs';
 // Equoria-6p398.14 follow-up: a retired horse (21+, not in foal) is given no new groom.
 import { assertHorseTakesNewStaffTx } from '../../horses/index.mjs';
 
@@ -134,11 +135,14 @@ export async function validateAssignmentEligibility(groomId, horseId, userId) {
 
   // Validation checks
   const errors = [];
+  // The refusal's machine-readable code; every coded refusal below stands alone.
+  let code;
 
   if (!groom) {
     errors.push('Groom not found');
   } else if (!groom.isActive) {
     errors.push('Groom is not active');
+    code = staffAssignRefusal.staffRetired;
   }
 
   if (!horse) {
@@ -152,6 +156,7 @@ export async function validateAssignmentEligibility(groomId, horseId, userId) {
       // Equoria-95yrv: said to the player, in the player's terms — horses, not
       // "assignments", and the number they can count on their own roster.
       errors.push(atCapacityMessage(groom.name));
+      code = staffAssignRefusal.groomAtCapacity;
     }
   }
 
@@ -167,12 +172,14 @@ export async function validateAssignmentEligibility(groomId, horseId, userId) {
 
     if (existingAssignment) {
       errors.push('Groom is already assigned to this horse');
+      code = staffAssignRefusal.alreadyOnHorse;
     }
   }
 
   return {
     valid: errors.length === 0,
     errors,
+    ...(code ? { code } : {}),
     groom,
     horse,
   };
@@ -204,7 +211,9 @@ export async function createAssignment(groomId, horseId, userId, options = {}) {
     if (!validation.groom) {
       throw new NotFoundError('Groom');
     }
-    throw new Error(validation.errors.join(', '));
+    throw Object.assign(new Error(validation.errors.join(', ')), {
+      ...(validation.code ? { code: validation.code } : {}),
+    });
   }
 
   // Equoria-95yrv fix round 1 (F1) — THE CAP AND THE CREATE ARE ONE ACT.

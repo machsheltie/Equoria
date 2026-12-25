@@ -254,7 +254,9 @@ describe('trainerController (real DB)', () => {
       expect(h.res.jsonValue).toMatchObject({ success: false, message: 'Horse not found' });
     });
 
-    it('returns 400 when trainer is already assigned to another horse', async () => {
+    // Old contract: 400 "Trainer is already assigned to a horse" for a second horse.
+    // Owner ruling 2026-12-25 (chat-1225-trainers, Equoria-sriba): a trainer trains any number.
+    it('assigns a trainer who already trains another horse to a second one', async () => {
       const user = await createUser();
       const horse1 = await createHorse(user.id);
       const horse2 = await createHorse(user.id);
@@ -264,11 +266,12 @@ describe('trainerController (real DB)', () => {
       const h = makeReqRes(user.id, { body: { trainerId: trainer.id, horseId: horse2.id } });
       await assignTrainer(h.req, h.res);
 
-      expect(h.res.statusValue).toBe(400);
-      expect(h.res.jsonValue).toMatchObject({
-        success: false,
-        message: expect.stringContaining('already assigned'),
+      expect(h.res.statusValue).toBe(201);
+      const active = await prisma.trainerAssignment.findMany({
+        where: { trainerId: trainer.id, isActive: true },
+        orderBy: { horseId: 'asc' },
       });
+      expect(active.map(a => a.horseId)).toEqual([horse1.id, horse2.id].sort((a, b) => a - b));
     });
   });
 

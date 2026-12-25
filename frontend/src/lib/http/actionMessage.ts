@@ -107,13 +107,34 @@ export function hireRefusalCodes(staff: HireStaffKind, error?: unknown): ActionC
 }
 
 /**
- * The refusal code the four staff assign endpoints (groom, rider, trainer, and
- * the horse-page rider picker) answer for a retired horse, 21 and over and not in
- * foal (Equoria-70gu6). userMessageFor's 4xx copy ("check the highlighted
- * fields") is no answer to it. Pass as the third argument of `actionMessageFor`.
+ * Assigning a groom, rider or trainer, refused without a code this page knows. There is
+ * no form here, so never "check the highlighted fields" (Equoria-sriba). Pass as the
+ * second argument of `actionMessageFor`, with `assignStaffRefusalCodes` as the third.
+ */
+export const assignStaffRefused: ActionCopy = {
+  400: "That pairing didn't go through. Reload the page and try again.",
+  404: 'That horse or staff member is no longer in your stable. Reload the page to see who is.',
+  409: 'That horse is no longer yours. Reload the page to see your stable as it is now.',
+};
+
+/**
+ * The refusal codes of the four staff assign surfaces (groom, rider, trainer, and the
+ * horse-page rider picker): a retired horse, 21 and over and not in foal
+ * (Equoria-70gu6), and the rest of what the assign endpoints refuse (Equoria-sriba).
  */
 export const assignStaffRefusalCodes: ActionCodeCopy = {
   horseRetired: 'Retired horses (21 and over) cannot be given a new groom, rider or trainer.',
+  alreadyOnHorse: 'They are already assigned to this horse.',
+  staffRetired: 'They have left your staff. Reload the page to see who you have now.',
+  horseTooYoung: 'This horse is too young for a rider. Horses are ridden from age 3.',
+  riderAtCapacity: 'This rider already rides 20 horses. Unassign one first.',
+  groomAtCapacity: 'This groom already cares for 20 horses. Unassign one first.',
+};
+
+/** A trainer's assignment, or the trainer, had already ended (another tab, or retirement). */
+export const unassignTrainerRefused: ActionCopy = {
+  404: 'They no longer train this horse. Reload the page to see your stable as it is now.',
+  409: 'They no longer train this horse. Reload the page to see your stable as it is now.',
 };
 
 /**

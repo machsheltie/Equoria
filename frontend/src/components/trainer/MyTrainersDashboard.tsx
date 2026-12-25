@@ -19,7 +19,6 @@
  */
 
 import React, { useState } from 'react';
-import { getBreedName } from '@/lib/utils';
 import { GraduationCap, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { SkeletonBase } from '@/components/ui/SkeletonCard';
@@ -28,6 +27,7 @@ import TrainerPersonalityBadge from './TrainerPersonalityBadge';
 import TrainerCareerPanel, { type TrainerCareerData } from './TrainerCareerPanel';
 import TrainerAssignmentCard from './TrainerAssignmentCard';
 import TrainerDismissControl from './TrainerDismissControl';
+import TrainerHorseChoices from './TrainerHorseChoices';
 import {
   useUserTrainers,
   useTrainerAssignments,
@@ -46,7 +46,12 @@ import Currency from '@/components/ui/Currency';
 // error into user-safe copy so a raw server body message is never rendered (§3).
 import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
+import {
+  actionMessageFor,
+  assignStaffRefusalCodes,
+  assignStaffRefused,
+  unassignTrainerRefused,
+} from '@/lib/http/actionMessage';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { disciplineLabel } from '@/lib/utils/training-utils';
 
@@ -58,9 +63,11 @@ interface MyTrainersDashboardProps {
   // Auth user id is a UUID string (Equoria-ai6pw / j2a51), not a numeric DB int.
   // Forwarded into useUserTrainers → /api/trainers/user/:id.
   userId: string;
+  /** The horse the player came from (?horseId=): first in the assign list. */
+  viewedHorseId?: number;
 }
 
-const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => {
+const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewedHorseId }) => {
   const [expandedTrainerId, setExpandedTrainerId] = useState<number | null>(null);
   const [selectedTrainerIdForAssign, setSelectedTrainerIdForAssign] = useState<number | null>(null);
   // Back closes the picker before leaving the page (Equoria-j37s6).
@@ -280,7 +287,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
                   <div>
                     <h3 className="text-lg font-bold text-role-primary">
                       <Link
-                        to={`/trainers/${trainer.id}`}
+                        to={`/trainers/${trainer.id}${viewedHorseId ? `?horseId=${viewedHorseId}` : ''}`}
                         className="hover:underline"
                         data-testid={`trainer-link-${trainer.id}`}
                       >
@@ -344,7 +351,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
                     <p className="text-xs text-role-muted italic">No horse assigned</p>
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="trainer-horses">
                     {trainerAssignments.map((a) => (
                       <div key={a.id}>
                         <TrainerAssignmentCard
@@ -356,7 +363,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
                         {unassignMutation.isError && unassignMutation.variables === a.id && (
                           <div className="mt-1">
                             <InlineError
-                              message={`Could not unassign the trainer. ${userMessageFor(unassignMutation.error).message}`}
+                              message={`Could not unassign the trainer. ${actionMessageFor(unassignMutation.error, unassignTrainerRefused)}`}
                             />
                           </div>
                         )}
@@ -453,35 +460,25 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId }) => 
               <p className="text-sm text-role-muted text-center py-4">No horses available.</p>
             )}
             <div className="space-y-2 max-h-60 overflow-y-auto">
-              {horses?.map((horse) => (
-                <Button
-                  key={horse.id}
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    assignMutation.mutate(
-                      { trainerId: selectedTrainerIdForAssign, horseId: horse.id },
-                      { onSuccess: () => setSelectedTrainerIdForAssign(null) }
-                    );
-                  }}
-                  disabled={assignMutation.isPending}
-                  className="w-full justify-start text-left h-auto py-3"
-                >
-                  <span className="flex flex-col items-start">
-                    <span className="font-bold">{horse.name}</span>
-                    <span className="text-xs opacity-60">
-                      {getBreedName(horse.breed)} · Age {horse.age}
-                    </span>
-                  </span>
-                </Button>
-              ))}
+              <TrainerHorseChoices
+                trainerId={selectedTrainerIdForAssign}
+                horses={horses ?? []}
+                assignments={finalAssignments}
+                viewedHorseId={viewedHorseId}
+                disabled={assignMutation.isPending}
+                onPick={(horseId) =>
+                  assignMutation.mutate(
+                    { trainerId: selectedTrainerIdForAssign, horseId },
+                    { onSuccess: () => setSelectedTrainerIdForAssign(null) }
+                  )
+                }
+              />
             </div>
             {/* q173: a refused assign shows here, beside the horse list, in plain words. */}
             {assignMutation.isError && (
               <div className="mt-3">
                 <InlineError
-                  message={`Could not assign the trainer. ${actionMessageFor(assignMutation.error, {}, assignStaffRefusalCodes)}`}
+                  message={`Could not assign the trainer. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes)}`}
                 />
               </div>
             )}

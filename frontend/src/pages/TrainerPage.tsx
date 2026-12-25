@@ -18,6 +18,7 @@ import { useHorses } from '@/hooks/api/useHorses';
 import {
   useAssignTrainer,
   useHireTrainer,
+  useTrainerAssignments,
   useTrainerMarketplace,
   useUserTrainers,
   type MarketplaceTrainer,
@@ -46,6 +47,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import {
   actionMessageFor,
   assignStaffRefusalCodes,
+  assignStaffRefused,
   hireRefusalCodes,
   hireRefused,
 } from '@/lib/http/actionMessage';
@@ -78,6 +80,7 @@ const TrainerPage: React.FC = () => {
   const hired = useUserTrainers(marketplaceId ? '' : (user?.id ?? ''));
   const offers = useTrainerMarketplace({ enabled: Boolean(marketplaceId) });
   const { data: horses } = useHorses();
+  const { data: assignments } = useTrainerAssignments();
   const hireMutation = useHireTrainer();
   const assignMutation = useAssignTrainer();
 
@@ -124,11 +127,19 @@ const TrainerPage: React.FC = () => {
   const pending = hireMutation.isPending || assignMutation.isPending;
   const refusal = marketplaceId
     ? hireMutation.isError
-      ? actionMessageFor(hireMutation.error, hireRefused, hireRefusalCodes('trainer'))
+      ? actionMessageFor(hireMutation.error, hireRefused, {
+          ...assignStaffRefusalCodes,
+          ...hireRefusalCodes('trainer'),
+        })
       : null
     : assignMutation.isError
-      ? actionMessageFor(assignMutation.error, {}, assignStaffRefusalCodes)
+      ? actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes)
       : null;
+
+  const alreadyTheirs = (horseId: number) =>
+    (assignments ?? []).some(
+      (a) => a.isActive && a.trainerId === hiredTrainer?.id && a.horseId === horseId
+    );
 
   const openDialog = () => {
     hireMutation.reset();
@@ -331,8 +342,14 @@ const TrainerPage: React.FC = () => {
                     {(horses ?? [])
                       .filter((horse) => !isTooOldToTrain(horse.age))
                       .map((horse) => (
-                        <option key={horse.id} value={String(horse.id)}>
-                          {horse.name}
+                        <option
+                          key={horse.id}
+                          value={String(horse.id)}
+                          disabled={alreadyTheirs(horse.id)}
+                        >
+                          {alreadyTheirs(horse.id)
+                            ? `${horse.name} (already with this trainer)`
+                            : horse.name}
                         </option>
                       ))}
                   </Select>

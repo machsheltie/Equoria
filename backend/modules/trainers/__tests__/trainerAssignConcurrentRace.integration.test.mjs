@@ -1,18 +1,11 @@
 /**
- * POST /api/trainers/assignments — concurrent-assign race (Equoria-bvddn.8).
+ * POST /api/trainers/assignments: one trainer sent to many horses at once
+ * (Equoria-bvddn.8, changed by Equoria-sriba).
  *
- * The defect: `assignTrainer` read "does this trainer already have an active
- * assignment?" (`prisma.trainerAssignment.findFirst({ where: { trainerId,
- * isActive: true } })`) and then wrote (deactivate-on-this-horse + create) as
- * TWO separate, unwrapped statements outside any transaction. Two concurrent
- * assign requests for the SAME trainer but DIFFERENT horses can both read
- * "no active assignment" before either commits its create, and both insert —
- * leaving the trainer with two simultaneously-active assignments, which the
- * DB cannot catch because the only DB constraint
- * (`trainer_assignments_active_trainerId_horseId_key`, Equoria-kccmt) is a
- * partial unique index scoped to the (trainerId, horseId) PAIR, not to
- * trainerId alone — it only stops double-booking the SAME horse, not the
- * trainer being active on two different horses at once.
+ * Old contract: one trainer never ends up active on two horses, so of six requests
+ * at once one succeeded and five were refused. Owner ruling 2026-12-25
+ * (chat-1225-trainers): "Trainers shouldnt only be able to train one horse." Every
+ * request now succeeds, and each horse ends with exactly one active row.
  *
  * Real DB, real HTTP, real CSRF, scoped fail-loud fixtures. No mocks.
  */
@@ -113,23 +106,15 @@ describe('trainer assign concurrency (Equoria-bvddn.8)', () => {
 
   afterEach(() => cleanup.run(), 30000);
 
-  it('never leaves one trainer with two simultaneously-active assignments under concurrent assign requests to different horses', async () => {
+  it('puts the trainer on every horse, once each, when all are assigned at the same moment', async () => {
     const responses = await Promise.all(horses.map(horse => assignTrainerRequest(owner.token, trainer.id, horse.id)));
 
-    const succeeded = responses.filter(r => r.status === 201);
-    const rejected = responses.filter(r => r.status === 400);
-
-    // Every response must be either a success or the documented
-    // "already assigned elsewhere" business rejection — never a 500.
-    expect(succeeded.length + rejected.length).toBe(nAttempts);
+    expect(responses.map(r => r.status)).toEqual(Array(nAttempts).fill(201));
 
     const activeRows = await prisma.trainerAssignment.findMany({
       where: { trainerId: trainer.id, isActive: true },
+      orderBy: { horseId: 'asc' },
     });
-
-    // The invariant under test: at most ONE active assignment for this
-    // trainer, no matter how many concurrent requests raced for it.
-    expect(activeRows).toHaveLength(1);
-    expect(succeeded).toHaveLength(1);
+    expect(activeRows.map(row => row.horseId)).toEqual(horses.map(horse => horse.id).sort((a, b) => a - b));
   }, 60000);
 });

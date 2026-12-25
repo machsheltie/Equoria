@@ -237,6 +237,7 @@ describe('Equoria-95yrv F1 — two assignments racing one short of the cap seat 
     expect(refused).toHaveLength(1);
     // The loser is refused in the player's own words, not with a constraint error.
     expect(String(refused[0].reason?.message)).toMatch(/already caring for 20 horses/i);
+    expect(refused[0].reason?.code).toBe('groomAtCapacity');
   }
 
   it('createAssignment: the loser is refused and the roster holds the cap', async () => {

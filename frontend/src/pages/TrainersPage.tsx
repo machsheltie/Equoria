@@ -19,10 +19,13 @@ import { GraduationCap, ShoppingBag } from 'lucide-react';
 import TrainerList from '@/components/trainer/TrainerList';
 import MyTrainersDashboard from '@/components/trainer/MyTrainersDashboard';
 import { useAuth } from '@/contexts/AuthContext';
+import { useUserTrainers } from '@/hooks/api/useTrainers';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
+import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
+import '@/styles/trainerHorses.css';
 
 type TrainersTab = 'manage' | 'hire';
 
@@ -33,6 +36,9 @@ const TrainersPage: React.FC = () => {
   const horseId = Number.isInteger(horseIdParam) && horseIdParam > 0 ? horseIdParam : undefined;
   const [activeTab, setActiveTab] = useState<TrainersTab>(horseId ? 'hire' : 'manage');
   const { user } = useAuth();
+  // Come from a horse, a player's own trainer can take it too (Equoria-sriba).
+  const { data: ownTrainers } = useUserTrainers(horseId ? (user?.id ?? '') : '');
+  const canUseOwnTrainer = Array.isArray(ownTrainers) && ownTrainers.length > 0;
 
   return (
     <PageContainer variant="wide" padded={false} className="pb-8">
@@ -65,9 +71,23 @@ const TrainersPage: React.FC = () => {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="manage">
-            <MyTrainersDashboard userId={user?.id ?? ''} />
+            <MyTrainersDashboard userId={user?.id ?? ''} viewedHorseId={horseId} />
           </TabsContent>
           <TabsContent value="hire">
+            {canUseOwnTrainer && (
+              <Surface
+                variant="panel"
+                className="own-trainers-note"
+                data-testid="own-trainers-note"
+              >
+                <p className="own-trainers-note__words">
+                  You don&apos;t have to hire again. A trainer can train any number of your horses.
+                </p>
+                <Button type="button" variant="secondary" onClick={() => setActiveTab('manage')}>
+                  Choose one of my trainers
+                </Button>
+              </Surface>
+            )}
             <TrainerList userId={user?.id ?? ''} horseId={horseId} />
           </TabsContent>
         </Tabs>
@@ -78,6 +98,7 @@ const TrainersPage: React.FC = () => {
         <h3 className="font-semibold text-[var(--text-primary)] mb-2">About Trainers</h3>
         <ul className="space-y-1 list-disc list-inside">
           <li>A horse needs an assigned trainer before it can train</li>
+          <li>A trainer can train any number of your horses. Each horse has one trainer</li>
           <li>Each trainer has hidden specialties</li>
           <li>Only an Expert trainer&apos;s specialization is shown</li>
           <li>

@@ -215,6 +215,59 @@ describe('TrainerPage — a hired trainer (Equoria-r8a6h q82)', () => {
   });
 });
 
+describe('TrainerPage — one trainer, many horses (Equoria-sriba)', () => {
+  it('assigns a trainer who already has a horse, and will not offer that horse again', async () => {
+    stubReads();
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(ASSIGN, () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            { id: 1, trainerId: 10, horseId: 7, horseName: 'Thunder', isActive: true },
+            { id: 2, trainerId: 44, horseId: 9, horseName: 'Comet', isActive: true },
+          ],
+        })
+      ),
+      http.post(ASSIGN, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ success: true, data: {} }, { status: 201 });
+      })
+    );
+    const user = userEvent.setup();
+    renderAt('/trainers/10');
+    await user.click(await screen.findByTestId('assign-trainer-button'));
+    const dialog = await screen.findByTestId('assign-trainer-dialog');
+    expect(
+      await within(dialog).findByRole('option', { name: 'Thunder (already with this trainer)' })
+    ).toBeDisabled();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /which horse/i }), '9');
+    await user.click(within(dialog).getByTestId('confirm-assign-button'));
+    await waitFor(() => expect(bodies).toEqual([{ trainerId: 10, horseId: 9 }]));
+  });
+
+  it.each([
+    [ASSIGN, '/trainers/10?horseId=9', 'alreadyOnHorse', /already assigned to this horse/i],
+    [ASSIGN, '/trainers/10?horseId=9', undefined, /pairing didn't go through/i],
+    [HIRE, '/trainers/offers/mk-1?horseId=9', 'horseRetired', /retired horses \(21 and over\)/i],
+  ])('a refusal says what is wrong (%s %s %s)', async (url, page, code, words) => {
+    stubReads();
+    server.use(
+      http.post(url, () =>
+        HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT', code }, { status: 400 })
+      )
+    );
+    const user = userEvent.setup();
+    renderAt(page.replace('mk-1', offer.marketplaceId));
+    await user.click(await screen.findByTestId('assign-trainer-button'));
+    const dialog = await screen.findByTestId('assign-trainer-dialog');
+    await user.click(within(dialog).getByTestId('confirm-assign-button'));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(words);
+    expect(alert).not.toHaveTextContent(/highlighted|RAW-SERVER-TEXT/i);
+  });
+});
+
 describe('TrainerPage — star level only (owner ruling q229, Equoria-wmjc0)', () => {
   it.each([
     ['/trainers/offers/mk-1', 'Ada Vane'],

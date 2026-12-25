@@ -21,6 +21,7 @@ import {
   revealedGrowthView,
 } from '../../../services/staffGrowthService.mjs';
 import { letRiderGoTx } from '../services/riderUnpaidService.mjs';
+import { staffAssignRefusal } from '../../../errors/staffAssignRefusalCodes.mjs';
 
 /**
  * Build an error the assignment catch blocks turn into a specific HTTP status.
@@ -207,7 +208,7 @@ export async function assignRider(req, res) {
         // filters retired:false); this is the assign-endpoint boundary
         // enforcement so a direct API call cannot bypass the display filter.
         if (rider.retired) {
-          throw httpError(400, 'Cannot assign a retired rider');
+          throw httpError(400, 'Cannot assign a retired rider', staffAssignRefusal.staffRetired);
         }
 
         // Verify horse belongs to user
@@ -264,7 +265,7 @@ export async function assignRider(req, res) {
             select: { id: true },
           });
           throw stillHeld
-            ? httpError(400, 'Cannot assign a retired rider')
+            ? httpError(400, 'Cannot assign a retired rider', staffAssignRefusal.staffRetired)
             : httpError(404, 'Rider not found');
         }
 
@@ -276,7 +277,11 @@ export async function assignRider(req, res) {
           select: { horseId: true },
         });
         if (ridden.some(a => a.horseId === horseId)) {
-          throw httpError(400, 'Rider is already assigned to this horse.');
+          throw httpError(
+            400,
+            'Rider is already assigned to this horse.',
+            staffAssignRefusal.alreadyOnHorse,
+          );
         }
         if (ridden.length >= maxHorsesPerRider) {
           throw httpError(

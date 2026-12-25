@@ -265,6 +265,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
         items: [
           'A horse needs an assigned trainer to train. **Hiring a trainer is free** at **Trainers** in the Marketplace.',
           '**How many trainers:** 2 at player level 1, and one more for each level after that, up to 10.',
+          '**One trainer, many horses:** a trainer can train any number of your horses. Each horse has one trainer at a time.',
           "Each trainer's **session fee** comes from their star level, 100 to 500 EQ. You pay it **once**, when you press **Train** at the **Training Center**. You're never charged twice for the same session.",
         ],
       },

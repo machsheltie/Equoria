@@ -153,5 +153,6 @@ describe('one rider rides up to twenty horses (Equoria-r2wix, q254)', () => {
     const again = await assign(rider.id, horses[0].id);
     expect(again.status).toBe(400);
     expect(again.body.message).toMatch(/already assigned to this horse/);
+    expect(again.body.code).toBe('alreadyOnHorse');
   });
 });

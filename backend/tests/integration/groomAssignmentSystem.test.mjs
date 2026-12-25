@@ -246,6 +246,7 @@ describe('Enhanced Groom Assignment System Integration Tests', () => {
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
       expect(response.body.message).toContain('already assigned');
+      expect(response.body.code).toBe('alreadyOnHorse');
     });
 
     it('should validate required fields', async () => {
@@ -430,6 +431,7 @@ describe('Enhanced Groom Assignment System Integration Tests', () => {
           } else {
             failedAssignments++;
             expect(response.body.message).toMatch(/already caring for 20 horses/i);
+            expect(response.body.code).toBe('groomAtCapacity');
           }
         }
 

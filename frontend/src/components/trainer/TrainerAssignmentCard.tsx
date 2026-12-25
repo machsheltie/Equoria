@@ -1,7 +1,8 @@
 /**
  * TrainerAssignmentCard — Compact horse assignment chip (Epic 13 — Story 13-2)
  *
- * Displays a trainer's current horse assignment.
+ * Displays one horse a trainer trains; a trainer can have many (Equoria-sriba), so
+ * the unassign button names its horse.
  * Used within MyTrainersDashboard to list active assignments.
  *
  * Mirrors RiderAssignmentCard.tsx for the Trainer System.
@@ -76,8 +77,8 @@ const TrainerAssignmentCard: React.FC<TrainerAssignmentCardProps> = ({
           type="button"
           onClick={handleUnassign}
           disabled={isUnassigning}
-          title="Unassign trainer"
-          aria-label="Unassign trainer"
+          title={`Unassign trainer from ${assignment.horseName}`}
+          aria-label={`Unassign trainer from ${assignment.horseName}`}
           className="p-1.5 text-[var(--text-muted)] hover:text-[var(--role-danger-text)] hover:bg-[var(--role-danger-bg)] rounded transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Trash2 className="w-3.5 h-3.5" />

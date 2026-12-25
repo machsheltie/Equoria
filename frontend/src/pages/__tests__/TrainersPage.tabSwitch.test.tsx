@@ -41,14 +41,14 @@ function trainerHandlers() {
   ];
 }
 
-function renderPage() {
+function renderPage(url = '/trainers') {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
       <MockAuthProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[url]}>
           <TrainersPage />
         </MemoryRouter>
       </MockAuthProvider>
@@ -92,6 +92,44 @@ describe('TrainersPage — manage/hire tab switch (Equoria-o5hub.30)', () => {
       expect(screen.getByTestId('no-trainers-state')).toBeInTheDocument();
       expect(screen.queryByTestId('trainer-list')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('TrainersPage opened from a horse (Equoria-sriba)', () => {
+  const trainer = {
+    id: 10,
+    firstName: 'Bram',
+    lastName: 'Holt',
+    name: 'Bram Holt',
+    starLevel: 'novice',
+    personality: 'patient',
+    sessionRate: 200,
+    careerWeeks: 3,
+    retired: false,
+  };
+
+  it('a player with a trainer can go to them instead of hiring another', async () => {
+    server.use(
+      http.get('*/api/v1/trainers/user/:userId', () =>
+        HttpResponse.json({ success: true, data: [trainer] })
+      ),
+      ...trainerHandlers()
+    );
+    const user = userEvent.setup();
+    renderPage('/trainers?horseId=9');
+
+    const note = await screen.findByTestId('own-trainers-note');
+    expect(note).toHaveTextContent('A trainer can train any number of your horses.');
+    await user.click(screen.getByRole('button', { name: 'Choose one of my trainers' }));
+    expect(await screen.findByTestId('assign-button-10')).toBeInTheDocument();
+    expect(screen.getByTestId('trainer-link-10')).toHaveAttribute('href', '/trainers/10?horseId=9');
+  });
+
+  it('a player with no trainer only sees who can be hired', async () => {
+    server.use(...trainerHandlers());
+    renderPage('/trainers?horseId=9');
+    expect(await screen.findByTestId('trainer-list')).toBeInTheDocument();
+    expect(screen.queryByTestId('own-trainers-note')).not.toBeInTheDocument();
   });
 });
 

@@ -183,6 +183,80 @@ describe('a retired horse refused for staff (Equoria-70gu6)', () => {
   });
 });
 
+/** Equoria-sriba: no assign surface answers a refusal with "check the highlighted fields". */
+describe('every other refused assignment says what is wrong (Equoria-sriba)', () => {
+  const refuse = (path: string, code?: string) =>
+    http.post(`${base}/api/v1/${path}`, () =>
+      HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT', code }, { status: 400 })
+    );
+  const inApp = (node: React.ReactNode) =>
+    render(
+      <QueryClientProvider client={queryClient()}>
+        <BrowserRouter>{node}</BrowserRouter>
+      </QueryClientProvider>
+    );
+  const expectWords = async (words: RegExp) => {
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.queryByText(/highlighted|RAW-SERVER-TEXT/i)).not.toBeInTheDocument();
+  };
+
+  it.each([
+    ['riderAtCapacity', /already rides 20 horses/i],
+    ['horseTooYoung', /too young for a rider/i],
+    ['alreadyOnHorse', /already assigned to this horse/i],
+    [undefined, /pairing didn't go through/i],
+  ])('the rider dashboard, refusal %s', async (code, words) => {
+    server.use(
+      http.get(`${base}/api/v1/riders/user/:userId`, () => HttpResponse.json([rider])),
+      http.get(`${base}/api/v1/riders/assignments`, () => HttpResponse.json([])),
+      refuse('riders/assignments', code)
+    );
+    const user = userEvent.setup();
+    inApp(<MyRidersDashboard userId="user-70gu6" onBrowseMarketplace={() => {}} />);
+    await user.click(await screen.findByTestId('assign-button-501'));
+    await user.click(await screen.findByRole('button', { name: /storm runner/i }));
+    await expectWords(words);
+  });
+
+  it('the horse page rider picker', async () => {
+    server.use(refuse('riders/assignments', 'riderAtCapacity'));
+    const user = userEvent.setup();
+    inApp(
+      <RiderPickerModal
+        isOpen
+        onClose={() => {}}
+        horseId={1}
+        horseName="Thunder"
+        riders={[rider as unknown as Rider]}
+        isLoading={false}
+      />
+    );
+    await user.click(screen.getByText('Ada Vane'));
+    await expectWords(/already rides 20 horses/i);
+  });
+
+  it.each([
+    ['groomAtCapacity', /already cares for 20 horses/i],
+    ['alreadyOnHorse', /already assigned to this horse/i],
+    [undefined, /pairing didn't go through/i],
+  ])('the groom dialog, refusal %s', async (code, words) => {
+    server.use(refuse('groom-assignments', code));
+    const user = userEvent.setup();
+    inApp(
+      <AssignGroomModal
+        isOpen
+        onClose={() => {}}
+        horseId={1}
+        horseName="Thunder"
+        availableGrooms={[groom]}
+      />
+    );
+    await user.click(screen.getByRole('radio', { name: /sarah johnson/i }));
+    await user.click(screen.getByRole('button', { name: /^assign groom$/i }));
+    await expectWords(words);
+  });
+});
+
 /** The picker, reading the riders the way the horse page does. */
 const RiderPicker = () => {
   const { data, isLoading, refetch } = useUserRiders('user-8ohk0');

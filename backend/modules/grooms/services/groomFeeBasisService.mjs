@@ -15,6 +15,7 @@ import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { liveAgeBelowClauses } from '../../../utils/horseAge.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
+import { staffAssignRefusal } from '../../../errors/staffAssignRefusalCodes.mjs';
 
 /**
  * The most horses one groom may be working at a time. Enforced where assignments
@@ -188,7 +189,9 @@ export async function assertGroomHasRoomForAnotherHorse(client, groomId, groomNa
     where: { groomId, isActive: true },
   });
   if (active >= maxHorsesPerGroom) {
-    throw new Error(atCapacityMessage(groomName));
+    throw Object.assign(new Error(atCapacityMessage(groomName)), {
+      code: staffAssignRefusal.groomAtCapacity,
+    });
   }
 }
 

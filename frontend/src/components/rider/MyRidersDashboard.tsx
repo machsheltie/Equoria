@@ -13,7 +13,11 @@
 import React, { useState } from 'react';
 import { Users, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { actionMessageFor, assignStaffRefusalCodes } from '@/lib/http/actionMessage';
+import {
+  actionMessageFor,
+  assignStaffRefusalCodes,
+  assignStaffRefused,
+} from '@/lib/http/actionMessage';
 import { SkeletonBase } from '@/components/ui/SkeletonCard';
 import { ErrorState, InlineError } from '@/components/ui/state';
 import RiderPersonalityBadge from './RiderPersonalityBadge';
@@ -463,7 +467,7 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
             {assignMutation.isError && (
               <div className="mt-3">
                 <InlineError
-                  message={`Could not assign the rider. ${actionMessageFor(assignMutation.error, {}, assignStaffRefusalCodes)}`}
+                  message={`Could not assign the rider. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes)}`}
                 />
               </div>
             )}

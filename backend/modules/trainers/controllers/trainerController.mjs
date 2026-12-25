@@ -8,6 +8,7 @@ import logger from '../../../utils/logger.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { publicStaffRow, staffLabels } from '../../../utils/staffPublicView.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { staffAssignRefusal } from '../../../errors/staffAssignRefusalCodes.mjs';
 // Equoria-6p398.14 follow-up: a retired horse (21+, not in foal) is given no new trainer.
 import { assertHorseTakesNewStaffTx, openStaffFamiliarityTx } from '../../horses/index.mjs';
 import { getTrainerRosterCap } from '../config/trainerConfig.mjs';
@@ -18,10 +19,14 @@ import { getTrainerRosterCap } from '../config/trainerConfig.mjs';
  *
  * @param {number} status
  * @param {string} message
+ * @param {string|null} [code] - machine-readable refusal code
  */
-function httpError(status, message) {
+function httpError(status, message, code = null) {
   const error = new Error(message);
   error.status = status;
+  if (code) {
+    error.code = code;
+  }
   return error;
 }
 
@@ -157,23 +162,14 @@ export async function assignTrainer(req, res) {
   const userId = req.user.id;
   const { trainerId, horseId, notes } = req.body;
   try {
-    // Equoria-bvddn.8: the "does this trainer already have an active
-    // assignment?" read and the deactivate-then-create write were two
-    // separate, unwrapped statements. Two concurrent assign requests for the
-    // SAME trainer but DIFFERENT horses could both read "no active
-    // assignment" before either committed, then both insert — the DB's only
-    // constraint here (the kccmt partial unique index) is scoped to the
-    // (trainerId, horseId) PAIR, so it stops double-booking the same horse
-    // but not the trainer going active on two horses at once. Mirrors
-    // riderController.mjs's assignRider pattern: everything below runs
-    // inside one transaction, and the trainer row is re-written (touching
-    // its own `updatedAt`) BEFORE the "already assigned" read so that read
-    // is serialized against any concurrent transaction for the same
-    // trainerId — the second waits for the first's row lock and then
-    // observes its committed result. Unlike Horse.rider, there is no
-    // Horse.trainer field to write, so — unlike the rider flow — there is no
-    // Horse-row lock step here; lock order stays User -> Horse (read-only
-    // ownership check) -> staff row (the trainer-row lock).
+    // A trainer trains any number of the player's horses (owner ruling 2026-12-25,
+    // chat-1225-trainers, Equoria-sriba; old contract: one). A horse has one trainer,
+    // and a trainer and horse are together once. Everything runs in one transaction,
+    // locking the horse row and then the trainer row (User -> Horse -> staff):
+    //   - the horse lock makes two assigns of one horse take turns, so the second sees
+    //     the first's row and either replaces it or is refused as the same pair;
+    //   - the trainer lock makes an assign and the trainer leaving take turns
+    //     (Equoria-n7mxo), so no horse is left with a trainer who is gone.
     const assignment = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
         const trainer = await tx.trainer.findFirst({ where: { id: trainerId, userId } });
@@ -183,14 +179,14 @@ export async function assignTrainer(req, res) {
 
         // Equoria-oey96.24: retired trainers cannot be assigned (PRD-06 §2.3).
         // A retired trainer the player owns IS found, so reject with a
-        // distinct 400 (a business-rule rejection, matching the sibling
-        // "already assigned to a horse" 400 below) rather than folding it
-        // into the 404 not-found path. The UI already hides retired trainers
+        // distinct 400 (a business-rule rejection, like "already assigned to
+        // this horse" below) rather than folding it into the 404 not-found
+        // path. The UI already hides retired trainers
         // (getUserTrainers filters retired:false); this is the
         // assign-endpoint boundary enforcement so a direct API call cannot
         // bypass the display-layer filter.
         if (trainer.retired) {
-          throw httpError(400, 'Cannot assign a retired trainer');
+          throw httpError(400, 'Cannot assign a retired trainer', staffAssignRefusal.staffRetired);
         }
 
         // Equoria-j8s5c: LOCK the owned Horse row (lock order User -> Horse ->
@@ -208,10 +204,8 @@ export async function assignTrainer(req, res) {
         // trainer — 400 'horseRetired'. The horse row is already locked above.
         await assertHorseTakesNewStaffTx(tx, horseId);
 
-        // Lock the trainer row (real write — touches `updatedAt`) BEFORE the
-        // existing-assignment read below, so a concurrent assign request for
-        // this same trainerId blocks here until this transaction commits,
-        // then re-reads the now-committed state instead of racing it.
+        // Lock the trainer row (real write — touches `updatedAt`), so a dismissal or
+        // retirement of this trainer waits for this assignment and then ends it.
         // Equoria-n7mxo: the write re-checks the player and `retired`, because the
         // trainer may have left since the read above.
         const lockedTrainer = await tx.trainer.updateMany({
@@ -224,15 +218,22 @@ export async function assignTrainer(req, res) {
             select: { id: true },
           });
           throw stillHeld
-            ? httpError(400, 'Cannot assign a retired trainer')
+            ? httpError(400, 'Cannot assign a retired trainer', staffAssignRefusal.staffRetired)
             : httpError(404, 'Trainer not found');
         }
 
-        const existingAssignment = await tx.trainerAssignment.findFirst({
-          where: { trainerId, isActive: true },
+        // The same pair again writes nothing: the running assignment keeps its row and
+        // its start day.
+        const samePair = await tx.trainerAssignment.findFirst({
+          where: { trainerId, horseId, isActive: true },
+          select: { id: true },
         });
-        if (existingAssignment) {
-          throw httpError(400, 'Trainer is already assigned to a horse. Unassign first.');
+        if (samePair) {
+          throw httpError(
+            400,
+            'This trainer is already assigned to this horse.',
+            staffAssignRefusal.alreadyOnHorse,
+          );
         }
 
         // Deactivate existing trainer on this horse
