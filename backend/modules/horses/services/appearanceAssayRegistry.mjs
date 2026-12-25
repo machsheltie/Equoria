@@ -35,7 +35,11 @@
 
 import { getVariant } from './appearanceVariantRegistry.mjs';
 import { validateAppearanceGenome } from './appearanceGenome.mjs';
-import { buildAssayEntry, rawAssayEntries } from './appearanceAssayData.mjs';
+import {
+  buildAssayEntry,
+  rawAssayEntries,
+  rawProviderAssayObservations,
+} from './appearanceAssayData.mjs';
 
 export { buildAssayEntry };
 
@@ -78,6 +82,16 @@ export function createAssayRegistry(entries) {
 }
 
 export const assayRegistry = createAssayRegistry(rawAssayEntries);
+
+/** Primary source observations; not entries in the disclosure gate. */
+export const providerAssayObservations = deepFreeze(rawProviderAssayObservations);
+
+/** List dated provider observations without treating a listing as eligibility. */
+export function listProviderAssayObservationsForTarget(targetId) {
+  return typeof targetId === 'string'
+    ? providerAssayObservations.filter(observation => observation.targetIds.includes(targetId))
+    : [];
+}
 
 /**
  * Retrieve a frozen AssayRegistryEntry by assayId, or null when unknown.
