@@ -179,6 +179,18 @@ export function isPreSessionAuthEndpoint(endpoint: string): boolean {
   );
 }
 
+/**
+ * The addresses that renew the sign-in: a 401 from one is its own answer, and
+ * renewing for it would never end. Whole addresses, not a word inside one
+ * (Equoria-srg56): the groom and trainer marketplaces end in /refresh too.
+ */
+const renewalEndpoints = ['/api/v1/auth/refresh-token', '/api/v1/auth/refresh'];
+
+function isRenewalEndpoint(endpoint: string): boolean {
+  const [pathOnly] = endpoint.split(/[?#]/);
+  return renewalEndpoints.includes(pathOnly);
+}
+
 export async function getCsrfToken(): Promise<string> {
   if (authSessionState.csrfToken) return authSessionState.csrfToken;
   if (authSessionState.csrfFetching) return authSessionState.csrfFetching;
@@ -334,8 +346,8 @@ async function send<T>(
     if (response.status === 401 && retryCount === 0 && !isPreSessionAuthEndpoint(endpoint)) {
       // The 401 itself is the whole answer; read its body so the request ends.
       await releaseBody(response);
-      // Don't retry refresh endpoint itself
-      if (!endpoint.includes('/refresh')) {
+      // A renewal call never renews itself
+      if (!isRenewalEndpoint(endpoint)) {
         const renewal = await refreshAccessToken();
         if (renewal.state === 'renewed') {
           // Retry the original request
