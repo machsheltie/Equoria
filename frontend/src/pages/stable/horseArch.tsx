@@ -2,6 +2,9 @@
  * HorseArch — a horse's head and neck in a gold arch against the night, or its
  * initial when there is no picture of it (Equoria-7ho8q.6.5; Q-DESK-1108 A).
  * It is as large as the class it is given says; it says nothing aloud.
+ *
+ * No decoding="async" on the picture: Chrome then leaves some arches empty until
+ * something near them moves, as it did in the list (RosterLedger).
  */
 import type { CSSProperties } from 'react';
 import type { HorseListItemDto } from '@/lib/api-client';
@@ -30,7 +33,6 @@ export function HorseArch({ horse, className = '' }: HorseArchProps) {
             src={src}
             alt=""
             loading="lazy"
-            decoding="async"
             draggable={false}
             onError={handleError}
           />
