@@ -321,7 +321,7 @@ async function unpainted(page: Page): Promise<string[]> {
     })
   );
   expect(pictures.length).toBeGreaterThan(10);
-  const shoot = async () => (await page.screenshot({ animations: 'disabled' })).toString('base64');
+  const shoot = async () => (await page.screenshot()).toString('base64');
   const withThem = await shoot();
   const hidden = await page.addStyleTag({
     content: '.stable-scene img, .stable-arch__horse { visibility: hidden !important; }',
@@ -369,9 +369,14 @@ for (const screen of [
   }) => {
     test.setTimeout(120_000);
     const missing: string[] = [];
-    // Which one stays empty changes from load to load.
+    // The hungry ones have their cards far down the page: only such a horse stayed empty in
+    // Tonight's Care, and in about half of the loads.
+    const farDown = withCoats().map((horse, index) => ({
+      ...horse,
+      lastFedDate: daysAgo(index >= 50 ? 2 : 0),
+    }));
     for (let load = 1; load <= 8; load += 1) {
-      await open(page, screen, answersOf({ ...stable, horses: withCoats() }));
+      await open(page, screen, answersOf({ ...stable, horses: farDown }));
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1500);
       missing.push(...(await unpainted(page)).map((name) => `load ${load}: ${name}`));
