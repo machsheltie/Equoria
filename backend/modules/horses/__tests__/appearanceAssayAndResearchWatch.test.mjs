@@ -12,6 +12,8 @@ import { describe, it, expect } from '@jest/globals';
 import {
   assayRegistryVersion,
   assayRegistry,
+  providerAssayObservations,
+  listProviderAssayObservationsForTarget,
   getAssay,
   listAssaysForTarget,
   evaluateAssayForDisclosure,
@@ -379,5 +381,76 @@ describe('research-watch registry (§18.3) and q410 owner-excluded biological re
     });
     expect(registryAuthorityReconciliations.slc24a5TigerEyeEvidenceTier.followedTier).toBe('bStrongAssociation');
     expect(registryAuthorityReconciliations.slc45a2SnowdropFounderScope.ownerRulings).toContain('q322');
+  });
+});
+
+describe('dated provider observations (Equoria-m81nh)', () => {
+  const observation = id => providerAssayObservations.find(item => item.observationId === id);
+
+  it('stores source-cited observations without turning them into disclosure-eligible entries', () => {
+    expect(Object.isFrozen(providerAssayObservations)).toBe(true);
+    expect(new Set(providerAssayObservations.map(item => item.observationId)).size).toBe(
+      providerAssayObservations.length,
+    );
+    for (const item of providerAssayObservations) {
+      expect(Object.isFrozen(item.targetIds)).toBe(true);
+      expect(item.observedOn).toBe('2026-12-25');
+      expect(item.source).toMatch(/^https:\/\//);
+      expect(item.assayVersion).toBeNull();
+      expect(item.effectiveFrom).toBeNull();
+      expect(getAssay(item.observationId)).toBeNull();
+      for (const targetId of item.targetIds) {
+        expect(getVariant(targetId)).not.toBeNull();
+      }
+    }
+    expect(listProviderAssayObservationsForTarget(null)).toEqual([]);
+    expect(listProviderAssayObservationsForTarget('CURLY_KRT25').map(item => item.observationId))
+      .toEqual(['gluckCurly', 'laboklinCurly8298']);
+    expect(observation('laboklinCurly8298')).toMatchObject({ serviceId: '8298', method: 'sequencing' });
+    expect(evaluateAssayForDisclosure('unverifiedCurlyKrt25V1', { asOfDate: '2026-12-25' }))
+      .toMatchObject({ eligible: false, reason: 'availabilityUnknown' });
+  });
+
+  it('records panel exclusivity, separate registry policy, and both unresolved KIT arrangements', () => {
+    const panel = observation('vglAphaWhitePatternPanel');
+    const routine = observation('vglDominantWhite');
+    expect(panel.panelExclusiveTargetIds).toEqual(['KIT_W31', 'KIT_W32', 'KIT_W34', 'KIT_W35']);
+    for (const targetId of panel.panelExclusiveTargetIds) {
+      expect(panel.targetIds).toContain(targetId);
+      expect(routine.targetIds).not.toContain(targetId);
+    }
+    expect(routine.knownCis).toContainEqual(['KIT_W20', 'KIT_W22']);
+    expect(panel.knownCis).toContainEqual(['KIT_W19', 'KIT_W34']);
+    expect(panel.unresolvedResult.alternatives).toEqual([
+      [['KIT_W32', 'KIT_W35'], []],
+      [['KIT_W32'], ['KIT_W35']],
+    ]);
+    for (const targetId of ['KIT_W13', 'PAX3_SW4']) {
+      expect(panel.targetIds).toContain(targetId);
+      expect(panel.registrationPolicy.testedButNotRecognized).toContain(targetId);
+      expect(panel.registrationPolicy.recognizedTargetIds).not.toContain(targetId);
+    }
+  });
+
+  it('retains four-copy gray ambiguity, noncausal marker observations, and candidate restrictions', () => {
+    expect(observation('vglGrayCopyNumber').unresolvedResult.alternatives).toEqual([
+      ['G1', 'G3'], ['G2', 'G2'],
+    ]);
+    expect(observation('etalonRoanMarkers')).toMatchObject({
+      targetKind: 'linkedMarker',
+      targetIds: ['KIT_RN1', 'KIT_RN2', 'KIT_RN3'],
+    });
+    expect(observation('etalonW37Announcement').offerStatus).toBe('researchAnnouncement');
+    expect(observation('etalonW38AndW39Listings').offerStatus).toBe('listingOnly');
+    expect(getResearchWatchEntry('kitW37ToW39Emerging')).toMatchObject({
+      lastReviewed: '2026-12-25',
+      evidenceTier: 'cCandidate',
+      promotedToCausalAllele: false,
+      canEnterFoundationGeneration: false,
+      canEnterDnaTestResults: false,
+    });
+    for (const assayId of ['unverifiedKitW37V1', 'unverifiedKitW38V1', 'unverifiedKitW39V1']) {
+      expect(evaluateAssayForDisclosure(assayId, { asOfDate: '2026-12-25' }).eligible).toBe(false);
+    }
   });
 });
