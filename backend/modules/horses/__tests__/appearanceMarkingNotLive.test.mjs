@@ -9,7 +9,7 @@
 
 import { describe, it, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
-import { productionFiles, relativeProductionPath as relativePath } from './appearanceNotLiveTestUtils.mjs';
+import { importersOf, productionFiles, relativeProductionPath as relativePath } from './appearanceNotLiveTestUtils.mjs';
 
 const markingModule = /appearanceMarking(Geometry|Model|Record)/;
 const files = productionFiles();
@@ -45,7 +45,14 @@ describe('the ordinary-white model is never on a live path', () => {
       // Equoria-8xxnf.16: the record's reading half, split out of it.
       'modules/horses/services/appearanceTendencyRecordReader.mjs',
       'modules/horses/services/appearanceWhitePatternResolver.mjs',
+      // Equoria-8xxnf.38: a newborn's markings and hidden white made together, dark until the cutover.
+      'modules/horses/services/birthMarkings.mjs',
     ]);
+  });
+
+  it('no production file uses the birth markings yet (Equoria-8xxnf.38)', () => {
+    expect(files.map(relativePath)).toContain('modules/horses/services/birthMarkings.mjs');
+    expect(importersOf(files, 'birthMarkings')).toEqual([]);
   });
 
   it('the horses barrel exports none of it', async () => {
@@ -60,6 +67,8 @@ describe('the ordinary-white model is never on a live path', () => {
       'classifyFaceMask',
       'classifyLegMask',
       'ordinaryWhitePriorMeans',
+      'founderBirthMarkings',
+      'foalBirthMarkings',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }
