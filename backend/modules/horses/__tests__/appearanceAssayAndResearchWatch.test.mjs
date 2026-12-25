@@ -401,14 +401,63 @@ describe('dated provider observations (Equoria-m81nh)', () => {
       expect(getAssay(item.observationId)).toBeNull();
       for (const targetId of item.targetIds) {
         expect(getVariant(targetId)).not.toBeNull();
+        const kind = item.targetKindExceptions[targetId] ?? item.targetKind;
+        expect(allowedTargetKinds.has(kind)).toBe(true);
+        for (const entry of listAssaysForTarget(targetId)) {
+          expect({ targetId, kind }).toEqual({ targetId, kind: entry.targetKind });
+        }
       }
     }
     expect(listProviderAssayObservationsForTarget(null)).toEqual([]);
-    expect(listProviderAssayObservationsForTarget('CURLY_KRT25').map(item => item.observationId))
-      .toEqual(['gluckCurly', 'laboklinCurly8298']);
+    expect(listProviderAssayObservationsForTarget('CURLY_KRT25').map(item => item.observationId)).toEqual([
+      'gluckCurly',
+      'laboklinCurly8298',
+    ]);
     expect(observation('laboklinCurly8298')).toMatchObject({ serviceId: '8298', method: 'sequencing' });
-    expect(evaluateAssayForDisclosure('unverifiedCurlyKrt25V1', { asOfDate: '2026-12-25' }))
-      .toMatchObject({ eligible: false, reason: 'availabilityUnknown' });
+    expect(evaluateAssayForDisclosure('unverifiedCurlyKrt25V1', { asOfDate: '2026-12-25' })).toMatchObject({
+      eligible: false,
+      reason: 'availabilityUnknown',
+    });
+  });
+
+  it('claims a current offer only for a page read live, and cites an archived copy otherwise', () => {
+    for (const item of providerAssayObservations) {
+      if (item.readFrom === 'livePage') {
+        expect(item.archivedOn).toBeNull();
+        expect(item.archiveSource).toBeNull();
+      } else {
+        expect(item.readFrom).toBe('archivedCopy');
+        expect(item.offerStatus).not.toBe('offered');
+        expect(item.archivedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        const stampDate = item.archivedOn.replaceAll('-', '');
+        expect(item.archiveSource).toMatch(new RegExp(`^https://web\\.archive\\.org/web/${stampDate}\\d{6}/https://`));
+        expect(item.archiveSource.endsWith(`/${item.source}`)).toBe(true);
+      }
+    }
+    expect(
+      Object.fromEntries(
+        providerAssayObservations.map(item => [item.observationId, [item.readFrom, item.offerStatus]]),
+      ),
+    ).toEqual({
+      vglDominantWhite: ['archivedCopy', 'unknown'],
+      vglAphaWhitePatternPanel: ['archivedCopy', 'unknown'],
+      vglGrayCopyNumber: ['archivedCopy', 'unknown'],
+      gluckCurly: ['livePage', 'offered'],
+      laboklinCurly8298: ['livePage', 'offered'],
+      vglBrindle1: ['archivedCopy', 'unknown'],
+      etalonRoanMarkers: ['archivedCopy', 'unknown'],
+      etalonSplash9And10: ['archivedCopy', 'unknown'],
+      etalonEdenWhites: ['archivedCopy', 'unknown'],
+      etalonW37Announcement: ['archivedCopy', 'researchAnnouncement'],
+      etalonW37ToW39Listings: ['archivedCopy', 'listingOnly'],
+    });
+    expect(observation('etalonSplash9And10').publicationDate).toBe('2023-07-13');
+    expect(observation('etalonEdenWhites')).toMatchObject({
+      publicationDate: '2024-03-19',
+      source:
+        'https://m.etalondx.com/news-media/etalon-equine-genetics-discovers-three-new-white-marking-variants-in-a-new-gene/',
+    });
+    expect(assayRegistryVersion).toBe(3);
   });
 
   it('records panel exclusivity, separate registry policy, and both unresolved KIT arrangements', () => {
@@ -425,6 +474,28 @@ describe('dated provider observations (Equoria-m81nh)', () => {
       [['KIT_W32', 'KIT_W35'], []],
       [['KIT_W32'], ['KIT_W35']],
     ]);
+    expect(panel.registrationPolicy.recognizedTargetIds).toEqual([
+      'KIT_W5',
+      'KIT_W10',
+      'KIT_W20',
+      'KIT_W22',
+      'KIT_W31',
+      'KIT_W32',
+      'KIT_W34',
+      'KIT_W35',
+      'KIT_TO',
+      'KIT_SB1',
+      'EDNRB_O',
+      'MITF_SW1',
+      'PAX3_SW2',
+      'MITF_SW3',
+      'MITF_SW5',
+      'MITF_SW6',
+      'MITF_SW7',
+      'MITF_SW8',
+    ]);
+    expect(panel.targetKindExceptions).toEqual({ KIT_TO: 'structuralVariant' });
+    expect(panel.notes).toMatch(/two copies of W31 as predicted embryonic lethal/);
     for (const targetId of ['KIT_W13', 'PAX3_SW4']) {
       expect(panel.targetIds).toContain(targetId);
       expect(panel.registrationPolicy.testedButNotRecognized).toContain(targetId);
@@ -434,14 +505,30 @@ describe('dated provider observations (Equoria-m81nh)', () => {
 
   it('retains four-copy gray ambiguity, noncausal marker observations, and candidate restrictions', () => {
     expect(observation('vglGrayCopyNumber').unresolvedResult.alternatives).toEqual([
-      ['G1', 'G3'], ['G2', 'G2'],
+      ['G1', 'G3'],
+      ['G2', 'G2'],
     ]);
     expect(observation('etalonRoanMarkers')).toMatchObject({
       targetKind: 'linkedMarker',
       targetIds: ['KIT_RN1', 'KIT_RN2', 'KIT_RN3'],
     });
+    expect(observation('vglGrayCopyNumber').targetKind).toBe('copyNumber');
+    expect(observation('vglBrindle1').providerBreedScope).toEqual(['Quarter Horse', 'Paint Horse']);
     expect(observation('etalonW37Announcement').offerStatus).toBe('researchAnnouncement');
-    expect(observation('etalonW38AndW39Listings').offerStatus).toBe('listingOnly');
+    expect(observation('etalonW37ToW39Listings')).toMatchObject({
+      offerStatus: 'listingOnly',
+      targetIds: ['KIT_W37', 'KIT_W38', 'KIT_W39'],
+      source: 'https://etalondx.com/horse-genetics/horse-color/dominant-white-37-w37/',
+    });
+    expect(listProviderAssayObservationsForTarget('KIT_W37').map(item => item.observationId)).toEqual([
+      'etalonW37Announcement',
+      'etalonW37ToW39Listings',
+    ]);
+    for (const number of [37, 38, 39]) {
+      expect(getResearchWatchEntry('kitW37ToW39Emerging').sources).toContainEqual(
+        expect.stringMatching(new RegExp(`/dominant-white-${number}-w${number}/$`)),
+      );
+    }
     expect(getResearchWatchEntry('kitW37ToW39Emerging')).toMatchObject({
       lastReviewed: '2026-12-25',
       evidenceTier: 'cCandidate',

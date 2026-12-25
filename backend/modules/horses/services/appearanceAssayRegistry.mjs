@@ -43,7 +43,7 @@ import {
 
 export { buildAssayEntry };
 
-export const assayRegistryVersion = 2;
+export const assayRegistryVersion = 3;
 
 const allowedCallKindsByTargetKind = Object.freeze({
   directVariant: new Set(['SNV', 'INDEL', 'INSERTION']),

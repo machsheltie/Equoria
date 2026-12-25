@@ -165,13 +165,14 @@ const watchEntries = [
       '2025 reports of W37 (Anglo-Arabian/Zangersheide family in cis with W35), W38 (small Warmblood family), and W39 (single stock-type mare) with in-silico predicted impact.',
     unknowns: 'Homozygous viability, penetrance distributions, and broader population prevalence.',
     currentEquoriaBehavior:
-      'Lineage-bound candidate records (W37 generated only as KIT_W35_W37); W38/W39 provider trait listings recorded as non-gating observations, W37 dedicated commercial offer not verified. No disclosure or founder promotion.',
+      'Lineage-bound candidate records (W37 generated only as KIT_W35_W37). W37, W38 and W39 each have a provider trait page, read as an archived copy and recorded as a non-gating observation; no dedicated commercial offer is verified. No disclosure or founder promotion.',
     promotionRequirement:
       'Independent family segregation and expanded birth/zygosity observations.',
     sources: [
       'Obradovic 2025, PMID 40218308, PMC11987815',
-      'https://m.etalondx.com/horse-genetics/horse-color/dominant-white-38-w38/',
-      'https://m.etalondx.com/horse-genetics/horse-color/dominant-white-39-w39/',
+      'https://web.archive.org/web/20260426155054/https://etalondx.com/horse-genetics/horse-color/dominant-white-37-w37/',
+      'https://web.archive.org/web/20260426155053/https://etalondx.com/horse-genetics/horse-color/dominant-white-38-w38/',
+      'https://web.archive.org/web/20260426155055/https://etalondx.com/horse-genetics/horse-color/dominant-white-39-w39/',
     ],
     lastReviewed: '2026-12-25',
     relatedVariantIds: ['KIT_W37', 'KIT_W38', 'KIT_W39'],
