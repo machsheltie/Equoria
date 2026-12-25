@@ -10,9 +10,10 @@
  *     Q-DESK-591). Everything else keeps today's rules: bloody shoulder, snowflake,
  *     frost, body white, sooty, flaxen, pangare, rabicano, sparse mane and tail.
  *
- * The hidden white knows no breed limits, so a foal's words are then held to its breed's
- * white legs and to the face white its sex may have (Q-DESK-964 A). When that changes a
- * word, the hidden white is built again for the limited words.
+ * The hidden white knows no breed limits, so a foal's words are then held to the marks its
+ * breed has (Q-DESK-1143 A, see reachableWords), to its breed's white legs and to the face
+ * white its sex may have (Q-DESK-964 A). When that changes a word, the hidden white is
+ * built again for the limited words.
  *
  * When a foal's hidden white cannot be built (a parent has none yet, or the second build
  * fails), the foal shows today's inherited face and legs under the same limits, and its
@@ -30,10 +31,17 @@ import {
   ordinaryWhiteLabelsOf,
 } from './appearanceMarkingRecord.mjs';
 import {
+  faceMarkingDefaults,
+  faceMarkingLadder,
   generateMarkings,
   inheritMarkings,
+  legMarkingDefaults,
+  legMarkingLadder,
   limitFaceToSex,
   limitMarkedLegs,
+  parentWhiteEnhancementLevel,
+  stepMarking,
+  whiteEnhancementLevel,
 } from './markingGenerationService.mjs';
 
 /**
@@ -81,6 +89,48 @@ function wordsOf(development) {
   };
 }
 
+/** Whether a parent is known to be of another breed than the foal. */
+const isOfAnotherBreed = (parent, breedId) =>
+  Number.isInteger(breedId) && Number.isInteger(parent.breedId) && parent.breedId !== breedId;
+
+/**
+ * The marks the live game could give a foal: those its breed's table gives a chance, each
+ * also with the foal's own W20 white added a step at a time, so white from a gene it
+ * carries is not lost. The live game copies a parent's mark whatever the foal's breed, so a
+ * foal with a parent of another breed may also have the marks either parent shows, without
+ * the parent's W20 white and with its own. A purebred foal never may (Q-DESK-1143 A).
+ *
+ * @param {object|null|undefined} markingBias
+ * @param {object|null} colorGenotype - the foal's
+ * @param {object[]} givers - the parents whose shown marks it may have too
+ * @returns {{ face: Set<string>, legs: (leg: string) => Set<string> }}
+ */
+function reachableWords(markingBias, colorGenotype, givers) {
+  const ownWhite = whiteEnhancementLevel(colorGenotype);
+  const steps = (word, ladder, parentWhite) =>
+    Array.from({ length: ownWhite + 1 }, (_, step) =>
+      stepMarking(word, ladder, step - parentWhite),
+    );
+  const reach = (table, ladder, shownBy) =>
+    new Set([
+      'none',
+      ...Object.keys(table)
+        .filter(word => table[word] > 0)
+        .flatMap(word => steps(word, ladder, 0)),
+      ...givers.flatMap(({ phenotype, colorGenotype: genes }) =>
+        steps(shownBy(phenotype), ladder, parentWhiteEnhancementLevel(phenotype, genes)),
+      ),
+    ]);
+  const legChance =
+    markingBias?.legsGeneralProbability ?? legMarkingDefaults.legsGeneralProbability;
+  const legTable =
+    markingBias?.legSpecificProbabilities ?? legMarkingDefaults.legSpecificProbabilities;
+  return {
+    face: reach(markingBias?.face ?? faceMarkingDefaults, faceMarkingLadder, p => p.faceMarking),
+    legs: leg => reach(legChance > 0 ? legTable : {}, legMarkingLadder, p => p.legMarkings?.[leg]),
+  };
+}
+
 const sameWords = (a, b) =>
   a.faceMarking === b.faceMarking &&
   Object.keys(a.legMarkings).every(leg => a.legMarkings[leg] === b.legMarkings[leg]);
@@ -93,7 +143,10 @@ const sameWords = (a, b) =>
  * from its breed, under the breed's leg limit for its sex (Q-DESK-701 B); a foal of
  * marked parents follows the ordinary limit.
  *
- * @param {{ sire: object, dam: object, breedName?: string, breedGeneticProfile: object|null,
+ * `breedId` and each parent's own `breedId` tell a foal with a parent of another breed;
+ * without them the foal counts as purebred, the stricter rule.
+ *
+ * @param {{ sire: object, dam: object, breedId?: number, breedName?: string, breedGeneticProfile: object|null,
  *   colorName: string|null, colorGenotype: object|null, sex: string,
  *   relatedness?: { sireInbreeding?: number, damInbreeding?: number },
  *   rng: () => number, hiddenRng: () => number }} input
@@ -102,6 +155,7 @@ const sameWords = (a, b) =>
 export function foalBirthMarkings({
   sire,
   dam,
+  breedId,
   breedName,
   breedGeneticProfile,
   colorName,
@@ -123,7 +177,29 @@ export function foalBirthMarkings({
         breedName,
       )
     : generateMarkings(...liveArgs, legLimitSex, breedName);
-  const live = limitFaceToSex(rolled, breedGeneticProfile, sex);
+
+  const markingBias = breedGeneticProfile?.markingBias;
+  const isCrossbred = [sire, dam].some(parent => isOfAnotherBreed(parent, breedId));
+  const reachable = reachableWords(
+    markingBias,
+    colorGenotype,
+    isCrossbred && inheritsMarkings ? [sire, dam] : [],
+  );
+  /** Left-out marks first, so they never use up one of the breed's white legs. */
+  const limit = words => {
+    const legMarkings = Object.fromEntries(
+      Object.entries(words.legMarkings).map(([leg, word]) => [
+        leg,
+        reachable.legs(leg).has(word) ? word : 'none',
+      ]),
+    );
+    const faceMarking = reachable.face.has(words.faceMarking) ? words.faceMarking : 'none';
+    return {
+      ...limitFaceToSex({ ...words, faceMarking }, breedGeneticProfile, sex),
+      legMarkings: limitMarkedLegs(legMarkings, markingBias, legLimitSex),
+    };
+  };
+  const live = limit(rolled);
 
   const build = liveMarkings =>
     buildInheritedOrdinaryWhite({
@@ -140,10 +216,7 @@ export function foalBirthMarkings({
     return { markings: live, ...free };
   }
   const drawn = wordsOf(free.development);
-  const limited = {
-    ...limitFaceToSex(drawn, breedGeneticProfile, sex),
-    legMarkings: limitMarkedLegs(drawn.legMarkings, breedGeneticProfile?.markingBias, legLimitSex),
-  };
+  const limited = limit(drawn);
   const white = sameWords(drawn, limited) ? free : build(limited);
   const markings = white.ordinaryWhite.status === 'current' ? { ...live, ...limited } : live;
   return { markings, ...white };
