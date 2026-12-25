@@ -33,12 +33,8 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GameDialog, GameDialogContent, GameDialogTitle } from '@/components/ui/game/GameDialog';
-import {
-  useTrainingEligibility,
-  useTrainingSession,
-  useTrainingStatus,
-} from '@/hooks/api/useTraining';
-import { useHorseTrainer } from '@/hooks/api/useTrainers';
+import { useTrainAtShownFee } from '@/hooks/api/useTrainAtShownFee';
+import { useTrainingEligibility, useTrainingStatus } from '@/hooks/api/useTraining';
 import Currency from '@/components/ui/Currency';
 import { InlineError } from '@/components/ui/state';
 import { Button } from '@/components/ui/button';
@@ -94,11 +90,11 @@ const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionMo
     isFetching: checking,
     refetch: checkEligibility,
   } = useTrainingEligibility(horse.id, discipline);
-  const { mutateAsync: runTraining, isPending: isTraining } = useTrainingSession();
   // Equoria-yucph: the assigned trainer's per-session fee is the one charge this
   // click makes, so it goes on the button. No trainer read yet (or none assigned)
-  // shows no price; the server stays the authority on what is charged.
-  const { fee: trainerFee } = useHorseTrainer(horse.id);
+  // shows no price. The press sends the fee shown, and only that is ever charged
+  // (Equoria-6ylxn.3): any other is refused, and the button then shows the fee now.
+  const { train, isTraining, fee: trainerFee } = useTrainAtShownFee(horse.id);
 
   // Equoria-i6lbj: the gain comes from the server's status for this horse (the
   // same figure the training transaction adds), so a revealed Eager Learner's +6
@@ -170,7 +166,7 @@ const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionMo
   const handleTrain = async () => {
     try {
       setErrorMessage(null);
-      const result = await runTraining({ horseId: horse.id, discipline });
+      const result = await train(discipline);
       onCompleted?.(result);
       // The popup closes; the row on the page shows the new state (q173).
       onClose();

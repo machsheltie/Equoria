@@ -36,6 +36,11 @@ export interface TrainingRequest {
   discipline: string;
 }
 
+/** One press of Train: `price` is the fee its button shows, null when it shows none. */
+export interface TrainingPress extends TrainingRequest {
+  price: number | null;
+}
+
 export interface TrainingEligibility {
   eligible: boolean;
   reason?: string;

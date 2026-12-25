@@ -4,6 +4,7 @@ import {
   getTrainableHorses,
   activeTrainingCooldownEnd,
 } from '../services/trainingModelService.mjs';
+import { PriceChangedError, sendPriceChanged } from '../../economy/index.mjs';
 import { getHorseById } from '../../horses/index.mjs';
 import { commitTrainingSession } from '../services/trainingSessionTx.mjs';
 import { disciplineGainBreakdown } from '../services/eagerLearnerTraining.mjs';
@@ -170,9 +171,10 @@ const refusal = (reason, code = null) => ({
  * Train a horse in a specific discipline (with eligibility validation and trait effects)
  * @param {number} horseId - ID of the horse to train
  * @param {string} discipline - Discipline to train in
- * @param {{ actorUserId?: string }} [options] - actorUserId: the player who pressed
- *   Train. They pay, and the session runs only while they still own the horse
- *   (Equoria-kiwe5). Omitted by internal callers: the horse's owner is used.
+ * @param {{ actorUserId?: string, shownPrice?: unknown }} [options] - actorUserId: the
+ *   player who pressed Train. They pay, and the session runs only while they still own the
+ *   horse (Equoria-kiwe5). Omitted by internal callers: the horse's owner is used.
+ *   shownPrice: the fee on the pressed button; internal callers leave it out, never null.
  * @param {{ rng?: () => number }} [options] - rng: random source for an active
  *   Focused trait's stat pick (Equoria-issgt); Math.random by default
  * @returns {Object} - Training result with success status, updated horse, and next eligible date
@@ -181,7 +183,7 @@ const refusal = (reason, code = null) => ({
 async function trainHorse(
   horseId,
   requestedDiscipline,
-  { actorUserId = null, rng = Math.random } = {},
+  { actorUserId = null, shownPrice, rng = Math.random } = {},
 ) {
   // The canonical name ('Gaited', not 'gaited') is what the gates check and the
   // score is written under (Equoria-i42xr); an unknown name is refused below.
@@ -266,6 +268,7 @@ async function trainHorse(
       cooldownNow,
       nextEligible: nextEligibleClaim,
       disciplineScoreIncrease: baseDisciplineIncrease,
+      shownPrice,
       rng,
     });
     if (txResult?.refused) {
@@ -346,6 +349,10 @@ async function trainHorse(
       },
     };
   } catch (error) {
+    // A fee the button no longer shows is a refusal, not a fault (Equoria-6ylxn.3).
+    if (error instanceof PriceChangedError) {
+      throw error;
+    }
     logger.error(`[trainingController.trainHorse] Training failed: ${error.message}`);
     // Equoria-7x9po idiom: a transient transaction timeout keeps its 503 so the
     // route can tell the player to retry, instead of being re-wrapped as a 500.
@@ -486,8 +493,11 @@ async function trainRouteHandler(req, res) {
       `[trainingController.trainRouteHandler] Training request for horse ${horseId} in ${discipline}`,
     );
 
-    // Call the existing trainHorse function
-    const result = await trainHorse(horseId, discipline, { actorUserId: req.user?.id ?? null });
+    // A request with no price is null, never undefined, so it is refused (Equoria-6ylxn.3).
+    const result = await trainHorse(horseId, discipline, {
+      actorUserId: req.user?.id ?? null,
+      shownPrice: req.body.price ?? null,
+    });
 
     if (result.success) {
       // Extract the updated score for the specific discipline
@@ -539,6 +549,9 @@ async function trainRouteHandler(req, res) {
       });
     }
   } catch (error) {
+    if (error instanceof PriceChangedError) {
+      return sendPriceChanged(res, error);
+    }
     logger.error(`[trainingController.trainRouteHandler] Error: ${error.message}`);
     if (error?.status === 503) {
       return res.status(503).json({

@@ -29,6 +29,9 @@
  * Equoria-iuh05: the cooldown rule is shared with the Quick Actions Train
  * button (hooks/useTrainingCooldown), and a horse too old to train is offered
  * no trainer.
+ *
+ * Equoria-6ylxn.3: Train sends the fee on its button. If the horse's trainer
+ * charges another one now, nothing is charged and the button shows the new fee.
  */
 
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
@@ -39,10 +42,10 @@ import DisciplinePicker from '../../components/training/DisciplinePicker';
 import Currency from '@/components/ui/Currency';
 import { nextTrainingTime, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { useTrainHorse, useTrainingOverview } from '../../hooks/api/useTraining';
+import { useTrainAtShownFee } from '../../hooks/api/useTrainAtShownFee';
+import { useTrainingOverview } from '../../hooks/api/useTraining';
 import { canTrain, DISCIPLINES } from '../../lib/utils/training-utils';
 import { isBadHealth } from '../../lib/healthWords';
-import { useHorseTrainer } from '../../hooks/api/useTrainers';
 import HorseTrainerPanel from './HorseTrainerPanel';
 import type { Horse } from './HorseDetailPageTypes';
 import '@/styles/horsePage.css';
@@ -67,18 +70,15 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
     error: overviewError,
     refetch: refetchOverview,
   } = useTrainingOverview(horse.id);
-  const trainHorse = useTrainHorse();
   // Equoria-r8a6h: the assigned trainer's per-session fee is what the button charges.
-  const {
-    assignment: horseTrainer,
-    fee: trainerFee,
-    isLoading: isTrainerLoading,
-    isError: isTrainerError,
-  } = useHorseTrainer(horse.id);
+  const { train, isTraining, fee: trainerFee, feeOnly, trainer } = useTrainAtShownFee(horse.id);
+  // A fee just named by the server means there is a trainer, whatever the older read says.
+  const isTrainerLoading = trainer.isLoading && !feeOnly;
   // Owner ruling 2026-10-26 (q81): a trainer is required to train. With none assigned
   // the tab offers "Assign Trainer" instead of the discipline picker. A failed trainer
   // read says nothing here: the server's refusal stays the authority on a train click.
-  const needsTrainer = !isTrainerLoading && !isTrainerError && horseTrainer === null;
+  const needsTrainer =
+    !feeOnly && !trainer.isLoading && !trainer.isError && trainer.assignment === null;
 
   const trainerReason = `${horse.name} needs a trainer before training.`;
   const globalCooldown = useTrainingCooldown(trainingOverview);
@@ -111,10 +111,7 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
     setTrainingError(null);
 
     try {
-      await trainHorse.mutateAsync({
-        horseId: horse.id,
-        discipline: selectedDiscipline,
-      });
+      await train(selectedDiscipline);
       // The page changes in place: useTrainHorse refetches the horse and the
       // overview. Nothing stays picked, so the Train button goes.
       setSelectedDiscipline(null);
@@ -135,7 +132,9 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
 
   return (
     <div data-testid="training-tab">
-      {!isRefusedForTrainer && <HorseTrainerPanel horseId={horse.id} age={horse.age} />}
+      {!isRefusedForTrainer && (
+        <HorseTrainerPanel horseId={horse.id} age={horse.age} feeOnly={feeOnly} />
+      )}
 
       {/* Training Status Section */}
       <section className="horse-page-section">
@@ -258,7 +257,7 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
               onSelectDiscipline={handleDisciplineSelect}
               disciplineScores={horse.disciplineScores || {}}
               disabledDisciplines={isOnCooldown ? allDisciplineIds : []}
-              isLoading={isStatusLoading || trainHorse.isPending}
+              isLoading={isStatusLoading || isTraining}
             />
 
             {selectedDiscipline && eligibility.eligible && (
@@ -267,8 +266,8 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
                   type="button"
                   className="horse-page-button horse-page-button--primary"
                   data-testid="train-button"
-                  disabled={trainHorse.isPending}
-                  aria-busy={trainHorse.isPending || undefined}
+                  disabled={isTraining}
+                  aria-busy={isTraining || undefined}
                   onClick={() => void handleTrain()}
                 >
                   {trainerFee > 0 ? (

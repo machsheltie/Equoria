@@ -125,12 +125,22 @@ export const trainRefused: ActionCopy = {
 };
 
 /**
+ * The price moved after the page loaded; nothing was charged and the button now shows
+ * the new one (Equoria-6ylxn.1). Shared by every button that sends the price it shows.
+ */
+export const priceChangedCopy: ActionCodeCopy = {
+  priceChanged: 'The price changed. The button shows the new price.',
+};
+
+/**
  * The refusal codes the train call answers: a horse with no assigned trainer
- * (owner ruling 2026-10-26, Equoria-r8a6h), and a trainer the server could not
- * read just then (503, Equoria-jt69g). Pass as the third argument of
+ * (owner ruling 2026-10-26, Equoria-r8a6h), a trainer the server could not
+ * read just then (503, Equoria-jt69g), and a fee that is no longer the one the
+ * button shows (Equoria-6ylxn.3). Pass as the third argument of
  * `actionMessageFor` beside `trainRefused`.
  */
 export const trainRefusalCodes: ActionCodeCopy = {
+  ...priceChangedCopy,
   trainerRequired: 'Assign a trainer to this horse before training it.',
   trainerUnavailable:
     "We couldn't reach your trainer, so your horse wasn't trained and nothing was charged. Try again in a moment.",
@@ -204,14 +214,6 @@ export const listHorseRefused: ActionCopy = {
 export const delistHorseRefused: ActionCopy = {
   400: "That horse isn't listed for sale any more.",
   409: 'That listing changed. The horse may already be sold or off the Marketplace.',
-};
-
-/**
- * The price moved after the page loaded; nothing was charged and the button now shows
- * the new one (Equoria-6ylxn.1). Shared by every button that sends the price it shows.
- */
-export const priceChangedCopy: ActionCodeCopy = {
-  priceChanged: 'The price changed. The button shows the new price.',
 };
 
 /** The seller changed the price after the page loaded (Equoria-b6zb2). */

@@ -4,7 +4,9 @@
  * or a way to assign one. The fee is charged once per weekly session; nothing
  * about trainer fit is shown (it is "Coming soon"). Equoria-mz0at.9: the horse
  * page's shared authored look. Equoria-iuh05: a horse too old to train is
- * offered no trainer.
+ * offered no trainer. Equoria-6ylxn.3: `feeOnly` (a refused press named another
+ * fee) means what was read here is old, so none of it is shown until it is read
+ * again.
  */
 
 import React from 'react';
@@ -16,15 +18,19 @@ import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import '@/styles/horsePage.css';
 import '@/styles/horseTraining.css';
 
-const HorseTrainerPanel: React.FC<{ horseId: number; age?: number }> = ({ horseId, age }) => {
-  const { assignment, fee, isLoading, isError } = useHorseTrainer(horseId);
+const HorseTrainerPanel: React.FC<{ horseId: number; age?: number; feeOnly?: boolean }> = ({
+  horseId,
+  age,
+  feeOnly = false,
+}) => {
+  const { assignment, fee, isLoading, isFetching, isError } = useHorseTrainer(horseId);
 
   return (
     <div className="horse-page-section" data-testid="horse-trainer-panel">
       <p className="horse-page-label">Trainer</p>
-      {isLoading ? (
+      {isLoading || (feeOnly && isFetching) ? (
         <p className="horse-page-quiet">Loading trainer…</p>
-      ) : isError ? (
+      ) : isError || feeOnly ? (
         <p className="horse-page-quiet">The trainer could not be loaded right now.</p>
       ) : assignment ? (
         <div className="horse-training__trainer">

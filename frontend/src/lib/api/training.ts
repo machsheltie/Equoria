@@ -14,6 +14,7 @@ import type {
   DisciplineStatus,
   TrainableHorse,
   TrainingEligibility,
+  TrainingPress,
   TrainingRequest,
   TrainingResult,
 } from './types.js';
@@ -29,7 +30,7 @@ export const trainingApi = {
   checkEligibility: (payload: TrainingRequest) => {
     return apiClient.post<TrainingEligibility>('/api/v1/training/check-eligibility', payload);
   },
-  train: async (payload: TrainingRequest): Promise<TrainingResult> => {
+  train: async (payload: TrainingPress): Promise<TrainingResult> => {
     const result = await apiClient.post<TrainingResult>('/api/v1/training/train', payload);
 
     // Normalize the backend response into the canonical TrainingResult shape

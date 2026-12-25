@@ -25,7 +25,11 @@
  * is read and locked here too (Equoria-jt69g): with none, or when it cannot be
  * read, the session is refused and nothing is written.
  *
- * Lock order: User, burn account, Horse, trainer assignment.
+ * Shown price (Equoria-6ylxn.3): the fee is compared with the one the pressed button
+ * showed, on those same locked rows, before the debit. Any other fee is refused and
+ * nothing is written.
+ *
+ * Lock order: User, burn account, Horse, trainer, trainer assignment.
  */
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
@@ -42,6 +46,7 @@ import { disciplineGainBreakdown } from './eagerLearnerTraining.mjs';
 import { addTrainerStarGain } from './trainerStarGain.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import {
+  assertShownPrice,
   debitMoneyOrThrow,
   InsufficientFundsError,
   lockSystemAccountTx,
@@ -71,12 +76,15 @@ function trainingFeeFor(trainer) {
 }
 
 /**
- * The horse's active, not-retired trainer, with its assignment locked until the
- * session commits (Equoria-jt69g). Unassigning, dismissing, retiring and
- * replacing a trainer all change the assignment row, so none can land between
- * this read and the fee. Only that row is locked. Assigning, letting go and
- * retiring lock the trainer and then the assignment (Equoria-n7mxo), so anyone who
- * later needs the trainer row here must lock it BEFORE the assignment.
+ * The horse's active, not-retired trainer, with the trainer row and its assignment
+ * locked until the session commits (Equoria-jt69g). Unassigning, dismissing, retiring
+ * and replacing a trainer all change the assignment row, so none can land between
+ * this read and the fee. The trainer row holds the star level, which sets the fee, so
+ * it is read under its own lock too (Equoria-6ylxn.3): a change under way is waited
+ * for and its new fee is the one compared and charged. The trainer comes first and
+ * then the assignment, the order assigning, letting go and retiring use
+ * (Equoria-n7mxo). Between the two the trainer can only leave: giving the horse
+ * another one needs the horse row this transaction holds.
  *
  * A failed read is not "no trainer": it throws a 503 coded trainerUnavailable.
  *
@@ -92,8 +100,16 @@ async function lockAssignedTrainerTx(tx, horseId) {
       JOIN "trainers" t ON t."id" = a."trainerId"
       WHERE a."horseId" = ${horseId} AND a."isActive" AND NOT t."retired"
       ORDER BY a."id"
-      FOR SHARE OF a`;
-    return trainer ?? null;
+      LIMIT 1
+      FOR SHARE OF t`;
+    if (!trainer) {
+      return null;
+    }
+    const assigned = await tx.$queryRaw`
+      SELECT "id" FROM "trainer_assignments"
+      WHERE "horseId" = ${horseId} AND "trainerId" = ${trainer.id} AND "isActive"
+      FOR SHARE`;
+    return assigned.length > 0 ? trainer : null;
   } catch (error) {
     if (isRetryableTxError(error)) {
       throw error; // withRetryableTxMapping answers it as "busy"
@@ -135,6 +151,9 @@ export const horseNoLongerYoursReason = 'That horse is no longer yours. Please r
  * @param {number} p.disciplineScoreIncrease - the base gain; an active Eager Learner's
  *   +1 and a trainer-star point that is due are added inside the transaction (see
  *   disciplineGain in the result)
+ * @param {unknown} [p.shownPrice] - the fee the pressed button showed (Equoria-6ylxn.3):
+ *   anything but the fee now is refused, null included. Left out by callers with no
+ *   button: no check.
  * @param {() => number} [p.rng] - random source in [0, 1) for Focused's stat pick
  * @returns {Promise<{trainingLog:object, updatedHorse:object, xpCore:object|null,
  *   trainingFee:number, focusedGain:{stat:string, amount:number}|null,
@@ -145,6 +164,7 @@ export const horseNoLongerYoursReason = 'That horse is no longer yours. Please r
  *   in any of these).
  * @throws {RetryableTransactionError} 503 when the stable is busy, or coded
  *   trainerUnavailable when the trainer cannot be read (nothing was written)
+ * @throws {PriceChangedError} the fee is no longer the shown one (nothing was written)
  */
 export async function commitTrainingSession({
   horseId,
@@ -155,6 +175,7 @@ export async function commitTrainingSession({
   cooldownNow,
   nextEligible,
   disciplineScoreIncrease,
+  shownPrice,
   rng = Math.random,
 }) {
   // Set inside the transaction; the "Not enough EQ" refusal names it.
@@ -215,6 +236,9 @@ export async function commitTrainingSession({
         trainerFee = trainingFeeFor(trainer);
         if (!trainerFee) {
           throw trainerGone;
+        }
+        if (shownPrice !== undefined) {
+          assertShownPrice(shownPrice, trainerFee.amount);
         }
 
         // Equoria-3kegj: the trainer's per-training fee, on the User row this

@@ -103,9 +103,12 @@ function Row({
   );
 }
 
-/** This week is paid and only older weeks are owed: the button takes just those. */
+/**
+ * This week is paid and only older weeks are owed: the button takes just those. Not known from
+ * the amount a refused press named, which may only happen to equal the older weeks.
+ */
 const onlyOlderPayLeft = (line: StaffPayLine) =>
-  line.owedDue > 0 && line.owedDue === line.amountDue;
+  !line.amountOnly && line.owedDue > 0 && line.owedDue === line.amountDue;
 
 /**
  * What a groom's unpaid weeks mean for them. With only older weeks owed they cannot work but do

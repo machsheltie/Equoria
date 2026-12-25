@@ -594,14 +594,19 @@ paths:
           application/json:
             schema:
               type: object
-              required: [horseId, discipline]
+              required: [horseId, discipline, price]
               properties:
                 horseId: { type: integer }
                 discipline: { type: string }
+                price: { type: integer, description: 'The trainer fee the pressed button shows' }
       responses:
         '200': { description: 'Training successful' }
         '400': { description: 'Validation error or horse not eligible' }
         '401': { description: Unauthorized }
+        '409':
+          {
+            description: 'The fee changed (data.code priceChanged, data.currentPrice); nothing charged',
+          }
 
   /training/check-eligibility:
     post:

@@ -84,9 +84,12 @@ export function useHorseTrainer(horseId: number) {
     assignment,
     fee,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,
+    /** When this was last read (0: never), so a newer answer can be told from an older one. */
+    dataUpdatedAt: query.dataUpdatedAt,
   };
 }
 

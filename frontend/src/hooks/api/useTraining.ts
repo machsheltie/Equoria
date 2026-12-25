@@ -18,7 +18,7 @@ import {
   DisciplineStatus,
   TrainableHorse,
   TrainingEligibility,
-  TrainingRequest,
+  TrainingPress,
   TrainingResult,
   trainingApi,
 } from '@/lib/api-client';
@@ -141,12 +141,14 @@ export const useTrainingEligibility = (horseId: number, discipline: string) =>
  * - Invalidates training status queries
  * - Returns training result with stat gains and XP
  *
+ * A press carries the fee its button shows; the pages train through useTrainAtShownFee.
+ *
  * @param userIdForInvalidate - UUID of the user (for cache invalidation after training)
  */
 export const useTrainHorse = (userIdForInvalidate?: string) => {
   const queryClient = useQueryClient();
 
-  return useMutation<TrainingResult, ApiError, TrainingRequest>({
+  return useMutation<TrainingResult, ApiError, TrainingPress>({
     mutationFn: (payload) => trainingApi.train(payload),
     onSuccess: (data, variables) => {
       // Optimistic cache update: immediately mark the trained horse as on cooldown
@@ -203,11 +205,5 @@ export const useTrainHorse = (userIdForInvalidate?: string) => {
     },
   });
 };
-
-/**
- * Legacy alias for backward compatibility
- * @deprecated Use useTrainHorse instead
- */
-export const useTrainingSession = useTrainHorse;
 
 export const trainingQueryKeys = trainingKeys;
