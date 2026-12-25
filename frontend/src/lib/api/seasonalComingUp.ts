@@ -14,6 +14,8 @@ export interface SeasonalComingUpView {
   /** This month's theme and its last day; null until the theme is published. */
   themeName: string | null;
   themeEndsOn: string | null;
+  /** This month's crafting material, while a Parade that gives it takes entries. */
+  materialName?: string | null;
   /** The next Parade nights of the season, at most two, today's included. */
   showDays: string[];
   /** The Sunday this week's tasks end; null when there are none to see. */

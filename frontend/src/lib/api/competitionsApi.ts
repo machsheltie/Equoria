@@ -81,6 +81,8 @@ export interface ShowEntryOptions {
     heldBy: 'game' | 'club' | 'player';
     /** Parades only: how many decoration places a horse has (four). */
     decorationPlaces?: number;
+    /** A theme show's material (Q-DESK-981 A), and its pieces for 1st, 2nd and 3rd place. */
+    themeMaterial?: { name: string; pieces: number[] };
   };
   horses: ShowEntryOptionHorse[];
 }

@@ -37,11 +37,17 @@ import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineT
 import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import { useInventory } from '@/hooks/api/useInventory';
 import { useAuth } from '@/contexts/AuthContext';
-import { competitionsApi, type ShowEntryOptionHorse } from '@/lib/api-client';
+import {
+  competitionsApi,
+  type ShowEntryOptionHorse,
+  type ShowEntryOptions,
+} from '@/lib/api-client';
 import { inventoryApi, type InventoryItem } from '@/lib/api/inventory';
 import { actionMessageFor, enterShowRefused, equipRefused } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { entryFeeLabel } from '@/lib/utils/entryFeeLabel';
+
+type ThemeMaterial = NonNullable<ShowEntryOptions['show']['themeMaterial']>;
 
 const glitterSprayItemId = 'glitter-spray';
 
@@ -56,6 +62,15 @@ const paradeEntryCodes = {
 
 function heldByLine(heldBy: string): string {
   return heldBy === 'club' ? 'Held by a club' : "Held by the game's monthly event";
+}
+
+const countWords = ['no', 'one', 'two', 'three'];
+const inWords = (count: number) => countWords[count] ?? String(count);
+
+/** What the top three take home from a theme show (Q-DESK-981 A). */
+function materialLine({ name, pieces: [first, second, third] }: ThemeMaterial): string {
+  const noun = first === 1 ? 'piece' : 'pieces';
+  return `First place takes home ${inWords(first)} ${noun} of ${name}, second ${inWords(second)}, third ${inWords(third)}.`;
 }
 
 export interface ParadeEntryDialogProps {
@@ -179,6 +194,9 @@ export default function ParadeEntryDialog({
                   counts toward presentation. Each decoration worn on parade night adds its own
                   points straight to the Parade score.
                 </p>
+                {show.themeMaterial && (
+                  <p className="parade-entry__material">{materialLine(show.themeMaterial)}</p>
+                )}
 
                 {horses.length === 0 && (
                   <p className="parade-program__empty">

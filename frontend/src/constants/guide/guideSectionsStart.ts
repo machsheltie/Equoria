@@ -44,7 +44,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: '**Your starter kit.** Along with your horse and your 10,000 EQ, you get an **All Purpose Saddle** and an **All Purpose Bridle**, plus a few crafting materials for the Leathersmith.',
+        text: '**Your starter kit.** Along with your horse and your 10,000 EQ, you get an **All Purpose Saddle** and an **All Purpose Bridle**, plus a few crafting materials for the Leathersmith. Themed materials are won later, in [theme Parades](#seasonal-events).',
       },
       {
         kind: 'paragraph',

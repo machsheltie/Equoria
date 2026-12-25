@@ -58,6 +58,33 @@ export interface CraftResult {
   newBalance: number;
 }
 
+/** The pieces of one themed material a player holds (Q-DESK-981 A). */
+export interface ThemedPieces {
+  material: string;
+  name: string;
+  quantity: number;
+}
+
+/** An ordinary item made from one themed material instead of the ordinary five. */
+export interface ThemedRecipe {
+  id: string;
+  name: string;
+  description: string;
+  material: string;
+  materialName: string;
+  /** How many pieces it takes. */
+  pieces: number;
+  cost: number;
+  locked: boolean;
+  lockReason?: string;
+  bonus?: string;
+  comingSoon?: boolean;
+}
+
+export interface ThemedCraftResult extends CraftResult {
+  remainingPieces: ThemedPieces;
+}
+
 /** One material the Leathersmith sells, and what one of it costs in EQ. */
 export interface MaterialForSale {
   material: string;
@@ -69,6 +96,8 @@ export interface CraftingStock {
   workshopTier: number;
   /** Absent from an older server: nothing is on sale. */
   forSale?: MaterialForSale[];
+  /** The themed materials held. Absent from an older server. */
+  themed?: ThemedPieces[];
 }
 
 export interface MaterialPurchase {
@@ -97,8 +126,17 @@ export const craftingApi = {
     }),
 
   getRecipes: () =>
-    apiClient.get<{ workshopTier: number; recipes: CraftingRecipe[] }>('/api/v1/crafting/recipes'),
+    apiClient.get<{
+      workshopTier: number;
+      recipes: CraftingRecipe[];
+      /** Only for the themed materials the player holds. Absent from an older server. */
+      themedRecipes?: ThemedRecipe[];
+    }>('/api/v1/crafting/recipes'),
 
   craftItem: (recipeId: string) =>
     apiClient.post<CraftResult>('/api/v1/crafting/craft', { recipeId }),
+
+  /** `have` is the count the player was shown; the server refuses the craft when it is not. */
+  craftThemedItem: (recipeId: string, have: number) =>
+    apiClient.post<ThemedCraftResult>('/api/v1/crafting/craft', { recipeId, have }),
 };

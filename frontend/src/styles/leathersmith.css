@@ -143,3 +143,139 @@
     justify-self: end;
   }
 }
+
+/*
+ * Themed materials (Equoria-hmm14.4): what the player won, laid out on the open page as a
+ * worker lays out good cloth. A row of saddle stitching runs above each material; its name
+ * stands at the side and what it can make is a written list beside it. No panels, no cards.
+ */
+
+.themed-materials {
+  color: var(--text-primary);
+}
+
+.themed-materials__title {
+  margin: 0;
+  color: var(--gold-light);
+  font: 400 var(--text-h2) var(--font-entity);
+  letter-spacing: 0.02em;
+}
+
+.themed-materials__title:focus {
+  outline: none;
+}
+
+.themed-materials__title:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 4px;
+}
+
+.themed-materials__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.themed-materials__intro {
+  max-width: 40rem;
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+}
+
+.themed-material {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 2px dashed var(--alpha-gold-primary-50);
+}
+
+.themed-material__name {
+  margin: 0 0 var(--space-2);
+  color: var(--gold-light);
+  font: 400 var(--text-2xl) var(--font-entity);
+}
+
+.themed-material__count {
+  color: var(--text-primary);
+  font: 400 var(--text-base) var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.themed-material__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Phone: the words, then the price of making it. */
+.themed-item {
+  display: grid;
+  gap: var(--space-2) var(--space-5);
+  padding-block: var(--space-4);
+}
+
+.themed-item + .themed-item {
+  border-top: 1px solid var(--glass-border);
+}
+
+.themed-item__name {
+  margin: 0;
+  color: var(--text-primary);
+  font: 600 var(--text-lg) var(--font-body);
+}
+
+.themed-item__line,
+.themed-item__takes,
+.themed-item__locked,
+.themed-item__short {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.themed-item__line,
+.themed-item__locked {
+  color: var(--text-secondary);
+}
+
+.themed-item__takes {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.themed-item__short {
+  color: var(--role-danger-text);
+}
+
+.themed-item__craft {
+  width: 100%;
+  margin-top: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .themed-item {
+    grid-template-columns: minmax(0, 1fr) 13rem;
+    align-items: center;
+  }
+
+  .themed-item__refusal {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+@media (min-width: 1024px) {
+  .themed-material {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .themed-material__name {
+    padding-top: var(--space-3);
+  }
+}

@@ -146,6 +146,12 @@
   font-weight: 600;
 }
 
+.parade-entry__material {
+  margin: 0;
+  color: var(--gold-light);
+  line-height: 1.6;
+}
+
 .parade-entry__horses {
   margin: 0;
   padding: 0;

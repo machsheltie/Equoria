@@ -227,8 +227,15 @@ is a layout, a page structure or a copy deck.
   carries the count the player was shown; when that is no longer the count, it is
   refused before any coins move, so a repeat of a craft whose answer was lost does
   not make a second item. `GET /crafting/recipes` lists them in `themedRecipes`,
-  only for materials the player holds. The page does not show them yet
-  (Equoria-hmm14.4).
+  only for materials the player holds.
+- Players read about themed materials in five places. The Leathersmith's "Themed
+  materials" section lists the pieces held and what each can make; it takes the
+  counts from `GET /crafting/materials` (`themed`), and a craft whose answer was
+  lost is checked against them before it is called failed. A placing notice names
+  the pieces won. The Parade entry screen says what the top three take home
+  (`themeMaterial` of the entry options), and Seasonal Events names the month's
+  material (`materialName`) while a Parade that gives it takes entries. Both read
+  the rule the settlement pays by (`materialOfThemeShow`). The guide explains it.
 - Crafted saddles and bridles carry a discipline list in their recipe and score
   by the tack rules above. A crafted halter counts as a basic halter in
   Conformation Shows (+2). Crafted blankets and saddle pads score nothing and

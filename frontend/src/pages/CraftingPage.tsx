@@ -8,6 +8,7 @@
  *   - Workshop header with tier indicator
  *   - Materials: the counter that sells them, or the bare stockpile while none are on sale
  *   - Recipe list grouped by tier, with locked/unlocked/affordable state
+ *   - Themed materials won in the theme shows, and what they can make (Equoria-hmm14.4)
  *   - Craft button per recipe: one click, the EQ cost on the button
  *
  * Design-system migration (Equoria-o5hub, world-services family): management
@@ -34,6 +35,7 @@ import {
 } from '@/hooks/api/useCrafting';
 import { useProfile } from '@/hooks/useAuth';
 import { MaterialCounter } from './crafting/MaterialCounter';
+import { ThemedMaterials } from './crafting/ThemedMaterials';
 import type { CraftingRecipe, CraftingMaterials } from '@/lib/api-client';
 
 // ── Tier labels ───────────────────────────────────────────────────────────────
@@ -355,6 +357,8 @@ const CraftingPage: React.FC = () => {
                 </section>
               ))
             )}
+
+            <ThemedMaterials coins={coins} />
           </>
         )}
       </div>

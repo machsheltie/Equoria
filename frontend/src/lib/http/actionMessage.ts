@@ -237,6 +237,12 @@ export const craftItemRefused: ActionCopy = {
   409: 'Your inventory changed while you were crafting. Try again.',
 };
 
+/** Themed crafts name two refusals (Equoria-hmm14.4). Pass beside `craftItemRefused`. */
+export const craftThemedItemRefusalCodes: ActionCodeCopy = {
+  stockChanged: 'Your pieces just changed. Here is what you have now.',
+  notEnoughPieces: "You don't have enough pieces for this one.",
+};
+
 /** Buying materials from the Leathersmith (Equoria-8kwrq.2); each refusal has its own code. */
 export const buyMaterialRefusalCodes: ActionCodeCopy = {
   notSoldHere: "The leathersmith isn't selling that right now.",

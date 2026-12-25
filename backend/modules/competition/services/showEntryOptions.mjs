@@ -22,6 +22,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { themeShowMaterialCounts } from '../../../constants/themedMaterials.mjs';
 import {
   entryRefusalMessage,
   entryRuleHorseSelect,
@@ -30,6 +31,7 @@ import {
   loadActiveDisciplineTypes,
   loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
+import { materialOfThemeShow } from '../../crafting/index.mjs';
 import {
   authoredTackName,
   glitterSprayActiveOn,
@@ -39,7 +41,7 @@ import {
 import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
-import { isGameRunParade } from '../rules/competitionRewards.mjs';
+import { isGameRunParade, isThemeShow } from '../rules/competitionRewards.mjs';
 import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
 
 /** Thrown for a show this screen does not serve; carries a stable code. */
@@ -58,6 +60,8 @@ const showSelect = Object.freeze({
   showType: true,
   discipline: true,
   status: true,
+  openDate: true,
+  createdAt: true,
   closeDate: true,
   entryFee: true,
   createdByUserId: true,
@@ -76,6 +80,18 @@ function heldBy(show) {
     return 'game';
   }
   return show.createdByUserId ? 'player' : 'game';
+}
+
+/**
+ * What a theme show's top three take home (Q-DESK-981 A), by the rule its settlement gives it:
+ * the material's name, and the pieces for 1st, 2nd and 3rd. Null for any other show.
+ */
+async function themeMaterialOf(db, show) {
+  if (!isThemeShow(show)) {
+    return null;
+  }
+  const { name } = await materialOfThemeShow(db, show);
+  return { name, pieces: themeShowMaterialCounts };
 }
 
 /**
@@ -217,6 +233,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
     return option;
   });
 
+  const themeMaterial = await themeMaterialOf(db, show);
   return {
     show: {
       id: show.id,
@@ -231,6 +248,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       entryOpen,
       heldBy: heldBy(show),
       ...(isParade ? { decorationPlaces: paradeItemPlaces } : {}),
+      ...(themeMaterial ? { themeMaterial } : {}),
     },
     horses: options,
   };

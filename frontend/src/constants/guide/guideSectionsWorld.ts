@@ -332,6 +332,14 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
+        text: "**Themed materials.** Every month has a crafting material of its own, such as Snowflake Lace. The top three in each of the month's theme Parades bring some home: **3 pieces** for 1st, **2** for 2nd and **1** for 3rd. The pieces never expire, and they are only won, never sold.",
+      },
+      {
+        kind: 'paragraph',
+        text: "Take them to the **Leathersmith** to make themed tack. A themed item is made from one themed material alone: a Halter takes 1 piece, a Blanket 4, a Precision Bridle 5 and a Saddle Pad 7 (your workshop can't make those two yet). It has a name and a finish of its own, costs the same EQ as the ordinary item and scores the same.",
+      },
+      {
+        kind: 'paragraph',
         text: 'The **Premium Shop** in the World is coming soon.',
       },
     ],

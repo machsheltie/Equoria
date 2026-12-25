@@ -224,6 +224,11 @@
       "reason": "grantThemeShowMaterialTx(tx, { show, userId, horseId, placement }): reads the one month's theme and inserts at most one crafting material row, for the one entrant and place of the one show it is handed; it changes no existing row (Equoria-hmm14.2)."
     },
     {
+      "name": "materialOfThemeShow",
+      "files": ["backend/modules/crafting/services/themedMaterialGrant.mjs"],
+      "reason": "materialOfThemeShow(db, show): finds the one seasonal theme of the month the one show it is handed opened in, and names its material; it only reads (Equoria-hmm14.4)."
+    },
+    {
       "name": "lockWeeklyTaskPlayerTx",
       "files": ["backend/modules/events/services/weeklyTaskRecorder.mjs"],
       "reason": "Locks the one player's User row (FOR NO KEY UPDATE) that the weekly task recorder is about to write for, as the settlement's top-three finish does for one entrant; it never visits another player's rows."

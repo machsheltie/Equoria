@@ -6,6 +6,7 @@
  *   useCraftingMaterials  — player's material stockpile + workshop tier
  *   useCraftingRecipes    — all recipes with locked/unlocked status
  *   useCraftItem          — mutation to craft an item
+ *   useCraftThemedItem    — mutation to craft an item from a themed material
  *   useBuyMaterial        — mutation to buy materials from the Leathersmith
  *   useCraftingBusy       — whether a purchase or a craft is still running
  *   useBuyingMaterial     — whether a purchase is still running
@@ -74,13 +75,14 @@ export function useCraftingMaterials() {
 }
 
 /**
- * Fetch all crafting recipes with locked/unlocked/affordable status.
+ * Fetch all crafting recipes with locked/unlocked/affordable status, and what the player's
+ * themed materials can make: those follow the materials, so both are read again as often.
  */
 export function useCraftingRecipes() {
   return useQuery({
     queryKey: craftingKeys.recipes(),
     queryFn: () => craftingApi.getRecipes(),
-    staleTime: 5 * 60 * 1000, // 5 minutes — recipes rarely change
+    staleTime: 60 * 1000, // 1 minute
   });
 }
 
@@ -98,6 +100,52 @@ export function useCraftItem() {
     mutationFn: (recipeId: string) => craftingApi.craftItem(recipeId),
     onSuccess: (data) => {
       showMoney(queryClient, data.newBalance);
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    },
+    onSettled: () => settleMaterials(queryClient),
+  });
+}
+
+interface ThemedCraft {
+  recipeId: string;
+  material: string;
+  /** How many pieces it takes. */
+  pieces: number;
+  /** The count the player was shown. */
+  have: number;
+}
+
+/** No answer, or none about the craft: it may have been saved all the same. */
+const answerWasLost = ({ statusCode, code }: ApiError) =>
+  !code && (!statusCode || statusCode === 408 || statusCode >= 500);
+
+/**
+ * Craft an item from a themed material; answers with the pieces `left`. The pieces cannot be
+ * bought, so a craft that was saved but whose answer was lost must not look like a failed one
+ * and be made twice: the counts are read again, and when exactly its pieces are gone, it was made.
+ */
+export function useCraftThemedItem() {
+  const queryClient = useQueryClient();
+
+  return useMutation<{ left: number; newBalance?: number }, ApiError, ThemedCraft>({
+    mutationKey: craftingKeys.craft(),
+    mutationFn: async ({ recipeId, material, pieces, have }) => {
+      try {
+        const made = await craftingApi.craftThemedItem(recipeId, have);
+        return { left: made.remainingPieces.quantity, newBalance: made.newBalance };
+      } catch (error) {
+        if (!answerWasLost(error as ApiError)) throw error;
+        const readBefore = queryClient.getQueryState(craftingKeys.materials())?.dataUpdatedAt;
+        await readMaterialsAgain(queryClient);
+        const read = queryClient.getQueryState<CraftingStock>(craftingKeys.materials());
+        const now = read?.data?.themed?.find((held) => held.material === material)?.quantity ?? 0;
+        const isRead = read?.status === 'success' && read.dataUpdatedAt !== readBefore;
+        if (!isRead || now !== have - pieces) throw error;
+        return { left: now };
+      }
+    },
+    onSuccess: ({ newBalance }) => {
+      if (newBalance !== undefined) showMoney(queryClient, newBalance);
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
     onSettled: () => settleMaterials(queryClient),

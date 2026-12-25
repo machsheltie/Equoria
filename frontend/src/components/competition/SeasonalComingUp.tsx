@@ -2,7 +2,8 @@
  * SeasonalComingUp (Equoria-y82j8; owner ruling Q-DESK-906 A)
  *
  * The short "Coming up" strip under the Seasonal Events page opening: this month's theme, the
- * next Parade nights, and when the week's tasks end, each a written line. A line with nothing
+ * next Parade nights, the month's material to win there (Equoria-hmm14.4), and when the week's
+ * tasks end, each a written line. A line with nothing
  * to say is left out, and with no lines there is no strip. Dates are the server's Eastern
  * calendar dates and are written as they are, whatever zone the browser is in.
  */
@@ -36,6 +37,12 @@ function paradeLine({ today, showDays }: SeasonalComingUpView): string | null {
   return next ? `A Parade night is today. ${next}` : 'A Parade night is today.';
 }
 
+function materialLine({ today, materialName }: SeasonalComingUpView): string | null {
+  if (!materialName) return null;
+  const month = formatDate(today, { month: 'long' });
+  return `${month}’s material is ${materialName}. Place in a theme Parade to bring some home.`;
+}
+
 function weekLine({ today, weekEndsOn }: SeasonalComingUpView): string | null {
   if (!weekEndsOn) return null;
   return weekEndsOn === today
@@ -64,7 +71,7 @@ export function SeasonalComingUp() {
     ) : null;
   }
 
-  const lines = [themeLine(data), paradeLine(data), weekLine(data)].filter(
+  const lines = [themeLine(data), paradeLine(data), materialLine(data), weekLine(data)].filter(
     (line): line is string => line !== null
   );
   if (lines.length === 0) return null;

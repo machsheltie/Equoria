@@ -234,6 +234,8 @@ export type {
   CraftingMaterials,
   CraftingRecipe,
   CraftingStock,
+  ThemedPieces,
+  ThemedRecipe,
   CraftedItem,
   CraftResult,
   MaterialForSale,

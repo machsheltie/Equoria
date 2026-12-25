@@ -18,16 +18,20 @@ const themeShowMaterialKey = (showId, placement) => `themeShow:${showId}:${place
 
 /**
  * The material of the month the show opened in, Eastern time, however late it settles: the one
- * the month's theme names, or the month's own.
+ * the month's theme names, or the month's own. The caller has decided that it is a theme show.
+ *
+ * @param {object} db - the settlement's transaction client, or the Prisma client for a page
+ * @param {{ id: number, openDate: Date|null, createdAt?: Date }} show
+ * @returns {Promise<{ code: string, name: string }>}
  */
-async function materialOfShowTx(tx, show) {
+export async function materialOfThemeShow(db, show) {
   // A show opens the moment it is created, so a row without an opening date has its creation date.
   const openedAt = show.openDate ?? show.createdAt;
   if (!openedAt) {
     throw new Error(`Show ${show.id}: no opening date to tell its month's material from`);
   }
   const monthKey = gameMonthKey(openedAt);
-  const theme = await tx.seasonalTheme.findUnique({
+  const theme = await db.seasonalTheme.findUnique({
     where: { monthKey },
     select: { craftingMaterial: true },
   });
@@ -52,7 +56,7 @@ export async function grantThemeShowMaterialTx(tx, { show, userId, horseId, plac
   if (!quantity) {
     return null;
   }
-  const { code, name } = await materialOfShowTx(tx, show);
+  const { code, name } = await materialOfThemeShow(tx, show);
   const { count: written } = await tx.craftingMaterialEntry.createMany({
     data: [
       {

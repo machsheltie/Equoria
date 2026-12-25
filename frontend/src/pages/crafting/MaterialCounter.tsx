@@ -10,11 +10,12 @@
  * is disabled meanwhile, which drops keyboard focus, so focus is put back afterward.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { craftingKeys, useBuyMaterial, useCraftingBusy } from '@/hooks/api/useCrafting';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { actionMessageFor, buyMaterialRefusalCodes } from '@/lib/http/actionMessage';
 import type { CraftingMaterials, CraftingRecipe, MaterialForSale } from '@/lib/api-client';
 import '@/styles/leathersmith.css';
@@ -64,16 +65,7 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
   // For screen readers: the fee after plus or minus, and the count after a purchase.
   const [said, setSaid] = useState('');
 
-  const pressed = useRef<HTMLButtonElement | null>(null);
-  const focusOwed = useRef(false);
-  useEffect(() => {
-    if (!focusOwed.current || busy) return;
-    focusOwed.current = false;
-    const active = document.activeElement;
-    // Never take focus from something the player has moved to since.
-    if (active && active !== document.body) return;
-    pressed.current?.focus({ preventScroll: true });
-  }, [busy]);
+  const focus = useReturnFocus(busy);
 
   const choose = (material: keyof CraftingMaterials, quantity: string) => {
     setTyped((prev) => ({ ...prev, [material]: quantity }));
@@ -89,14 +81,14 @@ export const MaterialCounter: React.FC<MaterialCounterProps> = ({
   ) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (queryClient.isMutating({ mutationKey: craftingKeys.all }) > 0) return;
-    pressed.current = button;
-    focusOwed.current = true;
+    focus.pressed(button);
     setSaid('');
     purchase.mutate(
       { material, quantity, have: materials[material], price },
       {
         onSuccess: ({ have }) =>
           setSaid(`You now have ${have.toLocaleString('en-US')} ${label.toLowerCase()}.`),
+        onSettled: focus.settled,
       }
     );
   };
