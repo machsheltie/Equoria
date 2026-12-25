@@ -116,6 +116,7 @@ for (const { width, height, tallest } of screens) {
 
     // Compact: the names share rows, so the horses are not pushed far down.
     const tops = await page
+      .getByRole('region', { name: 'Suggested next actions' })
       .locator('a[href^="/vet?horseId="]')
       .evaluateAll((links) => links.map((link) => link.getBoundingClientRect()))
       .then((boxes) => boxes.map((box) => [box.top, box.bottom]).flat());
