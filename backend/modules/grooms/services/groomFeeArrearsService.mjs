@@ -11,7 +11,8 @@
  * grooms-for-hire pool and its debts are written off; if the player has paid a LATER week
  * meanwhile, it stays (Q-DESK-1075 A). It also stays when the player went on paying and the game
  * had not yet told them of the earlier week when the next unpaid one began: the server missed that
- * Sunday, and the player gets a week to pay from the day they are told (Equoria-82zoc).
+ * Sunday (Equoria-82zoc). When the player paid nothing after it, both weeks are settled together
+ * and the groom leaves, told only that it left.
  *
  * THE UNPAID MARK, `Groom.feeUnpaidSince`: set means some week is owed and the groom cannot work.
  * What is written here only fills an EMPTY mark, with the week being settled; it never moves a set

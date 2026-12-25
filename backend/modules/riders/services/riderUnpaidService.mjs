@@ -18,7 +18,8 @@
  *
  * A rider unpaid for an earlier week also stays, still unpaid, when the player has paid a LATER
  * week, or when the server missed the Sunday that would have told them (Equoria-82zoc, the groom
- * rule in groomFeeArrearsService): nobody loses a rider over a week the game had not mentioned.
+ * rule in groomFeeArrearsService). A player who paid nothing after the missed Sunday has no such
+ * excuse: both weeks are settled together and the rider leaves, told only that it left.
  *
  * `allowLeave: false` is for a pass that FAILED for a reason that is not the player's
  * (a thrown transaction): the rider is put in grace so nobody rides for free, but
