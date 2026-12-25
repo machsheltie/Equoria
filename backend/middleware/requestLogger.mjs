@@ -62,6 +62,14 @@ const redactedKeys = new Set([
 const redactedMarker = '[REDACTED]';
 
 /**
+ * The club list is filtered by words a player types, which travel in the address and are checked
+ * only after it is logged (Equoria-g8g7t). Its `category`, in any form the query parser reads as
+ * that name, is left out of every logged address.
+ */
+const clubListAddress = /^\/api\/v1\/+clubs\/?$/i;
+const clubCategoryKey = /^\[?category(\]|\[|$)/;
+
+/**
  * Mask the value of every credential-class query parameter in a request
  * address bound for a log line (email verification and email-change links
  * carry ?token=...). Path, other parameters and fragment stay intact.
@@ -84,6 +92,7 @@ export function maskSensitiveQueryInUrl(url) {
   if (queryStart === -1) {
     return maskEmailsInText(text);
   }
+  const clubList = clubListAddress.test(text.slice(0, queryStart));
   const fragmentStart = text.indexOf('#', queryStart);
   const queryEnd = fragmentStart === -1 ? text.length : fragmentStart;
   const query = text
@@ -100,7 +109,7 @@ export function maskSensitiveQueryInUrl(url) {
       } catch {
         // keep the raw key when it is not valid percent-encoding
       }
-      return redactedKeys.has(normaliseKey(key))
+      return redactedKeys.has(normaliseKey(key)) || (clubList && clubCategoryKey.test(key))
         ? `${pair.slice(0, equals)}=${redactedMarker}`
         : pair;
     })

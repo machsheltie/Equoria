@@ -3,8 +3,8 @@
  * a show or a player. Moderators, admins and the owner hold `rename`.
  *
  * A rename obeys the same rule a player's own naming does: the horse-name rule
- * (asked through the port the app layer fills), the show-creation rule (at least
- * two characters, unique) and the sign-up rule for usernames (3 to 30 letters,
+ * (asked through the port the app layer fills), the show-creation rule (2 to 100
+ * characters, unique) and the sign-up rule for usernames (3 to 30 letters,
  * numbers or underscores, unique). The account that owns the horse, hosts the show
  * or is the player is judged by staffTargetRefusal under its row lock. Each rename
  * and its staff log entry (old and new name) commit together. A reason is required.
@@ -14,6 +14,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { showTextProblem } from '../../../constants/showTextRules.mjs';
 import logger from '../../../utils/logger.mjs';
 import { horseNameRejection } from '../services/contentRulesPort.mjs';
 import {
@@ -133,8 +134,9 @@ export async function lookupShow(req, res, next) {
 /** POST /api/v1/staff/content/shows/:showId/rename { name, reason } */
 export function renameShow(req, res, next) {
   const raw = req.body?.name;
-  if (typeof raw !== 'string' || raw.trim().length < 2) {
-    return fail(res, 400, 'A show name needs at least 2 characters.', 'renameNameInvalid');
+  const problem = showTextProblem({ name: raw });
+  if (problem) {
+    return fail(res, 400, problem, 'renameNameInvalid');
   }
   const name = raw.trim();
   return runContentAction(req, res, next, {

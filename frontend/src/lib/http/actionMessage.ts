@@ -108,6 +108,19 @@ export function hireRefusalCodes(staff: HireStaffKind, error?: unknown): ActionC
 }
 
 /**
+ * The server's help rules for a message to the team. Writing from Need Help? and from the Compose
+ * Message window meet the same rules, so both say these.
+ */
+export const helpRefusalCodes: ActionCodeCopy = {
+  helpOpenConversation:
+    'You already have a conversation open with someone on the team. Please wait for their reply before reaching out to someone else.',
+  helpDuplicateContent:
+    'You have already sent this same message to another member of the team. Please give them time to answer before sending it again.',
+  helpCooldown:
+    'You wrote to the team a moment ago. Please wait a little while before sending another message.',
+};
+
+/**
  * Assigning a groom, rider or trainer, refused without a code this page knows. There is
  * no form here, so never "check the highlighted fields" (Equoria-sriba). Pass as the
  * second argument of `actionMessageFor`, with `assignStaffRefusalCodes(error)` as the third.

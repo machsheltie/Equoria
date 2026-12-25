@@ -14,6 +14,8 @@
  * Equoria-sj8f3 (Stacey's answers Q-DESK-488 B and 491 A+, 2026-12-07): a block stops
  * messages both ways, and a refused send says why in the page's own words, keyed by
  * the server's code (never the server's text).
+ *
+ * Equoria-g8g7t: the subject and message boxes stop at the server's limits.
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -32,16 +34,28 @@ import { useSendMessage } from '@/hooks/api/useMessages';
 import { usersApi } from '@/lib/api-client';
 import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { helpRefusalCodes } from '@/lib/http/actionMessage';
+import { messageMaxLength, messageSubjectMaxLength } from '@/constants/communityTextLimits';
 
 /** What a refused send says, by the server's refusal code. */
-const sendRefusals = new Map<string, string>([
+const sendRefusals = new Map<string, string | undefined>([
+  ...Object.entries(helpRefusalCodes),
   ['messageBlockedByRecipient', "This player isn't taking your messages."],
   ['messageRecipientBlocked', 'You have blocked this player. Unblock them to write to them.'],
+  [
+    'textNotAccepted',
+    'That message could not be used. Change the subject or the message and try again.',
+  ],
+  ['messageToSelf', "You can't send a message to yourself."],
 ]);
 
 function sendErrorMessage(error: unknown): string {
-  const code = ((error ?? {}) as Partial<ApiError>).code;
-  return sendRefusals.get(code ?? '') ?? 'Failed to send message. Please try again.';
+  const { code, statusCode } = (error ?? {}) as Partial<ApiError>;
+  const authored = sendRefusals.get(code ?? '');
+  if (authored) return authored;
+  if (statusCode === 404) return "That player couldn't be found.";
+  if (statusCode === 429) return userMessageFor(error).message;
+  return 'Failed to send message. Please try again.';
 }
 
 export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -202,6 +216,7 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Message subject"
+                maxLength={messageSubjectMaxLength}
               />
             )}
           </FormField>
@@ -212,6 +227,7 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Write your message..."
+                maxLength={messageMaxLength}
                 rows={5}
                 className="resize-none"
               />

@@ -237,7 +237,11 @@ export async function sendMessage(req, res) {
   const senderId = req.user.id;
 
   if (senderId === recipientId) {
-    return res.status(400).json({ success: false, message: 'Cannot send a message to yourself' });
+    return res.status(400).json({
+      success: false,
+      message: 'Cannot send a message to yourself',
+      code: 'messageToSelf',
+    });
   }
 
   try {

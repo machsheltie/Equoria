@@ -12,7 +12,6 @@ import {
   clubNameMaxLength,
   clubTypes,
 } from '../../../constants/clubTextLimits.mjs';
-import { isSavableText } from '../../../constants/savableText.mjs';
 import { createClub } from '../services/clubCreationPort.mjs';
 import { Refusal, fail, isText, runContentAction } from '../services/staffContentAction.mjs';
 
@@ -23,8 +22,7 @@ function readClubInput(body) {
     !isText(name, clubNameMaxLength) ||
     !clubTypes.includes(type) ||
     !isText(category, clubCategoryMaxLength) ||
-    !isText(description, clubDescriptionMaxLength) ||
-    ![name, category, description].every(isSavableText)
+    !isText(description, clubDescriptionMaxLength)
   ) {
     return null;
   }

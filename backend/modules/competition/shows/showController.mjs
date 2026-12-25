@@ -28,7 +28,7 @@ import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
 // Equoria-whfj4: a player hosts at most weeklyShowCreationLimit shows per game-time week.
 import { startOfShowWeek, weeklyShowCreationLimit } from '../rules/showHostingLimits.mjs';
-import { showTextProblem } from '../rules/showTextRules.mjs';
+import { showTextProblem } from '../../../constants/showTextRules.mjs';
 // Equoria-54vp8: the only fields a player is sent about a show.
 import {
   browsableShowStatuses,

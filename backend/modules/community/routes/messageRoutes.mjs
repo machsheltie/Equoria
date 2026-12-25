@@ -28,6 +28,10 @@ import { reportMessage } from '../controllers/forumReportController.mjs';
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
 import { authenticateToken } from '../../../middleware/auth.mjs';
+import {
+  messageMaxLength,
+  messageSubjectMaxLength,
+} from '../../../constants/communityTextLimits.mjs';
 import { checkRequiredText, checkText, refuseInvalid } from '../validators/playerText.mjs';
 
 const router = express.Router();
@@ -44,10 +48,10 @@ router.post(
   '/',
   [
     checkRequiredText(body('recipientId'), 'recipientId', 100),
-    checkRequiredText(body('subject'), 'subject', 200),
-    checkRequiredText(body('content'), 'content', 10000),
+    checkRequiredText(body('subject'), 'subject', messageSubjectMaxLength),
+    checkRequiredText(body('content'), 'content', messageMaxLength),
     checkText(body('tag').optional(), 'tag', 30),
-    refuseInvalid('messageRoutes'),
+    refuseInvalid('messageRoutes', 'textNotAccepted'),
   ],
   sendMessage,
 );

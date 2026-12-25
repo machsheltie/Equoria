@@ -48,6 +48,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { useThreads, useCreateThread } from '@/hooks/api/useForum';
 import { forumSections } from '@/lib/api-client';
 import type { ForumThread, ForumSection } from '@/lib/api-client';
+import { postMaxLength, postTitleMaxLength } from '@/constants/communityTextLimits';
 import '@/styles/messageBoard.css';
 
 const threadsPerPage = 20;
@@ -302,7 +303,7 @@ const MessageBoardPage: React.FC = () => {
                   placeholder="Thread title"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  maxLength={200}
+                  maxLength={postTitleMaxLength}
                   data-testid="new-thread-title"
                 />
               )}
@@ -315,7 +316,7 @@ const MessageBoardPage: React.FC = () => {
                   placeholder="Write your post…"
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
-                  maxLength={10000}
+                  maxLength={postMaxLength}
                   data-testid="new-thread-content"
                 />
               )}

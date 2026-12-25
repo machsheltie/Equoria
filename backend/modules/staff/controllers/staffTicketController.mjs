@@ -5,6 +5,7 @@
  * staffTicketService. Routes carry the capability guards.
  */
 
+import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   addReply,
@@ -33,9 +34,9 @@ function cursorParam(raw) {
   return decodeCursor(raw) ?? undefined;
 }
 
-/** Trimmed non-empty string within max, else null. */
+/** Trimmed non-empty string within max that can be saved, else null. */
 function text(value, max) {
-  if (typeof value !== 'string') {
+  if (!isSavableText(value)) {
     return null;
   }
   const trimmed = value.trim();

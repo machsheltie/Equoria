@@ -15,6 +15,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   createNotificationTx,
@@ -29,7 +30,7 @@ export const fail = (res, status, message, code) =>
   res.status(status).json({ success: false, message, ...(code ? { code } : {}) });
 
 export const isText = (value, max) =>
-  typeof value === 'string' && value.trim() !== '' && value.length <= max;
+  isSavableText(value) && value.trim() !== '' && value.length <= max;
 
 /** Thrown inside a transaction to roll it back and answer with this refusal. */
 export class Refusal extends Error {

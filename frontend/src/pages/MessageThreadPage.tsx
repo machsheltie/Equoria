@@ -41,6 +41,7 @@ import { forumPostErrorMessage, heldLabel } from '@/components/forum/forumModera
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useThread, useCreatePost, useIncrementView } from '@/hooks/api/useForum';
 import type { ForumPost } from '@/lib/api-client';
+import { postMaxLength } from '@/constants/communityTextLimits';
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -327,7 +328,7 @@ const MessageThreadPage: React.FC = () => {
               placeholder="Write your reply…"
               value={reply}
               onChange={(e) => setReply(e.target.value)}
-              maxLength={10000}
+              maxLength={postMaxLength}
               data-testid="reply-input"
               aria-label="Reply"
             />

@@ -21,6 +21,8 @@ import {
   useRenamePlayer,
   useRenameShow,
 } from '@/hooks/api/useStaffContent';
+import { showNameMaxLength } from '@/constants/showTextLimits';
+import { horseNameMaxLength } from '@/lib/horseNamePolicy';
 import { staffErrorMessage } from './staffMessages';
 import StaffSection from './StaffSection';
 
@@ -140,7 +142,12 @@ function RenameByNumber({
           </p>
           <FormField label="New name" required>
             {(field) => (
-              <Input {...field} value={name} onChange={(event) => setName(event.target.value)} />
+              <Input
+                {...field}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                maxLength={kind === 'horse' ? horseNameMaxLength : showNameMaxLength}
+              />
             )}
           </FormField>
           <ReasonField value={reason} onChange={setReason} />

@@ -58,7 +58,7 @@ import {
   rejectPollutedRequestQuery,
   requestBodySecurityErrorHandler,
 } from './middleware/requestBodySecurity.mjs';
-import { createRouteJsonBodyLimit } from './middleware/routeJsonBodyLimit.mjs';
+import { createSectionJsonBodyLimits } from './middleware/routeJsonBodyLimit.mjs';
 
 // Rate limiting (createRateLimiter for the global API limiter). The catalog
 // owns named limiter policy and the factory owns generic middleware behavior.
@@ -241,16 +241,20 @@ logger.info('[rateLimit] effective ceilings at boot', {
   },
 });
 
-// Equoria-e31ko.1 (avatar R-11): the avatar routes take at most 2 KB of JSON. Mounted ahead of the
-// global parser, which then skips a body this one already read (body-parser sets req._body).
-app.use('/api/v1/avatar', createRouteJsonBodyLimit({ limit: '2kb' }));
-// Equoria-e31ko.2 (crest CR-11): the crest routes take at most 2 KB of JSON, the same way.
-app.use('/api/v1/crest', createRouteJsonBodyLimit({ limit: '2kb' }));
-// Equoria-g8g7t: the community routes take at most 64 KB. A longest message (10,000 characters)
-// fits as a browser sends it, also when it is all emoji.
-app.use('/api/v1/forum', createRouteJsonBodyLimit({ limit: '64kb' }));
-app.use('/api/v1/messages', createRouteJsonBodyLimit({ limit: '64kb' }));
-app.use('/api/v1/clubs', createRouteJsonBodyLimit({ limit: '64kb' }));
+// Smaller JSON bodies for some sections, mounted ahead of the global parser, which then skips a
+// body already read (body-parser sets req._body). Avatar and crest take 2 KB (Equoria-e31ko.1
+// R-11, e31ko.2 CR-11). The community sections take 64 KB (Equoria-g8g7t): a longest message
+// (10,000 characters) fits as a browser sends it, also when it is all emoji.
+app.use(
+  '/api/v1',
+  createSectionJsonBodyLimits({
+    avatar: '2kb',
+    crest: '2kb',
+    forum: '64kb',
+    messages: '64kb',
+    clubs: '64kb',
+  }),
+);
 
 // Body parsing middleware
 // Equoria-rit5r: inflate:false refuses compressed request bodies. body-parser 1.20.8 lets a gzip body

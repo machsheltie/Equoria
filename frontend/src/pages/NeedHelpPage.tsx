@@ -25,27 +25,19 @@ import { useHelpStaff } from '@/hooks/api/useHelp';
 import { useSendMessage } from '@/hooks/api/useMessages';
 import type { HelpStaffMember } from '@/lib/api-client';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { helpRefusalCodes } from '@/lib/http/actionMessage';
+import { messageMaxLength } from '@/constants/communityTextLimits';
 import '@/styles/needHelp.css';
 
 const helpSubject = 'Need Help?';
-const maxHelpMessageLength = 10000;
-
-/** Authored refusals for the server's help rules. The codes are never shown. */
-const refusalCopy: Record<string, string> = {
-  helpOpenConversation:
-    'You already have a conversation open with someone on the team. Please wait for their reply before reaching out to someone else.',
-  helpDuplicateContent:
-    'You have already sent this same message to another member of the team. Please give them time to answer before sending it again.',
-  helpCooldown:
-    'You wrote to the team a moment ago. Please wait a little while before sending another message.',
-};
 
 function refusalMessage(error: unknown): string {
   const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(refusalCopy, code)) {
-    return refusalCopy[code];
-  }
-  return userMessageFor(error).message;
+  const authored =
+    typeof code === 'string' && Object.prototype.hasOwnProperty.call(helpRefusalCodes, code)
+      ? helpRefusalCodes[code]
+      : undefined;
+  return authored ?? userMessageFor(error).message;
 }
 
 /** The glowing circular status pill: mark plus word, never colour alone. */
@@ -96,7 +88,7 @@ const Compose: React.FC<{ person: HelpStaffMember; onDone: () => void }> = ({ pe
           <Textarea
             {...fieldProps}
             value={content}
-            maxLength={maxHelpMessageLength}
+            maxLength={messageMaxLength}
             onChange={(event) => {
               setContent(event.target.value);
             }}

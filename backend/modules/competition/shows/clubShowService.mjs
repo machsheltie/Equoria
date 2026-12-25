@@ -63,7 +63,7 @@ import {
   clubWeeklyShowLimit,
   isClubShowKind,
 } from '../rules/clubShowRules.mjs';
-import { showTextProblem } from '../rules/showTextRules.mjs';
+import { showTextProblem } from '../../../constants/showTextRules.mjs';
 import { lockUserRowsTx, refundUnpaidPrizeShareInTx } from './showEscrowTx.mjs';
 
 // The show settlements take the club's lock from here (Equoria-yu25a).

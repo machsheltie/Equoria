@@ -31,3 +31,24 @@ export function createRouteJsonBodyLimit({ limit }) {
     return parse(req, res, next);
   };
 }
+
+/**
+ * The same limit for several sections of /api/v1 (Equoria-g8g7t). Mount it once, on '/api/v1':
+ * Express strips that mount here as it does ahead of the routers, so every address that reaches a
+ * section's router also meets its limit. A section is the first part of the address after it.
+ *
+ * @param {Record<string, string>} limits section name (lower case) to body-parser limit
+ * @returns {import('express').RequestHandler}
+ */
+export function createSectionJsonBodyLimits(limits) {
+  const bySection = new Map(
+    Object.entries(limits).map(([section, limit]) => [
+      section,
+      createRouteJsonBodyLimit({ limit }),
+    ]),
+  );
+  return function sectionJsonBodyLimits(req, res, next) {
+    const limitBody = bySection.get(req.path.split('/')[1].toLowerCase());
+    return limitBody ? limitBody(req, res, next) : next();
+  };
+}

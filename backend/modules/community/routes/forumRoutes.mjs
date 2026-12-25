@@ -14,6 +14,7 @@
 import express from 'express';
 import { body, query } from 'express-validator';
 import { requireRole, requireStaffCheckin } from '../../../middleware/auth.mjs';
+import { postMaxLength, postTitleMaxLength } from '../../../constants/communityTextLimits.mjs';
 import {
   getThreads,
   getThread,
@@ -49,8 +50,8 @@ router.post(
     body('section')
       .custom(section => validSections.includes(section))
       .withMessage(`section must be one of: ${validSections.join(', ')}`),
-    checkRequiredText(body('title'), 'title', 200),
-    checkRequiredText(body('content'), 'content', 10000),
+    checkRequiredText(body('title'), 'title', postTitleMaxLength),
+    checkRequiredText(body('content'), 'content', postMaxLength),
     checkTags(body('tags').optional(), 5, 30),
     handleValidation,
   ],
@@ -59,7 +60,7 @@ router.post(
 
 router.post(
   '/threads/:id/posts',
-  [checkRequiredText(body('content'), 'content', 10000), handleValidation],
+  [checkRequiredText(body('content'), 'content', postMaxLength), handleValidation],
   createPost,
 );
 
