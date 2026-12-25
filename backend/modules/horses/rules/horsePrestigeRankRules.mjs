@@ -11,6 +11,9 @@
  * - A credential is a first, second or third place in a valid field of a Qualifier or higher.
  *   A higher event may fill a lower rank's gate.
  * - One result cannot fill two ranks in a row. It may help again two ranks later.
+ * - The evidence kept with a rank proves that rank only. Each rank is worked out afresh, so the
+ *   stored lists of two ranks in a row may name the same result: when the higher one was
+ *   reached, a later result could stand for the lower.
  * - Row order decides what came first, never the time: a night's shows can share one.
  * - A rank is never taken away. The rows are walked from the first, so one call for a whole
  *   career and a call after every show give the same ranks with the same evidence.
@@ -48,12 +51,9 @@ const rankPoints = Object.freeze({
 });
 
 /**
- * Q-DESK-1131, NOT ANSWERED YET. The Prestige a horse must have in Conformation, besides being
- * Distinguished there, for Conformation to be one of the three kinds of competition of the
- * Multi-Discipline Great path. Built as option A.
- *   A: 0 (Distinguished at its own 125 points is enough)
- *   B: Infinity (it never counts as one of the three)
- *   C: rankPoints.standard.distinguished
+ * Q-DESK-1131 A: the Prestige a horse must have in Conformation, besides being Distinguished
+ * there, for Conformation to be one of the three kinds of competition of the Multi-Discipline
+ * Great path. None: Distinguished at its own 125 points is enough.
  */
 export const conformationPointsForMultiDisciplineGreat = 0;
 

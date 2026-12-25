@@ -20,6 +20,7 @@ import { cronJobRegistry } from './jobs/index.mjs';
 import { runSalaryProcessing } from './jobs/weeklySalariesJob.mjs';
 import { requireStaffPaySettled } from './jobs/impl/staffPayWeeks.mjs';
 import staffPayCatchUpJob, { runStaffPayCatchUp } from './jobs/staffPayCatchUpJob.mjs';
+import { runPrestigeRankCatchUp } from './jobs/prestigeRankCatchUpJob.mjs';
 import { runTokenCleanup } from './jobs/tokenCleanupJob.mjs';
 import { runFoalingJobScheduled } from './jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from './jobs/riderTrainerRetirementJob.mjs';
@@ -348,6 +349,23 @@ class CronJobService {
 
   async runStaffPayCatchUp() {
     return requireStaffPaySettled(await runStaffPayCatchUp());
+  }
+
+  /**
+   * Rejects when a horse could not be judged, after every other horse was, so the run is recorded
+   * as failed and names the first one (Equoria-jyf8c.5).
+   * @param {{ horseIds: number[] }} [options] only these horses; the nightly run passes nothing
+   */
+  async runPrestigeRankCatchUp(options) {
+    const report = await runPrestigeRankCatchUp(options);
+    const { failed } = report;
+    if (failed.length > 0) {
+      const [{ horseId, message }] = failed;
+      throw new Error(
+        `Horses whose Prestige ranks could not be judged: ${failed.length}. First, horse ${horseId}: ${message}`,
+      );
+    }
+    return report;
   }
 
   /**

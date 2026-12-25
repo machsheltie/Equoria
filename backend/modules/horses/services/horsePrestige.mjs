@@ -18,6 +18,8 @@
  * - The first win of a titled event adds that title's Prestige once per horse (Q-DESK-772,
  *   Q-DESK-990), as an award row of its own beside the ledger row that earned it
  *   (Equoria-jyf8c.8). It changes neither the ledger row nor the streak.
+ * - A new row, with its title, then gives the horse the Prestige ranks it completes, in the same
+ *   transaction (Equoria-jyf8c.5, horsePrestigeRanks). Ranks change no points either.
  * - Prestige is the sum of a horse's ledger rows and awards, overall and by discipline.
  *   Results settled before the ledger existed have no row, so they earn nothing (no backfill).
  * - [LOCKED] Prestige never changes a score, placement or genetics: nothing in the
@@ -27,12 +29,13 @@
  * `ON CONFLICT DO NOTHING` (idempotent replay). Every number lives in
  * horsePrestigeRules. Weights are held in hundredths so the arithmetic is exact
  * (10 x 1.65 = 16.5 rounds to 17, never to 16 through a binary fraction).
- * Not here: the rank rules (horsePrestigeRankRules) and career records (none approved,
- * Q-DESK-887).
+ * Not here: the ranks (horsePrestigeRanks, and their rules in horsePrestigeRankRules) and career
+ * records (none approved, Q-DESK-887).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { prestigeScopeOf } from '../../../constants/prestigeRanks.mjs';
+import { judgeHorsePrestigeRanksTx } from './horsePrestigeRanks.mjs';
 
 /** Stored on every ledger row so a later rules change can be told apart. */
 export const horsePrestigeRulesVersion = 'v6Q3f3Final.1';
@@ -231,7 +234,8 @@ export function prestigeTitleOf(row) {
  * Prestige, or null when nothing was written (withdrawn, or the row already exists).
  *
  * A new row that earns a title the horse does not hold yet also writes its award; the
- * returned number never includes it. A row that already existed writes no award either.
+ * returned number never includes it. The ranks the horse has now reached are stored last. A row
+ * that already existed writes neither.
  *
  * The row keeps the run facts the settlement saved at the run: the owner, every club that
  * player was in then, and when the show ran (Equoria-o9d15, Equoria-ay5wq). A missing one is
@@ -315,6 +319,8 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
       FROM "horse_prestige_events" e WHERE e."id" = ${prestigeEventId}
       ON CONFLICT ("horseId", "kind", "awardKey") DO NOTHING`;
   }
+  // After the title: its points count toward a rank.
+  await judgeHorsePrestigeRanksTx(tx, { prestigeEventId });
   return prestigeAwarded;
 }
 
@@ -394,7 +400,7 @@ export async function horsePrestigeByDiscipline(
  * The total is the sum of the shows and the titles. Any player may read it, so a show still
  * paying its placements is in none of the four (Equoria-54vp8). The horse's own owner,
  * already paid and told, sees it in all of them.
- * No rank (nothing awards ranks yet, Equoria-jyf8c.5) and no ownership history.
+ * No rank (not shown to players yet, Equoria-jyf8c.6) and no ownership history.
  *
  * @param {number} horseId
  * @param {object} [client]

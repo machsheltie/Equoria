@@ -32,6 +32,7 @@ const jobNames: Record<string, string> = {
   riderPoolFill: 'Keeping new riders waiting for hire',
   monthlyPresidentVotes: 'Opening the monthly club president votes',
   staffPayCatchUp: 'Settling staff pay weeks that were missed',
+  prestigeRankCatchUp: 'Giving horses Prestige ranks they had already earned',
 };
 
 export function jobName(code: string): string {

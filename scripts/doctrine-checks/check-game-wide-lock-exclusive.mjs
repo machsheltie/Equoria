@@ -280,6 +280,10 @@ export const scopableEntryPoints = {
   payClubTreasuryWeeks: /\bclubIds\b/,
   // Equoria-eg6wa.2: every club's monthly President vote unless handed the clubs.
   openMonthlyPresidentVotes: /\bclubIds\b/,
+  // Equoria-jyf8c.5: every horse's missing Prestige ranks, unless handed the horses; the nightly
+  // job's run passes none.
+  catchUpHorsePrestigeRanks: /\bhorseIds\b/,
+  runPrestigeRankCatchUp: /\bhorseIds\b/,
 };
 
 /** Call shapes that are not a plain `name(`: the payroll port returns the run. */

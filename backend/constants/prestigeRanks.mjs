@@ -8,6 +8,8 @@
  * needs its own authored label.
  */
 
+import { disciplineValues } from './schema.mjs';
+
 /** Bible volume 13, Prestige credential ladder, lowest first. The database accepts only these. */
 export const prestigeRanks = Object.freeze([
   'recognized',
@@ -56,13 +58,18 @@ const singleKindDisciplines = new Map([
  * The kind of competition a show or ledger row belongs to: its own discipline for a ridden
  * show, one kind for all Conformation Shows and one for all Parades, whatever riding discipline
  * the row names. Totals and ranks must be kept by this scope, never by the row's own discipline.
+ * A ridden discipline the game does not have throws: a misspelled one would otherwise be a kind
+ * of competition of its own, with ranks of its own.
  *
  * @param {{ showType: string, discipline: string }} row
  * @returns {{ scopeKey: string, showType: string, discipline: string }} as a rank row stores it
  */
 export function prestigeScopeOf({ showType, discipline }) {
-  const scopeDiscipline = showType === 'ridden' ? discipline : singleKindDisciplines.get(showType);
-  if (!scopeDiscipline?.trim()) {
+  const scopeDiscipline =
+    showType === 'ridden'
+      ? disciplineValues.find(known => known === discipline)
+      : singleKindDisciplines.get(showType);
+  if (!scopeDiscipline) {
     throw new Error(`No Prestige scope for show type ${showType}, discipline ${discipline}`);
   }
   return {

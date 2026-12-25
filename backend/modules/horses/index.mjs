@@ -110,6 +110,8 @@ export {
   recordClassPrestigeTx,
   recordHorsePrestigeTx,
 } from './services/horsePrestige.mjs';
+// Equoria-jyf8c.5: ranks a horse had earned and was not given, for the nightly job.
+export { catchUpHorsePrestigeRanks } from './services/horsePrestigeRanks.mjs';
 export { generateMarkings } from './services/markingGenerationService.mjs';
 export {
   calculateBreedPhenotype,

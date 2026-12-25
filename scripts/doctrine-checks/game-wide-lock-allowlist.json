@@ -1016,7 +1016,12 @@
     {
       "name": "recordHorsePrestigeTx",
       "files": ["backend/modules/horses/services/horsePrestige.mjs"],
-      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and, without a lock, the event class of the one show being settled (Equoria-jyf8c.3), and writes at most one ledger row for it (Equoria-jyf8c), with the run facts it is handed (Equoria-o9d15, Equoria-ay5wq), and for a new row at most one title award of the same horse (Equoria-jyf8c.8); it never visits another player's rows."
+      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and, without a lock, the event class of the one show being settled (Equoria-jyf8c.3), and writes at most one ledger row for it (Equoria-jyf8c), with the run facts it is handed (Equoria-o9d15, Equoria-ay5wq), and for a new row at most one title award of the same horse (Equoria-jyf8c.8) and, through judgeHorsePrestigeRanksTx, the Prestige ranks that horse has reached (Equoria-jyf8c.5); it never visits another player's rows."
+    },
+    {
+      "name": "judgeHorsePrestigeRanksTx",
+      "files": ["backend/modules/horses/services/horsePrestigeRanks.mjs"],
+      "reason": "judgeHorsePrestigeRanksTx(tx, { prestigeEventId }): judges the one horse of that ledger row, whose row the settlement holds, and inserts the Prestige ranks it has earned and does not hold (Equoria-jyf8c.5); it never visits another horse's rows. The game-wide pass is catchUpHorsePrestigeRanks, catalogued on its own."
     },
     {
       "name": "recordClassPrestigeTx",
@@ -1111,7 +1116,8 @@
         "backend/services/jobs/seasonalThemeParadesJob.mjs",
         "backend/services/jobs/riderPoolFillJob.mjs",
         "backend/services/jobs/monthlyPresidentVotesJob.mjs",
-        "backend/services/jobs/staffPayCatchUpJob.mjs"
+        "backend/services/jobs/staffPayCatchUpJob.mjs",
+        "backend/services/jobs/prestigeRankCatchUpJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },
@@ -1286,6 +1292,7 @@
       "backend/modules/grooms/services/groomRetirementScheduleService.mjs",
       "backend/modules/horses/data/breedProfileCache.mjs",
       "backend/modules/horses/data/breedProfileLoader.mjs",
+      "backend/modules/horses/rules/horsePrestigeRankRules.mjs",
       "backend/modules/horses/services/allelePairRules.mjs",
       "backend/modules/horses/services/appearanceCallRecord.mjs",
       "backend/modules/horses/services/appearanceDetailReaders.mjs",

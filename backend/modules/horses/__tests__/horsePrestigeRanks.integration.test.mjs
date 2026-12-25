@@ -491,7 +491,7 @@ describe('the catch-up', () => {
     // The scheduled job is not a success then: the run is recorded as failed.
     const horseIds = horses.map(({ id }) => id);
     await expect(cronJobService.runPrestigeRankCatchUp({ horseIds })).rejects.toThrow(
-      new RegExp(`2 horses.*horse ${keyless.id}:.*without occurrence key`),
+      new RegExp(`judged: 2.*horse ${keyless.id}:.*without occurrence key`),
     );
 
     await prisma.horsePrestigeEvent.update({
