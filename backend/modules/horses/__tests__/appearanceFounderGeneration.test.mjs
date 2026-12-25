@@ -26,7 +26,8 @@ import {
   normalizeLegacyPair,
 } from '../services/legacyColorGenotypeConversion.mjs';
 import { resolveMolecularPhenotypeName } from '../services/appearancePhenotypeNaming.mjs';
-import { dilutedColorName } from '../services/coatColorNaming.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { buildBreedSeedTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
 import { compareAppearanceEquivalence } from '../services/appearanceLegacyEquivalence.mjs';
 import { breedFoalAppearanceGenome } from '../services/appearanceGenomeBreeding.mjs';
 import { linkageModes } from '../services/appearanceRecombinationMap.mjs';
@@ -241,15 +242,24 @@ describe('genome-native founders', () => {
       expect(result.status).toBe('generated');
       expect(result.attempts).toBe(1);
       expect([dosage(result.genome, 'SLC45A2_Cr'), dosage(result.genome, 'SLC45A2_Sno')]).toEqual([1, 2]);
-      const { colorGenotype } = buildGenomeNativeRecord(result.genome);
-      expect(colorGenotype).toMatchObject({
-        E_Extension: extension,
-        A_Agouti: agouti,
-        Cr_Cream: 'n/Cr',
-        Sdp_Snowdrop: 'sdp/sdp',
+      const { record, colorGenotype } = buildGenomeNativeRecord(result.genome);
+      // Either parent's side of a pair may be written first, so the Cream pair is read sorted.
+      expect(colorGenotype.Cr_Cream.split('/').sort()).toEqual(['Cr', 'n']);
+      expect(colorGenotype).toMatchObject({ E_Extension: extension, A_Agouti: agouti, Sdp_Snowdrop: 'sdp/sdp' });
+      const shown = calculateBreedPhenotype(colorGenotype, profile, seededRng(seed));
+      expect(shown.colorName).toBe(coat);
+      // Wild and Seal are read from the hidden black distribution, which is drawn to fit the shown coat.
+      const tendencies = buildBreedSeedTendencyRecord({
+        breedMeans: profile.appearanceTendencyMeans,
+        colorGenotype,
+        pigmentPriorScores: profile.pigmentPriorScores,
+        markingBias: profile.markingBias,
+        phenotype: shown,
+        hairPriorScores: profile.hairPriorScores,
+        rng: seededRng(seed),
       });
-      expect(dilutedColorName(colorGenotype, false)).toBe(coat);
-      expect(hiddenName(result.genome)).toBe(coat);
+      const named = resolveMolecularPhenotypeName(record, { colorGenotype, sex: 'Mare' }, tendencies);
+      expect(named.phenotype.baseColorName).toBe(coat);
     }
   });
 
