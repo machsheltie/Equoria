@@ -167,22 +167,23 @@ export const groomRetiringNotificationType = 'groomRetiring';
  * file already contradicts at `checkRetirementEligibility`.
  *
  * @param {number} groomId - The groom ID
+ * @param {Object} client - Prisma client or transaction client
  * @returns {Promise<Object>} Updated groom, one game-year older
  */
-export async function incrementCareerWeeks(groomId) {
+export async function incrementCareerWeeks(groomId, client = prisma) {
   // Explicit existence check — prisma.update() may not throw P2025 reliably
   // across all Prisma client versions when the record is not found.
-  const exists = await prisma.groom.findUnique({ where: { id: groomId }, select: { id: true } });
+  const exists = await client.groom.findUnique({ where: { id: groomId }, select: { id: true } });
   if (!exists) {
     throw new Error(`Groom with ID ${groomId} not found`);
   }
 
   // Equoria-puj1e.5 (Codex r2 #2/#3): the week and its record commit in one
   // statement, so an outage time-back gives back exactly the weeks this pass added.
-  if ((await tickOneStaff(prisma, 'groom', groomId)) !== 1) {
+  if ((await tickOneStaff(client, 'groom', groomId)) !== 1) {
     throw new Error(`Groom with ID ${groomId} not found`);
   }
-  const updatedGroom = await prisma.groom.findUnique({
+  const updatedGroom = await client.groom.findUnique({
     where: { id: groomId },
     include: {
       groomAssignmentLogs: true,
@@ -510,46 +511,42 @@ export async function processRetirement(groomId, reason = null, voluntary = fals
 }
 
 /**
- * Send the one-week advance retirement notice for a groom who reaches its
- * hidden retirement age on the next weekly pass (`age + 1 >= retirementAge`,
- * while `age < retirementAge`). Idempotent via a guarded `updateMany` claim on
- * `GroomRetirementSchedule.noticeSentAt: null` inside the same transaction as
- * `createNotificationTx`. Never leaks the hidden age or a countdown. The groom's row is locked
- * first, so the player told is the one who has the groom now: a hire waits for the notice, or
- * the notice for the hire (Equoria-qct4l).
+ * The weekly pass commits the career week, tick and any due notice together.
+ * Lock the groom first so a concurrent hire and the notice agree on who owns
+ * the groom (Equoria-qct4l). The guarded claim keeps notice delivery idempotent.
+ * A groom that starts a weekly pass one year from retirement without a notice,
+ * including after a Time Back undo, can still retire unannounced on that pass.
  *
  * @param {number} groomId
+ * @param {{addCareerWeek?: boolean}} options - Age the groom before deciding if notice is due
  * @returns {Promise<boolean>} true when this call sent the notice
  */
-export async function sendAdvanceRetirementNoticeIfDue(groomId) {
-  const groom = await prisma.groom.findUnique({
-    where: { id: groomId },
-    select: {
-      id: true,
-      name: true,
-      userId: true,
-      retired: true,
-      careerWeeks: true,
-      startAge: true,
-      retirementSchedule: { select: { retirementAge: true, noticeSentAt: true } },
-    },
-  });
-  if (!groom || groom.retired) {
-    return false;
-  }
-  const retirementAge = groom.retirementSchedule?.retirementAge ?? null;
-  if (retirementAge === null || groom.retirementSchedule.noticeSentAt !== null) {
-    return false;
-  }
-  const age = groomAgeYears(groom);
-  if (age === null || age >= retirementAge || age + 1 < retirementAge) {
-    return false;
-  }
-
+export async function sendAdvanceRetirementNoticeIfDue(groomId, { addCareerWeek = false } = {}) {
   const committed = await prisma.$transaction(async tx => {
     const [current] = await tx.$queryRaw`
-      SELECT "userId", "retired" FROM "grooms" WHERE "id" = ${groomId} FOR NO KEY UPDATE`;
+      SELECT "retired" FROM "grooms" WHERE "id" = ${groomId} FOR NO KEY UPDATE`;
     if (!current || current.retired) {
+      return null;
+    }
+    if (addCareerWeek) {
+      await incrementCareerWeeks(groomId, tx);
+    }
+    const groom = await tx.groom.findUniqueOrThrow({
+      where: { id: groomId },
+      select: {
+        name: true,
+        userId: true,
+        careerWeeks: true,
+        startAge: true,
+        retirementSchedule: { select: { retirementAge: true, noticeSentAt: true } },
+      },
+    });
+    const schedule = groom.retirementSchedule;
+    if (!schedule || schedule.noticeSentAt !== null) {
+      return null;
+    }
+    const age = groomAgeYears(groom);
+    if (age === null || age >= schedule.retirementAge || age + 1 < schedule.retirementAge) {
       return null;
     }
     const claimed = await tx.groomRetirementSchedule.updateMany({
@@ -566,7 +563,7 @@ export async function sendAdvanceRetirementNoticeIfDue(groomId) {
     });
     const notices = buildAdvanceRetirementNotices({
       groomId,
-      groom: { ...groom, userId: current.userId },
+      groom,
       activeAssignments,
     });
     for (const [recipientId, payload] of notices.payloadsByRecipient) {

@@ -29,7 +29,6 @@ import { ensureStartAge } from './groomAgeService.mjs';
 // scripts/doctrine-checks/check-no-retirement-schedule-leak.mjs enforces it; the
 // safe accessor is the remedy that check's own message names.
 import {
-  incrementCareerWeeks,
   ensureRetirementDrawn,
   checkRetirementEligibility,
   processRetirement,
@@ -43,7 +42,7 @@ import {
  *   - draw and persist the START age (18-24) if it has none yet;
  *   - draw and persist the hidden retirement age if it has none yet;
  *   - advance `careerWeeks` by one, which advances the groom's age by one
- *     game-year;
+ *     game-year, and write any one-week advance notice in that transaction;
  *   - retire the groom if it has reached its retirement age, notifying the player
  *     inside the retirement transaction.
  *
@@ -104,12 +103,10 @@ export async function processWeeklyCareerProgression(userId = null) {
           results.scheduled++;
         }
 
-        // The groom ages one game-year.
-        await incrementCareerWeeks(groom.id);
+        await sendAdvanceRetirementNoticeIfDue(groom.id, { addCareerWeek: true });
         results.processed++;
 
-        // Retire if the groom has reached its hidden retirement age; otherwise send
-        // the one-week advance notice if this groom retires on the next pass.
+        // Retire if the groom has reached its hidden retirement age.
         const eligibility = await checkRetirementEligibility(groom.id);
         if (eligibility.eligible) {
           await processRetirement(groom.id, eligibility.reason);
@@ -126,8 +123,6 @@ export async function processWeeklyCareerProgression(userId = null) {
           });
 
           logger.info(`Groom ${groom.name} (ID: ${groom.id}) retired: ${eligibility.reason}`);
-        } else {
-          await sendAdvanceRetirementNoticeIfDue(groom.id);
         }
       } catch (error) {
         logger.error(`Error processing groom ${groom.id}:`, error);
