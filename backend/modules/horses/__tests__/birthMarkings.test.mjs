@@ -5,8 +5,8 @@
  *
  * Owner rulings: Q-DESK-590 (white runs in families), Q-DESK-591 (white-pattern
  * genes raise the chance), Q-DESK-701 B (founder legs by sex), Q-DESK-964 A (face
- * by sex), Q-DESK-1123 A (today's marking words stay), q252 (leopard spots need
- * the gene).
+ * by sex), Q-DESK-1123 A (today's marking words stay), Q-DESK-1143 A (no mark its
+ * breed leaves out), q252 (leopard spots need the gene).
  *
  * Real code, the real breed files, seeded random sources, no database.
  */
@@ -21,6 +21,7 @@ import {
 } from '../services/markingGenerationService.mjs';
 import {
   buildFoundationOrdinaryWhite,
+  buildInheritedOrdinaryWhite,
   ordinaryWhiteLabelsOf,
   ordinaryWhitePairProblems,
 } from '../services/appearanceMarkingRecord.mjs';
@@ -83,7 +84,7 @@ function parentShowing(faceMarking, legWord, rng, colorGenotype = plainGenes) {
 }
 
 /** Foals of the same two parents. */
-function foalsOf(count, { seed, breedName, sex = 'Filly', sire, dam, colorGenotype = plainGenes }) {
+function foalsOf(count, { seed, breedName, breedId, sex = 'Filly', sire, dam, colorGenotype = plainGenes }) {
   const rng = seededRng(seed);
   const hiddenRng = seededRng(seed + 1);
   const breedGeneticProfile = breedName ? profileOf(breedName) : null;
@@ -91,6 +92,7 @@ function foalsOf(count, { seed, breedName, sex = 'Filly', sire, dam, colorGenoty
     foalBirthMarkings({
       sire,
       dam,
+      breedId,
       breedName,
       breedGeneticProfile,
       colorName: 'Bay',
@@ -263,6 +265,209 @@ describe('foals keep their breed limits', () => {
     expect(limited).toBeGreaterThan(500);
     expect(5000 - limited).toBeGreaterThan(500);
   }, 120_000);
+});
+
+describe('a mark its breed leaves out is left off (Q-DESK-1143 A)', () => {
+  const plainMarkings = { faceMarking: 'none', legMarkings: Object.fromEntries(legNames.map(leg => [leg, 'none'])) };
+  const pairShowing = (seed, sireWords, damWords = sireWords) => {
+    const rng = seededRng(seed);
+    return { sire: parentShowing(...sireWords, rng), dam: parentShowing(...damWords, rng) };
+  };
+  const faceWordsOf = births => [...new Set(births.map(({ markings }) => markings.faceMarking))].sort();
+  const legWordsOf = births =>
+    [...new Set(births.flatMap(({ markings }) => Object.values(markings.legMarkings)))].sort();
+
+  it.each([
+    ['Cleveland Bay', 'strip', ['none', 'snip', 'star', 'strip']],
+    ['Friesian', 'strip', ['none', 'snip', 'star', 'strip']],
+    ['Bardigiano', 'strip', ['none', 'star', 'strip']],
+    ['Castillonnais', 'star', ['none', 'star']],
+  ])('%s: a purebred foal has only face marks its breed has', (breedName, parentWord, allowed) => {
+    const births = foalsOf(400, { seed: 0x5001, breedName, ...pairShowing(0x5000, [parentWord, 'none']) });
+    expect(faceWordsOf(births)).toEqual(allowed);
+    births.forEach(expectAgreement);
+  });
+
+  it.each([
+    ['Bardigiano', 'pastern', ['coronet', 'none', 'pastern']],
+    ['Castillonnais', 'coronet', ['coronet', 'none']],
+    ['Abaga', 'sock', ['coronet', 'none', 'pastern', 'sock']],
+  ])('%s: a purebred foal has only leg marks its breed has', (breedName, parentWord, allowed) => {
+    const births = foalsOf(400, { seed: 0x5011, breedName, ...pairShowing(0x5010, ['none', parentWord]) });
+    expect(legWordsOf(births)).toEqual(allowed);
+    births.forEach(expectAgreement);
+  });
+
+  it.each(['Exmoor pony', 'Fjord horse'])(
+    '%s: no leg white in a breed without any, even from old parents that show some',
+    breedName => {
+      const births = foalsOf(200, { seed: 0x5021, breedName, ...pairShowing(0x5020, ['star', 'coronet']) });
+      expect(legWordsOf(births)).toEqual(['none']);
+      births.forEach(expectAgreement);
+    },
+  );
+
+  it('clears a left-out leg before it counts the white legs, so an allowed one stays', () => {
+    const parents = pairShowing(0x5030, ['strip', 'sock']);
+    const allowedFace = ['star', 'strip'];
+    const allowedLegs = ['coronet', 'pastern'];
+    let laterLegKept = 0;
+    for (let seed = 0x5100; seed < 0x5100 + 300; seed++) {
+      const drawn = wordsOfMask(
+        buildInheritedOrdinaryWhite({
+          sireBlock: parents.sire.ordinaryWhite,
+          damBlock: parents.dam.ordinaryWhite,
+          colorGenotype: plainGenes,
+          rng: seededRng(seed + 1),
+        }).development,
+      );
+      const kept = legNames.find(leg => allowedLegs.includes(drawn.legMarkings[leg]));
+      const firstMarked = legNames.find(leg => drawn.legMarkings[leg] !== 'none');
+      laterLegKept += kept !== undefined && kept !== firstMarked ? 1 : 0;
+      const [birth] = foalsOf(1, { seed, breedName: 'Bardigiano', ...parents });
+      expect(faceAndLegs(birth.markings)).toEqual({
+        faceMarking: allowedFace.includes(drawn.faceMarking) ? drawn.faceMarking : 'none',
+        legMarkings: { ...plainMarkings.legMarkings, ...(kept && { [kept]: drawn.legMarkings[kept] }) },
+      });
+      expectAgreement(birth);
+    }
+    expect(laterLegKept).toBeGreaterThan(10);
+  });
+
+  it('a breed that has every mark keeps every mark its foals draw', () => {
+    const births = foalsOf(400, { seed: 0x5041, breedName: 'Morgan', ...pairShowing(0x5040, ['strip', 'sock']) });
+    expect(faceWordsOf(births)).toEqual([...faceWords].sort());
+    expect(legWordsOf(births)).toEqual([...legWords].sort());
+    // Not one was built a second time: nothing was left off.
+    births.forEach(({ ordinaryWhite }) => expect(ordinaryWhite.provenance.conditionedOn).toBe('nothing'));
+  });
+
+  it('white from the W20 gene stays: one step more than the breed table for each copy', () => {
+    const { markingBias } = profileOf('Morgan');
+    const breedGeneticProfile = {
+      markingBias: {
+        ...markingBias,
+        face: { none: 0.5, star: 0.5, strip: 0, blaze: 0, snip: 0 },
+        legSpecificProbabilities: { coronet: 1, pastern: 0, sock: 0, stocking: 0 },
+      },
+    };
+    const parents = pairShowing(0x5050, ['strip', 'pastern']);
+    const birthsWith = colorGenotype => {
+      const rng = seededRng(0x5051);
+      const hiddenRng = seededRng(0x5052);
+      return Array.from({ length: 400 }, () =>
+        foalBirthMarkings({
+          ...parents,
+          breedName: 'Morgan',
+          breedGeneticProfile,
+          colorName: 'Bay',
+          colorGenotype,
+          sex: 'Filly',
+          rng,
+          hiddenRng,
+        }),
+      );
+    };
+    const wordsWith = genes => [faceWordsOf(birthsWith(genes)), legWordsOf(birthsWith(genes))];
+    expect(wordsWith(plainGenes)).toEqual([
+      ['none', 'star'],
+      ['coronet', 'none'],
+    ]);
+    expect(wordsWith(w20Genes)).toEqual([
+      ['none', 'star', 'strip'],
+      ['coronet', 'none', 'pastern'],
+    ]);
+    expect(wordsWith(doubleW20Genes)).toEqual([
+      ['blaze', 'none', 'star', 'strip'],
+      ['coronet', 'none', 'pastern', 'sock'],
+    ]);
+  });
+
+  it('a purebred foal whose white cannot be built is held to its breed too', () => {
+    const { sire, dam } = pairShowing(0x5060, ['blaze', 'stocking']);
+    const family = { breedName: 'Bardigiano', sire: { ...sire, ordinaryWhite: null }, dam };
+    const births = foalsOf(200, { seed: 0x5061, ...family });
+    births.forEach(({ ordinaryWhite }) => expect(ordinaryWhite.status).toBe('quarantined'));
+    expect(faceWordsOf(births).filter(word => !['none', 'star', 'strip'].includes(word))).toEqual([]);
+    expect(legWordsOf(births).filter(word => !['none', 'coronet', 'pastern'].includes(word))).toEqual([]);
+  });
+
+  describe('a foal whose sire is of another breed (a pregnancy from before the same-breed rule)', () => {
+    /** Every word the live game gives such foals, by region, over many births. */
+    function liveWordsOf({ sire, dam, breedName, sex, colorGenotype }) {
+      const profile = profileOf(breedName);
+      const rng = seededRng(0x5070);
+      const seen = Object.fromEntries(['face', ...legNames].map(region => [region, new Set()]));
+      for (let i = 0; i < 3000; i++) {
+        const { faceMarking, legMarkings } = limitFaceToSex(
+          inheritMarkings(
+            sire.phenotype,
+            dam.phenotype,
+            profile,
+            'Bay',
+            rng,
+            colorGenotype,
+            { sire: sire.colorGenotype, dam: dam.colorGenotype },
+            breedName,
+          ),
+          profile,
+          sex,
+        );
+        seen.face.add(faceMarking);
+        legNames.forEach(leg => seen[leg].add(legMarkings[leg]));
+      }
+      return seen;
+    }
+
+    const crossbredFoals = (count, seed, breedName, sex, { sire, dam }, colorGenotype = plainGenes) =>
+      foalsOf(count, {
+        seed,
+        breedName,
+        sex,
+        colorGenotype,
+        breedId: 1,
+        sire: { ...sire, breedId: 2 },
+        dam: { ...dam, breedId: 1 },
+      });
+
+    it.each([
+      ['Bardigiano', 'Filly', plainGenes],
+      ['Castillonnais', 'Colt', plainGenes],
+      ['Exmoor pony', 'Filly', plainGenes],
+      ['Fjord horse', 'Colt', plainGenes],
+    ])('%s %s: shows only marks the live game could give it', (breedName, sex, colorGenotype) => {
+      const parents = pairShowing(0x5071, ['blaze', 'stocking'], ['none', 'none']);
+      const live = liveWordsOf({ ...parents, breedName, sex, colorGenotype });
+      const births = crossbredFoals(400, 0x5072, breedName, sex, parents, colorGenotype);
+      const strange = births.filter(
+        ({ markings }) =>
+          !live.face.has(markings.faceMarking) || legNames.some(leg => !live[leg].has(markings.legMarkings[leg])),
+      );
+      expect(strange).toEqual([]);
+      births.forEach(expectAgreement);
+    });
+
+    it('keeps the mark its sire shows, which a purebred foal does not', () => {
+      const parents = pairShowing(0x5081, ['blaze', 'stocking'], ['star', 'none']);
+      const crossbred = crossbredFoals(400, 0x5082, 'Bardigiano', 'Filly', parents);
+      expect(faceWordsOf(crossbred)).toEqual(['blaze', 'none', 'star', 'strip']);
+      expect(legWordsOf(crossbred)).toEqual(['coronet', 'none', 'pastern', 'stocking']);
+      const purebred = foalsOf(400, { seed: 0x5082, breedName: 'Bardigiano', ...parents });
+      expect(faceWordsOf(purebred)).toEqual(['none', 'star', 'strip']);
+      expect(legWordsOf(purebred)).toEqual(['coronet', 'none', 'pastern']);
+    });
+
+    it('takes the sire’s W20 white off his mark when the foal has no W20', () => {
+      const rng = seededRng(0x5090);
+      const sire = parentShowing('blaze', 'none', rng, w20Genes);
+      const dam = parentShowing('none', 'none', rng);
+      const births = crossbredFoals(400, 0x5091, 'Castillonnais', 'Filly', { sire, dam });
+      // His blaze without his W20 is a strip, as in the live game.
+      expect(faceWordsOf(births)).toEqual(['none', 'star', 'strip']);
+      const withGene = crossbredFoals(400, 0x5091, 'Castillonnais', 'Filly', { sire, dam }, w20Genes);
+      expect(faceWordsOf(withGene)).toEqual(['blaze', 'none', 'star', 'strip']);
+    });
+  });
 });
 
 describe('foals: everything but the face and legs stays with today’s rules', () => {
