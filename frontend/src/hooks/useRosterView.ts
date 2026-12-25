@@ -303,7 +303,7 @@ function useKeptPlace(
 
 export function useRosterView(
   horses: HorseListItemDto[] | undefined,
-  { waitsOnce = false }: Partial<Pick<RosterWaits, 'waitsOnce'>> = {}
+  { waitsOnce = false, now }: Partial<Pick<RosterWaits, 'waitsOnce'>> & { now?: number } = {}
 ) {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -382,7 +382,7 @@ export function useRosterView(
   }
 
   // Like every other roster choice, the arrival belongs to the sanitized entry.
-  const arrival = useRosterArrival(horses, current.params.get('show'));
+  const arrival = useRosterArrival(horses, current.params.get('show'), now);
   const latest = useRef(current);
 
   const link = useMemo(() => readRosterLink(current.params), [current.params]);
@@ -497,6 +497,13 @@ export function useRosterView(
     barn: selectedBarnId === null ? link.barn : `${ownBarnPrefix}${selectedBarnId}`,
     selectedBarnId,
     ownBarn,
+    /**
+     * For All pressed while it is already lit: a barn the link names that is not open
+     * (the barns could not be read) is let go, or it would open on the next try.
+     */
+    dropUnopenedBarn: () => {
+      if (link.ownBarnId !== null && selectedBarnId === null) choose({ barn: null });
+    },
     setBarn: (barn: string) =>
       choose({
         barn:

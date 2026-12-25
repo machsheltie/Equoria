@@ -80,7 +80,7 @@ function getSceneForPath(pathname: string): SceneKey {
  * (Equoria-mz0at.5) adds itself here.
  */
 function groundOf(pathname: string): string | null {
-  return pathname === '/' || pathname === '/stable' ? 'var(--stable-night)' : null;
+  return ['/', '/stable', '/stable/'].includes(pathname) ? 'var(--stable-night)' : null;
 }
 
 export interface DashboardLayoutProps {
