@@ -1,10 +1,10 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import DatabaseError from '../../../errors/DatabaseError.mjs';
 import logger from '../../../utils/logger.mjs';
 import { getHorseAgeYears, liveHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { getAllDisciplines } from '../../../utils/statMap.mjs';
 import { asFlagObject } from '../../../utils/jsonbArrayGuard.mjs';
-import { getUserWithHorses } from '../../users/index.mjs';
 import {
   horseIdsWithTrainer,
   trainerRequiredReason,
@@ -242,8 +242,34 @@ async function getTrainableHorses(userId) {
       `[trainingModelService.getTrainableHorses] Getting trainable horses for user ${userId}`,
     );
 
-    // Get user with their horses
-    const player = await getUserWithHorses(userId);
+    const player = await prisma.user
+      .findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          horses: {
+            select: {
+              id: true,
+              name: true,
+              sex: true,
+              age: true,
+              dateOfBirth: true,
+              phenotype: true,
+              disciplineScores: true,
+              trainingCooldown: true,
+              healthStatus: true,
+              lastFedDate: true,
+              hungerSince: true,
+              lastVettedDate: true,
+              inFoalSinceDate: true,
+              breed: { select: { name: true, breedGeneticProfile: true } },
+            },
+          },
+        },
+      })
+      .catch(error => {
+        throw new DatabaseError(`Lookup failed: ${error.message}`);
+      });
 
     if (!player) {
       logger.warn(`[trainingModelService.getTrainableHorses] User ${userId} not found`);
