@@ -15,7 +15,9 @@
  * or result is written by the test.
  */
 
+import { setTimeout as delay } from 'node:timers/promises';
 import { test, expect } from '@playwright/test';
+import { createCleanupTracker } from '../../../backend/__tests__/helpers/failLoudCleanup.mjs';
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   csrfRequest,
@@ -32,7 +34,12 @@ const hourMs = 60 * 60 * 1000;
 // guard passed.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let prisma: any;
-const seeded: { email?: string; showId?: number; themeId?: number } = {};
+const seeded: {
+  player?: { email: string; username: string };
+  showId?: number;
+  themeId?: number;
+  draftTheme?: { id: number; status: string; publishedAt: Date | null };
+} = {};
 
 test.beforeAll(async () => {
   prisma = await loadE2ePrisma();
@@ -41,27 +48,83 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   // loadE2ePrisma() refused (or never ran): nothing to clean up or disconnect.
   if (!prisma) return;
+  const cleanup = createCleanupTracker();
+  const { showId, themeId, draftTheme, player } = seeded;
   try {
-    if (seeded.showId) {
-      const showId = seeded.showId;
-      await prisma.competitionResult.deleteMany({ where: { showId } });
-      await prisma.showEntry.deleteMany({ where: { showId } });
-      await prisma.show.deleteMany({ where: { id: showId } });
+    if (showId) {
+      cleanup.add(async () => {
+        await prisma.competitionResult.deleteMany({ where: { showId } });
+      }, 'delete competition results');
+      cleanup.add(async () => {
+        await prisma.showEntry.deleteMany({ where: { showId } });
+      }, 'delete show entries');
+      cleanup.add(async () => {
+        await prisma.show.deleteMany({ where: { id: showId } });
+      }, 'delete show');
     }
-    if (seeded.themeId) {
-      await prisma.seasonalTheme.deleteMany({ where: { id: seeded.themeId } });
+    if (themeId) {
+      cleanup.add(async () => {
+        await prisma.seasonalTheme.deleteMany({ where: { id: themeId } });
+      }, 'delete test theme');
     }
-    if (seeded.email) {
-      const user = await prisma.user.findUnique({ where: { email: seeded.email } });
-      if (user) {
-        const userId = user.id;
-        await prisma.horse.deleteMany({ where: { userId } });
-        await prisma.rider.deleteMany({ where: { userId } });
-        await prisma.groom.deleteMany({ where: { userId } });
-        await prisma.userTransaction.deleteMany({ where: { userId } });
-        await prisma.user.delete({ where: { id: userId } });
-      }
+    if (draftTheme) {
+      const { id, status, publishedAt } = draftTheme;
+      cleanup.add(async () => {
+        await prisma.seasonalTheme.update({ where: { id }, data: { status, publishedAt } });
+      }, 'restore draft theme');
     }
+    if (player) {
+      let userId: string | undefined;
+      cleanup.add(async () => {
+        const user = await prisma.user.findUnique({
+          where: { email: player.email },
+          select: { id: true },
+        });
+        userId = user?.id;
+      }, 'look up registered player');
+      cleanup.add(async () => {
+        if (userId) await prisma.horse.deleteMany({ where: { userId } });
+      }, 'delete player horses');
+      cleanup.add(async () => {
+        if (userId) await prisma.rider.deleteMany({ where: { userId } });
+      }, 'delete player riders');
+      cleanup.add(async () => {
+        if (userId) await prisma.groom.deleteMany({ where: { userId } });
+      }, 'delete player grooms');
+      cleanup.add(async () => {
+        if (userId) await prisma.userTransaction.deleteMany({ where: { userId } });
+      }, 'delete player transactions');
+      cleanup.add(async () => {
+        if (userId) await prisma.user.delete({ where: { id: userId } });
+      }, 'delete player');
+
+      // The sign-up audit row is written before the request has a user ID.
+      const signupAudit = {
+        userId: null,
+        metadata: { path: ['username'], equals: player.username },
+      };
+      const auditWhere = () => (userId ? { OR: [{ userId }, signupAudit] } : signupAudit);
+      cleanup.add(async () => {
+        if (userId) await prisma.userPresence.deleteMany({ where: { userId } });
+      }, 'delete player presence');
+      cleanup.add(async () => {
+        await prisma.auditLog.deleteMany({ where: auditWhere() });
+      }, 'delete player audit rows');
+      // The server can write presence and audit rows after sending the response.
+      cleanup.add(() => delay(500), 'wait for pending presence and audit writes');
+      cleanup.add(async () => {
+        if (userId) {
+          await prisma.userPresence.deleteMany({ where: { userId } });
+          expect(await prisma.userPresence.count({ where: { userId } })).toBe(0);
+        }
+      }, 'delete and check late player presence');
+      cleanup.add(async () => {
+        const where = auditWhere();
+        await prisma.auditLog.deleteMany({ where });
+        expect(await prisma.auditLog.count({ where })).toBe(0);
+      }, 'delete and check late player audit rows');
+    }
+    await cleanup.run();
   } finally {
     await prisma.$disconnect();
   }
@@ -72,9 +135,12 @@ test('a horse enters an open Parade from the Parades tab and wins its ribbon', a
   const stamp = Date.now();
   const horseName = `Parade Horse ${stamp}`;
   const showName = `E2E Parade ${stamp}`;
-  seeded.email = `readiness_${stamp}_parade@example.com`;
+  const suffix = `${stamp}_parade`;
+  // Keep the signup identity even if registration or onboarding fails.
+  seeded.player = { email: `readiness_${suffix}@example.com`, username: `rd_${suffix}` };
 
-  const player = await registerAndCompleteOnboarding(page, `${stamp}_parade`, horseName);
+  const player = await registerAndCompleteOnboarding(page, suffix, horseName);
+  seeded.player = { email: player.email, username: player.username };
   const horseId = Number(player.horse.id);
 
   // Before anything is written directly: the server this run started and the test
@@ -131,14 +197,28 @@ test('a horse enters an open Parade from the Parades tab and wins its ribbon', a
   const { gameMonthKey } = await import('../../../backend/utils/gameTime.mjs');
   const { createEventParade } =
     await import('../../../backend/modules/competition/shows/eventParadeService.mjs');
-  const monthKey = gameMonthKey(new Date());
-  if (!(await prisma.seasonalTheme.findUnique({ where: { monthKey } }))) {
-    const theme = await prisma.seasonalTheme.create({
-      data: { monthKey, name: 'E2E Parade Theme', status: 'published', publishedAt: new Date() },
+  const now = new Date();
+  const monthKey = gameMonthKey(now);
+  const theme = await prisma.seasonalTheme.findUnique({
+    where: { monthKey },
+    select: { id: true, status: true, publishedAt: true },
+  });
+  if (!theme) {
+    const createdTheme = await prisma.seasonalTheme.create({
+      data: { monthKey, name: 'E2E Parade Theme', status: 'published', publishedAt: now },
     });
-    seeded.themeId = theme.id;
+    seeded.themeId = createdTheme.id;
+  } else if (theme.status === 'draft') {
+    seeded.draftTheme = theme;
+    await prisma.seasonalTheme.update({
+      where: { id: theme.id },
+      data: { status: 'published', publishedAt: now },
+    });
   }
-  const show = await createEventParade({ name: showName, discipline: 'Dressage', entryFee });
+  const show = await createEventParade(
+    { name: showName, discipline: 'Dressage', entryFee },
+    { now }
+  );
   seeded.showId = show.id;
 
   // ── Enter from the Parades tab ─────────────────────────────────────────────
