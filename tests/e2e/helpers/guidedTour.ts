@@ -47,6 +47,8 @@ export async function skipGuidedTourAfterWizard(page: Page): Promise<void> {
 
   // Callers continue on the stable the wizard landed on (they check the starter
   // horse there), so walk back to it now that the note took the player to News.
-  await page.goto(new URL('/', page.url()).toString(), { waitUntil: 'domcontentloaded' });
-  await page.waitForURL('/', { timeout: 15000 });
+  // The whole address: global-setup's page has no baseURL to add.
+  const stable = new URL('/', page.url()).toString();
+  await page.goto(stable, { waitUntil: 'domcontentloaded' });
+  await page.waitForURL(stable, { timeout: 15000 });
 }

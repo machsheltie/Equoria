@@ -75,6 +75,7 @@ const sortChoices: { value: string; words: string; list: LedgerOrder }[] = [
 type View = Pick<
   ReturnType<typeof useRosterView>,
   | 'barn'
+  | 'isLoading'
   | 'mode'
   | 'setMode'
   | 'portraitOrder'
@@ -278,11 +279,13 @@ function usePanelLeaves(view: View, isList: boolean) {
 export function StableTools({
   view,
   stable,
-  horses,
+  horses: inBarn,
   barnName,
   ridersFailed,
   onRetryRiders,
 }: StableToolsProps) {
+  // While what the link chose is still being read, nothing is counted as 0.
+  const horses = view.isLoading ? undefined : inBarn;
   const isPhone = useMediaQuery(phoneSceneMedia);
   const isList = view.mode === 'ledger';
   const hasPanelWidth = useRefineIsBoard(refinePanelMedia);
