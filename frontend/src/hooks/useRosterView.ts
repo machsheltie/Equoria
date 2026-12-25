@@ -300,7 +300,6 @@ export function useRosterView(
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const [, setParams] = useSearchParams();
-  const arrival = useRosterArrival(horses);
   const barns = useCustomBarns();
   const riders = useRiderAssignments();
 
@@ -373,6 +372,8 @@ export function useRosterView(
     setShown(current);
   }
 
+  // Like every other roster choice, the arrival belongs to the sanitized entry.
+  const arrival = useRosterArrival(horses, current.params.get('show'));
   const latest = useRef(current);
 
   const link = useMemo(() => readRosterLink(current.params), [current.params]);
