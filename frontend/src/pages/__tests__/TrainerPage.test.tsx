@@ -268,6 +268,102 @@ describe('TrainerPage — one trainer, many horses (Equoria-sriba)', () => {
   });
 });
 
+describe('TrainerPage — a horse that has a trainer (Equoria-sriba)', () => {
+  const trains = (trainerId: number, trainerName: string, horseId: number) => ({
+    id: horseId,
+    trainerId,
+    trainerName,
+    horseId,
+    horseName: horses.find((h) => h.id === horseId)?.name,
+    isActive: true,
+  });
+  const stubAssignments = (held: ReturnType<typeof trains>[]) =>
+    server.use(http.get(ASSIGN, () => HttpResponse.json({ success: true, data: [...held] })));
+  const openDialogAt = async (url: string) => {
+    const user = userEvent.setup();
+    renderAt(url);
+    await user.click(await screen.findByTestId('assign-trainer-button'));
+    return { user, dialog: await screen.findByTestId('assign-trainer-dialog') };
+  };
+  const replaced = 'Now with Ada Finch, who will be replaced';
+
+  it.each([
+    ['a hired trainer', '/trainers/10?horseId=9'],
+    ['a trainer for hire', '/trainers/offers/mk-1?horseId=9'],
+  ])('%s: says who the horse in view would lose', async (_who, url) => {
+    stubReads();
+    stubAssignments([trains(44, 'Ada Finch', 9)]);
+    const { dialog } = await openDialogAt(url);
+
+    expect(await within(dialog).findByText(replaced)).toBeInTheDocument();
+    expect(within(dialog).getByTestId('confirm-assign-button')).toBeEnabled();
+  });
+
+  it('says so for the horse picked in the list, and nothing for a free horse', async () => {
+    stubReads();
+    stubAssignments([trains(44, 'Ada Finch', 9)]);
+    const { user, dialog } = await openDialogAt('/trainers/10');
+    const pick = within(dialog).getByRole('combobox', { name: /which horse/i });
+    await within(dialog).findByRole('option', { name: 'Comet' });
+
+    await user.selectOptions(pick, '7');
+    expect(within(dialog).queryByText(/who will be replaced/)).not.toBeInTheDocument();
+    await user.selectOptions(pick, '9');
+    expect(await within(dialog).findByText(replaced)).toBeInTheDocument();
+  });
+
+  it('will not send a horse in view that is already with them', async () => {
+    stubReads();
+    stubAssignments([trains(10, 'Bram Holt', 9)]);
+    const { dialog } = await openDialogAt('/trainers/10?horseId=9');
+
+    expect(await within(dialog).findByText('Already with this trainer')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('confirm-assign-button')).toBeDisabled();
+  });
+
+  it('after a refusal the assignments are read again and agree with the message', async () => {
+    stubReads();
+    const held: ReturnType<typeof trains>[] = [];
+    stubAssignments(held);
+    server.use(
+      http.post(ASSIGN, () => {
+        held.push(trains(10, 'Bram Holt', 9)); // given in another tab
+        return HttpResponse.json(
+          { success: false, message: 'RAW-SERVER-TEXT', code: 'alreadyOnHorse' },
+          { status: 400 }
+        );
+      })
+    );
+    const { user, dialog } = await openDialogAt('/trainers/10?horseId=9');
+    await user.click(within(dialog).getByTestId('confirm-assign-button'));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'They are already assigned to this horse.'
+    );
+    expect(await within(dialog).findByText('Already with this trainer')).toBeInTheDocument();
+  });
+
+  it('a trainer who has left in the meantime: the dialog goes and the page says so', async () => {
+    stubReads();
+    const staff = [hiredTrainer];
+    server.use(
+      http.get(HIRED, () => HttpResponse.json({ success: true, data: [...staff] })),
+      http.post(ASSIGN, () => {
+        staff.length = 0; // let go in another tab
+        return HttpResponse.json(
+          { success: false, message: 'RAW-SERVER-TEXT', code: 'staffRetired' },
+          { status: 400 }
+        );
+      })
+    );
+    const { user, dialog } = await openDialogAt('/trainers/10?horseId=9');
+    await user.click(within(dialog).getByTestId('confirm-assign-button'));
+
+    expect(await screen.findByText('Trainer Not Found')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
 describe('TrainerPage — star level only (owner ruling q229, Equoria-wmjc0)', () => {
   it.each([
     ['/trainers/offers/mk-1', 'Ada Vane'],

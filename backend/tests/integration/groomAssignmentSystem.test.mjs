@@ -432,6 +432,7 @@ describe('Enhanced Groom Assignment System Integration Tests', () => {
             failedAssignments++;
             expect(response.body.message).toMatch(/already caring for 20 horses/i);
             expect(response.body.code).toBe('groomAtCapacity');
+            expect(response.body.data).toEqual({ maxAllowed: 20 });
           }
         }
 

@@ -6,7 +6,13 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { actionMessageFor, hireRefused, hireRefusalCodes } from '../actionMessage.js';
+import {
+  actionMessageFor,
+  assignStaffRefusalCodes,
+  assignStaffRefused,
+  hireRefused,
+  hireRefusalCodes,
+} from '../actionMessage.js';
 import { userMessageFor } from '../userMessage.js';
 import type { ApiError } from '../types.js';
 
@@ -58,5 +64,29 @@ describe('actionMessageFor — refusal codes', () => {
     expect(actionMessageFor(refusal, hireRefused, hireRefusalCodes('groom', refusal))).toBe(
       'Your groom roster is full. At your level you can have up to 3 grooms. You can hire again once you have fewer than 3.'
     );
+  });
+});
+
+// Equoria-sriba: a number in a refusal is the one the server enforced, never a copy of it.
+describe('assign refusals: the numbers', () => {
+  const said = (code: string, maxAllowed?: number) => {
+    const refusal = { ...apiError(400, code), ...(maxAllowed ? { maxAllowed } : {}) };
+    return actionMessageFor(refusal, assignStaffRefused, assignStaffRefusalCodes(refusal));
+  };
+
+  it('a full rider or groom is described with the limit the refusal carries', () => {
+    expect(said('riderAtCapacity', 25)).toBe(
+      'This rider already rides 25 horses. Unassign one first.'
+    );
+    expect(said('groomAtCapacity', 7)).toBe(
+      'This groom already cares for 7 horses. Unassign one first.'
+    );
+  });
+
+  it('without a limit it names no number', () => {
+    for (const code of ['riderAtCapacity', 'groomAtCapacity']) {
+      expect(said(code)).toMatch(/as many horses as they can\. Unassign one first\./);
+      expect(said(code)).not.toMatch(/\d/);
+    }
   });
 });

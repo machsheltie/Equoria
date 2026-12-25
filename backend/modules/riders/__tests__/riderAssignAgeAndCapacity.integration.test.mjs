@@ -146,6 +146,8 @@ describe('one rider rides up to twenty horses (Equoria-r2wix, q254)', () => {
     const res = await assign(rider.id, horses[20].id);
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('riderAtCapacity');
+    // The page says the limit the server enforced, so the refusal carries it.
+    expect(res.body.data).toEqual({ maxAllowed: 20 });
     expect(res.body.message).toMatch(/already rides 20 horses/);
     expect(await prisma.riderAssignment.count({ where: { riderId: rider.id, isActive: true } })).toBe(20);
 

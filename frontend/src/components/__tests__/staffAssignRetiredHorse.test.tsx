@@ -187,7 +187,16 @@ describe('a retired horse refused for staff (Equoria-70gu6)', () => {
 describe('every other refused assignment says what is wrong (Equoria-sriba)', () => {
   const refuse = (path: string, code?: string) =>
     http.post(`${base}/api/v1/${path}`, () =>
-      HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT', code }, { status: 400 })
+      HttpResponse.json(
+        {
+          success: false,
+          message: 'RAW-SERVER-TEXT',
+          code,
+          // As the server does: a capacity refusal carries the limit it enforced.
+          data: code?.endsWith('AtCapacity') ? { maxAllowed: 20 } : null,
+        },
+        { status: 400 }
+      )
     );
   const inApp = (node: React.ReactNode) =>
     render(

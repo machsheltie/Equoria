@@ -58,7 +58,18 @@ const willow = horse(3, 'Willow');
 const ember = horse(4, 'Ember');
 const sable = horse(5, 'Sable');
 
-function show({ viewedHorseId }: { viewedHorseId?: number } = {}) {
+const usualHeld = () => [
+  assignment(101, 10, 'Bram Holt', juniper),
+  assignment(102, 10, 'Bram Holt', comet),
+  assignment(103, 10, 'Bram Holt', willow),
+  assignment(104, 11, 'Ada Finch', ember),
+];
+
+/** `held` is read on every request, so a test can change it under the page. */
+function show({
+  viewedHorseId,
+  held = usualHeld(),
+}: { viewedHorseId?: number; held?: ReturnType<typeof usualHeld> } = {}) {
   server.use(
     http.get(`${base}/api/v1/trainers/user/${userId}`, () =>
       HttpResponse.json({
@@ -67,15 +78,7 @@ function show({ viewedHorseId }: { viewedHorseId?: number } = {}) {
       })
     ),
     http.get(`${base}/api/v1/trainers/assignments`, () =>
-      HttpResponse.json({
-        success: true,
-        data: [
-          assignment(101, 10, 'Bram Holt', juniper),
-          assignment(102, 10, 'Bram Holt', comet),
-          assignment(103, 10, 'Bram Holt', willow),
-          assignment(104, 11, 'Ada Finch', ember),
-        ],
-      })
+      HttpResponse.json({ success: true, data: [...held] })
     ),
     http.get(`${base}/api/v1/horses`, () =>
       HttpResponse.json({ success: true, data: [juniper, comet, willow, ember, sable] })
@@ -124,6 +127,69 @@ describe('MyTrainersDashboard: a trainer with many horses (Equoria-sriba)', () =
     await user.click(within(card).getByRole('button', { name: 'Unassign trainer from Comet' }));
     await user.click(await screen.findByRole('button', { name: 'Remove Trainer' }));
     await waitFor(() => expect(ended).toEqual(['102']));
+  });
+
+  it('with six horses the card lists them all and says how many in words', async () => {
+    const six = [juniper, comet, willow, ember, sable, horse(6, 'Marigold')];
+    show({ held: six.map((h, i) => assignment(101 + i, 10, 'Bram Holt', h)) });
+
+    const card = await screen.findByTestId('trainer-card-10');
+    for (const { name } of six) {
+      expect(
+        within(card).getByRole('button', { name: `Unassign trainer from ${name}` })
+      ).toBeInTheDocument();
+    }
+    // The list scrolls, so the heading says how many there are.
+    expect(within(card).getByRole('heading', { name: '6 Assigned Horses' })).toBeInTheDocument();
+  });
+
+  it('after a refused assignment the list is read again and agrees with the message', async () => {
+    const held = [assignment(101, 10, 'Bram Holt', juniper)];
+    const user = show({ held });
+    server.use(
+      http.post(`${base}/api/v1/trainers/assignments`, () => {
+        // Given in another tab: the next read of the list says so.
+        held.push(assignment(105, 10, 'Bram Holt', sable));
+        return HttpResponse.json(
+          { success: false, message: 'RAW-SERVER-TEXT', code: 'alreadyOnHorse' },
+          { status: 400 }
+        );
+      })
+    );
+
+    const picker = await openPicker(user);
+    await user.click(within(picker).getByRole('button', { name: /Sable/ }));
+
+    expect(await within(picker).findByRole('alert')).toHaveTextContent(
+      'They are already assigned to this horse.'
+    );
+    await waitFor(() =>
+      expect(within(picker).getByRole('button', { name: /Sable/ })).toHaveTextContent(
+        'Already with this trainer'
+      )
+    );
+    expect(within(picker).getByRole('button', { name: /Sable/ })).toBeDisabled();
+  });
+
+  it('after a refused unassign the card drops the horse they no longer train', async () => {
+    const held = [
+      assignment(101, 10, 'Bram Holt', juniper),
+      assignment(102, 10, 'Bram Holt', comet),
+    ];
+    const user = show({ held });
+    server.use(
+      http.delete(`${base}/api/v1/trainers/assignments/:id`, () => {
+        held.pop(); // ended in another tab
+        return HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 409 });
+      })
+    );
+
+    const card = await screen.findByTestId('trainer-card-10');
+    await user.click(within(card).getByRole('button', { name: 'Unassign trainer from Comet' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Trainer' }));
+
+    await waitFor(() => expect(within(card).queryByText('Comet')).not.toBeInTheDocument());
+    expect(within(card).getByText('Juniper')).toBeInTheDocument();
   });
 
   it('the picker offers a free horse, says who trains a taken one, and closes off their own', async () => {

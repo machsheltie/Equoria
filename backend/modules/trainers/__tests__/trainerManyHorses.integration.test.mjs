@@ -188,6 +188,31 @@ describe('one trainer, many horses (Equoria-sriba)', () => {
     }
   }, 60000);
 
+  it('two of their horses trained at the same moment pay one fee each', async () => {
+    await assignAll();
+    // Both sessions read the trainer's row, so holding it keeps both in flight at once.
+    const answers = await raceBehindLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "trainers" WHERE "id" = ${trainer.id} FOR UPDATE`,
+      horses
+        .slice(0, 2)
+        .map(
+          horse => () =>
+            send('post', '/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage', price: noviceFee }),
+        ),
+    );
+
+    expect(answers.map(res => [res.status, res.body.trainingFee])).toEqual([
+      [200, noviceFee],
+      [200, noviceFee],
+    ]);
+    const { money } = await prisma.user.findUnique({ where: { id: player.id }, select: { money: true } });
+    expect(Number(money)).toBe(startMoney - 2 * noviceFee);
+    for (const horse of horses.slice(0, 2)) {
+      expect(await prisma.trainingLog.count({ where: { horseId: horse.id } })).toBe(1);
+    }
+  }, 60000);
+
   it('another trainer replaces them on that horse only', async () => {
     await assignAll();
     const second = await makeTrainer('Second');
