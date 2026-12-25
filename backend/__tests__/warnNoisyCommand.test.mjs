@@ -1,20 +1,20 @@
 // Equoria-rjoea: the PreToolUse reminder for output-flooding commands. It reminds; it never blocks.
 import { describe, test, expect } from '@jest/globals';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const hookPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../../.claude/hooks/warn-noisy-command.mjs'
+  '../../.claude/hooks/warn-noisy-command.mjs',
 );
-const { findNoisyCommands, buildReminder } = await import(
-  `file:///${hookPath.replace(/\\/g, '/')}`
-);
+const { findNoisyCommands, buildReminder } = await import(pathToFileURL(hookPath).href);
 
 function runHook(command, toolName = 'Bash') {
+  const toolNameKey = 'tool_name';
+  const toolInputKey = 'tool_input';
   return spawnSync(process.execPath, [hookPath], {
-    input: JSON.stringify({ ['tool_name']: toolName, ['tool_input']: { command } }),
+    input: JSON.stringify({ [toolNameKey]: toolName, [toolInputKey]: { command } }),
     encoding: 'utf8',
     timeout: 10000,
   });
@@ -41,7 +41,7 @@ describe('warn-noisy-command: warns on unbounded noisy commands', () => {
     'git log',
     'cd backend && npm test',
     'python -I C:/Users/heirr/.claude/tools/memcap.py --gb 3 -- npm run test:backend:full',
-  ])('warns: %s', (command) => {
+  ])('warns: %s', command => {
     expect(findNoisyCommands(command).length).toBeGreaterThan(0);
   });
 });
@@ -83,7 +83,7 @@ describe('warn-noisy-command: stays silent when output is bounded', () => {
     'bd show Equoria-rjoea',
     'git commit -m "mention npm test and eslint . in a message"',
     "git commit -m 'run npm run test:backend:full later'",
-  ])('silent: %s', (command) => {
+  ])('silent: %s', command => {
     expect(findNoisyCommands(command)).toEqual([]);
   });
 
@@ -106,9 +106,7 @@ describe('warn-noisy-command: hook output never blocks', () => {
   });
 
   test('PowerShell tool input works the same way', () => {
-    expect(
-      JSON.parse(runHook('npx eslint .', 'PowerShell').stdout).hookSpecificOutput.additionalContext
-    ).toBeTruthy();
+    expect(JSON.parse(runHook('npx eslint .', 'PowerShell').stdout).hookSpecificOutput.additionalContext).toBeTruthy();
   });
 
   test('quiet command: no output and exit 0', () => {
