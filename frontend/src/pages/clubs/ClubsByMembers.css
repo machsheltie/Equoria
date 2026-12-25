@@ -1,3 +1,21 @@
+.clubs-breadcrumbs {
+  flex-wrap: wrap;
+}
+
+.my-club-name {
+  flex: 1 1 12rem;
+  min-width: min(12rem, 100%);
+  max-width: 100%;
+}
+
+/* At large text sizes the full Parade label may need more than one line. */
+.my-club-parade-action {
+  max-width: 100%;
+  min-height: 2.25rem;
+  height: auto;
+  white-space: normal;
+}
+
 /* The way from the clubs by members to the clubs by wins: a 44px target. */
 .clubs-by-wins-link {
   display: inline-flex;

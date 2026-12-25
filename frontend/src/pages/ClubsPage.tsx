@@ -75,7 +75,7 @@ const ClubsPage: React.FC = () => {
           subtitle="Join discipline associations and breed clubs"
           icon={<Users className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
           breadcrumbs={
-            <div className="flex items-center gap-2">
+            <div className="clubs-breadcrumbs flex items-center gap-2">
               <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
                 Home
               </Link>

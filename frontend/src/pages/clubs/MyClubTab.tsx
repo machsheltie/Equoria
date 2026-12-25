@@ -79,7 +79,7 @@ export const MyClubTab: React.FC = () => {
                   <span className="text-xl" aria-hidden="true">
                     {clubIcon(m.club)}
                   </span>
-                  <div className="flex-1 min-w-0">
+                  <div className="my-club-name">
                     <div className="text-sm font-medium text-role-primary break-words">
                       {m.club.name}
                     </div>
@@ -93,6 +93,7 @@ export const MyClubTab: React.FC = () => {
                       type="button"
                       variant="secondary"
                       size="sm"
+                      className="my-club-parade-action"
                       onClick={() => setParadeClubId(paradeClubId === m.club.id ? null : m.club.id)}
                       aria-expanded={paradeClubId === m.club.id}
                       data-testid={`club-parade-toggle-${m.club.id}`}
