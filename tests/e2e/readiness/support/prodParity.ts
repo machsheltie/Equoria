@@ -280,3 +280,18 @@ export async function hireAndAssignTrainer(page: Page, horseId: number): Promise
   );
   return trainerId as number;
 }
+
+/** The fee the horse's Train button shows, which a train request carries (Equoria-6ylxn.3). */
+export async function shownTrainingFee(page: Page, horseId: number): Promise<number> {
+  const assignments = unwrapData<
+    Array<{ horseId: number; isActive: boolean; trainerSessionRate: number }>
+  >(
+    await expectOk(
+      await page.request.get('/api/v1/trainers/assignments'),
+      'GET /api/v1/trainers/assignments'
+    )
+  );
+  const current = assignments.find((row) => row.isActive && row.horseId === horseId);
+  expect(current, 'the horse must have a trainer').toBeTruthy();
+  return current!.trainerSessionRate;
+}

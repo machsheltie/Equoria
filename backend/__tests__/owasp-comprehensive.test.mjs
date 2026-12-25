@@ -346,6 +346,7 @@ describe('?? OWASP Top 10 - Comprehensive Security Tests', () => {
           .send({
             horseId: testHorse.id,
             discipline: 'Dressage',
+            price: 100,
             statIncrease: 999, // Attempt to force large stat increase
           });
 

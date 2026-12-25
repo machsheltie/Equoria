@@ -22,7 +22,7 @@ import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../utils/horseAge.mjs';
 import { testHorseData } from './helpers/createTestHorse.mjs';
 
@@ -175,7 +175,8 @@ describe('System-Wide Data Integrity', () => {
       .set('Origin', 'http://localhost:3000')
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: testHorse.id, discipline: 'Dressage' })
+      // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+      .send({ horseId: testHorse.id, discipline: 'Dressage', price: testTrainerFee })
       .expect(200);
 
     expect(trainingResponse.body.success).toBe(true);

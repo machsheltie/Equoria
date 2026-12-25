@@ -33,6 +33,8 @@
  *
  * 💡 TEST STRATEGY: Complete integration testing with real database to validate
  *    entire training system workflow and ensure business requirements work correctly
+ *
+ * Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -50,7 +52,7 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 // red suite instead of a silent canonical-DB leak.
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { realDateOrReason } from '../../../__tests__/helpers/expectRealDate.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -286,6 +288,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
   describe('BUSINESS RULE: Age Requirements (3+ years old)', () => {
     it('BLOCKS training for horses under 3 years old', async () => {
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: youngHorse.id,
         discipline: 'Racing',
       });
@@ -309,6 +312,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
 
     it('ALLOWS training for horses 3+ years old', async () => {
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: adultHorse.id,
         discipline: 'Dressage',
       });
@@ -367,6 +371,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
       const initialScore = initialHorse.disciplineScores['Show Jumping'] || 0;
 
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: scoreTestHorse.id,
         discipline: 'Show Jumping',
       });
@@ -447,6 +452,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
 
       // Train horse 1 in a new discipline
       const response1 = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: horse1.id,
         discipline: 'Cross Country',
       });
@@ -478,6 +484,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
   describe('BUSINESS RULE: Global Cooldown (One Discipline Per Week)', () => {
     it('BLOCKS training when horse has trained ANY discipline within 7 days', async () => {
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: trainedHorse.id,
         discipline: 'Dressage', // Different discipline than recent training
       });
@@ -540,6 +547,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
       });
 
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: oldTrainedHorse.id,
         discipline: 'Endurance',
       });
@@ -597,6 +605,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
       await assignTestTrainer(xpTestHorse);
 
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: xpTestHorse.id,
         // Equoria-i42xr: the train call refuses a name that is no discipline. Old
         // contract: 'Trail' (not one of the 24) trained and wrote a 'Trail' score.
@@ -664,6 +673,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
       const beforeTraining = new Date();
 
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: logTestHorse.id,
         discipline: 'Reining',
       });
@@ -700,6 +710,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
       const nonExistentHorseId = 999999999;
 
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: nonExistentHorseId,
         discipline: 'Racing',
       });
@@ -717,6 +728,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
 
     it('VALIDATES input parameters and rejects invalid requests', async () => {
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: 'invalid',
         discipline: '',
       });
@@ -757,6 +769,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
       const trainingTime = new Date();
 
       const response = await trainingRequest().send({
+        price: testTrainerFee,
         horseId: dateTestHorse.id,
         // Equoria-i42xr: a real discipline; 'Driving' is not one of the 24 (old contract).
         discipline: 'Combined Driving',

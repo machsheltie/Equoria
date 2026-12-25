@@ -23,6 +23,7 @@ import { test, expect } from '@playwright/test';
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   hireAndAssignTrainer,
+  shownTrainingFee,
   csrfRequest,
   expectOk,
   installProductionParityNetworkGuard,
@@ -84,9 +85,11 @@ test('profile activity feed renders real XP event data with no bypass headers', 
   // Train — the response may be 200 (success) or 400 (cooldown active, already trained today).
   // Either way, the *act of registration + onboarding* itself likely seeded XP events.
   // We try training first and proceed regardless.
+  // The request carries the fee its button shows (Equoria-6ylxn.3; old contract: no price).
   await csrfRequest(page, 'POST', '/api/v1/training/train', {
     horseId: starterHorseId,
     discipline: 'Dressage',
+    price: await shownTrainingFee(page, starterHorseId),
   });
 
   // Step 4: Verify via direct API call that the activity feed has real entries.

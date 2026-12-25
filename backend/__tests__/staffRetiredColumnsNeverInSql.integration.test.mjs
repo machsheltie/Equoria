@@ -300,7 +300,12 @@ describe('trainer paths send no retired column', () => {
       const assigned = await post('/api/v1/trainers/assignments').send({ trainerId, horseId: horse.id });
       expect(assigned.status).toBe(201);
       expect((await get('/api/v1/trainers/assignments')).status).toBe(200);
-      const trained = await post('/api/v1/training/train').send({ horseId: horse.id, discipline: 'Dressage' });
+      // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+      const trained = await post('/api/v1/training/train').send({
+        horseId: horse.id,
+        discipline: 'Dressage',
+        price: 500,
+      });
       expect(trained.status).toBe(200);
       expect(trained.body.trainingFee).toBe(500);
     });

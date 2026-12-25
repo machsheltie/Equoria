@@ -56,7 +56,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { confirmEmail } from '../../../tests/helpers/confirmEmail.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -198,6 +198,7 @@ describe('🎯 INTEGRATION: User Progress API - Complete Progress Tracking', () 
     // chain .send(). Local closure over this test's authToken/__csrf__ (await-ing
     // an async builder would unwrap the thenable Test and execute the request
     // early, leaving no .send to chain).
+    // Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
     const trainingRequest = () =>
       request(app)
         .post('/api/v1/training/train')
@@ -287,6 +288,7 @@ describe('🎯 INTEGRATION: User Progress API - Complete Progress Tracking', () 
     // Train horse to gain XP (real business logic)
     const firstTrainingResponse = await trainingRequest()
       .send({
+        price: testTrainerFee,
         horseId: testHorse.id,
         discipline: 'Racing',
       })
@@ -359,6 +361,7 @@ describe('🎯 INTEGRATION: User Progress API - Complete Progress Tracking', () 
       const discipline = i % 2 === 0 ? 'Dressage' : 'Show Jumping';
       const sessionResponse = await trainingRequest()
         .send({
+          price: testTrainerFee,
           horseId: testHorse.id,
           discipline,
         })
@@ -416,6 +419,7 @@ describe('🎯 INTEGRATION: User Progress API - Complete Progress Tracking', () 
 
     const levelUpTrainingResponse = await trainingRequest()
       .send({
+        price: testTrainerFee,
         horseId: testHorse.id,
         discipline: 'Cross Country',
       })

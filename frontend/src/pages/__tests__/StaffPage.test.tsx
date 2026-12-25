@@ -650,4 +650,30 @@ describe('StaffPage when the amount moved since the page loaded (Equoria-6ylxn.2
     expect(await within(row).findByText('Already paid for this week.')).toBeInTheDocument();
     expect(within(row).queryByText(words)).not.toBeInTheDocument();
   });
+
+  // Equoria-6ylxn.3: the amount a refusal named may happen to equal the older weeks. That is
+  // not "only older pay is left", so a groom about to leave stays in the warning.
+  it('a groom about to leave stays in the warning while the pay is read again', async () => {
+    staff.groom.serve(before);
+    const reads = secondPayRead('groom', async () => {
+      await delay('infinite');
+      return HttpResponse.json({ success: true, data: staff.groom.data(1000, now) });
+    });
+    server.use(
+      http.post(staff.groom.payUrl, () =>
+        HttpResponse.json(
+          { success: false, message: 'x', data: { code: 'priceChanged', currentPrice: 100 } },
+          { status: 409 }
+        )
+      )
+    );
+    renderPage();
+    expect(await screen.findByTestId('staff-leaving-warning')).toHaveTextContent('Alice Thornton');
+    await userEvent.click(screen.getByTestId('pay-groom-1'));
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    await waitFor(() => expect(reads.count).toBe(2));
+    expect(screen.getByTestId('pay-groom-1')).toHaveTextContent('Pay Groom · 100 EQ');
+    expect(screen.getByTestId('staff-leaving-warning')).toHaveTextContent('Alice Thornton');
+  });
 });

@@ -15,6 +15,8 @@
  * never timed. A plain read cannot be paused by a row lock but a table lock pauses
  * it, so stopBeforeSecondHorseRead walks the request between two table locks.
  *
+ * Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
+ *
  * The table locks stop every other suite's reads, and the current-week task set
  * records every player who acts while it exists, so this file runs alone.
  *
@@ -153,8 +155,12 @@ async function stable() {
     horse,
     trainer,
     assignment,
-    train: () =>
-      signed(request(app).post('/api/v1/training/train')).send({ horseId: horse.id, discipline: 'Dressage' }),
+    train: (price = fee) =>
+      signed(request(app).post('/api/v1/training/train')).send({
+        horseId: horse.id,
+        discipline: 'Dressage',
+        price,
+      }),
     unassign: () => signed(request(app).delete(`/api/v1/trainers/assignments/${assignment.id}`)),
   };
 }
@@ -334,10 +340,23 @@ describe('the trainer leaves while the session is in flight (Equoria-jt69g)', ()
           where: { id: s.assignment.id, isActive: true },
           data: { isActive: false },
         }),
-      [s.train],
+      [() => s.train()],
     );
 
     await expectRefusedForNoTrainer(s, before, response);
+  }, 60000);
+});
+
+describe('a press at a fee the button no longer shows (Equoria-6ylxn.3)', () => {
+  it('writes nothing, the weekly task included; the fee it names then trains and counts', async () => {
+    const s = await stable();
+    const before = await stateOf(s);
+
+    const refused = await s.train(100);
+
+    expect([refused.status, refused.body.data]).toEqual([409, { code: 'priceChanged', currentPrice: fee }]);
+    expect(await stateOf(s)).toEqual(before);
+    await expectTrainedAndPaidOnce(s, await s.train(refused.body.data.currentPrice));
   }, 60000);
 });
 

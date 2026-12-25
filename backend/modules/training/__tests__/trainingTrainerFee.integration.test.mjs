@@ -13,6 +13,8 @@
  *
  * Real DB and real HTTP (POST /api/v1/training/train). No mocks; id-scoped,
  * fail-loud cleanup.
+ *
+ * Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -106,7 +108,7 @@ async function stable({ money, trainer = true }) {
       .set('Origin', 'http://localhost:3000')
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id, discipline });
+      .send({ horseId: horse.id, discipline, price: FEE });
   return { user, horse, trainer: hired, train };
 }
 

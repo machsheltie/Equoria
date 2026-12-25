@@ -24,6 +24,8 @@
  * training over POST /api/v1/training/train, shows through the live scorer.
  * Nothing is mocked. Game days used are in the past.
  *
+ * Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
+ *
  * Every prior rider's familiarity (the 79, the 80 and above) is earned, never
  * written: before the tests, each prior rider is assigned over the real route and
  * gains its days, one game day at a time, through the real nightly pass
@@ -647,7 +649,11 @@ describe('training and shows do not read Adaptable', () => {
       // appliedTraits names only traits that changed the session; it used to list ['Adaptable']).
       [adaptable, []],
     ]) {
-      const res = await send('post', '/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
+      const res = await send('post', '/api/v1/training/train', {
+        horseId: horse.id,
+        discipline: 'Dressage',
+        price: 100, // a Rookie trainer's fee
+      });
       expect(res.status).toBe(200);
       expect(res.body.disciplineScoreIncrease).toBe(5);
       expect(res.body.traitEffects.appliedTraits).toEqual(labels);

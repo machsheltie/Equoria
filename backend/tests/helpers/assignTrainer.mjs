@@ -12,6 +12,9 @@ import prisma from '../../../packages/database/prismaClient.mjs';
 
 const createdTrainerIds = new Set();
 
+/** The session price of that default star level (Rookie): what the Train button shows. */
+export const testTrainerFee = 100;
+
 /**
  * @param {number|{id:number}} horse - the horse (or its id)
  * @param {object} [client] - prisma client or transaction (default: the shared client)

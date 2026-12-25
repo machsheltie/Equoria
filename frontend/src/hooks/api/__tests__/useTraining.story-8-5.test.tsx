@@ -133,7 +133,8 @@ describe('useTrainHorse', () => {
   it('mutation succeeds and returns training result (AC: 1)', async () => {
     const { result } = renderHook(() => useTrainHorse(), { wrapper: createWrapper() });
     await act(async () => {
-      result.current.mutate({ horseId: 1, discipline: 'dressage' });
+      // Equoria-6ylxn.3 (old contract: no price): the fee the button shows.
+      result.current.mutate({ horseId: 1, discipline: 'dressage', price: 200 });
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toBeDefined();

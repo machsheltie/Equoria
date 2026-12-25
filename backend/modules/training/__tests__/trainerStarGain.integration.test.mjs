@@ -8,6 +8,8 @@
  *
  * Real database, real HTTP, nothing mocked. Races are forced with real row locks held
  * on a second connection (rowLockBarrier.mjs) and observed, never timed.
+ *
+ * Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
  */
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
@@ -87,8 +89,9 @@ async function makePlayer(money = 10000) {
     id: user.id,
     get,
     status: (horse, discipline = 'Dressage') => get(`/api/v1/training/status/${horse.id}/${discipline}`),
-    train: (horse, discipline = 'Dressage') =>
-      signed(request(app).post('/api/v1/training/train')).send({ horseId: horse.id, discipline }),
+    /** `price`: the fee on the button, a 5-star trainer's unless the test says otherwise. */
+    train: (horse, price = 500) =>
+      signed(request(app).post('/api/v1/training/train')).send({ horseId: horse.id, discipline: 'Dressage', price }),
     assign: (trainer, horse) =>
       signed(request(app).post('/api/v1/trainers/assignments')).send({ trainerId: trainer.id, horseId: horse.id }),
     unassign: assignment => signed(request(app).delete(`/api/v1/trainers/assignments/${assignment.id}`)),
@@ -315,7 +318,9 @@ describe('the trainer changes while the training waits for the horse', () => {
       try {
         const assigning = Promise.allSettled([player.assign(replacement, horse)]);
         await barrier.waitForQueued(1);
-        const training = Promise.allSettled([player.train(horse)]);
+        // The page already shows the new trainer's fee; the old one's is refused
+        // (trainingShownFee.integration.test.mjs).
+        const training = Promise.allSettled([player.train(horse, fee)]);
         await barrier.waitForQueued(2);
         await barrier.release();
         answers = [...(await assigning), ...(await training)];
@@ -406,7 +411,7 @@ describe('no answer to a player holds the part-point', () => {
 
   it('the training answer holds the total only', async () => {
     const { player, horse } = await stable({ carry: 36 });
-    const { status, body } = await player.train(horse);
+    const { status, body } = await player.train(horse, 100);
     expect(status).toBe(200);
     expect(body.message).toBe(`${horse.name} trained in Dressage. +6 added.`);
     expect(JSON.stringify(body)).not.toMatch(secret);

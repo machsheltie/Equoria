@@ -101,7 +101,8 @@ async function stable({ trainer }) {
     authed(request(app).post('/api/v1/training/train'))
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: horse.id, discipline: 'Dressage' });
+      // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+      .send({ horseId: horse.id, discipline: 'Dressage', price: FEE });
   const trainable = () => authed(request(app).get(`/api/v1/training/trainable/${user.id}`));
   const status = () => authed(request(app).get(`/api/v1/training/status/${horse.id}/Dressage`));
   const overview = () => authed(request(app).get(`/api/v1/horses/${horse.id}/overview`));

@@ -44,11 +44,12 @@ import { fixtureColor } from '../helpers/fixtureColor.mjs';
 // and gets fixed at the source.
 import { createCleanupTracker } from '../../__tests__/helpers/failLoudCleanup.mjs';
 import { randomBytes } from 'node:crypto';
-import { assignTestTrainer, cleanupTestTrainers } from '../helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../utils/horseAge.mjs';
 import { confirmEmail } from '../helpers/confirmEmail.mjs';
 import { testHorseData } from '../../__tests__/helpers/createTestHorse.mjs';
 
+// Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
 afterAll(() => cleanupTestTrainers(), 60000);
 
 const __filename = fileURLToPath(import.meta.url);
@@ -296,6 +297,7 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
       .set('Cookie', __csrf__.cookieHeader)
       .set('X-CSRF-Token', __csrf__.csrfToken)
       .send({
+        price: testTrainerFee,
         horseId: youngHorse.id,
         discipline: 'Racing',
       })
@@ -330,6 +332,7 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
       .set('Cookie', __csrf__.cookieHeader)
       .set('X-CSRF-Token', __csrf__.csrfToken)
       .send({
+        price: testTrainerFee,
         horseId: matureHorse.id,
         discipline: 'Racing',
       })
@@ -377,6 +380,7 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
       .set('Cookie', __csrf__.cookieHeader)
       .set('X-CSRF-Token', __csrf__.csrfToken)
       .send({
+        price: testTrainerFee,
         horseId: matureHorse.id,
         discipline: 'Dressage', // Different discipline, but still in cooldown
       })
@@ -420,6 +424,7 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
       .set('Cookie', __csrf__.cookieHeader)
       .set('X-CSRF-Token', __csrf__.csrfToken)
       .send({
+        price: testTrainerFee,
         horseId: matureHorse.id,
         discipline: 'Dressage',
       })
@@ -456,6 +461,7 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
       .set('Cookie', __csrf__.cookieHeader)
       .set('X-CSRF-Token', __csrf__.csrfToken)
       .send({
+        price: testTrainerFee,
         horseId: matureHorse.id,
         discipline: 'Dressage',
       })

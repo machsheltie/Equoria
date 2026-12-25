@@ -10,6 +10,8 @@
  * separator, applies every gate to the canonical name, and writes the score
  * under it; a name that is no discipline is refused.
  *
+ * Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
+ *
  * Real DB, real Express app via supertest, seeded breeds; id-scoped fail-loud cleanup.
  */
 
@@ -23,7 +25,7 @@ import config from '../../../config/config.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -61,7 +63,7 @@ async function train(horseId, discipline) {
     .set('Authorization', `Bearer ${token}`)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ horseId, discipline });
+    .send({ horseId, discipline, price: testTrainerFee });
 }
 
 beforeAll(async () => {

@@ -248,12 +248,14 @@ describe('a trainer session charges the star fee once, retried or not', () => {
     expect(listed.status).toBe(200);
     expect(listed.body.data[0]).toMatchObject({ id: trainer.id, sessionRate: fee });
 
-    const first = await post('/api/v1/training/train').send({ horseId: horse.id, discipline: 'Dressage' });
+    // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+    const session = { horseId: horse.id, discipline: 'Dressage', price: fee };
+    const first = await post('/api/v1/training/train').send(session);
     expect(first.status).toBe(200);
     expect(first.body.trainingFee).toBe(fee);
     expect(await moneyOf(user.id)).toBe(5000 - fee);
 
-    const retry = await post('/api/v1/training/train').send({ horseId: horse.id, discipline: 'Dressage' });
+    const retry = await post('/api/v1/training/train').send(session);
     expect(retry.status).toBe(400);
     expect(await moneyOf(user.id)).toBe(5000 - fee);
 

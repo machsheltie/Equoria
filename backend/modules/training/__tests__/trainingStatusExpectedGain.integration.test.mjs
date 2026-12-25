@@ -17,7 +17,7 @@ import config from '../../../config/config.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -127,7 +127,12 @@ describe('training status expectedDisciplineGain (Equoria-i6lbj)', () => {
     const horse = await makeHorse(active);
     const before = await getStatus(horse.id, 'Dressage');
     const expected = before.body.data.expectedDisciplineGain;
-    const trained = await post('/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
+    // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+    const trained = await post('/api/v1/training/train', {
+      horseId: horse.id,
+      discipline: 'Dressage',
+      price: testTrainerFee,
+    });
     expect(trained.status).toBe(200);
     const after = await getStatus(horse.id, 'Dressage');
     expect(after.body.data.score - before.body.data.score).toBe(expected);

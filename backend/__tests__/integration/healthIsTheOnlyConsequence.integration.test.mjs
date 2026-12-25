@@ -27,7 +27,7 @@ import prisma from '../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../tests/helpers/csrfHelper.mjs';
 import { createTestHorse } from '../helpers/createTestHorse.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../tests/helpers/assignTrainer.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../utils/gameTime.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../helpers/eligibleCompetitor.mjs';
@@ -150,7 +150,11 @@ describe('No burnout (owner ruling 2026-10-22)', () => {
       epigeneticModifiers: { positive: [], negative: ['burnout'], hidden: [] },
     });
 
-    const res = await post('/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
+    const res = await post('/api/v1/training/train', {
+      horseId: horse.id,
+      discipline: 'Dressage',
+      price: testTrainerFee,
+    });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -168,7 +172,11 @@ describe('Bad health blocks training', () => {
   it('refuses a horse in Bad health (ten days unfed) and writes nothing', async () => {
     const horse = await makeHorse({ lastFedDate: tenDaysAgo(), lastVettedDate: vettedDaysAgo(25) });
 
-    const res = await post('/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
+    const res = await post('/api/v1/training/train', {
+      horseId: horse.id,
+      discipline: 'Dressage',
+      price: testTrainerFee,
+    });
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -185,7 +193,11 @@ describe('Bad health blocks training', () => {
     'refuses a horse whose stored vet finding is %s (= Bad) even when fed today',
     async healthStatus => {
       const horse = await makeHorse({ healthStatus });
-      const res = await post('/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
+      const res = await post('/api/v1/training/train', {
+        horseId: horse.id,
+        discipline: 'Dressage',
+        price: testTrainerFee,
+      });
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(/Bad health/);
       expect(await prisma.trainingLog.count({ where: { horseId: horse.id } })).toBe(0);
@@ -195,14 +207,22 @@ describe('Bad health blocks training', () => {
   // Old contract: 'still trains a horse in poor (not critical) health'.
   it('refuses a horse seven days unfed (was Poor, now Bad)', async () => {
     const horse = await makeHorse({ lastFedDate: sevenDaysAgo(), lastVettedDate: vettedDaysAgo(22) });
-    const res = await post('/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
+    const res = await post('/api/v1/training/train', {
+      horseId: horse.id,
+      discipline: 'Dressage',
+      price: testTrainerFee,
+    });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/Bad health/);
   });
 
   it('trains a horse in Fair health (five days unfed)', async () => {
     const horse = await makeHorse({ lastFedDate: fiveDaysAgo(), lastVettedDate: vettedDaysAgo(22) });
-    const res = await post('/api/v1/training/train', { horseId: horse.id, discipline: 'Dressage' });
+    const res = await post('/api/v1/training/train', {
+      horseId: horse.id,
+      discipline: 'Dressage',
+      price: testTrainerFee,
+    });
     expect(res.status).toBe(200);
   });
 });

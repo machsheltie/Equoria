@@ -22,7 +22,7 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 // RED so leaked fixtures don't silently pollute the canonical DB (CLAUDE.md §2).
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -205,7 +205,8 @@ describe('POST /api/v1/training/train', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ horseId: trainableHorse.id, discipline: 'Racing' });
+      // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+      .send({ horseId: trainableHorse.id, discipline: 'Racing', price: testTrainerFee });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);

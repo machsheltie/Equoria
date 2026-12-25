@@ -59,6 +59,7 @@ const createWrapper = () => {
   );
 };
 
+// Equoria-6ylxn.3 (old contract: no price): a press carries the fee its button shows.
 describe('useTrainHorse', () => {
   it('should execute training successfully', async () => {
     // Real flat trainRouteHandler body (Equoria-6uk35).
@@ -75,7 +76,7 @@ describe('useTrainHorse', () => {
       },
     };
 
-    let body: { horseId?: number; discipline?: string } = {};
+    let body: { horseId?: number; discipline?: string; price?: number } = {};
     server.use(
       http.post(`${base}/api/v1/training/train`, async ({ request }) => {
         body = (await request.json()) as typeof body;
@@ -87,13 +88,13 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'dressage' });
+    result.current.mutate({ horseId: 1, discipline: 'dressage', price: 200 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     // Client appends backward-compat fields, so result is a superset.
     expect(result.current.data).toMatchObject(mockResult);
-    expect(body).toEqual({ horseId: 1, discipline: 'dressage' });
+    expect(body).toEqual({ horseId: 1, discipline: 'dressage', price: 200 });
   });
 
   it('should return training result with trait effects', async () => {
@@ -118,7 +119,7 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'endurance' });
+    result.current.mutate({ horseId: 1, discipline: 'endurance', price: 200 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -144,7 +145,7 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'racing' });
+    result.current.mutate({ horseId: 1, discipline: 'racing', price: 200 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -171,7 +172,7 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'dressage' });
+    result.current.mutate({ horseId: 1, discipline: 'dressage', price: 200 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -191,7 +192,7 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'dressage' });
+    result.current.mutate({ horseId: 1, discipline: 'dressage', price: 200 });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
 
@@ -219,7 +220,7 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'dressage' });
+    result.current.mutate({ horseId: 1, discipline: 'dressage', price: 200 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -248,7 +249,7 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'dressage' });
+    result.current.mutate({ horseId: 1, discipline: 'dressage', price: 200 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -273,7 +274,7 @@ describe('useTrainHorse', () => {
       wrapper: createWrapper(),
     });
 
-    result.current.mutate({ horseId: 1, discipline: 'dressage' });
+    result.current.mutate({ horseId: 1, discipline: 'dressage', price: 200 });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 

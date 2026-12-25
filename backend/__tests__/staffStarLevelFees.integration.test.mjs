@@ -304,9 +304,11 @@ describe("a trainer's session charges the level price", () => {
     });
     expect(hired.status).toBe(201);
 
+    // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
     const res = await send('post', '/api/v1/training/train', token, {
       horseId: horse.id,
       discipline: 'Dressage',
+      price: 400,
     });
 
     expect(res.status).toBe(200);
@@ -350,9 +352,11 @@ describe("a trainer's session charges the level price", () => {
     // column is dropped (Equoria-f96c0, owner ruling 2026-12-03 #3), so no stored rate can exist;
     // training still charges the level price below.
 
+    // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
     const res = await send('post', '/api/v1/training/train', token, {
       horseId: horse.id,
       discipline: 'Dressage',
+      price: 200,
     });
 
     expect(res.status).toBe(200);

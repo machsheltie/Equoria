@@ -38,6 +38,7 @@ import { trainingApi } from '../training';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+// Equoria-6ylxn.3 (old contract: no price): a press carries the fee its button shows.
 describe('trainingApi.train — real backend contract (Equoria-pw7d0)', () => {
   it('derives a valid next-eligible date from the real flat backend response', async () => {
     const realIso = '2026-06-17T12:00:00.000Z';
@@ -63,7 +64,7 @@ describe('trainingApi.train — real backend contract (Equoria-pw7d0)', () => {
       )
     );
 
-    const result = await trainingApi.train({ horseId: 1, discipline: 'Dressage' });
+    const result = await trainingApi.train({ horseId: 1, discipline: 'Dressage', price: 200 });
 
     // Canonical field consumed by TrainingTab + useTraining.onSuccess.
     expect(result.nextEligible).toBeTruthy();
@@ -103,7 +104,7 @@ describe('trainingApi.train — real backend contract (Equoria-pw7d0)', () => {
       )
     );
 
-    const result = await trainingApi.train({ horseId: 1, discipline: 'Racing' });
+    const result = await trainingApi.train({ horseId: 1, discipline: 'Racing', price: 200 });
 
     // 999 from the dead path must NOT leak through; the only fallback is `?? 0`.
     expect(result.updatedScore).toBe(0);
@@ -122,7 +123,7 @@ describe('trainingApi.train — real backend contract (Equoria-pw7d0)', () => {
       )
     );
 
-    const result = await trainingApi.train({ horseId: 1, discipline: 'Racing' });
+    const result = await trainingApi.train({ horseId: 1, discipline: 'Racing', price: 200 });
 
     expect(result.updatedScore).toBe(92);
     expect(result.nextEligibleDate).toBe('2026-02-06T10:00:00.000Z');

@@ -19,6 +19,8 @@
  *
  * Real DB, real Express app (auth, CSRF, the POST /api/v1/training/train route),
  * no mocks, id-scoped cleanup.
+ *
+ * Equoria-6ylxn.3 (old contract: no price sent): a train request carries the fee its button shows.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -31,7 +33,7 @@ import config from '../../../config/config.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { disciplineStats } from '../../competition/index.mjs';
@@ -95,7 +97,7 @@ async function train(horseId) {
     .set('Authorization', `Bearer ${token}`)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ horseId, discipline: 'Dressage' });
+    .send({ horseId, discipline: 'Dressage', price: testTrainerFee });
 }
 
 /** Every key at any depth of a JSON value. */

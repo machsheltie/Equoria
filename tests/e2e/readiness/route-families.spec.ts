@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   hireAndAssignTrainer,
+  shownTrainingFee,
   csrfRequest,
   expectOk,
   installProductionParityNetworkGuard,
@@ -210,10 +211,12 @@ test('all beta route families execute real read and write flows', async ({ page,
   );
   // A trainer is required to train (owner ruling 2026-10-26, q81, Equoria-r8a6h).
   // Old contract: the starter horse trained with no trainer.
+  // The request carries the fee its button shows (Equoria-6ylxn.3; old contract: no price).
   await hireAndAssignTrainer(page, starterHorseId);
   const trainResponse = await csrfRequest(page, 'POST', '/api/v1/training/train', {
     horseId: starterHorseId,
     discipline: 'Dressage',
+    price: await shownTrainingFee(page, starterHorseId),
   });
   expect(trainResponse.status()).toBe(200);
 
