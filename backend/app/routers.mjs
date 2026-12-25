@@ -156,7 +156,7 @@ import {
 // Equoria-e31ko.4: the Clothiers purchase grants through the users module's write seam
 // (economy may not import users: users imports grooms and horses, which import economy).
 import { grantAttireEntryTx } from '../modules/users/index.mjs';
-import { craftingRecipes } from '../modules/crafting/index.mjs';
+import { craftedItemRecipe } from '../modules/crafting/index.mjs';
 // Equoria-q4uem.4 (WS4 S3): application-level cross-domain reads. This router
 // holds the /horses routes that compose data from more than one domain
 // (overview, history, trainable horses, training history, breeding data, trait
@@ -206,9 +206,7 @@ export function buildRouters() {
   registerHorseTraitView(publicTraitModifiers);
   registerStudRequestDecline(declinePendingRequestsForSire);
   registerFoalCareSchedule(foalCareToday);
-  registerCraftedTackDefinitions(
-    itemId => craftingRecipes.find(recipe => recipe.result === itemId) ?? null,
-  );
+  registerCraftedTackDefinitions(craftedItemRecipe);
   registerClothiersGrant(grantAttireEntryTx);
   // Equoria-ni6lx (Q-DESK-968): publishing a theme after the 1st opens its Parades at once.
   registerThemeParades({ openThemeParades, isParadeDiscipline: isKnownDiscipline });

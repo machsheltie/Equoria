@@ -217,6 +217,17 @@ is a layout, a page structure or a copy deck.
   category `craftingFeeBurn`), the material deduction recomputed from the locked
   row, the new inventory item and the ledger row commit together or not at all.
   Two simultaneous crafts cannot spend the same materials.
+- Each of the four recipes can also be made from one themed material
+  (Q-DESK-981 A): Halter 1 piece, Blanket 4, Precision Bridle 5, Saddle Pad 7.
+  A themed item takes no ordinary material, costs the same coins, scores exactly
+  like the ordinary item and counts as a piece made. No shop takes it
+  (Q-DESK-955 A). The pieces are the sum of the player's
+  `crafting_material_entries` rows, never `settings.craftingMaterials`. The craft
+  carries the count the player was shown; when that is no longer the count, it is
+  refused before any coins move, so a repeat of a craft whose answer was lost does
+  not make a second item. `GET /crafting/recipes` lists them in `themedRecipes`,
+  only for materials the player holds. The page does not show them yet
+  (Equoria-hmm14.4).
 - Crafted saddles and bridles carry a discipline list in their recipe and score
   by the tack rules above. A crafted halter counts as a basic halter in
   Conformation Shows (+2). Crafted blankets and saddle pads score nothing and

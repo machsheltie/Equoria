@@ -9,5 +9,5 @@
  * boundaries"); add a name here when a consumer genuinely needs it, never `export *`.
  */
 
-export { craftingRecipes, craftedItemRecipes } from './data/craftingRecipes.mjs';
+export { craftingRecipes, craftedItemRecipe, craftedItemRecipes } from './data/craftingRecipes.mjs';
 export { grantThemeShowMaterialTx } from './services/themedMaterialGrant.mjs';

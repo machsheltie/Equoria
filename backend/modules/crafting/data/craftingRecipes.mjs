@@ -29,6 +29,7 @@
  */
 
 import { conformationTackBonusLabel, tackBonusLabel } from '../../economy/index.mjs';
+import { buildThemedRecipes } from './themedRecipes.mjs';
 
 const recipes = [
   // ── Tier 0 — Basic cosmetic tack ─────────────────────────────────────────
@@ -99,18 +100,31 @@ const recipes = [
   },
 ];
 
+/** The same four in each themed material (Equoria-hmm14.3), never part of the list above. */
+export const themedRecipes = buildThemedRecipes(recipes);
+
+const everyRecipe = [...recipes, ...themedRecipes];
+
 /**
- * Returns a recipe by id, or undefined if not found.
+ * Returns a recipe by id, ordinary or themed, or undefined if not found.
  * @param {string} recipeId
  */
 export function findRecipe(recipeId) {
-  return recipes.find(r => r.id === recipeId);
+  return everyRecipe.find(r => r.id === recipeId);
 }
 
 /**
- * The recipes whose crafted item goes in one tack category. Ridden show
- * scoring reads a crafted saddle's or bridle's `disciplines` through this
- * (competition/rules/tackScoring.mjs, Equoria-k1p62.2).
+ * The one recipe, ordinary or themed, that makes an item, or null.
+ * @param {unknown} itemId - e.g. 'crafted-basic-halter', 'crafted-basic-halter-snowflakeLace'.
+ * @returns {object|null}
+ */
+export function craftedItemRecipe(itemId) {
+  return everyRecipe.find(r => r.result === itemId) ?? null;
+}
+
+/**
+ * The ordinary recipes whose crafted item goes in one tack category. To learn what a
+ * worn or owned item is, use craftedItemRecipe, which also knows the themed ones.
  * @param {string} resultCategory - e.g. 'saddle', 'bridle'.
  * @returns {Array<object>}
  */

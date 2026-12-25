@@ -6,6 +6,7 @@
  *   User.settings.craftingMaterials: { leather, cloth, dye, metal, thread }
  *   User.settings.workshopTier: integer 0-3 (0 = no workshop, default)
  *   User.settings.inventory: Array of owned items (crafted items gain origin: 'crafted')
+ *   CraftingMaterialEntry: pieces of the themed materials (services/themedPieces.mjs)
  *
  * Routes:
  *   GET  /api/v1/crafting/materials  → player's current material stockpile, and what is for sale
@@ -18,9 +19,15 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
-import { craftingRecipes, findRecipe } from '../data/craftingRecipes.mjs';
+import { craftingRecipes, findRecipe, themedRecipes } from '../data/craftingRecipes.mjs';
 import { materialsForSale } from '../services/materialPurchase.mjs';
 import { getMaterials, materialNames } from '../services/materialStock.mjs';
+import {
+  lockPiecesForCraftTx,
+  takePiecesForCraftTx,
+  themedPiecesHeld,
+  ThemedCraftRefusedError,
+} from '../services/themedPieces.mjs';
 import {
   recordTransactionTx,
   debitMoneyOrThrow,
@@ -29,6 +36,9 @@ import {
 } from '../../economy/index.mjs';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** The ruled words for a recipe above the player's workshop (Q-DESK-937). */
+const notYetAvailable = 'Not yet available at your workshop';
 
 /**
  * Returns the workshop tier from User.settings (integer 0-3).
@@ -90,6 +100,33 @@ function deductMaterials(have, need) {
   return left;
 }
 
+/** The themed recipes of the materials a player holds, as the workshop page reads them. */
+function themedRecipesFor(piecesHeld, workshopTier) {
+  return piecesHeld.flatMap(({ material, quantity: have }) =>
+    themedRecipes
+      .filter(recipe => recipe.material === material)
+      .map(recipe => {
+        const locked = recipe.tier > workshopTier;
+        return {
+          id: recipe.id,
+          name: recipe.name,
+          description: recipe.description,
+          material,
+          materialName: recipe.materialName,
+          pieces: recipe.pieces,
+          have,
+          cost: recipe.cost,
+          tier: recipe.tier,
+          locked,
+          lockReason: locked ? notYetAvailable : undefined,
+          affordable: !locked && have >= recipe.pieces,
+          comingSoon: recipe.comingSoon,
+          bonus: recipe.bonus,
+        };
+      }),
+  );
+}
+
 /** Thrown inside the craft tx when the post-lock materials no longer cover the recipe. */
 class InsufficientMaterialsError extends Error {
   constructor(deficit) {
@@ -102,7 +139,8 @@ class InsufficientMaterialsError extends Error {
 
 /**
  * GET /crafting/materials
- * Returns the player's current material stockpile, workshop tier, and what the shop sells.
+ * Returns the player's current material stockpile, workshop tier, what the shop sells, and
+ * the pieces of themed materials held.
  */
 export async function getMaterialsEndpoint(req, res) {
   try {
@@ -118,10 +156,12 @@ export async function getMaterialsEndpoint(req, res) {
     const materials = getMaterials(user.settings);
     const workshopTier = getWorkshopTier(user.settings);
 
+    const themed = await themedPiecesHeld(prisma, userId);
+
     logger.info(`[craftingController] getMaterials for user ${userId}`);
     return res.json({
       success: true,
-      data: { materials, workshopTier, forSale: materialsForSale() },
+      data: { materials, workshopTier, forSale: materialsForSale(), themed },
     });
   } catch (err) {
     logger.error(`[craftingController] getMaterials error: ${err.message}`);
@@ -132,6 +172,8 @@ export async function getMaterialsEndpoint(req, res) {
 /**
  * GET /crafting/recipes
  * Returns all crafting recipes enriched with locked/unlocked status based on player's workshop tier.
+ * `themedRecipes` is a list of its own, for the themed materials the player holds: a page that
+ * draws `recipes` reads each one's ordinary `materials`, which a themed recipe does not have.
  */
 export async function getRecipes(req, res) {
   try {
@@ -155,14 +197,15 @@ export async function getRecipes(req, res) {
         locked,
         affordable: !locked && deficit === null,
         deficit: deficit ?? undefined,
-        lockReason: locked ? 'Not yet available at your workshop' : undefined,
+        lockReason: locked ? notYetAvailable : undefined,
       };
     });
+    const themed = themedRecipesFor(await themedPiecesHeld(prisma, userId), workshopTier);
 
     logger.info(
       `[craftingController] getRecipes for user ${userId} (workshopTier ${workshopTier})`,
     );
-    return res.json({ success: true, data: { workshopTier, recipes } });
+    return res.json({ success: true, data: { workshopTier, recipes, themedRecipes: themed } });
   } catch (err) {
     logger.error(`[craftingController] getRecipes error: ${err.message}`);
     return res.status(500).json({ success: false, message: 'Server error' });
@@ -171,18 +214,21 @@ export async function getRecipes(req, res) {
 
 /**
  * POST /crafting/craft
- * Body: { recipeId: string }
+ * Body: { recipeId: string, have?: number }
  * Validates materials + coins + workshop tier, deducts resources, adds crafted item to inventory.
+ * A themed recipe takes pieces of its one material instead of the ordinary five, and needs
+ * `have`, the pieces the page was showing.
  */
 export async function craftItem(req, res) {
   try {
     const userId = req.user.id;
-    const { recipeId } = req.body;
+    const { recipeId, have } = req.body;
 
     const recipe = findRecipe(recipeId);
     if (!recipe) {
       return res.status(404).json({ success: false, message: 'Recipe not found' });
     }
+    const isThemed = Boolean(recipe.material);
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -198,15 +244,17 @@ export async function craftItem(req, res) {
     if (recipe.tier > workshopTier) {
       return res.status(403).json({
         success: false,
-        message: 'Not yet available at your workshop',
+        message: notYetAvailable,
       });
     }
 
     // Material check (coin check moved INTO the tx below via debitMoneyOrThrow
     // — Equoria-6g8wm). Materials checked here for fast 400 feedback only; the
-    // authoritative check re-runs post-lock inside the tx (Equoria-cmvmy).
-    const materials = getMaterials(user.settings);
-    const deficit = getMaterialDeficit(materials, recipe.materials);
+    // authoritative check re-runs post-lock inside the tx (Equoria-cmvmy). A themed
+    // recipe's pieces are checked only there.
+    const deficit = isThemed
+      ? null
+      : getMaterialDeficit(getMaterials(user.settings), recipe.materials);
     if (deficit) {
       return res.status(400).json({
         success: false,
@@ -241,9 +289,13 @@ export async function craftItem(req, res) {
     // and the ledger row, surfacing as a 400 with the original envelope.
     let newBalance;
     let newMaterials;
+    let remainingPieces;
     try {
       newBalance = await withRetryableTxMapping(
         prisma.$transaction(async tx => {
+          const piecesHeld = isThemed
+            ? await lockPiecesForCraftTx(tx, { userId, recipe, have })
+            : null;
           // Equoria-kl16c: paired SystemAccount burn credit (money conservation).
           const moneyAfter = await debitMoneyOrThrow(tx, {
             userId,
@@ -262,17 +314,31 @@ export async function craftItem(req, res) {
             select: { settings: true },
           });
           const freshMaterials = getMaterials(fresh?.settings);
-          const freshDeficit = getMaterialDeficit(freshMaterials, recipe.materials);
-          if (freshDeficit) {
-            throw new InsufficientMaterialsError(freshDeficit);
+          if (isThemed) {
+            newMaterials = freshMaterials;
+            await takePiecesForCraftTx(tx, { userId, recipe, itemId: newItem.id });
+            remainingPieces = {
+              material: recipe.material,
+              name: recipe.materialName,
+              quantity: piecesHeld - recipe.pieces,
+            };
+          } else {
+            const freshDeficit = getMaterialDeficit(freshMaterials, recipe.materials);
+            if (freshDeficit) {
+              throw new InsufficientMaterialsError(freshDeficit);
+            }
+            newMaterials = deductMaterials(freshMaterials, recipe.materials);
           }
-          newMaterials = deductMaterials(freshMaterials, recipe.materials);
           const existingInventory = getInventory(fresh?.settings);
           // Finding 1 (Equoria-6p398.1): only the two keys this craft owns are
           // written, by path, so a concurrent bank claim's `lastWeeklyClaimDate`
           // survives. The inventory compare-and-swap stays as a second guard.
+          // A themed craft owns only the inventory.
           const affectedSettings = await updateUserSettingsPaths(tx, userId, {
-            set: { craftingMaterials: newMaterials, inventory: [...existingInventory, newItem] },
+            set: {
+              ...(isThemed ? {} : { craftingMaterials: newMaterials }),
+              inventory: [...existingInventory, newItem],
+            },
             expect: { inventory: { equals: existingInventory, whenMissing: [] } },
           });
           if (affectedSettings !== 1) {
@@ -299,6 +365,11 @@ export async function craftItem(req, res) {
         { message: 'The workshop is busy right now, please retry in a moment.' },
       );
     } catch (txErr) {
+      if (txErr instanceof ThemedCraftRefusedError) {
+        return res
+          .status(txErr.status)
+          .json({ success: false, message: txErr.message, data: { code: txErr.code } });
+      }
       if (txErr instanceof InsufficientMaterialsError) {
         return res.status(400).json({
           success: false,
@@ -327,6 +398,7 @@ export async function craftItem(req, res) {
       data: {
         item: newItem,
         remainingMaterials: newMaterials,
+        ...(remainingPieces ? { remainingPieces } : {}),
         coinsSpent: recipe.cost,
         newBalance,
       },

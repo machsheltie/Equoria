@@ -1249,6 +1249,7 @@
       "backend/modules/competition/services/paradeShowScoring.mjs",
       "backend/modules/competition/shows/showSettlementRecovery.mjs",
       "backend/modules/crafting/data/craftingRecipes.mjs",
+      "backend/modules/crafting/data/themedRecipes.mjs",
       "backend/modules/economy/feedShop/services/feedCatalog.mjs",
       "backend/modules/economy/tackShop/services/groomingProducts.mjs",
       "backend/modules/economy/tackShop/services/paradeDecorationPlaces.mjs",

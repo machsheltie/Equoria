@@ -40,7 +40,7 @@ import {
   tackCatalogItems,
   tackItemPoints,
 } from '../../economy/index.mjs';
-import { craftedItemRecipes } from '../../crafting/index.mjs';
+import { craftedItemRecipe } from '../../crafting/index.mjs';
 import { isKnownDiscipline } from './disciplineRules.mjs';
 
 export { allPurposeTackPoints, disciplineTackPoints, tackBonusLabel };
@@ -65,11 +65,12 @@ function slotItemDefinition(slot, itemId) {
   if (typeof itemId !== 'string') {
     return null;
   }
-  return (
-    tackCatalogItems(slot).find(item => item.id === itemId) ??
-    craftedItemRecipes(slot).find(r => r.result === itemId) ??
-    null
-  );
+  const catalogued = tackCatalogItems(slot).find(item => item.id === itemId);
+  if (catalogued) {
+    return catalogued;
+  }
+  const recipe = craftedItemRecipe(itemId);
+  return recipe?.resultCategory === slot ? recipe : null;
 }
 
 /**

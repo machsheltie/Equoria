@@ -70,7 +70,7 @@ import {
 import { declinePendingRequestsForSire, cancelPendingRequestForMare } from '../../horses/index.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
-import { craftingRecipes, craftedItemRecipes } from '../../crafting/index.mjs';
+import { craftingRecipes, craftedItemRecipe } from '../../crafting/index.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 // Same-module internal (NOT part of the marketplace public API): the test-only
 // interleaving/abort seam. See `reconcileHorseOnTransfer` for why it is here.
@@ -231,9 +231,7 @@ function deriveReturnedItem(horseId, entry, takenIds) {
     name:
       authoredTackName(entry.itemId) ??
       `Unnamed ${tackCategoryLabel(entry.category).toLowerCase()}`,
-    ...tackEffectFields(
-      definition ?? craftedItemRecipes(entry.category).find(r => r.result === entry.itemId),
-    ),
+    ...tackEffectFields(definition ?? craftedItemRecipe(entry.itemId)),
     quantity: 1,
     equippedToHorseId: null,
     equippedToHorseName: null,

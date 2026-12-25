@@ -1846,7 +1846,10 @@ paths:
       summary: "Get the player's crafting materials and what the leathersmith sells"
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: 'Crafting materials, workshop level and materials for sale' }
+        '200':
+          description: >-
+            Ordinary materials, workshop level, materials for sale, and themed: the themed
+            materials held, each with material, name and quantity
 
   /crafting/materials/buy:
     post:
@@ -1888,7 +1891,10 @@ paths:
       summary: 'Get crafting recipes'
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: 'Crafting recipes' }
+        '200':
+          description: >-
+            recipes: the ordinary recipes, the same for everyone. themedRecipes: what the
+            player's themed materials can make; empty for a player who holds none
 
   /crafting/craft:
     post:
@@ -1903,9 +1909,25 @@ paths:
               type: object
               required: [recipeId]
               properties:
-                recipeId: { type: string }
+                recipeId: { type: string, description: 'An ordinary or a themed recipe' }
+                have:
+                  type: integer
+                  minimum: 0
+                  description: >-
+                    Themed recipes only, and required for them: the pieces of the material the
+                    player was shown
       responses:
         '200': { description: 'Item crafted' }
+        '400':
+          description: >-
+            Not enough EQ or materials (data.code notEnoughPieces for a themed recipe);
+            nothing was taken
+        '403': { description: 'Not yet available at the workshop' }
+        '404': { description: 'Recipe not found' }
+        '409':
+          description: >-
+            Nothing was taken: the pieces changed since they were shown (data.code
+            stockChanged), or the inventory changed during the craft
 
   /shop-shelves/tack-shop:
     get:
