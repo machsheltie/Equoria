@@ -24,9 +24,11 @@ describe('NavPanel — full exposure', () => {
   it('shows every primary nav link regardless of environment', () => {
     renderNavPanel();
 
-    expect(screen.getByRole('link', { name: /home/i })).toBeInTheDocument();
+    // Q-DESK-1108 A: Home is the stable, one page at `/`, listed once by its name. Old
+    // contract: a Home link beside the Stable one.
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
     // D-27 (Equoria-o5hub.20 / DECISIONS.md §10): nav label is "Stable"
-    expect(screen.getByRole('link', { name: /^stable$/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^stable$/i })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: /inventory/i })).toBeInTheDocument();
     // Owner ruling 2026-10-28 (q249, Equoria-m5ml8): Compete holds Ridden Shows and
     // Conformation Shows. Old contract: one Competitions link.
