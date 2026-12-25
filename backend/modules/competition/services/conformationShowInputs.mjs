@@ -11,7 +11,7 @@
  * The reads are bounded by the number of statements, not entrants
  * (Equoria-cmw85.11): one query each for the grooming week, the foal days, the
  * born-in-game test, the familiarity pairs, the launch-day assignments, the
- * owners' clubs and the groom profiles an old entry needs. Read-only: nothing here writes or locks.
+ * owners with their clubs and the groom profiles an old entry needs. Read-only: nothing here writes or locks.
  *
  * The arithmetic is in ../rules/conformationShowRules.mjs, the age classes in
  * ../rules/conformationClassRules.mjs.
@@ -44,14 +44,12 @@ import {
 } from '../rules/conformationShowRules.mjs';
 import { conformationClassOnShowNight } from '../rules/conformationClassRules.mjs';
 import { rollLuckPercent } from './competitionScoring.mjs';
-import { clubIdsByOwnerTx } from './runOwnerClubs.mjs';
+import { runOwnersTx } from './runOwnerClubs.mjs';
 
 /** The horse fields a Conformation Show score reads. */
 export const conformationScoringHorseSelect = Object.freeze({
   id: true,
   name: true,
-  // The owner at the run (Equoria-vc855); no part of the score.
-  userId: true,
   conformationScores: true,
   gaitScores: true,
   bondScore: true,
@@ -251,10 +249,7 @@ export async function freezeConformationEntries(tx, show, resolved, { now, rng }
       .map(a => pairKey(a.groomId, a.foalId)),
   );
 
-  const clubIdsByOwner = await clubIdsByOwnerTx(
-    tx,
-    resolved.map(r => r.horse.userId),
-  );
+  const owners = await runOwnersTx(tx, horseIds);
 
   // Fixed by the show, so a late run counts the same grooming products (Q-DESK-975).
   const showNight = scheduledRunDayIndex(show.closeDate);
@@ -279,9 +274,9 @@ export async function freezeConformationEntries(tx, show, resolved, { now, rng }
       horseId: horse.id,
       horseName: horse.name ?? null,
       entrantUserId: entry.userId,
-      // Read under the claim, before any wait on a horse row; a held class keeps it.
-      runOwnerUserId: horse.userId ?? null,
-      runOwnerClubIds: clubIdsByOwner.get(horse.userId) ?? [],
+      // The owner at the run and that player's clubs (Equoria-vc855, Equoria-ay5wq); no part of
+      // the score. Read under the claim, before any wait on a horse row; a held class keeps them.
+      ...owners.get(horse.id),
       ageClass: conformationClassOnShowNight(horse, show.closeDate, now).key,
       feePaid: entry.feePaid ?? 0,
       groomId: groom.id ?? null,

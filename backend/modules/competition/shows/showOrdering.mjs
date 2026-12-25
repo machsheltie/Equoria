@@ -9,7 +9,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 import { rankScoredEntries, scoreShowEntries } from '../services/competitionScoring.mjs';
 import { turnoutDaysByHorse } from '../services/conformationShowInputs.mjs';
-import { clubIdsByOwnerTx } from '../services/runOwnerClubs.mjs';
+import { runOwnersTx } from '../services/runOwnerClubs.mjs';
 import { scoreParadeEntries } from '../services/paradeShowScoring.mjs';
 
 /**
@@ -137,18 +137,9 @@ function savedRunFacts(stagedOrdering, horseIds) {
 
 /** The run facts of a field that runs now: its owners, their clubs, and the time. */
 async function readRunFactsTx(tx, horseIds, now) {
-  const horses = await tx.horse.findMany({
-    where: { id: { in: horseIds } },
-    select: { id: true, userId: true },
-  });
-  const ownerByHorseId = new Map(horses.map(horse => [horse.id, horse.userId]));
-  const clubIdsByOwner = await clubIdsByOwnerTx(tx, [...ownerByHorseId.values()]);
+  const owners = await runOwnersTx(tx, horseIds);
   return new Map(
-    horseIds.map(id => {
-      const runOwnerUserId = ownerByHorseId.get(id) ?? null;
-      const runOwnerClubIds = clubIdsByOwner.get(runOwnerUserId) ?? [];
-      return [id, { runOwnerUserId, runOwnerClubIds, ranAt: now.toISOString() }];
-    }),
+    [...owners].map(([horseId, owner]) => [horseId, { ...owner, ranAt: now.toISOString() }]),
   );
 }
 
@@ -158,11 +149,11 @@ async function readRunFactsTx(tx, horseIds, now) {
  * run (Equoria-o9d15), in one transaction.
  *
  * The guarded show update comes first: it proves the show is still in `from`, holds its row
- * and closes its entries. The owners are then read in ONE statement, so they are the owners
- * at one instant: a sale committed by then counts for the buyer, a sale still open counts
- * for the seller. That read takes no row lock, so it never waits for a sale and no sale waits
- * for it: the only lock held here is the show row, which a sale never takes. The clubs are read
- * the same way, right after.
+ * and closes its entries. The owners and their clubs are then read in ONE statement
+ * (runOwnersTx), so they are true of one instant: a sale committed by then counts for the
+ * buyer, a sale still open counts for the seller. That read takes no row lock, so it never waits
+ * for a sale and no sale waits for it: the only lock held here is the show row, which a sale
+ * never takes.
  *
  * The show may already hold an ordering that this one replaces, because its entries turned out
  * different or a crashed run has lost one. It is read here, under the claim. If it holds the

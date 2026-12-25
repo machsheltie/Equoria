@@ -29,7 +29,7 @@ import { lockUserRowsTx, refundWithdrawnEntryFeeInTx } from '../shows/showEscrow
 import { paradeOrderingFromInputs, scoringHorseSelect } from '../shows/showOrdering.mjs';
 import { brokenCoreInputs } from '../rules/conformationShowRules.mjs';
 import { turnoutDaysByHorse } from './conformationShowInputs.mjs';
-import { clubIdsByOwnerTx } from './runOwnerClubs.mjs';
+import { runOwnersTx } from './runOwnerClubs.mjs';
 import { paradeScoreInputsVersion } from './paradeShowScoring.mjs';
 import { rollLuckPercent } from './competitionScoring.mjs';
 import { brokenDataRepairDays } from './conformationShowRun.mjs';
@@ -126,25 +126,26 @@ export async function holdBrokenParade(show, { now, scoreRng = Math.random }) {
       : [];
     const assignmentByHorseId = new Map(assignments.map(a => [a.horseId, a]));
     const groomedDays = await turnoutDaysByHorse(tx, horseIds, show.closeDate);
-    const clubIdsByOwner = await clubIdsByOwnerTx(
-      tx,
-      entries.map(e => e.horse.userId),
-    );
-    const frozen = entries.map(entry => ({
-      horseId: entry.horseId,
-      entrantUserId: entry.userId,
-      // Equoria-ay5wq: the clubs of the horse's owner tonight; the owner is saved with the horse.
-      runOwnerClubIds: clubIdsByOwner.get(entry.horse.userId) ?? [],
-      feePaid: entry.feePaid,
-      horse: asJson(entry.horse),
-      assignment: assignmentByHorseId.has(entry.horseId)
-        ? asJson(assignmentByHorseId.get(entry.horseId))
-        : null,
-      groomedDays: groomedDays.get(entry.horseId)?.size ?? 0,
-      // Luck is rolled at the scheduled run and frozen here (design C-8, C-15), never re-rolled.
-      luckPercent: rollLuckPercent(scoreRng),
-      broken: brokenCoreInputs(entry.horse),
-    }));
+    const owners = await runOwnersTx(tx, horseIds);
+    const frozen = entries.map(entry => {
+      // Equoria-ay5wq: tonight's owner and that player's clubs, read together. The owner is
+      // saved with the horse, in place of the one read with the entries a moment earlier.
+      const { runOwnerUserId, runOwnerClubIds } = owners.get(entry.horseId);
+      return {
+        horseId: entry.horseId,
+        entrantUserId: entry.userId,
+        runOwnerClubIds,
+        feePaid: entry.feePaid,
+        horse: asJson({ ...entry.horse, userId: runOwnerUserId }),
+        assignment: assignmentByHorseId.has(entry.horseId)
+          ? asJson(assignmentByHorseId.get(entry.horseId))
+          : null,
+        groomedDays: groomedDays.get(entry.horseId)?.size ?? 0,
+        // Luck is rolled at the scheduled run and frozen here (design C-8, C-15), never re-rolled.
+        luckPercent: rollLuckPercent(scoreRng),
+        broken: brokenCoreInputs(entry.horse),
+      };
+    });
     await tx.show.update({
       where: { id: show.id },
       data: {

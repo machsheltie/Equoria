@@ -639,9 +639,9 @@
       "reason": "stageScoredOrdering(showId, ordering, ...): claims or restages one show and saves its scored ordering on that show's row; reads the owners of the horses in that ordering and those owners' clubs only (Equoria-vc855, Equoria-ay5wq)."
     },
     {
-      "name": "clubIdsByOwnerTx",
+      "name": "runOwnersTx",
       "files": ["backend/modules/competition/services/runOwnerClubs.mjs"],
-      "reason": "clubIdsByOwnerTx(tx, ownerIds): reads the club memberships of the owners handed (one show's field) without a lock; writes nothing (Equoria-ay5wq)."
+      "reason": "runOwnersTx(tx, horseIds): reads the owners of the horses handed (one show's field) and those owners' club memberships without a lock; writes nothing (Equoria-ay5wq)."
     },
     {
       "name": "claimReplay",
