@@ -35,7 +35,7 @@ const hourMs = 60 * 60 * 1000;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let prisma: any;
 const seeded: {
-  player?: { email: string; username: string };
+  player?: { email: string; username: string; id?: string };
   showId?: number;
   themeId?: number;
   draftTheme?: { id: number; status: string; publishedAt: Date | null };
@@ -74,14 +74,16 @@ test.afterAll(async () => {
       }, 'restore draft theme');
     }
     if (player) {
-      let userId: string | undefined;
-      cleanup.add(async () => {
-        const user = await prisma.user.findUnique({
-          where: { email: player.email },
-          select: { id: true },
-        });
-        userId = user?.id;
-      }, 'look up registered player');
+      let userId = player.id;
+      if (!userId) {
+        cleanup.add(async () => {
+          const user = await prisma.user.findUnique({
+            where: { email: player.email },
+            select: { id: true },
+          });
+          userId = user?.id;
+        }, 'look up registered player');
+      }
       cleanup.add(async () => {
         if (userId) await prisma.horse.deleteMany({ where: { userId } });
       }, 'delete player horses');
@@ -147,6 +149,7 @@ test('a horse enters an open Parade from the Parades tab and wins its ribbon', a
   // process use the same database (the player just registered is in it).
   const account = await prisma.user.findUnique({ where: { email: player.email } });
   expect(account, 'the server under test must use the test database').toBeTruthy();
+  seeded.player.id = account.id;
   const [{ database }] = await prisma.$queryRaw`SELECT current_database() AS database`;
   console.log(`[parade] server and test share database ${database}`);
 
