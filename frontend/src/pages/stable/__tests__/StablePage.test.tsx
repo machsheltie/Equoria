@@ -30,6 +30,7 @@ import {
   serve,
   sheet,
   tab,
+  tries,
 } from './stablePageHelpers';
 
 const byAge = ['Birch', 'Elm', 'Aster', 'Dune', 'Cedar'];
@@ -257,6 +258,24 @@ describe('once the barns have failed, every later try goes on behind the horses'
     await waitFor(() => expect(cards()).toEqual(['Dune']));
   });
 
+  it('but a barn in the link is waited for through every try, so no other horses show first', async () => {
+    const second = later();
+    let asked = 0;
+    tries.again = 1;
+    try {
+      serve({ barns: () => (++asked === 1 ? fails() : second.answer()) });
+      open('/?barn=20');
+      await waitFor(() => expect(asked).toBe(2));
+      await waitFor(() => expect(plate()).toContain('5 horses'));
+      expect(cards()).toEqual([]);
+      expect(screen.getByText('Loading your horses')).toBeInTheDocument();
+      await second.come(oneBarn);
+      await waitFor(() => expect(cards()).toEqual(['Dune']));
+    } finally {
+      tries.again = 0;
+    }
+  });
+
   it('with a rider in the link, when it is the riders that failed', async () => {
     serve({ assignments: fails });
     open('/?rider=none');
@@ -314,6 +333,35 @@ describe('when an answer fails', () => {
     expect(panel()).toHaveFocus();
     await allCards();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the horses', '/', { horses: fails }, { horses: never }],
+    ['a list from a link', '/?show=can-train', { trainable: fails }, { trainable: never }],
+  ])(
+    'reads %s again when the player comes back to the tab, and keeps their place',
+    async (_what, link, first, then) => {
+      serve(first);
+      open(link);
+      const again = await screen.findByRole('button', { name: 'Try Again' });
+      again.focus();
+      nowSays(then);
+      await act(async () => void window.dispatchEvent(new Event('visibilitychange')));
+      await screen.findByText('Loading your horses');
+      expect(again).not.toBeInTheDocument();
+      expect(panel()).toHaveFocus();
+    }
+  );
+
+  it('leaves focus on another control when it reads the horses again by itself', async () => {
+    serve({ horses: fails });
+    open();
+    await screen.findByRole('button', { name: 'Try Again' });
+    tab('Mares').focus();
+    nowSays({ horses: never });
+    await act(async () => void window.dispatchEvent(new Event('visibilitychange')));
+    await screen.findByText('Loading your horses');
+    expect(tab('Mares')).toHaveFocus();
   });
 
   it('works without the training answer, and calls nobody ready', async () => {
