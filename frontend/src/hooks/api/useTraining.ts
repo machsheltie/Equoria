@@ -203,6 +203,8 @@ export const useTrainHorse = (userIdForInvalidate?: string) => {
       // every live balance consumer refreshes.
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
+    // A refusal can mean the horse has moved on (trained elsewhere): ask who can train.
+    onError: () => refreshWhoCanTrain(queryClient),
   });
 };
 

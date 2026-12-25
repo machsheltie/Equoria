@@ -12,7 +12,8 @@
  * the POST response — same pattern as useEquipFeed — so the action-feed
  * button disables immediately without racing a background GET against the
  * Prisma commit window. onSettled marks all affected queries stale with
- * refetchType:'none' so they refetch on next remount/focus.
+ * refetchType:'none' so they refetch on next remount/focus. The horse list alone
+ * is also read again at once when it is on screen (Equoria-7ho8q.6.9).
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -48,10 +49,15 @@ export function useFeedHorse(horseId: number) {
         refreshWhoCanTrain(queryClient);
       }
     },
+    // A refusal can mean she was fed elsewhere, which lifts hunger's hold on training.
+    onError: () => refreshWhoCanTrain(queryClient),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory'], refetchType: 'none' });
       queryClient.invalidateQueries({ queryKey: ['horses', horseId], refetchType: 'none' });
       queryClient.invalidateQueries({ queryKey: ['horses'], refetchType: 'none' });
+      // The player can be back on the stable page before the answer: read the list
+      // that is on screen. Exact, so the horse's own read is still left alone.
+      queryClient.invalidateQueries({ queryKey: ['horses'], exact: true });
       queryClient.invalidateQueries({ queryKey: ['equippable', horseId], refetchType: 'none' });
       queryClient.invalidateQueries({ queryKey: ['game-notifications'] });
     },

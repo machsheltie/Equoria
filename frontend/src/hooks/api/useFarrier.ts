@@ -52,5 +52,11 @@ export function useShoeHorse() {
       // Shoeing spends EQ: refresh the live balance (nav + Bank) — Equoria-z3yv3
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
+    onError: (error) => {
+      // A 409 says she has been shod already: the list's card may still ask for it.
+      if (error.statusCode === 409) {
+        void queryClient.invalidateQueries({ queryKey: ['horses'] });
+      }
+    },
   });
 }

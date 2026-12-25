@@ -57,6 +57,12 @@ export function useBookVetAppointment() {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     onError: (error, { horseId, serviceId }) => {
+      // A 409 says the horse has moved on (vetted elsewhere, or her health and so the
+      // fee): the list's card and who can train may be out of date.
+      if (error.statusCode === 409) {
+        void queryClient.invalidateQueries({ queryKey: ['horses'] });
+        refreshWhoCanTrain(queryClient);
+      }
       const currentPrice = currentPriceOf(error);
       if (currentPrice === undefined) return;
       // The refusal carries the fee now: put it on the button at once, then re-read.
