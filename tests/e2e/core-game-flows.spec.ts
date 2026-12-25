@@ -192,7 +192,9 @@ test.describe('AC4: Training Session', () => {
     await trainBtn.click();
 
     // Training modal must open — if it doesn't, the training flow is broken
-    await expect(page.getByRole('button', { name: 'Start Training' })).toBeVisible({
+    // The button names the trainer's fee (Equoria-yucph). Old contract: 'Start Training',
+    // because the fixture trainer was invisible to the page (Equoria-6ylxn.3).
+    await expect(page.getByRole('button', { name: /train horse\s*\d/i })).toBeVisible({
       timeout: 10000,
     });
   });

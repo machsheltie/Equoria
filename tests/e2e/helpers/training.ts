@@ -14,7 +14,9 @@ import { expect, type Page } from '@playwright/test';
  * Shared by core-game-flows.spec.ts (AC4) and training-flow.spec.ts.
  */
 export async function trainAndAssertInPlace(page: Page, horseId: number): Promise<void> {
-  const startBtn = page.getByRole('button', { name: /start training|train horse/i });
+  // The press sends the fee on the button, so wait until it shows one (Equoria-6ylxn.3; old
+  // contract: 'Start Training', with no fee, trained too).
+  const startBtn = page.getByRole('button', { name: /train horse\s*\d/i });
   await expect(startBtn).toBeVisible({ timeout: 10000 });
 
   const trainResp = page.waitForResponse(

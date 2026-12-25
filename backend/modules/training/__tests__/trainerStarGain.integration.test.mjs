@@ -411,7 +411,7 @@ describe('no answer to a player holds the part-point', () => {
 
   it('the training answer holds the total only', async () => {
     const { player, horse } = await stable({ carry: 36 });
-    const { status, body } = await player.train(horse, 100);
+    const { status, body } = await player.train(horse);
     expect(status).toBe(200);
     expect(body.message).toBe(`${horse.name} trained in Dressage. +6 added.`);
     expect(JSON.stringify(body)).not.toMatch(secret);

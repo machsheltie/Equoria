@@ -16,7 +16,10 @@
  * process, straight into the test database, the pattern of feedHistory.ts and
  * the backend's tests/helpers/assignTrainer.mjs. The trainer belongs to no
  * player, so it never fills the shared player's trainer roster cap. The training
- * itself still runs over the real UI and HTTP route.
+ * itself still runs over the real UI and HTTP route. The assignment names the
+ * horse's owner, as the real assign route writes it, so the page can read it and
+ * its Train button shows the fee a press must carry (Equoria-6ylxn.3). Old
+ * fixture: no owner, so the page never saw the trainer or the fee.
  *
  * NOT PERMITTED here: production routes, `x-test-*` headers, or anything that
  * runs inside the backend process. This only touches the rows it creates and
@@ -31,13 +34,19 @@ type PrismaSubset = {
       where: { id: number };
       data: { lastVettedDate: Date };
     }) => Promise<{ count: number }>;
+    findUnique: (_args: {
+      where: { id: number };
+      select: { userId: true };
+    }) => Promise<{ userId: string | null } | null>;
   };
   trainer: {
     create: (_args: { data: Record<string, unknown> }) => Promise<{ id: number }>;
     deleteMany: (_args: { where: { id: { in: number[] } } }) => Promise<{ count: number }>;
   };
   trainerAssignment: {
-    create: (_args: { data: { trainerId: number; horseId: number } }) => Promise<{ id: number }>;
+    create: (_args: {
+      data: { trainerId: number; horseId: number; userId: string };
+    }) => Promise<{ id: number }>;
   };
 };
 
@@ -68,6 +77,12 @@ export async function makeHorseReadyToTrain(horseId: number): Promise<number> {
       `trainingReadiness fixture expected to update horse ${horseId}, updated ${count} row(s)`
     );
   }
+  const owner = (
+    await prisma.horse.findUnique({ where: { id: horseId }, select: { userId: true } })
+  )?.userId;
+  if (!owner) {
+    throw new Error(`trainingReadiness fixture expected horse ${horseId} to have an owner`);
+  }
   const trainer = await prisma.trainer.create({
     data: {
       firstName: 'E2EFixture',
@@ -77,7 +92,9 @@ export async function makeHorseReadyToTrain(horseId: number): Promise<number> {
       bio: 'E2E fixture trainer',
     },
   });
-  await prisma.trainerAssignment.create({ data: { trainerId: trainer.id, horseId } });
+  await prisma.trainerAssignment.create({
+    data: { trainerId: trainer.id, horseId, userId: owner },
+  });
   return trainer.id;
 }
 

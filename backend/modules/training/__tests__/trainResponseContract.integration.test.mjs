@@ -34,7 +34,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import dotenv from 'dotenv';
 import { randomBytes } from 'node:crypto';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 afterAll(() => cleanupTestTrainers(), 60000);
@@ -152,7 +152,8 @@ describe('🏋️ INTEGRATION: POST /train response contract (Equoria-o1x6g)', (
     const horse = await makeEligibleHorse(`TestFixture-o1x6g-route-${suffix}`);
 
     const req = {
-      body: { horseId: horse.id, discipline: 'Show Jumping' },
+      // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+      body: { horseId: horse.id, discipline: 'Show Jumping', price: testTrainerFee },
       user: { id: testUser.id },
     };
     const res = createRes();

@@ -21,7 +21,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import dotenv from 'dotenv';
 import { randomBytes } from 'node:crypto';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 afterAll(() => cleanupTestTrainers(), 60000);
@@ -239,7 +239,9 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
       personality: 'technical',
     });
 
-    const req = { body: { horseId: horse.id, discipline: 'Show Jumping' }, user: { id: testUser.id } };
+    // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+    const body = { horseId: horse.id, discipline: 'Show Jumping', price: testTrainerFee };
+    const req = { body, user: { id: testUser.id } };
     const res = createRes();
     await trainRouteHandler(req, res);
 

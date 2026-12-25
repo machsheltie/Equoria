@@ -21,7 +21,7 @@ import { trainHorse } from '../controllers/trainingController.mjs';
 import { horseStatValues } from '../../../constants/schema.mjs';
 import { disciplineStats } from '../../competition/index.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { focusedStatGain } from '../services/focusedTraining.mjs';
@@ -254,7 +254,9 @@ describe('trainHorse with Focused (Equoria-issgt)', () => {
           return this;
         },
       };
-      await trainRouteHandler({ body: { horseId, discipline: 'Dressage' }, user: { id: testUser.id } }, res);
+      // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+      const body = { horseId, discipline: 'Dressage', price: testTrainerFee };
+      await trainRouteHandler({ body, user: { id: testUser.id } }, res);
       return res;
     };
     const dressageSum = row => disciplineStats.Dressage.reduce((sum, stat) => sum + row[stat], 0);

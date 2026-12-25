@@ -121,14 +121,18 @@ test.describe('Training Flow — Deep Modal & Dashboard Coverage', () => {
 
     // The popup has really opened (its real action is there) before the
     // absence checks run.
-    await expect(page.getByRole('button', { name: /start training/i })).toBeVisible({
+    // Old contract: 'Start Training', because the fixture trainer was invisible to the page
+    // (Equoria-6ylxn.3).
+    await expect(page.getByRole('button', { name: /train horse\s*\d/i })).toBeVisible({
       timeout: 10000,
     });
     await expect(page.locator('[data-testid="trait-modifiers-section"]')).toHaveCount(0);
     await expect(page.getByRole('dialog').getByText(/trait modifiers/i)).toHaveCount(0);
   });
 
-  test('training modal exposes Start Training and Check Eligibility actions', async ({ page }) => {
+  test('training modal exposes Train Horse with its fee and Check Eligibility actions', async ({
+    page,
+  }) => {
     expect(trainingHorseId).not.toBeNull();
 
     await page.goto('/training', { waitUntil: 'domcontentloaded' });
@@ -141,7 +145,9 @@ test.describe('Training Flow — Deep Modal & Dashboard Coverage', () => {
     // Both real actions must be present and not replaced by a no-op placeholder.
     // This replaces the deleted .beta.test.tsx negative-assertion that the
     // "Learn more about traits" no-op button is absent.
-    await expect(page.getByRole('button', { name: /start training/i })).toBeVisible({
+    // Old contract: 'Start Training', because the fixture trainer was invisible to the page
+    // (Equoria-6ylxn.3).
+    await expect(page.getByRole('button', { name: /train horse\s*\d/i })).toBeVisible({
       timeout: 10000,
     });
     await expect(page.getByRole('button', { name: /check eligibility/i })).toBeVisible({

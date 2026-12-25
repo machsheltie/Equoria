@@ -25,7 +25,7 @@ import {
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
-import { assignTestTrainer, cleanupTestTrainers } from '../../../tests/helpers/assignTrainer.mjs';
+import { assignTestTrainer, cleanupTestTrainers, testTrainerFee } from '../../../tests/helpers/assignTrainer.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -644,7 +644,9 @@ describe('🏋️ UNIT: Training Controller - Horse Training Business Logic', ()
     });
     const callHandler = async (horseId, discipline) => {
       const res = createRes();
-      await trainRouteHandler({ body: { horseId, discipline }, user: { id: testUser.id } }, res);
+      // Equoria-6ylxn.3 (old contract: no price sent): the fee the Train button shows.
+      const body = { horseId, discipline, price: testTrainerFee };
+      await trainRouteHandler({ body, user: { id: testUser.id } }, res);
       return res;
     };
 
