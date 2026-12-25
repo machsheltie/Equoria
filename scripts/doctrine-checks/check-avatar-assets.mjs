@@ -181,7 +181,7 @@ export function checkAvatarAssets({
   backendRoot,
   ledger,
   weights,
-  trimBoxes = avatarTrimBoxes,
+  trimBoxes = {},
 }) {
   const violations = [];
   const seenIds = new Set();
@@ -364,6 +364,7 @@ async function main() {
       base: readLedgerBase({ repoRoot, baseRef: resolveBaseRef({ repoRoot }) }),
     },
     weights: { measurements: avatarMeasurements },
+    trimBoxes: avatarTrimBoxes,
   });
   const { clothiersStorefront } = await import(
     pathToFileURL(
