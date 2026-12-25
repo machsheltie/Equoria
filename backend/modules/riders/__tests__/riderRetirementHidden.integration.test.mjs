@@ -49,7 +49,7 @@ import logger from '../../../utils/logger.mjs';
 import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
-import { hire, makeTestNewcomer, trackNewcomerReplacements } from './helpers/riderPayFixtures.mjs';
+import { hire, makeTestNewcomer, makeWaitingRider, trackNewcomerReplacements } from './helpers/riderPayFixtures.mjs';
 
 const PREFIX = 'TestFixture-or2ua';
 const tag = () => randomBytes(4).toString('hex');
@@ -219,6 +219,10 @@ describe('rider payloads never carry the retirement age (Equoria-or2ua)', () => 
     await prisma.riderAssignment.create({
       data: { riderId: rider.id, horseId: horse.id, userId: user.id, isActive: true },
     });
+    const waitingRider = await makeWaitingRider(cleanup, { starLevel: 'expert' });
+    await prisma.riderRetirementSchedule.create({
+      data: { riderId: waitingRider.id, retirementAge: 57 },
+    });
 
     const get = path =>
       request(app).get(path).set('Origin', 'http://localhost:3000').set('Authorization', `Bearer ${token}`);
@@ -227,6 +231,9 @@ describe('rider payloads never carry the retirement age (Equoria-or2ua)', () => 
       await get('/api/v1/riders/free-agents'),
       await get('/api/v1/riders/assignments'),
     ];
+    expect(payloads[1].body.data?.riders).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: waitingRider.id })]),
+    );
     for (const res of payloads) {
       expect(res.status).toBe(200);
       const body = JSON.stringify(res.body);

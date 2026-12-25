@@ -24,8 +24,8 @@
  *   refetch GET /api/v1/riders/user/:id      (useUserRiders → invalidate riderKeys.all)
  *   refetch GET /api/v1/riders/assignments   (useRiderAssignments → invalidate riderKeys.all)
  *
- * PRECONDITION STRATEGY (self-contained hire+assign-then-dismiss — no DB
- * shortcut) built through the REAL app API via the storageState-authed request
+ * PRECONDITION STRATEGY: seed a reserved pool rider, then hire and assign it
+ * through the REAL app API via the storageState-authed request
  * context and real CSRF round-trips (csrfMutate, NODE_ENV=beta):
  * Q-DESK-873 B moved hires from private offers to the shared rider pool.
  *     1. GET /api/v1/riders/free-agents
@@ -40,8 +40,15 @@
  *   - The mutation under test is the real DELETE, asserted via waitForResponse.
  */
 
-import { test, expect, type APIRequestContext, type Browser } from '@playwright/test';
-import { createAuthedSession, csrfMutate, hirePoolRider, type AuthedSession } from './helpers/api';
+import { test as base, expect, type APIRequestContext } from '@playwright/test';
+import {
+  createAuthedSession,
+  csrfMutate,
+  hirePoolRider,
+  makeE2ePoolRider,
+  removeE2ePoolRider,
+  type AuthedSession,
+} from './helpers/api';
 import { readTestCredentials } from './helpers/credentials';
 
 // Pull the data array out of the API envelope ({ success, data } or bare array).
@@ -87,10 +94,13 @@ async function getStarterHorseId(request: APIRequestContext): Promise<number> {
  */
 async function hireAndAssignRider(
   session: AuthedSession,
-  horseId: number
+  horseId: number,
+  fixtureId: number
 ): Promise<{ riderId: number; assignmentId: number }> {
-  const { id: riderId } = await hirePoolRider(session.request, (path, body) =>
-    csrfMutate(session, 'POST', path, body)
+  const { id: riderId } = await hirePoolRider(
+    session.request,
+    (path, body) => csrfMutate(session, 'POST', path, body),
+    fixtureId
   );
 
   const assignRes = await csrfMutate(session, 'POST', '/api/v1/riders/assignments', {
@@ -109,6 +119,32 @@ async function hireAndAssignRider(
   return { riderId: riderId as number, assignmentId: assignment.id };
 }
 
+const test = base.extend<{ assignedRider: { riderId: number; assignmentId: number } }>({
+  assignedRider: async ({ browser }, use) => {
+    const session = await createAuthedSession(browser);
+    let fixture: { riderId: number; userId: string } | undefined;
+    try {
+      let assignedRider;
+      try {
+        const { user } = unwrap<{ user?: { id?: string } }>(
+          await getJson(session.request, '/api/v1/auth/profile')
+        );
+        expect(typeof user?.id, 'auth/profile must return data.user.id').toBe('string');
+        const horseId = await getStarterHorseId(session.request);
+        // The shared hire helper skips reserved fixtures unless given the exact rider ID.
+        const riderId = await makeE2ePoolRider('Dismiss');
+        fixture = { riderId, userId: user!.id! };
+        assignedRider = await hireAndAssignRider(session, horseId, riderId);
+      } finally {
+        await session.context.close();
+      }
+      await use(assignedRider);
+    } finally {
+      if (fixture) await removeE2ePoolRider(fixture.riderId, fixture.userId);
+    }
+  },
+});
+
 test.describe('Rider Dismiss — real mutation (Equoria-oey96.27, FR-RIDER-4)', () => {
   test.beforeEach(() => {
     // Hire + assign + page load + real CSRF round-trips need headroom on a
@@ -119,20 +155,9 @@ test.describe('Rider Dismiss — real mutation (Equoria-oey96.27, FR-RIDER-4)', 
   test('confirming dismiss on MyRidersDashboard fires the real DELETE, removes the rider, and deactivates its assignment', async ({
     page,
     browser,
-  }: {
-    page: import('@playwright/test').Page;
-    browser: Browser;
+    assignedRider,
   }) => {
-    // ── Precondition: hire a rider and give it an active assignment via the real API ──
-    const session = await createAuthedSession(browser);
-    let riderId: number;
-    let assignmentId: number;
-    try {
-      const horseId = await getStarterHorseId(session.request);
-      ({ riderId, assignmentId } = await hireAndAssignRider(session, horseId));
-    } finally {
-      await session.context.close();
-    }
+    const { riderId, assignmentId } = assignedRider;
 
     // ── Open the live Riders dashboard (Manage is the default tab) ──
     await page.goto('/riders', { waitUntil: 'domcontentloaded' });
