@@ -28,8 +28,9 @@
  * PRECONDITION STRATEGY (self-contained hire+assign-then-dismiss — no DB
  * shortcut) built through the REAL app API via the storageState-authed request
  * context and real CSRF round-trips (csrfMutate, NODE_ENV=beta):
- *     1. GET /api/v1/riders/marketplace  (refresh force=true if empty)
- *     2. POST /api/v1/riders/marketplace/hire { marketplaceId }  → hired rider id
+ * Q-DESK-873 B moved hires from private offers to the shared rider pool.
+ *     1. GET /api/v1/riders/free-agents
+ *     2. POST /api/v1/riders/free-agents/hire { riderId }  → hired rider id
  *     3. GET  /api/v1/horses                                     → starter horse
  *     4. POST /api/v1/riders/assignments { riderId, horseId }    → active assignment id
  *   Then the UI test dismisses the rider.
@@ -41,7 +42,7 @@
  */
 
 import { test, expect, type APIRequestContext, type Browser } from '@playwright/test';
-import { createAuthedSession, csrfMutate, type AuthedSession } from './helpers/api';
+import { createAuthedSession, csrfMutate, hirePoolRider, type AuthedSession } from './helpers/api';
 import { readTestCredentials } from './helpers/credentials';
 
 // Pull the data array out of the API envelope ({ success, data } or bare array).
@@ -81,36 +82,6 @@ async function getStarterHorseId(request: APIRequestContext): Promise<number> {
   return starterHorseId as number;
 }
 
-/** Pick a hireable rider marketplace listing id, refreshing once if empty. */
-async function pickRiderMarketplaceListingId(session: AuthedSession): Promise<string> {
-  const readOffers = (body: unknown): Array<{ id?: string; marketplaceId?: string }> => {
-    const data = unwrap<{ riders?: unknown[] }>(body);
-    return (data?.riders ?? []) as Array<{ id?: string; marketplaceId?: string }>;
-  };
-
-  let offers = readOffers(await getJson(session.request, '/api/v1/riders/marketplace'));
-  if (offers.length === 0) {
-    const refreshRes = await csrfMutate(session, 'POST', '/api/v1/riders/marketplace/refresh', {
-      force: true,
-    });
-    expect(
-      refreshRes.ok(),
-      `POST /api/v1/riders/marketplace/refresh expected 2xx, got ${refreshRes.status()} — ${await refreshRes.text()}`
-    ).toBe(true);
-    offers = readOffers(await refreshRes.json());
-  }
-
-  expect(
-    offers.length,
-    'Expected at least one rider marketplace listing after refresh — the account may have ' +
-      'insufficient funds to refresh, or the marketplace generator returned no offers.'
-  ).toBeGreaterThan(0);
-
-  const id = offers[0].marketplaceId ?? offers[0].id;
-  expect(typeof id, 'rider marketplace listing must carry a marketplaceId/id').toBe('string');
-  return id as string;
-}
-
 /**
  * Hire one rider + assign to the starter horse via the real API.
  * Returns the hired rider id and the created active assignment id.
@@ -119,19 +90,9 @@ async function hireAndAssignRider(
   session: AuthedSession,
   horseId: number
 ): Promise<{ riderId: number; assignmentId: number }> {
-  const marketplaceId = await pickRiderMarketplaceListingId(session);
-
-  const hireRes = await csrfMutate(session, 'POST', '/api/v1/riders/marketplace/hire', {
-    marketplaceId,
-  });
-  expect(
-    hireRes.ok(),
-    `POST /api/v1/riders/marketplace/hire expected 2xx, got ${hireRes.status()} — ${await hireRes.text()}. ` +
-      'Most likely insufficient funds on the test account.'
-  ).toBe(true);
-  const hired = unwrap<{ rider?: { id: number } }>(await hireRes.json());
-  const riderId = hired?.rider?.id;
-  expect(typeof riderId, 'hire response must include the new rider id').toBe('number');
+  const { id: riderId } = await hirePoolRider(session.request, (path, body) =>
+    csrfMutate(session, 'POST', path, body)
+  );
 
   const assignRes = await csrfMutate(session, 'POST', '/api/v1/riders/assignments', {
     riderId,

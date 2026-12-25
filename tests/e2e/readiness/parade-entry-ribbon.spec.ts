@@ -15,6 +15,7 @@
  * or result is written by the test.
  */
 
+import { hirePoolRider } from '../helpers/api';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test, expect } from '@playwright/test';
 import { createCleanupTracker } from '../../../backend/__tests__/helpers/failLoudCleanup.mjs';
@@ -154,18 +155,9 @@ test('a horse enters an open Parade from the Parades tab and wins its ribbon', a
   console.log(`[parade] server and test share database ${database}`);
 
   // ── The horse's rider, groom and one owned store decoration ───────────────
-  const riders = unwrapData<{ riders: Array<{ marketplaceId: string; weeklyRate: number }> }>(
-    await expectOk(await page.request.get('/api/v1/riders/marketplace'), 'rider marketplace')
-  ).riders;
-  expect(riders.length, 'the rider marketplace must offer a rider').toBeGreaterThan(0);
-  const cheapest = riders.reduce((a, b) => (b.weeklyRate < a.weeklyRate ? b : a));
-  const { rider } = unwrapData<{ rider: { id: number; firstName: string; lastName: string } }>(
-    await expectOk(
-      await csrfRequest(page, 'POST', '/api/v1/riders/marketplace/hire', {
-        marketplaceId: cheapest.marketplaceId,
-      }),
-      'hire rider'
-    )
+  // Q-DESK-873 B moved hires from private offers to the shared rider pool.
+  const rider = await hirePoolRider(page.request, (path, body) =>
+    csrfRequest(page, 'POST', path, body)
   );
   await expectOk(
     await csrfRequest(page, 'POST', '/api/v1/riders/assignments', { riderId: rider.id, horseId }),

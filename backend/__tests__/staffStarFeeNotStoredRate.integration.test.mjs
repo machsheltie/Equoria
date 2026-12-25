@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
  * Rider payday and trainer session fee charge the star-level price, never a stored rate
  * (Equoria-2yb2b.3, phase 1).
  *
@@ -30,6 +32,8 @@ import { getRiderPayWeekStart, riderPayWeekKey } from '../modules/riders/service
 import { staffLevelFee } from '../constants/staffLevels.mjs';
 
 const TAG = randomBytes(4).toString('hex');
+import { makeWaitingRider } from '../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
+
 const PREFIX = `TestFixture-2yb2b3-${TAG}`;
 
 // Stored rates that no star level charges: what an old row could still carry.
@@ -159,35 +163,17 @@ describe('rider payday charges the star fee, not a stored weekly rate', () => {
 });
 
 describe('hiring a rider charges and shows the star fee', () => {
-  it('a rookie offer that still advertises an old 777 rate costs 100, answers 100 and lists 100', async () => {
+  it('a returning Rookie costs 100 and lists 100', async () => {
     const { user, post, get } = await makeUser(5000);
-    const marketplaceId = `mid-${TAG}`;
-    await prisma.staffMarketplaceState.create({
-      data: {
-        userId: user.id,
-        staffType: 'rider',
-        refreshCount: 0,
-        offers: [
-          {
-            marketplaceId,
-            firstName: PREFIX,
-            lastName: `Offer-${seq}`,
-            personality: 'daring',
-            starLevel: 'rookie',
-            weeklyRate: oldStoredRate,
-            bio: 'fixture',
-          },
-        ],
-      },
-    });
-
-    const hired = await post('/api/v1/riders/marketplace/hire').send({ marketplaceId });
+    const waiting = await makeWaitingRider(cleanup);
+    const hired = await post('/api/v1/riders/free-agents/hire').send({ riderId: waiting.id });
     expect(hired.status).toBe(201);
     expect(hired.body.data.cost).toBe(100);
-    expect(hired.body.data.rider).toMatchObject({ starLevel: 'rookie', weeklyRate: 100 });
+    expect(hired.body.data.rider).toMatchObject({ id: waiting.id, starLevel: 'rookie' });
     expect(await moneyOf(user.id)).toBe(4900);
 
     const listed = await get(`/api/v1/riders/user/${user.id}`);
+    expect(listed.status).toBe(200);
     expect(listed.body.data[0]).toMatchObject({ starLevel: 'rookie', weeklyRate: 100 });
     const paidRows = await prisma.riderSalaryPayment.findMany({ where: { userId: user.id } });
     expect(paidRows.map(row => row.amount)).toEqual([100]);

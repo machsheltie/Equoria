@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
  * Rider growth (Equoria-xlw03) — owner rulings 2026-10-28 (q160, q177, q235, q244).
  *
  *   - Every rider is generated as a Rookie with 12 hidden items: 4 horse traits, 4
@@ -16,6 +18,9 @@
  * hired moments ago used to answer 404 here, like any rider not for hire. It now answers 409
  * and says so. Every other unavailable rider still answers 404, which
  * riderHiredAwayRefusal.integration.test.mjs proves.
+ *
+ * The newcomer generation and hire are under the exclusive lock for replacement cleanup.
+ * @gameWideLock exclusive
  *
  * Real app, real DB, real show settlement; id-scoped fail-loud cleanup.
  */
@@ -38,6 +43,8 @@ import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { traitRosterIds } from '../../traits/index.mjs';
 import { disciplineValues, horseTemperamentValues } from '../../../constants/schema.mjs';
+
+import { hire, makeTestNewcomer, trackNewcomerReplacements } from './helpers/riderPayFixtures.mjs';
 
 const fixturePrefix = 'TestFixture-xlw03-rider';
 const createdUserIds = [];
@@ -77,31 +84,12 @@ async function send(method, path, token, body) {
   return body ? req.send(body) : req;
 }
 
-async function hireRookie(user, token) {
-  const marketplaceId = `mid-${tag()}`;
-  await prisma.staffMarketplaceState.create({
-    data: {
-      userId: user.id,
-      staffType: 'rider',
-      refreshCount: 0,
-      offers: [
-        {
-          marketplaceId,
-          firstName: 'TestFixture',
-          lastName: `xlw03-${tag()}`,
-          personality: 'methodical',
-          starLevel: 'rookie',
-          weeklyRate: 100,
-          experience: 0,
-          bio: 'hire fixture',
-          startAge: 20,
-        },
-      ],
-    },
-  });
-  const res = await send('post', '/api/v1/riders/marketplace/hire', token, { marketplaceId });
+async function hireRookie(token) {
+  const rider = await makeTestNewcomer(cleanup);
+  riderIds.push(rider.id);
+  const res = await trackNewcomerReplacements(cleanup, () => hire({ token }, rider));
   expect(res.status).toBe(201);
-  riderIds.push(res.body.data.rider.id);
+  expect(res.body.data.rider.id).toBe(rider.id);
   return res.body.data.rider;
 }
 
@@ -137,10 +125,6 @@ beforeAll(() => {
     () => prisma.userTransaction.deleteMany({ where: { userId: { in: createdUserIds } } }),
     'userTransaction',
   );
-  cleanup.add(
-    () => prisma.staffMarketplaceState.deleteMany({ where: { userId: { in: createdUserIds } } }),
-    'staffMarketplaceState',
-  );
   cleanup.add(() => prisma.xpEvent.deleteMany({ where: { userId: { in: createdUserIds } } }), 'xpEvent');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }), 'user');
 });
@@ -149,12 +133,12 @@ afterAll(() => cleanup.run(), 60000);
 
 describe('rider growth (Equoria-xlw03)', () => {
   it('a hired rider is a Rookie with 12 hidden items of the ruled shape, none shown', async () => {
-    const { user, token } = await makeUser();
-    const rider = await hireRookie(user, token);
+    const { token } = await makeUser();
+    const rider = await hireRookie(token);
 
     const row = await prisma.rider.findUnique({ where: { id: rider.id } });
     expect(row.starLevel).toBe('rookie');
-    // The hire response is a rider row: it must not carry the hidden profile.
+    // The hire response must keep the growth profile hidden.
     expect(JSON.stringify(rider)).not.toMatch(/growth|items/i);
 
     const { items, showsAtLevel } = await profileOf(rider.id);
@@ -217,7 +201,7 @@ describe('rider growth (Equoria-xlw03)', () => {
 
   it('a show completed at the 100th Rookie show makes the rider a Novice with 3 items shown, and charges nothing', async () => {
     const { user, token } = await makeUser();
-    const rider = await hireRookie(user, token);
+    const rider = await hireRookie(token);
     await prisma.riderGrowthProfile.update({
       where: { riderId: rider.id },
       data: { showsAtLevel: 99 },
@@ -294,7 +278,7 @@ describe('rider growth (Equoria-xlw03)', () => {
 
   it('q280: a rider who rides 3 horses in one show counts 3 shows', async () => {
     const { user, token } = await makeUser();
-    const rider = await hireRookie(user, token);
+    const rider = await hireRookie(token);
     await prisma.riderGrowthProfile.update({
       where: { riderId: rider.id },
       data: { showsAtLevel: 97 },
@@ -350,8 +334,8 @@ describe('rider growth (Equoria-xlw03)', () => {
   // Owner ruling 2026-10-29 (q279): running totals (Novice 100, Intermediate 200,
   // Advanced 300, Expert 400), replacing 100 / 200 / 300 / 400 more shows per step.
   it('level-ups come at 100, 200, 300 and 400 shows in all; 3 reveals each, all at Expert', async () => {
-    const { user, token } = await makeUser();
-    const rider = await hireRookie(user, token);
+    const { token } = await makeUser();
+    const rider = await hireRookie(token);
     const record = shows => prisma.$transaction(tx => recordStaffShowsTx(tx, 'rider', rider.id, shows));
     const state = async () => {
       const { starLevel } = await prisma.rider.findUnique({ where: { id: rider.id } });
@@ -382,8 +366,8 @@ describe('rider growth (Equoria-xlw03)', () => {
   });
 
   it('a dismissed rider returns to the pool at its level with its reveals intact, and another player can hire it', async () => {
-    const { user, token } = await makeUser();
-    const rider = await hireRookie(user, token);
+    const { token } = await makeUser();
+    const rider = await hireRookie(token);
     // 200 shows in all: Intermediate (q279).
     await prisma.$transaction(tx => recordStaffShowsTx(tx, 'rider', rider.id, 200));
     const before = await profileOf(rider.id);

@@ -1,6 +1,7 @@
 import {
   expect,
   type APIRequestContext,
+  type APIResponse,
   type Browser,
   type BrowserContext,
 } from '@playwright/test';
@@ -118,4 +119,48 @@ export async function csrfMutate(
       'X-CSRF-Token': session.csrfToken,
     },
   });
+}
+type PoolRider = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  starLevel: string;
+  weeklyRate: number;
+};
+
+// Q-DESK-873 B moved hires from private offers to the shared rider pool.
+export async function hirePoolRider(
+  request: APIRequestContext,
+  post: (_path: string, _data: { riderId: number }) => Promise<APIResponse>
+): Promise<PoolRider> {
+  const attempted = new Set<number>();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    let candidates: PoolRider[] = [];
+    // Pool fill starts asynchronously. A rider may also leave between list and hire.
+    await expect
+      .poll(
+        async () => {
+          const response = await request.get('/api/v1/riders/free-agents?level=rookie');
+          expect(response.status(), 'list riders for hire').toBe(200);
+          const { data } = (await response.json()) as { data: { riders: PoolRider[] } };
+          candidates = data.riders
+            .filter((rider) => rider.starLevel === 'rookie' && !attempted.has(rider.id))
+            .sort((a, b) => a.weeklyRate - b.weeklyRate);
+          return candidates.length;
+        },
+        { message: 'the shared pool must offer a rookie rider' }
+      )
+      .toBeGreaterThan(0);
+    const candidate = candidates[0];
+
+    attempted.add(candidate.id);
+    const response = await post('/api/v1/riders/free-agents/hire', { riderId: candidate.id });
+    if (response.status() === 404 || response.status() === 409) continue;
+    expect(response.status(), `hire rider: ${await response.text()}`).toBe(201);
+    const { data } = (await response.json()) as { data: { rider: { id: number } } };
+    expect(Number.isInteger(data.rider.id) && data.rider.id > 0).toBe(true);
+    expect(data.rider.id).toBe(candidate.id);
+    return candidate;
+  }
+  throw new Error('Five riders left the pool before the hire completed');
 }

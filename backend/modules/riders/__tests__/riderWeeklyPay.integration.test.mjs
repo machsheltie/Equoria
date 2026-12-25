@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
  * Rider weekly payday (owner ruling 2026-10-27, q111; Equoria-gafyt).
  *
  * "Riders, yes. Trainers players pay when they click Train Horse." Owner rulings
@@ -32,6 +34,8 @@ import { payRider } from '../services/riderPlayerPayService.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
+import { hire, makeWaitingRider } from './helpers/riderPayFixtures.mjs';
+
 const PREFIX = 'TestFixture-gafyt';
 const tag = () => randomBytes(4).toString('hex');
 // Owner ruling 2026-10-29 (q268, Equoria-hc96y): the pay week ends Sunday midnight Eastern,
@@ -48,7 +52,6 @@ cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: userId
 cleanup.add(() => prisma.riderAssignment.deleteMany({ where: { rider: { userId: { in: userIds } } } }), 'assignments');
 cleanup.add(() => prisma.riderSalaryPayment.deleteMany({ where: { userId: { in: userIds } } }), 'payments');
 cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } }), 'ledger');
-cleanup.add(() => prisma.staffMarketplaceState.deleteMany({ where: { userId: { in: userIds } } }), 'market');
 // A rider who leaves for the hire pool (owner ruling 2026-10-28, q177) has no userId, so
 // this file's riders are also matched by their fixture first name.
 cleanup.add(
@@ -209,34 +212,8 @@ describe('rider payday: Pay Rider takes the weekly rate once a pay week', () => 
 
   it('a rider hired this pay week is not charged a second time by Pay Rider', async () => {
     const { user, token } = await makeUser(1000);
-    await prisma.staffMarketplaceState.create({
-      data: {
-        userId: user.id,
-        staffType: 'rider',
-        refreshCount: 0,
-        offers: [
-          {
-            marketplaceId: `mid-${tag()}`,
-            firstName: 'Offer',
-            lastName: PREFIX,
-            personality: 'calm',
-            starLevel: 'rookie',
-            weeklyRate: 100,
-            experience: 5,
-            bio: 'gafyt fixture',
-          },
-        ],
-      },
-    });
-    const state = await prisma.staffMarketplaceState.findFirst({ where: { userId: user.id } });
-    const csrf = await fetchCsrf(app);
-    const hired = await request(app)
-      .post('/api/v1/riders/marketplace/hire')
-      .set('Origin', 'http://localhost:3000')
-      .set('Authorization', `Bearer ${token}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ marketplaceId: state.offers[0].marketplaceId });
+    const waiting = await makeWaitingRider(cleanup);
+    const hired = await hire({ token }, waiting);
     expect(hired.status).toBe(201);
     expect(await moneyOf(user.id)).toBe(900);
 

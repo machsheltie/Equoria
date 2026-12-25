@@ -1,5 +1,7 @@
 /**
- * POST /api/riders/marketplace/hire — roster-cap enforcement (Equoria-oey96.8).
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
+ * POST /api/v1/riders/free-agents/hire — roster-cap enforcement (Equoria-oey96.8).
  *
  * The rider roster cap scales by STABLE LEVEL, derived from User.level via
  * getStableLevel(user) = clamp(ceil(level/4), 1, 5). Curve (ratified
@@ -24,12 +26,13 @@ import request from 'supertest';
 
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import config from '../../../config/config.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 
+import { hire, makeWaitingRider } from './helpers/riderPayFixtures.mjs';
+
 const fixturePrefix = 'TestFixture-oey96_8-rider';
-const weeklyRate = 100; // hiringCost = weeklyRate (one week upfront)
+const weeklyRate = 100; // Rookie price for one week.
 
 const createdUserIds = [];
 const cleanup = createCleanupTracker();
@@ -76,40 +79,6 @@ async function seedRiders(userId, { active = 0, retired = 0 } = {}) {
   }
 }
 
-/** Seed a marketplace with `count` distinct hireable offers. */
-async function seedMarketplace(userId, count) {
-  const marketplaceIds = Array.from({ length: count }, () => `mid-${randomBytes(4).toString('hex')}`);
-  const offers = marketplaceIds.map((mid, i) => ({
-    marketplaceId: mid,
-    firstName: 'Offer',
-    lastName: `Rider${i}`,
-    personality: 'calm',
-    // Owner ruling 2026-10-28 (q226): the hire charges the offer's star level price.
-    starLevel: 'rookie',
-    weeklyRate,
-    experience: 5,
-    bio: 'roster-cap fixture',
-  }));
-  await prisma.staffMarketplaceState.upsert({
-    where: { userIdStaffType: { userId, staffType: 'rider' } },
-    create: { userId, staffType: 'rider', offers, refreshCount: 0 },
-    update: { offers },
-  });
-  return marketplaceIds;
-}
-
-async function hire(token, marketplaceId) {
-  const csrf = await fetchCsrf(app);
-  const res = await request(app)
-    .post('/api/v1/riders/marketplace/hire')
-    .set('Origin', 'http://localhost:3000')
-    .set('Authorization', `Bearer ${token}`)
-    .set('Cookie', csrf.cookieHeader)
-    .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ marketplaceId });
-  return res;
-}
-
 beforeAll(() => {
   // FK-safe, id-scoped cleanup. Rider.userId / UserTransaction.userId are
   // optional relations (onDelete: SetNull), so rider + ledger rows must be
@@ -128,12 +97,6 @@ beforeAll(() => {
   }, 'userTransaction');
   cleanup.add(() => {
     if (createdUserIds.length) {
-      return prisma.staffMarketplaceState.deleteMany({ where: { userId: { in: createdUserIds } } });
-    }
-    return undefined;
-  }, 'staffMarketplaceState');
-  cleanup.add(() => {
-    if (createdUserIds.length) {
       return prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
     }
     return undefined;
@@ -142,13 +105,13 @@ beforeAll(() => {
 
 afterAll(() => cleanup.run(), 30000);
 
-describe('POST /api/riders/marketplace/hire — roster cap (Equoria-oey96.8)', () => {
+describe('POST /api/v1/riders/free-agents/hire — roster cap (Equoria-oey96.8)', () => {
   it('AT CAP (SL1, cap 2): hire is rejected 400 with NO debit, NO rider row, NO ledger row', async () => {
     const { user, token } = await makeUser({ level: 1, money: 1000 });
     await seedRiders(user.id, { active: 2 });
-    const [mid] = await seedMarketplace(user.id, 1);
+    const rider = await makeWaitingRider(cleanup);
 
-    const res = await hire(token, mid);
+    const res = await hire({ token }, rider);
 
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
@@ -168,9 +131,9 @@ describe('POST /api/riders/marketplace/hire — roster cap (Equoria-oey96.8)', (
   it('CEIL BOUNDARY (level 4 → SL1, cap 2): still blocked at 2 non-retired riders', async () => {
     const { user, token } = await makeUser({ level: 4, money: 1000 });
     await seedRiders(user.id, { active: 2 });
-    const [mid] = await seedMarketplace(user.id, 1);
+    const rider = await makeWaitingRider(cleanup);
 
-    const res = await hire(token, mid);
+    const res = await hire({ token }, rider);
 
     expect(res.status).toBe(400);
     const riderCount = await prisma.rider.count({ where: { userId: user.id } });
@@ -180,9 +143,9 @@ describe('POST /api/riders/marketplace/hire — roster cap (Equoria-oey96.8)', (
   it('SCALING (level 5 → SL2, cap 3): a 3rd hire succeeds when 2 non-retired riders exist', async () => {
     const { user, token } = await makeUser({ level: 5, money: 1000 });
     await seedRiders(user.id, { active: 2 });
-    const [mid] = await seedMarketplace(user.id, 1);
+    const rider = await makeWaitingRider(cleanup);
 
-    const res = await hire(token, mid);
+    const res = await hire({ token }, rider);
 
     expect(res.status).toBe(201);
     const activeCount = await prisma.rider.count({ where: { userId: user.id, retired: false } });
@@ -192,9 +155,9 @@ describe('POST /api/riders/marketplace/hire — roster cap (Equoria-oey96.8)', (
   it('RETIRED DO NOT COUNT (SL1, cap 2): hire succeeds with 1 non-retired + 3 retired riders', async () => {
     const { user, token } = await makeUser({ level: 1, money: 1000 });
     await seedRiders(user.id, { active: 1, retired: 3 });
-    const [mid] = await seedMarketplace(user.id, 1);
+    const rider = await makeWaitingRider(cleanup);
 
-    const res = await hire(token, mid);
+    const res = await hire({ token }, rider);
 
     expect(res.status).toBe(201); // non-retired count (1) < cap (2)
     const activeCount = await prisma.rider.count({ where: { userId: user.id, retired: false } });
@@ -204,9 +167,9 @@ describe('POST /api/riders/marketplace/hire — roster cap (Equoria-oey96.8)', (
   it('CONCURRENT at cap-1 (SL1, cap 2): exactly one 201; roster == cap; money debited once', async () => {
     const { user, token } = await makeUser({ level: 1, money: 1000 });
     await seedRiders(user.id, { active: 1 }); // one slot left
-    const marketplaceIds = await seedMarketplace(user.id, 2);
+    const riders = await Promise.all([makeWaitingRider(cleanup), makeWaitingRider(cleanup)]);
 
-    const results = await Promise.all(marketplaceIds.map(mid => hire(token, mid)));
+    const results = await Promise.all(riders.map(rider => hire({ token }, rider)));
     const successes = results.filter(r => r.status === 201);
     const rejects = results.filter(r => r.status === 400);
 
@@ -249,9 +212,9 @@ describe('GET /api/v1/riders/roster-cap — the limit the riders page shows (Equ
     const { user, token } = await makeUser({ level: 5, money: 1000 });
     const { rosterCap: cap } = (await rosterCap(token)).body.data;
     await seedRiders(user.id, { active: cap });
-    const [mid] = await seedMarketplace(user.id, 1);
+    const rider = await makeWaitingRider(cleanup);
 
-    expect((await hire(token, mid)).status).toBe(400);
+    expect((await hire({ token }, rider)).status).toBe(400);
     const activeCount = await prisma.rider.count({ where: { userId: user.id, retired: false } });
     expect(activeCount).toBe(cap);
   });

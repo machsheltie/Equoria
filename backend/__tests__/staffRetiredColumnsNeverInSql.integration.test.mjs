@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
  * No SQL statement names the four retired staff columns, and the columns are gone
  * (Equoria-2yb2b.3 phase 1, Codex round-1209c; the column drop is Equoria-f96c0).
  *
@@ -9,6 +11,10 @@
  * list. Deploy 2 (Equoria-f96c0, migration 20261211120000_staff_drop_retired_experience_and_rates)
  * drops the columns themselves; the rider and trainer routes below run against the table without
  * them, and the SQL they send is scanned to show no statement names a column that no longer exists.
+ *
+ * A newcomer hire inserts a replacement; the lock isolates fixture cleanup.
+ *
+ * @gameWideLock exclusive
  *
  * This file observes the SQL Prisma actually sends, because a source scan for the four words
  * cannot see a column Prisma adds on its own. The routes run against the real app and the real
@@ -65,7 +71,11 @@ const { createCleanupTracker } = await import('./helpers/failLoudCleanup.mjs');
 const { birthDateForAge } = await import('../utils/horseAge.mjs');
 const { testHorseData } = await import('./helpers/createTestHorse.mjs');
 
+const { makeWaitingRider, trackNewcomerReplacements } =
+  await import('../modules/riders/__tests__/helpers/riderPayFixtures.mjs');
+
 const TAG = randomBytes(4).toString('hex');
+
 const PREFIX = `TestFixture-2yb2b3sql-${TAG}`;
 
 const userIds = [];
@@ -73,6 +83,7 @@ const horseIds = [];
 let seq = 0;
 
 const cleanup = createCleanupTracker();
+const poolCleanup = createCleanupTracker();
 cleanup.add(() => prisma.trainingLog.deleteMany({ where: { horseId: { in: horseIds } } }), 'trainingLogs');
 cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
 cleanup.add(() => prisma.riderSalaryPayment.deleteMany({ where: { userId: { in: userIds } } }), 'riderPayments');
@@ -82,6 +93,7 @@ cleanup.add(() => prisma.staffMarketplaceState.deleteMany({ where: { userId: { i
 cleanup.add(() => prisma.rider.deleteMany({ where: { userId: { in: userIds } } }), 'riders');
 cleanup.add(() => prisma.trainer.deleteMany({ where: { userId: { in: userIds } } }), 'trainers');
 cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+cleanup.add(() => poolCleanup.run(), 'pool riders');
 cleanup.add(async () => {
   await observedClient.$disconnect();
 }, 'clients');
@@ -207,26 +219,9 @@ describe('rider paths send no retired column', () => {
   it('hire, listings, assignment, payday status and payday never name weeklyRate or experience', async () => {
     const { user, post, get } = await makeUser();
     const horse = await makeHorse(user.id);
-    const marketplaceId = `rid-${TAG}`;
-    await prisma.staffMarketplaceState.create({
-      data: {
-        userId: user.id,
-        staffType: 'rider',
-        refreshCount: 0,
-        offers: [
-          {
-            marketplaceId,
-            firstName: PREFIX,
-            lastName: `Offer-${seq}`,
-            personality: 'daring',
-            starLevel: 'rookie',
-            bio: 'fixture',
-          },
-        ],
-      },
-    });
+    const waiting = await makeWaitingRider(poolCleanup, { isNew: true });
 
-    // A rider hired by marketplace pays its first week at hire; this one has not been paid.
+    // A pool hire pays its first week. This rider has not yet been paid.
     const unpaid = await prisma.rider.create({
       data: {
         userId: user.id,
@@ -238,23 +233,24 @@ describe('rider paths send no retired column', () => {
     });
 
     let riderId;
-    const { statements } = await recorder.measure(async () => {
-      const hired = await post('/api/v1/riders/marketplace/hire').send({ marketplaceId });
-      expect(hired.status).toBe(201);
-      riderId = hired.body.data.rider.id;
-      expect((await get('/api/v1/riders/marketplace')).status).toBe(200);
-      expect((await get('/api/v1/riders/free-agents')).status).toBe(200);
-      expect((await get(`/api/v1/riders/user/${user.id}`)).status).toBe(200);
-      const assigned = await post('/api/v1/riders/assignments').send({ riderId, horseId: horse.id });
-      expect(assigned.status).toBe(201);
-      expect((await get('/api/v1/riders/assignments')).status).toBe(200);
-      const status = await get('/api/v1/riders/pay-status');
-      expect(status.status).toBe(200);
-      // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
-      const paid = await post(`/api/v1/riders/${unpaid.id}/pay`).send({ price: 400 });
-      expect(paid.status).toBe(200);
-      expect(paid.body.data.paid).toEqual({ riderId: unpaid.id, amount: 400 });
-    });
+    const { statements } = await trackNewcomerReplacements(poolCleanup, () =>
+      recorder.measure(async () => {
+        const hired = await post('/api/v1/riders/free-agents/hire').send({ riderId: waiting.id });
+        expect(hired.status).toBe(201);
+        riderId = hired.body.data.rider.id;
+        expect((await get('/api/v1/riders/free-agents')).status).toBe(200);
+        expect((await get(`/api/v1/riders/user/${user.id}`)).status).toBe(200);
+        const assigned = await post('/api/v1/riders/assignments').send({ riderId, horseId: horse.id });
+        expect(assigned.status).toBe(201);
+        expect((await get('/api/v1/riders/assignments')).status).toBe(200);
+        const status = await get('/api/v1/riders/pay-status');
+        expect(status.status).toBe(200);
+        // Equoria-6ylxn.2 (old contract: no amount sent): the press sends the amount its button shows.
+        const paid = await post(`/api/v1/riders/${unpaid.id}/pay`).send({ price: 400 });
+        expect(paid.status).toBe(200);
+        expect(paid.body.data.paid).toEqual({ riderId: unpaid.id, amount: 400 });
+      }),
+    );
 
     // Payment history keeps the level price the rider was paid (an Advanced rider's week is 400).
     const payments = await prisma.riderSalaryPayment.findMany({ where: { riderId: unpaid.id } });

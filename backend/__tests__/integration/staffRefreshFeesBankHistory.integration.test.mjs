@@ -1,14 +1,16 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire from the shared pool without refreshing private offers.
+ *
  * A paid staff-marketplace refresh shows once in Bank history, as spending
  * (Equoria-7rh8m, audit F2; the read rules are Equoria-qyhir).
  *
  * The groom refresh (100 coins) writes a player debit row and a game-side burn
  * row; the Bank history hides the game-side row as the mirror of the player row.
- * The rider refresh (50 coins) writes only the game-side burn row, which the
+ * The retired rider refresh (50 coins) wrote a burn credit, which the
  * history shows once with its direction reversed, so the player still sees one
  * spending row. Each case here proves the fee appears exactly once.
  *
- * Every move is made by the real code: the paid refresh over HTTP, the history
+ * Refreshes run over HTTP or seed the historical debit with the real ledger writer. The history
  * read through the real GET /api/v1/users/transactions route. Real backend, real
  * database (the lane DB the run is given), id-scoped cleanup.
  */
@@ -22,7 +24,7 @@ import { fetchCsrf } from '../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { createFundedShowFixtures } from '../../modules/competition/__tests__/helpers/fundedShowFixtures.mjs';
 import { marketplaceConfig as groomConfig } from '../../modules/grooms/services/groomMarketplace.mjs';
-import { riderMarketplaceConfig } from '../../modules/riders/services/riderMarketplace.mjs';
+import { debitMoneyOrThrow } from '../../modules/economy/index.mjs';
 import { trainerMarketplaceConfig } from '../../modules/trainers/services/trainerMarketplace.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -88,18 +90,22 @@ describe('Bank history: a paid staff marketplace refresh shows once, as spending
     expect(history.total).toBe(1);
   }, 60_000);
 
-  it('a rider refresh fee (50) is one spending row', async () => {
+  it('a historical rider refresh fee (50) is one spending row', async () => {
     const buyer = await fx.makeUser(5000, 'riderRefresh');
     userIds.push(buyer.id);
-    await seedPaidState(buyer.id, 'rider');
-
-    const res = await paidRefresh(buyer, '/api/v1/riders/marketplace/refresh');
-    expect(res.status).toBe(200);
+    await prisma.$transaction(tx =>
+      debitMoneyOrThrow(tx, {
+        userId: buyer.id,
+        amount: 50,
+        systemAccount: 'burn',
+        category: 'riderMarketplaceRefreshBurn',
+        description: 'Rider marketplace refresh fee',
+        metadata: { staffType: 'rider' },
+      }),
+    );
 
     const history = await historyOf(buyer);
-    expect(shape(history.transactions)).toEqual([
-      `riderMarketplaceRefreshBurn:debit:${riderMarketplaceConfig.premiumRefreshCost}`,
-    ]);
+    expect(shape(history.transactions)).toEqual(['riderMarketplaceRefreshBurn:debit:50']);
     expect(history.total).toBe(1);
   }, 60_000);
 

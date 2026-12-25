@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: read and hire real riders from the shared pool.
+ *
  * Staff reads send authored words and only what the screens read (Equoria-no441).
  *
  * Owner rulings 2026-10-28 q164/q165: the data a player receives carries names,
@@ -31,7 +33,8 @@ import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { getUserTrainers } from '../modules/trainers/controllers/trainerController.mjs';
 import { getTrainerMarketplace } from '../modules/trainers/controllers/trainerMarketplaceController.mjs';
 import { getUserRiders } from '../modules/riders/controllers/riderController.mjs';
-import { getRiderMarketplace } from '../modules/riders/controllers/riderMarketplaceController.mjs';
+import { listFreeAgentRidersHandler } from '../modules/riders/controllers/riderFreeAgentController.mjs';
+import { makeWaitingRider } from '../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
 import { getMarketplace, hireFromMarketplace } from '../modules/grooms/controllers/groomMarketplaceController.mjs';
 import { getUserGrooms } from '../modules/grooms/controllers/groomRosterController.mjs';
 
@@ -163,23 +166,6 @@ describe('staff reads send authored words, never hidden fields', () => {
         },
         {
           userId: user.id,
-          staffType: 'rider',
-          lastRefresh: fresh,
-          offers: [
-            {
-              ...offer,
-              skillLevel: 'rookie',
-              personality: 'methodical',
-              speciality: 'Dressage',
-              weeklyRate: 100,
-              startAge: 19,
-              knownAffinities: [],
-              marketplaceId: `mkt-rider-${suffix}`,
-            },
-          ],
-        },
-        {
-          userId: user.id,
           staffType: 'trainer',
           lastRefresh: fresh,
           offers: [
@@ -257,14 +243,6 @@ describe('staff reads send authored words, never hidden fields', () => {
       { skillLevelLabel: undefined, personalityLabel: 'Gentle', specialityLabel: undefined },
     ],
     [
-      'rider',
-      getRiderMarketplace,
-      'riders',
-      // q282/q283: an offer stored with the retired skill word and a speciality sends
-      // neither (old contract: 'Rookie' and 'Dressage' labels).
-      { skillLevelLabel: undefined, personalityLabel: 'Methodical', specialityLabel: undefined },
-    ],
-    [
       'trainer',
       getTrainerMarketplace,
       'trainers',
@@ -289,6 +267,25 @@ describe('staff reads send authored words, never hidden fields', () => {
       expect(offer.marketplaceId).toMatch(/^mkt-/);
     },
   );
+
+  it('a waiting rider carries authored labels and no hidden fields', async () => {
+    const waiting = await makeWaitingRider(cleanup, { starLevel: 'advanced' });
+    const res = await call(listFreeAgentRidersHandler, {
+      user: { id: user.id },
+      query: { level: 'advanced', limit: '100' },
+    });
+    expect(res.statusCode).toBe(200);
+    const row = res.body.data.riders.find(rider => rider.id === waiting.id);
+    expect(row).toBeDefined();
+    expect(labelsOf(row)).toEqual({
+      skillLevelLabel: undefined,
+      personalityLabel: 'Methodical',
+      specialityLabel: undefined,
+    });
+    for (const hidden of [hiddenOfferField, 'startAge', 'skillLevel', 'speciality']) {
+      expect(row).not.toHaveProperty(hidden);
+    }
+  });
 
   it('a groom hire answers with the public groom, not its hidden tables', async () => {
     const res = await call(hireFromMarketplace, { user: { id: user.id }, body: { marketplaceId: groomOfferId } });

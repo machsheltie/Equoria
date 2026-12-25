@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
  * Staff star levels set the price (owner ruling 2026-10-28, Equoria-nawn5).
  *
  * Riders, trainers and grooms all use five levels: Rookie 1 star 100, Novice 2 stars 200,
@@ -30,6 +32,8 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { staffLevelFee, staffLevels } from '../constants/staffLevels.mjs';
 import { testHorseData } from './helpers/createTestHorse.mjs';
+
+import { hire, makeWaitingRider } from '../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
 
 const prefix = 'TestFixture-nawn5';
 const tag = () => randomBytes(4).toString('hex');
@@ -104,18 +108,22 @@ describe('the five levels and their prices', () => {
   });
 });
 
-describe('every new marketplace offer carries a star level priced from it', () => {
+describe('every available staff row carries a star level priced from it', () => {
   it.each([
-    ['rider', '/api/v1/riders/marketplace', 'riders', offer => offer.weeklyRate],
+    ['rider', '/api/v1/riders/free-agents?level=advanced&limit=100', 'riders', offer => offer.weeklyRate],
     ['trainer', '/api/v1/trainers/marketplace', 'trainers', offer => offer.sessionRate],
     ['groom', '/api/v1/groom-marketplace', 'grooms', offer => offer.weeklyFee],
-  ])('%s offers', async (_type, path, key, priceOf) => {
+  ])('%s rows', async (type, path, key, priceOf) => {
     const { token } = await makeUser(0);
+    const waiting = type === 'rider' ? await makeWaitingRider(cleanup, { starLevel: 'advanced' }) : null;
     const res = await send('get', path, token);
 
     expect(res.status).toBe(200);
     const offers = res.body.data[key];
     expect(offers.length).toBeGreaterThan(0);
+    if (waiting) {
+      expect(offers.map(row => row.id)).toContain(waiting.id);
+    }
     for (const offer of offers) {
       expect(staffLevels).toContain(offer.starLevel);
       expect(priceOf(offer)).toBe(staffLevelFee(offer.starLevel));
@@ -126,18 +134,8 @@ describe('every new marketplace offer carries a star level priced from it', () =
 describe('hiring charges the star level price', () => {
   it("a rider: one week at the level's price, stored with the level", async () => {
     const { user, token } = await makeUser(1000);
-    const marketplaceId = await seedOffer(user.id, 'rider', {
-      firstName: 'Offer',
-      lastName: prefix,
-      personality: 'calm',
-      starLevel: 'advanced',
-      // Not what the hire charges: the level sets the price.
-      weeklyRate: 999,
-      experience: 0,
-      bio: 'nawn5 fixture',
-    });
-
-    const res = await send('post', '/api/v1/riders/marketplace/hire', token, { marketplaceId });
+    const waiting = await makeWaitingRider(cleanup, { starLevel: 'advanced' });
+    const res = await hire({ token }, waiting);
 
     expect(res.status).toBe(201);
     expect(res.body.data.cost).toBe(400);
@@ -146,7 +144,9 @@ describe('hiring charges the star level price', () => {
     // 2026-12-03 #3 (Equoria-2yb2b.3): no price is stored; the level's price is derived.
     const rider = await prisma.rider.findFirst({ where: { userId: user.id } });
     expect(rider).toMatchObject({ starLevel: 'advanced' });
-    expect(res.body.data.rider.weeklyRate).toBe(staffLevelFee(rider.starLevel));
+    const roster = await send('get', `/api/v1/riders/user/${user.id}`, token);
+    expect(roster.status).toBe(200);
+    expect(roster.body.data.find(row => row.id === waiting.id).weeklyRate).toBe(staffLevelFee(rider.starLevel));
   });
 
   it("a trainer: free to hire, its session fee is the level's price", async () => {
@@ -195,33 +195,6 @@ describe('hiring charges the star level price', () => {
     expect(await moneyOf(user.id)).toBe(800);
     const groom = await prisma.groom.findFirst({ where: { userId: user.id } });
     expect(groom.starLevel).toBe('novice');
-  });
-
-  it('an offer from before star levels is given a level and costs its price (q226)', async () => {
-    const { user, token } = await makeUser(1000);
-    const marketplaceId = await seedOffer(user.id, 'rider', {
-      firstName: 'Old',
-      lastName: prefix,
-      personality: 'calm',
-      skillLevel: 'rookie',
-      speciality: 'Dressage',
-      weeklyRate: 250,
-      experience: 0,
-      bio: 'nawn5 legacy fixture',
-    });
-
-    const res = await send('post', '/api/v1/riders/marketplace/hire', token, { marketplaceId });
-
-    expect(res.status).toBe(201);
-    // Owner ruling 2026-10-29 (q282) retired the riders' old skill word, so an old rider
-    // offer with no star level is a Rookie at the Rookie price. Old contract: a
-    // rookie-tier rider at 250 a week was placed as a Novice (200).
-    expect(await moneyOf(user.id)).toBe(900);
-    // Old contract: the hire also stored the price in Rider.weeklyRate. Owner ruling
-    // 2026-12-03 #3 (Equoria-2yb2b.3): no price is stored; the level's price is derived.
-    const rider = await prisma.rider.findFirst({ where: { userId: user.id } });
-    expect(rider).toMatchObject({ starLevel: 'rookie' });
-    expect(res.body.data.rider.weeklyRate).toBe(staffLevelFee(rider.starLevel));
   });
 });
 

@@ -10,7 +10,7 @@
  */
 
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { csrfMutate } from './helpers/api';
+import { csrfMutate, hirePoolRider } from './helpers/api';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 
@@ -35,7 +35,7 @@ async function hire(
   player: SeededPlayerSession,
   market: string,
   hirePath: string,
-  kind: 'groom' | 'rider' | 'trainer'
+  kind: 'groom' | 'trainer'
 ): Promise<number> {
   const offers = await player.request.get(market);
   expect(offers.ok(), `GET ${market}: ${await offers.text()}`).toBe(true);
@@ -144,11 +144,9 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
       '/api/v1/groom-marketplace/hire',
       'groom'
     );
-    const riderId = await hire(
-      player,
-      '/api/v1/riders/marketplace',
-      '/api/v1/riders/marketplace/hire',
-      'rider'
+    // Q-DESK-873 B moved hires from private offers to the shared rider pool.
+    const { id: riderId } = await hirePoolRider(player.request, (path, body) =>
+      csrfMutate(player, 'POST', path, body)
     );
     const trainerId = await hire(
       player,

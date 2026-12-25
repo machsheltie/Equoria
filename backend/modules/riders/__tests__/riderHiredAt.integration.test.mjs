@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
  * When a rider was hired (Rider.hiredAt, Equoria-cs5sh.3; shared rider pool, Q-DESK-873).
  *
  * NULL means never hired: a new rider waiting in the pool. It does not age before its first
@@ -28,7 +30,8 @@ import { incrementWeeklyCareerWeeks } from '../../trainers/index.mjs';
 import { runSalaryProcessing } from '../../../services/jobs/weeklySalariesJob.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.mjs';
 import { repairRiderHireDates } from '../services/riderHireDateRepair.mjs';
-import { riderNewcomerWhere } from '../services/riderPoolNewcomers.mjs';
+
+import { trackNewcomerReplacements } from './helpers/riderPayFixtures.mjs';
 
 const PREFIX = 'TestFixture-riderHiredAt';
 const tag = () => randomBytes(4).toString('hex');
@@ -41,17 +44,10 @@ const cleanup = createCleanupTracker();
 cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: userIds } } }), 'notifications');
 cleanup.add(() => prisma.riderSalaryPayment.deleteMany({ where: { userId: { in: userIds } } }), 'payments');
 cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } }), 'ledger');
-cleanup.add(() => prisma.staffMarketplaceState.deleteMany({ where: { userId: { in: userIds } } }), 'offers');
 cleanup.add(
   () => prisma.$executeRaw`
     DELETE FROM "staff_career_ticks" WHERE "staffKind" = 'rider' AND "staffId" = ANY(${riderIds}::int[])`,
   'career-week records',
-);
-// Each hire of a never-hired rider here puts a new one in the pool (Equoria-cs5sh.4).
-const fileStartedAt = new Date();
-cleanup.add(
-  () => prisma.rider.deleteMany({ where: { ...riderNewcomerWhere, createdAt: { gte: fileStartedAt } } }),
-  'replacement riders',
 );
 // A pool rider has no userId, so riders are deleted by id.
 cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
@@ -104,7 +100,8 @@ async function send(method, path, token, body) {
     .set('X-CSRF-Token', csrf.csrfToken)
     .send(body);
 }
-const hire = (token, riderId) => send('post', '/api/v1/riders/free-agents/hire', token, { riderId });
+const hire = (token, riderId) =>
+  trackNewcomerReplacements(cleanup, () => send('post', '/api/v1/riders/free-agents/hire', token, { riderId }));
 const dismiss = (token, riderId) => send('delete', `/api/v1/riders/${riderId}/dismiss`, token);
 const riderRow = id => prisma.rider.findUnique({ where: { id } });
 const ticksOf = async id => {
@@ -185,8 +182,10 @@ describe('Rider.hiredAt (Equoria-cs5sh.3)', () => {
     expect((await riderRow(rider.id)).hiredAt).toBeNull();
 
     const hiredAt = await expectHiredDuring(async () => {
-      expect((await hire(player.token, rider.id)).status).toBe(201);
-      return rider.id;
+      const res = await hire(player.token, rider.id);
+      expect(res.status).toBe(201);
+      expect(res.body.data.rider).not.toHaveProperty('hiredAt');
+      return res.body.data.rider.id;
     });
 
     const paid = await prisma.riderSalaryPayment.findFirst({ where: { riderId: rider.id, status: 'paid' } });
@@ -196,39 +195,6 @@ describe('Rider.hiredAt (Equoria-cs5sh.3)', () => {
     expect(listed.hiredDate).toBe(hiredAt.toISOString());
     // The date is sent only as hiredDate.
     expect(listed).not.toHaveProperty('hiredAt');
-  }, 60000);
-
-  it('an offer hire records its date', async () => {
-    const player = await makeUser();
-    const marketplaceId = `hiredAt-${tag()}`;
-    await prisma.staffMarketplaceState.create({
-      data: {
-        userId: player.user.id,
-        staffType: 'rider',
-        refreshCount: 0,
-        offers: [
-          {
-            marketplaceId,
-            firstName: PREFIX,
-            lastName: `Offer-${tag()}`,
-            personality: 'methodical',
-            starLevel: 'rookie',
-            bio: 'hire fixture',
-            startAge: 20,
-          },
-        ],
-      },
-    });
-
-    const hiredAt = await expectHiredDuring(async () => {
-      const res = await send('post', '/api/v1/riders/marketplace/hire', player.token, { marketplaceId });
-      expect(res.status).toBe(201);
-      riderIds.push(res.body.data.rider.id);
-      expect(res.body.data.rider).not.toHaveProperty('hiredAt');
-      return res.body.data.rider.id;
-    });
-
-    expect((await rosterOf(player))[0].hiredDate).toBe(hiredAt.toISOString());
   }, 60000);
 
   it('a rider let go keeps its hire date, the pool never shows it, and the next hire replaces it', async () => {

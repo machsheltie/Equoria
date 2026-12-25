@@ -19,6 +19,7 @@ import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudClea
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
 import { riderRefusal } from '../../../../utils/competitionEntryRules.mjs';
+import { createNewcomerTx, riderNewcomerWhere } from '../../services/riderPoolNewcomers.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../../services/riderPayWeek.mjs';
 
 /** Novice: 200 coins a week (owner ruling q226: the star level's price). */
@@ -30,6 +31,45 @@ export const thisWeek = () => getRiderPayWeekStart(new Date());
 /** The pay week `weeks` before this one. */
 export const weeksAgo = weeks => startOfGameDayIndex(gameDayIndex(thisWeek()) - 7 * weeks);
 export const ended = () => weeksAgo(1);
+
+/** A fixture that can be hired from the shared pool. It has been hired before by default. */
+export async function makeWaitingRider(cleanup, { starLevel = 'rookie', isNew = false } = {}) {
+  const rider = await prisma.rider.create({
+    data: {
+      firstName: 'TestFixture',
+      lastName: `Pool-${tag()}`,
+      personality: 'methodical',
+      starLevel,
+      userId: null,
+      freeAgentSince: new Date(),
+      hiredAt: isNew ? null : longAgo,
+    },
+  });
+  cleanup.add(() => prisma.rider.deleteMany({ where: { id: rider.id } }), 'waiting rider');
+  return rider;
+}
+
+/** Run the game's newcomer generation with precise fixture cleanup. */
+export async function makeTestNewcomer(cleanup, personality = 'methodical') {
+  const id = await prisma.$transaction(tx => createNewcomerTx(tx, { personality }));
+  cleanup.add(() => prisma.rider.deleteMany({ where: { id } }), 'test newcomer');
+  return { id };
+}
+
+/** Capture replacement IDs when hiring a newcomer. Requires the exclusive game-wide lock. */
+export async function trackNewcomerReplacements(cleanup, action) {
+  const list = () => prisma.rider.findMany({ where: riderNewcomerWhere, select: { id: true } });
+  const before = new Set((await list()).map(({ id }) => id));
+  try {
+    return await action();
+  } finally {
+    const ids = (await list()).map(({ id }) => id).filter(id => !before.has(id));
+    cleanup.add(
+      () => prisma.rider.deleteMany({ where: { id: { in: ids } } }),
+      'replacement riders',
+    );
+  }
+}
 
 /** Everything one test file makes, with its cleanup. */
 export function createRiderPayFixtures(prefix) {

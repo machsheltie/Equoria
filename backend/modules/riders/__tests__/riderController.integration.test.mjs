@@ -1,7 +1,9 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID; no refresh.
+ *
  * riderRoutes integration tests (Equoria-rr7 coverage sprint).
  *
- * Covers: marketplace, assignments, user riders, discovery, dismiss.
+ * Covers: shared pool, assignments, user riders, discovery, dismiss.
  * Routes are mounted at /api/v1/riders (authRouter is mounted at /api/v1;
  * authRouter.use('/riders', ...) — see backend/app/routers.mjs:148,290).
  * Unversioned /api/* mounts were removed (Equoria-4bs3s); /api/v1 is canonical.
@@ -30,7 +32,7 @@ const cleanup = createCleanupTracker();
 
 beforeAll(async () => {
   // Scoped, fail-loud cleanup (Equoria-1ohys). FK order: child rows
-  // (assignments, riders, marketplace state) and the horse (Horse.userId is
+  // (assignments and riders) and the horse (Horse.userId is
   // onDelete:Restrict, schema:282) BEFORE the user row. A failed delete fails
   // the suite instead of being swallowed and leaking a fixture into the
   // canonical DB. rider.deleteMany({ userId }) also sweeps the disposable
@@ -51,7 +53,6 @@ beforeAll(async () => {
       }),
     'rider',
   );
-  cleanup.add(() => prisma.staffMarketplaceState.deleteMany({ where: { userId: user.id } }), 'staffMarketplaceState');
   cleanup.add(() => prisma.horse.delete({ where: { id: horse.id } }), 'horse');
   cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');
 
@@ -91,15 +92,15 @@ beforeAll(async () => {
 
 afterAll(() => cleanup.run(), 30000);
 
-// ─── GET /api/v1/riders/marketplace ─────────────────────────────────────────────
+// ─── GET /api/v1/riders/free-agents ─────────────────────────────────────────────
 
 // Riders dismissed into the hire pool (q177): no userId, so tracked by id for cleanup.
 const pooledRiderIds = [];
 
-describe('GET /api/v1/riders/marketplace', () => {
-  it('returns 200 with marketplace data for authenticated user', async () => {
+describe('GET /api/v1/riders/free-agents', () => {
+  it('returns 200 with the shared pool for authenticated user', async () => {
     const res = await request(app)
-      .get('/api/v1/riders/marketplace')
+      .get('/api/v1/riders/free-agents')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`);
 
@@ -110,18 +111,18 @@ describe('GET /api/v1/riders/marketplace', () => {
   });
 
   it('returns 401 without auth', async () => {
-    const res = await request(app).get('/api/v1/riders/marketplace').set('Origin', ORIGIN);
+    const res = await request(app).get('/api/v1/riders/free-agents').set('Origin', ORIGIN);
     expect(res.status).toBe(401);
   });
 });
 
-// ─── POST /api/v1/riders/marketplace/hire ───────────────────────────────────────
+// ─── POST /api/v1/riders/free-agents/hire ───────────────────────────────────────
 
-describe('POST /api/v1/riders/marketplace/hire', () => {
-  it('returns 400 when marketplaceId is missing', async () => {
+describe('POST /api/v1/riders/free-agents/hire', () => {
+  it('returns 400 when riderId is missing', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
     const res = await request(app)
-      .post('/api/v1/riders/marketplace/hire')
+      .post('/api/v1/riders/free-agents/hire')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
@@ -133,18 +134,15 @@ describe('POST /api/v1/riders/marketplace/hire', () => {
     expect(res.body.errors).toBeDefined();
   });
 
-  it('returns 404 when marketplaceId does not match any offer', async () => {
+  it('returns 404 when riderId does not match any available rider', async () => {
     const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
-    // Ensure marketplace state is initialized
-    await request(app).get('/api/v1/riders/marketplace').set('Origin', ORIGIN).set('Authorization', `Bearer ${token}`);
-
     const res = await request(app)
-      .post('/api/v1/riders/marketplace/hire')
+      .post('/api/v1/riders/free-agents/hire')
       .set('Origin', ORIGIN)
       .set('Authorization', `Bearer ${token}`)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ marketplaceId: 'nonexistent-rider-marketplace-id-xyz' });
+      .send({ riderId: 2147483647 });
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
@@ -153,43 +151,11 @@ describe('POST /api/v1/riders/marketplace/hire', () => {
   it('returns 401 without auth', async () => {
     const csrf = await fetchCsrf(app);
     const res = await request(app)
-      .post('/api/v1/riders/marketplace/hire')
+      .post('/api/v1/riders/free-agents/hire')
       .set('Origin', ORIGIN)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ marketplaceId: 'some-id' });
-
-    expect(res.status).toBe(401);
-  });
-});
-
-// ─── POST /api/v1/riders/marketplace/refresh ────────────────────────────────────
-
-describe('POST /api/v1/riders/marketplace/refresh', () => {
-  it('returns 200 or 400 when refreshing marketplace', async () => {
-    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
-    const res = await request(app)
-      .post('/api/v1/riders/marketplace/refresh')
-      .set('Origin', ORIGIN)
-      .set('Authorization', `Bearer ${token}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({});
-
-    expect([200, 400]).toContain(res.status);
-    if (res.status === 200) {
-      expect(res.body.success).toBe(true);
-    }
-  });
-
-  it('returns 401 without auth', async () => {
-    const csrf = await fetchCsrf(app);
-    const res = await request(app)
-      .post('/api/v1/riders/marketplace/refresh')
-      .set('Origin', ORIGIN)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({});
+      .send({ riderId: 2147483647 });
 
     expect(res.status).toBe(401);
   });

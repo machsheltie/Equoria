@@ -9,7 +9,7 @@
  *  AC5: Competition entry — select horse → confirm → result displayed
  */
 import { test, expect, type Page } from '@playwright/test';
-import { createAuthedSession, csrfMutate, type AuthedSession } from './helpers/api';
+import { createAuthedSession, csrfMutate, hirePoolRider, type AuthedSession } from './helpers/api';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
 import { createSeededPlayerSession } from './fixtures/seededPlayer';
 import { markHorseFedTwoDaysAgo } from './fixtures/feedHistory';
@@ -284,27 +284,11 @@ test.describe('AC5: Competition Entry', () => {
 
       // Ruling C10 (owner, 2026-10-16; Equoria-576c0 B9): entering a show needs
       // an eligible rider assigned to the horse. Old contract: entry ignored
-      // riders. Hire and assign a rider through the real marketplace API first.
-      const marketRes = await player.request.get('/api/v1/riders/marketplace');
-      expect(marketRes.ok(), `GET /api/v1/riders/marketplace returned ${marketRes.status()}`).toBe(
-        true
+      // riders. Hire and assign a rider through the real API first.
+      // Q-DESK-873 B moved hires from private offers to the shared rider pool.
+      const { id: hiredRiderId } = await hirePoolRider(player.request, (path, body) =>
+        csrfMutate(player, 'POST', path, body)
       );
-      type Riders = { riders?: Array<{ marketplaceId: string; weeklyRate: number }> };
-      const market = (await marketRes.json()) as Riders & { data?: Riders };
-      const riders = market.data?.riders ?? market.riders ?? [];
-      expect(riders.length).toBeGreaterThan(0);
-      const cheapest = riders.reduce((a, b) => (b.weeklyRate < a.weeklyRate ? b : a));
-      const hireRes = await csrfMutate(player, 'POST', '/api/v1/riders/marketplace/hire', {
-        marketplaceId: cheapest.marketplaceId,
-      });
-      expect(hireRes.ok(), `rider hire returned ${hireRes.status()}`).toBe(true);
-      type Hired = { rider?: { id?: unknown } };
-      const hired = (await hireRes.json()) as Hired & { data?: Hired };
-      const hiredRiderId = hired.data?.rider?.id ?? hired.rider?.id;
-      expect(
-        Number.isInteger(hiredRiderId) && (hiredRiderId as number) > 0,
-        `rider hire must return a positive integer rider id, got ${JSON.stringify(hiredRiderId)}`
-      ).toBe(true);
       const assignRes = await csrfMutate(player, 'POST', '/api/v1/riders/assignments', {
         riderId: hiredRiderId,
         horseId,

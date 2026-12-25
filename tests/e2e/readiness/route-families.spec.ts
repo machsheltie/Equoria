@@ -1,3 +1,4 @@
+import { hirePoolRider } from '../helpers/api';
 import { test, expect } from '@playwright/test';
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
@@ -251,28 +252,14 @@ test('all beta route families execute real read and write flows', async ({ page,
   // Old contract: entry ignored riders, so this spec hired and assigned its rider
   // after the show entry. The hire and assignment now come first; the
   // assignment is still removed after the entry, with the same checks.
-  const riderMarket = unwrapData<{ riders: Array<{ marketplaceId: string; weeklyRate: number }> }>(
-    await expectOk(
-      await page.request.get('/api/v1/riders/marketplace'),
-      'GET /api/v1/riders/marketplace'
-    )
-  );
-  expect(riderMarket.riders.length).toBeGreaterThan(0);
-  const cheapestRider = riderMarket.riders.reduce((cheapest, rider) =>
-    rider.weeklyRate < cheapest.weeklyRate ? rider : cheapest
-  );
-  const riderHire = unwrapData<{ rider: { id: number } }>(
-    await expectOk(
-      await csrfRequest(page, 'POST', '/api/v1/riders/marketplace/hire', {
-        marketplaceId: cheapestRider.marketplaceId,
-      }),
-      'POST /api/v1/riders/marketplace/hire'
-    )
+  // Q-DESK-873 B moved hires from private offers to the shared rider pool.
+  const { id: riderId } = await hirePoolRider(page.request, (path, body) =>
+    csrfRequest(page, 'POST', path, body)
   );
   const riderAssignment = unwrapData<{ id: number }>(
     await expectOk(
       await csrfRequest(page, 'POST', '/api/v1/riders/assignments', {
-        riderId: riderHire.rider.id,
+        riderId: riderId,
         horseId: starterHorseId,
         notes: 'Production readiness assignment',
       }),

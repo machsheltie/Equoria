@@ -1,4 +1,6 @@
 /**
+ * Old contract: hire by private offer ID. Q-DESK-873 B: hire by shared pool rider ID.
+ *
  * Rider age, hidden retirement age and the one-week notice (owner ruling
  * 2026-10-23, Equoria-or2ua).
  *
@@ -39,13 +41,14 @@ import {
   drawRiderRetirementAge,
   riderAgeYears,
 } from '../services/riderRetirementScheduleService.mjs';
-import { generateRiderMarketplace } from '../services/riderMarketplace.mjs';
 import { listFreeAgentRiders } from '../services/riderFreeAgentPool.mjs';
 import { processRiderRetirement, backfillRiderRetirementSchedules } from '../index.mjs';
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import logger from '../../../utils/logger.mjs';
 import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+
+import { hire, makeTestNewcomer, trackNewcomerReplacements } from './helpers/riderPayFixtures.mjs';
 
 const PREFIX = 'TestFixture-or2ua';
 const tag = () => randomBytes(4).toString('hex');
@@ -56,7 +59,6 @@ const cleanup = createCleanupTracker();
 cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: userIds } } }), 'notifications');
 cleanup.add(() => prisma.riderAssignment.deleteMany({ where: { riderId: { in: riderIds } } }), 'assignments');
 cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } }), 'ledger');
-cleanup.add(() => prisma.staffMarketplaceState.deleteMany({ where: { userId: { in: userIds } } }), 'market');
 cleanup.add(
   () => prisma.rider.deleteMany({ where: { OR: [{ id: { in: riderIds } }, { userId: { in: userIds } }] } }),
   'riders',
@@ -145,14 +147,14 @@ describe('the rolls (Equoria-or2ua)', () => {
     expect([riderRetirementAgeMin, riderRetirementAgeMax]).toEqual([40, 65]);
   });
 
-  it('generated marketplace riders carry a start age of 18-25', () => {
-    for (let i = 0; i < 40; i++) {
-      for (const offer of generateRiderMarketplace(6)) {
-        expect(offer.startAge).toBeGreaterThanOrEqual(18);
-        expect(offer.startAge).toBeLessThanOrEqual(25);
-      }
+  it('generated pool riders carry a start age of 18-25', async () => {
+    for (let i = 0; i < 8; i++) {
+      const { id } = await makeTestNewcomer(cleanup);
+      const row = await prisma.rider.findUniqueOrThrow({ where: { id } });
+      expect(row.startAge).toBeGreaterThanOrEqual(18);
+      expect(row.startAge).toBeLessThanOrEqual(25);
     }
-  });
+  }, 15000);
 
   it('age follows the game calendar: startAge plus career weeks; unknown start age is null, not zero', () => {
     expect(riderAgeYears({ startAge: 20, careerWeeks: 7 })).toBe(27);
@@ -160,44 +162,24 @@ describe('the rolls (Equoria-or2ua)', () => {
   });
 });
 
-describe('hiring a rider rolls both ages once (Equoria-or2ua)', () => {
+describe('a generated rider keeps its ages after hire (Equoria-or2ua)', () => {
   it('stores a start age of 18-25 and a schedule of 40-65, and the response never carries the retirement age', async () => {
-    const { user, token } = await makeUser();
-    const marketplaceId = `mid-${tag()}`;
-    await prisma.staffMarketplaceState.create({
-      data: {
-        userId: user.id,
-        staffType: 'rider',
-        offers: [
-          {
-            marketplaceId,
-            firstName: 'Offer',
-            lastName: 'Rider',
-            personality: 'daring',
-            weeklyRate: 100,
-            experience: 5,
-            bio: 'fixture',
-          },
-        ],
-        refreshCount: 0,
-      },
+    const { token } = await makeUser();
+    const rider = await makeTestNewcomer(cleanup, 'daring');
+    const before = await prisma.rider.findUniqueOrThrow({
+      where: { id: rider.id },
+      include: { riderRetirementSchedule: true },
     });
-
-    const csrf = await fetchCsrf(app);
-    const res = await request(app)
-      .post('/api/v1/riders/marketplace/hire')
-      .set('Origin', 'http://localhost:3000')
-      .set('Authorization', `Bearer ${token}`)
-      .set('Cookie', csrf.cookieHeader)
-      .set('X-CSRF-Token', csrf.csrfToken)
-      .send({ marketplaceId });
+    const res = await trackNewcomerReplacements(cleanup, () => hire({ token }, rider));
     expect(res.status).toBe(201);
-    riderIds.push(res.body.data.rider.id);
+    expect(res.body.data.rider.id).toBe(rider.id);
 
     const stored = await prisma.rider.findUnique({
       where: { id: res.body.data.rider.id },
       include: { riderRetirementSchedule: true },
     });
+    expect(stored.startAge).toBe(before.startAge);
+    expect(stored.riderRetirementSchedule.retirementAge).toBe(before.riderRetirementSchedule.retirementAge);
     expect(stored.startAge).toBeGreaterThanOrEqual(18);
     expect(stored.startAge).toBeLessThanOrEqual(25);
     expect(stored.riderRetirementSchedule.retirementAge).toBeGreaterThanOrEqual(40);
@@ -210,7 +192,7 @@ describe('hiring a rider rolls both ages once (Equoria-or2ua)', () => {
 });
 
 describe('rider payloads never carry the retirement age (Equoria-or2ua)', () => {
-  it('the roster, the marketplace and the assignments payloads lack it and anything derivable from it', async () => {
+  it('the roster, the shared pool and the assignments payloads lack it and anything derivable from it', async () => {
     const { user, token } = await makeUser();
     const horse = await makeHorse(user.id);
     const rider = await makeRider({
@@ -228,7 +210,7 @@ describe('rider payloads never carry the retirement age (Equoria-or2ua)', () => 
       request(app).get(path).set('Origin', 'http://localhost:3000').set('Authorization', `Bearer ${token}`);
     const payloads = [
       await get(`/api/v1/riders/user/${user.id}`),
-      await get('/api/v1/riders/marketplace'),
+      await get('/api/v1/riders/free-agents'),
       await get('/api/v1/riders/assignments'),
     ];
     for (const res of payloads) {
