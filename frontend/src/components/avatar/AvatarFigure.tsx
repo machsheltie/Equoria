@@ -5,12 +5,17 @@
  * is left out, and a layer that fails to load is hidden rather than shown broken.
  */
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { AvatarAsset, AvatarCatalogReady, AvatarDocument } from '@/lib/api/avatar';
 import { describeLook } from '@/lib/utils/avatarLook';
 import '@/styles/avatar.css';
 
 export type AvatarTier = 'full' | 'mid' | 'portrait';
+
+const canvasSizes = {
+  full: { width: 1024, height: 1536 },
+  mid: { width: 512, height: 768 },
+};
 
 interface DrawnLayer {
   asset: AvatarAsset;
@@ -132,22 +137,26 @@ export function AvatarFigure({
       {layers.length === 0 && <div className="avatar-figure__silhouette" aria-hidden="true" />}
       {layers.map(({ asset, name, tint }) => {
         const path = asset.paths[tier] as string;
+        const style: CSSProperties = {};
+        const box = tier === 'portrait' ? undefined : asset.trim?.[tier];
+        let className = 'avatar-figure__layer';
+        if (box && tier !== 'portrait') {
+          const canvas = canvasSizes[tier];
+          style.left = `${(box.x / canvas.width) * 100}%`;
+          style.top = `${(box.y / canvas.height) * 100}%`;
+          style.width = `${(box.width / canvas.width) * 100}%`;
+          style.height = `${(box.height / canvas.height) * 100}%`;
+          className += ' avatar-figure__layer--trimmed';
+        }
+        if (tint) {
+          Object.assign(style, {
+            '--avatar-tint': tint,
+            '--avatar-mask': `url(${JSON.stringify(path)})`,
+          });
+          className += ' avatar-figure__layer--tinted';
+        }
         return (
-          <span
-            key={asset.fileId}
-            className={
-              tint ? 'avatar-figure__layer avatar-figure__layer--tinted' : 'avatar-figure__layer'
-            }
-            data-layer={name}
-            style={
-              tint
-                ? ({
-                    '--avatar-tint': tint,
-                    '--avatar-mask': `url(${JSON.stringify(path)})`,
-                  } as React.CSSProperties)
-                : undefined
-            }
-          >
+          <span key={asset.fileId} className={className} data-layer={name} style={style}>
             <img
               src={path}
               alt=""

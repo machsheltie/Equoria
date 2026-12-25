@@ -12,7 +12,7 @@ import { MemoryRouter } from 'react-router';
 import { server } from '../../../test/msw/server';
 import AvatarPage from '../../../pages/AvatarPage';
 import { AvatarEntryLink } from '../AvatarEntryLink';
-import { layersFor } from '../AvatarFigure';
+import { AvatarFigure, layersFor } from '../AvatarFigure';
 import { emptyOwnAvatar, readyCatalog } from './avatarFixture';
 import type { AvatarAsset } from '../../../lib/api/avatar';
 
@@ -209,6 +209,68 @@ describe('dressing room: keyboard', () => {
 });
 
 describe('the figure: layer order and conditions (A-12)', () => {
+  it.each([
+    ['full', 1024, 1536],
+    ['mid', 512, 768],
+    ['portrait', 192, 192],
+  ] as const)(
+    'aligns tinted and untinted picture content in the %s tier',
+    (tier, width, height) => {
+      const assets = readyCatalog.assets
+        .filter(({ layer }) => layer.kind === 'eyes' || layer.kind === 'body')
+        .map((asset) => ({
+          ...asset,
+          paths: { [tier]: `/images/avatar/${tier}/${asset.fileId}.png` },
+        }));
+      const trim = {
+        full: { x: 128, y: 384, width: 512, height: 576 },
+        mid: { x: 64, y: 192, width: 256, height: 288 },
+      };
+      const look = readyCatalog.defaultLook;
+      const { container, rerender } = render(
+        <AvatarFigure catalog={{ ...readyCatalog, assets }} look={look} tier={tier} />
+      );
+
+      for (const name of ['body', 'eyes']) {
+        const layer = container.querySelector<HTMLElement>(`[data-layer="${name}"]`)!;
+        expect(layer).not.toHaveClass('avatar-figure__layer--trimmed');
+        expect(layer.style.left).toBe('');
+        expect(layer.style.width).toBe('');
+      }
+      rerender(
+        <AvatarFigure
+          catalog={{ ...readyCatalog, assets: assets.map((asset) => ({ ...asset, trim })) }}
+          look={look}
+          tier={tier}
+        />
+      );
+
+      for (const name of ['body', 'eyes']) {
+        const layer = container.querySelector<HTMLElement>(`[data-layer="${name}"]`)!;
+        if (tier === 'portrait') {
+          expect(layer).not.toHaveClass('avatar-figure__layer--trimmed');
+          expect(layer.style.left).toBe('');
+          expect(layer.style.width).toBe('');
+        } else {
+          const box = trim[tier];
+          expect(layer).toHaveClass('avatar-figure__layer--trimmed');
+          expect((parseFloat(layer.style.left) * width) / 100).toBe(box.x);
+          expect((parseFloat(layer.style.top) * height) / 100).toBe(box.y);
+          expect((parseFloat(layer.style.width) * width) / 100).toBe(box.width);
+          expect((parseFloat(layer.style.height) * height) / 100).toBe(box.height);
+        }
+        if (name === 'eyes') {
+          expect(layer).toHaveClass('avatar-figure__layer--tinted');
+          expect(layer.style.getPropertyValue('--avatar-mask')).toBe(
+            `url(${JSON.stringify(layer.querySelector('img')?.getAttribute('src'))})`
+          );
+        } else {
+          expect(layer).not.toHaveClass('avatar-figure__layer--tinted');
+        }
+      }
+    }
+  );
+
   const names = (look: typeof readyCatalog.defaultLook) =>
     layersFor(readyCatalog, look, 'mid').map((layer) => layer.name);
 

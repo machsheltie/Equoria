@@ -5,9 +5,9 @@
 //
 // Assumptions this code makes explicit (the draft leaves them to the art pipeline):
 //   - "list tier" is `portrait`; the heavy tiers are `mid` and `full`.
-//   - a layer is tinted (counts twice when decoded, mask plus fill) when it is hair, eyes,
-//     or an item with garment colors, unless the manifest row says sharedMaskDecode: true.
-//   - decoded size is width x height x 4 from the tier size, or from `row.trim` when the
+//   - hair, eyes, brows and coloured garment parts are tinted (mask plus fill), except
+//     garment details. A row marked sharedMaskDecode: true needs just one decode.
+//   - decoded size is width x height x 4 from the tier size, or from `row.trim[tier]` when the
 //     manifest records a trim box.
 //   - the heaviest figure per base ignores compatibility rules and hidden layers, which
 //     only remove layers (an upper bound, as the draft states).
@@ -96,7 +96,8 @@ export function checkAvatarWeights({
     const tinted =
       row.layer.kind === 'hair' ||
       row.layer.kind === 'eyes' ||
-      Boolean(piece && piece.colors.length > 0);
+      row.layer.kind === 'brows' ||
+      Boolean(piece && piece.colors.length > 0 && row.layer.part !== 'detail');
     released.push({ row, group, base: row.layer.base, files, tinted, unit: unitOf(row) });
   }
   if (released.length === 0) {
@@ -104,7 +105,7 @@ export function checkAvatarWeights({
   }
 
   const decodedOf = (entry, tier) => {
-    const box = entry.row.trim ?? sizes[tier];
+    const box = entry.row.trim?.[tier] ?? sizes[tier];
     const once = box.width * box.height * 4;
     return entry.tinted && entry.row.sharedMaskDecode !== true ? once * 2 : once;
   };

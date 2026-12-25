@@ -57,6 +57,13 @@ export interface AvatarDocument {
   outfit: Record<string, AvatarPiece | null>;
 }
 
+export interface AvatarTrimBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface AvatarAsset {
   fileId: string;
   layer: {
@@ -70,6 +77,8 @@ export interface AvatarAsset {
   };
   /** Exact path per tier ('full', 'mid', 'portrait'); only the tiers the layer is made in. */
   paths: Partial<Record<'full' | 'mid' | 'portrait', string>>;
+  /** Pixel bounds on the untrimmed canvas. Portrait files always use the full canvas. */
+  trim?: Record<'full' | 'mid', AvatarTrimBox>;
 }
 
 export interface AvatarCatalogDark {

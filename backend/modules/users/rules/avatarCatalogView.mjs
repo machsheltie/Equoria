@@ -18,7 +18,7 @@ const plain = entry => ({
   ...(entry.swatch ? { swatch: entry.swatch } : {}),
 });
 
-export function toClientCatalog(catalog = avatarCatalog) {
+export function toClientCatalog(catalog = avatarCatalog, trimBoxes) {
   if (catalog.ready !== true) {
     return { assetRevision: catalog.assetRevision, ready: false };
   }
@@ -49,8 +49,8 @@ export function toClientCatalog(catalog = avatarCatalog) {
     })),
     incompatiblePairs: catalog.incompatiblePairs.map(pair => [...pair]),
     defaultLook: catalog.defaultLook,
-    assets: avatarAssetManifest(catalog)
+    assets: avatarAssetManifest(catalog, avatarTierFormats, trimBoxes)
       .filter(row => row.released)
-      .map(({ fileId, layer, paths }) => ({ fileId, layer, paths })),
+      .map(({ fileId, layer, paths, trim }) => ({ fileId, layer, paths, ...(trim && { trim }) })),
   };
 }

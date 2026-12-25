@@ -9,7 +9,9 @@
 //   - a file's extension is not its tier's format, or its magic bytes disagree;
 //   - a file has no alpha or is animated (PNG must be 8-bit RGBA; WebP must carry alpha
 //     and no animation; a simple lossy VP8 file is refused);
-//   - a file's pixel size is not its tier's size;
+//   - a file's pixel size differs from its tier's canvas or recorded trim box;
+//   - a trim record lacks a full or mid box, falls outside the canvas, or disagrees with
+//     the 2:1 full-to-mid scale; only known layers can have boxes;
 //   - two layers share a file id;
 //   - the catalog is `ready` while a starter-collection layer is not released;
 //   - a production backend file imports the test catalog fixture.
@@ -25,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { avatarTrimBoxes } from '../../backend/modules/users/rules/avatarTrimBoxes.mjs';
 import {
   appendMissingEntries,
   checkLedger,
@@ -130,6 +133,42 @@ function walkProduction(dir, out) {
   return out;
 }
 
+const trimFields = ['x', 'y', 'width', 'height'];
+const trimTiers = ['full', 'mid'];
+
+function trimProblem({ trim, tiers }, sizes) {
+  if (!trim || typeof trim !== 'object' || Object.keys(trim).length !== trimTiers.length) {
+    return 'expected boxes for full and mid only';
+  }
+  for (const tier of trimTiers) {
+    const box = trim[tier];
+    if (
+      !tiers.includes(tier) ||
+      !box ||
+      typeof box !== 'object' ||
+      Object.keys(box).length !== trimFields.length ||
+      !trimFields.every((field) => Number.isInteger(box[field]))
+    ) {
+      return `expected a declared ${tier} box with integer x, y, width and height`;
+    }
+    const { x, y, width, height } = box;
+    if (
+      x < 0 ||
+      y < 0 ||
+      width <= 0 ||
+      height <= 0 ||
+      x + width > sizes[tier].width ||
+      y + height > sizes[tier].height
+    ) {
+      return `${tier} box lies outside its canvas or has no area`;
+    }
+  }
+  if (!trimFields.every((field) => trim.full[field] === 2 * trim.mid[field])) {
+    return 'each full coordinate and dimension must be twice its mid value';
+  }
+  return null;
+}
+
 /**
  * @returns {string[]} one message per violation; empty when the check passes
  */
@@ -142,9 +181,11 @@ export function checkAvatarAssets({
   backendRoot,
   ledger,
   weights,
+  trimBoxes = avatarTrimBoxes,
 }) {
   const violations = [];
   const seenIds = new Set();
+  const invalidTrim = new Set();
   const expectedByTier = { full: new Map(), mid: new Map(), portrait: new Map() };
 
   for (const row of manifest) {
@@ -152,8 +193,21 @@ export function checkAvatarAssets({
       violations.push(`file id reused: ${row.fileId}`);
     }
     seenIds.add(row.fileId);
+    if (Object.hasOwn(row, 'trim')) {
+      const problem = trimProblem(row, sizes);
+      if (problem) {
+        invalidTrim.add(row.fileId);
+        violations.push(`invalid trim for ${row.fileId}: ${problem}`);
+      }
+    }
     for (const tier of row.tiers) {
       expectedByTier[tier].set(`${row.fileId}.${formats[tier]}`, row);
+    }
+  }
+
+  for (const fileId of Object.keys(trimBoxes)) {
+    if (!seenIds.has(fileId)) {
+      violations.push(`trim for unknown file id: ${fileId}`);
     }
   }
 
@@ -182,6 +236,8 @@ export function checkAvatarAssets({
       }
       const buffer = fs.readFileSync(path.join(assetRoot, tier, entry.name));
       const header = readImageHeader(buffer, formats[tier]);
+      const box = invalidTrim.has(row.fileId) ? undefined : row.trim?.[tier];
+      const { width, height } = box ?? sizes[tier];
       if (!header) {
         violations.push(`${where} is not a ${formats[tier]} file (magic bytes disagree)`);
       } else if (header.lossySimple) {
@@ -190,9 +246,9 @@ export function checkAvatarAssets({
         violations.push(`${where} has no alpha (8-bit RGBA PNG, or WebP with alpha, is required)`);
       } else if (header.animated) {
         violations.push(`${where} is animated`);
-      } else if (header.width !== sizes[tier].width || header.height !== sizes[tier].height) {
+      } else if (header.width !== width || header.height !== height) {
         violations.push(
-          `${where} is ${header.width}x${header.height}, the ${tier} tier is ${sizes[tier].width}x${sizes[tier].height}`
+          `${where} is ${header.width}x${header.height}, the ${tier} ${box ? 'trim box' : 'tier'} is ${width}x${height}`
         );
       }
     }
@@ -247,9 +303,11 @@ export function checkAvatarAssets({
   }
 
   if (weights) {
-    violations.push(
-      ...checkAvatarWeights({ catalog, manifest, formats, sizes, assetRoot, ...weights })
-    );
+    if (invalidTrim.size === 0) {
+      violations.push(
+        ...checkAvatarWeights({ catalog, manifest, formats, sizes, assetRoot, ...weights })
+      );
+    }
     if (
       catalog.ready === true &&
       (!Number.isInteger(weights.measurements?.measuredListLayers) ||

@@ -14,10 +14,11 @@
 
 import { createHash } from 'node:crypto';
 import { avatarCatalog, avatarSlots } from './avatarCatalog.mjs';
+import { avatarTrimBoxes } from './avatarTrimBoxes.mjs';
 
 export const avatarTierFormats = Object.freeze({ full: 'png', mid: 'png', portrait: 'png' });
 
-/** Exact pixel size of every file in a tier (A-05a). */
+/** Untrimmed canvas size for each tier (A-05a). */
 export const avatarTierSizes = Object.freeze({
   full: Object.freeze({ width: 1024, height: 1536 }),
   mid: Object.freeze({ width: 512, height: 768 }),
@@ -46,9 +47,14 @@ const fileIdOf = key => `l${createHash('sha256').update(key).digest('hex').slice
 /**
  * @param {object} [catalog]
  * @param {Record<string,string>} [formats]
- * @returns {Array<{fileId: string, layer: object, tiers: readonly string[], released: boolean, paths: Record<string,string>}>}
+ * @param {Record<string, {full: object, mid: object}>} [trimBoxes]
+ * @returns {Array<{fileId: string, layer: object, tiers: readonly string[], released: boolean, paths: Record<string,string>, trim?: {full: object, mid: object}}>}
  */
-export function avatarAssetManifest(catalog = avatarCatalog, formats = avatarTierFormats) {
+export function avatarAssetManifest(
+  catalog = avatarCatalog,
+  formats = avatarTierFormats,
+  trimBoxes = avatarTrimBoxes,
+) {
   const rows = [];
   const add = (layer, tiers, released) => {
     const key = Object.values(layer).join('|');
@@ -57,7 +63,14 @@ export function avatarAssetManifest(catalog = avatarCatalog, formats = avatarTie
     for (const tier of tiers) {
       paths[tier] = `${avatarAssetUrlRoot}/${tier}/${fileId}.${formats[tier]}`;
     }
-    rows.push({ fileId, layer, tiers, released: Boolean(released), paths });
+    rows.push({
+      fileId,
+      layer,
+      tiers,
+      released: Boolean(released),
+      paths,
+      ...(Object.hasOwn(trimBoxes, fileId) ? { trim: trimBoxes[fileId] } : {}),
+    });
   };
   const isOut = option => option.released === true;
 

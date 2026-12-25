@@ -9,11 +9,15 @@ import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 import { checkAvatarAssets } from '../../../../scripts/doctrine-checks/check-avatar-assets.mjs';
+import { avatarWeightLimits, checkAvatarWeights } from '../../../../scripts/lib/avatarWeightGate.mjs';
 import { avatarCatalog } from '../rules/avatarCatalog.mjs';
 import { avatarAssetManifest, avatarTierFormats, avatarTierSizes } from '../rules/avatarAssetManifest.mjs';
+import { toClientCatalog } from '../rules/avatarCatalogView.mjs';
 import { avatarTestCatalog } from './fixtures/avatarTestCatalog.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -71,6 +75,7 @@ const run = (overrides = {}) => {
     sizes,
     assetRoot,
     backendRoot,
+    trimBoxes: overrides.trimBoxes,
   });
 };
 
@@ -201,6 +206,115 @@ describe('check-avatar-assets', () => {
     expect(run().join('\n')).not.toContain('test catalog');
     fs.writeFileSync(path.join(backendRoot, 'service.mjs'), "import './avatarTestCatalog.mjs';\n");
     expect(run().join('\n')).toContain('production file imports the avatar test catalog: service.mjs');
+  });
+});
+
+const trim = {
+  full: { x: 80, y: 128, width: 200, height: 300 },
+  mid: { x: 40, y: 64, width: 100, height: 150 },
+};
+
+describe('trimmed assets', () => {
+  it('publishes recorded boxes with the asset and accepts matching tier files', () => {
+    const catalog = { ...avatarTestCatalog, ready: true };
+    const row = avatarAssetManifest(catalog).find(entry => entry.released);
+    const trimBoxes = { [row.fileId]: trim };
+    const manifest = avatarAssetManifest(catalog, avatarTierFormats, trimBoxes);
+    expect(toClientCatalog(catalog, trimBoxes).assets.find(asset => asset.fileId === row.fileId).trim).toEqual(trim);
+    landEverythingReleased();
+    land(row, 'full', png(trim.full));
+    land(row, 'mid', png(trim.mid));
+    expect(run({ manifest, trimBoxes })).toEqual([]);
+    land(row, 'mid', goodPng('mid'));
+    expect(run({ manifest, trimBoxes }).join('\n')).toContain('trim box is 100x150');
+  });
+
+  it.each([
+    ['a missing tier', { full: trim.full }],
+    ['a portrait box', { ...trim, portrait: trim.mid }],
+    ['a negative coordinate', { ...trim, full: { ...trim.full, x: -80 } }],
+    ['zero width', { ...trim, full: { ...trim.full, width: 0 } }],
+    ['a non-integer', { ...trim, full: { ...trim.full, height: 300.5 } }],
+    ['an odd full coordinate', { ...trim, full: { ...trim.full, y: 129 } }],
+    ['a right overflow', { full: { ...trim.full, x: 900 }, mid: { ...trim.mid, x: 450 } }],
+    ['a bottom overflow', { full: { ...trim.full, y: 1300 }, mid: { ...trim.mid, y: 650 } }],
+    ['a mid box at the wrong offset', { ...trim, mid: { ...trim.mid, x: 41 } }],
+    ['a malformed box', { ...trim, mid: null }],
+    ['a malformed record', null],
+  ])('rejects %s even when the image is still full-sized', (_case, boxes) => {
+    landEverythingReleased();
+    const manifest = avatarAssetManifest(closedCatalog);
+    manifest[0] = { ...manifest[0], trim: boxes };
+    expect(run({ manifest }).join('\n')).toContain(`invalid trim for ${manifest[0].fileId}`);
+  });
+
+  it('rejects a trim entry for an unknown file id', () => {
+    landEverythingReleased();
+    expect(run({ trimBoxes: { unknown: trim } })).toContain('trim for unknown file id: unknown');
+  });
+
+  it('decodes the box for each tier, doubling brows and coloured main parts but not details', () => {
+    const item = closedCatalog.items.find(piece => piece.colors.length > 0);
+    const row = { released: true, fileId: 'testLayer', tiers: ['mid', 'full'], trim };
+    const cases = [
+      [{ kind: 'brows' }, 2],
+      [{ kind: 'item', item: item.id, part: 'main' }, 2],
+      [{ kind: 'item', item: item.id, part: 'detail' }, 1],
+    ];
+    for (const [layer, decodes] of cases) {
+      const violations = checkAvatarWeights({
+        catalog: closedCatalog,
+        manifest: [{ ...row, layer: { ...layer, base: 'fixture' } }],
+        formats: avatarTierFormats,
+        sizes,
+        assetRoot,
+        measurements: { measuredListLayers: 0, measuredSwitchFigure: { fixture: { mid: 0, full: 0 } } },
+        limits: { ...avatarWeightLimits, midFigureDecodedBytes: 0, fullFigureDecodedBytes: 0 },
+      });
+      for (const tier of row.tiers) {
+        const { width, height } = trim[tier];
+        expect(violations.join('\n')).toContain(`decodes to ${width * height * 4 * decodes} bytes at ${tier}`);
+      }
+    }
+  });
+});
+
+describe('garment parts in the live catalog', () => {
+  it('places every part served by the catalog in the figure', () => {
+    // Compile the figure's pure layer-selection code using the root TypeScript dependency.
+    // The component, React and stylesheet imports are irrelevant to this contract.
+    const figure = fs.readFileSync(path.join(repoRoot, 'frontend/src/components/avatar/AvatarFigure.tsx'), 'utf8');
+    const source = ts.createSourceFile('AvatarFigure.tsx', figure, ts.ScriptTarget.Latest, true);
+    const selection = source.statements
+      .filter(statement => ts.isFunctionDeclaration(statement) && statement.name?.text !== 'AvatarFigure')
+      .map(statement => statement.getText(source))
+      .join('\n');
+    const { outputText } = ts.transpileModule(selection, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    });
+    const exports = {};
+    runInNewContext(outputText, { exports });
+    const release = entries => entries.map(entry => ({ ...entry, released: true }));
+    const catalog = toClientCatalog({
+      ...avatarCatalog,
+      ready: true,
+      bases: release(avatarCatalog.bases),
+      items: release(avatarCatalog.items),
+    });
+    for (const item of catalog.items) {
+      for (const { id: base } of catalog.bases) {
+        const look = {
+          ...catalog.defaultLook,
+          base,
+          outfit: { [item.slot]: { item: item.id, color: item.colors[0], entry: null } },
+        };
+        const drawn = exports
+          .layersFor(catalog, look, 'full')
+          .filter(({ asset }) => asset.layer.kind === 'item')
+          .map(({ asset }) => asset.layer.part);
+        expect({ item: item.id, parts: [...drawn].sort() }).toEqual({ item: item.id, parts: [...item.parts].sort() });
+      }
+    }
   });
 });
 
