@@ -6,27 +6,23 @@
  *
  *   1. Open the Genetics tab on a real, owned horse (no bypass headers, real
  *      authenticated session from global-setup storageState).
- *   2. Hidden-trait surface: the Trait Discovery section + HiddenTraitIndicator
- *      render the hidden-trait count from the real /traits/discovery-status
- *      backend, with no player "Discover Traits" control (Equoria-gu8jk).
- *   3. TraitDetailModal open → close: clicking a discovered (interactive)
- *      TraitCard opens the live trait-detail modal; the close button dismisses
- *      it.
+ *   2. The Trait Discovery section renders the real trait counts, with no
+ *      player "Discover Traits" control (Equoria-gu8jk).
+ *   3. An owned fixture horse with a revealed trait opens the live trait-detail
+ *      modal with an authored description. The close button dismisses it.
  *   4. axe accessibility: the rendered Genetics tab has zero critical/serious
  *      WCAG 2.1 A/AA violations.
  *
  * Per CLAUDE.md: real credentials, real backend, real DB. NO x-test-* bypass
- * headers, NO route interception, NO test.skip on the beta-critical path. The
- * core path (tab renders + a11y) is asserted unconditionally. The modal-open
- * and hidden-trait assertions are gated on whether the REAL seeded horse
- * actually has discovered/hidden traits — that is an honest data-shape branch
- * (the test still runs and asserts the surface that real data produces), NOT a
- * skip of the feature.
+ * headers, NO route interception, NO test.skip on the beta-critical path.
  */
 
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { seedOwnedHorse } from './fixtures/ownedHorses';
+import { createAuthedSession } from './helpers/api';
 import { readTestCredentials } from './helpers/credentials';
+import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const failImpacts = new Set(['critical', 'serious']);
@@ -55,16 +51,8 @@ async function openGeneticsTab(page: Page, horseId: number) {
   await expect(geneticsTab).toBeVisible({ timeout: 10000 });
   await geneticsTab.click();
 
-  // GeneticsTab is React.lazy — wait for its content to mount. The Trait
-  // Discovery section is unconditional whenever discovery-status loads; the
-  // epigenetic trait grid appears when the horse has visible traits. Wait for
-  // either the discovery section or a trait card so we know the lazy chunk
-  // resolved and the real backend data rendered.
-  await expect(
-    page
-      .locator('[data-testid="hidden-traits-section"]')
-      .or(page.locator('[data-testid="trait-card"]').first())
-  ).toBeVisible({ timeout: 20000 });
+  // The lazy Genetics tab renders Trait Discovery once the traits load.
+  await expect(page.getByTestId('hidden-traits-section')).toBeVisible({ timeout: 20000 });
 }
 
 /** Run axe on the current page and fail on critical/serious WCAG violations. */
@@ -179,45 +167,58 @@ test.describe('Trait Display — Genetics tab (Equoria-2xa8l)', () => {
     await expect(discoverySection.getByTestId('trait-chip-hidden-named')).toHaveCount(0);
   });
 
-  test('TraitDetailModal opens from a discovered trait card and closes', async ({ page }) => {
+  test('TraitDetailModal opens from a discovered trait card and closes', async ({ browser }) => {
     const { testHorseId } = readTestCredentials();
     if (!testHorseId) {
       throw new Error('E2E_TEST_HORSE_ID missing in process.env');
     }
 
-    await openGeneticsTab(page, testHorseId);
-
-    // Only DISCOVERED traits that are classifiable render as interactive
-    // (role=button) cards that open the modal. Find a clickable trait card.
-    const interactiveCard = page.locator('[data-testid="trait-card"][role="button"]').first();
-
-    const hasInteractiveCard = await interactiveCard
-      .waitFor({ state: 'visible', timeout: 8000 })
-      .then(() => true)
-      .catch(() => false);
-
-    if (!hasInteractiveCard) {
-      // The real seeded horse has no discovered+classifiable traits to open a
-      // modal for. This is an honest data outcome, not a skipped feature: the
-      // modal-open path is only reachable when such a trait exists. Assert the
-      // surface that DOES render (the trait grid is absent → discovery section
-      // present) so the test still makes a real assertion rather than a skip.
-      await expect(page.locator('[data-testid="hidden-traits-section"]')).toBeVisible();
-      return;
+    const prisma = await loadE2ePrisma();
+    const { breedId } = await prisma.horse.findUniqueOrThrow({ where: { id: testHorseId } });
+    if (breedId == null) {
+      throw new Error('The seeded starter horse must have a breed');
     }
 
-    await interactiveCard.click();
+    const session = await createAuthedSession(browser);
+    let horseId: number | undefined;
+    try {
+      // Open the fixture directly by ID, so the stable's cached list is irrelevant.
+      const horse = await seedOwnedHorse(
+        session,
+        { breedId, name: `Trait Details ${Date.now()}`, sex: 'mare', age: 4 },
+        { requireHorseListVisibility: false }
+      );
+      horseId = horse.id;
+      await prisma.$transaction([
+        prisma.horse.update({
+          where: { id: horseId },
+          data: { epigeneticModifiers: { positive: ['adaptable'], negative: [], hidden: [] } },
+        }),
+      ]);
 
-    // The live trait-detail modal opens (LiveTraitDetailModal → BaseModal).
-    const modal = page.locator('[data-testid="trait-detail-modal"]');
-    await expect(modal).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('[data-testid="trait-detail-content"]')).toBeVisible();
+      const page = await session.context.newPage();
+      await openGeneticsTab(page, horseId);
 
-    // Close via the BaseModal close button (aria-label="Close modal").
-    const closeBtn = page.locator('[data-testid="trait-detail-modal-close-button"]');
-    await expect(closeBtn).toBeVisible();
-    await closeBtn.click();
+      const card = page.getByTestId('trait-card').first();
+      await expect(card).toBeVisible();
+      await card.click();
 
-    await expect(modal).toBeHidden({ timeout: 5000 });
+      const modal = page.getByTestId('trait-detail-modal');
+      await expect(modal).toBeVisible({ timeout: 5000 });
+      const content = modal.getByTestId('trait-detail-content');
+      await expect(content).toBeVisible();
+      await expect(content).not.toContainText('No description available');
+
+      await modal.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(modal).toBeHidden({ timeout: 5000 });
+    } finally {
+      try {
+        await session.context.close();
+      } finally {
+        if (horseId !== undefined) {
+          await prisma.$transaction([prisma.horse.delete({ where: { id: horseId } })]);
+        }
+      }
+    }
   });
 });
