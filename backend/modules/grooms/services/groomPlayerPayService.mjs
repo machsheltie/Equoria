@@ -305,7 +305,7 @@ export async function settleEndedGroomPayWeek(
   const weekStart = payWeeks.at(-1);
   const lastWeek = getPreviousPayWeekStart(getPayWeekStart(now));
   // Equoria-brh8c: each groom this pass could not settle is recorded for the owner.
-  const recordFailure = (groom, error, week, ownerId) =>
+  const recordFailure = (groom, error, ownerId, week) =>
     groomPayrollFailureRecorder('weeklySettlement', week)(groom, error, ownerId);
 
   const where = { userId: userId ?? { not: null }, retired: false, isActive: true };
@@ -337,9 +337,9 @@ export async function settleEndedGroomPayWeek(
       const outcome = await handleUnpaidFees(ownerId, unpaid, weekStart, {
         endedWeek: true,
         // A groom that could not be settled fails the pass, so the job tries again.
-        onFailure: async (groom, error, week) => {
+        onFailure: async (groom, error, holderId, week) => {
           results.errors.push(`Groom ${groom.id}: ${error.message}`);
-          await recordFailure(groom, error, week);
+          await recordFailure(groom, error, holderId, week);
         },
       });
       results.graced += outcome.graced;
@@ -351,7 +351,7 @@ export async function settleEndedGroomPayWeek(
       );
       // Nobody of this player's staff was settled: the failure is each groom's.
       for (const groom of grooms) {
-        await recordFailure(groom, error, weekStart, ownerId);
+        await recordFailure(groom, error, ownerId, weekStart);
       }
     }
   }

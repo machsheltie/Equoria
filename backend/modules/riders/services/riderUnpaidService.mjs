@@ -384,7 +384,7 @@ function announceAfterCommit(userId, { outcome, payload }) {
  *   else `payWeekStart` alone. All of them are settled or none is.
  * @param {Date} payWeekStart
  * @param {{allowLeave?: boolean, onFailure?: (rider: Object, error: Error,
- *   payWeek: Date) => Promise<void>}} [options]
+ *   userId: string, payWeek: Date) => Promise<void>}} [options]
  *   `onFailure` records a rider whose consequence could not be applied, for the
  *   owner's payroll diagnostics (Equoria-brh8c). It must not throw.
  * @returns {Promise<{graced: number, released: number}>}
@@ -436,7 +436,7 @@ export async function handleUnpaidRiders(
           `for user ${userId}: ${error.message}`,
       );
       if (onFailure) {
-        await onFailure(listed, error, week);
+        await onFailure(listed, error, userId, week);
       }
     }
   }

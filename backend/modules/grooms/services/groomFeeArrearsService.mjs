@@ -310,9 +310,9 @@ function announceAfterCommit(userId, notice) {
  *   locked row decides. `payWeeks` (ended weeks only): the weeks to settle, oldest first, when
  *   the server missed some; else `payWeekStart` alone. All of them are settled or none is.
  * @param {Date} payWeekStart
- * @param {{endedWeek?: boolean, onFailure?: (groom: Object, error: Error, payWeek: Date)
- *   => Promise<void>}} [options] - `endedWeek`: the week is over (the weekly job), so settle it; else it is still
- *   running (the owner's payday was short of coins). `onFailure` records a groom whose
+ * @param {{endedWeek?: boolean, onFailure?: (groom: Object, error: Error, userId: string,
+ *   payWeek: Date) => Promise<void>}} [options] - `endedWeek`: the week is over (the weekly job),
+ *   so settle it; else it is still running (the owner's payday was short of coins). `onFailure` records a groom whose
  *   consequence could not be applied, for the owner's payroll diagnostics (Equoria-brh8c). It
  *   must not throw.
  * @returns {Promise<{graced: number, released: number}>} grooms that newly stopped working, and
@@ -367,7 +367,7 @@ export async function handleUnpaidFees(
           `for user ${userId}: ${error.message}`,
       );
       if (onFailure) {
-        await onFailure(listed, error, week);
+        await onFailure(listed, error, userId, week);
       }
     }
   }

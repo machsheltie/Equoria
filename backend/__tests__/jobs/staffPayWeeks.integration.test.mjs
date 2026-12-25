@@ -539,6 +539,12 @@ describe.each(Object.keys(kinds))('a %s pass that fails (Equoria-qpqb3)', name =
     }
 
     expect((await lastRun('staffPayCatchUp')).status).toBe('error');
+    const [recorded] = await prisma.cronRunLog.findMany({
+      where: { jobName: 'payrollFailure', startedAt: { gte: startedAt } },
+      orderBy: { id: 'desc' },
+      take: 1,
+    });
+    expect(recorded.summary).toMatchObject({ staffId: refused.id, userId: player.id, weekKey: keyOf(ended()) });
     expect(await stateOf(kind, refused)).toEqual(inGoodStanding);
     expect(await stateOf(kind, settled)).toEqual(unpaidSince(ended()));
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);

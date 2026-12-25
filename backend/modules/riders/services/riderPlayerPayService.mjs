@@ -256,7 +256,7 @@ export async function settleEndedRiderPayWeek(
   const weekStart = payWeeks.at(-1);
   const lastWeek = getPreviousRiderPayWeekStart(getRiderPayWeekStart(now));
   // Equoria-brh8c: each rider this pass could not settle is recorded for the owner.
-  const recordFailure = (rider, error, week, ownerId) =>
+  const recordFailure = (rider, error, ownerId, week) =>
     riderPayrollFailureRecorder('weeklySettlement', week)(rider, error, ownerId);
   const roster = await prisma.rider.findMany({
     where: { userId: userId ?? { not: null }, retired: false },
@@ -295,9 +295,9 @@ export async function settleEndedRiderPayWeek(
       // Decides each rider again on its locked row before marking it.
       const outcome = await handleUnpaidRiders(ownerId, unpaid, weekStart, {
         // A rider that could not be settled fails the pass, so the job tries again.
-        onFailure: async (rider, error, week) => {
+        onFailure: async (rider, error, holderId, week) => {
           results.errors.push(`Rider ${rider.id}: ${error.message}`);
-          await recordFailure(rider, error, week);
+          await recordFailure(rider, error, holderId, week);
         },
       });
       results.graced += outcome.graced;
@@ -309,7 +309,7 @@ export async function settleEndedRiderPayWeek(
       );
       // Nobody on this player's roster was settled: the failure is each rider's.
       for (const rider of riders) {
-        await recordFailure(rider, error, weekStart, ownerId);
+        await recordFailure(rider, error, ownerId, weekStart);
       }
     }
   }
