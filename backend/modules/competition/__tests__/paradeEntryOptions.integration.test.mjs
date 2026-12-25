@@ -30,6 +30,7 @@ const horseIds = [];
 const riderIds = [];
 const groomIds = [];
 const userIds = [];
+const themeIds = [];
 let owner;
 let stranger;
 let token;
@@ -54,6 +55,7 @@ beforeAll(async () => {
   cleanup.add(() => releaseShowEscrow(showIds), 'releaseShowEscrow');
   cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'entries');
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
+  cleanup.add(() => prisma.seasonalTheme.deleteMany({ where: { id: { in: themeIds } } }), 'themes');
   cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } }), 'groomAssignments');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
   cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
@@ -68,7 +70,7 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 60000);
 
 /** A game-run Parade (no player or club host), open, running in three days. */
-async function makeShow({ showType = 'parade', entryFee = 0 } = {}) {
+async function makeShow({ showType = 'parade', entryFee = 0, ...extra } = {}) {
   const runAt = new Date(Date.now() + 3 * day);
   const show = await prisma.show.create({
     data: {
@@ -83,6 +85,7 @@ async function makeShow({ showType = 'parade', entryFee = 0 } = {}) {
       closeDate: runAt,
       openDate: new Date(Date.now() - 60 * 1000),
       status: 'open',
+      ...extra,
     },
   });
   showIds.push(show.id);
@@ -199,6 +202,39 @@ describe('GET /competition/show/:showId/entry-options for a Parade', () => {
       decorations: [],
       glitterSprayOnRunNight: false,
     });
+  });
+
+  // Equoria-hmm14.4: the words name what the settlement gives (Q-DESK-981 A). 2073 is this file's.
+  it('names the material of the Eastern month a game Parade opened in, and its pieces for each place', async () => {
+    const show = await makeShow({ openDate: new Date('2073-04-01T03:30:00Z') }); // still March 31
+    expect((await getOptions(show.id)).body.data.show.themeMaterial).toEqual({
+      name: 'Emerald Braid',
+      pieces: [3, 2, 1],
+    });
+  });
+
+  it("names the material the month's theme chose instead of the month's own", async () => {
+    const theme = await prisma.seasonalTheme.create({
+      data: {
+        monthKey: '2073-08',
+        name: `TestFixture-hmm144-${uid()}`,
+        status: 'published',
+        publishedAt: new Date(),
+        craftingMaterial: 'roseRibbon',
+      },
+    });
+    themeIds.push(theme.id);
+    const show = await makeShow({ openDate: new Date('2073-08-10T16:00:00Z') });
+    expect((await getOptions(show.id)).body.data.show.themeMaterial.name).toBe('Rose Ribbon');
+  });
+
+  it("names no material for a club's Parade, a player's, or another kind of show", async () => {
+    for (const extra of [{ createdByClubId: 1 }, { createdByUserId: stranger.id }, { showType: 'ridden' }]) {
+      const show = await makeShow(extra);
+      const res = await getOptions(show.id);
+      expect(res.status).toBe(200);
+      expect(res.body.data.show).not.toHaveProperty('themeMaterial');
+    }
   });
 
   it('marks a horse already entered in this show and refuses it with the entry’s own reason', async () => {

@@ -114,6 +114,27 @@ describe('Seasonal Events: Coming up', () => {
     expect(await lines()).toEqual([text]);
   });
 
+  // Equoria-hmm14.4 (Q-DESK-981 A).
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])(
+    'names the month’s material after the Parade nights, in a browser set to %s',
+    async (zone) => {
+      vi.stubEnv('TZ', zone);
+      serveComingUp({ today: '2027-01-01', materialName: 'Starlight Silver' });
+      renderPage();
+      expect((await lines())[2]).toBe(
+        'January’s material is Starlight Silver. Place in a theme Parade to bring some home.'
+      );
+      cleanup();
+    }
+  );
+
+  it('leaves the material out when no Parade gives it', async () => {
+    serveComingUp({ materialName: null });
+    renderPage();
+    expect(await lines()).toHaveLength(3);
+    expect(screen.getByTestId('seasonal-coming-up')).not.toHaveTextContent(/material/);
+  });
+
   it('shows no strip when nothing is coming up', async () => {
     let answered = false;
     server.use(

@@ -190,6 +190,26 @@ describe('ParadeEntryDialog: which horse can go (server verdicts)', () => {
     expect(await screen.findByText(/Held by a club · Entries close/)).toBeInTheDocument();
   });
 
+  // Equoria-hmm14.4 (Q-DESK-981 A).
+  it('says what the top three take home from a theme Parade', async () => {
+    stubParade({
+      show: { ...parade, themeMaterial: { name: 'Snowflake Lace', pieces: [3, 2, 1] } },
+    });
+    renderDialog();
+    expect(
+      await screen.findByText(
+        'First place takes home three pieces of Snowflake Lace, second two, third one.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('says nothing about a material for a Parade that gives none', async () => {
+    stubParade({ show: { ...parade, heldBy: 'club' } });
+    renderDialog();
+    await screen.findByTestId('parade-horse-7');
+    expect(screen.queryByText(/takes home/)).not.toBeInTheDocument();
+  });
+
   it('with no horse that can go, the Enter button stays off', async () => {
     stubParade({ horses: [comet, willow] });
     renderDialog();

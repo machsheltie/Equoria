@@ -183,6 +183,39 @@ describe('the Parade nights', () => {
   });
 });
 
+describe("the month's material (Equoria-hmm14.4, Q-DESK-981 A)", () => {
+  const openedIn = (opened, extra = {}) =>
+    makeParade(new Date(opened.getTime() + 7 * 24 * 60 * 60 * 1000), { openDate: opened, ...extra });
+
+  it("is the month's own while a Parade opened this month takes entries, and not after", async () => {
+    await openedIn(eastern('2101-01-01', '00:04:00'));
+    expect((await comingUp(eastern('2101-01-08', '00:03:59'))).materialName).toBe('Starlight Silver');
+    expect((await comingUp(eastern('2101-01-08', '00:04:00'))).materialName).toBeNull();
+  });
+
+  it('is the one the theme chose instead', async () => {
+    const { id } = await makeTheme(january, 'Winter Court');
+    await prisma.seasonalTheme.update({ where: { id }, data: { craftingMaterial: 'amberBeads' } });
+    await openedIn(eastern('2101-01-01'));
+    expect((await comingUp(eastern('2101-01-02'))).materialName).toBe('Amber Beads');
+  });
+
+  it("is not said for last month's Parade, which gives last month's material", async () => {
+    await makeTheme(january, 'Winter Court');
+    await openedIn(eastern('2100-12-31', '23:59:59'));
+    expect((await comingUp(eastern('2101-01-02'))).materialName).toBeNull();
+  });
+
+  it('is not said when only shows that give none are open', async () => {
+    const opened = eastern('2101-01-01');
+    await openedIn(opened, { createdByClubId: 1 });
+    await openedIn(opened, { createdByUserId: player.id });
+    await openedIn(opened, { showType: 'ridden' });
+    await openedIn(opened, { status: 'cancelled' });
+    expect((await comingUp(eastern('2101-01-02'))).materialName).toBeNull();
+  });
+});
+
 describe('GET /api/v1/seasonal-coming-up', () => {
   it('needs a signed-in player', async () => {
     const res = await request(app).get('/api/v1/seasonal-coming-up').set('Origin', origin);
@@ -197,7 +230,14 @@ describe('GET /api/v1/seasonal-coming-up', () => {
       .set('Authorization', `Bearer ${generateTestToken({ id: player.id, email: player.email, role: 'user' })}`);
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toContain('no-store');
-    expect(Object.keys(res.body.data).sort()).toEqual(['showDays', 'themeEndsOn', 'themeName', 'today', 'weekEndsOn']);
+    expect(Object.keys(res.body.data).sort()).toEqual([
+      'materialName', // Equoria-hmm14.4
+      'showDays',
+      'themeEndsOn',
+      'themeName',
+      'today',
+      'weekEndsOn',
+    ]);
     expect([before, gameDateKey(new Date())]).toContain(res.body.data.today);
   });
 });

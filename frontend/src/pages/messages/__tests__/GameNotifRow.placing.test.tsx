@@ -65,6 +65,34 @@ describe('GameNotifRow — show placing', () => {
     expect(r).not.toHaveTextContent(/Prize|EQ/);
   });
 
+  // Equoria-hmm14.4: a theme show also gives pieces of the month's material (Q-DESK-981 A).
+  const lace = { ...win, ageClass: undefined, materialName: 'Snowflake Lace', materialCount: 3 };
+
+  it('names the pieces a theme show gave, beside the prize', () => {
+    const r = row(lace);
+    expect(r).toHaveTextContent('Ashen Reed placed 1st in Lantern Yard Halter Show.');
+    expect(r).toHaveTextContent('You won 1,200 EQ and 3 pieces of Snowflake Lace.');
+    expect(r).not.toHaveTextContent(/Prize:/);
+    expect(r).not.toHaveTextContent(neverShown);
+  });
+
+  it('names one piece as one, and only the pieces when no coins were paid', () => {
+    const r = row({ ...lace, placement: '3rd', prizeWon: 0, materialCount: 1 });
+    expect(r).toHaveTextContent('You won 1 piece of Snowflake Lace.');
+    expect(r).not.toHaveTextContent(/EQ/);
+  });
+
+  it.each([
+    ['no count', { materialCount: undefined }],
+    ['a count of nothing', { materialCount: 0 }],
+    ['no name', { materialName: ' ' }],
+  ])('keeps to the prize when the pieces have %s', (_label, broken) => {
+    const r = row({ ...lace, ...broken });
+    expect(r).toHaveTextContent('Prize: 1,200 EQ');
+    expect(r).not.toHaveTextContent(/piece|Snowflake/);
+    expect(r).not.toHaveTextContent(neverShown);
+  });
+
   it('reads an older notice, written before the class was stored', () => {
     const { ageClass: _ageClass, ...old } = win;
     const r = row(old);
