@@ -7,7 +7,7 @@
  * - Time period filter rendering and selection
  * - Discipline selector visibility (only for discipline category)
  * - Discipline selection
- * - Loading state disabling controls
+ * - Controls stay available and the selector announces busy state while loading
  * - Keyboard navigation support
  * - ARIA attributes for accessibility
  * - CSS classes for active/inactive states

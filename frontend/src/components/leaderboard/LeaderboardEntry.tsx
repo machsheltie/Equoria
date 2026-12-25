@@ -194,8 +194,16 @@ const LeaderboardEntryComponent = ({
   crest,
   crestCatalog = null,
 }: LeaderboardEntryProps) => {
+  const isClubRow = category === 'club-wins';
+  const highlightColor = 'rgba(37,99,235,0.6)';
   const rowStyle: React.CSSProperties = entry.isCurrentUser
-    ? { backgroundColor: 'rgba(37,99,235,0.15)', border: '2px solid rgba(37,99,235,0.6)' }
+    ? {
+        backgroundColor: 'rgba(37,99,235,0.15)',
+        // An inset highlight keeps the club row columns aligned with the header.
+        ...(isClubRow
+          ? { boxShadow: `inset 0 0 0 2px ${highlightColor}` }
+          : { border: `2px solid ${highlightColor}` }),
+      }
     : {};
 
   const handleClick = () => {
@@ -210,8 +218,6 @@ const LeaderboardEntryComponent = ({
       onClick();
     }
   };
-
-  const isClubRow = category === 'club-wins';
 
   return (
     <div
