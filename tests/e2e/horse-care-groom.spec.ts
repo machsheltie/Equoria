@@ -11,7 +11,9 @@
  *  3. One press, no confirm page: POST /api/v1/grooms/care/:horseId/groom
  *     succeeds and the care is CLOSED: the press reads "Groomed Today" and is
  *     disabled, and the server agrees (groomedToday, cannot groom again).
- *  4. Home again: the horse's card no longer asks for grooming, and the count is 0.
+ *  4. Back inside the game, with nothing reloaded: the horse's card no longer asks
+ *     for grooming, its grooming dots are lit and the count is 0. The same after a
+ *     reload.
  *
  * Contract note (owner ruling 2026-10-28, Equoria-7dje4): the "Tonight's Care"
  * block that bef677bd6 put in the middle of the horse page is gone. Old
@@ -126,6 +128,7 @@ test.describe('Horse care — Groom Horse (Equoria-j765w.2)', () => {
     const toGroom = page
       .getByRole('complementary', { name: "Tonight's Care" })
       .locator('[data-kind="groomed"] dd');
+    const groomDots = card.locator('[data-kind="groomed"] .stable-card__dots');
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 1. Home: the horse stands in the stable, and asks for grooming.
@@ -134,6 +137,11 @@ test.describe('Horse care — Groom Horse (Equoria-j765w.2)', () => {
     await expect(page.getByTestId('grooming-reminder')).toHaveCount(0);
     await expect(card).toHaveAccessibleName(/needs [^.]*groom/i);
     await expect(toGroom).toHaveText('1');
+    await expect(groomDots).toHaveAttribute('data-dots', '0');
+    // A reload would drop this: it shows the player never left the game.
+    await page.evaluate(() => {
+      (window as { sameVisit?: boolean }).sameVisit = true;
+    });
 
     // 2. Its card opens its page; care is open.
     await card.click();
@@ -162,7 +170,16 @@ test.describe('Horse care — Groom Horse (Equoria-j765w.2)', () => {
     expect(after?.groomedToday).toBe(true);
     expect(after?.canGroomToday).toBe(false);
 
-    // 4. Home again: its card no longer asks for grooming.
+    // 4. Back, inside the game: the stable already knows.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(card).not.toHaveAccessibleName(/needs [^.]*groom/i);
+    await expect(groomDots).toHaveAttribute('data-dots', '5');
+    await expect(toGroom).toHaveText('0');
+    expect(await page.evaluate(() => (window as { sameVisit?: boolean }).sameVisit)).toBe(true);
+
+    // 5. And after a reload.
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(card).not.toHaveAccessibleName(/needs [^.]*groom/i);
