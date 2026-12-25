@@ -10,7 +10,8 @@
  * row for an ordinary balance.
  *
  * The text size is the browser's own default font size (what a player changes
- * in the browser's settings), set through Chromium's DevTools protocol.
+ * in the browser's settings) in Chromium. Firefox and WebKit run the same
+ * layout checks with an equivalent root font size.
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -45,14 +46,29 @@ const controls = [
   'logout-button',
 ];
 
+async function setRootTextSize(page: Page, textSize: number): Promise<void> {
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const session = await page.context().newCDPSession(page);
+    await session.send('Page.setFontSizes', { fontSizes: { standard: textSize } });
+    return;
+  }
+
+  await page.addInitScript((size) => {
+    document.addEventListener(
+      'readystatechange',
+      () => (document.documentElement.style.fontSize = `${size}px`),
+      { once: true }
+    );
+  }, textSize);
+}
+
 async function openWithText(
   page: Page,
   path: string,
   textSize: number,
   shown = { money, unread }
 ): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  await session.send('Page.setFontSizes', { fontSizes: { standard: textSize } });
+  await setRootTextSize(page, textSize);
   await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('coins-display')).toHaveText(
     `${shown.money.toLocaleString('en-US')} EQ`
@@ -285,8 +301,7 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
   async function landBeforeTheFont(page: Page, textSize: number) {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const session = await page.context().newCDPSession(page);
-    await session.send('Page.setFontSizes', { fontSizes: { standard: textSize } });
+    await setRootTextSize(page, textSize);
 
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
@@ -308,6 +323,26 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
 
     await page.goto('/news', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('coins-display')).toHaveText('10,000 EQ');
+    if (textSize !== 16 && page.context().browser()?.browserType().name() !== 'chromium') {
+      // Inline root sizing scales rem lengths but cannot change the browser's
+      // initial font size used by media queries. Apply the equivalent compact
+      // HUD breakpoint, retaining the application's responsive declarations.
+      await page.evaluate((size) => {
+        const compact = Array.from(document.styleSheets)
+          .flatMap((sheet) => Array.from(sheet.cssRules))
+          .find(
+            (rule): rule is CSSMediaRule =>
+              rule instanceof CSSMediaRule &&
+              rule.conditionText === '(max-width: 14em)' &&
+              Array.from(rule.cssRules).some(
+                (child) =>
+                  child instanceof CSSStyleRule && child.selectorText === '.equoria-top-hud__bar'
+              )
+          );
+        if (!compact) throw new Error('Missing compact HUD media rule');
+        compact.media.mediaText = `(max-width: ${14 * size}px)`;
+      }, textSize);
+    }
     expect(await page.locator('html').evaluate((root) => getComputedStyle(root).fontSize)).toBe(
       `${textSize}px`
     );
@@ -321,7 +356,7 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
         page.evaluate((selector) => {
           const bar = document.querySelector('.equoria-top-hud')!.getBoundingClientRect();
           const post = document.querySelector(selector)!.getBoundingClientRect();
-          return { bar: bar.height, gap: post.top - bar.bottom };
+          return { bar: bar.height, gap: post.top - bar.bottom, scrollY: window.scrollY };
         }, target),
       letFontIn: async () => {
         release();
@@ -332,6 +367,49 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
   }
 
   for (const textSize of [16, 32]) {
+    ordinaryTest(
+      `${textSize} px text: a scroll without wheel or keys stays there`,
+      async ({ page }) => {
+        const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
+        const landed = await measure();
+
+        // Exercise the scroll event alone, as when the player drags the browser scrollbar.
+        await page.evaluate(() => window.scrollBy(0, 12));
+        await expect.poll(async () => (await measure()).scrollY).toBe(landed.scrollY + 12);
+        await scrollSettled(page);
+        const before = await measure();
+
+        await letFontIn();
+        const after = await measure();
+        expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+        const postMovement = after.gap + after.bar - (before.gap + before.bar);
+        expect(Math.abs(postMovement), 'the post stayed where the player left it').toBeLessThan(
+          1.5
+        );
+      }
+    );
+
+    ordinaryTest(
+      `${textSize} px text: touch movement without scrolling keeps the landing`,
+      async ({ page }) => {
+        const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
+        const before = await measure();
+        expect(Math.abs(before.gap - 12)).toBeLessThanOrEqual(1.5);
+
+        // A horizontal touch gesture can emit touchmove without scrolling the page.
+        await page.locator('.news-road').evaluate((road) => {
+          road.dispatchEvent(new Event('touchmove', { bubbles: true }));
+        });
+        await scrollSettled(page);
+        expect((await measure()).scrollY).toBe(before.scrollY);
+
+        await letFontIn();
+        const after = await measure();
+        expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+        expect(Math.abs(after.gap - 12)).toBeLessThanOrEqual(1.5);
+      }
+    );
+
     ordinaryTest(`${textSize} px text: the post moves up with the bar`, async ({ page }) => {
       const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
       const before = await measure();
@@ -372,6 +450,10 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
     ordinaryTest(`${textSize} px text: a player who has read on stays there`, async ({ page }) => {
       const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
       await page.mouse.move(160, 350);
+      // Separate wheel inputs reach the reading position even when the engine
+      // caps the document distance covered by a single input.
+      await page.mouse.wheel(0, 300);
+      await scrollSettled(page);
       await page.mouse.wheel(0, 300);
       await expect.poll(async () => (await measure()).gap).toBeLessThan(-200);
       await scrollSettled(page);
