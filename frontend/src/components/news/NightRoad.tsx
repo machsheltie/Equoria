@@ -141,7 +141,53 @@ export function MonthRibbon({ event, today, postOnRoad }: MonthRibbonProps) {
     }
     stopWatching.current?.();
     const target = document.getElementById(targetId);
-    stopWatching.current = target ? keepClearOfTopBar(target) : undefined;
+    const stopKeepingClear = target ? keepClearOfTopBar(target) : undefined;
+    if (!stopKeepingClear) return;
+
+    const input = new AbortController();
+    const stop = () => {
+      stopKeepingClear();
+      input.abort();
+      stopWatching.current = undefined;
+    };
+    stopWatching.current = stop;
+
+    // The native anchor and browser scroll anchoring also fire scroll events.
+    // Yield to scroll input while allowing those automatic position changes.
+    const passive = { passive: true, signal: input.signal };
+    window.addEventListener(
+      'wheel',
+      (event) => {
+        if (!event.defaultPrevented && event.deltaY !== 0 && !event.ctrlKey) stop();
+      },
+      passive
+    );
+    window.addEventListener(
+      'touchmove',
+      (event) => {
+        if (!event.defaultPrevented) stop();
+      },
+      passive
+    );
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.defaultPrevented || event.altKey || event.metaKey) return;
+        if (
+          event.target instanceof Element &&
+          (event.target.closest('input, select, textarea, [contenteditable]') ||
+            (event.key === ' ' && event.target.closest('button, [role="button"]')))
+        ) {
+          return;
+        }
+        if (
+          ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
+        ) {
+          stop();
+        }
+      },
+      { signal: input.signal }
+    );
   }
 
   return (

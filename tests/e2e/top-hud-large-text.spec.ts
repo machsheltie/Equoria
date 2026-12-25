@@ -343,6 +343,32 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
       expect(Math.abs(after.gap - 12)).toBeLessThanOrEqual(1.5);
     });
 
+    ordinaryTest(
+      `${textSize} px text: a player who scrolls 12 px stays there`,
+      async ({ page }) => {
+        const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
+        const landed = await measure();
+
+        await page.mouse.move(160, 350);
+        await page.mouse.wheel(0, 12);
+        await expect.poll(async () => (await measure()).gap).toBeLessThan(landed.gap - 10);
+        await scrollSettled(page);
+        const before = await measure();
+        expect(
+          Math.abs(landed.gap - before.gap - 12),
+          'a short scroll from the anchor'
+        ).toBeLessThan(1.5);
+
+        await letFontIn();
+        const after = await measure();
+        expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+        const postMovement = after.gap + after.bar - (before.gap + before.bar);
+        expect(Math.abs(postMovement), 'the post stayed where the player left it').toBeLessThan(
+          1.5
+        );
+      }
+    );
+
     ordinaryTest(`${textSize} px text: a player who has read on stays there`, async ({ page }) => {
       const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
       await page.mouse.move(160, 350);
