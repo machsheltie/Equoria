@@ -320,7 +320,7 @@ export function useRosterView(
   const [returned] = useState(() => {
     const { params: at, state } = shown;
     if (navigationType === 'POP') return readRosterPlace(at.toString(), state.rosterEntry);
-    return isRosterReturn(state) ? readRosterPlace(at.toString()) : null;
+    return isRosterReturn(state) ? readRosterPlace(at.toString(), state.rosterEntry) : null;
   });
   const [page, setPage] = useState(returned?.page ?? 1);
   // What is in the search field, ahead of the link; null until it is typed in.
