@@ -18,7 +18,7 @@ on:
         default: 'tests/e2e/glass-panel-surface.spec.ts'
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   NODE_VERSION: '22.x'
@@ -65,12 +65,6 @@ jobs:
     steps:
       - name: 'Checkout'
         uses: actions/checkout@v6
-        with:
-          # Use a PAT from an admin account so the final git push can bypass the
-          # 24 required-status-checks branch protection rules (enforce_admins:false).
-          # GITHUB_TOKEN is the actions bot (not an admin) and gets rejected.
-          # Create BASELINE_PUSH_PAT as a repo secret: classic PAT with repo scope.
-          token: ${{ secrets.BASELINE_PUSH_PAT || github.token }}
 
       - name: 'Setup Node.js'
         uses: actions/setup-node@v6
@@ -119,54 +113,28 @@ jobs:
       - name: 'Install Playwright Browsers (chromium only)'
         run: npx playwright install --with-deps chromium
 
-      - name: 'Remove test.fixme markers for baseline generation'
-        # test.fixme() causes Playwright to skip the test body entirely — no
-        # screenshot is ever taken, so --update-snapshots produces nothing.
-        # Temporarily promote fixme → test so the screenshot body runs and
-        # generates the PNG baselines.  The spec is committed in the next step
-        # so the markers stay removed in the repo (they were only there because
-        # baselines didn't exist yet).
-        run: |
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          sed -i 's/test\.fixme(/test(/g' "$SPEC"
-          echo "Removed test.fixme markers from $SPEC"
-          grep -n "test\.fixme" "$SPEC" || echo "(no remaining test.fixme markers)"
-
-      - name: 'Generate Screenshot Baselines'
-        # CI=true makes webServer start fresh servers (reuseExistingServer:false)
-        # and sets workers:1, retries:2.
-        run: |
-          npx playwright test "${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}" \
-            --update-snapshots \
-            --project=chromium
+      # Temporary, on a throwaway branch only: runs the spec against what is
+      # committed, writes and pushes nothing.
+      - name: 'Run the spec, changing nothing'
         env:
           CI: 'true'
-
-      - name: 'Commit and Push Baselines'
-        env:
-          # Disable Husky so lint-staged does not run during git commit and
-          # leave the working tree dirty (which breaks git pull --rebase).
-          HUSKY: '0'
+          SPEC: ${{ github.event.inputs.spec }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          case "$SPEC" in
+            tests/e2e/accessibility.spec.ts) project=a11y ;;
+            tests/e2e/baseline/baseline-screenshots.spec.ts) project=baseline ;;
+            *) project=chromium ;;
+          esac
+          npx playwright test "$SPEC" --project="$project" --reporter=list,html
 
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          SPEC_SHORT=$(basename "$SPEC" .spec.ts)
-
-          # Stage snapshot directories (new .png files + any updates)
-          # Use --ignore-errors so the command doesn't fail if a glob expands to nothing
-          git add -- tests/e2e/*-snapshots/ 2>/dev/null || true
-          # Also stage the spec (test.fixme markers have been removed)
-          git add -- "$SPEC"
-
-          if git diff --staged --quiet; then
-            echo "No new or changed baselines — snapshots already up to date."
-          else
-            git commit -m "chore(e2e): generate Linux/chromium baselines + remove test.fixme for ${SPEC_SHORT} [skip ci]"
-
-            git pull --rebase --autostash origin master
-            # --no-verify: skip Husky pre-push Jest suite in CI
-            git push --no-verify
-            echo "Baselines committed and pushed."
-          fi
+      - name: 'Keep the pictures and reports'
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scan-results
+          path: |
+            test-results/
+            playwright-report/
+            tests/e2e/baseline/__screenshots__/
+          if-no-files-found: ignore
+          retention-days: 3
