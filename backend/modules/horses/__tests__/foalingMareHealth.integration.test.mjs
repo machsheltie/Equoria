@@ -10,11 +10,12 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { createFoalFromPregnancy } from '../services/foalingService.mjs';
+import { createFoalFromPregnancy, runFoalingJob } from '../services/foalingService.mjs';
+import { createHorse } from '../services/horseCreation.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
-import { horseHealthGrade } from '../../../utils/horseHealth.mjs';
+import { getFeedHealth, horseHealthGrade } from '../../../utils/horseHealth.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -216,5 +217,100 @@ describe('the foal is born with the mare health and hunger (Equoria-w4ivy)', () 
     const { foal } = await foalWith(dam.id);
     const born = await prisma.horse.findUnique({ where: { id: foal.id } });
     expect(born.hungerSince?.getTime()).toBe(hungerSince.getTime());
+  });
+});
+
+// Equoria-oyled: the nightly job saved an Excellent newborn for a mare whose fresh dates hid a
+// Bad vet finding, and a vet date of today for a mare who was never vetted.
+describe('the nightly foaling job saves the mare health and hunger on the newborn (Equoria-oyled)', () => {
+  async function bornTonight(dam) {
+    const { errors } = await runFoalingJob();
+    expect(errors.filter(error => error.damId === dam.id)).toEqual([]);
+    const born = await prisma.horse.findFirstOrThrow({ where: { damId: dam.id } });
+    const damAtFoaling = await prisma.horse.findUniqueOrThrow({ where: { id: dam.id } });
+    return { born, damAtFoaling };
+  }
+
+  it.each(['Injured', 'Bad'])(
+    'fresh dates and a standing %s finding: a Bad newborn, without the injury',
+    async finding => {
+      const dam = await pregnantMare(`night-${finding}`, {
+        healthStatus: finding,
+        lastVettedDate: vettedDaysAgo(0),
+        lastFedDate: new Date(),
+      });
+      const { born, damAtFoaling } = await bornTonight(dam);
+      expect(horseHealthGrade(damAtFoaling)).toBe('bad');
+      expect(horseHealthGrade(born)).toBe('bad');
+      expect(born.healthStatus).toBe('Bad');
+      expect(getFeedHealth(born)).toBe('Excellent');
+      expect(born.lastVettedDate).toEqual(damAtFoaling.lastVettedDate);
+      expect(born.lastFedDate).toEqual(damAtFoaling.lastFedDate);
+    },
+  );
+
+  it('a mare never vetted: the newborn has no vet date either, and is Bad like her', async () => {
+    const dam = await pregnantMare('night-unvetted', { lastVettedDate: null, lastFedDate: new Date() });
+    const { born, damAtFoaling } = await bornTonight(dam);
+    expect(damAtFoaling.lastVettedDate).toBeNull();
+    expect(born.lastVettedDate).toBeNull();
+    expect(horseHealthGrade(damAtFoaling)).toBe('bad');
+    expect(horseHealthGrade(born)).toBe('bad');
+    expect(getFeedHealth(born)).toBe('Excellent');
+  });
+
+  it('Bad from hunger on top of an old vet visit is not saved as a vet finding: feeding the newborn lifts it', async () => {
+    const dam = await pregnantMare('night-hungry', {
+      lastVettedDate: vettedDaysAgo(17),
+      lastFedDate: new Date(Date.now() - 10 * dayMs),
+    });
+    const { born, damAtFoaling } = await bornTonight(dam);
+    expect(horseHealthGrade(damAtFoaling)).toBe('bad');
+    expect(horseHealthGrade(born)).toBe('bad');
+    expect(getFeedHealth(born)).toBe('Bad');
+    expect(horseHealthGrade({ ...born, hungerSince: new Date() })).toBe('good');
+  });
+});
+
+describe('what a direct foaling call may leave out or choose (Equoria-oyled)', () => {
+  it('reads the mare finding from her row when the snapshot leaves it out', async () => {
+    const dam = await pregnantMare('snapshot', {
+      healthStatus: 'Injured',
+      lastVettedDate: vettedDaysAgo(0),
+      lastFedDate: new Date(),
+    });
+    const { healthStatus: _omitted, ...damSnapshot } = dam;
+    const { foal, breedingAnalysis } = await foalWith(dam.id, { damSnapshot });
+    expect(breedingAnalysis.damHealthGrade).toBe('bad');
+    expect(horseHealthGrade(foal)).toBe('bad');
+  });
+
+  it.each([
+    ['a Bad finding', { healthStatus: 'Injured', lastVettedDate: vettedDaysAgo(0) }],
+    ['no vet date', { lastVettedDate: null }],
+  ])('an explicit Excellent wins over a mare with %s', async (label, care) => {
+    const dam = await pregnantMare(`override-${label.replaceAll(' ', '-')}`, { lastFedDate: new Date(), ...care });
+    const { foal } = await foalWith(dam.id, { healthStatus: 'Excellent' });
+    const born = await prisma.horse.findUniqueOrThrow({ where: { id: foal.id } });
+    expect(born.healthStatus).toBe('Excellent');
+    expect(horseHealthGrade(born)).toBe('excellent');
+  });
+});
+
+describe('createHorse and the vet date (Equoria-oyled)', () => {
+  it('a caller that names no vet date still gets a horse vetted today; an explicit null stays null', async () => {
+    const newHorse = {
+      ...fixtureColor(),
+      age: 3,
+      dateOfBirth: gameCalendarDate(new Date(), -3 * 7),
+      sex: 'Mare',
+      breedId,
+      userId: testUser.id,
+    };
+    const unnamed = await createHorse({ ...newHorse, name: `${fixturePrefix}-NoDate-${tag}` });
+    const never = await createHorse({ ...newHorse, name: `${fixturePrefix}-Null-${tag}`, lastVettedDate: null });
+    expect(unnamed.lastVettedDate).not.toBeNull();
+    expect(unnamed.healthStatus).toBe('Excellent');
+    expect(never.lastVettedDate).toBeNull();
   });
 });
