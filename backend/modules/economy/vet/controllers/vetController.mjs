@@ -188,9 +188,9 @@ export async function bookVetAppointment(req, res) {
 
     // Charge and record the service atomically (Equoria-6g8wm: the shared
     // debitMoneyOrThrow helper is the only correct check-then-debit shape). The
-    // horse change is a guarded compare-and-swap on the state read above, so two
-    // concurrent clicks cannot buy the same service twice: the loser matches no
-    // row and its debit rolls back with the thrown error.
+    // horse is locked and read again before it is changed, so two concurrent
+    // clicks cannot buy the same service twice: the loser sees the first one's
+    // work and its debit rolls back with the thrown error.
     // Date-only column: store the Eastern calendar date of the visit.
     const isPanel = service.id === geneticTestingId;
     const updateData = isPanel
@@ -230,9 +230,16 @@ export async function bookVetAppointment(req, res) {
             metadata: { horseId, serviceId },
           });
           // The "already done" test reads the horse AFTER the debit's User row lock,
-          // so concurrent bookings by one owner serialise and cannot both pass it.
+          // so concurrent bookings by one owner serialise and cannot both pass it, and
+          // under the horse's own row lock, so nothing the fee depends on (a foaling, her
+          // vet date) can change between this read and the write. FOR NO KEY UPDATE, the
+          // lock the write takes anyway, at the same place in the order: User, burn
+          // account, Horse.
           // Owner ruling 2026-10-26: nothing left to gain means 409 and no charge
           // (the thrown error rolls the debit back).
+          await tx.$queryRaw`
+            SELECT "id" FROM "horses"
+            WHERE "id" = ${horseId} AND "userId" = ${userId} FOR NO KEY UPDATE`;
           const fresh = await tx.horse.findFirst({ where: { id: horseId, userId } });
           if (!fresh) {
             throw new AlreadyDoneError('missing');
