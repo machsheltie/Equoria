@@ -16,6 +16,18 @@
   white-space: normal;
 }
 
+@media (max-width: 639px) {
+  .my-club-president-action {
+    min-width: 44px;
+    min-height: max(44px, 2.25rem);
+  }
+
+  /* The button itself provides the full phone target. */
+  button.my-club-president-action::after {
+    content: none;
+  }
+}
+
 /* The way from the clubs by members to the clubs by wins: a 44px target. */
 .clubs-by-wins-link {
   display: inline-flex;

@@ -93,7 +93,7 @@ export const MyClubTab: React.FC = () => {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      className="my-club-parade-action"
+                      className="my-club-president-action my-club-parade-action"
                       onClick={() => setParadeClubId(paradeClubId === m.club.id ? null : m.club.id)}
                       aria-expanded={paradeClubId === m.club.id}
                       data-testid={`club-parade-toggle-${m.club.id}`}
@@ -107,6 +107,7 @@ export const MyClubTab: React.FC = () => {
                       type="button"
                       variant="secondary"
                       size="sm"
+                      className="my-club-president-action"
                       onClick={() => setTransferMembership(m)}
                       data-testid={`transfer-leadership-btn-${m.club.id}`}
                       title="Transfer Leadership"

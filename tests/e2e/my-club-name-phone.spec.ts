@@ -68,17 +68,8 @@ async function expectPhoneLayout(panel: Locator, club: Club): Promise<void> {
       row.querySelector<HTMLButtonElement>(`[data-testid="club-parade-toggle-${id}"]`)!,
       row.querySelector<HTMLButtonElement>(`[data-testid="transfer-leadership-btn-${id}"]`)!,
     ];
-    const touchRects = buttons.map((button) => {
-      const rect = button.getBoundingClientRect();
-      const reach = getComputedStyle(button, '::after');
-      return {
-        top: rect.top + parseFloat(reach.top),
-        bottom: rect.bottom - parseFloat(reach.bottom),
-        left: rect.left + parseFloat(reach.left),
-        right: rect.right - parseFloat(reach.right),
-      };
-    });
-    const [parade, transfer] = touchRects;
+    const buttonRects = buttons.map((button) => button.getBoundingClientRect());
+    const [parade, transfer] = buttonRects;
     return {
       // Tolerate a fractional CSS pixel in the panel's rounded clientWidth.
       wideEnough: nameBox.getBoundingClientRect().width + 1 >= minimumNameWidth,
@@ -95,18 +86,40 @@ async function expectPhoneLayout(panel: Locator, club: Club): Promise<void> {
           painted.bottom <= bounds.bottom
         );
       }),
-      targetsFit: touchRects.every(
+      targetsFit: buttonRects.every(
         (rect) =>
           rect.top >= panelRect.top &&
           rect.bottom <= panelRect.bottom &&
           rect.left >= panelRect.left &&
           rect.right <= panelRect.right &&
-          rect.bottom - rect.top >= 44 &&
-          rect.right - rect.left >= 44
+          rect.height >= 44 &&
+          rect.width >= 44
       ),
       targetsDoNotOverlap: parade.right <= transfer.left || parade.bottom <= transfer.top,
     };
   }, club.id);
+  for (const testId of [`club-parade-toggle-${club.id}`, `transfer-leadership-btn-${club.id}`]) {
+    const missedEdges = await panel.getByTestId(testId).evaluate((button) => {
+      // Center each action so fixed navigation stays clear of the probe points.
+      button.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const rect = button.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      // Probe half a CSS pixel inside each edge of the required 44px target.
+      const edgeOffset = 21.5;
+      const edges = {
+        top: [centerX, centerY - edgeOffset],
+        bottom: [centerX, centerY + edgeOffset],
+        left: [centerX - edgeOffset, centerY],
+        right: [centerX + edgeOffset, centerY],
+      };
+      return Object.entries(edges).flatMap(([edge, [x, y]]) => {
+        const hit = document.elementFromPoint(x, y);
+        return button.contains(hit) ? [] : [{ edge, x, y, hit: hit?.outerHTML.slice(0, 160) }];
+      });
+    });
+    expect(missedEdges, `${testId} 44px hit target`).toEqual([]);
+  }
   expect(layout).toEqual({
     wideEnough: true,
     nameFits: true,
