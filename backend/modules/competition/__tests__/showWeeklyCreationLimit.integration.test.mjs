@@ -23,14 +23,14 @@ let user;
 let token;
 let csrf;
 
-async function createShowRequest(name) {
+async function createShowRequest(name, texts = {}) {
   return request(app)
     .post('/api/v1/shows/create')
     .set('Origin', 'http://localhost:3000')
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
     .set('Authorization', `Bearer ${token}`)
-    .send({ name, discipline: 'Dressage' });
+    .send({ name, discipline: 'Dressage', ...texts });
 }
 
 function showRow(name, createdAt) {
@@ -132,5 +132,50 @@ describe('POST /api/v1/shows/create enforces ten per game-time week', () => {
 
     expect(results.map(r => r.status).sort()).toEqual([201, 409, 409]);
     expect(await prisma.show.count({ where: { createdByUserId: user.id } })).toBe(10);
+  });
+});
+
+describe('a player show name and description have a length limit (Equoria-g8g7t)', () => {
+  const marker = 'Zq9RefusedText';
+  const hostNow = async () => ({
+    money: (await prisma.user.findUnique({ where: { id: user.id }, select: { money: true } })).money,
+    shows: await prisma.show.count({ where: { createdByUserId: user.id } }),
+  });
+
+  it('takes a name of 100 and a description of 500 characters', async () => {
+    await prisma.show.deleteMany({ where: { createdByUserId: user.id } });
+    const name = `TestFixture-wk-${uid()}`.padEnd(100, 'n');
+    const description = 'd'.repeat(500);
+
+    const res = await createShowRequest(name, { description });
+
+    expect(res.status).toBe(201);
+    const saved = await prisma.show.findFirst({ where: { createdByUserId: user.id } });
+    expect(saved).toMatchObject({ name, description });
+  });
+
+  it.each([
+    ['a name one character over', { name: marker.padEnd(101, 'n') }],
+    ['a name that is a number', { name: 7 }],
+    ['a name that is a list', { name: [marker] }],
+    ['a name that is an object', { name: { text: marker } }],
+    ['a name with a zero character', { name: `${marker}\u0000` }],
+    ['a name with half an emoji', { name: `${marker}\ud83d` }],
+    ['a description one character over', { description: marker.padEnd(501, 'd') }],
+    ['a description that is a number', { description: 7 }],
+    ['a description that is a list', { description: [marker] }],
+    ['a description that is an object', { description: { text: marker } }],
+    ['a description with a zero character', { description: `${marker}\u0000` }],
+    ['a description with half an emoji', { description: `${marker}\ud83d` }],
+  ])('refuses %s: no coins move and no weekly show is used', async (_what, wrong) => {
+    await prisma.show.deleteMany({ where: { createdByUserId: user.id } });
+    const before = await hostNow();
+
+    // A fee of 10 would take a prize of 100 from the host.
+    const res = await createShowRequest(`TestFixture-wk-${uid()}`, { entryFee: 10, ...wrong });
+
+    expect(res.status).toBe(400);
+    expect(res.text).not.toContain(marker);
+    expect(await hostNow()).toEqual(before);
   });
 });

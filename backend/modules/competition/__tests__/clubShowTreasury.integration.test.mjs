@@ -26,7 +26,11 @@
 
 import { describe, it, expect, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
@@ -654,4 +658,60 @@ describe('a short field returns the unpaid part of a club prize to the club (Equ
     expect(await treasuryOf(club.id)).toBe(95_000);
     expect((await prisma.show.findUnique({ where: { id: show.id } })).prizeEscrow).toBe(0);
   }, 90_000);
+});
+
+describe('a club show name and description have a length limit (Equoria-g8g7t)', () => {
+  const marker = 'Zq9RefusedText';
+
+  /** The president's request to the real route; a show it makes is recorded for cleanup. */
+  async function askForShow({ club, president }, texts) {
+    const token = generateTestToken({ id: president.id, email: president.email, role: 'user' });
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+    const res = await request(app)
+      .post('/api/v1/shows/club')
+      .set('Origin', 'http://localhost:3000')
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ clubId: club.id, name: `${prefix}-${uid()}`, discipline: 'Dressage', ...texts });
+    const made = await prisma.show.findMany({ where: { createdByClubId: club.id }, select: { id: true } });
+    showIds.push(...made.map(show => show.id));
+    return { res, made };
+  }
+
+  it('takes a name of 100 and a description of 500 characters', async () => {
+    const name = `${prefix}-${uid()}`.padEnd(100, 'n');
+    const description = 'd'.repeat(500);
+
+    const { res, made } = await askForShow(await makeClub(), { name, description });
+
+    expect(res.status).toBe(201);
+    expect(await prisma.show.findUnique({ where: { id: made[0].id } })).toMatchObject({ name, description });
+  });
+
+  it.each([
+    ['a name one character over', { name: marker.padEnd(101, 'n') }],
+    ['a name that is a number', { name: 7 }],
+    ['a name that is a list', { name: [marker] }],
+    ['a name that is an object', { name: { text: marker } }],
+    ['a name with a zero character', { name: `${marker}\u0000` }],
+    ['a name with half an emoji', { name: `${marker}\ud83d` }],
+    ['a description one character over', { description: marker.padEnd(501, 'd') }],
+    ['a description that is a number', { description: 7 }],
+    ['a description that is a list', { description: [marker] }],
+    ['a description that is an object', { description: { text: marker } }],
+    ['a description with a zero character', { description: `${marker}\u0000` }],
+    ['a description with half an emoji', { description: `${marker}\ud83d` }],
+  ])('refuses %s: the treasury keeps its coins and no show is made', async (_what, wrong) => {
+    const members = await makeClub();
+    const escrowBefore = await escrowAccountBalance();
+
+    const { res, made } = await askForShow(members, wrong);
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('invalidClubShow');
+    expect(res.text).not.toContain(marker);
+    expect(made).toEqual([]);
+    expect(await treasuryOf(members.club.id)).toBe(100_000);
+    expect(await escrowAccountBalance()).toBe(escrowBefore);
+  });
 });
