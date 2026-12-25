@@ -43,7 +43,7 @@ let testHorseRecentTraining;
 // Equoria-h40y6: every fixture's cleanup is registered the moment it exists, scoped
 // to this suite's own user and breed ids, so a setup that fails part-way still
 // removes what it created (the old afterAll read testHorseAdult.id and threw before
-// deleting anything, leaking the TrainingTestBreed_* row and its first horse).
+// deleting anything, leaking the TestFixture-TrainingBreed_* row and its first horse).
 const cleanup = createCleanupTracker();
 
 // A fresh 4 game-year-old horse with a trainer, owned by the suite's user. Tests that
@@ -94,10 +94,11 @@ describe('🏋️ UNIT: Training Controller - Horse Training Business Logic', ()
     cleanup.add(() => prisma.user.deleteMany({ where: { id: testUserId } }), 'user');
 
     // Create test breed (required for foreign key constraint)
-    // Use a unique name to avoid collisions with parallel test suites
+    // Unique, and with the TestFixture- prefix: marketplaceController.test reads every
+    // breed and may run beside this suite (Equoria-xvmhs)
     const testBreed = await prisma.breed.create({
       data: {
-        name: `TrainingTestBreed_${timestamp}`,
+        name: `TestFixture-TrainingBreed_${timestamp}`,
         description: 'Test breed for training tests',
       },
     });
