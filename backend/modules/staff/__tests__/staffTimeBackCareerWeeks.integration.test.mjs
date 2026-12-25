@@ -55,6 +55,7 @@ import {
   restoreHold,
   snapshotHold,
   toMinute,
+  untilRecordCoversThisMinute,
 } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
@@ -179,27 +180,6 @@ const changesOf = (timeBackId, tableName, rows) =>
     where: { timeBackId, tableName, rowId: { in: rows.map(r => String(r.id)) } },
     select: { rowId: true, oldValue: true, newValue: true },
   });
-
-/** Since when the career-week record is complete (the ledger's one row), in ms. */
-async function recordStartMs() {
-  const [{ completeSince }] = await prisma.$queryRaw`
-    SELECT "completeSince" FROM "staff_career_tick_ledger" WHERE "id" = 1`;
-  return completeSince.getTime();
-}
-
-/**
- * A window starts on a whole minute, and only a window starting inside the
- * career-week record gives career weeks back. On a database migrated this very
- * minute (CI migrates just before the run) the record began after this
- * minute's start: wait for the next minute, so the pass's window lies inside it.
- */
-async function untilRecordCoversThisMinute() {
-  const from = Math.ceil((await recordStartMs()) / minute) * minute;
-  const wait = from - Date.now();
-  if (wait > 0) {
-    await new Promise(resolve => setTimeout(resolve, wait));
-  }
-}
 
 /**
  * Run one weekly pass through a real monitor, and give back the window of

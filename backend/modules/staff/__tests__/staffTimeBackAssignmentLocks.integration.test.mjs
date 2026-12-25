@@ -30,7 +30,14 @@ import { setJobHold } from '../services/jobHoldService.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { applyTimeBack, undoTimeBack } from '../services/timeBackService.mjs';
 import { createUserFactory, startEmailCapture, stopEmailCapture, uid } from './helpers/staffFixtures.mjs';
-import { actionCodesFor, easternWall, restoreHold, snapshotHold, toMinute } from './helpers/timeBackFixtures.mjs';
+import {
+  actionCodesFor,
+  easternWall,
+  restoreHold,
+  snapshotHold,
+  toMinute,
+  untilRecordCoversThisMinute,
+} from './helpers/timeBackFixtures.mjs';
 
 const minute = 60_000;
 const day = 86_400_000;
@@ -97,12 +104,7 @@ const undo = async timeBackId => undoTimeBack({ actor: owner, timeBackId, proof:
 
 /** The minutes around now, once the career-week record covers them (staffTimeBackCareerWeeks). */
 async function windowAroundNow() {
-  const [{ completeSince }] = await prisma.$queryRaw`
-    SELECT "completeSince" FROM "staff_career_tick_ledger" WHERE "id" = 1`;
-  const covered = Math.ceil(completeSince.getTime() / minute) * minute - Date.now();
-  if (covered > 0) {
-    await new Promise(resolve => setTimeout(resolve, covered));
-  }
+  await untilRecordCoversThisMinute();
   const start = toMinute(Date.now());
   const end = new Date(start.getTime() + 3 * minute);
   return {
@@ -202,6 +204,7 @@ describe.each(['groom', 'trainer'])('the Owner’s time-back while a %s is let g
       expect(race.secondWhileHeld).toBe('queued');
       expect(await kind.assignment(member)).toMatchObject({ isActive: false });
       expect(await startedAt(kind, member)).toBe(before + 3 * minute);
+      expect(applied.value.summary.unprovableCounters).toEqual([]);
       // A trainer let go has retired, and a retired staff member keeps their weeks.
       const keepsWeek = kindName === 'trainer' && !timeBackFirst;
       expect(await kind.weeks(member)).toBe(keepsWeek ? careerWeeks + 1 : careerWeeks);

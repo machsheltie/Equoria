@@ -6,6 +6,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { expect } from '@jest/globals';
 import prisma from '../../../../../packages/database/prismaClient.mjs';
+import { waitUntilClock } from '../../../../__tests__/helpers/waitUntilClock.mjs';
 import { gameDateParts } from '../../../../utils/gameTime.mjs';
 import { post, staffApi } from './staffFixtures.mjs';
 
@@ -42,6 +43,14 @@ export function easternWall(instant) {
 
 /** An instant truncated to the whole minute (what a wall-clock text can express). */
 export const toMinute = ms => new Date(Math.floor(ms / 60_000) * 60_000);
+
+/** Wait for the first whole minute covered by the career-week record. */
+export async function untilRecordCoversThisMinute() {
+  const [{ completeSince }] = await prisma.$queryRaw`
+    SELECT "completeSince" FROM "staff_career_tick_ledger" WHERE "id" = 1`;
+  const firstCoveredMinute = Math.ceil(completeSince.getTime() / 60_000) * 60_000;
+  await waitUntilClock(firstCoveredMinute);
+}
 
 /** The current hold row, to put back exactly as it was after a suite. */
 export async function snapshotHold() {
