@@ -2,6 +2,9 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Wild Bay (Equoria-g3xl4, owner ruling Q-DESK-1133 A, 2026-12-24): as rare as in other bay breeds. A+ is 1% of A/A
+-- and of A/a with no A+/A+ founder, as for every other breed (Equoria-j6cg4), and Bay has no wild birth shade.
+-- Game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Adaev', 'Endurance', $json${
   "allowedAlleles": {
@@ -28,7 +31,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.25, "E/e": 0.45, "E/E": 0.30},
-    "A_Agouti": {"a/a": 0.2385, "A/a": 0.3433, "A/A": 0.1831, "A/At": 0.0916, "At/At": 0.0114, "At/a": 0.0858, "A+/A+": 0.002, "A+/A": 0.012, "A+/a": 0.0323},
+    "A_Agouti": {"a/a": 0.25, "A/a": 0.3564, "A/A": 0.19008, "A/At": 0.096, "At/At": 0.012, "At/a": 0.09, "A+/A": 0.00192, "A+/a": 0.0036},
     "Cr_Cream": {"n/n": 0.910, "n/Cr": 0.080, "Cr/Cr": 0.010},
     "D_Dun": {"D/D": 0.05, "D/nd1": 0.17, "D/nd2": 0.18, "nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.35},
     "Z_Silver": {"n/n": 1.0},
@@ -63,14 +66,14 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 522, "status": "derived"},
+    "bayBlackDistribution": {"value": 541, "status": "derived"},
     "sooty": {"value": 423, "status": "derived"},
     "pangare": {"value": 383, "status": "derived"},
     "flaxen": {"value": 372, "status": "derived"}
   },
   "shadeBias": {
     "Chestnut": {"light": 0.2, "medium": 0.2, "dark": 0.2, "golden": 0.2, "standard": 0.2},
-    "Bay": {"light": 0.143, "standard": 0.143, "dark": 0.143, "honey": 0.143, "copper": 0.143, "blood": 0.143, "wild": 0.143},
+    "Bay": {"light": 0.167, "standard": 0.167, "dark": 0.167, "honey": 0.167, "copper": 0.167, "blood": 0.167},
     "Seal Brown": {"standard": 0.167, "dark": 0.167, "light": 0.167, "black": 0.167, "mahogany": 0.167, "chocolate": 0.167},
     "Black": {"standard": 0.5, "faded": 0.5},
     "Palomino": {"pale": 0.167, "golden": 0.167, "copper": 0.167, "classic": 0.167, "chocolate": 0.167, "isabella": 0.167},
