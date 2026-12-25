@@ -24,12 +24,14 @@ import {
   getShowMetadata,
   getShowEntriesWithHorseStats,
 } from '../services/competitionRouteQueries.mjs';
+import { listMajorEvents } from '../controllers/majorEventsController.mjs';
 import { listOpenShows } from '../controllers/openShowsController.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 
 const router = express.Router();
 
 router.get('/', queryRateLimiter, auth, listOpenShows);
+router.get('/major-events', queryRateLimiter, auth, listMajorEvents);
 
 /**
  * POST /enter-show — REMOVED (Equoria-kacla, 410 Gone)

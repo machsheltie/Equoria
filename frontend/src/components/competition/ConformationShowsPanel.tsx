@@ -28,7 +28,7 @@ import { horsesForActiveBarn } from './activeBarnHorseFilter';
 import '@/styles/conformationShows.css';
 
 interface SelectedEntry {
-  show: { id: number; name: string; entryFee: number };
+  show: { id: number; name: string; entryFee: number; requirement?: string; prizeNote?: string };
   horse: { id: number; name: string; sex?: string };
 }
 
@@ -173,7 +173,13 @@ const ConformationShowsPanel = (): JSX.Element => {
   const openEntryModal = () => {
     if (!show || !horse) return;
     setEntry({
-      show: { id: show.id, name: show.name, entryFee: show.entryFee },
+      show: {
+        id: show.id,
+        name: show.name,
+        entryFee: show.entryFee,
+        requirement: show.requirement,
+        prizeNote: show.prizeNote,
+      },
       horse: { id: horse.id, name: horse.name, sex: horse.sex },
     });
   };
@@ -300,6 +306,7 @@ const ConformationShowsPanel = (): JSX.Element => {
               >
                 <div className="conformation-tab__show-words">
                   <div className="conformation-tab__show-name">{s.name}</div>
+                  {s.requirement && <div>{s.requirement}</div>}
                   <div className="conformation-tab__quiet">
                     {competitionDisciplineLabel(s.discipline)} · {formatDate(s.date)}
                   </div>

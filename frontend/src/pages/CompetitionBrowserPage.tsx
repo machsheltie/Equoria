@@ -37,6 +37,7 @@ import CompetitionDetailModal, {
   type Competition as ModalCompetition,
 } from '@/components/competition/CompetitionDetailModal';
 import ConformationShowsPanel from '@/components/competition/ConformationShowsPanel';
+import MajorEventsPanel, { type OpenableShow } from '@/components/competition/MajorEventsPanel';
 import ParadeShowsPanel from '@/components/competition/ParadeShowsPanel';
 import CreateShowDialog from '@/components/competition/CreateShowDialog';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { SectionLoading, ErrorState } from '@/components/ui/state';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
 import { useShowField } from '@/hooks/api/useShowField';
+import { useMajorEvents } from '@/hooks/api/useMajorEvents';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { horsesForActiveBarn } from '@/components/competition/activeBarnHorseFilter';
 
@@ -54,8 +56,10 @@ import { horsesForActiveBarn } from '@/components/competition/activeBarnHorseFil
 // state lives in the ?tab= search param so /conformation-shows can redirect
 // to /competitions?tab=conformation and deep-link straight to the panel.
 // Equoria-6y89o: Parades are the third tab (?tab=parades).
-type BrowserTab = 'ridden' | 'conformation' | 'parades';
-const otherTabs: readonly BrowserTab[] = ['conformation', 'parades'];
+// Equoria-3siaj.6: Qualifiers & Championships are the fourth (?tab=major), only while the
+// program holds something.
+type BrowserTab = 'ridden' | 'conformation' | 'parades' | 'major';
+const otherTabs: readonly BrowserTab[] = ['conformation', 'parades', 'major'];
 const pageSize = 20;
 const uncheckedHorse =
   "We haven't checked this horse for this show yet. Close this window and open it again.";
@@ -246,7 +250,15 @@ const CompetitionBrowserPage = (): JSX.Element => {
   }, [horseQueryParam, horses, setSearchParams]);
 
   const tabParam = searchParams.get('tab') as BrowserTab | null;
-  const activeTab: BrowserTab = tabParam && otherTabs.includes(tabParam) ? tabParam : 'ridden';
+  const majorEvents = useMajorEvents();
+  // A link to the program waits for its answer; an empty program has no tab.
+  const showMajorTab = majorEvents.data
+    ? majorEvents.data.weeks.length > 0 || majorEvents.data.next.length > 0
+    : majorEvents.isError || tabParam === 'major';
+  const activeTab: BrowserTab =
+    tabParam && otherTabs.includes(tabParam) && (tabParam !== 'major' || showMajorTab)
+      ? tabParam
+      : 'ridden';
   const selectTab = useCallback(
     (tab: BrowserTab) => {
       setSearchParams(
@@ -301,26 +313,30 @@ const CompetitionBrowserPage = (): JSX.Element => {
     setPage(1);
   }, []);
 
+  const openShow = useCallback((show: OpenableShow) => {
+    setSelectedCompetition({
+      id: show.id,
+      name: show.name,
+      discipline: show.discipline,
+      date: show.date,
+      prizePool: show.prizePool,
+      entryFee: show.entryFee,
+      description: show.description,
+      location: show.location,
+      currentParticipants: show.currentEntries,
+      levelMin: show.levelMin,
+      levelMax: show.levelMax,
+      requirement: show.requirement,
+      prizeNote: show.prizeNote,
+    });
+    setEntryError(undefined);
+  }, []);
   const handleCompetitionClick = useCallback(
     (competitionId: number) => {
       const found = (data ?? []).find((c) => c.id === competitionId);
-      if (!found) return;
-      setSelectedCompetition({
-        id: found.id,
-        name: found.name,
-        discipline: found.discipline,
-        date: found.date,
-        prizePool: found.prizePool,
-        entryFee: found.entryFee,
-        description: found.description,
-        location: found.location,
-        currentParticipants: found.currentEntries,
-        levelMin: found.levelMin,
-        levelMax: found.levelMax,
-      });
-      setEntryError(undefined);
+      if (found) openShow(found);
     },
-    [data]
+    [data, openShow]
   );
 
   const handleEnterCompetition = useCallback(
@@ -352,6 +368,11 @@ const CompetitionBrowserPage = (): JSX.Element => {
       <TabsTrigger value="parades" data-testid="tab-parades">
         Parades
       </TabsTrigger>
+      {showMajorTab && (
+        <TabsTrigger value="major" data-testid="tab-major">
+          Qualifiers &amp; Championships
+        </TabsTrigger>
+      )}
     </TabsList>
   );
 
@@ -423,6 +444,11 @@ const CompetitionBrowserPage = (): JSX.Element => {
           <TabsContent value="parades" data-testid="parades-tab-panel">
             <ParadeShowsPanel />
           </TabsContent>
+          {showMajorTab && (
+            <TabsContent value="major" data-testid="major-tab-panel">
+              <MajorEventsPanel onOpenShow={openShow} horses={entryHorses} />
+            </TabsContent>
+          )}
           <TabsContent value="ridden" data-testid="ridden-tab-panel">
             {/* Hosting a show (Equoria-oey96.13): the one gold action on this tab; the
                 entry flow's gold action lives in its own dialog. */}

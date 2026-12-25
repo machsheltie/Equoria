@@ -80,7 +80,11 @@ export function isGameHeldConformationShow(show) {
 const nobodyMade = show => !show.hostUserId && !show.createdByUserId && !show.createdByClubId;
 
 /** The event classes whose entry fees are their prize (Q-DESK-1062). */
-const majorEventClasses = Object.freeze(['qualifier', 'championship', 'prestigeInvitational']);
+export const majorEventClasses = Object.freeze([
+  'qualifier',
+  'championship',
+  'prestigeInvitational',
+]);
 
 /**
  * True for a Qualifier, Championship or Prestige Invitational the game holds (Equoria-3siaj.4).

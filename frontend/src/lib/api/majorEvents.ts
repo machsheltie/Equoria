@@ -1,0 +1,59 @@
+/**
+ * The Arena's program of Qualifiers, Championships and Invitationals (Equoria-3siaj.6):
+ * GET /api/v1/competition/major-events (backend/modules/competition/services/majorEventsView.mjs).
+ */
+
+import { apiClient } from '../http/apiClient.js';
+
+/** One event on a line of the program. Every word in it comes from the server. */
+export interface MajorEvent {
+  showId: number;
+  name: string;
+  /** "Qualifier", "Championship", "Prestige Invitational" or "Premier Invitational". */
+  kind: string;
+  /** The Prestige rank it asks for: "Accomplished". */
+  rank: string;
+  requirement: string;
+  entryFee: number;
+  prizeNote: string;
+  levelMin: number;
+  levelMax: number;
+  entries: number;
+  /** The names of the horses this player entered. */
+  enteredHorses: string[];
+  /** How many of the player's horses hold the rank. */
+  horsesWithRank: number;
+}
+
+export interface MajorEventLine {
+  /** A discipline, or "Conformation". */
+  competition: string;
+  showType: 'ridden' | 'conformation';
+  events: MajorEvent[];
+}
+
+export interface MajorEventWeek {
+  closesAt: string;
+  /** Midnight Eastern of the date the shows run on, a few hours before they do. */
+  runsOn: string;
+  entriesOpen: boolean;
+  lines: MajorEventLine[];
+}
+
+export interface MajorEventOpening {
+  kind: string;
+  rank: string;
+  entryFee: number;
+  /** The Monday it opens, or null when it opens overnight. */
+  opensOn: string | null;
+  opensOvernight: boolean;
+}
+
+export interface MajorEvents {
+  weeks: MajorEventWeek[];
+  next: MajorEventOpening[];
+}
+
+export const majorEventsApi = {
+  get: () => apiClient.get<MajorEvents>('/api/v1/competition/major-events'),
+};

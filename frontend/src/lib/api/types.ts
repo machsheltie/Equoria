@@ -391,6 +391,10 @@ export interface Competition {
   /** The show's level bracket (a hosted show runs one level: levelMin == levelMax). */
   levelMin?: number;
   levelMax?: number;
+  /** The Prestige rank it asks for, in the server's words; absent when it asks for none. */
+  requirement?: string;
+  /** Where the prize comes from, for a show whose entry fees are its prize. */
+  prizeNote?: string;
 }
 
 export interface Discipline {

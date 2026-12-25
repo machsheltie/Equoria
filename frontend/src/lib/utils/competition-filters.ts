@@ -17,6 +17,8 @@
  * 10x the entry fee (owner ruling 2026-10-23), so its buckets are the fee
  * buckets times ten: none = 0, under1000 = 1 to 999, range = 1,000 to 5,000,
  * over5000 = more than 5,000. A show whose payload carries no prize reads as 0.
+ * A Qualifier or Championship stores no prize because its entry fees are the prize:
+ * it carries a prizeNote and is never "no prize" (Equoria-3siaj.6).
  */
 
 import { gameDayIndex } from '@/lib/gameTime';
@@ -45,6 +47,8 @@ export interface FilterableCompetition {
   entryFee: number;
   /** The show's prize in EQ (the list DTO's prizePool). */
   prizePool?: number | null;
+  /** Where the prize comes from, when the entry fees are the prize. */
+  prizeNote?: string;
   closeDate?: string | null;
   entryDeadline?: string | null;
   runDate?: string | null;
@@ -104,10 +108,14 @@ function matchesEntryFee(fee: number, bucket: EntryFeeFilter): boolean {
   }
 }
 
-function matchesPrize(prize: number, bucket: PrizeFilter): boolean {
+function matchesPrize(
+  { prizePool, prizeNote }: FilterableCompetition,
+  bucket: PrizeFilter
+): boolean {
+  const prize = prizePool ?? 0;
   switch (bucket) {
     case 'none':
-      return prize === 0;
+      return prize === 0 && !prizeNote;
     case 'under1000':
       return prize > 0 && prize < 1000;
     case 'range':
@@ -130,6 +138,6 @@ export function applyCompetitionFilters<T extends FilterableCompetition>(
       (wanted === null || disciplineToken(competition.discipline) === wanted) &&
       matchesDateRange(competition, filters.dateRange, now) &&
       matchesEntryFee(competition.entryFee, filters.entryFee) &&
-      matchesPrize(competition.prizePool ?? 0, filters.prize ?? 'all')
+      matchesPrize(competition, filters.prize ?? 'all')
   );
 }

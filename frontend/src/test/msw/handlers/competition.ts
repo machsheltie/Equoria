@@ -45,6 +45,10 @@ export const competitionHandlers = [
       data: { horseId: Number(params.horseId), activeDisciplineTypes: [] },
     })
   ),
+  // Equoria-3siaj.6: no Qualifiers or Championships are set, so the Arena has no tab for them.
+  http.get(`${base}/api/v1/competition/major-events`, () =>
+    HttpResponse.json({ success: true, data: { weeks: [], next: [] } })
+  ),
   http.post(`${base}/api/v1/competition/enter`, () =>
     HttpResponse.json({
       success: true,

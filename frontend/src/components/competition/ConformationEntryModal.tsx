@@ -9,6 +9,9 @@
  * and Q-DESK-991), and this window says which before the fee is paid. The button
  * waits for that answer.
  *
+ * The program of Qualifiers and Championships opens it with no horse yet: it then asks which
+ * horse first (Equoria-3siaj.6).
+ *
  * Backend contract (controller: conformationShowController.mjs):
  *   GET  /api/v1/competition/conformation/eligibility/:horseId?showId=
  *   POST /api/v1/competition/conformation/enter { horseId, groomId, showId }
@@ -20,7 +23,11 @@
  * the real API and renders backend-sourced eligibility reasons verbatim.
  */
 
-import { actionMessageFor, enterShowRefused } from '@/lib/http/actionMessage';
+import {
+  actionMessageFor,
+  enterShowRefusalCodes,
+  enterShowRefused,
+} from '@/lib/http/actionMessage';
 import { type JSX, useRef, useState } from 'react';
 import {
   GameDialog,
@@ -50,11 +57,14 @@ export interface ConformationEntryModalProps {
   /**
    * Show to enter — must be a conformation show. `entryFee` is the server's
    * configured fee, debited on entry (Equoria-mwjst) and shown on the button
-   * that enters (Equoria-wgfbf).
+   * that enters (Equoria-wgfbf). `requirement` and `prizeNote` are the server's
+   * words for a show that asks for a Prestige rank.
    */
-  show: { id: number; name: string; entryFee: number };
-  /** Horse to enter */
-  horse: { id: number; name: string; sex?: string };
+  show: { id: number; name: string; entryFee: number; requirement?: string; prizeNote?: string };
+  /** Horse to enter; null to ask for one of `horses` here */
+  horse: { id: number; name: string; sex?: string } | null;
+  /** The horses to choose from when `horse` is null */
+  horses?: Array<{ id: number; name: string }>;
   /** Optional success callback (entry created) */
   onSuccess?: () => void;
 }
@@ -63,16 +73,19 @@ export default function ConformationEntryModal({
   isOpen,
   onClose,
   show,
-  horse,
+  horse: givenHorse,
+  horses = [],
   onSuccess,
 }: ConformationEntryModalProps): JSX.Element {
   const { user } = useAuth();
   const userId = user?.id;
 
+  const [chosenHorseId, setChosenHorseId] = useState<number | null>(null);
+  const horse = givenHorse ?? horses.find(({ id }) => id === chosenHorseId) ?? null;
   const [groomId, setGroomId] = useState<number | ''>('');
   const [formError, setFormError] = useState<string | null>(null);
 
-  const eligibility = useConformationEligibility(isOpen ? horse.id : null, show.id);
+  const eligibility = useConformationEligibility(isOpen && horse ? horse.id : null, show.id);
   const grooms = useUserGrooms(userId ?? '');
   const enterMutation = useEnterConformationShow();
   // Set at the click itself: a second click can land before the button redraws as busy.
@@ -83,7 +96,7 @@ export default function ConformationEntryModal({
   const eligError = eligibility.error;
 
   const handleSubmit = async () => {
-    if (entering.current) return;
+    if (entering.current || !horse) return;
     setFormError(null);
     if (typeof groomId !== 'number') {
       setFormError('Select a groom to handle this entry.');
@@ -99,7 +112,9 @@ export default function ConformationEntryModal({
       onSuccess?.();
       onClose();
     } catch (err: unknown) {
-      setFormError(actionMessageFor(err, enterShowRefused));
+      setFormError(actionMessageFor(err, enterShowRefused, enterShowRefusalCodes));
+      // The horse may have changed since its answer was read.
+      void eligibility.refetch();
     } finally {
       entering.current = false;
     }
@@ -131,12 +146,43 @@ export default function ConformationEntryModal({
         }}
       >
         <GameDialogHeader>
-          <GameDialogTitle>{`Enter Conformation Show — ${show.name}`}</GameDialogTitle>
+          <GameDialogTitle>
+            {show.requirement ? show.name : `Enter Conformation Show — ${show.name}`}
+          </GameDialogTitle>
         </GameDialogHeader>
 
         <GameDialogBody>
           <div className="conformation-entry">
-            {eligData?.ageClass ? (
+            {show.requirement && <p data-testid="conformation-requirement">{show.requirement}</p>}
+            {show.prizeNote && <p>{show.prizeNote}</p>}
+
+            {!givenHorse && (
+              <div>
+                <label className="conformation-entry__groom-label" htmlFor="conformation-horse">
+                  Horse
+                </label>
+                <select
+                  id="conformation-horse"
+                  value={chosenHorseId ?? ''}
+                  onChange={(e) => {
+                    setChosenHorseId(e.target.value === '' ? null : Number(e.target.value));
+                    setFormError(null);
+                  }}
+                  disabled={enterMutation.isPending || horses.length === 0}
+                  className="conformation-entry__groom"
+                  data-testid="conformation-entry-horse"
+                >
+                  <option value="">Choose a horse</option>
+                  {horses.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {horse && eligData?.ageClass ? (
               <p className="conformation-entry__class" data-testid="conformation-class">
                 <strong className="conformation-entry__horse">{horse.name}</strong>{' '}
                 {eligData.movesUpAtAge != null &&
@@ -145,18 +191,20 @@ export default function ConformationEntryModal({
                 <strong>{eligData.ageClass}</strong>.
               </p>
             ) : (
-              <p className="conformation-entry__class">
-                <strong className="conformation-entry__horse">{horse.name}</strong>
-              </p>
+              horse && (
+                <p className="conformation-entry__class">
+                  <strong className="conformation-entry__horse">{horse.name}</strong>
+                </p>
+              )
             )}
 
-            {eligLoading && (
+            {horse && eligLoading && (
               <p className="conformation-entry__quiet" role="status">
                 Looking up {horse.name}&rsquo;s class&hellip;
               </p>
             )}
 
-            {eligError && (
+            {horse && eligError && (
               <div className="conformation-entry__refusal" role="alert">
                 <p>We couldn&rsquo;t check whether {horse.name} can enter.</p>
                 <Button

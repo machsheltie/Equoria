@@ -24,6 +24,7 @@ import {
 } from '../../../utils/paginationHelper.mjs';
 import { listShowsPaginated } from '../services/competitionRouteQueries.mjs';
 import { maxHorseLevel } from '../rules/competitionLevels.mjs';
+import { majorEventClasses } from '../rules/competitionRewards.mjs';
 import { competitionDisciplines } from '../rules/disciplineRules.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 
@@ -261,6 +262,10 @@ export async function listOpenShows(req, res) {
     }
     if (prize !== null) {
       where.prize = buildPrizeFilter(prize);
+    }
+    if (prize === 'none') {
+      // A major event stores no prize because its entry fees are the prize (Q-DESK-1062).
+      where.prestigeEventClass = { notIn: [...majorEventClasses] };
     }
     if (dateRange !== null) {
       const dateCond = buildDateRangeCondition(dateRange);

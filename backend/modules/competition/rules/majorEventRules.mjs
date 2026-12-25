@@ -90,6 +90,22 @@ const competitions = [
 ];
 const competitionScopeKeys = new Set(competitions.map(show => prestigeScopeOf(show).scopeKey));
 
+/** The kinds of competition that have major events, in the order the program lists them. */
+export const majorEventScopeKeys = Object.freeze([...competitionScopeKeys]);
+
+/**
+ * The first Mondays that count (Q-DESK-771): null means not set, and then that kind never opens.
+ * Equoria-3siaj.7 sets the weekly one and Equoria-3siaj.8 the one of the Invitationals.
+ */
+export const majorEventFirstMondays = Object.freeze({ weekly: null, invitational: null });
+
+/** What players read of each kind, in the order the program lists them. */
+export const majorEventKindFacts = Object.freeze(
+  majorEventKinds.map(({ kind, rankNeeded, entryFee }) =>
+    Object.freeze({ kind, rank: rankWords[rankNeeded], entryFee }),
+  ),
+);
+
 const weekDateFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: gameTimeZone,
   year: 'numeric',
@@ -181,6 +197,27 @@ export function rankNeededFor({ eventClass, occurrenceKey }) {
     throw new Error(`No entry rank is set for event class ${eventClass}`);
   }
   return kindOf(eventClass, isPremierKey(eventClass, occurrenceKey)).rankNeeded;
+}
+
+/**
+ * The kind of a stored major event, as majorEventKindFacts names it. A class or key that no
+ * major event has throws.
+ *
+ * @param {{ eventClass: string, occurrenceKey: string|null }} show - as stored on the show
+ * @returns {string}
+ */
+export function majorEventKindOf({ eventClass, occurrenceKey }) {
+  return kindOf(eventClass, isPremierKey(eventClass, occurrenceKey)).kind;
+}
+
+/**
+ * Where a major event's prize comes from: 50, 30 and 20 of its entry fees (Q-DESK-1062). In
+ * Conformation each age class shares its own horses' fees (Q-DESK-1058).
+ */
+export function majorEventPrizeNote(showType) {
+  return showType === 'conformation'
+    ? "Each age class shares its own horses' entry fees, 50, 30 and 20."
+    : 'All the entry fees go to the placed horses, shared 50, 30 and 20.';
 }
 
 /**

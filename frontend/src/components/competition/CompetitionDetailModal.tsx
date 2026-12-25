@@ -50,6 +50,10 @@ export interface Competition {
   /** The show's level range (Equoria-eb13w). */
   levelMin?: number;
   levelMax?: number;
+  /** The Prestige rank it asks for; such a show puts its fee on the button (Equoria-3siaj.6). */
+  requirement?: string;
+  /** Said in place of the prize amount when the entry fees are the prize. */
+  prizeNote?: string;
 }
 
 /**
@@ -106,6 +110,7 @@ const MoneyAmount = ({ amount }: { amount: number }) => (
 // shared util (was a duplicated, unguarded component-local formatDate).
 import { formatDate } from '@/lib/formatDate';
 import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
+import { entryFeeLabel } from '@/lib/utils/entryFeeLabel';
 import { showLevelLabel } from '@/lib/utils/showLevelLabel';
 import { InlineError } from '@/components/ui/state';
 import '@/styles/showEntry.css';
@@ -197,7 +202,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
           disabled={isSubmitting || cannotEnter}
           pending={isSubmitting}
         >
-          Enter Competition
+          {competition.requirement ? entryFeeLabel(competition.entryFee) : 'Enter Competition'}
         </Button>
       )}
     </div>
@@ -325,9 +330,13 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                     <p className="text-xs text-[var(--gold-light)] uppercase tracking-wider">
                       Total Prize Pool
                     </p>
-                    <p className="text-[var(--text-primary)] font-bold text-lg">
-                      <Currency amount={competition.prizePool} zeroLabel="None" />
-                    </p>
+                    {competition.prizeNote ? (
+                      <p className="show-prize-note">{competition.prizeNote}</p>
+                    ) : (
+                      <p className="text-[var(--text-primary)] font-bold text-lg">
+                        <Currency amount={competition.prizePool} zeroLabel="None" />
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -393,6 +402,11 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                   <p className="show-level" data-testid="show-level">
                     <Medal className="show-level__icon" aria-hidden="true" />
                     {levels}
+                  </p>
+                )}
+                {competition.requirement && (
+                  <p className="show-requirement" data-testid="show-requirement">
+                    {competition.requirement}
                   </p>
                 )}
                 {hasRequirements && (

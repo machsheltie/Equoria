@@ -17,6 +17,20 @@
   color: var(--gold-light);
 }
 
+/* The Prestige rank a show asks for, in line with the levels above it. */
+.show-requirement {
+  margin: 0;
+  padding-left: calc(1rem + var(--space-2));
+  color: var(--text-primary);
+}
+
+/* A sentence in place of the prize amount. */
+.show-prize-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
 .show-entry__note {
   margin: var(--space-2) 0 0;
   font-size: 0.875rem;
