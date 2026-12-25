@@ -259,6 +259,7 @@ const StablePage = () => {
   // On a wide screen the list has the whole width, and the sheet does not open.
   const hasSkip = hasCare && !view.refineOpen && (isCareBeside || !hasCareRoom);
   const barnName = view.ownBarn?.name;
+  const hasHorsesInPanel = !stable.isWaiting && !view.arrival.error && stable.shown.length > 0;
 
   const guard = useSecondClickGuard(view.mode);
   useFocusOpenedHorse(view, panel, !!horses && !stable.isWaiting);
@@ -378,6 +379,9 @@ const StablePage = () => {
               ref={panel}
               value={view.barn}
               className="stable-panel"
+              // Taller than the room between the bars, it cannot be seen whole: the
+              // keyboard goes to the horses themselves, and stops here for words alone.
+              tabIndex={hasHorsesInPanel ? -1 : 0}
               // One of the player's own barns has no tab to be named by.
               {...(barnName ? { 'aria-label': barnName, 'aria-labelledby': undefined } : {})}
               onClick={(event) => {
