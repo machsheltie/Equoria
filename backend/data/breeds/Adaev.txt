@@ -3,7 +3,8 @@
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 -- Wild Bay (Equoria-g3xl4, owner ruling Q-DESK-1133 A, 2026-12-24): as rare as in other bay breeds. A+ is 1% of A/A
--- and of A/a with no A+/A+ founder, as for every other breed (Equoria-j6cg4), and Bay has no wild birth shade.
+-- and of A/a with no A+/A+ founder, the common rule of Equoria-j6cg4 (a few breeds differ, e.g. Abyssinian by its own
+-- ruling), and Bay has no wild birth shade.
 -- Game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Adaev', 'Endurance', $json${
