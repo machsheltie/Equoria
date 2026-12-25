@@ -60,7 +60,7 @@ describe('DashboardLayout page width', () => {
 
   // Old contract: `/` and `/stable` kept their gutters. Q-DESK-1108 A and 1122 A: the
   // stable page fills the width. /stable only passes on to it, on the same ground.
-  it.each(['/', '/stable'])('%s runs from edge to edge on the night ground', (path) => {
+  it.each(['/', '/stable', '/stable/'])('%s runs from edge to edge on the night ground', (path) => {
     const { space, shell } = renderAt(path);
     expect(space).toHaveClass('full-width-page', { exact: true });
     expect(space.children).toHaveLength(1);
