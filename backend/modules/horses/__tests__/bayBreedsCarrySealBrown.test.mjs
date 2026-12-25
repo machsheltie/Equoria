@@ -32,10 +32,11 @@ const sealShadeWeight = 0.167;
 // Exempt: owner-approved At odds of their own (Saddlebred, Morgan, Abaga). The Abaga
 // has no weighted A at all (a/a, At/a, At/At), so it is also outside bayBreeds.
 const ownResearch = new Set(['American Saddlebred', 'Morgan', 'Abaga']);
-// Breeds whose own wild bay odds came first (Q-DESK-649, Q-DESK-941), scaled out of every pair.
-// The Saddlebred and the Morgan left this set with Q-DESK-1098 B (Equoria-jjeol): their wild bay odds are now the
-// ones every other bay breed has.
-const ownWildBay = new Set(['Abyssinian', 'Adaev']);
+// Breeds whose own wild bay odds came first (Q-DESK-649), scaled out of every pair.
+// The Saddlebred and the Morgan left this set with Q-DESK-1098 B (Equoria-jjeol), and the Adaev with Q-DESK-1133 A
+// (2026-12-24, Equoria-g3xl4; authorises this change to an existing test. Old contract: the Adaev kept the odds of
+// Q-DESK-941): their wild bay odds are now the ones every other bay breed has.
+const ownWildBay = new Set(['Abyssinian']);
 // The seeds round each weight to 4 decimals (error e <= 0.00005 per term). The test recovers
 // each breed's original A/A and A/a weight from the rounded new ones, so for A/A the
 // deviation is 0.36*e1 - 0.64*e2 - 0.64*e3, at most 0.000082; the largest seed deviation
