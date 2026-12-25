@@ -30,7 +30,8 @@
  *      (then the fewest undocumented same-gene cis pairs; Q-DESK-686 keeps
  *      viable same-chromosome KIT combinations with no blanket re-roll for an
  *      unreported combination), and only arrangements that pass specific
- *      viability safeguards (appearanceFoalViability.mjs).
+ *      viability safeguards (appearanceFoalViability.mjs). Cream and Snowdrop
+ *      are two forms of one gene, so no copy holds both (Equoria-8xxnf.39).
  *   5. A founder with no viable arrangement is silently re-rolled from step 1
  *      (q394 / q430; Q-DESK-686 preserves these specific viability
  *      safeguards). After `maxAttempts` the result is a deterministic
@@ -174,6 +175,19 @@ export function founderCurlChromosome(breedName, rng) {
   };
 }
 
+/**
+ * Cream and Snowdrop are two forms of one gene (SLC45A2), so one chromosome copy
+ * cannot hold both. The breed file rolls them apart; a founder rolled with more
+ * than two copies between them has no accepted arrangement and is re-rolled. Cream
+ * with Pearl is left alone: Perlino Pearl and its kin are colors in the game (q317).
+ */
+function holdsCreamAndSnowdrop(variantIds) {
+  return variantIds.includes('SLC45A2_Cr') && variantIds.includes('SLC45A2_Sno');
+}
+
+const isAcceptedArrangement = arrangement =>
+  isViableChromosome(arrangement) && !arrangement.some(holdsCreamAndSnowdrop);
+
 /** Sample every chromosome's phase once; false when one has no viable arrangement. */
 function phaseEveryChromosome(genome, rng) {
   for (const chromosome of Object.values(genome.chromosomes)) {
@@ -184,7 +198,7 @@ function phaseEveryChromosome(genome, rng) {
       {
         copyCount: chromosome.copies.length,
         transPairs: chromosome.phaseConstraints.map(c => c.variantIds),
-        accept: isViableChromosome,
+        accept: isAcceptedArrangement,
       },
     );
     if (arrangement === null) {
