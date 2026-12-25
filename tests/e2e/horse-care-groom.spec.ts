@@ -5,13 +5,13 @@
  * proves a player can do it, through the real UI against the real backend:
  *
  *  1. Home: the horse stands in the stable (it has a groom and has not been
- *     groomed this Eastern game day).
+ *     groomed this Eastern game day), and Tonight's Care counts one to groom.
  *  2. Its card opens that horse's page, where tonight's care is OPEN: the
  *     Quick Actions "Groom Horse" press is available.
  *  3. One press, no confirm page: POST /api/v1/grooms/care/:horseId/groom
  *     succeeds and the care is CLOSED: the press reads "Groomed Today" and is
  *     disabled, and the server agrees (groomedToday, cannot groom again).
- *  4. Home again: the horse's card no longer asks for grooming.
+ *  4. Home again: the horse's card no longer asks for grooming, and the count is 0.
  *
  * Contract note (owner ruling 2026-10-28, Equoria-7dje4): the "Tonight's Care"
  * block that bef677bd6 put in the middle of the horse page is gone. Old
@@ -122,10 +122,18 @@ test.describe('Horse care — Groom Horse (Equoria-j765w.2)', () => {
     // that line away; the horse's card and Tonight's Care carry its care marks.
     const card = page.getByTestId('horse-card').filter({ hasText: horseName });
 
-    // 1. Home: the horse stands in the stable.
+    // The one horse of the stable, never groomed: the count beside the horses says so.
+    const toGroom = page
+      .getByRole('complementary', { name: "Tonight's Care" })
+      .locator('[data-kind="groomed"] dd');
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // 1. Home: the horse stands in the stable, and asks for grooming.
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('grooming-reminder')).toHaveCount(0);
+    await expect(card).toHaveAccessibleName(/needs [^.]*groom/i);
+    await expect(toGroom).toHaveText('1');
 
     // 2. Its card opens its page; care is open.
     await card.click();
@@ -158,5 +166,6 @@ test.describe('Horse care — Groom Horse (Equoria-j765w.2)', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(card).not.toHaveAccessibleName(/needs [^.]*groom/i);
+    await expect(toGroom).toHaveText('0');
   });
 });
