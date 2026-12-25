@@ -22,7 +22,7 @@ export function keepClearOfTopBar(
   let place = landingPlace();
   const position = () => ({ y: window.scrollY, targetTop: target.getBoundingClientRect().top });
   let lastPosition: ReturnType<typeof position> | undefined;
-  let scrollMovement = 0;
+  let scrollDistance = 0;
 
   function trackScroll() {
     const current = position();
@@ -41,10 +41,10 @@ export function keepClearOfTopBar(
     }
     lastPosition = current;
     // Scroll anchoring can change scrollY while keeping the post in place.
-    // Add the viewport movement across scrolls, including fractions of a pixel.
+    // Count distance so reversing direction cannot cancel an earlier scroll.
     if (previous && current.y !== previous.y) {
-      scrollMovement += current.targetTop - previous.targetTop;
-      if (Math.abs(scrollMovement) >= 1) {
+      scrollDistance += Math.abs(current.targetTop - previous.targetTop);
+      if (scrollDistance >= 1) {
         stop();
         return true;
       }
@@ -64,7 +64,7 @@ export function keepClearOfTopBar(
       target.scrollIntoView({ behavior: 'auto', block: 'start' });
       if (stopOnScroll) {
         lastPosition = position();
-        scrollMovement = 0;
+        scrollDistance = 0;
       }
     }
     barHeight = height;

@@ -62,6 +62,36 @@ async function setRootTextSize(page: Page, textSize: number): Promise<void> {
   }, textSize);
 }
 
+async function applyTextBreakpoints(page: Page, textSize: number): Promise<void> {
+  if (textSize === 16 || page.context().browser()?.browserType().name() === 'chromium') return;
+
+  // Inline sizing scales rem lengths, but em media queries use the browser's
+  // initial font size. Apply the requested text size to the HUD's breakpoints.
+  await page.evaluate((size) => {
+    const hud = Array.from(document.styleSheets).find((sheet) =>
+      Array.from(sheet.cssRules).some(
+        (rule) =>
+          rule instanceof CSSMediaRule &&
+          rule.conditionText === '(max-width: 14em)' &&
+          Array.from(rule.cssRules).some(
+            (child) =>
+              child instanceof CSSStyleRule && child.selectorText === '.equoria-top-hud__bar'
+          )
+      )
+    );
+    if (!hud) throw new Error('Missing compact HUD media rule');
+    for (const rule of hud.cssRules) {
+      if (rule instanceof CSSMediaRule) {
+        const query = rule.conditionText.replace(
+          /(\d+(?:\.\d+)?)r?em\b/g,
+          (_, length: string) => String(Number(length) * size) + 'px'
+        );
+        if (query !== rule.conditionText) rule.media.mediaText = query;
+      }
+    }
+  }, textSize);
+}
+
 async function openWithText(
   page: Page,
   path: string,
@@ -76,6 +106,7 @@ async function openWithText(
   if (shown.unread > 0) {
     await expect(page.getByTestId('top-hud-messages-badge')).toHaveText(String(shown.unread));
   }
+  await applyTextBreakpoints(page, textSize);
   await page.evaluate(() => document.fonts.ready);
   // The setting reached the page; otherwise every size below would be 16 px.
   expect(
@@ -323,26 +354,7 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
 
     await page.goto('/news', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('coins-display')).toHaveText('10,000 EQ');
-    if (textSize !== 16 && page.context().browser()?.browserType().name() !== 'chromium') {
-      // Inline root sizing scales rem lengths but cannot change the browser's
-      // initial font size used by media queries. Apply the equivalent compact
-      // HUD breakpoint, retaining the application's responsive declarations.
-      await page.evaluate((size) => {
-        const compact = Array.from(document.styleSheets)
-          .flatMap((sheet) => Array.from(sheet.cssRules))
-          .find(
-            (rule): rule is CSSMediaRule =>
-              rule instanceof CSSMediaRule &&
-              rule.conditionText === '(max-width: 14em)' &&
-              Array.from(rule.cssRules).some(
-                (child) =>
-                  child instanceof CSSStyleRule && child.selectorText === '.equoria-top-hud__bar'
-              )
-          );
-        if (!compact) throw new Error('Missing compact HUD media rule');
-        compact.media.mediaText = `(max-width: ${14 * size}px)`;
-      }, textSize);
-    }
+    await applyTextBreakpoints(page, textSize);
     expect(await page.locator('html').evaluate((root) => getComputedStyle(root).fontSize)).toBe(
       `${textSize}px`
     );
@@ -421,6 +433,31 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
           );
         }
       );
+
+      for (const direction of [1, -1]) {
+        denseDisplayTest(
+          `${textSize} px text: reversing a small scroll ${direction > 0 ? 'down then up' : 'up then down'} keeps the reading position`,
+          async ({ page, browserName }) => {
+            const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
+            const first = direction * (browserName === 'chromium' ? 0.5 : 1);
+            for (const delta of [first, -direction]) {
+              const { scrollY } = await measure();
+              await page.evaluate((dy) => window.scrollBy(0, dy), delta);
+              await scrollSettled(page);
+              expect((await measure()).scrollY - scrollY).toBe(delta);
+            }
+
+            const before = await measure();
+            await letFontIn();
+            const after = await measure();
+            expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+            const postMovement = after.gap + after.bar - (before.gap + before.bar);
+            expect(Math.abs(postMovement), 'the post stayed where the player left it').toBeLessThan(
+              1.5
+            );
+          }
+        );
+      }
     }
   });
 
