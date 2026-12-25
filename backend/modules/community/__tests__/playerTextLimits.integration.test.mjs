@@ -268,9 +268,37 @@ describe('the club list category', () => {
     ['an object', `category[a]=${marker}`],
     ['a zero character', `category=${marker}%00`],
   ])('is refused with %s', async (_what, query) => {
+    const logged = watchLog();
     const res = await get(`/clubs?${query}`);
     expect(res.status).toBe(400);
     expect(res.text).not.toContain(marker);
+    expect(logged()).not.toContain(marker);
+  });
+
+  it.each([
+    ['with a slash after the address', '/clubs/'],
+    ['with a doubled slash before it', '//clubs'],
+  ])('is not written to the log %s', async (_what, address) => {
+    const logged = watchLog();
+    const res = await get(`${address}?type=breed&category=${wordsOf(51)}`);
+    expect(res.status).toBe(400);
+    const lines = logged();
+    expect(lines).not.toContain(marker);
+    expect(lines).toContain('type=breed');
+  });
+});
+
+describe('a refused message says why, by its code', () => {
+  it('names a subject or message that could not be used', async () => {
+    const res = await newMessage({ content: `${marker}${zeroCharacter}` });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('textNotAccepted');
+  });
+
+  it('names a message written to oneself', async () => {
+    const res = await newMessage({ recipientId: writer.id });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('messageToSelf');
   });
 });
 

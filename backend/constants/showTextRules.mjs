@@ -3,7 +3,7 @@
  * (Equoria-g8g7t). The pages' boxes stop at or before these numbers.
  */
 
-import { isSavableText } from '../../../constants/savableText.mjs';
+import { isSavableText } from './savableText.mjs';
 
 export const showNameMinLength = 2;
 export const showNameMaxLength = 100;
