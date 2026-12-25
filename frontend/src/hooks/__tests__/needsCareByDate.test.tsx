@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
+import { useSearchParams } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AsidePanel } from '@/components/layout/AsidePanel';
 import type { HorseListItemDto } from '@/lib/api-client';
@@ -54,7 +55,13 @@ function wrapper({ children }: { children: ReactNode }) {
 
 describe('horses fed some days ago need care', () => {
   it('in the list a Requires Care link opens', () => {
-    const { result } = renderHook(() => useRosterArrival(horses), { wrapper });
+    const { result } = renderHook(
+      () => {
+        const [params] = useSearchParams();
+        return useRosterArrival(horses, params.get('show'));
+      },
+      { wrapper }
+    );
     expect(result.current.horses?.map(({ id }) => id)).toEqual([2, 3]);
   });
 
