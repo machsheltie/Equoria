@@ -49,6 +49,12 @@ describe('calculateConformationShowScore — halter and lead rope points (Equori
     expect(scoreWith({ halter: 'crafted-basic-halter', leadRope: 'show-lead-rope' }).finalScore).toBe(bare + 7);
   });
 
+  test('a themed Halter scores exactly as the ordinary Handcrafted Halter (Equoria-hmm14.3)', () => {
+    const ordinary = scoreWith({ halter: 'crafted-basic-halter' });
+    expect(ordinary.tackPoints).toBe(2);
+    expect(scoreWith({ halter: 'crafted-basic-halter-snowflakeLace' })).toEqual(ordinary);
+  });
+
   test('ridden tack and decorations add nothing to a conformation score', () => {
     const bare = scoreWith(undefined).finalScore;
     expect(

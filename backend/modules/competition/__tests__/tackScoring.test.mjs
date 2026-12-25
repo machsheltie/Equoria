@@ -16,6 +16,7 @@
 import { describe, it, expect } from '@jest/globals';
 import { tackCatalogItems } from '../../economy/index.mjs';
 import { craftedItemRecipes } from '../../crafting/index.mjs';
+import { themedMaterials } from '../../../constants/themedMaterials.mjs';
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
 import {
   allPurposeTackPoints,
@@ -313,5 +314,26 @@ describe('conformationTackPoints (Q-DESK-530, Q-DESK-531)', () => {
       expect(tackPoints({ halter: 'show-halter', leadRope: 'show-lead-rope' }, discipline)).toBe(0);
       expect(tackPoints({ halter: 'leather-halter' }, discipline)).toBe(0);
     }
+  });
+});
+
+describe('themed crafted tack scores exactly as the ordinary item (Equoria-hmm14.3, Q-DESK-981 A)', () => {
+  it.each(themedMaterials.map(material => material.code))('%s', code => {
+    const halter = `crafted-basic-halter-${code}`;
+    expect(conformationTackPoints({ halter })).toBe(2);
+    expect(conformationTackPoints({ halter, leadRope: 'show-lead-rope' })).toBe(7);
+
+    const bridle = `crafted-precision-bridle-${code}`;
+    expect(tackItemDisciplines('bridle', bridle)).toEqual(['Dressage']);
+    for (const discipline of disciplines) {
+      expect(tackPoints({ bridle }, discipline)).toBe(discipline === 'Dressage' ? 5 : 0);
+      expect(tackPoints({ halter, blanket: `crafted-cloth-blanket-${code}` }, discipline)).toBe(0);
+    }
+  });
+
+  it('counts nothing in the wrong place', () => {
+    expect(tackItemDisciplines('saddle', 'crafted-precision-bridle-snowflakeLace')).toBeNull();
+    expect(tackPoints({ saddle: 'crafted-precision-bridle-snowflakeLace' }, 'Dressage')).toBe(0);
+    expect(conformationTackPoints({ leadRope: 'crafted-basic-halter-snowflakeLace' })).toBe(0);
   });
 });

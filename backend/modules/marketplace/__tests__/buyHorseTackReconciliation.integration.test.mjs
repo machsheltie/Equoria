@@ -51,6 +51,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { buyAndEquip, seedLegacyShopTack } from '../../../__tests__/helpers/tackShopBuy.mjs';
+import { craftedItemRecipes } from '../../crafting/index.mjs';
 import { allTackItems } from '../../economy/index.mjs';
 import { __TESTING_ONLY_setMarketplaceRaceBarrier } from '../services/marketplaceRaceBarrier.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -586,6 +587,49 @@ describe('buyHorse — tack comes off the horse and goes back to the seller (Equ
     // behind are still there (Finding 1's path-write invariant).
     const settings = (await prisma.user.findUnique({ where: { id: seller.id }, select: { settings: true } })).settings;
     expect(settings.craftingMaterials).toEqual({ leather: 2, cloth: 2, dye: 2, metal: 1, thread: 2 });
+  }, 90000);
+
+  it('returns themed crafted tack under its own name, with or without a record of it (Equoria-hmm14.3)', async () => {
+    await prisma.user.update({ where: { id: seller.id }, data: { settings: { inventory: [] } } });
+    await prisma.craftingMaterialEntry.create({
+      data: {
+        userId: seller.id,
+        material: 'snowflakeLace',
+        quantity: 1,
+        source: 'themeShow',
+        sourceKey: `testFixture:${tag()}`,
+      },
+    });
+    const crafted = await post('/api/v1/crafting/craft', seller.token, {
+      recipeId: 'basic-halter-snowflakeLace',
+      have: 1,
+    });
+    expect(crafted.status).toBe(200);
+    const halter = crafted.body.data.item;
+    expect((await equipRequest(seller.token, halter.id, listedHorse.id)).status).toBe(200);
+    // A bridle on the horse that the seller's inventory has no record of.
+    const { tack } = await horseRow(listedHorse.id);
+    expect(tack).toEqual({ halter: 'crafted-basic-halter-snowflakeLace' });
+    const bridle = 'crafted-precision-bridle-snowflakeLace';
+    await prisma.horse.update({ where: { id: listedHorse.id }, data: { tack: { ...tack, bridle } } });
+
+    expect((await buyRequest(buyer.token, listedHorse.id)).status).toBe(200);
+
+    expect((await horseRow(listedHorse.id)).tack).toEqual({});
+    const inventory = await sellerInventory(seller.id);
+    expect(inventory).toHaveLength(2);
+    expect(recordsFor(inventory, halter.itemId)).toEqual([
+      expect.objectContaining({ id: halter.id, name: 'Snowflake Lace Halter', equippedToHorseId: null }),
+    ]);
+    const [returned] = recordsFor(inventory, bridle);
+    const ordinary = craftedItemRecipes('bridle').find(recipe => recipe.result === 'crafted-precision-bridle');
+    expect(ordinary.bonus).toBeTruthy();
+    expect(returned).toMatchObject({
+      category: 'bridle',
+      name: 'Snowflake Lace Precision Bridle',
+      bonus: ordinary.bonus,
+      equippedToHorseId: null,
+    });
   }, 90000);
 
   it('tack bought into the inventory and equipped returns to the seller on a sale, as one record', async () => {
