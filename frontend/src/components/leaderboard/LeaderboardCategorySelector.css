@@ -3,9 +3,13 @@
   padding: 2px;
 }
 
+/* Reduced motion uses a 2px outline with a 2px offset. */
+:root[data-reduced-motion='true'] .leaderboard-tabs {
+  padding: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .leaderboard-tabs {
-    /* The global focus outline is 2px wide with a 2px offset. */
     padding: 4px;
   }
 }
