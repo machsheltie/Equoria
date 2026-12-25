@@ -45,7 +45,7 @@ const GroomDetailPanel: React.FC<GroomDetailPanelProps> = ({ groomId, enabled })
     <div
       className="mt-3 rounded-lg border border-[rgba(37,99,235,0.3)] bg-[rgba(15,35,70,0.5)] p-4 space-y-5"
       data-testid={`groom-detail-panel-${groomId}`}
-      aria-label={`Assignment history and discoveries for groom ${groomId}`}
+      aria-label="Assignment history and discoveries"
     >
       {/* ---- Assignment history ---- */}
       <section data-testid={`groom-assignment-log-section-${groomId}`}>
@@ -85,7 +85,7 @@ const GroomDetailPanel: React.FC<GroomDetailPanelProps> = ({ groomId, enabled })
               >
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-bold text-[rgb(220,235,255)]">
-                    {log.horse?.name ?? `Horse #${log.horseId}`}
+                    {log.horse.name}
                   </span>
                   <span className="text-[10px] text-[rgb(100,130,165)]">
                     {/* Equoria-2dnd2: shared util (guard + canonical format). */}

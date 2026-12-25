@@ -117,7 +117,10 @@ describe('useGroomAssignments', () => {
     const assignment = result.current.data?.[0];
     expect(assignment?.id).toBe(1);
     expect(assignment?.groomId).toBe(10);
-    expect(assignment?.horseId).toBe(1);
+    // OLD CONTRACT: a `horseId` the server never sends. OWNER RULING 2026-12-25
+    // (chat-1225-groom-horse-name, Equoria-11e7i): the horse, by name.
+    expect(assignment?.foalId).toBe(1);
+    expect(assignment?.foal).toEqual({ id: 1, name: 'Comet' });
     expect(assignment?.isActive).toBe(true);
   });
 });

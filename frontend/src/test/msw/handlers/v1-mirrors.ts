@@ -82,7 +82,8 @@ export const v1MirrorHandlers = [
         {
           id: 1,
           groomId: 10,
-          horseId: 1,
+          foalId: 1,
+          foal: { id: 1, name: 'Comet' },
           isActive: true,
           startDate: '2026-01-01T00:00:00Z',
         },

@@ -74,11 +74,14 @@ const mockGroomsData: Groom[] = [
   },
 ];
 
+// Rows as GET /api/v1/groom-assignments sends them (getUserAssignments in
+// groomAssignmentService.mjs): the horse is `foalId` and `foal`. There is no `horseId`.
 const mockAssignmentsData = [
   {
     id: 1,
     groomId: 1,
-    horseId: 101,
+    foalId: 101,
+    foal: { id: 101, name: 'Comet', bondScore: 75, dateOfBirth: '2025-08-01T00:00:00.000Z' },
     bondScore: 75,
     startDate: new Date('2025-10-01').toISOString(),
     isActive: true,
@@ -86,7 +89,13 @@ const mockAssignmentsData = [
   {
     id: 2,
     groomId: 1,
-    horseId: 102,
+    foalId: 102,
+    foal: {
+      id: 102,
+      name: 'Starlight Meadows Midnight Serenade',
+      bondScore: 50,
+      dateOfBirth: '2025-08-02T00:00:00.000Z',
+    },
     bondScore: 50,
     startDate: new Date('2025-10-10').toISOString(),
     isActive: true,
@@ -94,7 +103,8 @@ const mockAssignmentsData = [
   {
     id: 3,
     groomId: 3,
-    horseId: 103,
+    foalId: 103,
+    foal: { id: 103, name: 'Juniper', bondScore: 90, dateOfBirth: '2025-08-03T00:00:00.000Z' },
     bondScore: 90,
     startDate: new Date('2025-09-15').toISOString(),
     isActive: true,
@@ -288,7 +298,9 @@ describe('MyGroomsDashboard Component', () => {
   });
 
   describe('Assignment Display', () => {
-    it('displays current assignments for each groom', () => {
+    // OLD CONTRACT: "Horse ID: 101". OWNER RULING 2026-12-25 (chat-1225-groom-horse-name,
+    // Equoria-11e7i): show which horse, by name, never an id.
+    it('names each horse in the care of a groom, linked to its page, and since when', () => {
       const Wrapper = createTestWrapper();
       render(
         <MyGroomsDashboard
@@ -301,8 +313,16 @@ describe('MyGroomsDashboard Component', () => {
       );
 
       const sarahCard = screen.getByTestId('groom-card-1');
-      expect(within(sarahCard).getByText(/Horse ID: 101/i)).toBeInTheDocument();
-      expect(within(sarahCard).getByText(/Horse ID: 102/i)).toBeInTheDocument();
+      expect(within(sarahCard).getByRole('link', { name: 'Comet' })).toHaveAttribute(
+        'href',
+        '/horses/101'
+      );
+      expect(
+        within(sarahCard).getByRole('link', { name: 'Starlight Meadows Midnight Serenade' })
+      ).toHaveAttribute('href', '/horses/102');
+      expect(within(sarahCard).getByText('Since Sep 30, 2025')).toBeInTheDocument();
+      expect(within(sarahCard).getByText('Since Oct 9, 2025')).toBeInTheDocument();
+      expect(sarahCard).not.toHaveTextContent(/horse id|10[12]/i);
     });
 
     it('displays bond scores for assignments', () => {
@@ -508,7 +528,13 @@ describe('MyGroomsDashboard Component', () => {
         ...Array.from({ length: 10 }, (_, i) => ({
           id: 100 + i,
           groomId: 1,
-          horseId: 200 + i,
+          foalId: 200 + i,
+          foal: {
+            id: 200 + i,
+            name: `Foal ${i}`,
+            bondScore: 60,
+            dateOfBirth: '2025-08-04T00:00:00.000Z',
+          },
           bondScore: 60,
           startDate: new Date('2025-10-15').toISOString(),
           isActive: true,

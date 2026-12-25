@@ -102,6 +102,29 @@ describe('getUserAssignments', () => {
     expect(Array.isArray(result.assignments)).toBe(true);
     expect(result.stats.totalAssignments).toBe(0);
   });
+
+  // Equoria-11e7i: the grooms page names the horse from `foal`; it once read a
+  // `horseId` these rows never carry, and showed no horse at all.
+  it('names the horse of each assignment in foalId and foal', async () => {
+    const assignment = await prisma.groomAssignment.create({
+      data: { groomId: groom.id, foalId: horse.id, userId: user.id },
+    });
+    try {
+      const { assignments } = await getUserAssignments(user.id);
+      expect(assignments).toHaveLength(1);
+      expect(assignments[0]).toMatchObject({
+        id: assignment.id,
+        groomId: groom.id,
+        foalId: horse.id,
+        foal: { id: horse.id, name: horse.name },
+        isActive: true,
+        startDate: assignment.startDate,
+      });
+      expect(assignments[0]).not.toHaveProperty('horseId');
+    } finally {
+      await prisma.groomAssignment.delete({ where: { id: assignment.id } });
+    }
+  });
 });
 
 // ── groomHandlerService ───────────────────────────────────────────────────────

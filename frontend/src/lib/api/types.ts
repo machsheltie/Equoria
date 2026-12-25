@@ -324,10 +324,15 @@ export interface Groom {
   maxAssignments: number;
 }
 
+/**
+ * One row of GET /api/v1/groom-assignments (getUserAssignments, groomAssignmentService.mjs).
+ * The horse, whatever its age, is `foalId` and `foal`; no `horseId` is sent (Equoria-11e7i).
+ */
 export interface GroomAssignment {
   id: number;
   groomId: number;
-  horseId: number;
+  foalId: number;
+  foal: { id: number; name: string };
   isActive: boolean;
   startDate: string;
 }

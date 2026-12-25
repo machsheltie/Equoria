@@ -12,6 +12,7 @@
  */
 
 import React, { useState } from 'react';
+import { Link } from 'react-router';
 import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { Users, AlertCircle, Heart, Trash2, Wallet } from 'lucide-react';
@@ -509,11 +510,16 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                         <Surface variant="subtle" className="flex items-center justify-between p-3">
                           <div className="flex-1">
                             <p className="text-sm font-bold text-[var(--text-primary)]">
-                              Horse ID: {assignment.horseId}
+                              <Link
+                                to={`/horses/${assignment.foal.id}`}
+                                className="hover:text-[var(--gold-light)] transition-colors"
+                              >
+                                {assignment.foal.name}
+                              </Link>
                             </p>
                             <p className="text-[10px] type-label text-[var(--text-muted)]">
                               {/* Equoria-2dnd2: shared util (guard + canonical format). */}
-                              {formatDate(assignment.startDate)}
+                              Since {formatDate(assignment.startDate)}
                             </p>
                           </div>
                           <Button
@@ -593,14 +599,13 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                       onClick={() =>
                         handleHorsePicked({
                           id: Number(horse.id),
-                          name: String(horse.name ?? `Horse ${horse.id}`),
+                          name: horse.name,
                         })
                       }
                       data-testid={`groom-assign-horse-option-${horse.id}`}
                       className="w-full flex items-center justify-between px-4 py-2 rounded-[var(--radius-md)] text-sm transition-colors text-[var(--text-primary)] border border-[var(--glass-border)] hover:bg-[var(--glass-hover)]"
                     >
                       <span>{horse.name}</span>
-                      <span className="text-xs text-[var(--text-muted)]">#{horse.id}</span>
                     </button>
                   </li>
                 ))}
