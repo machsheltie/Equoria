@@ -60,13 +60,15 @@ export function useHorseActions(
   const {
     assignment: horseTrainer,
     fee,
+    feeOnly,
     isLoading: trainerLoading,
     isError: trainerError,
   } = useHorseTrainer(Number(horse.id));
   // Equoria-r8a6h (q81): a trainer is required to train, so a horse with none offers
   // "Assign Trainer" instead. A trainer list still loading or failed offers the plain
-  // button; the server's refusal stays the authority.
-  const needsTrainer = !trainerLoading && !trainerError && horseTrainer === null;
+  // button; the server's refusal stays the authority. A fee the server just named means
+  // there is a trainer, whatever the older list says.
+  const needsTrainer = !feeOnly && !trainerLoading && !trainerError && horseTrainer === null;
   // A training read still loading or failed names no day: the plain button stays.
   const trainingRead = useTrainingOverview(Number(horse.id));
   const cooldown = useTrainingCooldown(trainingRead.isError ? undefined : trainingRead.data);

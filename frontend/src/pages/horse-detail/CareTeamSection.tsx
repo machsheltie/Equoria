@@ -264,13 +264,16 @@ const CareTeamSection: React.FC<{
         <StaffRow
           label="Assigned Trainer"
           testId="care-team-trainer"
-          isPending={trainer.isLoading}
+          // After a refused Train press named another fee, the trainer read before it is old.
+          isPending={trainer.isLoading || (trainer.feeOnly && trainer.isFetching)}
           error={trainer.isError ? trainer.error : null}
           loadingText="Loading trainer…"
           onRetry={() => trainer.refetch()}
           after={
             <>
-              {trainer.assignment && familiarityNote('trainer', trainer.assignment.trainerId)}
+              {trainer.assignment &&
+                !trainer.feeOnly &&
+                familiarityNote('trainer', trainer.assignment.trainerId)}
               {careDates && (
                 <CareDate
                   label="Last Trained"

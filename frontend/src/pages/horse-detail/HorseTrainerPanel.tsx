@@ -18,12 +18,8 @@ import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import '@/styles/horsePage.css';
 import '@/styles/horseTraining.css';
 
-const HorseTrainerPanel: React.FC<{ horseId: number; age?: number; feeOnly?: boolean }> = ({
-  horseId,
-  age,
-  feeOnly = false,
-}) => {
-  const { assignment, fee, isLoading, isFetching, isError } = useHorseTrainer(horseId);
+const HorseTrainerPanel: React.FC<{ horseId: number; age?: number }> = ({ horseId, age }) => {
+  const { assignment, fee, feeOnly, isLoading, isFetching, isError } = useHorseTrainer(horseId);
 
   return (
     <div className="horse-page-section" data-testid="horse-trainer-panel">

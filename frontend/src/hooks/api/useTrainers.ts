@@ -11,7 +11,13 @@
  * Mirrors useRiders.ts / useGrooms.ts pattern.
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  skipToken,
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { invalidateStaffFamiliarity } from '@/hooks/api/useHorses';
 import { refreshWhoCanTrain } from '@/hooks/api/useTraining';
 import {
@@ -32,9 +38,37 @@ export const trainerKeys = {
   all: ['trainers'] as const,
   user: (userId: string | number) => [...trainerKeys.all, 'user', userId] as const,
   assignments: () => [...trainerKeys.all, 'assignments'] as const,
+  correctedFee: (horseId: number) => [...trainerKeys.all, 'correctedFee', Number(horseId)] as const,
   marketplace: () => [...trainerKeys.all, 'marketplace'] as const,
   rosterLimit: () => [...trainerKeys.all, 'rosterLimit'] as const,
 };
+
+/** The fee a refused Train press named, and the assignments read it is newer than. */
+interface CorrectedFee {
+  fee: number;
+  readAt: number;
+}
+
+/**
+ * Stops assignment reads already on their way, so an answer older than what is now known
+ * cannot land. Invalidating alone does not: with no assignments read yet, it waits for the
+ * read in flight instead of starting another.
+ */
+function dropOldAssignmentReads(queryClient: QueryClient) {
+  void queryClient.cancelQueries({ queryKey: trainerKeys.assignments() });
+}
+
+/**
+ * The server named another fee for this horse (Equoria-6ylxn.3): everything that shows it
+ * shows this one until a read begun after now answers. Not awaited: a re-read that hangs or
+ * fails holds nothing up.
+ */
+export function correctHorseTrainerFee(queryClient: QueryClient, horseId: number, fee: number) {
+  dropOldAssignmentReads(queryClient);
+  const readAt = queryClient.getQueryState(trainerKeys.assignments())?.dataUpdatedAt ?? 0;
+  queryClient.setQueryData<CorrectedFee>(trainerKeys.correctedFee(horseId), { fee, readAt });
+  void queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
+}
 
 // Hooks
 
@@ -69,27 +103,36 @@ export function useUserTrainers(userId: string | number) {
  * The trainer assigned to one horse (Equoria-r8a6h), or null when it has none.
  * The assignment is saved server-side and listed by GET /trainers/assignments,
  * which carries the trainer's name, personality and per-session fee. `fee` is
- * the one charge made when the horse trains.
+ * the one charge made when the horse trains. `feeOnly`: a refused press named that fee and
+ * the assignments have not been read since, so who trains the horse is not known.
  */
 export function useHorseTrainer(horseId: number) {
+  // Never fetched: only correctHorseTrainerFee writes it. Read before the assignments, so
+  // that once unused it leaves the cache no later than the read that replaced it.
+  const { data: corrected } = useQuery<CorrectedFee>({
+    queryKey: trainerKeys.correctedFee(horseId),
+    queryFn: skipToken,
+  });
   const query = useTrainerAssignments();
   const assignments = Array.isArray(query.data) ? query.data : [];
   const assignment =
     assignments.find((a) => a.isActive && Number(a.horseId) === Number(horseId)) ?? null;
-  const fee =
+  const assignedFee =
     assignment && Number(assignment.trainerSessionRate) > 0
       ? Number(assignment.trainerSessionRate)
       : 0;
+  const feeOnly =
+    corrected !== undefined &&
+    (query.dataUpdatedAt === corrected.readAt || query.dataUpdatedAt === 0);
   return {
     assignment,
-    fee,
+    fee: feeOnly ? corrected.fee : assignedFee,
+    feeOnly,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,
     refetch: query.refetch,
-    /** When this was last read (0: never), so a newer answer can be told from an older one. */
-    dataUpdatedAt: query.dataUpdatedAt,
   };
 }
 
@@ -128,6 +171,7 @@ export function useHireTrainer() {
         ...old,
         trainers: old.trainers.filter((trainer) => trainer.marketplaceId !== marketplaceId),
       }));
+      dropOldAssignmentReads(queryClient);
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       refreshWhoCanTrain(queryClient);
@@ -163,6 +207,7 @@ export function useAssignTrainer() {
   >({
     mutationFn: (data) => trainersApi.assignTrainer(data),
     onSuccess: () => {
+      dropOldAssignmentReads(queryClient);
       queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
       refreshWhoCanTrain(queryClient);
@@ -181,6 +226,7 @@ export function useDeleteTrainerAssignment() {
   return useMutation<{ success: boolean }, ApiError, number>({
     mutationFn: (assignmentId) => trainersApi.deleteAssignment(assignmentId),
     onSuccess: () => {
+      dropOldAssignmentReads(queryClient);
       queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
       refreshWhoCanTrain(queryClient);
       invalidateStaffFamiliarity(queryClient);
@@ -197,6 +243,7 @@ export function useDismissTrainer() {
   return useMutation<{ success: boolean }, ApiError, number>({
     mutationFn: (trainerId) => trainersApi.dismissTrainer(trainerId),
     onSuccess: () => {
+      dropOldAssignmentReads(queryClient);
       queryClient.invalidateQueries({ queryKey: trainerKeys.all });
       refreshWhoCanTrain(queryClient);
     },

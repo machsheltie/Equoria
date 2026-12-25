@@ -132,9 +132,7 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
 
   return (
     <div data-testid="training-tab">
-      {!isRefusedForTrainer && (
-        <HorseTrainerPanel horseId={horse.id} age={horse.age} feeOnly={feeOnly} />
-      )}
+      {!isRefusedForTrainer && <HorseTrainerPanel horseId={horse.id} age={horse.age} />}
 
       {/* Training Status Section */}
       <section className="horse-page-section">
