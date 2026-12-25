@@ -160,6 +160,79 @@ test("the player's own barns: made, filled, renamed, made Active, emptied and re
   await expect(page).toHaveURL('/');
 });
 
+for (const [way, leave, address] of [
+  ['a horse card', (page: Page) => cards(page).first().click(), /\/horses\/\d+$/],
+  [
+    'the bottom menu',
+    async (page: Page) => {
+      await page.getByTestId('bottom-nav-world').click();
+      await page.locator('a[href="/vet"]').first().click();
+    },
+    /\/vet$/,
+  ],
+] as const) {
+  test(`leaving by ${way} while the server is slow to remove a barn is final`, async ({
+    page,
+    few,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, few);
+    const barns = page.locator('.stable-barns');
+    const press = (name: string) => barns.getByRole('button', { name, exact: true }).click();
+    const name = `Going ${way}`;
+    await press('New Barn');
+    await barns.getByLabel('Name your new barn').fill(name);
+    await press('Create Barn');
+    await press('Move a Horse');
+    await barns.getByRole('combobox', { name: 'Horse' }).selectOption({ label: 'Meadow 2' });
+    await barns.getByLabel('To barn').selectOption({ label: name });
+    await press('Move Horse');
+    await barns.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await expect(cards(page)).toHaveCount(1);
+    await press('Edit Barn');
+    let release = () => {};
+    const until = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/v1/custom-barns/*', async (route) => {
+      if (route.request().method() === 'DELETE') await until;
+      await route.continue();
+    });
+    const removed = page.waitForResponse((answer) => answer.request().method() === 'DELETE');
+    await press('Remove Barn');
+    await leave(page);
+    await expect(page).toHaveURL(address);
+    release();
+    expect((await removed).ok()).toBe(true);
+    await page.waitForTimeout(400);
+    await expect(page).toHaveURL(address);
+    await page.goBack();
+    await expect(cards(page)).toHaveCount(12);
+    await expect(tab(page, 'All')).toHaveAttribute('aria-selected', 'true');
+    await expect(barns.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  });
+}
+
+test("the sheet of Tonight's Care keeps the keyboard inside, and gives it back", async ({
+  page,
+  few,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, few);
+  const fed = page.getByRole('button', { name: /Fed/ }).first();
+  await fed.focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: "Tonight's Care" });
+  await expect(sheet.getByRole('heading', { name: "Tonight's Care" })).toBeFocused();
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let press = 0; press < 25; press += 1) {
+      await page.keyboard.press(key);
+      expect(await sheet.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+    }
+  }
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(fed).toBeFocused();
+});
+
 test('the next player at the same computer sees nothing the first one chose', async ({
   page,
   few,
