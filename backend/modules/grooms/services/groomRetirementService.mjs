@@ -189,8 +189,8 @@ export async function incrementCareerWeeks(groomId, client = prisma) {
       groomAssignmentLogs: true,
     },
   });
-
-  logger.info(`Incremented career weeks for groom ${groomId} to ${updatedGroom.careerWeeks}`);
+  const action = client === prisma ? 'Incremented' : 'Provisionally incremented';
+  logger.info(`${action} career weeks for groom ${groomId} to ${updatedGroom.careerWeeks}`);
   return updatedGroom;
 }
 
