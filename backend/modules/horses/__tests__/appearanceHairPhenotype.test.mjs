@@ -17,9 +17,13 @@ import { createEmptyAppearanceGenome, validateAppearanceGenome } from '../servic
 import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
 import { variantRegistry } from '../services/appearanceVariantRegistry.mjs';
 import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
-import { buildAssayEntry, createAssayRegistry } from '../services/appearanceAssayRegistry.mjs';
 import { buildFoundationHairBlock, hairScorePerLatent, hairTraits } from '../services/appearanceHairModel.mjs';
-import { brindleStripeField, hairObservation, playerHairDisclosure } from '../services/appearanceHairPhenotype.mjs';
+import {
+  brindleStripeField,
+  hairObservation,
+  isEstablishedVariant,
+  playerHairDisclosure,
+} from '../services/appearanceHairPhenotype.mjs';
 
 /** A genome holding unphased calls: [[variantId, dosage], ...]. */
 function genomeWith(calls, sexChromosomes) {
@@ -311,21 +315,18 @@ describe('player disclosure separates the look, the estimate and the DNA result'
   ];
 
   it('an untested horse shows its look only', () => {
-    expect(playerHairDisclosure({ hairBlock: blockWith(), interpretation: krt25Mare, asOfDate: '2026-12-17' })).toEqual(
-      {
-        looks,
-        estimates: [],
-        dna: [],
-      },
-    );
+    expect(playerHairDisclosure({ hairBlock: blockWith(), interpretation: krt25Mare })).toEqual({
+      looks,
+      estimates: [],
+      dna: [],
+    });
   });
 
-  it('after Genetic Testing: Low / Average / High estimates with a confidence word, and no DNA row while no hair assay has a dated provider', () => {
+  it('after Genetic Testing: Low / Average / High estimates with a confidence word', () => {
     const disclosure = playerHairDisclosure({
       hairBlock: blockWith({ maneLength: 800, feathering: 200 }),
       interpretation: krt25Mare,
       colorGeneticsTested: true,
-      asOfDate: '2026-12-17',
     });
     expect(disclosure.estimates).toEqual([
       { label: 'Mane length', value: 'High', confidence: 'High' },
@@ -339,50 +340,63 @@ describe('player disclosure separates the look, the estimate and the DNA result'
       { label: 'Whorl height', value: 'Average', confidence: 'Moderate' },
       { label: 'Number of whorls', value: 'Average', confidence: 'Low' },
     ]);
-    expect(disclosure.dna).toEqual([]);
   });
 
-  it('a DNA row appears only for an assay the registry allows, after the test', () => {
-    const registry = createAssayRegistry([
-      buildAssayEntry('exampleKrt25Assay', {
-        provider: 'Example Laboratory',
-        targetId: 'CURLY_KRT25',
-        targetKind: 'directVariant',
-        assayName: 'Curly Coat (KRT25)',
-        firstVerified: '2026-12-01',
-        lastVerified: '2026-12-01',
-        effectiveFrom: '2026-12-01',
-        availability: 'available',
-        source: 'test registry entry',
-      }),
-    ]);
-    const input = { hairBlock: blockWith(), interpretation: krt25Mare, asOfDate: '2026-12-17', registry };
+  // Old contract: a DNA row needed a dated real-lab listing. New contract: the
+  // game's own paid test is the only reveal (q274), so the evidence decides.
+  it('the paid test gives the DNA rows; without it there are none', () => {
+    const input = { hairBlock: blockWith(), interpretation: krt25Mare };
     expect(playerHairDisclosure({ ...input, colorGeneticsTested: true }).dna).toEqual([
       { label: 'Curly Coat, fine-haired type', value: 'One copy' },
+      { label: 'Curly Coat, full-haired type', value: 'Not found' },
+      { label: 'Brindle', value: 'Not found' },
     ]);
-    expect(playerHairDisclosure({ ...input, colorGeneticsTested: false }).dna).toEqual([]);
-    expect(playerHairDisclosure({ ...input, colorGeneticsTested: true, asOfDate: undefined }).dna).toEqual([]);
+    for (const colorGeneticsTested of [false, undefined, 'true']) {
+      expect(playerHairDisclosure({ ...input, colorGeneticsTested }).dna).toEqual([]);
+    }
   });
 
-  it('a DNA row is labelled with an authored name, never the assay name or a gene code', () => {
-    const assayFor = (assayId, targetId, assayName) =>
-      buildAssayEntry(assayId, {
-        provider: 'Example Laboratory',
-        targetId,
-        targetKind: 'directVariant',
-        assayName,
-        firstVerified: '2026-12-01',
-        lastVerified: '2026-12-01',
-        effectiveFrom: '2026-12-01',
-        availability: 'available',
-        source: 'test registry entry',
-      });
-    const registry = createAssayRegistry([
-      assayFor('exampleKrt25Assay', 'CURLY_KRT25', 'Curly Coat (KRT25)'),
-      assayFor('exampleSp6Assay', 'CURLY_SP6', 'Curly Coat (SP6)'),
-      assayFor('exampleBr1Assay', 'MBTPS2_BR1', 'Brindle 1 (MBTPS2 BR1)'),
-    ]);
-    const dna = playerHairDisclosure({
+  it('only an established gene may have a DNA row', () => {
+    for (const id of ['CURLY_KRT25', 'CURLY_SP6', 'MBTPS2_BR1', 'KIT_TO']) {
+      expect(isEstablishedVariant(variantRegistry[id])).toBe(true);
+    }
+    // Candidate, research-only, switched-off and gameplay-only entries.
+    for (const id of ['SLC45A2_Sno', 'SLC45A2_Sun', 'KIT_RN1', 'MITF_Mac', 'roanUnknownKit', 'splashUnknownLegacy']) {
+      expect(isEstablishedVariant(variantRegistry[id])).toBe(false);
+    }
+    expect(isEstablishedVariant(undefined)).toBe(false);
+  });
+
+  it('curly rows show only for the curly breed or a horse with a copy', () => {
+    const labels = (calls, breedName) =>
+      playerHairDisclosure({
+        hairBlock: blockWith(),
+        interpretation: interpret(calls),
+        colorGeneticsTested: true,
+        breedName,
+      }).dna.map(row => row.label);
+    const all = ['Curly Coat, fine-haired type', 'Curly Coat, full-haired type', 'Brindle'];
+    expect(labels([], 'American Bashkir Curly')).toEqual(all);
+    expect(labels([['CURLY_SP6', 1]], 'Thoroughbred')).toEqual(all);
+    expect(labels([], 'Thoroughbred')).toEqual(['Brindle']);
+    expect(labels([], undefined)).toEqual(['Brindle']);
+  });
+
+  it('brindle copies follow the sex, and an unreadable brindle pair is not called Not found', () => {
+    const brindle = interpretation =>
+      playerHairDisclosure({ hairBlock: blockWith(), interpretation, colorGeneticsTested: true }).dna;
+    const unread = interpretation => ({ ...interpretation, unresolvedChannels: ['brindle'] });
+    const rowOf = value => [{ label: 'Brindle', value }];
+    expect(brindle(interpret([['MBTPS2_BR1', 2]]))).toEqual(rowOf('Two copies'));
+    expect(brindle(interpret([['MBTPS2_BR1', 1]], 'Stallion'))).toEqual(rowOf('One copy'));
+    expect(brindle(unread(interpret([])))).toEqual([]);
+    expect(brindle(unread(interpret([['MBTPS2_BR1', 1]])))).toEqual([]);
+    // A male has one X, so one copy found is the whole answer.
+    expect(brindle(unread(interpret([['MBTPS2_BR1', 1]], 'Colt')))).toEqual(rowOf('One copy'));
+  });
+
+  it('a DNA row is labelled with an authored name, never a gene code', () => {
+    const { dna } = playerHairDisclosure({
       hairBlock: blockWith(),
       interpretation: interpret([
         ['CURLY_KRT25', 1],
@@ -390,9 +404,7 @@ describe('player disclosure separates the look, the estimate and the DNA result'
         ['MBTPS2_BR1', 1],
       ]),
       colorGeneticsTested: true,
-      asOfDate: '2026-12-17',
-      registry,
-    }).dna;
+    });
     expect(dna).toEqual([
       { label: 'Curly Coat, fine-haired type', value: 'One copy' },
       { label: 'Curly Coat, full-haired type', value: 'Two copies' },
@@ -413,7 +425,6 @@ describe('player disclosure separates the look, the estimate and the DNA result'
         ['CURLY_SP6', 1],
       ]),
       colorGeneticsTested: true,
-      asOfDate: '2026-12-17',
     });
     const words = JSON.stringify([disclosure.looks, disclosure.estimates]);
     expect(words).not.toMatch(/[0-9]/);

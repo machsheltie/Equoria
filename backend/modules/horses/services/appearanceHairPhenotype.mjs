@@ -32,10 +32,10 @@
  * Disclosure (q274, q419, Q-GEN-VET-DISPLAY): the look (observation) is always
  * visible, in authored words. Breeding estimates are Low / Average / High with
  * a confidence word, and only after the horse's paid Genetic Testing. A DNA
- * result is shown only after that test and only when the assay registry
- * allows the assay for disclosure (today none of the hair assays has a dated
- * provider, so none is shown). Never a number, a genotype, a breed odd or a
- * code name.
+ * result is shown only after that test, for a gene whose own evidence is
+ * established (isEstablishedVariant). Whether a real laboratory sells the test
+ * does not matter: the game's vet is the only reveal (q274). Never a number, a
+ * genotype, a breed odd or a code name.
  */
 
 import {
@@ -45,11 +45,7 @@ import {
   seededHairRandom,
   hairScore,
 } from './appearanceHairModel.mjs';
-import {
-  assayRegistry,
-  evaluateAssayForDisclosure,
-  listAssaysForTarget,
-} from './appearanceAssayRegistry.mjs';
+import { getVariant } from './appearanceVariantRegistry.mjs';
 import { readFacialFurnishingsBlock, readLongHairDetailBlock } from './appearanceDetailReaders.mjs';
 
 const lengthSteps = ['short', 'medium', 'long', 'veryLong'];
@@ -272,17 +268,38 @@ const confidenceForStrength = {
   low: 'Low',
 };
 
+/** The authored name of the brindle DNA row. */
+export const brindleDnaLabel = 'Brindle';
+
 /**
- * The DNA tests that bear on hair, by registry variant id, with the authored
- * name a player reads on the DNA row. A registry `assayName` carries gene codes
- * (KRT25, SP6, MBTPS2) and is never shown: players never see code names.
+ * The genes that bear on hair, by registry variant id, with the authored name a
+ * player reads on the DNA row (Q-DESK-826): players never see code names.
  */
 const hairDnaTargets = Object.freeze([
-  ['CURLY_KRT25', 'curlyKrt25', 'Curly Coat, fine-haired type'],
-  ['CURLY_SP6', 'curlySp6', 'Curly Coat, full-haired type'],
-  ['MBTPS2_BR1', 'brindle', 'Brindle'],
+  ['CURLY_KRT25', 'Curly Coat, fine-haired type'],
+  ['CURLY_SP6', 'Curly Coat, full-haired type'],
+  ['MBTPS2_BR1', brindleDnaLabel],
 ]);
 const copyWords = ['Not found', 'One copy', 'Two copies'];
+const curlyBreedName = 'American Bashkir Curly';
+
+/** The registry's tiers A and B; a mixed A/B label is stored as B. */
+const establishedTiers = new Set(['aValidatedCausal', 'bStrongAssociation']);
+const hiddenGenerations = new Set(['researchOnly', 'disabled']);
+
+/**
+ * Whether a registry entry's evidence is firm enough for the vet to name it:
+ * tier A or B, and neither research-only nor switched off.
+ *
+ * @param {object|null|undefined} entry - a variant registry entry
+ * @returns {boolean}
+ */
+export function isEstablishedVariant(entry) {
+  return (
+    establishedTiers.has(entry?.evidence?.tier) &&
+    !hiddenGenerations.has(entry.foundationGeneration)
+  );
+}
 
 function looksOf(look) {
   const looks = [
@@ -305,17 +322,19 @@ function looksOf(look) {
   return looks;
 }
 
+/** A 0-1000 score as the word a player reads. */
+export function estimateWordOf(score) {
+  if (score < 400) {
+    return 'Low';
+  }
+  return score > 600 ? 'High' : 'Average';
+}
+
 function estimatesOf(block) {
   return hairTraitDefinitions
     .filter(entry => entry.playerVisibility !== 'observationOnly')
     .map(entry => {
-      const score = hairScore(block.breedingValues[entry.trait], entry.trait);
-      let value = 'Average';
-      if (score < 400) {
-        value = 'Low';
-      } else if (score > 600) {
-        value = 'High';
-      }
+      const value = estimateWordOf(hairScore(block.breedingValues[entry.trait], entry.trait));
       const confidence =
         entry.playerVisibility === 'observationAndCoarseEstimate'
           ? 'Low'
@@ -324,32 +343,36 @@ function estimatesOf(block) {
     });
 }
 
-function dnaOf(interpretation, { asOfDate, population, registry }) {
+/**
+ * Whether the brindle call is complete. An old pair that could only be read in
+ * part may hide a copy, except in a male whose one X already shows it.
+ */
+const brindleIsRead = ({ br1, sex }, interpretation) =>
+  !interpretation.unresolvedChannels?.includes('brindle') || (sex === 'XY' && br1 === 1);
+
+function dnaOf(interpretation, breedName) {
   const facts = molecularFacts(interpretation);
   if (facts === null) {
     return [];
   }
-  const copies = { curlyKrt25: facts.krt25, curlySp6: facts.sp6, brindle: facts.br1 };
-  const rows = [];
-  for (const [targetId, fact, label] of hairDnaTargets) {
-    const assay = listAssaysForTarget(targetId, { registry }).find(
-      entry =>
-        evaluateAssayForDisclosure(entry.assayId, { asOfDate, population, registry }).eligible,
-    );
-    if (assay) {
-      rows.push({ label, value: copyWords[Math.min(2, copies[fact])] });
-    }
-  }
-  return rows;
+  const canBeCurly = breedName === curlyBreedName || facts.krt25 > 0 || facts.sp6 > 0;
+  const copies = {
+    CURLY_KRT25: canBeCurly ? facts.krt25 : null,
+    CURLY_SP6: canBeCurly ? facts.sp6 : null,
+    MBTPS2_BR1: brindleIsRead(facts, interpretation) ? facts.br1 : null,
+  };
+  return hairDnaTargets
+    .filter(([id]) => copies[id] !== null && isEstablishedVariant(getVariant(id)))
+    .map(([id, label]) => ({ label, value: copyWords[Math.min(2, copies[id])] }));
 }
 
 /**
  * What a player may be told about a horse's hair. `looks` are always given;
- * `estimates` and `dna` only when `colorGeneticsTested` is true, and `dna` only
- * for assays the registry allows on `asOfDate` for `population`.
+ * `estimates` and `dna` only when `colorGeneticsTested` is true. The two curly
+ * rows appear only for the curly breed or a horse with a copy.
  *
  * @param {{ hairBlock: unknown, interpretation?: object|null, colorGeneticsTested?: boolean,
- *   asOfDate?: string, population?: string, registry?: object }} input
+ *   breedName?: string|null }} input
  * @returns {{ looks: {label: string, value: string}[], estimates: {label: string, value: string,
  *   confidence: string}[], dna: {label: string, value: string}[] }}
  */
@@ -357,9 +380,7 @@ export function playerHairDisclosure({
   hairBlock,
   interpretation = null,
   colorGeneticsTested = false,
-  asOfDate,
-  population,
-  registry = assayRegistry,
+  breedName = null,
 }) {
   const look = hairObservation({ hairBlock, interpretation });
   if (look === null) {
@@ -369,6 +390,6 @@ export function playerHairDisclosure({
   return {
     looks: looksOf(look),
     estimates: tested ? estimatesOf(hairBlock) : [],
-    dna: tested ? dnaOf(interpretation, { asOfDate, population, registry }) : [],
+    dna: tested ? dnaOf(interpretation, breedName) : [],
   };
 }

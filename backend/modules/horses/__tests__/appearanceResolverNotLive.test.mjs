@@ -37,6 +37,8 @@ describe('the slice 3 resolver is never on a live path', () => {
       'modules/horses/services/appearanceLegacyEquivalence.mjs',
       'modules/horses/services/appearanceMolecularResolver.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
+      // Equoria-8xxnf.19: the dark vet view; nothing imports it (appearanceHairNotLive).
+      'modules/horses/services/vetAppearanceView.mjs',
     ]);
   });
 

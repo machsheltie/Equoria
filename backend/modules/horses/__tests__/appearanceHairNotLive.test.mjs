@@ -36,11 +36,18 @@ describe('the hair modules are never on a live path', () => {
     expect(importers('appearanceHairPhenotype')).toEqual([
       // Equoria-8xxnf.44: the dark family preview composes observations only.
       'modules/horses/services/appearanceFamilyPreview.mjs',
+      // Equoria-8xxnf.19: the dark vet view shows the estimates and DNA rows.
+      'modules/horses/services/vetAppearanceView.mjs',
     ]);
   });
 
   it('nothing in production imports the dark family preview', () => {
     expect(importers('appearanceFamilyPreview')).toEqual([]);
+  });
+
+  it('nothing in production imports the dark vet view', () => {
+    expect(files.map(relativeProductionPath)).toContain('modules/horses/services/vetAppearanceView.mjs');
+    expect(importers('vetAppearanceView')).toEqual([]);
   });
 
   it('restricts the regional-whorl model to its exact dark readers', () => {
@@ -73,6 +80,10 @@ describe('the hair modules are never on a live path', () => {
       'realizedHairScores',
       'hairObservation',
       'playerHairDisclosure',
+      'isEstablishedVariant',
+      'estimateWordOf',
+      'brindleDnaLabel',
+      'vetAppearanceView',
       'brindleStripeField',
       'appearanceFamilyPreviewObservation',
       'seededRegionalWhorlRandom',
