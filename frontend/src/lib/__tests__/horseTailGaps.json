@@ -123,15 +123,17 @@
     [123, 407, 877],
     [49, 409, 43]
   ],
-  "abaga/blacksealbrown.webp": [[117, 391, 932]],
-  "abaga/chocolatesealbrown.webp": [[112, 372, 1116]],
-  "abaga/darksealbrown.webp": [[110, 372, 1328]],
-  "abaga/fadingblack.webp": [[115, 385, 999]],
-  "abaga/mahoganysealbrown.webp": [
-    [111, 382, 1040],
-    [103, 406, 8]
+  "abaga/blacksealbrown.webp": [[100, 408, 1087]],
+  "abaga/chocolatesealbrown.webp": [[96, 406, 1476]],
+  "abaga/darksealbrown.webp": [[98, 409, 1147]],
+  "abaga/fadingblack.webp": [[101, 410, 1118]],
+  "abaga/lightsealbrown.webp": [[98, 408, 1234]],
+  "abaga/mahoganysealbrown.webp": [[99, 407, 1261]],
+  "abaga/nonfadingblack.webp": [
+    [100, 411, 966],
+    [96, 454, 7]
   ],
-  "abaga/nonfadingblack.webp": [[111, 379, 1143]],
+  "abaga/standardsealbrown.webp": [[97, 407, 1377]],
   "abyssinian/baydun.webp": [
     [99, 252, 2724],
     [87, 370, 112],

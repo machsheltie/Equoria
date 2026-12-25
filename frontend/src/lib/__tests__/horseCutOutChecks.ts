@@ -360,8 +360,8 @@ export const hairGaps: Record<string, number[][]> = paintedHairGaps;
 /**
  * Where the tail hangs clear of the buttock, the ground shows between them, and between
  * its locks. horseTailGaps.json holds what measureTailGaps finds in each picture, to the
- * pixel, so a new hole fails even where it joins a gap that is listed. All 218 pictures
- * in it were looked at on a bright ground on 2026-12-23: the ground shows only at the
+ * pixel, so a new hole fails even where it joins a gap that is listed. All 220 pictures
+ * in it were looked at on a bright ground on 2026-12-23 (Abaga: 2026-12-25): the ground shows only at the
  * tail. The real gaps are tall and narrow (the widest for its height is 1.8), so a square
  * or round hole fails even if somebody lists it. When a picture is redone on purpose,
  * look at its tail and quarters the same way, then update its line.
