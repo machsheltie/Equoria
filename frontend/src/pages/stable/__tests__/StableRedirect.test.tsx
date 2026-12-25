@@ -57,6 +57,24 @@ describe('an old /stable link', () => {
     await waitFor(() => expect(top).toBe(800));
   });
 
+  it('gives back its own place on Back, not a newer visit with the same choices', async () => {
+    sessionStorage.setItem('equoria:rosterOwner', 'playerA');
+    sessionStorage.setItem(
+      'equoria:rosterPlace',
+      JSON.stringify([
+        { entry: 'old', search: 'barn=mares', page: 1, scroll: 800 },
+        { entry: 'newer', search: 'barn=mares', page: 1, scroll: 300 },
+      ])
+    );
+    serve();
+    const state = { rosterOwner: 'playerA', rosterEntry: 'old' };
+    open('/world', { pathname: '/stable', search: '?barn=mares', state }, '/world');
+    await go(-1);
+    await shows(['Elm', 'Aster']);
+    await waitFor(() => expect(top).toBeGreaterThan(0));
+    expect(top).toBe(800);
+  });
+
   it.each([
     ['with their mark on it', { rosterOwner: 'playerA' }],
     ['with no mark on it', null],
