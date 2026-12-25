@@ -2,8 +2,8 @@
  * Groom Marketplace — Hire flow + Refresh mutation — E2E (Equoria-ijwep)
  *
  * Exercises the REAL groom-marketplace surface that beta testers use, against
- * the live backend + real Postgres, with real auth (storageState from
- * tests/e2e/global-setup.ts) and the full CSRF round-trip enforced by
+ * the live backend + real Postgres, with real auth from a fresh player for
+ * each test attempt and the full CSRF round-trip enforced by
  * NODE_ENV=beta. No bypass headers, no test.skip, no mocked primary paths.
  *
  * The live route for groom hiring is /grooms → GroomsPage, whose "Hire Grooms"
@@ -50,7 +50,22 @@
  *      This is not a skip: both branches are real and which one runs is dictated
  *      by real DB state, not by the test.
  */
-import { test, expect, type Response as PWResponse } from '@playwright/test';
+import { test as base, expect, type Response as PWResponse } from '@playwright/test';
+import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
+
+const test = base.extend<{ seededPlayer: SeededPlayerSession }>({
+  seededPlayer: async ({ browser }, use) => {
+    const player = await createSeededPlayerSession(browser);
+    try {
+      await use(player);
+    } finally {
+      await player.context.close();
+    }
+  },
+  storageState: async ({ seededPlayer }, use) => {
+    await use(seededPlayer.storageStatePath);
+  },
+});
 
 const marketplaceGet = '/api/v1/groom-marketplace';
 const hirePost = '/api/v1/groom-marketplace/hire';
