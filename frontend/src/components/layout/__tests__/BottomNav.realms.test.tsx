@@ -74,8 +74,10 @@ describe('BottomNav & RealmSubmenu — persistent 5-realm shell (Equoria-rouwz /
         .getAllByRole('link')
         .map((link) => link.textContent);
       const expectedOverview = realm.id === 'world' ? 'Equoria Town' : realm.name;
+      // Home's own page is the stable, listed once, as Stable (Q-DESK-1108 A). Old contract:
+      // also listed under the realm's name.
       expect(names).toEqual([
-        ...(realm.href ? [expectedOverview] : []),
+        ...(realm.href && realm.id !== 'home' ? [expectedOverview] : []),
         ...realm.items.map((item) => item.name),
       ]);
       if (realm.id === 'world') {
