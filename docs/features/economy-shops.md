@@ -138,14 +138,16 @@ is a layout, a page structure or a copy deck.
 
 - A player puts a crafted piece on the shelf of its one home shop at a whole
   price they name, from 1 to 9,999,999 EQ, and takes an unsold piece back at any
-  time (Q-DESK-951 B, 955 A, 996 A, 1000 A). Listing moves no coins. No page
-  shows the shelves yet (Equoria-8o83w.3).
+  time (Q-DESK-951 B, 955 A, 996 A, 1000 A). Listing moves no coins. The Tack
+  Shop page shows its shelf and the sell counter (Equoria-8o83w.3).
 - Buying names one piece. In one transaction its whole price goes from the buyer
   to the seller (Q-DESK-970 A: no fee, and no system account), the piece goes
   into the buyer's inventory and its row leaves the shelf. Deleting that row is
   the claim: a second buyer or a second click is refused and no coin moves.
 - A listed piece never changes its price; one put back at another price is a new
-  piece. So the piece a button names is also the price it showed.
+  piece. So the piece a button names is also the price it showed. The page sells
+  nothing until the shelf has been read again after a press, and ignores the later
+  clicks of a double click: the next piece on the button may cost more.
 - The seller gets one notice, `shopGoodSold`: the good, the shop and the price,
   never the buyer. The buyer's coin history does not say who sold the piece, nor
   the seller's who bought it: the ledger keeps `counterpartyId`, the history read

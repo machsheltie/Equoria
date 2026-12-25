@@ -50,6 +50,7 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - clubVoteWon            (clubElectionDecision — the members voted you president, Equoria-eg6wa.1)
  *   - clubPresidencyEnded    (clubElectionDecision — the members voted another president, Equoria-eg6wa.1)
  *   - clubVoteReopened       (clubVoteWithdrawal — your candidate left the club, Equoria-oxpp5)
+ *   - shopGoodSold           (shelfPurchase — your piece sold from a World shop's shelf, Equoria-8o83w.2)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
@@ -88,6 +89,8 @@ export const sseEventNames = [
   'clubPresidencyEnded',
   // Equoria-oxpp5: a candidate left mid-vote, for each player who had voted for them.
   'clubVoteReopened',
+  // Equoria-8o83w.2: a piece the player put on a World shop's shelf was bought.
+  'shopGoodSold',
 ] as const;
 
 /**
@@ -109,6 +112,7 @@ export const sseEventNames = [
  *                          that DOES move money on every other week, so the
  *                          balance is exactly as likely to be stale here as
  *                          on any other week's silent debit — refresh it.
+ *   - shopGoodSold        shelfPurchase pays the seller the whole price.
  *
  * Explicitly NOT included: statGain, foalBorn, competitionStatGain,
  * forumReply, clubLeadershipTransferred, groomRetired, groomRetiring, riderRetiring, groomReleased —
@@ -120,6 +124,7 @@ const moneyEventNames = new Set<(typeof sseEventNames)[number]>([
   'competitionPlacement',
   'groomFeeUnpaid',
   'riderFeeUnpaid',
+  'shopGoodSold',
 ]);
 
 /**
@@ -204,6 +209,11 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
       queryClient.invalidateQueries({ queryKey: ['elections'] });
     };
 
+    // The World shops' shelves (useShopShelves.ts).
+    const invalidateShelves = () => {
+      queryClient.invalidateQueries({ queryKey: ['shop-shelves'] });
+    };
+
     // Server frames are named events (e.g. `event: statGain`). A named
     // EventSource event does NOT fire the generic `message` handler, so we
     // must register a listener for every concrete event type the backend
@@ -221,6 +231,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
           source.addEventListener(name, invalidateClubs);
         }
       }
+      source.addEventListener('shopGoodSold', invalidateShelves);
       // Equoria-9qsmo: the DM frame (`event: message`) is the only path that
       // carries a new private message, so it also refreshes the open inbox list
       // (same key useInbox reads), not just the badge and notification count.
@@ -255,6 +266,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
         invalidateInbox();
         invalidateBalance();
         invalidateClubs();
+        invalidateShelves();
       },
       onOtherPlayer,
     });

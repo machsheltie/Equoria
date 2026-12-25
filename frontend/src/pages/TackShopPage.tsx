@@ -8,6 +8,7 @@
  *
  *   useTackInventory()    — GET /api/v1/tack-shop/inventory
  *   usePurchaseTackItem() — POST /api/v1/tack-shop/purchase ({ itemId })
+ *   PlayerShelf           — crafted tack players sell each other (Equoria-8o83w.3)
  *
  * Old contract: a My Horses tab chose the horse each purchase was bought for.
  */
@@ -18,6 +19,7 @@ import { ShoppingBag } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
+import { PlayerShelf } from './tack-shop/PlayerShelf';
 import { ShopTab } from './tack-shop/ShopTab';
 
 const TackShopPage: React.FC = () => {
@@ -55,6 +57,7 @@ const TackShopPage: React.FC = () => {
 
       <PageContainer variant="wide" padded={false} className="pb-8">
         <ShopTab />
+        <PlayerShelf />
 
         {/* Info Panel (#7 — accurate descriptions) */}
         <Surface variant="panel" as="aside" className="mt-10 text-sm text-[var(--text-muted)]">

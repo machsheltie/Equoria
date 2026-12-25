@@ -290,3 +290,39 @@ export const changePasswordRefusalCodes: ActionCodeCopy = {
 export function changePasswordMessageFor(error: unknown): string {
   return actionMessageFor(error, changePasswordRefused, changePasswordRefusalCodes);
 }
+
+/** What a player can press at a World shop's shelf (Equoria-8o83w.3). */
+export type ShelfActionKind = 'buy' | 'list' | 'takeBack';
+
+/** The shelf's own refusals (shelfRules.mjs). `pieceGone` means two things: see each. */
+const shelfRefusalCodes: Record<ShelfActionKind, ActionCodeCopy> = {
+  buy: {
+    pieceGone: "That one just went. The button shows what's left.",
+    ownPiece: 'That one is yours.',
+    insufficientFunds: 'Not enough EQ for this piece.',
+  },
+  list: {
+    shelfFull: 'You already have 20 of these on the shelf.',
+    notTakenHere: "The shop doesn't take this piece.",
+    pieceWorn: 'A horse is wearing this. Take it off first.',
+    goodGone: "That piece isn't in your inventory any more.",
+    priceOutOfRange: 'Name a whole price from 1 to 9,999,999 EQ.',
+  },
+  takeBack: { pieceGone: "That one isn't on the shelf any more." },
+};
+
+/** Without an answer it may have gone through. The shelf has been read again by then. */
+const shelfAnswerLost: Record<ShelfActionKind, string> = {
+  buy: "No answer came back. If the piece is yours, it's in your inventory. The button shows what's left.",
+  list: 'No answer came back. If the piece went on sale, it is on the shelf above.',
+  takeBack: 'No answer came back. If the piece is back, it is in your inventory.',
+};
+
+/** The words for a buy, listing or take-back that failed. */
+export function shelfMessageFor(kind: ShelfActionKind, error: unknown): string {
+  const status = statusOf(error) ?? 0;
+  if (!codeOf(error) && (status === 0 || status === 408 || status >= 500)) {
+    return shelfAnswerLost[kind];
+  }
+  return actionMessageFor(error, {}, shelfRefusalCodes[kind]);
+}

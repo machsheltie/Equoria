@@ -32,6 +32,7 @@ export const categoryIcons: Record<string, string> = {
   reins: '🪢',
   girth: '🟤',
   breastplate: '🛡️',
+  blanket: '🧶',
 };
 
 /**

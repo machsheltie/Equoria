@@ -23,6 +23,7 @@ import { StaffNewsRow } from './StaffNewsRow';
 import { ClubNewsRow } from './ClubNewsRow';
 import { PlacingRow } from './PlacingRow';
 import { HorseSaleRow } from './HorseSaleRow';
+import { ShopSaleRow } from './ShopSaleRow';
 import { StudNotifRow } from './StudNotifRow';
 import '@/styles/seasonalEvents.css';
 
@@ -542,6 +543,8 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
     case 'horseSold':
     case 'horsePurchased':
       return <HorseSaleRow notif={notif} />;
+    case 'shopGoodSold':
+      return <ShopSaleRow notif={notif} />;
     case 'competitionPlacement':
       return <PlacingRow notif={notif} />;
     default:

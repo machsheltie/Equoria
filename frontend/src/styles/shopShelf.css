@@ -1,0 +1,262 @@
+/*
+ * The players' shelf in the Tack Shop (Equoria-8o83w.3): the shop's own window at dusk with
+ * the sign beside it, then one open row per good, each standing on a lit plank. The sell
+ * counter is the board below. No card grid; 44px targets; nothing moves.
+ */
+
+.player-shelf {
+  margin-top: var(--space-7);
+  color: var(--text-primary);
+  background: linear-gradient(180deg, var(--bg-midnight), var(--bg-night-sky));
+  border-block: 1px solid var(--alpha-gold-primary-30);
+  box-shadow: var(--shadow-raised);
+}
+
+/* Phone: the lit window above, the sign beneath it on the dark of the street. */
+.player-shelf__sign {
+  padding: 9.5rem var(--space-4) var(--space-4);
+  background:
+    linear-gradient(180deg, transparent 5rem, var(--bg-midnight) 9.5rem),
+    url('/images/tackstore.webp') 26% 0 / auto 17rem no-repeat;
+}
+
+.player-shelf__title {
+  margin: 0;
+  color: var(--gold-light);
+  font: 400 var(--text-h2) var(--font-entity);
+  letter-spacing: 0.04em;
+}
+
+.player-shelf__title:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 4px;
+}
+
+.player-shelf__intro {
+  max-width: 34rem;
+  margin: var(--space-1) 0 0;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+}
+
+.player-shelf__empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+}
+
+.player-shelf__link {
+  color: var(--gold-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.player-shelf__link:hover,
+.player-shelf__link:focus-visible {
+  color: var(--gold-bright);
+}
+
+.player-shelf__goods,
+.sell-counter__goods {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A good on its plank. */
+.player-shelf-good {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background: radial-gradient(ellipse at 15% 100%, var(--alpha-gold-primary-12), transparent 60%);
+  border-bottom: 6px solid var(--gold-dim);
+  box-shadow: var(--shadow-subtle);
+}
+
+.player-shelf-good__picture {
+  font-size: 2.5rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.player-shelf-good__name {
+  margin: 0;
+  color: var(--text-primary);
+  font: 600 var(--text-lg) var(--font-body);
+}
+
+.player-shelf-good__line {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.player-shelf-good__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-shelf-good__effect {
+  color: var(--gold-light);
+}
+
+.player-shelf-good__sale,
+.player-shelf-good__yours {
+  display: grid;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+}
+
+.player-shelf-good__buy,
+.sell-counter-good__list {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-shelf-good__only {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* The player's own pieces: a quiet line under the good, no box of their own. */
+.player-shelf-yours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+  margin: 0;
+  color: var(--gold-light);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-shelf-yours__back {
+  min-height: 44px;
+}
+
+.sell-counter {
+  padding: var(--space-5) var(--space-4);
+}
+
+.sell-counter__title {
+  margin: 0 0 var(--space-2);
+  color: var(--gold-light);
+  font: 400 var(--text-xl) var(--font-entity);
+  letter-spacing: 0.04em;
+}
+
+.sell-counter-good {
+  display: grid;
+  gap: var(--space-3) var(--space-5);
+  padding-block: var(--space-4);
+}
+
+.sell-counter-good + .sell-counter-good {
+  border-top: 1px solid var(--alpha-gold-primary-20);
+}
+
+.sell-counter-good__sale {
+  display: grid;
+  gap: var(--space-2) var(--space-3);
+}
+
+.sell-counter-good__price {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.sell-counter-good__price input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding-inline: var(--space-3);
+  color: var(--text-primary);
+  background: var(--bg-night-sky);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  font: 600 var(--text-base) var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.sell-counter-good__price input:focus-visible {
+  border-color: var(--gold-primary);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.sell-counter-good__price input[aria-invalid='true'] {
+  border-color: var(--status-danger);
+}
+
+.sell-counter-good__hint,
+.sell-counter-good__reason {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.sell-counter-good__hint {
+  color: var(--role-danger-text);
+}
+
+@media (min-width: 768px) {
+  /* The window on the left, the sign over the night street on the right. */
+  .player-shelf__sign {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 15rem;
+    padding: var(--space-5) var(--space-6) var(--space-5) 58%;
+    background:
+      linear-gradient(90deg, transparent 45%, var(--bg-night-sky) 75%),
+      url('/images/tackstore.webp') 0 48% / cover no-repeat;
+  }
+
+  .player-shelf__empty,
+  .sell-counter {
+    padding-inline: var(--space-6);
+  }
+
+  .player-shelf-good {
+    grid-template-columns: 4rem minmax(0, 1fr) 15rem;
+    align-items: center;
+    padding-inline: var(--space-6);
+  }
+
+  .player-shelf-good__sale {
+    grid-column: auto;
+  }
+
+  .player-shelf-good__yours {
+    grid-column: 2 / -1;
+  }
+
+  .sell-counter-good {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .sell-counter-good__sale {
+    grid-template-columns: 16rem 18rem;
+  }
+
+  .sell-counter-good__hint,
+  .sell-counter-good__refusal {
+    grid-column: 1 / -1;
+  }
+
+  .sell-counter-good__refusal {
+    justify-self: end;
+  }
+}
