@@ -419,6 +419,33 @@ describe('Molecular dominant white, W17 cis collapse, EDXW chestnut correction (
     expect(serialized).not.toMatch(/\bI1\b|\bI4\b|\bSTY\b|\bNF\/fb\b/);
   });
 
+  // Q-DESK-1089 B and q315/q316: a horse looks Mushroom only when both parents passed it on.
+  it.each([
+    ['Mushroom Chestnut', { E_Extension: 'e/e' }],
+    ['Mushroom Palomino', { E_Extension: 'e/e', Cr_Cream: 'n/Cr' }],
+    ['Mushroom Red Dun', { E_Extension: 'e/e', D_Dun: 'D/nd2' }],
+    ['Mushroom Red Roan', { E_Extension: 'e/e', Rn_Roan: 'Rn/rn' }],
+    ['Mushroom Black', { A_Agouti: 'a/a' }],
+    ['Mushroom Smoky Black', { A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }],
+    ['Mushroom Bay', {}],
+    ['Mushroom Buckskin', { Cr_Cream: 'n/Cr' }],
+    ['Mushroom Bay Dun', { D_Dun: 'D/nd2' }],
+    ['Mushroom Bay Roan', { Rn_Roan: 'Rn/rn' }],
+    ['Mushroom Seal Brown', { A_Agouti: 'At/a' }, 780],
+  ])('names a horse %s only when both parents passed Mushroom on', (name, genes, bayBlackDistribution = 500) => {
+    const nameWith = pair => {
+      const { storedGenome, source } = molecularRecordFor({ ...wildType, ...genes, MFSD12_Mushroom: pair });
+      const res = resolveMolecularPhenotypeName(storedGenome, source, tendencyRecord({ bayBlackDistribution }), {
+        breed: 'Shetland pony',
+        explicitShade: 'standard',
+      });
+      expect(res.status).toBe('resolved');
+      return res.phenotype.baseColorName;
+    };
+    expect(nameWith('M/M')).toBe(name);
+    expect(nameWith('M/N')).not.toContain('Mushroom');
+  });
+
   it('respects phased SLC45A2 trans vs cis compounds (Cr+Prl and Sno+Sun)', () => {
     function eca21Phased(copyA, copyB) {
       const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });

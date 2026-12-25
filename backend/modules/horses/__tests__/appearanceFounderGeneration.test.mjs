@@ -20,7 +20,12 @@ import { generateFounderAppearanceGenome } from '../services/appearanceFounderGe
 import { buildGenomeNativeRecord, readAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
 import { validateAppearanceGenome } from '../services/appearanceGenome.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { legacyLocusKeys, normalizeLegacyPair } from '../services/legacyColorGenotypeConversion.mjs';
+import {
+  fromLegacyColorGenotype,
+  legacyLocusKeys,
+  normalizeLegacyPair,
+} from '../services/legacyColorGenotypeConversion.mjs';
+import { resolveMolecularPhenotypeName } from '../services/appearancePhenotypeNaming.mjs';
 import { compareAppearanceEquivalence } from '../services/appearanceLegacyEquivalence.mjs';
 import { breedFoalAppearanceGenome } from '../services/appearanceGenomeBreeding.mjs';
 import { linkageModes } from '../services/appearanceRecombinationMap.mjs';
@@ -64,6 +69,14 @@ function dosage(genome, variantId) {
   return Object.values(genome.chromosomes)
     .flatMap(c => c.copies.flatMap(copy => copy.phasedVariants))
     .filter(v => v.variantId === variantId).length;
+}
+
+/** The hidden game's color name for a founder. */
+function hiddenName(genome, sex = 'Mare') {
+  const { record, colorGenotype } = buildGenomeNativeRecord(genome);
+  const named = resolveMolecularPhenotypeName(record, { colorGenotype, sex }, null, { explicitShade: 'standard' });
+  expect(named.status).toBe('resolved');
+  return named.phenotype.baseColorName;
 }
 
 describe('genome-native founders', () => {
@@ -190,7 +203,7 @@ describe('genome-native founders', () => {
   });
 
   it('keep both Snowdrop copies of a Gypsy horse and none in another breed (q322, Equoria-hu3w2)', () => {
-    // Cream shares the Snowdrop gene, so it is held off here; the two together belong to the switch-over.
+    // Cream shares the Snowdrop gene and would re-roll the founder, so it is held off here; the two together are below.
     const forced = { Sdp_Snowdrop: { 'sdp/sdp': 1 }, Cr_Cream: { 'n/n': 1 } };
     for (let seed = 0; seed < 20; seed++) {
       const gypsy = founder('Gypsy horse', planted('Gypsy horse', forced), seed);
@@ -201,6 +214,147 @@ describe('genome-native founders', () => {
     const arabian = founder('Arabian', planted('Arabian', forced), 1);
     expect(arabian.status).toBe('generated');
     expect(dosage(arabian.genome, 'SLC45A2_Sno')).toBe(0);
+  });
+
+  it('treat Cream and Snowdrop as one gene (Equoria-8xxnf.39)', () => {
+    const profile = planted('Gypsy horse', {
+      Cr_Cream: { 'n/n': 0.4, 'n/Cr': 0.4, 'Cr/Cr': 0.2 },
+      Sdp_Snowdrop: { 'n/n': 0.4, 'sdp/n': 0.3, 'sdp/sdp': 0.3 },
+    });
+    const kept = new Set();
+    let rerolled = 0;
+    for (let seed = 0; seed < 600; seed++) {
+      const result = founder('Gypsy horse', profile, seed);
+      expect(result.status).toBe('generated');
+      const cream = dosage(result.genome, 'SLC45A2_Cr');
+      const snowdrop = dosage(result.genome, 'SLC45A2_Sno');
+      expect(cream + snowdrop).toBeLessThanOrEqual(2);
+      for (const ids of copyIds(result.genome, 'ECA21')) {
+        expect(ids.includes('SLC45A2_Cr') && ids.includes('SLC45A2_Sno')).toBe(false);
+      }
+      kept.add(`${cream}${snowdrop}`);
+      rerolled += result.attempts > 1 ? 1 : 0;
+    }
+    // Every combination two chromosome copies can hold is still born, one of each included.
+    expect([...kept].sort()).toEqual(['00', '01', '02', '10', '11', '20']);
+    expect(rerolled).toBeGreaterThan(0);
+  });
+
+  it('leave every other real Gypsy founder exactly as the live game rolls it', () => {
+    const profile = seedProfiles['Gypsy horse'];
+    const seen = { rerolled: 0, snowdrop: 0 };
+    for (let seed = 0; seed < 20000; seed++) {
+      const { genome, attempts } = founder('Gypsy horse', profile, seed);
+      const live = generateGenotype(profile, seededRng(seed));
+      const liveCream = live.Cr_Cream.split('/').filter(token => token === 'Cr').length;
+      const liveSnowdrop = live.Sdp_Snowdrop.split('/').filter(token => token === 'sdp').length;
+      const tooMany = liveCream + liveSnowdrop > 2;
+      if (attempts > 1 !== tooMany) {
+        throw new Error(`seed ${seed}: ${attempts} attempts for ${live.Cr_Cream} ${live.Sdp_Snowdrop}`);
+      }
+      const got = [dosage(genome, 'SLC45A2_Cr'), dosage(genome, 'SLC45A2_Sno')];
+      if (tooMany) {
+        seen.rerolled++;
+        expect(got[0] + got[1]).toBeLessThanOrEqual(2);
+      } else if (got[0] !== liveCream || got[1] !== liveSnowdrop) {
+        throw new Error(`seed ${seed}: ${got} for ${live.Cr_Cream} ${live.Sdp_Snowdrop}`);
+      }
+      seen.snowdrop += got[1] === 2 ? 1 : 0;
+    }
+    expect(seen.rerolled).toBeGreaterThan(0);
+    expect(seen.snowdrop).toBeGreaterThan(0);
+  });
+
+  it.each(['Andalusian', 'American Quarter Horse'])('can still make a Perlino Pearl %s (q317)', breed => {
+    const { alleleWeights } = seedProfiles[breed];
+    const pearlCarrier = Object.keys(alleleWeights.Prl_Pearl).find(pair => /^(n\/prl|prl\/n)$/.test(pair));
+    expect(alleleWeights.Cr_Cream['Cr/Cr']).toBeGreaterThan(0);
+    expect(alleleWeights.Prl_Pearl[pearlCarrier]).toBeGreaterThan(0);
+    const profile = planted(breed, {
+      E_Extension: { 'E/E': 1 },
+      A_Agouti: { 'A/A': 1 },
+      Cr_Cream: { 'Cr/Cr': 1 },
+      Prl_Pearl: { [pearlCarrier]: 1 },
+      D_Dun: { 'nd2/nd2': 1 },
+      Z_Silver: { 'n/n': 1 },
+      Ch_Champagne: { 'n/n': 1 },
+      G_Gray: { 'g/g': 1 },
+      Rn_Roan: { 'rn/rn': 1 },
+      LP_LeopardComplex: { 'lp/lp': 1 },
+      BR1_Brindle1: { 'n/n': 1 },
+    });
+    for (let seed = 0; seed < 10; seed++) {
+      const result = founder(breed, profile, seed);
+      expect(result.attempts).toBe(1);
+      expect(hiddenName(result.genome)).toBe('Perlino Pearl');
+    }
+  });
+
+  it('never call a Falabella founder a Mushroom (Q-DESK-496, Q-DESK-1089)', () => {
+    // Gray and pattern names would hide the word, so every carrier here is a plain coat.
+    const plain = planted('Falabella', {
+      G_Gray: { 'g/g': 1 },
+      LP_LeopardComplex: { 'lp/lp': 1 },
+      W_DominantWhite: { 'w/w': 1 },
+    });
+    let carriers = 0;
+    for (let seed = 0; seed < 1500; seed++) {
+      const { genome } = founder('Falabella', plain, seed);
+      if (dosage(genome, 'MFSD12_Mu') === 1) {
+        carriers++;
+        expect(hiddenName(genome)).not.toContain('Mushroom');
+      }
+    }
+    expect(carriers).toBeGreaterThan(20);
+  });
+
+  it('keep every white gene their breed file rolls, just as the live game rolls it (Equoria-8xxnf.39)', () => {
+    const whiteIds = new Map();
+    const whiteIdsOf = genotype => {
+      const { W_DominantWhite, SW_SplashWhite } = genotype;
+      const key = `${W_DominantWhite} ${SW_SplashWhite}`;
+      if (!whiteIds.has(key)) {
+        const { genome } = fromLegacyColorGenotype({ W_DominantWhite, SW_SplashWhite }, { sexChromosomes: 'XX' });
+        const calls = Object.values(genome.chromosomes).flatMap(c => c.unphasedCalls);
+        whiteIds.set(key, calls.flatMap(c => Array(c.dosage).fill(c.variantId)).sort());
+      }
+      return whiteIds.get(key);
+    };
+    const isWhite = id => /^(KIT_W\d|(MITF|PAX3)_SW\d)/.test(id);
+    const breeds = [
+      'Quarab',
+      'American Paint Horse',
+      'American Quarter Horse',
+      'American Warmblood',
+      'American Indian Horse',
+    ];
+    for (const breed of breeds) {
+      const profile = seedProfiles[breed];
+      const met = new Set();
+      for (let seed = 0; seed < 4000; seed++) {
+        const { genome, attempts, provenanceAdjustments } = founder(breed, profile, seed);
+        const live = generateGenotype(profile, seededRng(seed));
+        expect(provenanceAdjustments).toEqual([]);
+        if (attempts > 1) {
+          // Like with like: the only live rolls that differ hold a pair Equoria re-rolls (q394, q430).
+          expect(live.TO_Tobiano).toBe('TO/TO');
+          expect(whiteIdsOf(live).some(id => id.startsWith('KIT_'))).toBe(true);
+          continue;
+        }
+        const got = Object.values(genome.chromosomes)
+          .flatMap(c => c.copies.flatMap(copy => copy.phasedVariants.map(v => v.variantId)))
+          .filter(isWhite)
+          .sort();
+        expect([breed, seed, got]).toEqual([breed, seed, whiteIdsOf(live)]);
+        got.forEach(id => met.add(id));
+      }
+      const rolled = ['W_DominantWhite', 'SW_SplashWhite'].flatMap(locus =>
+        Object.entries(profile.alleleWeights[locus])
+          .filter(([, weight]) => weight > 0)
+          .flatMap(([pair]) => whiteIdsOf({ W_DominantWhite: 'w/w', SW_SplashWhite: 'n/n', [locus]: pair })),
+      );
+      expect([breed, [...met].sort()]).toEqual([breed, [...new Set(rolled)].sort()]);
+    }
   });
 
   it('match the breed odds they were drawn from (seeded frequency check)', () => {

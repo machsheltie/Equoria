@@ -7,6 +7,9 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
 import { getVariant, variantRegistry } from '../services/appearanceVariantRegistry.mjs';
 import {
   allProvenanceRuleIds,
@@ -17,6 +20,43 @@ import {
   getBreedProvenanceRule,
 } from '../services/appearanceBreedProvenance.mjs';
 import { drawFounderVariantCopies } from '../services/appearanceFounderCarrierRates.mjs';
+import { fromLegacyColorGenotype } from '../services/legacyColorGenotypeConversion.mjs';
+
+const breedsDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../data/breeds');
+const seedProfiles = Object.fromEntries(
+  readdirSync(breedsDir).map(file => {
+    const body = readFileSync(join(breedsDir, file), 'utf8');
+    const name = body.match(/^\('((?:[^']|'')+)', /m)[1].replace(/''/g, "'");
+    return [name, JSON.parse(body.match(/\$json\$([\s\S]*)\$json\$/)[1])];
+  }),
+);
+
+/** The variants one breed-file pair stands for, each as the unit provenance judges it by. */
+function provenanceUnitsOfPair(locus, pair) {
+  const { genome, unresolved } = fromLegacyColorGenotype({ [locus]: pair }, { sexChromosomes: 'XX' });
+  expect([locus, pair, unresolved]).toEqual([locus, pair, []]);
+  const calls = [...Object.values(genome.chromosomes).flatMap(c => c.unphasedCalls), ...genome.unplacedCalls];
+  return calls.map(({ variantId }) => getVariant(variantId).generationHaplotypeId ?? variantId);
+}
+
+/** Every "breed: gene" a breed file can roll for a starting horse and provenance would take away. */
+function genesTakenFromFounders(evaluate = evaluateBreedProvenance) {
+  const taken = new Set();
+  let checked = 0;
+  for (const [breed, profile] of Object.entries(seedProfiles)) {
+    for (const [locus, weights] of Object.entries(profile.alleleWeights)) {
+      for (const [pair, weight] of Object.entries(weights)) {
+        for (const unitId of weight > 0 ? provenanceUnitsOfPair(locus, pair) : []) {
+          checked++;
+          if (!evaluate(unitId, breed).eligible) {
+            taken.add(`${breed}: ${unitId}`);
+          }
+        }
+      }
+    }
+  }
+  return { taken: [...taken].sort(), checked };
+}
 
 describe('complete W1–W39 registry (q327)', () => {
   const expectedWNumbers = [
@@ -242,6 +282,39 @@ describe('q408 SW2 provenance', () => {
         reason: 'outsideDocumentedProvenance',
       });
     }
+  });
+});
+
+describe('every gene a breed file rolls is allowed for that breed (Equoria-8xxnf.39)', () => {
+  it('takes no gene away from any breed file', () => {
+    const { taken, checked } = genesTakenFromFounders();
+    expect(taken).toEqual([]);
+    expect(Object.keys(seedProfiles).length).toBeGreaterThanOrEqual(459);
+    expect(checked).toBeGreaterThan(3000);
+  });
+
+  it('names the breed and the gene when one allowed row is missing', () => {
+    const withoutOneRow = (unitId, breed) =>
+      unitId === 'KIT_W22' && breed === 'American Paint Horse'
+        ? { eligible: false }
+        : evaluateBreedProvenance(unitId, breed);
+    expect(genesTakenFromFounders(withoutOneRow).taken).toContain('American Paint Horse: KIT_W22');
+  });
+
+  it('labels the breeds whose society or registry allows a gene as gameplay only, the studied ones as documented', () => {
+    const documented = [
+      ...['KIT_W3', 'KIT_W10', 'KIT_W22', 'PAX3_SW2', 'MITF_SW3', 'MITF_SW6'].map(id => [id, 'Quarab']),
+      ...['KIT_W10', 'KIT_W22'].map(id => [id, 'American Paint Horse']),
+      ...['KIT_W22', 'MITF_SW6'].map(id => [id, 'American Quarter Horse']),
+    ];
+    const gameplayOnly = [
+      ['KIT_W22', 'American Warmblood'],
+      ['PAX3_SW2', 'American Warmblood'],
+      ['PAX3_SW2', 'American Indian Horse'],
+    ];
+    const basisOf = ([unitId, breed]) => [unitId, breed, evaluateBreedProvenance(unitId, breed).evidenceBasis];
+    expect(documented.map(basisOf)).toEqual(documented.map(row => [...row, 'documented']));
+    expect(gameplayOnly.map(basisOf)).toEqual(gameplayOnly.map(row => [...row, 'xGameplayOnly']));
   });
 });
 
