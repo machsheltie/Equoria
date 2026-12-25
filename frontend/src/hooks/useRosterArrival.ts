@@ -46,14 +46,15 @@ export function useRosterArrival(horses: HorseListItemDto[] | undefined) {
   // The horses the view holds; undefined until every read it counts from is in.
   let ids: Set<number> | undefined;
   let failure: unknown = null;
+  // Cached eligibility is no longer known if the latest server read failed.
   if (view === 'can-train') {
-    if (Array.isArray(trainable.data)) {
+    if (Array.isArray(trainable.data) && !trainable.isError) {
       ids = new Set(trainable.data.filter((h) => h.canTrain === true).map((h) => h.id));
     } else {
       failure = trainable.error ?? (profile.data ? null : profile.error);
     }
   } else if (view === 'breedable-mares') {
-    if (stableHome.data) ids = new Set(stableHome.data.breedableMareIds);
+    if (stableHome.data && !stableHome.isError) ids = new Set(stableHome.data.breedableMareIds);
     else failure = stableHome.error;
   }
 
