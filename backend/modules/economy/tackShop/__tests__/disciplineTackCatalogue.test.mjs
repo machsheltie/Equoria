@@ -155,6 +155,21 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
     }
   });
 
+  // Equoria-8w11b: a looks-only item has no effect in shows, so its description
+  // says what it looks like and promises no support, grip or stability.
+  it('describes each looks-only item by its looks alone (Equoria-8w11b)', () => {
+    const items = allTackItems().filter(item => looksOnlyCategories.includes(item.category));
+    expect(Object.fromEntries(items.map(item => [item.id, item.description]))).toEqual({
+      'polo-wraps': 'Soft fleece wraps in a classic stable style.',
+      'splint-boots': 'Hard-shell boots with a smooth molded finish.',
+      'sport-medicine-boots': 'Tall padded boots with a bold, sporty shape.',
+      'rubber-reins': 'Leather reins with textured rubber panels.',
+      'laced-reins': 'Hand-laced leather reins with a neat woven pattern.',
+      'hunting-breastplate': 'Three-point breastplate in the traditional hunting style.',
+      'five-point-breastplate': 'Full chest breastplate with five leather straps.',
+    });
+  });
+
   it('puts the five store decorations on sale with no effect text (Parades score them, Equoria-6y89o)', () => {
     const decorations = allTackItems().filter(item => storeDecorationIds.includes(item.id));
     expect(decorations.map(item => item.id).sort()).toEqual([...storeDecorationIds].sort());
