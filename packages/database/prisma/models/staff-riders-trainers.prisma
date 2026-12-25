@@ -129,7 +129,8 @@ model RiderSalaryPayment {
   /// The rider's weekly rate charged (or missed) for that week
   amount      Int
   weekKey     String
-  /// paid, missed (the week went unpaid), or releasedNonPayment (the rider left)
+  /// paid, missed (the week went unpaid), releasedNonPayment (the rider left),
+  /// letGoUnpaid (let go during an unpaid week), arrearsSettled, or arrearsWrittenOff.
   status      String   @default("paid")
   paymentDate DateTime @default(now())
   createdAt   DateTime @default(now())

@@ -9,15 +9,20 @@
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';
+import request from 'supertest';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import app from '../../../app.mjs';
 import {
   appPoolSessionPids,
   createBarrierClient,
+  horseRowLock,
   openRowLockBarrier,
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { handleUnpaidRiders } from '../services/riderUnpaidService.mjs';
 import {
   createRiderPayFixtures,
@@ -167,6 +172,34 @@ describe('rider pay locks: overlapping actions on one rider both finish', () => 
     expect(goneFirst.status).toBe(200);
     expect(settledSecond).toEqual({ graced: 0, released: 0, failures: [] });
     await expectLeftUncharged(b.player, b.rider);
+  }, 60000);
+
+  it('assigning first and then letting go both lock the horse before the rider', async () => {
+    const { player, rider, horse } = await riderAboutToLeave();
+    await prisma.horse.update({
+      where: { id: horse.id },
+      data: { age: 5, dateOfBirth: birthDateForAge(5) },
+    });
+    const { cookieHeader, csrfToken } = await fetchCsrf(app);
+
+    // The assignment queues first on the horse. If letting go has already locked
+    // the rider while it waits for that horse, releasing the barrier deadlocks.
+    const [assigned, gone] = await overlap(
+      horseRowLock(horse.id),
+      async () =>
+        request(app)
+          .post('/api/v1/riders/assignments')
+          .set('Origin', 'http://localhost:3000')
+          .set('Authorization', `Bearer ${player.token}`)
+          .set('Cookie', cookieHeader)
+          .set('X-CSRF-Token', csrfToken)
+          .send({ riderId: rider.id, horseId: horse.id }),
+      () => letGo(player, rider),
+    );
+
+    expect([assigned.status, gone.status]).toEqual([400, 200]);
+    expect(assigned.body.message).toBe('Rider is already assigned to this horse.');
+    await expectLeftUncharged(player, rider);
   }, 60000);
 
   // Deleting a barn locks the player's own row in the strongest mode, then the barn's horses.
