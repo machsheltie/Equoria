@@ -428,7 +428,7 @@ async function send<T>(
             : {}),
         ...(accountRefused ? { accountRefused } : {}),
         ...(typeof errorData.until === 'string' ? { until: errorData.until } : {}),
-        // A full-roster refusal names how many the player may hold (rosterCapReached).
+        // A full-roster or full-rider/groom refusal names the limit it ran into.
         ...(Number.isInteger(errorData.data?.maxAllowed)
           ? { maxAllowed: errorData.data.maxAllowed as number }
           : {}),

@@ -4,11 +4,12 @@
  * trainers.
  */
 
-/* Any number of horses: past about four, the list scrolls and the card keeps its size. */
+/* Any number of horses: past four, the list scrolls and the card keeps its size. The
+   height cuts through the fifth row, so a longer list shows where scrollbars are hidden. */
 .trainer-horses {
   display: grid;
   gap: 0.5rem;
-  max-height: 17rem;
+  max-height: 19rem;
   overflow-y: auto;
 }
 

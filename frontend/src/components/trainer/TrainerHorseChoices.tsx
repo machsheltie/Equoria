@@ -10,6 +10,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { getBreedName } from '@/lib/utils';
+import { trainerHorseNote } from '@/lib/utils/trainerHorseNote';
 import type { useHorses } from '@/hooks/api/useHorses';
 import type { TrainerAssignmentEntry } from '@/hooks/api/useTrainers';
 import '@/styles/trainerHorses.css';
@@ -42,8 +43,7 @@ const TrainerHorseChoices: React.FC<TrainerHorseChoicesProps> = ({
   return (
     <>
       {ordered.map((horse) => {
-        const current = assignments.find((a) => a.isActive && a.horseId === horse.id);
-        const isTheirs = current?.trainerId === trainerId;
+        const note = trainerHorseNote(assignments, horse.id, trainerId);
         return (
           <Button
             key={horse.id}
@@ -51,7 +51,7 @@ const TrainerHorseChoices: React.FC<TrainerHorseChoicesProps> = ({
             variant="secondary"
             size="sm"
             onClick={() => onPick(horse.id)}
-            disabled={disabled || isTheirs}
+            disabled={disabled || note?.isTheirs}
             className="w-full justify-start text-left h-auto py-3"
           >
             <span className="trainer-horse-choice">
@@ -59,13 +59,7 @@ const TrainerHorseChoices: React.FC<TrainerHorseChoicesProps> = ({
               <span className="trainer-horse-choice__detail">
                 {getBreedName(horse.breed)} · Age {horse.age}
               </span>
-              {current && (
-                <span className="trainer-horse-choice__note">
-                  {isTheirs
-                    ? 'Already with this trainer'
-                    : `Now with ${current.trainerName}, who will be replaced`}
-                </span>
-              )}
+              {note && <span className="trainer-horse-choice__note">{note.words}</span>}
             </span>
           </Button>
         );

@@ -213,6 +213,9 @@ export async function createAssignment(groomId, horseId, userId, options = {}) {
     }
     throw Object.assign(new Error(validation.errors.join(', ')), {
       ...(validation.code ? { code: validation.code } : {}),
+      ...(validation.code === staffAssignRefusal.groomAtCapacity
+        ? { maxAllowed: maxHorsesPerGroom }
+        : {}),
     });
   }
 

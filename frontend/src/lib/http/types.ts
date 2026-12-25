@@ -39,7 +39,10 @@ export interface ApiError {
    * request, and a refused log-in is about the account named in the form.
    */
   accountRefused?: boolean;
-  /** How many the player may hold, on a full-roster refusal. Shown only as a number. */
+  /**
+   * The limit a refusal ran into: how many the player may hold (rosterCapReached), or
+   * how many horses one rider or groom takes. Shown only as a number.
+   */
   maxAllowed?: number;
 }
 

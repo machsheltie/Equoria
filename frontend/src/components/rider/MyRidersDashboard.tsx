@@ -467,7 +467,7 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
             {assignMutation.isError && (
               <div className="mt-3">
                 <InlineError
-                  message={`Could not assign the rider. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes)}`}
+                  message={`Could not assign the rider. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes(assignMutation.error))}`}
                 />
               </div>
             )}

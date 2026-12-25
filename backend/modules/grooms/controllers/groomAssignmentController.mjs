@@ -51,7 +51,8 @@ export async function createGroomAssignment(req, res) {
       message: error.message,
       // A machine-readable refusal code when the error carries one ('horseRetired').
       ...(error.code ? { code: error.code } : {}),
-      data: null,
+      // A full groom's refusal names the limit, so the page says the right number.
+      data: error.maxAllowed ? { maxAllowed: error.maxAllowed } : null,
     });
   }
 }

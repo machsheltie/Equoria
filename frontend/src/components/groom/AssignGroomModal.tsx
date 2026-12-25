@@ -123,7 +123,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
   // Refused: bring the dialog back with the reason, the choice kept.
   const handleMutationError = (err: unknown) => {
     // Class-mapped copy only: a server body can carry internals (§3).
-    setError(actionMessageFor(err, assignStaffRefused, assignStaffRefusalCodes));
+    setError(actionMessageFor(err, assignStaffRefused, assignStaffRefusalCodes(err)));
     setSubmitted(false);
   };
 

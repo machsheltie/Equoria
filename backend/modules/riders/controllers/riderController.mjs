@@ -284,11 +284,13 @@ export async function assignRider(req, res) {
           );
         }
         if (ridden.length >= maxHorsesPerRider) {
-          throw httpError(
+          const full = httpError(
             400,
             `${rider.firstName} ${rider.lastName} already rides ${maxHorsesPerRider} horses. Unassign one first.`,
             riderAssignRefusal.riderAtCapacity,
           );
+          full.maxAllowed = maxHorsesPerRider;
+          throw full;
         }
 
         // Staff rows second: deactivate any existing active rider on this horse.
@@ -324,7 +326,8 @@ export async function assignRider(req, res) {
         message: error.message,
         // A machine-readable refusal code when the error carries one ('horseRetired').
         ...(error.code ? { code: error.code } : {}),
-        data: null,
+        // A full rider's refusal names the limit, so the page says the right number.
+        data: error.maxAllowed ? { maxAllowed: error.maxAllowed } : null,
       });
     }
     logger.error(`[riderController] assignRider error: ${error.message}`);

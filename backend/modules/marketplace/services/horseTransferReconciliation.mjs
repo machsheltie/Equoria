@@ -11,10 +11,9 @@
  * owned, and the automated systems that read those rows never re-check current
  * ownership:
  *
- *   - the seller's staff stayed "busy" forever — the assign endpoints refuse a
- *     rider/trainer who already has an active assignment, and a groom's
- *     capacity is counted from active assignments, so the seller could not put
- *     them on another horse;
+ *   - the seller's staff went on listing a horse the seller no longer had, and
+ *     it went on filling one of a rider's or groom's limited places, which are
+ *     counted from active assignments (a trainer has no limit);
  *   - `trainingController.trainHorse` resolves the active TrainerAssignment by
  *     `horseId` alone, so the BUYER's training sessions were modified by, and
  *     awarded XP to, the SELLER's trainer;

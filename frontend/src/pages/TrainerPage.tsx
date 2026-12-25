@@ -43,6 +43,7 @@ import TrainerPersonalityBadge, {
   getTrainerPersonalityInfo,
 } from '@/components/trainer/TrainerPersonalityBadge';
 import { isTooOldToTrain } from '@/lib/horseAgePolicy';
+import { trainerHorseNote } from '@/lib/utils/trainerHorseNote';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
   actionMessageFor,
@@ -54,6 +55,7 @@ import {
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { staffLevelLabel } from '@/lib/staffLevels';
 import { disciplineLabel } from '@/lib/utils/training-utils';
+import '@/styles/trainerHorses.css';
 
 /** What the page shows of one trainer, whether hired or on offer. */
 interface TrainerView {
@@ -128,18 +130,21 @@ const TrainerPage: React.FC = () => {
   const refusal = marketplaceId
     ? hireMutation.isError
       ? actionMessageFor(hireMutation.error, hireRefused, {
-          ...assignStaffRefusalCodes,
+          ...assignStaffRefusalCodes(hireMutation.error),
           ...hireRefusalCodes('trainer'),
         })
       : null
     : assignMutation.isError
-      ? actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes)
+      ? actionMessageFor(
+          assignMutation.error,
+          assignStaffRefused,
+          assignStaffRefusalCodes(assignMutation.error)
+        )
       : null;
 
-  const alreadyTheirs = (horseId: number) =>
-    (assignments ?? []).some(
-      (a) => a.isActive && a.trainerId === hiredTrainer?.id && a.horseId === horseId
-    );
+  const noteFor = (horseId: number) =>
+    trainerHorseNote(assignments ?? [], horseId, hiredTrainer?.id);
+  const chosenNote = horseToAssign === null ? null : noteFor(horseToAssign);
 
   const openDialog = () => {
     hireMutation.reset();
@@ -310,7 +315,8 @@ const TrainerPage: React.FC = () => {
         )}
       </div>
 
-      <GameDialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      {/* Closed with the trainer: one who has left leaves no empty dialog behind. */}
+      <GameDialog open={dialogOpen && trainer !== null} onOpenChange={setDialogOpen}>
         {trainer && (
           <GameDialogContent size="sm" data-testid="assign-trainer-dialog">
             <GameDialogHeader>
@@ -345,9 +351,9 @@ const TrainerPage: React.FC = () => {
                         <option
                           key={horse.id}
                           value={String(horse.id)}
-                          disabled={alreadyTheirs(horse.id)}
+                          disabled={noteFor(horse.id)?.isTheirs}
                         >
-                          {alreadyTheirs(horse.id)
+                          {noteFor(horse.id)?.isTheirs
                             ? `${horse.name} (already with this trainer)`
                             : horse.name}
                         </option>
@@ -355,6 +361,7 @@ const TrainerPage: React.FC = () => {
                   </Select>
                 </div>
               )}
+              {chosenNote && <p className="trainer-horse-choice__note">{chosenNote.words}</p>}
               {refusal && <InlineError message={refusal} className="mt-4" />}
             </GameDialogBody>
             <GameDialogFooter>
@@ -369,7 +376,7 @@ const TrainerPage: React.FC = () => {
               <Button
                 type="button"
                 onClick={confirm}
-                disabled={pending || horseToAssign === null}
+                disabled={pending || horseToAssign === null || chosenNote?.isTheirs}
                 className="flex-1"
                 data-testid="confirm-assign-button"
               >

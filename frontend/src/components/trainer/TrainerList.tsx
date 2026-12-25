@@ -392,7 +392,7 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
                     selectedTrainer?.marketplaceId === trainer.marketplaceId && (
                       <InlineError
                         message={actionMessageFor(hireMutation.error, hireRefused, {
-                          ...assignStaffRefusalCodes,
+                          ...assignStaffRefusalCodes(hireMutation.error),
                           ...hireRefusalCodes('trainer'),
                         })}
                         className="mt-3"

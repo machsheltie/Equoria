@@ -193,6 +193,18 @@ export function useRefreshTrainerMarketplace() {
   });
 }
 
+/**
+ * A refused assignment or unassignment means the page is behind the server (another tab,
+ * a retirement, a sold horse): read the trainer lists and the horses again, so what the
+ * message says and what the lists show agree (Equoria-sriba). A request that never got
+ * an answer changes nothing, and reading then could replace the page with an error.
+ */
+function refreshAfterRefusal(queryClient: QueryClient, error: ApiError) {
+  if (![400, 404, 409].includes(error.statusCode)) return;
+  void queryClient.invalidateQueries({ queryKey: trainerKeys.all });
+  void queryClient.invalidateQueries({ queryKey: ['horses'] });
+}
+
 export function useAssignTrainer() {
   const queryClient = useQueryClient();
 
@@ -213,10 +225,12 @@ export function useAssignTrainer() {
       refreshWhoCanTrain(queryClient);
       invalidateStaffFamiliarity(queryClient);
     },
-    // NO hook onError on purpose: each consumer (MyTrainersDashboard's horse
-    // picker, TrainerPage's assign dialog) shows the refusal beside the control
-    // that failed (owner ruling q173: no pop-ups; doctrine §2: one feedback per
-    // mutation). Old contract: a floating toast (Equoria-u96fm).
+    // onError only reads the lists again. NO message here on purpose: each consumer
+    // (MyTrainersDashboard's horse picker, TrainerPage's assign dialog) shows the
+    // refusal beside the control that failed (owner ruling q173: no pop-ups;
+    // doctrine §2: one feedback per mutation). Old contract: a floating toast
+    // (Equoria-u96fm).
+    onError: (error) => refreshAfterRefusal(queryClient, error),
   });
 }
 
@@ -231,9 +245,10 @@ export function useDeleteTrainerAssignment() {
       refreshWhoCanTrain(queryClient);
       invalidateStaffFamiliarity(queryClient);
     },
-    // NO hook onError on purpose: MyTrainersDashboard shows a failed unassign
-    // beside the assignment it was for (owner ruling q173: no pop-ups). Old
-    // contract: a floating toast (Equoria-u96fm).
+    // onError only reads the lists again. NO message here on purpose:
+    // MyTrainersDashboard shows a failed unassign beside the assignment it was for
+    // (owner ruling q173: no pop-ups). Old contract: a floating toast (Equoria-u96fm).
+    onError: (error) => refreshAfterRefusal(queryClient, error),
   });
 }
 

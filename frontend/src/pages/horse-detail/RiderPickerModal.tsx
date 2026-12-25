@@ -143,7 +143,7 @@ const RiderPickerModal: React.FC<RiderPickerModalProps> = ({
         {assignRiderMutation.isError && (
           <div className="tack-room__refusal">
             <InlineError
-              message={`Failed to assign rider. ${actionMessageFor(assignRiderMutation.error, assignStaffRefused, assignStaffRefusalCodes)}`}
+              message={`Failed to assign rider. ${actionMessageFor(assignRiderMutation.error, assignStaffRefused, assignStaffRefusalCodes(assignRiderMutation.error))}`}
             />
           </div>
         )}

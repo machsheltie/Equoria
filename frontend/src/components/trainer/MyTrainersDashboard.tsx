@@ -344,6 +344,8 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
               {/* Assignments */}
               <div className="mb-4">
                 <h4 className="text-[10px] font-bold text-role-muted uppercase tracking-wider mb-2">
+                  {/* Past four the list scrolls, so the heading says how many. */}
+                  {trainerAssignments.length > 4 ? `${trainerAssignments.length} ` : ''}
                   Assigned Horse{trainerAssignments.length !== 1 ? 's' : ''}
                 </h4>
                 {trainerAssignments.length === 0 ? (
@@ -478,7 +480,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
             {assignMutation.isError && (
               <div className="mt-3">
                 <InlineError
-                  message={`Could not assign the trainer. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes)}`}
+                  message={`Could not assign the trainer. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes(assignMutation.error))}`}
                 />
               </div>
             )}

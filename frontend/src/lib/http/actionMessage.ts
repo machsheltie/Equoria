@@ -15,6 +15,7 @@
  */
 
 import { userMessageFor } from './userMessage.js';
+import { minActiveAgeYears, retirementAgeYears } from '../horseAgePolicy.js';
 
 /** Copy an action supplies for the statuses it can name, keyed by HTTP status. */
 export type ActionCopy = Partial<Record<number, string>>;
@@ -109,7 +110,7 @@ export function hireRefusalCodes(staff: HireStaffKind, error?: unknown): ActionC
 /**
  * Assigning a groom, rider or trainer, refused without a code this page knows. There is
  * no form here, so never "check the highlighted fields" (Equoria-sriba). Pass as the
- * second argument of `actionMessageFor`, with `assignStaffRefusalCodes` as the third.
+ * second argument of `actionMessageFor`, with `assignStaffRefusalCodes(error)` as the third.
  */
 export const assignStaffRefused: ActionCopy = {
   400: "That pairing didn't go through. Reload the page and try again.",
@@ -121,15 +122,28 @@ export const assignStaffRefused: ActionCopy = {
  * The refusal codes of the four staff assign surfaces (groom, rider, trainer, and the
  * horse-page rider picker): a retired horse, 21 and over and not in foal
  * (Equoria-70gu6), and the rest of what the assign endpoints refuse (Equoria-sriba).
+ *
+ * Pass the refusal itself: a full rider or groom carries the limit the server enforced,
+ * so the sentence never names a stale one. The ages mirror the server's
+ * (horseAgePolicy.ts, checked by horseAgePolicy.server.test.ts).
  */
-export const assignStaffRefusalCodes: ActionCodeCopy = {
-  horseRetired: 'Retired horses (21 and over) cannot be given a new groom, rider or trainer.',
-  alreadyOnHorse: 'They are already assigned to this horse.',
-  staffRetired: 'They have left your staff. Reload the page to see who you have now.',
-  horseTooYoung: 'This horse is too young for a rider. Horses are ridden from age 3.',
-  riderAtCapacity: 'This rider already rides 20 horses. Unassign one first.',
-  groomAtCapacity: 'This groom already cares for 20 horses. Unassign one first.',
-};
+export function assignStaffRefusalCodes(error: unknown): ActionCodeCopy {
+  const limit = maxAllowedOf(error);
+  return {
+    horseRetired: `Retired horses (${retirementAgeYears} and over) cannot be given a new groom, rider or trainer.`,
+    alreadyOnHorse: 'They are already assigned to this horse.',
+    staffRetired: 'They have left your staff. Reload the page to see who you have now.',
+    horseTooYoung: `This horse is too young for a rider. Horses are ridden from age ${minActiveAgeYears}.`,
+    riderAtCapacity:
+      limit === undefined
+        ? 'This rider already rides as many horses as they can. Unassign one first.'
+        : `This rider already rides ${limit} horses. Unassign one first.`,
+    groomAtCapacity:
+      limit === undefined
+        ? 'This groom already cares for as many horses as they can. Unassign one first.'
+        : `This groom already cares for ${limit} horses. Unassign one first.`,
+  };
+}
 
 /** A trainer's assignment, or the trainer, had already ended (another tab, or retirement). */
 export const unassignTrainerRefused: ActionCopy = {

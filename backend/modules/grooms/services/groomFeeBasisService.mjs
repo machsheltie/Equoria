@@ -191,6 +191,7 @@ export async function assertGroomHasRoomForAnotherHorse(client, groomId, groomNa
   if (active >= maxHorsesPerGroom) {
     throw Object.assign(new Error(atCapacityMessage(groomName)), {
       code: staffAssignRefusal.groomAtCapacity,
+      maxAllowed: maxHorsesPerGroom,
     });
   }
 }
