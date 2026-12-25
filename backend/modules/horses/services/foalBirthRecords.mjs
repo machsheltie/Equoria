@@ -5,11 +5,13 @@
  * - foalBornPayload: the foalBorn notification's payload (canonical birth copy
  *   + direct `/horses/:foalId` link, Equoria-77wve).
  * - linkBreedingRecordToFoalTx: the breeding record names its foal (Equoria-wnlf0).
+ * - foalBirthCare: the health and hunger a foal takes from its mare (Equoria-oyled).
  *
  * @module modules/horses/services/foalBirthRecords
  */
 
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { toHealthWord } from '../../../utils/horseHealth.mjs';
 
 const utcCalendarDateFormat = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
@@ -65,6 +67,24 @@ export function foalBornPayload(foal, dam, sire, now = new Date()) {
     bornDate,
     link,
     message,
+  };
+}
+
+/**
+ * The care fields a foal is born with: its mare's (owner ruling 2026-10-23, Equoria-w4ivy;
+ * Equoria-oyled). It takes the mare's own fields, not her graded health, so the vet and feed
+ * days keep counting and feeding the foal undoes a hunger drop, as for her.
+ *
+ * Her stored vet finding becomes its health word: 'Injured' is a Bad foal, never an injured
+ * one. A mare never vetted has a foal never vetted (null). A caller's explicit `healthStatus`
+ * wins; a missing vet date, which would read Bad over it, is then left to the column default.
+ */
+export function foalBirthCare(dam, healthStatus) {
+  return {
+    healthStatus: healthStatus || toHealthWord(dam.healthStatus ?? 'Excellent'),
+    lastVettedDate: dam.lastVettedDate ?? (healthStatus ? undefined : null),
+    lastFedDate: dam.lastFedDate,
+    hungerSince: dam.hungerSince,
   };
 }
 

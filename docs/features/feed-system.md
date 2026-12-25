@@ -97,7 +97,8 @@ The show-score health modifier keyed on the five words reads `horseHealthGrade`
 (`backend/modules/competition/rules/healthScoring.mjs`).
 
 A foal is born with its mare's care clocks (`lastVettedDate`, `lastFedDate`,
-`hungerSince`). A Fair mare at foaling raises the foal's negative-trait chance by
+`hungerSince`); a mare never vetted has a foal never vetted. A Bad vet finding on
+the mare makes the foal Bad, without the injury itself (Equoria-oyled). A Fair mare at foaling raises the foal's negative-trait chance by
 25%, a Bad mare by 50% (`negativeTraitChanceMultiplier`, applied to the
 pregnancy negative-trait chance as it stands).
 

@@ -58,7 +58,7 @@ import {
 } from '../../../utils/notificationService.mjs';
 import { unnamedHorseName } from './horseNamePolicy.mjs';
 import { releaseStaffIfRetiredTx } from './horseRetirementStaff.mjs';
-import { foalBornPayload, linkBreedingRecordToFoalTx } from './foalBirthRecords.mjs';
+import { foalBirthCare, foalBornPayload, linkBreedingRecordToFoalTx } from './foalBirthRecords.mjs';
 import {
   horseHealthGrade,
   negativeTraitChanceMultiplier,
@@ -158,6 +158,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
   // A caller's snapshot may omit care clocks or feeding counters; hydrate only
   // missing (undefined) fields so caller-supplied snapshot values stay intact.
   if (
+    dam.healthStatus === undefined ||
     dam.lastVettedDate === undefined ||
     dam.lastFedDate === undefined ||
     dam.hungerSince === undefined ||
@@ -166,6 +167,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     const careRow = await prisma.horse.findUnique({
       where: { id: damId },
       select: {
+        healthStatus: true,
         lastVettedDate: true,
         lastFedDate: true,
         hungerSince: true,
@@ -175,6 +177,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     if (careRow) {
       dam = {
         ...dam,
+        healthStatus: dam.healthStatus === undefined ? careRow.healthStatus : dam.healthStatus,
         lastVettedDate:
           dam.lastVettedDate === undefined ? careRow.lastVettedDate : dam.lastVettedDate,
         lastFedDate: dam.lastFedDate === undefined ? careRow.lastFedDate : dam.lastFedDate,
@@ -407,10 +410,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     sex: resolvedSex,
     ownerId: options.ownerId,
     playerId: options.playerId,
-    healthStatus: options.healthStatus || 'Excellent',
-    lastVettedDate: dam.lastVettedDate ?? undefined,
-    lastFedDate: dam.lastFedDate ?? undefined,
-    hungerSince: dam.hungerSince ?? undefined,
+    ...foalBirthCare(dam, options.healthStatus),
     dateOfBirth: foalingDate.toISOString(), // born today, Eastern
     conformationScores,
     gaitScores,

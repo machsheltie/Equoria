@@ -392,6 +392,8 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
         ...(salePrice !== undefined && { salePrice }),
         ...(healthStatus && { healthStatus }),
         ...(lastVettedDate && { lastVettedDate: new Date(lastVettedDate) }),
+        // Null is "never vetted" (Equoria-oyled); left out, the column default is today.
+        ...(lastVettedDate === null && { lastVettedDate }),
         // A foal is born with its mare's hunger (Equoria-w4ivy).
         ...(lastFedDate && { lastFedDate: new Date(lastFedDate) }),
         ...(hungerSince && { hungerSince: new Date(hungerSince) }),
