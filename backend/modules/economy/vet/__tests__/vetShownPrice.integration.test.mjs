@@ -9,6 +9,7 @@
  *
  * Real DB, real route via supertest, scoped fixtures. The race calls the real controller
  * so the only thing that can queue behind the held User row is the booking's own debit.
+ * The foaling race runs the real foaling (createFoalFromPregnancy, one mare).
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from '@jest/globals';
@@ -20,9 +21,10 @@ import { generateTestToken } from '../../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
-import { createBarrierClient, holdLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
+import { createBarrierClient, holdLock, horseRowLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
 import { testHorseData } from '../../../../__tests__/helpers/createTestHorse.mjs';
 import { gameCalendarDate } from '../../../../utils/gameTime.mjs';
+import { createFoalFromPregnancy } from '../../../horses/index.mjs';
 import { bookVetAppointment } from '../controllers/vetController.mjs';
 
 const origin = 'http://localhost:3000';
@@ -59,11 +61,11 @@ const setHorse = data => prisma.horse.update({ where: { id: horse.id }, data });
 const setMoney = money => prisma.user.update({ where: { id: user.id }, data: { money } });
 
 /** Everything a booking moves: the coins, the horse, both ledger rows. */
-async function everythingABookingMoves() {
+async function everythingABookingMoves(horseId = horse.id) {
   const [owner, row, ledger] = await Promise.all([
     prisma.user.findUnique({ where: { id: user.id }, select: { money: true } }),
     prisma.horse.findUnique({
-      where: { id: horse.id },
+      where: { id: horseId },
       select: { lastVettedDate: true, healthStatus: true, colorGeneticsTested: true },
     }),
     prisma.userTransaction.findMany({
@@ -107,7 +109,7 @@ beforeAll(async () => {
     }),
   });
   cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: user.id } }), 'ledger');
-  cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse.id } }), 'horse');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { userId: user.id } }), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'user');
 }, 30000);
 
@@ -239,5 +241,57 @@ describe('a Vet press charges only the fee its button showed', () => {
     expect(after.money).toBe(startMoney);
     expect(after.horse.lastVettedDate).toEqual(goodDate);
     expect(after.ledger).toEqual([]);
+  });
+
+  it('a mare of 21 who foals between the last fee check and the vet record is not charged', async () => {
+    const makeHorse = async (label, data) =>
+      prisma.horse.create({
+        data: await testHorseData(prisma, {
+          ...fixtureColor(),
+          name: `TestFixture-VetShown-${label}-${randomBytes(4).toString('hex')}`,
+          userId: user.id,
+          healthStatus: 'Good',
+          lastFedDate: new Date(),
+          ...data,
+        }),
+      });
+    const sire = await makeHorse('Sire', {
+      sex: 'Stallion',
+      dateOfBirth: gameCalendarDate(new Date(), -8 * 365),
+      age: 8,
+    });
+    const mare = await makeHorse('Mare', {
+      sex: 'Mare',
+      dateOfBirth: gameCalendarDate(new Date(), -22 * 365),
+      age: 22,
+      lastVettedDate: goodDate,
+      inFoalSinceDate: gameCalendarDate(new Date(), -7),
+      pregnancySireId: sire.id,
+    });
+    const before = await everythingABookingMoves(mare.id);
+
+    // The foaling clears her pregnancy, then waits to insert the foal: its sire is held here.
+    const barrier = await holdLock(barrierClient, horseRowLock(sire.id));
+    let foaling;
+    let booking;
+    try {
+      foaling = Promise.allSettled([createFoalFromPregnancy({ damId: mare.id })]);
+      await barrier.waitForQueued(1);
+      // The booking still sees her in foal, so 200 is due, until it reaches her held row.
+      booking = Promise.allSettled([book({ horseId: mare.id, price: 200 })]);
+      await barrier.waitForQueued(2);
+    } finally {
+      await barrier.release();
+    }
+    const [foaled] = await foaling;
+    const [booked] = await booking;
+
+    expect(foaled).toMatchObject({ status: 'fulfilled', value: { foal: { damId: mare.id } } });
+    expect(booked).toMatchObject({
+      status: 'fulfilled',
+      value: { status: 409, body: { success: false, data: null } },
+    });
+    expect(await everythingABookingMoves(mare.id)).toEqual(before);
+    expect(before).toMatchObject({ money: startMoney, ledger: [] });
   });
 });
