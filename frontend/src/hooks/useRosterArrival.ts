@@ -8,8 +8,6 @@
  * Breedable Mares from the Stable Home read. A view is not a filter: the roster's
  * tabs, search, order and five filters work inside it.
  */
-import { useCallback } from 'react';
-import { useSearchParams } from 'react-router';
 import { useStableHome } from '@/hooks/api/useStableHome';
 import { useTrainableHorses } from '@/hooks/api/useTraining';
 import { useProfile } from '@/hooks/useAuth';
@@ -33,9 +31,9 @@ export const rosterViewSpent: Record<RosterView, string> = {
   'breedable-mares': 'No mare is ready to breed right now.',
 };
 
-export function useRosterArrival(horses: HorseListItemDto[] | undefined) {
-  const [params, setParams] = useSearchParams();
-  const view = rosterViews.find((v) => v === params.get('show')) ?? null;
+/** The caller supplies the arrival choice from this player's sanitized roster entry. */
+export function useRosterArrival(horses: HorseListItemDto[] | undefined, show: string | null) {
+  const view = rosterViews.find((v) => v === show) ?? null;
 
   const profile = useProfile();
   // Each read runs only for the view that counts from it.
@@ -68,18 +66,6 @@ export function useRosterArrival(horses: HorseListItemDto[] | undefined) {
     else void profile.refetch();
   };
 
-  const showAll = useCallback(() => {
-    setParams(
-      (current) => {
-        const updated = new URLSearchParams(current);
-        updated.delete('show');
-        return updated;
-      },
-      // Replace, so Back still returns to wherever the slate line was pressed.
-      { replace: true }
-    );
-  }, [setParams]);
-
   return {
     view,
     /** The whole stable with no view; the view's horses with one. */
@@ -87,6 +73,5 @@ export function useRosterArrival(horses: HorseListItemDto[] | undefined) {
     isLoading: !!view && !ids && !failure && view !== 'needs-care',
     error: failure,
     retry,
-    showAll,
   };
 }
