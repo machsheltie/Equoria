@@ -6,6 +6,9 @@
  *   - A Fair mare raises the foal's negative-trait chance by 25%, a Bad mare by
  *     50%; the multiplier acts on the chance as it already stands, and no other
  *     odds (the positive-trait chance) move.
+ *
+ * runFoalingJob foals every due mare in the database, so this suite runs alone.
+ * @gameWideLock exclusive
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
