@@ -15,23 +15,30 @@
  * - Every settled, non-withdrawn result writes ONE immutable ledger row inside the
  *   settlement transaction (zero awards too: they carry the streak evidence). The
  *   unique [showId, horseId] makes a replay write nothing more.
- * - Prestige is the sum of a horse's ledger rows, overall and by discipline. Results
- *   settled before the ledger existed have no row, so they earn nothing (no backfill).
+ * - The first win of a titled event adds that title's Prestige once per horse (Q-DESK-772,
+ *   Q-DESK-990), as an award row of its own beside the ledger row that earned it
+ *   (Equoria-jyf8c.8). It changes neither the ledger row nor the streak.
+ * - Prestige is the sum of a horse's ledger rows and awards, overall and by discipline.
+ *   Results settled before the ledger existed have no row, so they earn nothing (no backfill).
  * - [LOCKED] Prestige never changes a score, placement or genetics: nothing in the
  *   competition scorers reads this file.
  *
- * The ledger table is read and written with tagged-template SQL so the insert can be
+ * Both tables are read and written with tagged-template SQL so the inserts can be
  * `ON CONFLICT DO NOTHING` (idempotent replay). Every number lives in
  * horsePrestigeRules. Weights are held in hundredths so the arithmetic is exact
  * (10 x 1.65 = 16.5 rounds to 17, never to 16 through a binary fraction).
- * Out of scope until their own work (Equoria-jyf8c.1, Equoria-73rm9): rank
- * thresholds, title bonuses, Conformation Legend credentials.
+ * Not here: the rank rules (horsePrestigeRankRules) and career records (none approved,
+ * Q-DESK-887).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { prestigeScopeOf } from '../../../constants/prestigeRanks.mjs';
 
 /** Stored on every ledger row so a later rules change can be told apart. */
 export const horsePrestigeRulesVersion = 'v6Q3f3Final.1';
+
+/** Stored on every title award, so its amounts can change apart from the placing rules. */
+const titleRulesVersion = 'titles.1';
 
 export const horsePrestigeRules = Object.freeze({
   /** V6 Placement Base: 1st 10, 2nd 6, 3rd 4, anything else 0. */
@@ -61,6 +68,13 @@ export const horsePrestigeRules = Object.freeze({
   }),
   /** Q-3F-3-FINAL: the repeat-win bonus is capped at +3. */
   repeatWin: Object.freeze({ maximumBonus: 3 }),
+  /** Q-DESK-772: what the first win of each titled class adds. No other class is a title. */
+  titlePrestige: Object.freeze({
+    championship: 50,
+    prestigeInvitational: 75,
+    registryChampionship: 75,
+    seasonalChampionship: 100,
+  }),
 });
 
 /**
@@ -182,11 +196,42 @@ export function scoreHorsePrestigeEvent(input, rules = horsePrestigeRules) {
 }
 
 /**
+ * The title a ledger row earns (pure), or null: first place, in a valid field (Q-DESK-767), in
+ * a titled class. The key is the kind of event and the kind of competition, never the
+ * occurrence, so a later Championship in the same discipline is the same title (Q-DESK-990).
+ * A class, show type or discipline it cannot read throws: a stored key is for good.
+ *
+ * @param {{ placement: number, prestigeValid: boolean, eventClass: string, showType: string,
+ *   discipline: string }} row
+ * @returns {{ kind: 'title', awardKey: string, prestigeAwarded: number }|null}
+ */
+export function prestigeTitleOf(row) {
+  const { placement, prestigeValid, eventClass } = row;
+  if (placement !== 1 || !prestigeValid) {
+    return null;
+  }
+  if (!Object.hasOwn(horsePrestigeRules.eventClassWeights, eventClass)) {
+    throw new Error(`Unknown Prestige event class: ${eventClass}`);
+  }
+  if (!Object.hasOwn(horsePrestigeRules.titlePrestige, eventClass)) {
+    return null;
+  }
+  return {
+    kind: 'title',
+    awardKey: `${eventClass}/${prestigeScopeOf(row).scopeKey}`,
+    prestigeAwarded: horsePrestigeRules.titlePrestige[eventClass],
+  };
+}
+
+/**
  * Write one horse's ledger row for a settled result, inside the settlement
  * transaction. `field` is every horse that ran in the class with its placing and its
  * owner at the run (null: nobody owned it then; never its owner today); a withdrawn
- * horse (null placing) is not in the field and gets no row. Returns the Prestige
- * awarded, or null when nothing was written (withdrawn, or the row already exists).
+ * horse (null placing) is not in the field and gets no row. Returns the placing
+ * Prestige, or null when nothing was written (withdrawn, or the row already exists).
+ *
+ * A new row that earns a title the horse does not hold yet also writes its award; the
+ * returned number never includes it. A row that already existed writes no award either.
  *
  * The row keeps the run facts the settlement saved at the run: the owner, every club that
  * player was in then, and when the show ran (Equoria-o9d15, Equoria-ay5wq). A missing one is
@@ -249,8 +294,26 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
       ${occurrenceKey}, ${mine.runOwnerId ?? null}, ${mine.runOwnerClubIds ?? null}::integer[],
       (${ranAt}::timestamptz AT TIME ZONE 'UTC'))
     ON CONFLICT ("showId", "horseId") DO NOTHING
-    RETURNING "prestigeAwarded"`;
-  return inserted.length === 1 ? inserted[0].prestigeAwarded : null;
+    RETURNING "id", "prestigeAwarded"`;
+  if (inserted.length === 0) {
+    return null;
+  }
+  const [{ id: prestigeEventId, prestigeAwarded }] = inserted;
+
+  const title = prestigeTitleOf({ ...e, showType: show.showType, discipline: show.discipline });
+  if (title) {
+    // The horse, type, discipline and date are the ledger row's own. Nothing is written when the
+    // horse already holds the title; the horse lock above puts two wins at once in order.
+    await tx.$executeRaw`
+      INSERT INTO "horse_prestige_awards" (
+        "horseId", "kind", "awardKey", "showType", "discipline", "prestigeEventId",
+        "prestigeAwarded", "rulesVersion", "awardedAt")
+      SELECT e."horseId", ${title.kind}::text, ${title.awardKey}::text, e."showType", e."discipline",
+             e."id", ${title.prestigeAwarded}::integer, ${titleRulesVersion}::text, e."settledAt"
+      FROM "horse_prestige_events" e WHERE e."id" = ${prestigeEventId}
+      ON CONFLICT DO NOTHING`;
+  }
+  return prestigeAwarded;
 }
 
 /**
@@ -269,7 +332,7 @@ export async function recordClassPrestigeTx(tx, { show, field, settledAt }) {
 }
 
 /**
- * A horse's overall Prestige: the sum of its ledger rows.
+ * A horse's overall Prestige: the sum of its ledger rows and its awards.
  *
  * @param {number} horseId
  * @param {object} [client] - Prisma client or transaction.
@@ -278,15 +341,19 @@ export async function recordClassPrestigeTx(tx, { show, field, settledAt }) {
 export async function computeHorsePrestige(horseId, client = prisma) {
   const [row] = await client.$queryRaw`
     SELECT COALESCE(SUM("prestigeAwarded"), 0)::int AS "total"
-    FROM "horse_prestige_events" WHERE "horseId" = ${horseId}`;
+    FROM (
+      SELECT "prestigeAwarded" FROM "horse_prestige_events" WHERE "horseId" = ${horseId}
+      UNION ALL
+      SELECT "prestigeAwarded" FROM "horse_prestige_awards" WHERE "horseId" = ${horseId}
+    ) points`;
   return row.total;
 }
 
 /**
- * A horse's Prestige by discipline/type (bible: recorded in the discipline and
- * overall; overall is the sum of these, never a second grant). A show still paying its
- * placements counts once the last one is paid (Equoria-54vp8), unless the horse's own
- * owner is reading.
+ * A horse's Prestige by discipline/type, ledger rows and awards together (bible: recorded in
+ * the discipline and overall; overall is the sum of these, never a second grant). A show
+ * still paying its placements counts once the last one is paid (Equoria-54vp8), its title
+ * with it, unless the horse's own owner is reading.
  *
  * @param {number} horseId
  * @param {object} [client]
@@ -300,11 +367,18 @@ export async function horsePrestigeByDiscipline(
 ) {
   return client.$queryRaw`
     SELECT "showType", "discipline", SUM("prestigeAwarded")::int AS "prestige"
-    FROM "horse_prestige_events" e
-    WHERE "horseId" = ${horseId}
-      AND (${includeUnsettled} OR NOT EXISTS (
-        SELECT 1 FROM "shows" s WHERE s."id" = e."showId" AND s."stagedOrdering" IS NOT NULL
-      ))
+    FROM (
+      SELECT "showType", "discipline", "prestigeAwarded", "showId"
+      FROM "horse_prestige_events" WHERE "horseId" = ${horseId}
+      UNION ALL
+      SELECT a."showType", a."discipline", a."prestigeAwarded", e."showId"
+      FROM "horse_prestige_awards" a
+      JOIN "horse_prestige_events" e ON e."id" = a."prestigeEventId"
+      WHERE a."horseId" = ${horseId}
+    ) points
+    WHERE ${includeUnsettled} OR NOT EXISTS (
+      SELECT 1 FROM "shows" s WHERE s."id" = points."showId" AND s."stagedOrdering" IS NOT NULL
+    )
     GROUP BY "showType", "discipline"
     ORDER BY "showType", "discipline"`;
 }
@@ -313,10 +387,12 @@ export async function horsePrestigeByDiscipline(
  * A horse's Prestige record for its page (Equoria-2eylq, Q-DESK-850 A): the
  * overall total, the total per competition type, and the shows that earned it,
  * newest settled first. Only rows that awarded Prestige are listed as earning
- * shows; the totals are sums of the same ledger rows, so they always agree. Any player
- * may read it, so a show still paying its placements is in none of the three
- * (Equoria-54vp8). The horse's own owner, already paid and told, sees it in all three.
- * No rank (ranks do not exist yet, Equoria-jyf8c.1) and no ownership history.
+ * shows, each with its placing points. A horse that holds titles also has `titles`, newest
+ * first, each with its own Prestige (Equoria-jyf8c.8); without one the field is left out.
+ * The total is the sum of the shows and the titles. Any player may read it, so a show still
+ * paying its placements is in none of the four (Equoria-54vp8). The horse's own owner,
+ * already paid and told, sees it in all of them.
+ * No rank (nothing awards ranks yet, Equoria-jyf8c.5) and no ownership history.
  *
  * @param {number} horseId
  * @param {object} [client]
@@ -324,7 +400,9 @@ export async function horsePrestigeByDiscipline(
  * @returns {Promise<{ total: number,
  *   byType: Array<{ showType: string, discipline: string, prestige: number }>,
  *   shows: Array<{ showId: number, showName: string|null, showType: string,
- *     discipline: string, placement: number, prestigeAwarded: number, settledAt: Date }> }>}
+ *     discipline: string, placement: number, prestigeAwarded: number, settledAt: Date }>,
+ *   titles?: Array<{ showId: number, showName: string|null, eventClass: string, showType: string,
+ *     discipline: string, prestigeAwarded: number, awardedAt: Date }> }>}
  */
 export async function getHorsePrestigeRecord(
   horseId,
@@ -333,20 +411,51 @@ export async function getHorsePrestigeRecord(
 ) {
   // One snapshot for both reads: a Prestige row committed between them (a show
   // settling) is seen by both of them or by neither, so the total always equals the sum of
-  // the per-type totals and of the listed shows. A caller already inside a transaction
-  // keeps its own snapshot.
+  // the per-type totals, and of the listed shows and titles. A caller already inside a
+  // transaction keeps its own snapshot.
   const read = async db => {
     const byType = await horsePrestigeByDiscipline(horseId, db, { includeUnsettled });
     const total = byType.reduce((sum, type) => sum + type.prestige, 0);
-    const shows = await db.$queryRaw`
-      SELECT e."showId", s."name" AS "showName", e."showType", e."discipline",
-             e."placement", e."prestigeAwarded", e."settledAt"
+    // A title comes with the show that earned it. A ledger row has at most one title award (the
+    // table is unique on ledger row and kind), so the join never repeats a show.
+    const rows = await db.$queryRaw`
+      SELECT e."showId", s."name" AS "showName", e."eventClass", e."showType", e."discipline",
+             e."placement", e."prestigeAwarded", e."settledAt",
+             a."prestigeAwarded" AS "titlePrestige", a."awardedAt"
       FROM "horse_prestige_events" e
       LEFT JOIN "shows" s ON s."id" = e."showId"
+      LEFT JOIN "horse_prestige_awards" a ON a."prestigeEventId" = e."id" AND a."kind" = 'title'
       WHERE e."horseId" = ${horseId} AND e."prestigeAwarded" > 0
         AND (${includeUnsettled} OR s."stagedOrdering" IS NULL)
       ORDER BY e."settledAt" DESC, e."id" DESC`;
-    return { total, byType: byType.filter(t => t.prestige > 0), shows };
+    const shows = rows.map(
+      ({ showId, showName, showType, discipline, placement, prestigeAwarded, settledAt }) => ({
+        showId,
+        showName,
+        showType,
+        discipline,
+        placement,
+        prestigeAwarded,
+        settledAt,
+      }),
+    );
+    const titles = rows
+      .filter(row => row.titlePrestige !== null)
+      .map(({ showId, showName, eventClass, showType, discipline, titlePrestige, awardedAt }) => ({
+        showId,
+        showName,
+        eventClass,
+        showType,
+        discipline,
+        prestigeAwarded: titlePrestige,
+        awardedAt,
+      }));
+    return {
+      total,
+      byType: byType.filter(t => t.prestige > 0),
+      shows,
+      ...(titles.length > 0 ? { titles } : {}),
+    };
   };
   if (typeof client.$transaction !== 'function') {
     return read(client);
@@ -356,7 +465,8 @@ export async function getHorsePrestigeRecord(
 
 /**
  * One page of a horse's Prestige ledger, oldest first (Equoria-eonrf), every
- * input and weight that made each row, for staff audit. Read-only.
+ * input and weight that made each row, and the `awards` it earned beside its own points
+ * (Equoria-jyf8c.8; mostly none), for staff audit. Read-only.
  *
  * @param {number} horseId
  * @param {{ limit: number, offset: number }} page
@@ -374,7 +484,12 @@ export async function listHorsePrestigeLedger(horseId, { limit, offset }, client
              e."fieldWeight"::float8 AS "fieldWeight", e."levelWeight"::float8 AS "levelWeight",
              e."eventClassWeight"::float8 AS "eventClassWeight", e."basePrestige",
              e."repeatWinBonus", e."streakBefore", e."streakAfter", e."prestigeAwarded",
-             e."rulesVersion", e."settledAt", e."createdAt"
+             e."rulesVersion", e."settledAt", e."createdAt",
+             (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'kind', a."kind", 'awardKey', a."awardKey", 'prestigeAwarded', a."prestigeAwarded",
+                'awardedAt', to_char(a."awardedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+              ) ORDER BY a."id"), '[]'::jsonb)
+              FROM "horse_prestige_awards" a WHERE a."prestigeEventId" = e."id") AS "awards"
       FROM "horse_prestige_events" e
       LEFT JOIN "shows" s ON s."id" = e."showId"
       WHERE e."horseId" = ${horseId}

@@ -1011,7 +1011,7 @@
     {
       "name": "recordHorsePrestigeTx",
       "files": ["backend/modules/horses/services/horsePrestige.mjs"],
-      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and, without a lock, the event class of the one show being settled (Equoria-jyf8c.3), and writes at most one ledger row for it (Equoria-jyf8c), with the run facts it is handed (Equoria-o9d15, Equoria-ay5wq); it never visits another player's rows."
+      "reason": "recordHorsePrestigeTx(tx, { show, field, horseId, settledAt }): called by the nightly show settlement for the one horse it settles; locks that horse, reads its own latest Prestige ledger row and, without a lock, the event class of the one show being settled (Equoria-jyf8c.3), and writes at most one ledger row for it (Equoria-jyf8c), with the run facts it is handed (Equoria-o9d15, Equoria-ay5wq), and for a new row at most one title award of the same horse (Equoria-jyf8c.8); it never visits another player's rows."
     },
     {
       "name": "recordClassPrestigeTx",
@@ -1213,6 +1213,7 @@
   "cronModulesWithoutDatabase": {
     "reason": "Modules whose functions the cron walk reaches. A function of a listed module that the walk reached and that reaches no database operation (no Prisma model or raw call, no use of the database client) cannot change a row, so it needs no entry of its own; one that does reach a database operation must still be catalogued or listed in cronNamesNotAllRow. The check computes this on every run.",
     "modules": [
+      "backend/constants/prestigeRanks.mjs",
       "backend/constants/schema.mjs",
       "backend/constants/staffGrowth.mjs",
       "backend/constants/staffLevels.mjs",

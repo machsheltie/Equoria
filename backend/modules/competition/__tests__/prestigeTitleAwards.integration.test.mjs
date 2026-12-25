@@ -17,6 +17,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { createBarrierClient, horseRowLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { computeHorsePrestige, listHorsePrestigeLedger, recordHorsePrestigeTx } from '../../horses/index.mjs';
 import { createClubShow } from '../shows/clubShowService.mjs';
@@ -55,7 +56,8 @@ afterAll(async () => {
 /** Every title the horse holds, as stored, oldest first. */
 const awardsOf = horseId => prisma.$queryRaw`
   SELECT a."kind", a."awardKey", a."showType", a."discipline", a."prestigeAwarded",
-         a."rulesVersion", a."awardedAt", e."showId", e."horseId" AS "ledgerHorseId", e."settledAt"
+         a."rulesVersion", a."awardedAt" = e."settledAt" AS "datedAsItsRow",
+         e."showId", e."horseId" AS "ledgerHorseId"
   FROM "horse_prestige_awards" a
   JOIN "horse_prestige_events" e ON e."id" = a."prestigeEventId"
   WHERE a."horseId" = ${horseId} ORDER BY a."id"`;
@@ -147,8 +149,7 @@ describe('a titled event that runs and settles', () => {
       expect(await fx.runShow(show)).toBeNull();
 
       const [winner, ...others] = show.horses;
-      const awards = await awardsOf(winner.id);
-      expect(awards).toEqual([
+      expect(await awardsOf(winner.id)).toEqual([
         {
           kind: 'title',
           awardKey: `${eventClass}/${kind}/${scope}`,
@@ -156,10 +157,9 @@ describe('a titled event that runs and settles', () => {
           discipline,
           prestigeAwarded: amount,
           rulesVersion: 'titles.1',
-          awardedAt: awards[0]?.settledAt,
+          datedAsItsRow: true,
           showId: show.id,
           ledgerHorseId: winner.id,
-          settledAt: expect.any(Date),
         },
       ]);
       for (const horse of others) {
@@ -472,7 +472,7 @@ describe('a title changes nothing else', () => {
       return outcome;
     };
     const first = await outcomeOf(false);
-    expect(first[0].result).toMatchObject({ placement: '1', prizeWon: 500 });
+    expect(first[0].result).toMatchObject({ placement: 1, prizeWon: 500 });
     expect(await outcomeOf(true)).toEqual(first);
   }, 120000);
 });
@@ -585,7 +585,7 @@ describe('where titles are read', () => {
     expect(await readPrestige(buyer, horse)).toEqual(before);
     await prisma.horse.update({
       where: { id: horse.id },
-      data: { age: 21, dateOfBirth: new Date(Date.now() - 22 * 365 * 24 * hourMs) },
+      data: { age: 21, dateOfBirth: birthDateForAge(21) },
     });
     expect(await readPrestige(buyer, horse)).toEqual(before);
     expect(await titlesOf(horse.id)).toEqual([['championship/ridden/Dressage', 50]]);
