@@ -74,6 +74,26 @@ function useFocusOpenedHorse(
   }, [isDrawn, openedHorse, visit, panel]);
 }
 
+/**
+ * Leaves with its message, also when coming back to the tab reads again by itself: the
+ * horses take its focus. `onPress` finds focus a place of its own first.
+ */
+function TryAgain({ onPress }: { onPress: () => void }) {
+  const button = React.useRef<HTMLButtonElement>(null);
+  React.useLayoutEffect(() => {
+    const own = button.current;
+    const panel = own?.closest<HTMLElement>('.stable-panel');
+    return () => {
+      if (own && document.activeElement === own) panel?.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <button ref={button} type="button" className="stable-pill stable-pill--press" onClick={onPress}>
+      Try Again
+    </button>
+  );
+}
+
 function Message({
   title,
   children,
@@ -88,11 +108,7 @@ function Message({
     <div className="stable-message" role={onRetry && 'alert'}>
       <h2 className="stable-message__title">{title}</h2>
       {children}
-      {onRetry && (
-        <button type="button" className="stable-pill stable-pill--press" onClick={onRetry}>
-          Try Again
-        </button>
-      )}
+      {onRetry && <TryAgain onPress={onRetry} />}
     </div>
   );
 }
