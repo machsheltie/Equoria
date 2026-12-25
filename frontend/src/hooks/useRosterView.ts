@@ -213,6 +213,7 @@ function useKeptPlace(
   /** The choice the list's place was kept under: it is no place in another list. */
   const listOf = useRef(choice);
   const saveSoon = useRef(() => {});
+  const saveWaiting = useRef(() => {});
 
   useLayoutEffect(() => {
     if (listOf.current !== choice) {
@@ -221,6 +222,7 @@ function useKeptPlace(
     }
     // Another entry: the old one keeps its figures.
     if (place.current.entry !== entry) {
+      saveWaiting.current();
       const { list } = place.current;
       place.current = { entry, search, page, scroll: window.scrollY, list };
     }
@@ -241,10 +243,17 @@ function useKeptPlace(
     if (!ready) return undefined;
     let timer = 0;
     let frame = 0;
-    const save = () => saveRosterPlace(place.current, since);
+    const save = () => {
+      window.clearTimeout(timer);
+      timer = 0;
+      saveRosterPlace(place.current, since);
+    };
     saveSoon.current = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(save, 150);
+    };
+    saveWaiting.current = () => {
+      if (timer) save();
     };
     const handleScroll = () => {
       place.current.scroll = window.scrollY;
@@ -263,10 +272,10 @@ function useKeptPlace(
     window.addEventListener('pagehide', save);
     return () => {
       window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('pagehide', save);
       saveSoon.current = () => {};
+      saveWaiting.current = () => {};
       save();
     };
   }, [ready, arrival, since]);
