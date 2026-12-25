@@ -348,8 +348,14 @@ describe('the stable page remembers its view (Equoria-1sx3d.5)', () => {
     expect(refine()).toHaveAccessibleName('Refine');
     await refineIs(false);
     await userEvent.click(refine());
-    for (const label of ['Breed', 'Age', 'Health and care', 'Temperament', 'Rider']) {
+    for (const label of ['Breed', 'Temperament', 'Rider']) {
       expect(screen.getByLabelText(label)).toHaveValue('');
+    }
+    for (const name of ['Age', 'Health and care']) {
+      const chosen = within(screen.getByRole('group', { name })).getByRole('radio', {
+        checked: true,
+      });
+      expect(chosen).toHaveAttribute('value', '');
     }
   });
 
@@ -456,7 +462,7 @@ describe('the stable page remembers its view (Equoria-1sx3d.5)', () => {
   it('Forward after a Refine view does not write it over the plain roster', async () => {
     const user = userEvent.setup();
     open('/?barn=mares');
-    await allHorses();
+    await allHorses(30);
     await user.click(refine());
     await user.click(screen.getByRole('link', { name: 'Menu Stable' }));
     await back();
@@ -656,7 +662,7 @@ describe('the stable page remembers its view (Equoria-1sx3d.5)', () => {
     it('the roster still on screen when the player changes', async () => {
       const user = userEvent.setup();
       open('/?barn=mares');
-      await allHorses();
+      await allHorses(30);
       await signedInPlayerIs('playerA');
       await user.type(await searchBox(), 'horse 1');
       await becomes('playerB');
@@ -714,7 +720,7 @@ describe('the stable page remembers its view (Equoria-1sx3d.5)', () => {
     sessionStorage.setItem('equoria:rosterOwner', 'playerA');
     signedInId = 'playerA';
     const page = open('/?search=horse+1');
-    await allHorses();
+    await allHorses(11);
     page.unmount();
 
     // Player A logged out and player B signed in on this tab. A typed address is a new

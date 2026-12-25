@@ -230,7 +230,10 @@ describe('NavPanel — realms on the phone menu', () => {
       const names = within(group)
         .getAllByRole('link')
         .map((link) => link.textContent);
-      expect(names).toEqual([...(realm.href ? [realm.name] : []), ...ruling[realm.name]]);
+      // Home's own page is the stable, listed as Stable (Q-DESK-1108 A). Old contract: also
+      // under the realm's name.
+      const own = realm.href && realm.name !== 'Home' ? [realm.name] : [];
+      expect(names).toEqual([...own, ...ruling[realm.name]]);
     }
   });
 });
