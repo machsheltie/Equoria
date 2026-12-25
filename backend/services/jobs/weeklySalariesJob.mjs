@@ -13,41 +13,24 @@
  * weekly pay from the player automatically. The owner's manual groom payday (q262,
  * POST /api/v1/staff/payroll/grooms/run behind the emailed staff check-in) is unchanged.
  *
- * Before the riders, it corrects any hire date an older server left behind during a deploy
- * (Equoria-cs5sh.3).
+ * It also settles the weeks before that one which the server missed or a failed pass left behind
+ * (Equoria-82zoc, Equoria-qpqb3); staffPayCatchUpJob.mjs and the start of the server do the same.
  *
  * The job name and lock key are kept so the heartbeat history and health checks carry on.
  */
 
-import logger from '../../utils/logger.mjs';
-import { settleEndedGroomPayWeek } from '../../modules/grooms/index.mjs';
-import { repairRiderHireDates, settleEndedRiderPayWeek } from '../../modules/riders/index.mjs';
+import { settleStaffPayWeeks } from './impl/staffPayWeeks.mjs';
 
-/** Settle the pay week that has just ended, for grooms and then riders. */
+/**
+ * Settle the ended pay weeks. The passes that failed are in `failed`; through the cron service the
+ * run then fails, so it is recorded as an error.
+ */
 export async function runSalaryProcessing(service) {
   // The cron runner passes its service, whose method of this name runs the job (Equoria-04u2j).
   if (service?.runSalaryProcessing) {
     return service.runSalaryProcessing();
   }
-  // Each pass in its own try, so one that fails never skips the others.
-  try {
-    const results = await settleEndedGroomPayWeek();
-    logger.info(`[cronJobService] Groom pay week settled: ${JSON.stringify(results)}`);
-  } catch (error) {
-    logger.error(`[cronJobService] Error settling the groom pay week: ${error.message}`);
-  }
-  try {
-    const corrected = await repairRiderHireDates();
-    logger.info(`[cronJobService] Rider hire dates corrected: ${corrected}`);
-  } catch (error) {
-    logger.error(`[cronJobService] Error correcting rider hire dates: ${error.message}`);
-  }
-  try {
-    const results = await settleEndedRiderPayWeek();
-    logger.info(`[cronJobService] Rider pay week settled: ${JSON.stringify(results)}`);
-  } catch (error) {
-    logger.error(`[cronJobService] Error settling the rider pay week: ${error.message}`);
-  }
+  return settleStaffPayWeeks();
 }
 
 export default Object.freeze({

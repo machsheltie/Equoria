@@ -1064,6 +1064,16 @@
       "reason": "withAdvisoryLock(jobName, handler): runs only the handler it is handed under a lock (a test's handler is scanned where the test writes it)."
     },
     {
+      "name": "appliedTimeBackWindows",
+      "files": ["backend/modules/staff/services/timeBackWindows.mjs"],
+      "reason": "Equoria-82zoc: appliedTimeBackWindows(since): reads the applied time-backs; no writes."
+    },
+    {
+      "name": "requireStaffPaySettled",
+      "files": ["backend/services/jobs/impl/staffPayWeeks.mjs"],
+      "reason": "Equoria-82zoc: requireStaffPaySettled(report): throws when the report it is handed names a failed pass; no database."
+    },
+    {
       "name": "withAdmission",
       "files": ["backend/utils/cronLock.mjs"],
       "reason": "withAdmission(handler): runs only the handler it is handed under the job barrier."
@@ -1100,7 +1110,8 @@
         "backend/services/jobs/weeklyConformationShowsJob.mjs",
         "backend/services/jobs/seasonalThemeParadesJob.mjs",
         "backend/services/jobs/riderPoolFillJob.mjs",
-        "backend/services/jobs/monthlyPresidentVotesJob.mjs"
+        "backend/services/jobs/monthlyPresidentVotesJob.mjs",
+        "backend/services/jobs/staffPayCatchUpJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },

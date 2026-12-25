@@ -22,7 +22,11 @@ import dotenv from 'dotenv';
 import { validateEnvironment } from './utils/validateEnvironment.mjs';
 import app from './app.mjs';
 import logger from './utils/logger.mjs';
-import { initializeCronJobs, stopCronJobs } from './services/cronJobService.mjs';
+import {
+  catchUpStaffPayAtStart,
+  initializeCronJobs,
+  stopCronJobs,
+} from './services/cronJobService.mjs';
 import prisma from '../packages/database/prismaClient.mjs';
 import { shutdownMemoryManagement } from './services/memoryResourceManagementService.mjs';
 import { checkAndAlertMultiInstance } from './utils/sseMultiInstanceGuard.mjs';
@@ -73,6 +77,9 @@ const server = app.listen(PORT, () => {
   if (nodeEnv === 'production') {
     logger.info('⏰ Initializing cron jobs...');
     initializeCronJobs();
+    // A Sunday this server slept through is made up now (Equoria-82zoc). Not awaited, so players
+    // are served meanwhile; it handles its own failure.
+    catchUpStaffPayAtStart();
   }
 
   // Every environment, not only production: local play and Playwright run no cron jobs and

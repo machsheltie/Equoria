@@ -351,6 +351,8 @@ export class CronJobMonitor {
       'horsesScanned',
       'horsesUpdated',
       'flagsRemoved',
+      // How many grooms and riders were marked unpaid or left (Equoria-82zoc).
+      'staffPay',
     ];
     const out = {};
     for (const k of allow) {

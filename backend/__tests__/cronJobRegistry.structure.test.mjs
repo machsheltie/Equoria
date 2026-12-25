@@ -32,6 +32,7 @@
 import { describe, it, expect, afterEach } from '@jest/globals';
 import { cronJobRegistry } from '../services/jobs/index.mjs';
 import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
+import { runStaffPayCatchUp } from '../services/jobs/staffPayCatchUpJob.mjs';
 import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
 import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs';
 import { runClubTreasuryWeeklyPay } from '../services/jobs/clubTreasuryWeeklyPayJob.mjs';
@@ -154,6 +155,14 @@ const expectedJobs = [
     lockKey: 'cronJobService:monthlyPresidentVotes',
     staleAfterMs: 30 * 60 * 60 * 1000,
   },
+  // Equoria-82zoc: staff pay weeks a missed or failed Sunday left behind, daily 00:17 Eastern (a
+  // free minute), under the Sunday job's own lock, appended last.
+  {
+    jobName: 'staffPayCatchUp',
+    schedule: '17 0 * * *',
+    lockKey: 'cronJobService:weeklySalaries',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
 ];
 
 afterEach(() => {
@@ -228,6 +237,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       seasonalThemeParades: runSeasonalThemeParades,
       riderPoolFill: runRiderPoolFill,
       monthlyPresidentVotes: runMonthlyPresidentVotes,
+      staffPayCatchUp: runStaffPayCatchUp,
     };
 
     for (const job of cronJobRegistry) {

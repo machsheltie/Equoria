@@ -98,6 +98,7 @@ const jobEffects = Object.freeze({
   weeklyRiderTrainerCareerWeeks: 'Riders and trainers aged a year.',
   riderTrainerRetirement: 'Riders or trainers may have retired.',
   weeklySalaries: 'Staff wages were charged.',
+  staffPayCatchUp: 'Staff left unpaid stopped working or left. No wages were taken.',
   hallOfFameRounds: 'Hall of Fame rounds were decided.',
   dailyNewsPosting: 'Daily news was posted.',
 });

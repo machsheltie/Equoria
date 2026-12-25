@@ -73,6 +73,42 @@ function payWeekBounds(now) {
   };
 }
 
+/**
+ * The ended pay weeks among `payWeeks` each groom may still have to settle: not paid, and begun
+ * after the groom was hired. `lastWeek`, the one just ended, also counts for a groom with no record
+ * of an engagement; an older one does not, since nothing says the groom was here then.
+ */
+async function openWeeksByGroom(userId, groomIds, payWeeks, lastWeek) {
+  const [paidRows, engagements] = await Promise.all([
+    prisma.groomSalaryPayment.findMany({
+      where: {
+        userId,
+        groomId: { in: groomIds },
+        paymentType: 'weeklySalary',
+        status: 'paid',
+        paymentDate: { gte: payWeeks[0], lt: getPayWeekEnd(payWeeks.at(-1)) },
+      },
+      select: { groomId: true, paymentDate: true },
+    }),
+    prisma.groomEngagement.findMany({
+      where: { userId, groomId: { in: groomIds }, endedAt: null },
+      select: { groomId: true, startedAt: true },
+    }),
+  ]);
+  const weekOf = (groomId, instant) => `${groomId}:${payWeekKey(getPayWeekStart(instant))}`;
+  const paid = new Set(paidRows.map(row => weekOf(row.groomId, row.paymentDate)));
+  const hiredAt = new Map(engagements.map(row => [row.groomId, row.startedAt]));
+  return new Map(
+    groomIds.map(groomId => [
+      groomId,
+      payWeeks.filter(week => {
+        const here = hiredAt.has(groomId) ? hiredAt.get(groomId) < week : week >= lastWeek;
+        return here && !paid.has(weekOf(groomId, week));
+      }),
+    ]),
+  );
+}
+
 /** Groom ids among `groomIds` whose open engagement with `userId` began at or after `since`. */
 async function hiredSince(client, userId, groomIds, since) {
   if (groomIds.length === 0) {
@@ -249,18 +285,28 @@ export async function payGroom(userId, groomId, now = new Date(), shownAmount = 
 /**
  * The end of a pay week: every groom on staff whose week went unpaid gets the unpaid
  * consequence. Takes no money. Run by the weekly job just after Sunday midnight
- * Eastern, for the week that has just ended.
+ * Eastern, for the week that has just ended, or for the ended `payWeeks` it is given, some of which
+ * the server may have missed (Equoria-82zoc): oldest first, all of one groom's weeks in one
+ * transaction. A week already settled is left alone.
  *
  * @param {Date} [now] - any instant in the pay week AFTER the one to settle
  * @param {{userId?: string|null}} [options] - scope to ONE player (tests must: an
- *   unscoped pass applies the consequence to every player's unpaid grooms)
+ *   unscoped pass applies the consequence to every player's unpaid grooms). `payWeeks`:
+ *   starts of the ended pay weeks to settle, oldest first (default: the last one)
  */
-export async function settleEndedGroomPayWeek(now = new Date(), { userId = null } = {}) {
-  const weekEnd = getPayWeekStart(now);
-  const weekStart = getPreviousPayWeekStart(weekEnd);
+export async function settleEndedGroomPayWeek(
+  now = new Date(),
+  { userId = null, payWeeks = [getPreviousPayWeekStart(getPayWeekStart(now))] } = {},
+) {
   const results = { users: 0, graced: 0, released: 0, errors: [] };
+  if (payWeeks.length === 0) {
+    return results;
+  }
+  const weekStart = payWeeks.at(-1);
+  const lastWeek = getPreviousPayWeekStart(getPayWeekStart(now));
   // Equoria-brh8c: each groom this pass could not settle is recorded for the owner.
-  const recordFailure = groomPayrollFailureRecorder('weeklySettlement', weekStart);
+  const recordFailure = (groom, error, week, ownerId) =>
+    groomPayrollFailureRecorder('weeklySettlement', week)(groom, error, ownerId);
 
   const where = { userId: userId ?? { not: null }, retired: false, isActive: true };
   const staff = await prisma.groom.findMany({
@@ -279,21 +325,10 @@ export async function settleEndedGroomPayWeek(now = new Date(), { userId = null 
   for (const [ownerId, grooms] of byUser) {
     try {
       const ids = grooms.map(groom => groom.id);
-      const paidRows = await prisma.groomSalaryPayment.findMany({
-        where: {
-          userId: ownerId,
-          groomId: { in: ids },
-          paymentType: 'weeklySalary',
-          status: 'paid',
-          paymentDate: { gte: weekStart, lt: weekEnd },
-        },
-        select: { groomId: true },
-      });
-      const paid = new Set(paidRows.map(row => row.groomId));
-      const hired = await hiredSince(prisma, ownerId, ids, weekStart);
+      const openWeeks = await openWeeksByGroom(ownerId, ids, payWeeks, lastWeek);
       const unpaid = grooms
-        .filter(groom => !paid.has(groom.id) && !hired.has(groom.id))
-        .map(groom => ({ groom, salary: calculateWeeklyFee(groom) }));
+        .map(groom => ({ groom, payWeeks: openWeeks.get(groom.id) }))
+        .filter(entry => entry.payWeeks.length > 0);
       if (unpaid.length === 0) {
         continue;
       }
@@ -301,7 +336,11 @@ export async function settleEndedGroomPayWeek(now = new Date(), { userId = null 
       // These reads only shorten the list: each groom's own locked row decides.
       const outcome = await handleUnpaidFees(ownerId, unpaid, weekStart, {
         endedWeek: true,
-        onFailure: recordFailure,
+        // A groom that could not be settled fails the pass, so the job tries again.
+        onFailure: async (groom, error, week) => {
+          results.errors.push(`Groom ${groom.id}: ${error.message}`);
+          await recordFailure(groom, error, week);
+        },
       });
       results.graced += outcome.graced;
       results.released += outcome.released;
@@ -312,7 +351,7 @@ export async function settleEndedGroomPayWeek(now = new Date(), { userId = null 
       );
       // Nobody of this player's staff was settled: the failure is each groom's.
       for (const groom of grooms) {
-        await recordFailure(groom, error, ownerId);
+        await recordFailure(groom, error, weekStart, ownerId);
       }
     }
   }

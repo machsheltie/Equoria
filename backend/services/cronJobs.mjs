@@ -18,6 +18,8 @@ import * as groomCareerProgressionImpl from './jobs/impl/groomCareerProgression.
 // instead of carrying ten inline cron.schedule(...) blocks.
 import { cronJobRegistry } from './jobs/index.mjs';
 import { runSalaryProcessing } from './jobs/weeklySalariesJob.mjs';
+import { requireStaffPaySettled } from './jobs/impl/staffPayWeeks.mjs';
+import staffPayCatchUpJob, { runStaffPayCatchUp } from './jobs/staffPayCatchUpJob.mjs';
 import { runTokenCleanup } from './jobs/tokenCleanupJob.mjs';
 import { runFoalingJobScheduled } from './jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from './jobs/riderTrainerRetirementJob.mjs';
@@ -341,7 +343,21 @@ class CronJobService {
   // service reaches every scheduled job. Called without the service, the function does the work.
 
   async runSalaryProcessing() {
-    return runSalaryProcessing();
+    return requireStaffPaySettled(await runSalaryProcessing());
+  }
+
+  async runStaffPayCatchUp() {
+    return requireStaffPaySettled(await runStaffPayCatchUp());
+  }
+
+  /**
+   * The server has just started: make up the staff pay weeks that ended while it was not running
+   * (Equoria-82zoc). The daily job, now, under its own name and lock and behind the nightly-job
+   * hold. Rejects when a pass failed; the next daily job tries again.
+   */
+  async catchUpStaffPayAtStart() {
+    const { jobName, run, applyLock, lockKey } = staffPayCatchUpJob;
+    return this.runWithHeartbeat(jobName, () => run(this), { applyLock, lockKey });
   }
 
   async runTokenCleanup() {

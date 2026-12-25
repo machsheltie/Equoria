@@ -24,6 +24,18 @@ export function initializeCronJobs() {
   }
 }
 
+/**
+ * Settle the staff pay weeks that ended while no server was running (Equoria-82zoc). Never
+ * rejects: a failure is logged and recorded, and the daily job tries again.
+ */
+export async function catchUpStaffPayAtStart() {
+  try {
+    await cronJobService.catchUpStaffPayAtStart();
+  } catch (error) {
+    logger.error(`[cronJobService] Could not settle staff pay at startup: ${error.message}`);
+  }
+}
+
 export function stopCronJobs() {
   try {
     logger.info('[cronJobService] Stopping all cron jobs...');

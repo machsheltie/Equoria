@@ -158,7 +158,8 @@ const notOnStaffError = (groomId, userId) =>
  *
  * Pay Groom, the owner's payday and its re-run, the week-end settlement, a failed payday and
  * letting go all start here; a hire from the pool takes the same rows in the same order through
- * its debit and its own lock on the groom. One pay week per transaction.
+ * its debit and its own lock on the groom. One pay week per transaction, except the settlement of
+ * weeks the server missed: it takes the locks of its pay weeks first, oldest first (Equoria-82zoc).
  *
  * FOR NO KEY UPDATE, never FOR UPDATE: a transaction that has written a row pointing at the
  * player or the groom (the groom's page making its growth profile) then checks that foreign
@@ -172,6 +173,8 @@ const notOnStaffError = (groomId, userId) =>
  * @param {string} params.userId
  * @param {number[]} params.groomIds
  * @param {Date} params.payWeekStart
+ * @param {Date[]} [params.earlierWeeks] - older pay weeks settled in the same transaction, oldest
+ *   first
  * @param {boolean} [params.paying] - money will move: lock the burn account too
  * @param {boolean} [params.required] - throw when one of the grooms is not on this staff
  * @returns {Promise<Array<{id: number, name: string, userId: string, starLevel: string,
@@ -180,9 +183,11 @@ const notOnStaffError = (groomId, userId) =>
  */
 export async function lockGroomsForPayTx(
   tx,
-  { userId, groomIds, payWeekStart, paying = false, required = false },
+  { userId, groomIds, payWeekStart, earlierWeeks = [], paying = false, required = false },
 ) {
-  await acquirePayWeekLockTx(tx, userId, payWeekStart);
+  for (const week of [...earlierWeeks, payWeekStart]) {
+    await acquirePayWeekLockTx(tx, userId, week);
+  }
   await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
   if (paying) {
     await lockSystemAccountTx(tx, systemAccountBurn);

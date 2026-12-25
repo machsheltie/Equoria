@@ -9,7 +9,9 @@
  * (Q-DESK-1050 A). A groom cannot work until every owed week is paid (Q-DESK-1017 B). A groom
  * already unpaid for an earlier week, whose next week also ends unpaid, leaves for the
  * grooms-for-hire pool and its debts are written off; if the player has paid a LATER week
- * meanwhile, it stays (Q-DESK-1075 A).
+ * meanwhile, it stays (Q-DESK-1075 A). It also stays when the player went on paying and the game
+ * had not yet told them of the earlier week when the next unpaid one began: the server missed that
+ * Sunday, and the player gets a week to pay from the day they are told (Equoria-82zoc).
  *
  * THE UNPAID MARK, `Groom.feeUnpaidSince`: set means some week is owed and the groom cannot work.
  * What is written here only fills an EMPTY mark, with the week being settled; it never moves a set
@@ -38,7 +40,7 @@ import {
   lockGroomsForPayTx,
   releaseGroomTx,
 } from './groomEngagementService.mjs';
-import { getPayWeekEnd, isInPayWeek, payWeekKey } from './groomPayWeek.mjs';
+import { getPayWeekEnd, getPayWeekStart, isInPayWeek, payWeekKey } from './groomPayWeek.mjs';
 
 /** The status of the row that records the week a groom left for not being paid. */
 const leftUnpaidStatus = 'terminatedNonPayment';
@@ -74,6 +76,34 @@ async function hiredAtTx(tx, groom) {
     select: { startedAt: true },
   });
   return open?.startedAt ?? null;
+}
+
+/**
+ * Is every earlier owed week one the game told the player about too late (Equoria-82zoc)? True
+ * when each was written down only after `payWeekStart` had begun, and the player paid a week after
+ * it. On time, a week is written down the Sunday it ends, so this is only ever a Sunday the server
+ * missed.
+ */
+async function toldTooLateTx(tx, groom, userId, payWeekStart) {
+  const owed = await tx.groomSalaryPayment.findMany({
+    where: {
+      ...weeklyRows(groom, userId, { lt: payWeekStart }),
+      status: { in: [...arrearsOwedStatuses] },
+    },
+    select: { paymentDate: true, createdAt: true },
+  });
+  if (owed.length === 0 || owed.some(row => row.createdAt < payWeekStart)) {
+    return false;
+  }
+  const lastPaid = await tx.groomSalaryPayment.findFirst({
+    where: { ...weeklyRows(groom, userId, { lt: payWeekStart }), status: 'paid' },
+    orderBy: { paymentDate: 'desc' },
+    select: { paymentDate: true },
+  });
+  return (
+    lastPaid !== null &&
+    owed.every(row => lastPaid.paymentDate >= getPayWeekEnd(getPayWeekStart(row.paymentDate)))
+  );
 }
 
 /** Nothing to collect or mark for the week: it was paid, or the hire inside it paid it. */
@@ -148,13 +178,17 @@ async function markUnpaidTx(tx, { groom, userId, payWeekStart }) {
     where: { id: userId, groomSalaryGracePeriod: null },
     data: { groomSalaryGracePeriod: payWeekStart },
   });
-  const { notificationPayload } = await enterFeeGraceTx(tx, {
+  const { notificationId, notificationPayload } = await enterFeeGraceTx(tx, {
     groomId: groom.id,
     userId,
     payWeekStart,
     fee: calculateWeeklyFee(groom),
   });
-  return { type: groomFeeUnpaidNotificationType, payload: notificationPayload };
+  return {
+    id: notificationId,
+    type: groomFeeUnpaidNotificationType,
+    payload: notificationPayload,
+  };
 }
 
 /**
@@ -199,7 +233,7 @@ export async function settleGroomWeekTx(
       where: { ...weeklyRows(groom, userId, { gte: getPayWeekEnd(payWeekStart) }), status: 'paid' },
       select: { id: true },
     });
-    if (!paidLater) {
+    if (!paidLater && !(await toldTooLateTx(tx, groom, userId, payWeekStart))) {
       return sendUnpaidGroomAwayTx(tx, { groom, userId, payWeekStart, notify: !lettingGo, now });
     }
   }
@@ -233,6 +267,35 @@ async function applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart }) {
   return { outcome: 'cannotWork', notice };
 }
 
+/**
+ * Settle several ended pay weeks for one groom, oldest first, in the caller's transaction, stopping
+ * once the groom has left: the same result as settling each on its own Sunday (Equoria-82zoc). A
+ * groom marked and sent away in one go gets one notice, that it left.
+ *
+ * @param {Object} tx
+ * @param {{groom: Object, userId: string, payWeeks: Date[]}} params - `groom`: the locked row
+ * @param {(payWeekStart: Date) => void} onWeek - told which week is being settled
+ */
+async function settleGroomWeeksTx(tx, { groom, userId, payWeeks }, onWeek) {
+  let current = groom;
+  let notice = null;
+  for (const payWeekStart of payWeeks) {
+    onWeek(payWeekStart);
+    const done = await settleGroomWeekTx(tx, { groom: current, userId, payWeekStart });
+    if (done.outcome === 'leftForHirePool') {
+      if (notice) {
+        await tx.notification.delete({ where: { id: notice.id } });
+      }
+      return done;
+    }
+    if (done.notice) {
+      notice = done.notice;
+      current = { ...current, feeUnpaidSince: payWeekStart };
+    }
+  }
+  return { outcome: notice ? 'cannotWork' : 'settled', notice };
+}
+
 /** The live nudge for a stored notice, once its transaction has committed. Never throws. */
 function announceAfterCommit(userId, notice) {
   finalizeNotificationAfterCommit(userId, notice.type, notice.payload);
@@ -243,10 +306,12 @@ function announceAfterCommit(userId, notice) {
  * groom, so one failure cannot stop the others being handled. Never throws.
  *
  * @param {string} userId
- * @param {Array<{groom: {id: number}}>} unpaid - who to look at; each groom's locked row decides
+ * @param {Array<{groom: {id: number}, payWeeks?: Date[]}>} unpaid - who to look at; each groom's
+ *   locked row decides. `payWeeks` (ended weeks only): the weeks to settle, oldest first, when
+ *   the server missed some; else `payWeekStart` alone. All of them are settled or none is.
  * @param {Date} payWeekStart
- * @param {{endedWeek?: boolean, onFailure?: (groom: Object, error: Error) => Promise<void>}}
- *   [options] - `endedWeek`: the week is over (the weekly job), so settle it; else it is still
+ * @param {{endedWeek?: boolean, onFailure?: (groom: Object, error: Error, payWeek: Date)
+ *   => Promise<void>}} [options] - `endedWeek`: the week is over (the weekly job), so settle it; else it is still
  *   running (the owner's payday was short of coins). `onFailure` records a groom whose
  *   consequence could not be applied, for the owner's payroll diagnostics (Equoria-brh8c). It
  *   must not throw.
@@ -260,18 +325,24 @@ export async function handleUnpaidFees(
   { endedWeek = false, onFailure } = {},
 ) {
   const outcome = { graced: 0, released: 0 };
-  const apply = endedWeek ? settleGroomWeekTx : applyUnpaidPaydayTx;
 
-  for (const { groom: listed } of unpaid) {
+  for (const { groom: listed, payWeeks = [payWeekStart] } of unpaid) {
+    let week = payWeeks[0];
     try {
       const done = await prisma.$transaction(async tx => {
         const [groom] = await lockGroomsForPayTx(tx, {
           userId,
           groomIds: [listed.id],
-          payWeekStart,
+          payWeekStart: payWeeks.at(-1),
+          earlierWeeks: payWeeks.slice(0, -1),
           required: true,
         });
-        return apply(tx, { groom, userId, payWeekStart });
+        if (!endedWeek) {
+          return applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart });
+        }
+        return settleGroomWeeksTx(tx, { groom, userId, payWeeks }, settling => {
+          week = settling;
+        });
       }, transactionOptions);
 
       if (done.notice) {
@@ -287,7 +358,7 @@ export async function handleUnpaidFees(
         outcome.graced++;
         logger.warn(
           `[groomSalaryService] Groom ${listed.id} cannot work for user ${userId}: the pay week ` +
-            `of ${payWeekKey(payWeekStart)} is unpaid`,
+            `of ${payWeekKey(week)} is unpaid`,
         );
       }
     } catch (error) {
@@ -296,7 +367,7 @@ export async function handleUnpaidFees(
           `for user ${userId}: ${error.message}`,
       );
       if (onFailure) {
-        await onFailure(listed, error);
+        await onFailure(listed, error, week);
       }
     }
   }

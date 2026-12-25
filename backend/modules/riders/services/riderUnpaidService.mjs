@@ -13,8 +13,12 @@
  *   not yet marked unpaid
  *     -> GRACE. `feeUnpaidSince` is stamped with this pay week, the rider stays on
  *        the roster but cannot ride, and the player is told.
- *   marked unpaid for THIS pay week already
- *     -> nothing new: no second notice.
+ *   marked unpaid for THIS pay week already, or for a later one
+ *     -> nothing new: no second notice. The week is still written down, so it is settled once.
+ *
+ * A rider unpaid for an earlier week also stays, still unpaid, when the player has paid a LATER
+ * week, or when the server missed the Sunday that would have told them (Equoria-82zoc, the groom
+ * rule in groomFeeArrearsService): nobody loses a rider over a week the game had not mentioned.
  *
  * `allowLeave: false` is for a pass that FAILED for a reason that is not the player's
  * (a thrown transaction): the rider is put in grace so nobody rides for free, but
@@ -29,7 +33,7 @@
  * LOCK ORDER of everything that touches a rider's pay (Equoria-fxtvl): Pay Rider
  * (riderSalaryService), the settlement and its re-run, letting go, and the pool hire. Each
  * skips what it does not need, and none takes them in another order:
- *   the (player, week) advisory lock -> the User row -> the burn account (only when paying)
+ *   the (player, week) advisory lock (several ended weeks: oldest first) -> the User row -> the burn account (only when paying)
  *   or the horses by ascending id (only when the rider may leave; never both) -> the rider
  *   row -> rider_salary_payments and the rest.
  * A rider's pay rows and its unpaid mark are read and written only under the rider row's lock.
@@ -114,6 +118,42 @@ export function hiredAfterPayWeek(rider, payWeekStart) {
   return (rider.hiredAt ?? rider.createdAt) >= getRiderPayWeekEnd(payWeekStart);
 }
 
+/**
+ * May this rider, already unpaid for an earlier week, still not be sent away for `payWeekStart`
+ * (Equoria-82zoc)? Yes when this player has paid a later week; and when every earlier owed week
+ * was written down only after `payWeekStart` had begun, the player having paid a week after it.
+ */
+async function keepsPayingTx(tx, riderId, userId, payWeekStart) {
+  const paid = await tx.riderSalaryPayment.findMany({
+    where: { riderId, userId, status: 'paid' },
+    select: { paymentDate: true },
+  });
+  if (paid.some(row => row.paymentDate >= getRiderPayWeekEnd(payWeekStart))) {
+    return true;
+  }
+  const owed = await tx.riderSalaryPayment.findMany({
+    where: {
+      riderId,
+      userId,
+      status: riderArrearsOwedStatus,
+      paymentDate: { lt: payWeekStart },
+    },
+    select: { paymentDate: true, createdAt: true },
+  });
+  return (
+    owed.length > 0 &&
+    owed.every(
+      week =>
+        week.createdAt >= payWeekStart &&
+        paid.some(
+          row =>
+            row.paymentDate < payWeekStart &&
+            row.paymentDate >= getRiderPayWeekEnd(getRiderPayWeekStart(week.paymentDate)),
+        ),
+    )
+  );
+}
+
 const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
 
 /**
@@ -121,8 +161,13 @@ const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
  * rider as it now is. The week-end job reads its roster long before a rider's turn, so only
  * this row may decide.
  */
-async function lockRiderForWeekEndTx(tx, { riderId, userId, payWeekStart, ownHorsesOnly = false }) {
-  await acquireRiderPayWeekLockTx(tx, userId, payWeekStart);
+async function lockRiderForWeekEndTx(
+  tx,
+  { riderId, userId, payWeekStart, earlierWeeks = [], ownHorsesOnly = false },
+) {
+  for (const week of [...earlierWeeks, payWeekStart]) {
+    await acquireRiderPayWeekLockTx(tx, userId, week);
+  }
   // The lock the pay rows' foreign key takes, taken in its place in the order.
   await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR KEY SHARE`;
   const active = await tx.riderAssignment.findMany({
@@ -209,7 +254,7 @@ async function graceTx(tx, { rider, userId, payWeekStart, notify }) {
   await tx.rider.update({ where: { id: rider.id }, data: { feeUnpaidSince: payWeekStart } });
   await recordUnpaidWeekTx(tx, { rider, userId, payWeekStart, status: riderArrearsOwedStatus });
   if (!notify) {
-    return null;
+    return { payload: null, noticeId: null };
   }
   const payload = {
     riderId: rider.id,
@@ -219,8 +264,8 @@ async function graceTx(tx, { rider, userId, payWeekStart, notify }) {
     canRide: false,
     graceWeeks: 1,
   };
-  await createNotificationTx(tx, userId, riderFeeUnpaidNotificationType, payload);
-  return payload;
+  const notice = await createNotificationTx(tx, userId, riderFeeUnpaidNotificationType, payload);
+  return { payload, noticeId: notice.id };
 }
 
 /**
@@ -233,7 +278,8 @@ async function graceTx(tx, { rider, userId, payWeekStart, notify }) {
  * @param {{ rider: Object|null, riderId: number, userId: string, payWeekStart: Date,
  *   allowLeave?: boolean, notify?: boolean, now?: Date }} params
  * @returns {Promise<{ outcome: 'alreadyPaid'|'alreadySettled'|'noLongerOnStaff'|'hiredThatWeek'|
- *   'leftRoster'|'cannotRide'|'stillUnpaid', payload: Object|null }>} `payload`: the notice sent
+ *   'leftRoster'|'cannotRide'|'stillUnpaid', payload: Object|null, noticeId?: number|null }>}
+ *   `payload`: the notice sent; `noticeId`: the row of a "cannot ride" notice
  */
 async function settleLockedRiderTx(
   tx,
@@ -264,20 +310,61 @@ async function settleLockedRiderTx(
     return { outcome: 'hiredThatWeek', payload: null };
   }
   if (rider.feeUnpaidSince === null) {
-    const payload = await graceTx(tx, { rider, userId, payWeekStart, notify });
-    return { outcome: 'cannotRide', payload };
+    const { payload, noticeId } = await graceTx(tx, { rider, userId, payWeekStart, notify });
+    return { outcome: 'cannotRide', payload, noticeId };
   }
-  if (!hasFullUnpaidRiderWeek(rider.feeUnpaidSince, payWeekStart)) {
+  if (rider.feeUnpaidSince.getTime() === payWeekStart.getTime()) {
+    // Marked for this very week with no row for it: a time-back moved an older week's mark here.
+    // That week is the debt. This one is written down as settled, or a later run would charge it.
+    await recordUnpaidWeekTx(tx, {
+      rider,
+      userId,
+      payWeekStart,
+      status: riderArrearsWrittenOffStatus,
+    });
     return { outcome: 'alreadySettled', payload: null };
   }
-  if (allowLeave) {
+  const mayLeave = allowLeave && hasFullUnpaidRiderWeek(rider.feeUnpaidSince, payWeekStart);
+  if (mayLeave && !(await keepsPayingTx(tx, riderId, userId, payWeekStart))) {
     const payload = await leaveTx(tx, { rider, userId, payWeekStart, notify, now });
     return { outcome: 'leftRoster', payload };
   }
-  // A failed pass (not the player's fault) never releases, so the rider stays in grace from
-  // the EARLIER week and this one is owed too. No second notice.
+  // The rider stays, unpaid since the week it is marked with, and this one is owed too. No second
+  // notice. A failed pass (not the player's fault) never releases.
   await recordUnpaidWeekTx(tx, { rider, userId, payWeekStart, status: riderArrearsOwedStatus });
   return { outcome: 'stillUnpaid', payload: null };
+}
+
+/**
+ * Settle several ended pay weeks for one rider, oldest first, in the caller's transaction, stopping
+ * once the rider has left: the same result as settling each on its own Sunday (Equoria-82zoc). A
+ * rider marked and sent away in one go gets one notice, that it left.
+ */
+async function settleRiderWeeksTx(tx, { rider, riderId, userId, payWeeks, allowLeave }, onWeek) {
+  let current = rider;
+  let marked = null;
+  let last = null;
+  for (const payWeekStart of payWeeks) {
+    onWeek(payWeekStart);
+    last = await settleLockedRiderTx(tx, {
+      rider: current,
+      riderId,
+      userId,
+      payWeekStart,
+      allowLeave,
+    });
+    if (last.outcome === 'leftRoster') {
+      if (marked) {
+        await tx.notification.delete({ where: { id: marked.noticeId } });
+      }
+      return last;
+    }
+    if (last.outcome === 'cannotRide') {
+      marked = last;
+      current = { ...current, feeUnpaidSince: payWeekStart };
+    }
+  }
+  return marked ?? last;
 }
 
 /** The live nudge for a settlement's notice, once its transaction has committed. */
@@ -292,9 +379,12 @@ function announceAfterCommit(userId, { outcome, payload }) {
  * so one failure cannot stop the rest. Never throws.
  *
  * @param {string} userId
- * @param {Array<{id: number}>} unpaid - who to look at; each rider's locked row decides
+ * @param {Array<{id: number, payWeeks?: Date[]}>} unpaid - who to look at; each rider's locked row
+ *   decides. `payWeeks`: the ended weeks to settle, oldest first, when the server missed some;
+ *   else `payWeekStart` alone. All of them are settled or none is.
  * @param {Date} payWeekStart
- * @param {{allowLeave?: boolean, onFailure?: (rider: Object, error: Error) => Promise<void>}} [options]
+ * @param {{allowLeave?: boolean, onFailure?: (rider: Object, error: Error,
+ *   payWeek: Date) => Promise<void>}} [options]
  *   `onFailure` records a rider whose consequence could not be applied, for the
  *   owner's payroll diagnostics (Equoria-brh8c). It must not throw.
  * @returns {Promise<{graced: number, released: number}>}
@@ -309,11 +399,25 @@ export async function handleUnpaidRiders(
   const ordered = [...unpaid].sort((a, b) => a.id - b.id);
   for (const listed of ordered) {
     const riderId = listed.id;
+    const payWeeks = listed.payWeeks ?? [payWeekStart];
+    let week = payWeeks[0];
     try {
-      const settled = await prisma.$transaction(async tx => {
-        const rider = await lockRiderForWeekEndTx(tx, { riderId, userId, payWeekStart });
-        return settleLockedRiderTx(tx, { rider, riderId, userId, payWeekStart, allowLeave });
-      });
+      const settled = await prisma.$transaction(
+        async tx => {
+          const rider = await lockRiderForWeekEndTx(tx, {
+            riderId,
+            userId,
+            payWeekStart: payWeeks.at(-1),
+            earlierWeeks: payWeeks.slice(0, -1),
+          });
+          const settling = { rider, riderId, userId, payWeeks, allowLeave };
+          return settleRiderWeeksTx(tx, settling, current => {
+            week = current;
+          });
+        },
+        // As for a groom: the settlement may wait for a payment to finish.
+        { timeout: 30000 },
+      );
       if (settled.payload) {
         announceAfterCommit(userId, settled);
       }
@@ -332,7 +436,7 @@ export async function handleUnpaidRiders(
           `for user ${userId}: ${error.message}`,
       );
       if (onFailure) {
-        await onFailure(listed, error);
+        await onFailure(listed, error, week);
       }
     }
   }

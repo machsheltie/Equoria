@@ -237,17 +237,27 @@ export async function payRider(userId, riderId, now = new Date(), shownAmount = 
 /**
  * The end of a pay week: every rider on a roster whose week went unpaid gets the unpaid
  * consequence. A rider hired after that week ended is passed over: its holder never had it then.
- * Takes no money. Run by the weekly job just after Sunday midnight Eastern.
+ * Takes no money. Run by the weekly job just after Sunday midnight Eastern, for the week
+ * that has just ended, or for the ended `payWeeks` it is given, some of which the server may have
+ * missed (Equoria-82zoc): oldest first, all of one rider's weeks in one transaction.
  *
  * @param {Date} [now] - any instant in the pay week AFTER the one to settle
- * @param {{userId?: string|null}} [options] - scope to ONE player (tests must)
+ * @param {{userId?: string|null, payWeeks?: Date[]}} [options] - scope to ONE player (tests must);
+ *   `payWeeks`: starts of the ended pay weeks to settle, oldest first (default: the last one)
  */
-export async function settleEndedRiderPayWeek(now = new Date(), { userId = null } = {}) {
-  const weekEnd = getRiderPayWeekStart(now);
-  const weekStart = getPreviousRiderPayWeekStart(weekEnd);
+export async function settleEndedRiderPayWeek(
+  now = new Date(),
+  { userId = null, payWeeks = [getPreviousRiderPayWeekStart(getRiderPayWeekStart(now))] } = {},
+) {
   const results = { users: 0, graced: 0, released: 0, errors: [] };
+  if (payWeeks.length === 0) {
+    return results;
+  }
+  const weekStart = payWeeks.at(-1);
+  const lastWeek = getPreviousRiderPayWeekStart(getRiderPayWeekStart(now));
   // Equoria-brh8c: each rider this pass could not settle is recorded for the owner.
-  const recordFailure = riderPayrollFailureRecorder('weeklySettlement', weekStart);
+  const recordFailure = (rider, error, week, ownerId) =>
+    riderPayrollFailureRecorder('weeklySettlement', week)(rider, error, ownerId);
   const roster = await prisma.rider.findMany({
     where: { userId: userId ?? { not: null }, retired: false },
     select: riderSelect,
@@ -262,20 +272,33 @@ export async function settleEndedRiderPayWeek(now = new Date(), { userId = null 
   }
   for (const [ownerId, riders] of byUser) {
     try {
-      const paid = await paidRiderIds(
-        riders.map(rider => rider.id),
-        weekStart,
-      );
-      const unpaid = riders.filter(
-        rider => !paid.has(rider.id) && !hiredAfterPayWeek(rider, weekStart),
-      );
+      const riderIds = riders.map(rider => rider.id);
+      const openWeeks = new Map(riderIds.map(riderId => [riderId, []]));
+      for (const week of payWeeks) {
+        const paid = await paidRiderIds(riderIds, week);
+        for (const rider of riders) {
+          // The hire paid its own week. An old one may have no row that says so, and a missed
+          // week must not charge it.
+          const hiredThen = week < lastWeek && (rider.hiredAt ?? rider.createdAt) >= week;
+          if (!paid.has(rider.id) && !hiredThen && !hiredAfterPayWeek(rider, week)) {
+            openWeeks.get(rider.id).push(week);
+          }
+        }
+      }
+      const unpaid = riders
+        .map(rider => ({ ...rider, payWeeks: openWeeks.get(rider.id) }))
+        .filter(rider => rider.payWeeks.length > 0);
       if (unpaid.length === 0) {
         continue;
       }
       results.users++;
       // Decides each rider again on its locked row before marking it.
       const outcome = await handleUnpaidRiders(ownerId, unpaid, weekStart, {
-        onFailure: recordFailure,
+        // A rider that could not be settled fails the pass, so the job tries again.
+        onFailure: async (rider, error, week) => {
+          results.errors.push(`Rider ${rider.id}: ${error.message}`);
+          await recordFailure(rider, error, week);
+        },
       });
       results.graced += outcome.graced;
       results.released += outcome.released;
@@ -286,7 +309,7 @@ export async function settleEndedRiderPayWeek(now = new Date(), { userId = null 
       );
       // Nobody on this player's roster was settled: the failure is each rider's.
       for (const rider of riders) {
-        await recordFailure(rider, error, ownerId);
+        await recordFailure(rider, error, weekStart, ownerId);
       }
     }
   }

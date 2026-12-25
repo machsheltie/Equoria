@@ -81,3 +81,5 @@ export { takeJobBarrierSharedTx } from './services/jobHoldService.mjs';
 // Equoria-puj1e.5 (owner ruling 2026-10-12): a time-back owes players the bank weeks an
 // outage covered; the bank pays them from this settings key with the weekly claim.
 export { owedWeeklyClaimsKey } from './services/timeBackBankClaims.mjs';
+// Equoria-82zoc: the settlement of missed staff pay weeks passes over an outage given back.
+export { appliedTimeBackWindows } from './services/timeBackWindows.mjs';

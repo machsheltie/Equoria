@@ -1,0 +1,113 @@
+/**
+ * Settling staff pay weeks (Equoria-hc96y; every ended week, Equoria-82zoc).
+ *
+ * Every ended pay week is settled once, oldest first: a groom or rider left unpaid for one week is
+ * marked and cannot work; unpaid for the next as well, it leaves for the hiring pool. Takes no
+ * money: Pay Groom and Pay Rider are the player's.
+ *
+ * Before Equoria-82zoc only the week that had just ended was looked at, once, on Sunday 00:07. A
+ * Sunday the server missed, or a pass that failed, was never settled: the player had that week free
+ * and unpaid staff stayed a week longer each time. Now the Sunday job, a daily job and the start of
+ * the server all run this, and each looks back over the last `payWeeksLookedAt` ended weeks.
+ *
+ * Safe to run again: a week's own pay row says it is settled, and each groom's or rider's weeks are
+ * one transaction under its own locks.
+ *
+ * A pass that fails never stops the others. It is named in `failed`, so the run is recorded as an
+ * error (CronJobService), and the next run settles what it left.
+ */
+
+import logger from '../../../utils/logger.mjs';
+import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
+import { settleEndedGroomPayWeek } from '../../../modules/grooms/index.mjs';
+import { repairRiderHireDates, settleEndedRiderPayWeek } from '../../../modules/riders/index.mjs';
+import { appliedTimeBackWindows } from '../../../modules/staff/index.mjs';
+
+/** Ended pay weeks one run looks at, the last one included. */
+export const payWeeksLookedAt = 6;
+
+/**
+ * Starts of the last `count` ended pay weeks, oldest first, without those that fell in an outage
+ * the players were given back: they could not pay then. The week just ended is left out only when
+ * the outage covers all of it (a shorter pause does not move the pay week, admin-time-back.md); an
+ * older one, which the server missed, when the outage touches it at all.
+ */
+async function endedPayWeeks(now, count) {
+  // A pay week starts on Sunday, for grooms and riders (q268).
+  const thisWeek = gameDayIndex(startOfGameWeek(now, 0));
+  const startOfWeeksAgo = weeks => startOfGameDayIndex(thisWeek - 7 * weeks);
+  const weeks = [];
+  for (let ago = count; ago > 0; ago--) {
+    weeks.push({ start: startOfWeeksAgo(ago), end: startOfWeeksAgo(ago - 1), last: ago === 1 });
+  }
+  const outages = await appliedTimeBackWindows(weeks[0].start);
+  const givenBack = ({ start, end, last }) =>
+    outages.some(({ windowStart, windowEnd }) =>
+      last ? windowStart <= start && windowEnd >= end : windowStart < end && windowEnd > start,
+    );
+  return weeks.filter(week => !givenBack(week)).map(week => week.start);
+}
+
+/**
+ * Settle the ended pay weeks for grooms and then riders. Before the riders, it corrects any hire
+ * date an older server left behind during a deploy (Equoria-cs5sh.3).
+ *
+ * @param {Date} [now]
+ * @param {{userId?: string|null}} [options] - scope to ONE player (tests must, or hold the
+ *   game-wide lock)
+ * @returns {Promise<{grooms: Object|null, riders: Object|null, failed: string[],
+ *   staffPay: Object}>} never rejects;
+ *   `failed` names each pass that failed, with its first error
+ */
+export async function settleStaffPayWeeks(now = new Date(), { userId = null } = {}) {
+  const failed = [];
+  /** One pass in its own try, so one that fails never skips the others. */
+  const pass = async (name, work) => {
+    try {
+      const results = await work();
+      logger.info(`[cronJobService] ${name} settled: ${JSON.stringify(results)}`);
+      if (results.errors?.length > 0) {
+        failed.push(`${name} (${results.errors.length} not settled; first: ${results.errors[0]})`);
+      }
+      return results;
+    } catch (error) {
+      logger.error(`[cronJobService] Error settling ${name}: ${error.message}`);
+      failed.push(`${name} (${error.message})`);
+      return null;
+    }
+  };
+
+  const grooms = await pass('groom pay weeks', async () =>
+    settleEndedGroomPayWeek(now, { userId, payWeeks: await endedPayWeeks(now, payWeeksLookedAt) }),
+  );
+  const hireDates = await pass('rider hire dates', async () => ({
+    corrected: await repairRiderHireDates(),
+  }));
+  // With a hire date that could not be corrected, an older week may be charged to a player who did
+  // not have the rider then: only the week just ended is settled, and the next run does the rest.
+  const riders = await pass('rider pay weeks', async () =>
+    settleEndedRiderPayWeek(now, {
+      userId,
+      payWeeks: await endedPayWeeks(now, hireDates ? payWeeksLookedAt : 1),
+    }),
+  );
+  // Kept in the run's record, so what a run did can be read later.
+  const staffPay = {
+    groomsMarked: grooms?.graced ?? 0,
+    groomsLeft: grooms?.released ?? 0,
+    ridersMarked: riders?.graced ?? 0,
+    ridersLeft: riders?.released ?? 0,
+  };
+  return { grooms, riders, failed, staffPay };
+}
+
+/**
+ * The report when every pass settled; else an error naming the passes that did not (Equoria-qpqb3),
+ * so the cron monitor records the run as failed and never as a success.
+ */
+export function requireStaffPaySettled(report) {
+  if (report.failed.length > 0) {
+    throw new Error(`Staff pay weeks not fully settled: ${report.failed.join('; ')}`);
+  }
+  return report;
+}

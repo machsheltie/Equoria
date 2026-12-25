@@ -107,6 +107,12 @@ value moves `k` calendar weeks and keeps its Eastern clock time, so Sunday
 midnight to Sunday midnight across spring-forward is one week though only 167
 hours long (Codex r2 #5, 2026-11-19).
 
+The staff pay jobs also settle pay weeks the server missed (Equoria-82zoc). They
+pass over an older week that overlaps an applied, un-reversed time-back, and the
+week that ended last when the time-back covers all of it. A server that starts settles missed
+weeks at once unless the jobs are held, so after an outage of a week or more hold
+the jobs before starting it.
+
 ### Classification (2026-10-06 code survey)
 
 **Rule 1 — past events:** `Horse.dateOfBirth` (only horses under 21 at `S`; a

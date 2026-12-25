@@ -1,0 +1,448 @@
+/**
+ * Unpaid grooms and riders leave even when the server missed a Sunday (Equoria-82zoc), and a pass
+ * that fails is recorded as failed and made up (Equoria-qpqb3).
+ *
+ * Real DB, real scheduled jobs through the real cron service, real hire dates and pay rows, real
+ * Pay Groom and Pay Rider routes. The staff here were on the job from long ago or from a named
+ * week, and nothing settled those weeks: that is what a missed Sunday leaves behind. A pass is
+ * made to fail by the database itself: one row whose date the server cannot read, or one update
+ * the database refuses.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): the jobs settle every player's staff.
+ *
+ * @gameWideLock exclusive
+ */
+
+import { describe, it, expect, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+
+import prisma from '../../../packages/database/prismaClient.mjs';
+import cronJobService from '../../services/cronJobs.mjs';
+import { cronJobRegistry } from '../../services/jobs/index.mjs';
+import { payWeeksLookedAt, settleStaffPayWeeks } from '../../services/jobs/impl/staffPayWeeks.mjs';
+import { startOfGameWeek } from '../../utils/gameTime.mjs';
+import * as grooms from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
+import * as riders from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
+
+const { dayOf, ended, keyOf, moneyOf, thisWeek, weeksAgo } = grooms;
+const prefix = 'TestFixture-staffPayWeeks';
+const groomSide = grooms.createGroomPayFixtures(prefix);
+const riderSide = riders.createRiderPayFixtures(prefix);
+const weekMs = 7 * 24 * 60 * 60 * 1000;
+const startedAt = new Date(Date.now() - 1000);
+const timeBackIds = [];
+afterAll(async () => {
+  await prisma.timeBack.deleteMany({ where: { id: { in: timeBackIds } } });
+  await prisma.cronRunLog.deleteMany({
+    where: {
+      jobName: { in: ['weeklySalaries', 'staffPayCatchUp', 'payrollFailure'] },
+      startedAt: { gte: startedAt },
+    },
+  });
+  await riderSide.cleanup.run();
+  await groomSide.cleanup.run();
+}, 60000);
+
+/** One scheduled run, exactly as the scheduler makes it. Rejects when the run failed. */
+const runJob = jobName => {
+  const { run, applyLock, lockKey } = cronJobRegistry.find(job => job.jobName === jobName);
+  return cronJobService.runWithHeartbeat(jobName, () => run(cronJobService), { applyLock, lockKey });
+};
+const sundayJob = () => runJob('weeklySalaries');
+const dailyJob = () => runJob('staffPayCatchUp');
+const lastRun = jobName => prisma.cronRunLog.findFirst({ where: { jobName }, orderBy: { id: 'desc' } });
+
+/** `player:week` of each rider hire, whose own pay row the tests leave out of the rows they read. */
+const hireWeeks = new Set();
+
+/** The same week-end rule for both kinds of staff, each with its own words for a pay row. */
+const kinds = {
+  groom: {
+    missed: 'missedInsufficientFunds',
+    left: 'terminatedNonPayment',
+    unpaidNotice: 'groomFeeUnpaid',
+    leftNotice: 'groomReleased',
+    pass: 'groom pay weeks',
+    otherPass: 'rider pay weeks',
+    table: 'grooms',
+    make: (player, hiredAt) => groomSide.makeGroom(player, { startedAt: hiredAt }),
+    row: grooms.groomRow,
+    rows: grooms.payRows,
+    pay: grooms.pay,
+    paidWeek: grooms.paidWeek,
+    missedWeek: grooms.missedWeeks,
+  },
+  rider: {
+    missed: 'missed',
+    left: 'releasedNonPayment',
+    unpaidNotice: 'riderFeeUnpaid',
+    leftNotice: 'riderReleased',
+    pass: 'rider pay weeks',
+    otherPass: 'groom pay weeks',
+    table: 'riders',
+    make: async (player, hiredAt) => {
+      const rider = await riderSide.makeRider(player, { hiredAt, createdAt: hiredAt });
+      // A rider's hire writes the pay row of the week it happens in; a groom's writes none.
+      const week = weeksAgo(Math.round((thisWeek() - startOfGameWeek(hiredAt, 0)) / weekMs));
+      await riders.payRow(player, rider, week, 'paid');
+      hireWeeks.add(`${player.id}:${keyOf(week)}`);
+      return rider;
+    },
+    row: riders.riderRow,
+    rows: async player =>
+      (await riders.payRows(player)).filter(
+        ([status, week]) => status !== 'paid' || !hireWeeks.has(`${player.id}:${week}`),
+      ),
+    pay: riders.pay,
+    paidWeek: (player, rider, week) => riders.payRow(player, rider, week, 'paid'),
+    missedWeek: riders.missedWeek,
+  },
+};
+const makePlayer = money => groomSide.makePlayer(money);
+/** Hired on the Wednesday of the pay week that began `weeks` weeks before this one. */
+const hiredInWeek = weeks => dayOf(weeksAgo(weeks), 3);
+const noticesOf = async player =>
+  (await prisma.notification.findMany({ where: { userId: player.id }, orderBy: { id: 'asc' } })).map(n => n.type);
+const stateOf = async (kind, staff) => {
+  const { userId, feeUnpaidSince } = await kind.row(staff);
+  return { onStaff: userId !== null, unpaidSince: feeUnpaidSince && keyOf(feeUnpaidSince) };
+};
+const left = { onStaff: false, unpaidSince: null };
+const unpaidSince = week => ({ onStaff: true, unpaidSince: keyOf(week) });
+const inGoodStanding = { onStaff: true, unpaidSince: null };
+
+describe.each(Object.keys(kinds))('a %s nobody pays', name => {
+  const kind = kinds[name];
+
+  it('one ended week unpaid: marked, told once; running again changes nothing', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(2));
+
+    await sundayJob();
+
+    // The run's record says what it did.
+    expect((await lastRun('weeklySalaries')).summary.staffPay[`${name}sMarked`]).toBeGreaterThanOrEqual(1);
+    const settled = [[kind.missed, keyOf(ended())]];
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(ended()));
+    expect(await kind.rows(player)).toEqual(settled);
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+
+    await dailyJob();
+    await sundayJob();
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(ended()));
+    expect(await kind.rows(player)).toEqual(settled);
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+    expect(await moneyOf(player)).toBe(1000);
+  }, 60000);
+
+  it('four Sundays, the job run on each: marked after the first unpaid week, gone after the second', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    const seen = [];
+    for (const sunday of [weeksAgo(3), weeksAgo(2), weeksAgo(1), thisWeek()]) {
+      const report = await settleStaffPayWeeks(dayOf(sunday, 0), { userId: player.id });
+      expect(report.failed).toEqual([]);
+      seen.push(await stateOf(kind, staff));
+    }
+
+    expect(seen).toEqual([inGoodStanding, unpaidSince(weeksAgo(3)), left, left]);
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice, kind.leftNotice]);
+    expect(await moneyOf(player)).toBe(1000);
+  }, 60000);
+
+  it('the server missed the Sunday that would have marked it: the weeks are settled in order, and it leaves', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(3));
+
+    await dailyJob();
+
+    expect(await stateOf(kind, staff)).toEqual(left);
+    expect(await kind.rows(player)).toEqual([
+      ['arrearsWrittenOff', keyOf(weeksAgo(2))],
+      [kind.left, keyOf(ended())],
+    ]);
+    // One plain notice: that it left, not first that it cannot work.
+    expect(await noticesOf(player)).toEqual([kind.leftNotice]);
+    expect(await moneyOf(player)).toBe(1000);
+
+    const before = await kind.rows(player);
+    await sundayJob();
+    expect(await kind.rows(player)).toEqual(before);
+    expect(await noticesOf(player)).toEqual([kind.leftNotice]);
+  }, 60000);
+
+  it('marked on time, then the server missed the next Sundays: it left at the first of them', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(5));
+    await kind.missedWeek(player, staff, weeksAgo(4));
+
+    await cronJobService.catchUpStaffPayAtStart();
+
+    expect(await stateOf(kind, staff)).toEqual(left);
+    expect(await kind.rows(player)).toEqual([
+      ['arrearsWrittenOff', keyOf(weeksAgo(4))],
+      [kind.left, keyOf(weeksAgo(3))],
+    ]);
+    expect(await noticesOf(player)).toEqual([kind.leftNotice]);
+  }, 60000);
+
+  it('two servers settling at once settle each week once', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(3));
+
+    const reports = await Promise.all([1, 2].map(() => settleStaffPayWeeks(new Date(), { userId: player.id })));
+
+    expect(await stateOf(kind, staff)).toEqual(left);
+    expect(await kind.rows(player)).toHaveLength(2);
+    expect(await noticesOf(player)).toEqual([kind.leftNotice]);
+    // The loser may find it already gone; nothing is settled twice.
+    const side = name === 'groom' ? 'grooms' : 'riders';
+    expect(reports.reduce((sum, report) => sum + report[side].released, 0)).toBe(1);
+  }, 60000);
+});
+
+describe.each(Object.keys(kinds))('a %s whose player pays', name => {
+  const kind = kinds[name];
+
+  it('paid every week, or hired last week or this week: nothing changes', async () => {
+    const player = await makePlayer();
+    const paid = await kind.make(player, hiredInWeek(4));
+    for (const weeks of [3, 2, 1]) {
+      await kind.paidWeek(player, paid, weeksAgo(weeks));
+    }
+    const hiredLastWeek = await kind.make(player, hiredInWeek(1));
+    const hiredNow = await kind.make(player, new Date());
+    const before = await kind.rows(player);
+
+    await sundayJob();
+    await dailyJob();
+
+    for (const staff of [paid, hiredLastWeek, hiredNow]) {
+      expect(await stateOf(kind, staff)).toEqual(inGoodStanding);
+    }
+    expect(await kind.rows(player)).toEqual(before);
+    expect(await noticesOf(player)).toEqual([]);
+  }, 60000);
+
+  it('one old week was missed by the server, every later one paid: owed, never lost, and one press clears it', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    await kind.paidWeek(player, staff, weeksAgo(2));
+    await kind.paidWeek(player, staff, ended());
+
+    await dailyJob();
+
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(3)));
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+
+    expect((await kind.pay(player, staff)).status).toBe(200);
+    expect(await stateOf(kind, staff)).toEqual(inGoodStanding);
+    await dailyJob();
+    expect(await stateOf(kind, staff)).toEqual(inGoodStanding);
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+  }, 60000);
+
+  it('two old weeks missed by the server, a later one paid: both owed, and it stays', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    await kind.paidWeek(player, staff, ended());
+
+    await dailyJob();
+    await dailyJob();
+
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(3)));
+    expect(await kind.rows(player)).toEqual([
+      [kind.missed, keyOf(weeksAgo(3))],
+      [kind.missed, keyOf(weeksAgo(2))],
+      ['paid', keyOf(ended())],
+    ]);
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+  }, 60000);
+
+  it('told of the old week only now, and the week just ended is unpaid: stays; unpaid another week: leaves', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    await kind.paidWeek(player, staff, weeksAgo(2));
+
+    await dailyJob();
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(3)));
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+
+    const nextSunday = await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
+    expect(nextSunday.failed).toEqual([]);
+    expect(await stateOf(kind, staff)).toEqual(left);
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice, kind.leftNotice]);
+  }, 60000);
+
+  it('told of the old week only this week: a first unpaid week after that does not lose it, a second does', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    await kind.paidWeek(player, staff, weeksAgo(2));
+    await kind.paidWeek(player, staff, ended());
+    await dailyJob();
+
+    await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
+    expect((await stateOf(kind, staff)).onStaff).toBe(true);
+    await settleStaffPayWeeks(dayOf(weeksAgo(-2), 0), { userId: player.id });
+    expect(await stateOf(kind, staff)).toEqual(left);
+  }, 60000);
+
+  it('an outage the players were given back is not charged', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    const outage = await prisma.timeBack.create({
+      data: {
+        windowStart: weeksAgo(3),
+        windowEnd: thisWeek(),
+        pauseSeconds: 21 * 24 * 60 * 60,
+        appliedById: player.id,
+        summary: {},
+      },
+    });
+    timeBackIds.push(outage.id);
+    try {
+      await dailyJob();
+      expect(await stateOf(kind, staff)).toEqual(inGoodStanding);
+      expect(await noticesOf(player)).toEqual([]);
+    } finally {
+      await prisma.timeBack.delete({ where: { id: outage.id } });
+    }
+  }, 60000);
+});
+
+describe.each(Object.keys(kinds))('a %s pass that fails (Equoria-qpqb3)', name => {
+  const kind = kinds[name];
+  const other = kinds[name === 'groom' ? 'rider' : 'groom'];
+
+  it('its staff cannot be read: the other staff are settled, the run is an error naming it, and the next run settles it', async () => {
+    const player = await makePlayer();
+    const unread = await kind.make(player, hiredInWeek(3));
+    const read = await other.make(player, hiredInWeek(3));
+    const broken = await kind.make(player, new Date());
+    // A date no server can read: the whole list of staff fails to load.
+    await prisma.$executeRawUnsafe(
+      `UPDATE "${kind.table}" SET "feeUnpaidSince" = 'infinity' WHERE "id" = ${Number(broken.id)}`,
+    );
+    try {
+      await expect(sundayJob()).rejects.toThrow(kind.pass);
+    } finally {
+      await prisma.$executeRawUnsafe(
+        `UPDATE "${kind.table}" SET "feeUnpaidSince" = NULL WHERE "id" = ${Number(broken.id)}`,
+      );
+    }
+
+    const failedRun = await lastRun('weeklySalaries');
+    expect(failedRun.status).toBe('error');
+    expect(failedRun.errorMessage).toContain(kind.pass);
+    expect(failedRun.errorMessage).not.toContain(kind.otherPass);
+    expect(await stateOf(other, read)).toEqual(left);
+    expect((await stateOf(kind, unread)).onStaff).toBe(true);
+    expect(await kind.rows(player)).toEqual([]);
+
+    await dailyJob();
+
+    expect((await lastRun('staffPayCatchUp')).status).toBe('success');
+    expect(await stateOf(kind, unread)).toEqual(left);
+    expect(await kind.rows(player)).toEqual([
+      ['arrearsWrittenOff', keyOf(weeksAgo(2))],
+      [kind.left, keyOf(ended())],
+    ]);
+    expect((await noticesOf(player)).sort()).toEqual([kind.leftNotice, other.leftNotice].sort());
+    expect(await stateOf(kind, broken)).toEqual(inGoodStanding);
+  }, 60000);
+
+  it('one of them cannot be settled: none of its weeks is, the rest are, and the next run finishes', async () => {
+    const player = await makePlayer();
+    const refused = await kind.make(player, hiredInWeek(3));
+    const settled = await kind.make(player, hiredInWeek(2));
+    const trigger = `refuseSettling_${randomBytes(4).toString('hex')}`;
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION "${trigger}"() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'settling refused'; END $$ LANGUAGE plpgsql`);
+    try {
+      // Refuses the second step, when it would leave: the first step must not stay behind.
+      await prisma.$executeRawUnsafe(`
+        CREATE TRIGGER "${trigger}" BEFORE UPDATE OF "userId" ON "${kind.table}" FOR EACH ROW
+        WHEN (OLD."id" = ${Number(refused.id)}) EXECUTE FUNCTION "${trigger}"()`);
+      await expect(dailyJob()).rejects.toThrow(kind.pass);
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${trigger}" ON "${kind.table}"`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${trigger}"()`);
+    }
+
+    expect((await lastRun('staffPayCatchUp')).status).toBe('error');
+    expect(await stateOf(kind, refused)).toEqual(inGoodStanding);
+    expect(await stateOf(kind, settled)).toEqual(unpaidSince(ended()));
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+
+    await dailyJob();
+    expect(await stateOf(kind, refused)).toEqual(left);
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice, kind.leftNotice]);
+  }, 60000);
+});
+
+describe('a rider marked for a week that has no pay row (a time-back moved its mark)', () => {
+  it('is not charged that week again once the debt is paid', async () => {
+    const player = await makePlayer();
+    const rider = await kinds.rider.make(player, hiredInWeek(4));
+    await riders.payRow(player, rider, weeksAgo(3), 'missed');
+    await kinds.rider.paidWeek(player, rider, weeksAgo(2));
+    await prisma.rider.update({ where: { id: rider.id }, data: { feeUnpaidSince: ended() } });
+
+    await dailyJob();
+    expect((await riders.pay(player, rider)).body.data.paid.amount).toBe(400);
+    await dailyJob();
+
+    expect(await stateOf(kinds.rider, rider)).toEqual(inGoodStanding);
+    expect(await noticesOf(player)).toEqual([]);
+  }, 60000);
+});
+
+it('hire dates that cannot be corrected: the run is an error naming them, and riders are settled for the last week only', async () => {
+  const player = await makePlayer();
+  const rider = await kinds.rider.make(player, hiredInWeek(3));
+  const trigger = `refuseHireDates_${randomBytes(4).toString('hex')}`;
+  await prisma.$executeRawUnsafe(`
+    CREATE FUNCTION "${trigger}"() RETURNS trigger AS $$
+    BEGIN RAISE EXCEPTION 'hire dates refused'; END $$ LANGUAGE plpgsql`);
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER "${trigger}" BEFORE UPDATE OF "hiredAt" ON "riders" FOR EACH STATEMENT
+      EXECUTE FUNCTION "${trigger}"()`);
+    await expect(sundayJob()).rejects.toThrow('rider hire dates');
+  } finally {
+    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${trigger}" ON "riders"`);
+    await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${trigger}"()`);
+  }
+  expect((await lastRun('weeklySalaries')).status).toBe('error');
+  expect(await stateOf(kinds.rider, rider)).toEqual(unpaidSince(ended()));
+
+  // The next run writes the older week down too. The mark, and the player's one notice, stay.
+  await dailyJob();
+  expect(await stateOf(kinds.rider, rider)).toEqual(unpaidSince(ended()));
+  expect(await kinds.rider.rows(player)).toEqual([
+    ['missed', keyOf(weeksAgo(2))],
+    ['missed', keyOf(ended())],
+  ]);
+  expect(await noticesOf(player)).toEqual(['riderFeeUnpaid']);
+}, 60000);
+
+it('an old hire week with no pay row is not charged to the rider’s player', async () => {
+  const player = await makePlayer();
+  const rider = await riderSide.makeRider(player, { hiredAt: hiredInWeek(3) });
+  await riders.payRow(player, rider, weeksAgo(2), 'paid');
+  await riders.payRow(player, rider, ended(), 'paid');
+  await dailyJob();
+  expect(await stateOf(kinds.rider, rider)).toEqual(inGoodStanding);
+}, 60000);
+
+it('looks back over six ended weeks, and no further', async () => {
+  const player = await makePlayer();
+  const groom = await groomSide.makeGroom(player);
+  for (let weeks = payWeeksLookedAt; weeks > 0; weeks--) {
+    await grooms.paidWeek(player, groom, weeksAgo(weeks));
+  }
+  await dailyJob();
+  expect(payWeeksLookedAt).toBe(6);
+  expect(await stateOf(kinds.groom, groom)).toEqual(inGoodStanding);
+}, 60000);
