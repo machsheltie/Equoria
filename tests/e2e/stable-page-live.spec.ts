@@ -86,6 +86,44 @@ test('an old /stable link opens the same page with all that was in it, and Back 
   await expect(page).toHaveURL('/bank');
 });
 
+test('Back to an old /stable address gives back its own place, not a newer visit at the same address', async ({
+  page,
+  few,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await signIn(page, few);
+  const place = () => page.evaluate(() => Math.round(scrollY));
+  const scrollTo = async (top: number) => {
+    await expect(cards(page)).toHaveCount(12);
+    await page.evaluate((to) => window.scrollTo(0, to), top);
+    await expect.poll(place).toBe(top);
+    await page.waitForTimeout(400); // the place is kept a moment after the last scroll
+  };
+  await scrollTo(500);
+  // The entry as a tab holds it that was open before the page moved to `/`.
+  await page.evaluate(() => history.replaceState(history.state, '', '/stable'));
+  await page.goto('/bank');
+  await page.getByTestId('bottom-nav-home').click();
+  await page
+    .getByRole('dialog', { name: 'Home' })
+    .getByRole('link', { name: 'Stable', exact: true })
+    .click();
+  await expect(page).toHaveURL('/');
+  await scrollTo(120);
+  await page.goto('/bank');
+
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect.poll(place).toBe(120);
+  await page.goBack();
+  await expect(page).toHaveURL('/bank');
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(cards(page)).toHaveCount(12);
+  await page.waitForTimeout(400);
+  expect(await place()).toBe(500);
+});
+
 for (const list of [false, true]) {
   test(`a horse and Back: tab, search, place and focus are as they were, in the ${list ? 'list' : 'cards'}`, async ({
     page,
@@ -231,6 +269,30 @@ test("the sheet of Tonight's Care keeps the keyboard inside, and gives it back",
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(fed).toBeFocused();
+});
+
+test("Back closes the sheet of Tonight's Care, gives focus back and changes nothing else", async ({
+  page,
+  few,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, few);
+  await page.goto('/bank');
+  await page.goto('/?barn=mares&search=meadow');
+  await expect(cards(page)).toHaveCount(6);
+  const fed = page.getByRole('button', { name: /Fed/ }).first();
+  await fed.click();
+  const sheet = page.getByRole('dialog', { name: "Tonight's Care" });
+  await expect(sheet.getByRole('heading', { name: "Tonight's Care" })).toBeFocused();
+  // The sheet's own place in the history comes a moment after it.
+  await page.waitForFunction(() => Boolean(history.state?.equoriaDialogEntry));
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(fed).toBeFocused();
+  await expect(page).toHaveURL('/?barn=mares&search=meadow');
+  await expect(cards(page)).toHaveCount(6);
+  await page.goBack();
+  await expect(page).toHaveURL('/bank');
 });
 
 test('the next player at the same computer sees nothing the first one chose', async ({
