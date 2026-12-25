@@ -12,9 +12,7 @@
  * drops the columns themselves; the rider and trainer routes below run against the table without
  * them, and the SQL they send is scanned to show no statement names a column that no longer exists.
  *
- * A newcomer hire inserts a replacement; the lock isolates fixture cleanup.
- *
- * @gameWideLock exclusive
+ * A newcomer hire inserts a replacement in the same transaction as its claim.
  *
  * This file observes the SQL Prisma actually sends, because a source scan for the four words
  * cannot see a column Prisma adds on its own. The routes run against the real app and the real
@@ -233,10 +231,11 @@ describe('rider paths send no retired column', () => {
     });
 
     let riderId;
-    const { statements } = await trackNewcomerReplacements(poolCleanup, () =>
+    const { statements } = await trackNewcomerReplacements(poolCleanup, waiting.id, () =>
       recorder.measure(async () => {
         const hired = await post('/api/v1/riders/free-agents/hire').send({ riderId: waiting.id });
         expect(hired.status).toBe(201);
+        expect(hired.body.data.rider.id).toBe(waiting.id);
         riderId = hired.body.data.rider.id;
         expect((await get('/api/v1/riders/free-agents')).status).toBe(200);
         expect((await get(`/api/v1/riders/user/${user.id}`)).status).toBe(200);

@@ -9,11 +9,10 @@
  *   RIDER_ROSTER_CAP_BY_STABLE_LEVEL = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 6 }
  * so User.level 1–4 → SL1 → cap 2; level 5–8 → SL2 → cap 3.
  *
- * Enforcement mirrors the landed groom pattern (Equoria-n4m5j / hduc5): a
- * fast-path pre-check PLUS an authoritative post-lock in-tx re-count of
- * non-retired riders after debitMoneyOrThrow row-locks the User row, throwing
- * RosterCapExceededError → 400 so the create + debit + ledger roll back
- * together. Only NON-retired riders count; enforcement is hire-time only.
+ * The shared-pool hire transaction debits the player under a User row lock, claims
+ * the waiting rider's existing row, then counts non-retired riders. An exceeded
+ * cap returns 400 and rolls back the claim and debit. An unaffordable hire reaches
+ * the funds refusal before the cap check. The cap is enforced at hire time.
  *
  * Real DB, no mocks, id-scoped fail-loud cleanup.
  */

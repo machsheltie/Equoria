@@ -15,7 +15,7 @@
  * or result is written by the test.
  */
 
-import { hirePoolRider } from '../helpers/api';
+import { hirePoolRider, makeE2ePoolRider, removeE2ePoolRider } from '../helpers/api';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test, expect } from '@playwright/test';
 import { createCleanupTracker } from '../../../backend/__tests__/helpers/failLoudCleanup.mjs';
@@ -37,6 +37,7 @@ const hourMs = 60 * 60 * 1000;
 let prisma: any;
 const seeded: {
   player?: { email: string; username: string; id?: string };
+  riderId?: number;
   showId?: number;
   themeId?: number;
   draftTheme?: { id: number; status: string; publishedAt: Date | null };
@@ -89,8 +90,9 @@ test.afterAll(async () => {
         if (userId) await prisma.horse.deleteMany({ where: { userId } });
       }, 'delete player horses');
       cleanup.add(async () => {
-        if (userId) await prisma.rider.deleteMany({ where: { userId } });
-      }, 'delete player riders');
+        if (userId && seeded.riderId !== undefined)
+          await removeE2ePoolRider(seeded.riderId, userId);
+      }, 'delete parade rider fixture');
       cleanup.add(async () => {
         if (userId) await prisma.groom.deleteMany({ where: { userId } });
       }, 'delete player grooms');
@@ -156,8 +158,11 @@ test('a horse enters an open Parade from the Parades tab and wins its ribbon', a
 
   // ── The horse's rider, groom and one owned store decoration ───────────────
   // Q-DESK-873 B moved hires from private offers to the shared rider pool.
-  const rider = await hirePoolRider(page.request, (path, body) =>
-    csrfRequest(page, 'POST', path, body)
+  seeded.riderId = await makeE2ePoolRider('Parade');
+  const rider = await hirePoolRider(
+    page.request,
+    (path, body) => csrfRequest(page, 'POST', path, body),
+    seeded.riderId
   );
   await expectOk(
     await csrfRequest(page, 'POST', '/api/v1/riders/assignments', { riderId: rider.id, horseId }),

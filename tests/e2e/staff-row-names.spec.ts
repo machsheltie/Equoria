@@ -10,7 +10,7 @@
  */
 
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { csrfMutate, hirePoolRider } from './helpers/api';
+import { csrfMutate, hirePoolRider, makeE2ePoolRider, removeE2ePoolRider } from './helpers/api';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 
@@ -81,7 +81,7 @@ async function leaveUnpaid(userId: string, groomId: number, riderId: number, tra
     data: { startedAt: weeksAgo(3).paymentDate },
   });
   await prisma.groomSalaryPayment.deleteMany({ where: { groomId } });
-  await prisma.riderSalaryPayment.deleteMany({ where: { riderId } });
+  await prisma.riderSalaryPayment.deleteMany({ where: { riderId, userId } });
   await prisma.groomSalaryPayment.create({ data: { ...missed, groomId } });
   await prisma.riderSalaryPayment.create({ data: { ...missed, riderId } });
   await prisma.user.update({ where: { id: userId }, data: { money: 0 } });
@@ -137,6 +137,7 @@ async function openStaff(page: Page, width: number, textSize: number) {
 test('staff names stay whole beside the longest pay warnings', async ({ browser }) => {
   test.setTimeout(180_000);
   const player = await createSeededPlayerSession(browser);
+  let fixtureId: number | undefined;
   try {
     const groomId = await hire(
       player,
@@ -145,8 +146,11 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
       'groom'
     );
     // Q-DESK-873 B moved hires from private offers to the shared rider pool.
-    const { id: riderId } = await hirePoolRider(player.request, (path, body) =>
-      csrfMutate(player, 'POST', path, body)
+    fixtureId = await makeE2ePoolRider('Staff');
+    const { id: riderId } = await hirePoolRider(
+      player.request,
+      (path, body) => csrfMutate(player, 'POST', path, body),
+      fixtureId
     );
     const trainerId = await hire(
       player,
@@ -180,6 +184,10 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
     }
     expect(problems).toEqual([]);
   } finally {
-    await player.context.close();
+    try {
+      if (fixtureId !== undefined) await removeE2ePoolRider(fixtureId, player.userId);
+    } finally {
+      await player.context.close();
+    }
   }
 });

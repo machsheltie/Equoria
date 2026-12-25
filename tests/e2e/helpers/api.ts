@@ -9,6 +9,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { readTestCredentials } from './credentials';
 import { assertSharedSessionHealthy } from './sessionKeepAlive';
+import { loadE2ePrisma } from './e2eTestStack.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,10 +129,42 @@ type PoolRider = {
   weeklyRate: number;
 };
 
+const fixtureName = 'EquoriaE2eFixture';
+
+export async function makeE2ePoolRider(lastName: string): Promise<number> {
+  const prisma = await loadE2ePrisma();
+  const rider = await prisma.rider.create({
+    data: {
+      firstName: fixtureName,
+      lastName,
+      personality: 'methodical',
+      starLevel: 'rookie',
+      freeAgentSince: new Date(),
+      // This returning rider fixture starts with empty pay history and needs no replacement.
+      hiredAt: new Date('2026-03-01T12:00:00.000Z'),
+    },
+    select: { id: true },
+  });
+  return rider.id;
+}
+
+export async function removeE2ePoolRider(riderId: number, userId: string) {
+  const prisma = await loadE2ePrisma();
+  await prisma.rider.deleteMany({
+    where: {
+      id: riderId,
+      OR: [{ userId }, { userId: null }],
+      assignments: { none: { OR: [{ userId: null }, { userId: { not: userId } }] } },
+      salaryPayments: { none: { userId: { not: userId } } },
+    },
+  });
+}
+
 // Q-DESK-873 B moved hires from private offers to the shared rider pool.
 export async function hirePoolRider(
   request: APIRequestContext,
-  post: (_path: string, _data: { riderId: number }) => Promise<APIResponse>
+  post: (_path: string, _data: { riderId: number }) => Promise<APIResponse>,
+  fixtureId?: number
 ): Promise<PoolRider> {
   const attempted = new Set<number>();
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -140,11 +173,16 @@ export async function hirePoolRider(
     await expect
       .poll(
         async () => {
-          const response = await request.get('/api/v1/riders/free-agents?level=rookie');
+          const response = await request.get('/api/v1/riders/free-agents?level=rookie&limit=100');
           expect(response.status(), 'list riders for hire').toBe(200);
           const { data } = (await response.json()) as { data: { riders: PoolRider[] } };
           candidates = data.riders
-            .filter((rider) => rider.starLevel === 'rookie' && !attempted.has(rider.id))
+            .filter(
+              (rider) =>
+                rider.starLevel === 'rookie' &&
+                !attempted.has(rider.id) &&
+                (fixtureId === undefined ? rider.firstName !== fixtureName : rider.id === fixtureId)
+            )
             .sort((a, b) => a.weeklyRate - b.weeklyRate);
           return candidates.length;
         },
@@ -155,7 +193,8 @@ export async function hirePoolRider(
 
     attempted.add(candidate.id);
     const response = await post('/api/v1/riders/free-agents/hire', { riderId: candidate.id });
-    if (response.status() === 404 || response.status() === 409) continue;
+    if (fixtureId === undefined && (response.status() === 404 || response.status() === 409))
+      continue;
     expect(response.status(), `hire rider: ${await response.text()}`).toBe(201);
     const { data } = (await response.json()) as { data: { rider: { id: number } } };
     expect(Number.isInteger(data.rider.id) && data.rider.id > 0).toBe(true);

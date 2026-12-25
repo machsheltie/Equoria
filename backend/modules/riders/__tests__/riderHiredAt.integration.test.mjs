@@ -101,7 +101,9 @@ async function send(method, path, token, body) {
     .send(body);
 }
 const hire = (token, riderId) =>
-  trackNewcomerReplacements(cleanup, () => send('post', '/api/v1/riders/free-agents/hire', token, { riderId }));
+  trackNewcomerReplacements(cleanup, riderId, () =>
+    send('post', '/api/v1/riders/free-agents/hire', token, { riderId }),
+  );
 const dismiss = (token, riderId) => send('delete', `/api/v1/riders/${riderId}/dismiss`, token);
 const riderRow = id => prisma.rider.findUnique({ where: { id } });
 const ticksOf = async id => {

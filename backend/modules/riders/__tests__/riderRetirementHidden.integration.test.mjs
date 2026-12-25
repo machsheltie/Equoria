@@ -41,6 +41,7 @@ import {
   drawRiderRetirementAge,
   riderAgeYears,
 } from '../services/riderRetirementScheduleService.mjs';
+import { createNewcomerTx } from '../services/riderPoolNewcomers.mjs';
 import { listFreeAgentRiders } from '../services/riderFreeAgentPool.mjs';
 import { processRiderRetirement, backfillRiderRetirementSchedules } from '../index.mjs';
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
@@ -148,11 +149,24 @@ describe('the rolls (Equoria-or2ua)', () => {
   });
 
   it('generated pool riders carry a start age of 18-25', async () => {
-    for (let i = 0; i < 8; i++) {
-      const { id } = await makeTestNewcomer(cleanup);
-      const row = await prisma.rider.findUniqueOrThrow({ where: { id } });
-      expect(row.startAge).toBeGreaterThanOrEqual(18);
-      expect(row.startAge).toBeLessThanOrEqual(25);
+    // Preserve the 40 batches of six draws. Each batch is private to its transaction.
+    const personalities = ['daring', 'methodical', 'intuitive', 'competitive'];
+    for (let batch = 0; batch < 40; batch++) {
+      await prisma.$transaction(async tx => {
+        const ids = [];
+        for (let sample = 0; sample < 6; sample++) {
+          const personality = personalities[(batch * 6 + sample) % personalities.length];
+          ids.push(await createNewcomerTx(tx, { personality }));
+        }
+        const where = { id: { in: ids } };
+        const rows = await tx.rider.findMany({ where, select: { startAge: true } });
+        expect(rows).toHaveLength(6);
+        for (const { startAge } of rows) {
+          expect(startAge).toBeGreaterThanOrEqual(18);
+          expect(startAge).toBeLessThanOrEqual(25);
+        }
+        await tx.rider.deleteMany({ where });
+      });
     }
   }, 15000);
 
@@ -170,7 +184,7 @@ describe('a generated rider keeps its ages after hire (Equoria-or2ua)', () => {
       where: { id: rider.id },
       include: { riderRetirementSchedule: true },
     });
-    const res = await trackNewcomerReplacements(cleanup, () => hire({ token }, rider));
+    const res = await trackNewcomerReplacements(cleanup, rider.id, () => hire({ token }, rider));
     expect(res.status).toBe(201);
     expect(res.body.data.rider.id).toBe(rider.id);
 

@@ -19,7 +19,7 @@ import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudClea
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
 import { riderRefusal } from '../../../../utils/competitionEntryRules.mjs';
-import { createNewcomerTx, riderNewcomerWhere } from '../../services/riderPoolNewcomers.mjs';
+import { createNewcomerTx } from '../../services/riderPoolNewcomers.mjs';
 import { getRiderPayWeekStart, riderPayWeekKey } from '../../services/riderPayWeek.mjs';
 
 /** Novice: 200 coins a week (owner ruling q226: the star level's price). */
@@ -56,18 +56,36 @@ export async function makeTestNewcomer(cleanup, personality = 'methodical') {
   return { id };
 }
 
-/** Capture replacement IDs when hiring a newcomer. Requires the exclusive game-wide lock. */
-export async function trackNewcomerReplacements(cleanup, action) {
-  const list = () => prisma.rider.findMany({ where: riderNewcomerWhere, select: { id: true } });
-  const before = new Set((await list()).map(({ id }) => id));
+/** Track only replacement rows created in this fixture rider's hire transaction. */
+export async function trackNewcomerReplacements(cleanup, riderId, action) {
   try {
     return await action();
   } finally {
-    const ids = (await list()).map(({ id }) => id).filter(id => !before.has(id));
-    cleanup.add(
-      () => prisma.rider.deleteMany({ where: { id: { in: ids } } }),
-      'replacement riders',
-    );
+    // PostgreSQL's xmin identifies the transaction that wrote each row version.
+    // The claim and replacement insert commit together, even with other hires in flight.
+    const replacements = await prisma.$queryRaw`
+      SELECT replacement.id
+      FROM "riders" AS hired
+      JOIN "riders" AS replacement ON replacement.xmin = hired.xmin
+      WHERE hired.id = ${riderId}
+        AND hired."userId" IS NOT NULL
+        AND replacement."hiredAt" IS NULL
+        AND replacement."freeAgentSince" IS NOT NULL`;
+    for (const { id } of replacements) {
+      cleanup.add(
+        () =>
+          prisma.rider.deleteMany({
+            where: {
+              id,
+              userId: null,
+              hiredAt: null,
+              salaryPayments: { none: {} },
+              assignments: { none: {} },
+            },
+          }),
+        'replacement rider',
+      );
+    }
   }
 }
 

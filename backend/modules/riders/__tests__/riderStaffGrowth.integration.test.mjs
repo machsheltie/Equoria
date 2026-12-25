@@ -19,9 +19,6 @@
  * and says so. Every other unavailable rider still answers 404, which
  * riderHiredAwayRefusal.integration.test.mjs proves.
  *
- * The newcomer generation and hire are under the exclusive lock for replacement cleanup.
- * @gameWideLock exclusive
- *
  * Real app, real DB, real show settlement; id-scoped fail-loud cleanup.
  */
 
@@ -87,7 +84,7 @@ async function send(method, path, token, body) {
 async function hireRookie(token) {
   const rider = await makeTestNewcomer(cleanup);
   riderIds.push(rider.id);
-  const res = await trackNewcomerReplacements(cleanup, () => hire({ token }, rider));
+  const res = await trackNewcomerReplacements(cleanup, rider.id, () => hire({ token }, rider));
   expect(res.status).toBe(201);
   expect(res.body.data.rider.id).toBe(rider.id);
   return res.body.data.rider;

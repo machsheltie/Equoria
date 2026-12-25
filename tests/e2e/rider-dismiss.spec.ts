@@ -16,8 +16,7 @@
  *       -> assert the rider row is GONE from the active roster after the real
  *          GET /api/v1/riders/user/:id refetch (getUserRiders filters retired:false)
  *       -> assert the rider's active assignment was DEACTIVATED by the dismiss
- *          (riderController.dismissRider deactivates active assignments before
- *          setting retired:true — assert THAT, per the issue's AC1).
+ *       -> assert the same rider is available in the shared pool again.
  *
  * VERIFIED ENDPOINTS (quoted from frontend/src/lib/api/riders.ts + backend
  * modules/riders/routes/riderRoutes.mjs + controllers/riderController.mjs):
@@ -184,6 +183,10 @@ test.describe('Rider Dismiss — real mutation (Equoria-oey96.27, FR-RIDER-4)', 
       const assignments = unwrap<Array<{ id: number; riderId: number; isActive: boolean }>>(
         await getJson(verify.request, '/api/v1/riders/assignments')
       );
+      const pool = unwrap<{ riders: Array<{ id: number }> }>(
+        await getJson(verify.request, '/api/v1/riders/free-agents?level=rookie&limit=100')
+      );
+      expect(pool.riders.map((rider) => rider.id)).toContain(riderId);
       // getAssignments returns only isActive:true rows — the dismissed rider's
       // assignment must no longer appear there.
       expect(
