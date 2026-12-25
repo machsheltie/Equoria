@@ -22,6 +22,7 @@ export function keepClearOfTopBar(
   let place = landingPlace();
   const position = () => ({ y: window.scrollY, targetTop: target.getBoundingClientRect().top });
   let lastPosition: ReturnType<typeof position> | undefined;
+  let scrollMovement = 0;
 
   function trackScroll() {
     const current = position();
@@ -39,15 +40,14 @@ export function keepClearOfTopBar(
       if (Math.abs(current.y - reachable) > 1) return false;
     }
     lastPosition = current;
-    // A layout shift can change scrollY while browser scroll anchoring keeps
-    // the post in place. A scroll away moves it in the viewport as well.
-    if (
-      previous &&
-      current.y !== previous.y &&
-      Math.abs(current.targetTop - previous.targetTop) >= 1
-    ) {
-      stop();
-      return true;
+    // Scroll anchoring can change scrollY while keeping the post in place.
+    // Add the viewport movement across scrolls, including fractions of a pixel.
+    if (previous && current.y !== previous.y) {
+      scrollMovement += current.targetTop - previous.targetTop;
+      if (Math.abs(scrollMovement) >= 1) {
+        stop();
+        return true;
+      }
     }
     return false;
   }
@@ -62,7 +62,10 @@ export function keepClearOfTopBar(
       height < barHeight && Math.abs(target.getBoundingClientRect().top - place.top) < place.line;
     if ((covered || leftLow) && (!stopOnScroll || lastPosition)) {
       target.scrollIntoView({ behavior: 'auto', block: 'start' });
-      if (stopOnScroll) lastPosition = position();
+      if (stopOnScroll) {
+        lastPosition = position();
+        scrollMovement = 0;
+      }
     }
     barHeight = height;
     place = landingPlace();

@@ -13,7 +13,7 @@
  * in the browser's settings) in Chromium. Firefox and WebKit run the same
  * layout checks with an equivalent root font size.
  */
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, chromium, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { fillTopBar, postSeasonalEvent } from './fixtures/topBarPlayer';
 
@@ -349,6 +349,7 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
     const link = page.getByRole('link', { name: 'Read the announcement' });
     const target = (await link.getAttribute('href'))!;
     await link.click();
+    await expect(page).toHaveURL((url) => url.hash === target);
     await scrollSettled(page);
 
     return {
@@ -365,6 +366,63 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
       },
     };
   }
+
+  ordinaryTest.describe('successive small scrolls (Equoria-im3rx.1)', () => {
+    const denseDisplayTest = ordinaryTest.extend({
+      page: async ({ page, browserName, baseURL, storageState }, use) => {
+        if (browserName !== 'chromium') {
+          await use(page);
+          return;
+        }
+
+        // Native display scaling allows Chromium to expose fractional scrollY offsets.
+        const browser = await chromium.launch({ args: ['--force-device-scale-factor=2'] });
+        try {
+          const densePage = await browser.newPage({ baseURL, storageState });
+          await use(densePage);
+        } finally {
+          await browser.close();
+        }
+      },
+    });
+
+    for (const textSize of [16, 32]) {
+      denseDisplayTest(
+        `${textSize} px text: successive small scrolls keep the reading position`,
+        async ({ page, browserName }) => {
+          const { measure, letFontIn } = await landBeforeTheFont(page, textSize);
+          const landed = await measure();
+          // Firefox and WebKit expose whole CSS pixels in these test environments.
+          const step = browserName === 'chromium' ? 0.5 : 1;
+          const movements = await page.evaluate(async (delta) => {
+            const movements = [];
+            for (let distance = 0; distance < 12; distance += delta) {
+              const y = window.scrollY;
+              window.scrollBy(0, delta);
+              await new Promise<void>((resolve) => {
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+              });
+              movements.push(window.scrollY - y);
+            }
+            return movements;
+          }, step);
+          expect(movements, 'each frame advances by one test step').toEqual(
+            Array(12 / step).fill(step)
+          );
+
+          const before = await measure();
+          expect(before.scrollY - landed.scrollY).toBe(12);
+          await letFontIn();
+          const after = await measure();
+          expect(after.bar, 'the bar lost a row').toBeLessThan(before.bar - 30);
+          const postMovement = after.gap + after.bar - (before.gap + before.bar);
+          expect(Math.abs(postMovement), 'the post stayed where the player left it').toBeLessThan(
+            1.5
+          );
+        }
+      );
+    }
+  });
 
   for (const textSize of [16, 32]) {
     ordinaryTest(
