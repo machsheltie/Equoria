@@ -25,7 +25,10 @@
 import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { Writable } from 'stream';
 import winston from 'winston';
+import prisma from '../../packages/database/prismaClient.mjs';
+import { checkVerificationStatus } from '../modules/auth/services/emailVerificationService.mjs';
 import logger from '../utils/logger.mjs';
+import { createTestUser } from './config/test-helpers.mjs';
 
 describe('logger transport output preserves metadata (21R-OBS-1)', () => {
   // We capture real transport output by adding a winston Stream transport
@@ -146,6 +149,46 @@ describe('logger transport output preserves metadata (21R-OBS-1)', () => {
     expect(capturedLines).toHaveLength(1);
     const line = capturedLines[0];
     expect(line).toContain('"items":["a","b","c"]');
+  });
+
+  it('serializes shared metadata on each branch', () => {
+    const timestamp = new Date('2026-12-22T12:00:00.000Z');
+    const shared = [{ timestamp }];
+    logger.info('[Test] shared metadata', { first: shared, second: shared, timestamp });
+
+    expect(capturedLines).toHaveLength(1);
+    const timestampText = timestamp.toISOString();
+    expect(capturedLines[0]).toContain(
+      JSON.stringify({
+        first: [{ timestamp: timestampText }],
+        second: [{ timestamp: timestampText }],
+        timestamp: timestampText,
+      }),
+    );
+  });
+
+  it('logs only the verification status fields when a verified user is checked', async () => {
+    const user = await createTestUser();
+    const verifiedAt = new Date('2026-12-22T12:00:00.000Z');
+
+    try {
+      await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: verifiedAt } });
+      const status = await checkVerificationStatus(user.id);
+
+      expect(status).toEqual({ verified: true, email: user.email, verifiedAt });
+      expect(capturedLines).toHaveLength(1);
+      const message = '[EmailVerification] Verification status check ';
+      const [, metadata] = capturedLines[0].split(message);
+      expect(metadata).toBeDefined();
+      expect(JSON.parse(metadata)).toEqual({
+        userId: user.id,
+        emailVerified: true,
+        verifiedAt: verifiedAt.toISOString(),
+      });
+      expect(capturedLines[0]).not.toContain(user.email);
+    } finally {
+      await prisma.user.delete({ where: { id: user.id } });
+    }
   });
 
   it('handles metadata with undefined / null fields (defensive)', () => {
