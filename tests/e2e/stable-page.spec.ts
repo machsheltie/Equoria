@@ -312,10 +312,11 @@ test('every horse in sight in the list has its picture painted', async ({ page }
 async function unpainted(page: Page): Promise<string[]> {
   const pictures = await page.locator('.stable-scene img, .stable-arch__horse').evaluateAll((all) =>
     all.flatMap((image) => {
-      const { x, y, width, height } = image.parentElement!.getBoundingClientRect();
+      const frame = image.closest('.stable-arch, .stable-scene')!;
+      const { x, y, width, height } = frame.getBoundingClientRect();
       const menu = document.querySelector('.equoria-bottom-ribbon')!.getBoundingClientRect().top;
       const name = image.closest('.care-row, .stable-card')?.textContent?.slice(0, 20) ?? 'scene';
-      if (y < 0 || y + height > menu || !(image as HTMLImageElement).complete) return [];
+      if (y < 0 || y + height > menu || !(image as HTMLImageElement).naturalWidth) return [];
       return [{ name, box: [x, y, width, height].map(Math.round) }];
     })
   );
