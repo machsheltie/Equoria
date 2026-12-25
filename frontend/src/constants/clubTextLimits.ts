@@ -5,3 +5,5 @@
 export const clubNameMaxLength = 100;
 export const clubCategoryMaxLength = 50;
 export const clubDescriptionMaxLength = 500;
+/** What a member says when standing for president. */
+export const clubStatementMaxLength = 500;

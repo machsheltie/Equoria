@@ -8,7 +8,7 @@
  * Server messages are never rendered.
  */
 
-import type { ActionCopy } from '@/lib/http/actionMessage';
+import type { ActionCodeCopy, ActionCopy } from '@/lib/http/actionMessage';
 
 export const joinRefused: ActionCopy = {
   409: "You're already a member of this club.",
@@ -17,6 +17,11 @@ export const joinRefused: ActionCopy = {
 export const nominateRefused: ActionCopy = {
   400: "This election isn't open for nominations.",
   409: "You've already put your name forward in this election.",
+};
+
+/** The statement itself was refused; the player's words stay in the box (Equoria-g8g7t). */
+export const nominateRefusedByCode: ActionCodeCopy = {
+  textNotAccepted: 'That statement could not be used. Change it and try again.',
 };
 
 export const voteRefused: ActionCopy = {

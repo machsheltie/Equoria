@@ -19,7 +19,8 @@ import { Surface } from '@/components/ui/Surface';
 import { Input } from '@/components/ui/form';
 import { InlineError, SectionLoading } from '@/components/ui/state';
 import { actionMessageFor } from '@/lib/http/actionMessage';
-import { nominateRefused, voteRefused } from './clubMessages';
+import { clubStatementMaxLength } from '@/constants/clubTextLimits';
+import { nominateRefused, nominateRefusedByCode, voteRefused } from './clubMessages';
 import { ClubQueryError } from './ClubQueryError';
 import { lastVotingDay } from './clubVoteDates';
 import { useVote, useNominate, useElectionResults } from '@/hooks/api/useClubs';
@@ -91,6 +92,7 @@ export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean 
             placeholder="Optional statement…"
             value={statement}
             onChange={(e) => setStatement(e.target.value)}
+            maxLength={clubStatementMaxLength}
             aria-label="Nomination statement"
           />
           <Button
@@ -111,7 +113,7 @@ export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean 
           </Button>
           {nominate.isError && (
             <InlineError
-              message={actionMessageFor(nominate.error, nominateRefused)}
+              message={actionMessageFor(nominate.error, nominateRefused, nominateRefusedByCode)}
               className="mt-2"
             />
           )}
