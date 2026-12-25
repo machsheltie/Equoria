@@ -548,19 +548,39 @@ test.describe("Tonight's Care", () => {
     expect(new URL(page.url()).hash, 'the address stays as it was').toBe('#main-content');
   });
 
-  test('See all in the sheet shows as many as it says, and Back takes that away', async ({
-    page,
-  }) => {
+  test('Back closes the sheet in place, and takes away its See all arrival', async ({ page }) => {
     await open(page, { width: 390, height: 844 });
-    await page.getByRole('button', { name: /Fed/ }).first().click();
+    const before = page.url();
+    const fed = page.getByRole('button', { name: /Fed/ }).first();
     const sheet = page.getByRole('dialog', { name: "Tonight's Care" });
-    await expect(sheet).toBeVisible();
+    const openSheet = async () => {
+      await fed.focus();
+      await page.keyboard.press('Enter');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole('heading', { name: "Tonight's Care" })).toBeFocused();
+      // The dialog puts its extra same-address entry into history on the next tick.
+      await page.waitForFunction(() => Boolean(window.history.state?.equoriaDialogEntry));
+    };
+
+    await openSheet();
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(before);
+    await expect(fed).toBeFocused();
+    await expect(cards(page)).toHaveCount(60);
+
+    await openSheet();
     await sheet.getByRole('button', { name: /^See all 20/ }).click();
     await expect(sheet).toHaveCount(0);
     await expect(cards(page)).toHaveCount(20);
     await expect(page).toHaveURL(/health=needsCare/);
     await page.waitForTimeout(400);
     await expect(cards(page), 'the closing sheet takes nothing back').toHaveCount(20);
+
+    await page.goBack();
+    await expect(page).toHaveURL(before);
+    await expect(sheet).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(60);
   });
 });
 
