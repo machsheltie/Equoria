@@ -108,10 +108,11 @@ midnight to Sunday midnight across spring-forward is one week though only 167
 hours long (Codex r2 #5, 2026-11-19).
 
 The staff pay jobs also settle pay weeks the server missed (Equoria-82zoc). They
-pass over an older week that overlaps an applied, un-reversed time-back, and the
-week that ended last when the time-back covers all of it. A server that starts settles missed
-weeks at once unless the jobs are held, so after an outage of a week or more hold
-the jobs before starting it.
+pass over an older week that overlaps an applied, un-reversed time-back, the week
+that ended last when the time-back covers all of it, and any whole week in which
+the game was down (no scheduled run on record in it, though there are earlier
+ones). A server that starts settles missed weeks at once, before a time-back can
+be applied: a week it was down for only in part is charged.
 
 ### Classification (2026-10-06 code survey)
 

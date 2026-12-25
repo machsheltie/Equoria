@@ -189,8 +189,10 @@ export const allRowEntryPoints = [
   'runGroomCareerProgression',
   'runSalaryProcessing',
   // Missed staff pay weeks: the daily job and the start of the server (Equoria-82zoc).
+  // The function under both corrects every rider's hire date, also when handed one player.
   'runStaffPayCatchUp',
   'catchUpStaffPayAtStart',
+  'settleStaffPayWeeks',
   // Rider hire dates left behind by an older server: every rider (Equoria-cs5sh.3).
   'repairRiderHireDates',
   // New riders: counts and fills the one pool every player shares (Equoria-cs5sh.4), and
@@ -257,7 +259,6 @@ export const scopableEntryPoints = {
   processWeeklySalaries: /\buserId\b/,
   settleEndedGroomPayWeek: /\buserId\b/,
   settleEndedRiderPayWeek: /\buserId\b/,
-  settleStaffPayWeeks: /\buserId\b/,
   // processWeeklyCareerProgression(userId): any argument but null/undefined.
   processWeeklyCareerProgression: /^\s*(?!null\b|undefined\b)\S/,
   processHorseBirthdays: /\b(horseIds|specificHorseId)\b/,

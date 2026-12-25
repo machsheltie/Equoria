@@ -17,6 +17,7 @@
  * error (CronJobService), and the next run settles what it left.
  */
 
+import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { settleEndedGroomPayWeek } from '../../../modules/grooms/index.mjs';
@@ -27,10 +28,25 @@ import { appliedTimeBackWindows } from '../../../modules/staff/index.mjs';
 export const payWeeksLookedAt = 6;
 
 /**
- * Starts of the last `count` ended pay weeks, oldest first, without those that fell in an outage
- * the players were given back: they could not pay then. The week just ended is left out only when
- * the outage covers all of it (a shorter pause does not move the pay week, admin-time-back.md); an
- * older one, which the server missed, when the outage touches it at all.
+ * Was the game down for the whole of this week? It records a scheduled run every few minutes, so a
+ * week without one, after earlier ones, is a week no player could pay in. With no earlier run on
+ * record nobody can tell, and the week counts.
+ */
+async function gameWasDown({ start, end }) {
+  const lastRun = await prisma.cronRunLog.findFirst({
+    where: { startedAt: { lt: end } },
+    orderBy: { startedAt: 'desc' },
+    select: { startedAt: true },
+  });
+  return lastRun !== null && lastRun.startedAt < start;
+}
+
+/**
+ * Starts of the last `count` ended pay weeks, oldest first, without those the players could not pay
+ * in: the game was down all week, or the week fell in an outage they were given back. The week just
+ * ended is given back only when the outage covers all of it (a shorter pause does not move the pay
+ * week, admin-time-back.md); an older one, which the server missed, when the outage touches it at
+ * all.
  */
 async function endedPayWeeks(now, count) {
   // A pay week starts on Sunday, for grooms and riders (q268).
@@ -45,7 +61,13 @@ async function endedPayWeeks(now, count) {
     outages.some(({ windowStart, windowEnd }) =>
       last ? windowStart <= start && windowEnd >= end : windowStart < end && windowEnd > start,
     );
-  return weeks.filter(week => !givenBack(week)).map(week => week.start);
+  const payable = [];
+  for (const week of weeks) {
+    if (!givenBack(week) && !(await gameWasDown(week))) {
+      payable.push(week.start);
+    }
+  }
+  return payable;
 }
 
 /**
@@ -53,8 +75,8 @@ async function endedPayWeeks(now, count) {
  * date an older server left behind during a deploy (Equoria-cs5sh.3).
  *
  * @param {Date} [now]
- * @param {{userId?: string|null}} [options] - scope to ONE player (tests must, or hold the
- *   game-wide lock)
+ * @param {{userId?: string|null}} [options] - settle ONE player's staff. Hire dates are corrected
+ *   for every rider all the same, so a test must hold the game-wide lock.
  * @returns {Promise<{grooms: Object|null, riders: Object|null, failed: string[],
  *   staffPay: Object}>} never rejects;
  *   `failed` names each pass that failed, with its first error

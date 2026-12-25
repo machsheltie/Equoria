@@ -14,15 +14,20 @@
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import prisma from '../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../services/cronJobs.mjs';
 import { cronJobRegistry } from '../../services/jobs/index.mjs';
 import { payWeeksLookedAt, settleStaffPayWeeks } from '../../services/jobs/impl/staffPayWeeks.mjs';
-import { startOfGameWeek } from '../../utils/gameTime.mjs';
+import { gameDateKey, startOfGameWeek } from '../../utils/gameTime.mjs';
 import * as grooms from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
 import * as riders from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
+import { riderNewcomerWhere } from '../../modules/riders/services/riderPoolNewcomers.mjs';
 
 const { dayOf, ended, keyOf, moneyOf, thisWeek, weeksAgo } = grooms;
 const prefix = 'TestFixture-staffPayWeeks';
@@ -31,6 +36,10 @@ const riderSide = riders.createRiderPayFixtures(prefix);
 const weekMs = 7 * 24 * 60 * 60 * 1000;
 const startedAt = new Date(Date.now() - 1000);
 const timeBackIds = [];
+const gameRanJob = `${prefix}-gameRan`;
+/** The record a running game leaves: one scheduled run at `at`. */
+const gameRan = at =>
+  prisma.cronRunLog.create({ data: { jobName: gameRanJob, startedAt: at, finishedAt: at, status: 'success' } });
 afterAll(async () => {
   await prisma.timeBack.deleteMany({ where: { id: { in: timeBackIds } } });
   await prisma.cronRunLog.deleteMany({
@@ -39,6 +48,9 @@ afterAll(async () => {
       startedAt: { gte: startedAt },
     },
   });
+  await prisma.cronRunLog.deleteMany({ where: { jobName: gameRanJob } });
+  // The servers this suite starts fill the riders-for-hire pool.
+  await prisma.rider.deleteMany({ where: riderNewcomerWhere });
   await riderSide.cleanup.run();
   await groomSide.cleanup.run();
 }, 60000);
@@ -51,6 +63,52 @@ const runJob = jobName => {
 const sundayJob = () => runJob('weeklySalaries');
 const dailyJob = () => runJob('staffPayCatchUp');
 const lastRun = jobName => prisma.cronRunLog.findFirst({ where: { jobName }, orderBy: { id: 'desc' } });
+
+/**
+ * One real server process, in production mode as on the live site, on this suite's database: it
+ * starts, its staff pay run is recorded, and it is stopped.
+ */
+async function startServerOnce() {
+  const { JEST_WORKER_ID: _worker, ...env } = process.env;
+  const secret = () => `${randomBytes(48).toString('base64url')}aA1!`;
+  const since = (await lastRun('staffPayCatchUp'))?.id ?? 0;
+  const child = spawn(process.execPath, ['--max-old-space-size=512', 'backend/server.mjs'], {
+    cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'),
+    env: {
+      ...env,
+      NODE_ENV: 'production',
+      PORT: '0',
+      JWT_SECRET: secret(),
+      JWT_REFRESH_SECRET: secret(),
+      ALLOWED_ORIGINS: 'https://example.com',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8').on('data', chunk => {
+      output += chunk;
+    });
+  }
+  const exited = once(child, 'exit');
+  try {
+    const deadline = Date.now() + 60000;
+    for (;;) {
+      const run = await lastRun('staffPayCatchUp');
+      if (run && run.id > since) {
+        expect(run.status).toBe('success');
+        return;
+      }
+      if (child.exitCode !== null || Date.now() > deadline) {
+        throw new Error(`the server never settled staff pay. Its output ended:\n${output.slice(-3000)}`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  } finally {
+    child.kill('SIGKILL');
+    await exited;
+  }
+}
 
 /** `player:week` of each rider hire, whose own pay row the tests leave out of the rows they read. */
 const hireWeeks = new Set();
@@ -283,8 +341,51 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
 
     await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
     expect((await stateOf(kind, staff)).onStaff).toBe(true);
+    const nextWeeksRun = await gameRan(dayOf(weeksAgo(-1), 0));
     await settleStaffPayWeeks(dayOf(weeksAgo(-2), 0), { userId: player.id });
+    await prisma.cronRunLog.delete({ where: { id: nextWeeksRun.id } });
     expect(await stateOf(kind, staff)).toEqual(left);
+  }, 60000);
+
+  it('the game was down for whole weeks: nobody could pay them, so they are not charged', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    // It stopped on the Thursday of an unpaid week and came back now.
+    const lastRunBefore = await gameRan(dayOf(weeksAgo(3), 4));
+    try {
+      expect(await prisma.cronRunLog.count({ where: { startedAt: { gte: weeksAgo(2), lt: thisWeek() } } })).toBe(0);
+
+      await cronJobService.catchUpStaffPayAtStart();
+      await dailyJob();
+
+      // The week it stopped in was unpaid while it ran; the two after it are nobody's debt.
+      expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(3)));
+      expect(await kind.rows(player)).toEqual([[kind.missed, keyOf(weeksAgo(3))]]);
+      expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+    } finally {
+      await prisma.cronRunLog.delete({ where: { id: lastRunBefore.id } });
+    }
+  }, 60000);
+
+  it('a given-back pause inside the week just ended: the week is still charged', async () => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(2));
+    const pause = await prisma.timeBack.create({
+      data: {
+        windowStart: dayOf(ended(), 2),
+        windowEnd: dayOf(ended(), 3),
+        pauseSeconds: 24 * 60 * 60,
+        appliedById: player.id,
+        summary: {},
+      },
+    });
+    timeBackIds.push(pause.id);
+    try {
+      await sundayJob();
+      expect(await stateOf(kind, staff)).toEqual(unpaidSince(ended()));
+    } finally {
+      await prisma.timeBack.delete({ where: { id: pause.id } });
+    }
   }, 60000);
 
   it('an outage the players were given back is not charged', async () => {
@@ -308,6 +409,73 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
       await prisma.timeBack.delete({ where: { id: outage.id } });
     }
   }, 60000);
+});
+
+describe.each(Object.keys(kinds))('a %s in the week the clocks change', name => {
+  const kind = kinds[name];
+
+  it.each([
+    ['back, 25-hour Sunday', '2026-11-08T05:07:00Z', ['2026-10-25T04:00:00.000Z', '2026-11-01T04:00:00.000Z']],
+    ['forward, 23-hour Sunday', '2026-03-15T04:07:00Z', ['2026-03-01T05:00:00.000Z', '2026-03-08T05:00:00.000Z']],
+  ])(
+    '%s: Eastern weeks, marked then gone',
+    async (_label, sunday, weekStarts) => {
+      const player = await makePlayer();
+      // Hired the Wednesday before the first of the two weeks.
+      const staff = await kind.make(player, new Date(new Date(weekStarts[0]).getTime() - 4 * 24 * 60 * 60 * 1000));
+
+      const justBefore = new Date(new Date(sunday).getTime() - 10 * 60 * 1000);
+      expect((await settleStaffPayWeeks(justBefore, { userId: player.id })).failed).toEqual([]);
+      expect((await stateOf(kind, staff)).unpaidSince).toBe(gameDateKey(new Date(weekStarts[0])));
+      expect((await settleStaffPayWeeks(new Date(sunday), { userId: player.id })).failed).toEqual([]);
+
+      expect(await stateOf(kind, staff)).toEqual(left);
+      const model = name === 'groom' ? prisma.groomSalaryPayment : prisma.riderSalaryPayment;
+      const dates = await model.findMany({
+        where: { userId: player.id, status: { not: 'paid' } },
+        orderBy: { paymentDate: 'asc' },
+        select: { paymentDate: true },
+      });
+      expect(dates.map(row => row.paymentDate.toISOString())).toEqual(weekStarts);
+    },
+    60000,
+  );
+});
+
+describe('a server that starts', () => {
+  it('settles the weeks it missed, takes no money, and a restart changes nothing', async () => {
+    const player = await makePlayer();
+    const groom = await kinds.groom.make(player, hiredInWeek(3));
+    const rider = await kinds.rider.make(player, hiredInWeek(3));
+    const everything = async () => [
+      await stateOf(kinds.groom, groom),
+      await stateOf(kinds.rider, rider),
+      await kinds.groom.rows(player),
+      await kinds.rider.rows(player),
+      (await noticesOf(player)).sort(),
+      await moneyOf(player),
+    ];
+
+    await startServerOnce();
+    const settled = await everything();
+    expect(settled).toEqual([
+      left,
+      left,
+      [
+        ['arrearsWrittenOff', keyOf(weeksAgo(2))],
+        ['terminatedNonPayment', keyOf(ended())],
+      ],
+      [
+        ['arrearsWrittenOff', keyOf(weeksAgo(2))],
+        ['releasedNonPayment', keyOf(ended())],
+      ],
+      ['groomReleased', 'riderReleased'],
+      1000,
+    ]);
+
+    await startServerOnce();
+    expect(await everything()).toEqual(settled);
+  }, 180000);
 });
 
 describe.each(Object.keys(kinds))('a %s pass that fails (Equoria-qpqb3)', name => {
@@ -434,6 +602,14 @@ it('an old hire week with no pay row is not charged to the rider’s player', as
   await riders.payRow(player, rider, ended(), 'paid');
   await dailyJob();
   expect(await stateOf(kinds.rider, rider)).toEqual(inGoodStanding);
+}, 60000);
+
+it('a groom with no record of its hire owes the week just ended, not the ones before it', async () => {
+  const player = await makePlayer();
+  const groom = await groomSide.makeGroom(null, { userId: player.id });
+  await dailyJob();
+  expect(await stateOf(kinds.groom, groom)).toEqual(unpaidSince(ended()));
+  expect(await kinds.groom.rows(player)).toEqual([[kinds.groom.missed, keyOf(ended())]]);
 }, 60000);
 
 it('looks back over six ended weeks, and no further', async () => {
