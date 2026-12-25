@@ -230,7 +230,7 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
       (await prisma.breed.findFirst()) ||
       (await prisma.breed.create({
         data: {
-          name: 'Training Integration Breed',
+          name: 'TestFixture-Training Integration Breed',
           description: 'Test breed for training integration',
         },
       }));

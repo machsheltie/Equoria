@@ -71,7 +71,7 @@ describe('🛒 INTEGRATION: Marketplace API', () => {
     let breed = await prisma.breed.findFirst();
     if (!breed) {
       breed = await prisma.breed.create({
-        data: { name: 'TestBreed', description: 'Test breed' },
+        data: { name: 'TestFixture-TestBreed', description: 'Test breed' },
       });
     }
 

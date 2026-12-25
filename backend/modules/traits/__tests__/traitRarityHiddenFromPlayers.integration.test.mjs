@@ -32,7 +32,7 @@ describe('trait rarity stays off player routes (q112)', () => {
     const a = await createTestUser({ role: 'user' });
     owner = a.user;
     ownerToken = a.token;
-    breed = await prisma.breed.create({ data: { name: `LabelBreed ${tag()}_${tag()}` } });
+    breed = await prisma.breed.create({ data: { name: `TestFixture-LabelBreed ${tag()}_${tag()}` } });
     horse = await prisma.horse.create({
       data: await testHorseData(prisma, {
         ...fixtureColor(),

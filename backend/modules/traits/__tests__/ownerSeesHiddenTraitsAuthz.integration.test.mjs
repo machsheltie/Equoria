@@ -59,7 +59,7 @@ describe('Only the game owner sees hidden traits (Equoria-w4bvy)', () => {
   }
 
   beforeAll(async () => {
-    breed = await prisma.breed.create({ data: { name: `OwnerHiddenBreed ${tag}` } });
+    breed = await prisma.breed.create({ data: { name: `TestFixture-OwnerHiddenBreed ${tag}` } });
     for (const role of roles) {
       const { user } = await createTestUser({
         username: `ownerHidden${role}${tag}`,

@@ -18,6 +18,7 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const suitePrefix = 'studlist';
+const breedPrefix = `TestFixture-${suitePrefix}-breed-`;
 
 async function createUser() {
   const uid = randomBytes(8).toString('hex');
@@ -36,7 +37,7 @@ async function createUser() {
 
 async function createBreed() {
   return prisma.breed.create({
-    data: { name: `${suitePrefix}-breed-${randomBytes(4).toString('hex')}` },
+    data: { name: `${breedPrefix}${randomBytes(4).toString('hex')}` },
   });
 }
 
@@ -85,7 +86,7 @@ async function cleanupSuite() {
     await prisma.horse.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   }
-  await prisma.breed.deleteMany({ where: { name: { startsWith: suitePrefix } } });
+  await prisma.breed.deleteMany({ where: { name: { startsWith: breedPrefix } } });
 }
 
 describe('listHorseAtStud / unlistHorseAtStud controllers (real DB)', () => {

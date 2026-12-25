@@ -185,7 +185,7 @@ describe('a horse without parents is seeded from its breed', () => {
   it('a breed without means quarantines the record and the horse is still created', async () => {
     const { appearanceTendencyMeans: _dropped, ...profile } = breed.breedGeneticProfile;
     const bare = await prisma.breed.create({
-      data: { name: `TendencyNoMeans ${tag}`, breedGeneticProfile: profile },
+      data: { name: `TestFixture-TendencyNoMeans ${tag}`, breedGeneticProfile: profile },
     });
     breedIds.push(bare.id);
     const horse = await newHorse({

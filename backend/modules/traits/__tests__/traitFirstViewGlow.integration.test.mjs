@@ -54,7 +54,7 @@ describe('first-view glow marker (Equoria-lylhb)', () => {
     stranger = b.user;
     strangerToken = b.token;
     strangerCsrf = await fetchCsrf(app, { extraCookies: [`accessToken=${strangerToken}`] });
-    breed = await prisma.breed.create({ data: { name: `GlowBreed ${tag()}_${tag()}` } });
+    breed = await prisma.breed.create({ data: { name: `TestFixture-GlowBreed ${tag()}_${tag()}` } });
     horse = await prisma.horse.create({
       data: await testHorseData(prisma, {
         ...fixtureColor(),

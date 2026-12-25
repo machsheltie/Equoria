@@ -184,7 +184,7 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     if (!breed) {
       breed = await prisma.breed.create({
         data: {
-          name: 'Integration Test Thoroughbred',
+          name: 'TestFixture-Integration Test Thoroughbred',
           description: 'Test breed for integration testing',
         },
       });

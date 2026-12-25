@@ -174,7 +174,7 @@ describe('Onboarding starter horse: conformation and gaits from the breed (Equor
 
   it('the breed step refuses a breed with no ranges and creates no horse (q211)', async () => {
     const suffix = randomBytes(6).toString('hex');
-    const rangeless = await prisma.breed.create({ data: { name: `No Ranges q211 ${suffix}` } });
+    const rangeless = await prisma.breed.create({ data: { name: `TestFixture-No Ranges q211 ${suffix}` } });
     createdBreedIds.push(rangeless.id);
     const user = await prisma.user.create({
       data: {

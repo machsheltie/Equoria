@@ -17,7 +17,7 @@ const SUFFIX = randomBytes(6).toString('hex');
 const testUserId = `schema-field-test-user-${SUFFIX}`;
 const testUsername = `schemafieldtestuser${SUFFIX}`;
 const testEmail = `schema-field-test-${SUFFIX}@example.com`;
-const testBreedName = `Schema Field Test Breed ${SUFFIX}`;
+const testBreedName = `TestFixture-Schema Field Test Breed ${SUFFIX}`;
 const testHorseName = `Schema Field Test Horse ${SUFFIX}`;
 
 describe('Schema Field Test', () => {

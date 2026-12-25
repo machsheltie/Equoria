@@ -28,6 +28,7 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 const { temperamentTypes } = horsesModule;
 
 const suitePrefix = 'tmod';
+const breedPrefix = `TestFixture-${suitePrefix}-breed-`;
 
 async function createUser() {
   const uid = randomBytes(8).toString('hex');
@@ -49,7 +50,7 @@ async function createUser() {
 
 async function createBreed() {
   return prisma.breed.create({
-    data: { name: `${suitePrefix}-breed-${randomBytes(4).toString('hex')}` },
+    data: { name: `${breedPrefix}${randomBytes(4).toString('hex')}` },
   });
 }
 
@@ -93,7 +94,7 @@ async function cleanupSuite() {
   }
   await prisma.horseXpEvent.deleteMany({ where: { horseId: { in: horseIds } } });
   await prisma.horse.deleteMany({ where: { userId: { in: userIds } } });
-  await prisma.breed.deleteMany({ where: { name: { startsWith: suitePrefix } } });
+  await prisma.breed.deleteMany({ where: { name: { startsWith: breedPrefix } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   await cleanupTestTrainers();
 }

@@ -83,7 +83,7 @@ describe('Hidden trait names never leave the server (Equoria-6dace)', () => {
     const auth = await createTestUser({ role: 'user' });
     user = auth.user;
     token = auth.token;
-    breed = await prisma.breed.create({ data: { name: `HiddenTraitBreed ${tag()}_${tag()}` } });
+    breed = await prisma.breed.create({ data: { name: `TestFixture-HiddenTraitBreed ${tag()}_${tag()}` } });
     foal = await makeFoal();
     // History rows the nightly job writes: one for the visible trait, one for
     // each still-hidden trait represented in the underlying history.

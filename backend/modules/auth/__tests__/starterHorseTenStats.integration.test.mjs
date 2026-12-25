@@ -122,7 +122,7 @@ describe('signup horses follow the Horse Trader ten-stat rule (Equoria-10u77.1)'
 
   it('a breed with no approved profile fails loudly and creates no horse', async () => {
     const suffix = randomBytes(6).toString('hex');
-    const breedName = `No Profile 10u77 ${suffix}`;
+    const breedName = `TestFixture-No Profile 10u77 ${suffix}`;
     // The breed has conformation and gait ranges (a copy of the wizard breed's), so the wizard
     // gets past the physique roll (which refuses a breed without ranges with a 422) and reaches
     // the stat roll, the refusal this test is about (Equoria-10u77.1 review-2 minor, fixed in

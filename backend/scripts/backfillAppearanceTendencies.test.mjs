@@ -224,7 +224,7 @@ describe('backfill-appearance-tendencies: waiting foals and changed breed means'
 
   beforeAll(async () => {
     ownBreed = await prisma.breed.create({
-      data: { name: `${stamp}_breed`, breedGeneticProfile: breed.breedGeneticProfile },
+      data: { name: `TestFixture-${stamp}_breed`, breedGeneticProfile: breed.breedGeneticProfile },
     });
     const sire = await lateHorse('sire', { breedId: breed.id });
     const dam = await lateHorse('dam', { breedId: breed.id });

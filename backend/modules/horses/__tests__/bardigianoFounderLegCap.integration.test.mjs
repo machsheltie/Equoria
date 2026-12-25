@@ -44,7 +44,7 @@ beforeAll(async () => {
   const profile = bardigiano.breedGeneticProfile;
   allWhiteBreed = await prisma.breed.create({
     data: {
-      name: `FounderLegCap ${tag}`,
+      name: `TestFixture-FounderLegCap ${tag}`,
       breedGeneticProfile: {
         ...profile,
         markingBias: { ...profile.markingBias, legsGeneralProbability: 1 },

@@ -82,7 +82,7 @@ describe('Horse weekly aging — integration regression (Equoria-j6jv)', () => {
       },
     });
     testBreed = await prisma.breed.create({
-      data: { name: `${namePrefix}Breed ${tag}`, description: 'aging regression fixture' },
+      data: { name: `TestFixture-${namePrefix}Breed ${tag}`, description: 'aging regression fixture' },
     });
   });
 

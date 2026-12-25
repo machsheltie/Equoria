@@ -180,7 +180,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
     if (!breed) {
       breed = await prisma.breed.create({
         data: {
-          name: 'Test Thoroughbred',
+          name: 'TestFixture-Test Thoroughbred',
           description: 'Test breed for training tests',
         },
       });

@@ -253,7 +253,7 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
         (await tx.breed.findFirst()) ||
         (await tx.breed.create({
           data: {
-            name: 'Competition Integration Breed',
+            name: 'TestFixture-Competition Integration Breed',
             description: 'Test breed for competition integration',
           },
         }));

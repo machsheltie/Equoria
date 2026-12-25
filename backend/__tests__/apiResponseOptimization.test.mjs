@@ -44,7 +44,7 @@ describe('API Response Optimization System', () => {
   const testHorseIds = [];
   let testApp;
   const testRunId = `apiopt_${randomBytes(8).toString('hex')}_${Math.floor(Math.random() * 100000)}`;
-  const testBreedName = `Optimization Test Breed ${testRunId}`;
+  const testBreedName = `TestFixture-Optimization Test Breed ${testRunId}`;
 
   beforeAll(async () => {
     // Create test user

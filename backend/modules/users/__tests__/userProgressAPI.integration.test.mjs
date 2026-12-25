@@ -246,7 +246,7 @@ describe('🎯 INTEGRATION: User Progress API - Complete Progress Tracking', () 
     const ts = Date.now();
     const breed = await prisma.breed.create({
       data: {
-        name: `UserProgressAPI_Breed_${ts}`,
+        name: `TestFixture-UserProgressAPI_Breed_${ts}`,
         description: 'Test breed for userProgressAPI suite',
       },
     });

@@ -88,7 +88,7 @@ describe('🏋️ INTEGRATION: Training Controller - getTrainingStatus', () => {
 
     const testBreed = await prisma.breed.create({
       data: {
-        name: `TrainingStatusTestBreed_${timestamp}`,
+        name: `TestFixture-TrainingStatusTestBreed_${timestamp}`,
         description: 'Test breed for training status tests',
       },
     });

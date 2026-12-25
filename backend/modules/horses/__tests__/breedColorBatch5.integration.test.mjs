@@ -102,7 +102,7 @@ beforeAll(async () => {
   konik = rows.find(({ name }) => name === 'Konik');
   allStarBreed = await prisma.breed.create({
     data: {
-      name: `FaceBySex ${tag}`,
+      name: `TestFixture-FaceBySex ${tag}`,
       breedGeneticProfile: {
         ...seeds.Konik.profile,
         markingBias: { ...seeds.Konik.profile.markingBias, face: { ...plainFace, none: 0, star: 1 } },

@@ -25,13 +25,13 @@ const { findOrCreateBreed, ensureReferencedRecordsExist, checkHorseExists, seedH
 describe('Horse Seed Integration Tests', () => {
   beforeAll(async () => {
     await prisma.horse.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
-    await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
+    await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestFixture-TestSeed_' } } });
     await prisma.user.deleteMany({ where: { username: { startsWith: 'TestSeed_' } } });
   }, 120000);
 
   afterAll(async () => {
     await prisma.horse.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
-    await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
+    await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestFixture-TestSeed_' } } });
     await prisma.user.deleteMany({ where: { username: { startsWith: 'TestSeed_' } } });
   }, 120000);
 
@@ -85,30 +85,30 @@ describe('Horse Seed Integration Tests', () => {
     it('should return existing breed if found in database', async () => {
       const testBreed = await prisma.breed.create({
         data: {
-          name: 'TestSeed_Thoroughbred',
+          name: 'TestFixture-TestSeed_Thoroughbred',
           description: 'Test Thoroughbred breed',
         },
       });
 
-      const result = await findOrCreateBreed('TestSeed_Thoroughbred');
+      const result = await findOrCreateBreed('TestFixture-TestSeed_Thoroughbred');
 
       expect(result).toBeTruthy();
-      expect(result.name).toBe('TestSeed_Thoroughbred');
+      expect(result.name).toBe('TestFixture-TestSeed_Thoroughbred');
       expect(result.id).toBe(testBreed.id);
 
       await prisma.breed.delete({ where: { id: testBreed.id } });
     });
 
     it('should create new breed if not found in database', async () => {
-      const result = await findOrCreateBreed('TestSeed_NewArabian');
+      const result = await findOrCreateBreed('TestFixture-TestSeed_NewArabian');
 
       expect(result).toBeTruthy();
-      expect(result.name).toBe('TestSeed_NewArabian');
-      expect(result.description).toBe('Seed-created TestSeed_NewArabian');
+      expect(result.name).toBe('TestFixture-TestSeed_NewArabian');
+      expect(result.description).toBe('Seed-created TestFixture-TestSeed_NewArabian');
 
-      const dbBreed = await prisma.breed.findFirst({ where: { name: 'TestSeed_NewArabian' } });
+      const dbBreed = await prisma.breed.findFirst({ where: { name: 'TestFixture-TestSeed_NewArabian' } });
       expect(dbBreed).toBeTruthy();
-      expect(dbBreed.name).toBe('TestSeed_NewArabian');
+      expect(dbBreed.name).toBe('TestFixture-TestSeed_NewArabian');
 
       await prisma.breed.delete({ where: { id: result.id } });
     });
@@ -119,7 +119,7 @@ describe('Horse Seed Integration Tests', () => {
     });
 
     it('should handle database errors gracefully', async () => {
-      await expect(findOrCreateBreed('TestSeed_InvalidBreed')).resolves.toBeTruthy();
+      await expect(findOrCreateBreed('TestFixture-TestSeed_InvalidBreed')).resolves.toBeTruthy();
     });
   });
 
@@ -238,7 +238,7 @@ describe('Horse Seed Integration Tests', () => {
   describe('Complete Horse Seeding Integration Test', () => {
     it('should execute complete seeding workflow with real database operations', async () => {
       await prisma.horse.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
-      await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestSeed_' } } });
+      await prisma.breed.deleteMany({ where: { name: { startsWith: 'TestFixture-TestSeed_' } } });
 
       await ensureReferencedRecordsExist();
 

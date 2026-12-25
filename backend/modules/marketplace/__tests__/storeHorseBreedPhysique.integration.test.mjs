@@ -73,7 +73,7 @@ describe('POST /marketplace/store/buy: conformation and gaits from the breed (Eq
     });
     token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
     // A breed row with no ranges anywhere (no JSON profile, no breedGeneticProfile).
-    const rangeless = await prisma.breed.create({ data: { name: `No Ranges q211 ${tag}` } });
+    const rangeless = await prisma.breed.create({ data: { name: `TestFixture-No Ranges q211 ${tag}` } });
     rangelessBreedId = rangeless.id;
   }, 30000);
 

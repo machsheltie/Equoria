@@ -36,7 +36,7 @@ describe('GET /traits/horse/:id shows dormant traits (q213)', () => {
     const auth = await createTestUser({ role: 'user' });
     user = auth.user;
     token = auth.token;
-    breed = await prisma.breed.create({ data: { name: `DormantTraitBreed ${tag()}_${tag()}` } });
+    breed = await prisma.breed.create({ data: { name: `TestFixture-DormantTraitBreed ${tag()}_${tag()}` } });
     horse = await prisma.horse.create({
       data: await testHorseData(prisma, {
         ...fixtureColor(),

@@ -38,7 +38,7 @@ describe('GET /horses/:id/visit shows the whole horse page (q205)', () => {
   beforeAll(async () => {
     owner = await createTestUser({ role: 'user' });
     visitor = await createTestUser({ role: 'user' });
-    breed = await prisma.breed.create({ data: { name: `VisitWholeBreed ${tag}` } });
+    breed = await prisma.breed.create({ data: { name: `TestFixture-VisitWholeBreed ${tag}` } });
     horse = await prisma.horse.create({
       data: {
         ...fixtureColor(),

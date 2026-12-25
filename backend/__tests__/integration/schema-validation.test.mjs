@@ -27,7 +27,7 @@ describe('Schema Validation', () => {
       },
     });
     await prisma.breed.deleteMany({
-      where: { name: 'Schema Test Breed' },
+      where: { name: 'TestFixture-Schema Test Breed' },
     });
   });
 
@@ -42,7 +42,7 @@ describe('Schema Validation', () => {
       },
     });
     await prisma.breed.deleteMany({
-      where: { name: 'Schema Test Breed' },
+      where: { name: 'TestFixture-Schema Test Breed' },
     });
     // prisma.$disconnect() removed — global teardown handles disconnection
   });
@@ -54,7 +54,7 @@ describe('Schema Validation', () => {
     // Create test breed
     testBreed = await prisma.breed.create({
       data: {
-        name: 'Schema Test Breed',
+        name: 'TestFixture-Schema Test Breed',
         description: 'Test breed for schema validation',
       },
     });
@@ -85,7 +85,7 @@ describe('Schema Validation', () => {
       },
     });
     await prisma.breed.deleteMany({
-      where: { name: 'Schema Test Breed' },
+      where: { name: 'TestFixture-Schema Test Breed' },
     });
   });
 

@@ -30,7 +30,7 @@ describe('Groom profile and horse personality impact', () => {
     // Create test breed first
     testBreed = await prisma.breed.create({
       data: {
-        name: `TestBreed_${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
+        name: `TestFixture-TestBreed_${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`,
         description: 'Test breed for personality tests',
       },
     });
