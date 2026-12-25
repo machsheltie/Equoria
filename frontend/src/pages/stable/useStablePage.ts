@@ -34,16 +34,16 @@ function countFed(horses: HorseListItemDto[], now: number) {
 export function useStablePage() {
   const horsesRead = useHorses();
   const horses = horsesRead.data;
-  // It alone says when to wait, so the scroll place is put back with the horses drawn.
-  const view = useRosterView(horses, { waitsOnce: true });
   const user = useProfile().data?.user;
   const training = useTrainableHorses(user?.id ?? '');
-  const stableHome = useStableHome();
-  const riders = useRiderAssignments();
-
   // After a failed read an old answer may no longer be true: nobody is called ready.
   const trainable = training.isError ? noAnswers : training.data;
   const now = useStableClock(horses, trainable);
+  // It alone says when to wait, so the scroll place is put back with the horses drawn.
+  const view = useRosterView(horses, { waitsOnce: true, now });
+  const stableHome = useStableHome();
+  const riders = useRiderAssignments();
+
   const rows = useMemo(() => new Map((trainable ?? []).map((row) => [row.id, row])), [trainable]);
 
   const isList = view.mode === 'ledger';

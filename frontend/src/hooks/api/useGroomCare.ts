@@ -39,16 +39,18 @@ export const useGroomHorse = (horseId: number) => {
     onSuccess: (status) => {
       // The answer is the horse's care status after grooming: show it at once.
       queryClient.setQueryData(groomCareKeys.status(horseId), status);
-      queryClient.invalidateQueries({ queryKey: ['horses', horseId] });
+      // The horse and the list: the stable page's cards and care counts read the list.
+      queryClient.invalidateQueries({ queryKey: ['horses'] });
       queryClient.invalidateQueries({ queryKey: breedingKeys.foal(horseId) });
       queryClient.invalidateQueries({ queryKey: groomCareKeys.ungroomedToday });
       queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
     },
     onError: (error) => {
       // A 409 means the horse's state moved (groomed elsewhere, groom unassigned
-      // or unable to work): re-read it so the Care area says why.
+      // or unable to work): re-read it so the Care area says why, and the list, whose
+      // card may still ask for grooming.
       if (error?.statusCode === 409) {
-        queryClient.invalidateQueries({ queryKey: groomCareKeys.status(horseId) });
+        queryClient.invalidateQueries({ queryKey: ['horses'] });
       }
     },
   });

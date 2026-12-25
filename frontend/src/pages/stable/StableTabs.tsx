@@ -26,9 +26,11 @@ export interface StableTabsProps {
   barn: string;
   /** Every horse the player has. Undefined until read: counts are a dash, never 0. */
   stable: HorseCardData[] | undefined;
+  /** All was pressed. The tabs themselves say nothing when it is the lit one. */
+  onPressAll?: () => void;
 }
 
-export function StableTabs({ barn, stable }: StableTabsProps) {
+export function StableTabs({ barn, stable, onPressAll }: StableTabsProps) {
   const baseId = React.useId();
   const counts = React.useMemo(() => {
     if (!stable) return null;
@@ -54,6 +56,7 @@ export function StableTabs({ barn, stable }: StableTabsProps) {
             value={value}
             className="stable-tabs__tab"
             aria-describedby={countId}
+            onClick={value === 'all' ? onPressAll : undefined}
             {...firstStop}
           >
             <span>{label}</span>{' '}
