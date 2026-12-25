@@ -16,29 +16,37 @@
  *   - A foal quarantined at birth only because a parent had no record yet (born
  *     after slice 4 deployed, before this backfill) is finished once both
  *     parents have current records: parents' average plus the birth variation,
- *     the same rule as at birth (buildLateInheritedTendencyRecord). A parent
+ *     the same rule as at birth (buildLateInheritedTendencyRecord), its black
+ *     spread inside the bands its breed's Agouti pairs allow. A parent
  *     still without one leaves the foal waiting for a later run. When both
  *     parents already carry pigment blocks (Equoria-8xxnf.9), the foal's
  *     block is the one backfill-appearance-pigment.mjs would write: the same
  *     seeded stream, with the parents' inbreeding read from the pedigree.
  *
  *   - Dry run by default: reads everything, writes nothing, prints the summary.
- *     `--apply` writes.
- *   - Deterministic: each draw comes from a hash of the horse id, the trait and
- *     the model version, so the dry run and the apply compute the same values.
+ *     `--apply` writes, and only together with `--confirm-database=<name>`
+ *     naming the database it would write to (the pigment backfill's guard).
+ *   - Deterministic: each draw comes from a hash of the seed, the horse id, the
+ *     trait and the model version, so the dry run and the apply compute the
+ *     same values.
+ *   - `--seed=<text>` is required: this code is public and a draw follows from
+ *     the horse's number, so the seed keeps it secret. Use the SAME long random
+ *     text for every appearance script on one database. Keep it in the vault,
+ *     never on a bead. This script never prints it.
  *   - Writes only `appearanceTendencies`, and only where it is empty (SQL NULL
  *     or JSON null) or is a foal record waiting for its parents. Tendencies are
  *     fixed for life: any other stored record, even an unreadable one, is never
  *     replaced (unreadable ones are reported).
  *   - Keyset batches by id. Each write is one id-scoped UPDATE guarded by the
- *     breed, the breed's means, the genotype and phenotype it read and by the
+ *     breed, its means and Agouti pairs, the genotype and phenotype it read and by the
  *     record it read, so a horse or breed changed since it was read is skipped.
  *
  * Usage (DATABASE_URL picks the database; without it, backend/.env):
- *   node backend/scripts/backfill-appearance-tendencies.mjs            # dry run
- *   node backend/scripts/backfill-appearance-tendencies.mjs --apply
+ *   node backend/scripts/backfill-appearance-tendencies.mjs --seed=<text>          # dry run
+ *   node backend/scripts/backfill-appearance-tendencies.mjs --seed=<text> --apply --confirm-database=<name>
  *
- * Prints counts and horse ids only: never a database address, a genotype or a value.
+ * Prints counts and horse ids, and for --apply the target database's host and
+ * name: never credentials, the seed, a genotype or a value.
  */
 
 import { fileURLToPath } from 'node:url';
@@ -53,6 +61,11 @@ import {
 } from '../modules/horses/index.mjs';
 import { pedigreeInbreeding } from '../modules/horses/services/appearancePigmentModel.mjs';
 import { fetchPedigreeGraph } from '../modules/horses/services/pedigreeWalker.mjs';
+import {
+  requireSeed,
+  seededHorseId,
+  seededRunConfirmation,
+} from './backfill-appearance-pigment.mjs';
 
 const listedIdLimit = 50;
 const pedigreeGenerations = 6;
@@ -107,7 +120,7 @@ async function readParentRecords(client, horse) {
 }
 
 /** A foal waiting for its parents' records: its finished record, or null while it still waits. */
-async function planWaitingFoal(client, horse, summary) {
+async function planWaitingFoal(client, horse, seed, summary) {
   summary.awaitingParents++;
   const parents = await readParentRecords(client, horse);
   // The pigment block uses the pigment backfill's rule, so it needs the
@@ -119,9 +132,10 @@ async function planWaitingFoal(client, horse, summary) {
     client,
   );
   const record = buildLateInheritedTendencyRecord({
-    horseId: horse.id,
+    horseId: seededHorseId(seed, horse.id),
     sireTendencies: parents.sire,
     damTendencies: parents.dam,
+    allowedAgoutiPairs: parsed(horse.agoutiPairsText) ?? undefined,
     relatedness: {
       sireInbreeding: pedigreeInbreeding(graph, horse.sireId),
       damInbreeding: pedigreeInbreeding(graph, horse.damId),
@@ -137,7 +151,7 @@ async function planWaitingFoal(client, horse, summary) {
 }
 
 /** Plan one horse: the record to write, or null when it already has one. */
-async function planHorse(client, horse, summary) {
+async function planHorse(client, horse, seed, summary) {
   const stored = parsed(horse.tendenciesText);
   const { state } = readAppearanceTendencyRecord(stored);
   if (state === 'current') {
@@ -145,7 +159,7 @@ async function planHorse(client, horse, summary) {
     return null;
   }
   if (awaitsParentTendencies(stored)) {
-    return planWaitingFoal(client, horse, summary);
+    return planWaitingFoal(client, horse, seed, summary);
   }
   if (state === 'quarantined') {
     summary.alreadyQuarantined++;
@@ -160,7 +174,7 @@ async function planHorse(client, horse, summary) {
   const colorGenotype = parsed(horse.genotypeText);
   const phenotype = parsed(horse.phenotypeText);
   const record = buildLegacySeedTendencyRecord({
-    horseId: horse.id,
+    horseId: seededHorseId(seed, horse.id),
     breedMeans: horse.breedMeans,
     colorGenotype,
     phenotype,
@@ -191,6 +205,9 @@ function writeRecord(client, horse, record) {
       AND (SELECT (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text
              FROM breeds b WHERE b.id = horses."breedId")
           IS NOT DISTINCT FROM ${horse.breedMeansText}::text
+      AND (SELECT (b."breedGeneticProfile" -> 'allowedAlleles' -> 'A_Agouti')::text
+             FROM breeds b WHERE b.id = horses."breedId")
+          IS NOT DISTINCT FROM ${horse.agoutiPairsText}::text
       AND "colorGenotype"::text IS NOT DISTINCT FROM ${horse.genotypeText}::text
       AND phenotype::text IS NOT DISTINCT FROM ${horse.phenotypeText}::text
       AND (CASE WHEN ${waiting}::boolean
@@ -208,7 +225,8 @@ function readBatch(client, afterId, batchSize, horseIds) {
                h.phenotype::text AS "phenotypeText",
                h."appearanceTendencies"::text AS "tendenciesText",
                b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans",
-               (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text AS "breedMeansText"
+               (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text AS "breedMeansText",
+               (b."breedGeneticProfile" -> 'allowedAlleles' -> 'A_Agouti')::text AS "agoutiPairsText"
         FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
         WHERE h.id > ${afterId} AND h.id = ANY(${horseIds}::int[])
         ORDER BY h.id LIMIT ${batchSize}
@@ -219,7 +237,8 @@ function readBatch(client, afterId, batchSize, horseIds) {
                h.phenotype::text AS "phenotypeText",
                h."appearanceTendencies"::text AS "tendenciesText",
                b."breedGeneticProfile" -> 'appearanceTendencyMeans' AS "breedMeans",
-               (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text AS "breedMeansText"
+               (b."breedGeneticProfile" -> 'appearanceTendencyMeans')::text AS "breedMeansText",
+               (b."breedGeneticProfile" -> 'allowedAlleles' -> 'A_Agouti')::text AS "agoutiPairsText"
         FROM horses h LEFT JOIN breeds b ON b.id = h."breedId"
         WHERE h.id > ${afterId}
         ORDER BY h.id LIMIT ${batchSize}
@@ -227,16 +246,19 @@ function readBatch(client, afterId, batchSize, horseIds) {
 }
 
 /**
- * @param {{ client?: object, apply?: boolean, batchSize?: number, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
+ * @param {{ seed: string, client?: object, apply?: boolean, batchSize?: number,
+ *   horseIds?: number[]|null, log?: (msg: string) => void }} options
  * @returns {Promise<object>} the summary
  */
 export async function backfillAppearanceTendencies({
+  seed,
   client = prisma,
   apply = false,
   batchSize = 200,
   horseIds = null,
   log = console.log,
-} = {}) {
+}) {
+  requireSeed(seed, 'backfillAppearanceTendencies');
   const summary = emptySummary(apply);
   let afterId = 0;
   for (;;) {
@@ -247,7 +269,7 @@ export async function backfillAppearanceTendencies({
     afterId = horses[horses.length - 1].id;
     for (const horse of horses) {
       summary.scanned++;
-      const record = await planHorse(client, horse, summary);
+      const record = await planHorse(client, horse, seed, summary);
       if (record === null || !apply) {
         continue;
       }
@@ -270,9 +292,18 @@ export async function backfillAppearanceTendencies({
 }
 
 async function main() {
-  const apply = process.argv.includes('--apply');
+  const { ok, apply, seed, message } = seededRunConfirmation({
+    argv: process.argv.slice(2),
+    databaseUrl: process.env.DATABASE_URL,
+  });
+  console.log(message);
+  if (!ok) {
+    process.exitCode = 1;
+    await prisma.$disconnect();
+    return;
+  }
   try {
-    const summary = await backfillAppearanceTendencies({ apply });
+    const summary = await backfillAppearanceTendencies({ seed, apply });
     if (summary.failed > 0) {
       process.exitCode = 1;
     }

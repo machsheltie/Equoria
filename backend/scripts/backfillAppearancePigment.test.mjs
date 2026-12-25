@@ -30,6 +30,7 @@ import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
 const stamp = `pigmentBackfill${Date.now()}`;
+const seed = `${stamp}seed`;
 const ids = {};
 let breed;
 
@@ -76,7 +77,7 @@ const rows = async () =>
   );
 
 const run = (options = {}) =>
-  backfillAppearancePigment({ horseIds: Object.values(ids), log: () => {}, batchSize: 3, ...options });
+  backfillAppearancePigment({ seed, horseIds: Object.values(ids), log: () => {}, batchSize: 3, ...options });
 
 const waitingPigment = quarantinedPigmentBlock('inherited', [
   { code: 'parentPigmentNotCurrent', parent: 'sire', state: 'missing' },
@@ -196,7 +197,8 @@ describe('backfill-appearance-pigment', () => {
     const after = await rows();
     expect(after.foal.appearanceTendencies.pigment).toEqual(
       buildLateInheritedPigmentBlock({
-        horseId: ids.foal,
+        // Equoria-8xxnf.40: drawn from the secret seed and the horse's number.
+        horseId: `${seed}:${ids.foal}`,
         sirePigment: after.liver.appearanceTendencies.pigment,
         damPigment: after.neither.appearanceTendencies.pigment,
         relatedness: { sireInbreeding: 0, damInbreeding: 0 },
@@ -240,7 +242,7 @@ describe('a stored pigment block this code cannot read', () => {
     expect(read.ignoredPigment.map(problem => problem.code)).toContain('wrongPigmentModelVersion');
 
     for (const apply of [false, true]) {
-      const summary = await backfillAppearancePigment({ horseIds: [kept.futurePigment], log: () => {}, apply });
+      const summary = await backfillAppearancePigment({ seed, horseIds: [kept.futurePigment], log: () => {}, apply });
       expect(summary).toMatchObject({
         scanned: 1,
         unreadablePigmentKept: 1,
@@ -302,6 +304,7 @@ describe('ordinary-white blocks this code cannot read', () => {
       );
     }
     const summary = await backfillAppearancePigment({
+      seed,
       horseIds: [kept.futureWhite, kept.futureWhiteFoal],
       log: () => {},
       apply: true,

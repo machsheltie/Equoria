@@ -27,8 +27,12 @@
  *   - Dry run by default; `--apply` writes, and only together with
  *     `--confirm-database=<name>` naming the database it would write to (the
  *     pigment backfill's guard).
- *   - Deterministic: draws are seeded from the horse id, so the dry run and
- *     the apply compute the same blocks.
+ *   - Deterministic: draws are seeded from the seed and the horse id, so the
+ *     dry run and the apply compute the same blocks.
+ *   - `--seed=<text>` is required: this code is public and a draw follows from
+ *     the horse's number, so the seed keeps it secret. Use the SAME long random
+ *     text for every appearance script on one database. Keep it in the vault,
+ *     never on a bead. This script never prints it.
  *   - Each write is one id-scoped UPDATE guarded by the record, phenotype,
  *     colour genotype, breed and breed marking data it read, so a horse
  *     changed since it was read is skipped.
@@ -36,10 +40,10 @@
  * Usage (DATABASE_URL picks the database; without it, backend/.env, which is
  * the live game database: do NOT run --apply there or on production without
  * the owner's go-ahead):
- *   node backend/scripts/backfill-appearance-markings.mjs            # dry run
- *   node backend/scripts/backfill-appearance-markings.mjs --apply --confirm-database=<name>
+ *   node backend/scripts/backfill-appearance-markings.mjs --seed=<text>          # dry run
+ *   node backend/scripts/backfill-appearance-markings.mjs --seed=<text> --apply --confirm-database=<name>
  *
- * Prints counts and horse ids, never a value.
+ * Prints counts and horse ids, never the seed or a value.
  */
 
 import { fileURLToPath } from 'node:url';
@@ -52,7 +56,11 @@ import {
 } from '../modules/horses/services/appearanceMarkingRecord.mjs';
 import { pedigreeInbreeding } from '../modules/horses/services/appearancePigmentModel.mjs';
 import { fetchPedigreeGraph } from '../modules/horses/services/pedigreeWalker.mjs';
-import { applyConfirmation } from './backfill-appearance-pigment.mjs';
+import {
+  requireSeed,
+  seededHorseId,
+  seededRunConfirmation,
+} from './backfill-appearance-pigment.mjs';
 
 const listedIdLimit = 50;
 const pedigreeGenerations = 6;
@@ -106,7 +114,7 @@ async function parentBlocks(client, horse) {
   return { sire: blockOf(horse.sireId), dam: blockOf(horse.damId) };
 }
 
-async function planWaitingFoal(client, horse, stored, summary) {
+async function planWaitingFoal(client, horse, stored, seed, summary) {
   summary.awaitingParents++;
   const parents = await parentBlocks(client, horse);
   const graph = await fetchPedigreeGraph(
@@ -116,7 +124,7 @@ async function planWaitingFoal(client, horse, stored, summary) {
     client,
   );
   const built = buildLateInheritedOrdinaryWhite({
-    horseId: horse.id,
+    horseId: seededHorseId(seed, horse.id),
     sireBlock: parents.sire,
     damBlock: parents.dam,
     colorGenotype: parsed(horse.genotypeText),
@@ -146,7 +154,7 @@ function withBlocks(stored, { ordinaryWhite, development }) {
 }
 
 /** Plan one horse: the record to write, or null. */
-async function planHorse(client, horse, summary) {
+async function planHorse(client, horse, seed, summary) {
   const stored = parsed(horse.tendenciesText);
   const read = readAppearanceTendencyRecord(stored);
   if (read.state === 'unreadable') {
@@ -166,13 +174,13 @@ async function planHorse(client, horse, summary) {
   }
   if (Object.hasOwn(read.record, 'ordinaryWhite')) {
     if (awaitsParentOrdinaryWhite(read.record.ordinaryWhite)) {
-      return planWaitingFoal(client, horse, stored, summary);
+      return planWaitingFoal(client, horse, stored, seed, summary);
     }
     summary.alreadyHasBlocks++;
     return null;
   }
   const built = buildLegacySeedOrdinaryWhite({
-    horseId: horse.id,
+    horseId: seededHorseId(seed, horse.id),
     markingBias: parsed(horse.markingBiasText),
     colorGenotype: parsed(horse.genotypeText),
     phenotype: parsed(horse.phenotypeText),
@@ -227,16 +235,19 @@ function readBatch(client, afterId, batchSize, horseIds) {
 }
 
 /**
- * @param {{ client?: object, apply?: boolean, batchSize?: number, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
+ * @param {{ seed: string, client?: object, apply?: boolean, batchSize?: number,
+ *   horseIds?: number[]|null, log?: (msg: string) => void }} options
  * @returns {Promise<object>} the summary
  */
 export async function backfillAppearanceMarkings({
+  seed,
   client = prisma,
   apply = false,
   batchSize = 200,
   horseIds = null,
   log = console.log,
-} = {}) {
+}) {
+  requireSeed(seed, 'backfillAppearanceMarkings');
   const summary = emptySummary(apply);
   let afterId = 0;
   for (;;) {
@@ -247,7 +258,7 @@ export async function backfillAppearanceMarkings({
     afterId = horses[horses.length - 1].id;
     for (const horse of horses) {
       summary.scanned++;
-      const record = await planHorse(client, horse, summary);
+      const record = await planHorse(client, horse, seed, summary);
       if (record === null || !apply) {
         continue;
       }
@@ -270,18 +281,18 @@ export async function backfillAppearanceMarkings({
 }
 
 async function main() {
-  const confirmation = applyConfirmation({
+  const { ok, apply, seed, message } = seededRunConfirmation({
     argv: process.argv.slice(2),
     databaseUrl: process.env.DATABASE_URL,
   });
-  console.log(confirmation.message);
-  if (!confirmation.ok) {
+  console.log(message);
+  if (!ok) {
     process.exitCode = 1;
     await prisma.$disconnect();
     return;
   }
   try {
-    const summary = await backfillAppearanceMarkings({ apply: confirmation.apply });
+    const summary = await backfillAppearanceMarkings({ seed, apply });
     if (summary.failed > 0) {
       process.exitCode = 1;
     }

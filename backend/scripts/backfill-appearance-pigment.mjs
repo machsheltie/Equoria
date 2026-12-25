@@ -30,8 +30,12 @@
  *     `--confirm-database=<name>` naming the database it would write to. The
  *     script prints that database's host and name (never credentials) and
  *     refuses without a matching confirmation.
- *   - Deterministic: draws are seeded from the horse id, so the dry run and
- *     the apply compute the same blocks.
+ *   - Deterministic: draws are seeded from the seed and the horse id, so the
+ *     dry run and the apply compute the same blocks.
+ *   - `--seed=<text>` is required: this code is public and a draw follows from
+ *     the horse's number, so the seed keeps it secret. Use the SAME long random
+ *     text for every appearance script on one database. Keep it in the vault,
+ *     never on a bead. This script never prints it.
  *   - Each write is one id-scoped UPDATE guarded by the record, phenotype,
  *     breed and breed rabicano prevalence it read, so a
  *     horse changed since it was read is skipped.
@@ -39,11 +43,11 @@
  * Usage (DATABASE_URL picks the database; without it, backend/.env, which is
  * the live game database: do NOT run --apply there or on production without
  * the owner's go-ahead):
- *   node backend/scripts/backfill-appearance-pigment.mjs            # dry run
- *   node backend/scripts/backfill-appearance-pigment.mjs --apply --confirm-database=<name>
+ *   node backend/scripts/backfill-appearance-pigment.mjs --seed=<text>          # dry run
+ *   node backend/scripts/backfill-appearance-pigment.mjs --seed=<text> --apply --confirm-database=<name>
  *
  * Prints counts and horse ids, and for --apply the target database's host and
- * name: never credentials or a value.
+ * name: never credentials, the seed or a value.
  */
 
 import { fileURLToPath } from 'node:url';
@@ -111,7 +115,7 @@ async function parentPigments(client, horse) {
   return { sire: pigmentOf(horse.sireId), dam: pigmentOf(horse.damId) };
 }
 
-async function planWaitingFoal(client, horse, record, summary) {
+async function planWaitingFoal(client, horse, record, seed, summary) {
   summary.awaitingParents++;
   const parents = await parentPigments(client, horse);
   const graph = await fetchPedigreeGraph(
@@ -121,7 +125,7 @@ async function planWaitingFoal(client, horse, record, summary) {
     client,
   );
   const pigment = buildLateInheritedPigmentBlock({
-    horseId: horse.id,
+    horseId: seededHorseId(seed, horse.id),
     sirePigment: parents.sire,
     damPigment: parents.dam,
     relatedness: {
@@ -139,7 +143,7 @@ async function planWaitingFoal(client, horse, record, summary) {
 }
 
 /** Plan one horse: the record to write, or null. */
-async function planHorse(client, horse, summary) {
+async function planHorse(client, horse, seed, summary) {
   const read = readAppearanceTendencyRecord(parsed(horse.tendenciesText));
   if (read.state === 'unreadable') {
     summary.unreadableKept++;
@@ -162,14 +166,14 @@ async function planHorse(client, horse, summary) {
   const record = parsed(horse.tendenciesText);
   if (Object.hasOwn(read.record, 'pigment')) {
     if (awaitsParentPigment(read.record.pigment)) {
-      return planWaitingFoal(client, horse, record, summary);
+      return planWaitingFoal(client, horse, record, seed, summary);
     }
     summary.alreadyHasPigment++;
     return null;
   }
   const phenotype = parsed(horse.phenotypeText);
   const pigment = buildLegacySeedPigmentBlock({
-    horseId: horse.id,
+    horseId: seededHorseId(seed, horse.id),
     phenotype,
     rabicanoPrevalence: parsed(horse.rabicanoText) ?? undefined,
   });
@@ -221,16 +225,19 @@ function readBatch(client, afterId, batchSize, horseIds) {
 }
 
 /**
- * @param {{ client?: object, apply?: boolean, batchSize?: number, horseIds?: number[]|null, log?: (msg: string) => void }} [options]
+ * @param {{ seed: string, client?: object, apply?: boolean, batchSize?: number,
+ *   horseIds?: number[]|null, log?: (msg: string) => void }} options
  * @returns {Promise<object>} the summary
  */
 export async function backfillAppearancePigment({
+  seed,
   client = prisma,
   apply = false,
   batchSize = 200,
   horseIds = null,
   log = console.log,
-} = {}) {
+}) {
+  requireSeed(seed, 'backfillAppearancePigment');
   const summary = emptySummary(apply);
   let afterId = 0;
   for (;;) {
@@ -241,7 +248,7 @@ export async function backfillAppearancePigment({
     afterId = horses[horses.length - 1].id;
     for (const horse of horses) {
       summary.scanned++;
-      const record = await planHorse(client, horse, summary);
+      const record = await planHorse(client, horse, seed, summary);
       if (record === null || !apply) {
         continue;
       }
@@ -320,20 +327,56 @@ export function applyConfirmation({ argv, databaseUrl }) {
   return { apply, ok: true, message: `--apply confirmed: writing to ${where}.` };
 }
 
+/** The text after `--seed=`, or null when it is missing or blank. */
+export function seedFrom(argv) {
+  const seed = argv.find(arg => arg.startsWith('--seed='))?.slice('--seed='.length);
+  return seed?.trim() ? seed : null;
+}
+
+/** Throws unless `seed` is a text that is not blank. */
+export function requireSeed(seed, caller) {
+  if (typeof seed !== 'string' || seed.trim() === '') {
+    throw new TypeError(`${caller}: a seed is required`);
+  }
+}
+
+/** What a draw is made from in place of the public horse number alone. */
+export const seededHorseId = (seed, horseId) => `${seed}:${horseId}`;
+
+/**
+ * The guard of every appearance script that draws: a seed for any run, then
+ * applyConfirmation for a write. The message never holds the seed.
+ *
+ * @param {{ argv: string[], databaseUrl: unknown }} input
+ * @returns {{ apply: boolean, ok: boolean, seed: string|null, message: string }}
+ */
+export function seededRunConfirmation({ argv, databaseUrl }) {
+  const seed = seedFrom(argv);
+  const confirmation = applyConfirmation({ argv, databaseUrl });
+  return seed === null
+    ? {
+        ...confirmation,
+        ok: false,
+        seed,
+        message:
+          'Refusing to run without --seed=<text>: use the same secret text for every run on this database.',
+      }
+    : { ...confirmation, seed };
+}
+
 async function main() {
-  const confirmation = applyConfirmation({
+  const { ok, apply, seed, message } = seededRunConfirmation({
     argv: process.argv.slice(2),
     databaseUrl: process.env.DATABASE_URL,
   });
-  console.log(confirmation.message);
-  if (!confirmation.ok) {
+  console.log(message);
+  if (!ok) {
     process.exitCode = 1;
     await prisma.$disconnect();
     return;
   }
-  const { apply } = confirmation;
   try {
-    const summary = await backfillAppearancePigment({ apply });
+    const summary = await backfillAppearancePigment({ seed, apply });
     if (summary.failed > 0) {
       process.exitCode = 1;
     }

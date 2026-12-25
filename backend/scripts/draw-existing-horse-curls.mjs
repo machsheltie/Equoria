@@ -53,7 +53,13 @@ import {
   produceGameteCopy,
 } from '../modules/horses/services/appearanceMeiosis.mjs';
 import { linkageModes } from '../modules/horses/services/appearanceRecombinationMap.mjs';
-import { applyConfirmation } from './backfill-appearance-pigment.mjs';
+import {
+  requireSeed,
+  seededHorseId,
+  seededRunConfirmation,
+} from './backfill-appearance-pigment.mjs';
+
+export { seedFrom } from './backfill-appearance-pigment.mjs';
 
 const curlyBreedName = 'American Bashkir Curly';
 /** The chromosome of both curl genes; it holds no other appearance gene. */
@@ -93,12 +99,6 @@ function emptySummary(apply) {
 /** True when a write failed or a horse was listed: the command exits with 1. */
 export function needsAttention(summary) {
   return summary.failed > 0 || problemLists.some(list => summary[list].length > 0);
-}
-
-/** The text after `--seed=`, or null when it is missing or blank. */
-export function seedFrom(argv) {
-  const seed = argv.find(arg => arg.startsWith('--seed='))?.slice('--seed='.length);
-  return seed?.trim() ? seed : null;
 }
 
 /** Every horse of the breed and all their descendants (UNION ends a parent loop). */
@@ -194,7 +194,7 @@ async function parentGenome(client, parentId, settled, apply) {
 /** A foal's chromosome 11 (null when it has no curl gene), or undefined when a parent is not settled. */
 async function inheritedCurls(client, horse, { seed, settled, apply }) {
   const gametes = [];
-  const random = seededHairRandom(`${seed}:${horse.id}`, 'inheritedCurls');
+  const random = seededHairRandom(seededHorseId(seed, horse.id), 'inheritedCurls');
   for (const [copyId, parentId] of [
     ['sire', horse.sireId],
     ['dam', horse.damId],
@@ -262,7 +262,7 @@ async function settleHorse(client, horse, { seed, settled, apply, summary, log }
     ? await inheritedCurls(client, horse, { seed, settled, apply })
     : founderCurlChromosome(
         horse.breedName,
-        seededHairRandom(`${seed}:${horse.id}`, 'founderCurls'),
+        seededHairRandom(seededHorseId(seed, horse.id), 'founderCurls'),
       );
   if (drawn === undefined) {
     summary.parentUnresolvedIds.push(horse.id);
@@ -318,9 +318,7 @@ export async function drawExistingHorseCurls({
   horseIds = null,
   log = console.log,
 }) {
-  if (typeof seed !== 'string' || seed.trim() === '') {
-    throw new TypeError('drawExistingHorseCurls: a seed is required');
-  }
+  requireSeed(seed, 'drawExistingHorseCurls');
   let summary = await runOnce({ client, seed, apply: false, horseIds, log });
   if (apply) {
     summary =
@@ -333,20 +331,17 @@ export async function drawExistingHorseCurls({
 }
 
 async function main() {
-  const argv = process.argv.slice(2);
-  const seed = seedFrom(argv);
-  const confirmation = applyConfirmation({ argv, databaseUrl: process.env.DATABASE_URL });
-  console.log(
-    seed === null
-      ? 'Refusing to run without --seed=<text>: use the same secret text for every run on this database.'
-      : confirmation.message,
-  );
+  const { ok, apply, seed, message } = seededRunConfirmation({
+    argv: process.argv.slice(2),
+    databaseUrl: process.env.DATABASE_URL,
+  });
+  console.log(message);
   try {
-    if (seed === null || !confirmation.ok) {
+    if (!ok) {
       process.exitCode = 1;
       return;
     }
-    const summary = await drawExistingHorseCurls({ seed, apply: confirmation.apply });
+    const summary = await drawExistingHorseCurls({ seed, apply });
     if (needsAttention(summary)) {
       process.exitCode = 1;
     }

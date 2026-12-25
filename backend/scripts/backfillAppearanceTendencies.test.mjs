@@ -27,6 +27,9 @@ import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
 const stamp = `s4backfill_${Date.now()}`;
+const seed = `${stamp}seed`;
+/** What a draw is made from: the secret seed and the horse's number (Equoria-8xxnf.40). */
+const drawId = id => `${seed}:${id}`;
 const bay = { ...fixtureColor().colorGenotype, E_Extension: 'E/e', A_Agouti: 'A/a' };
 const ids = {};
 let breed;
@@ -64,7 +67,13 @@ const rows = async () =>
   );
 
 const run = (options = {}) =>
-  backfillAppearanceTendencies({ horseIds: Object.values(ids), log: () => {}, batchSize: 2, ...options });
+  backfillAppearanceTendencies({
+    seed,
+    horseIds: Object.values(ids),
+    log: () => {},
+    batchSize: 2,
+    ...options,
+  });
 
 const currentRecord = {
   recordVersion: 1,
@@ -135,7 +144,7 @@ describe('backfill-appearance-tendencies', () => {
       const horse = before[label];
       expect(after[label].appearanceTendencies).toEqual(
         buildLegacySeedTendencyRecord({
-          horseId: horse.id,
+          horseId: drawId(horse.id),
           breedMeans: appearanceTendencyMeans,
           colorGenotype: horse.colorGenotype,
           phenotype: horse.phenotype,
@@ -259,7 +268,12 @@ describe('backfill-appearance-tendencies: waiting foals and changed breed means'
     const [sire, dam] = [await tendenciesOf(late.sire), await tendenciesOf(late.dam)];
     expect(readAppearanceTendencyRecord(sire).state).toBe('current');
     expect(await tendenciesOf(late.foal)).toEqual(
-      buildLateInheritedTendencyRecord({ horseId: late.foal, sireTendencies: sire, damTendencies: dam }),
+      buildLateInheritedTendencyRecord({
+        horseId: drawId(late.foal),
+        sireTendencies: sire,
+        damTendencies: dam,
+        allowedAgoutiPairs: breed.breedGeneticProfile.allowedAlleles.A_Agouti,
+      }),
     );
     expect(readAppearanceTendencyRecord(await tendenciesOf(late.foal)).state).toBe('current');
     expect(await tendenciesOf(late.stuckFoal)).toEqual(waitingRecord);
@@ -359,14 +373,15 @@ describe('backfill-appearance-tendencies: a waiting foal’s pigment uses the in
     const stored = await prisma.horse.findUnique({ where: { id: kin.foal }, select: { appearanceTendencies: true } });
     expect(stored.appearanceTendencies).toEqual(
       buildLateInheritedTendencyRecord({
-        horseId: kin.foal,
+        horseId: drawId(kin.foal),
         sireTendencies: sireRecord,
         damTendencies: damRecord,
         relatedness,
+        allowedAgoutiPairs: breed.breedGeneticProfile.allowedAlleles.A_Agouti,
       }),
     );
     const pigmentBackfillRule = buildLateInheritedPigmentBlock({
-      horseId: kin.foal,
+      horseId: drawId(kin.foal),
       sirePigment: sireRecord.pigment,
       damPigment: damRecord.pigment,
       relatedness,
@@ -376,11 +391,92 @@ describe('backfill-appearance-tendencies: a waiting foal’s pigment uses the in
     // Ignoring the inbreeding would have given a different block.
     expect(stored.appearanceTendencies.pigment).not.toEqual(
       buildLateInheritedPigmentBlock({
-        horseId: kin.foal,
+        horseId: drawId(kin.foal),
         sirePigment: sireRecord.pigment,
         damPigment: damRecord.pigment,
         relatedness: { sireInbreeding: 0, damInbreeding: 0 },
       }),
     );
+  });
+});
+
+// Equoria-8xxnf.37 review-1 Minor 2, settled in Equoria-8xxnf.40: a foal
+// finished late follows its breed's own Agouti pairs, as one born later does.
+describe('backfill-appearance-tendencies: a waiting foal stays inside its breed’s bands', () => {
+  const waitingRecord = buildInheritedTendencyRecord({ sireTendencies: null, damTendencies: null });
+  const ownIds = [];
+  let ownBreed;
+  let foal;
+
+  const setAgoutiPairs = pairs =>
+    prisma.breed.update({
+      where: { id: ownBreed.id },
+      data: {
+        breedGeneticProfile: {
+          ...breed.breedGeneticProfile,
+          allowedAlleles: { ...breed.breedGeneticProfile.allowedAlleles, A_Agouti: pairs },
+        },
+      },
+    });
+
+  async function bandHorse(label, tendencies, sireId = null, damId = null) {
+    const horse = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        ...fixtureColor(),
+        name: `${stamp}_band_${label}`,
+        sex: 'Mare',
+        age: 4,
+        breedId: ownBreed.id,
+        dateOfBirth: gameCalendarDate(new Date(), 0),
+      }),
+    });
+    ownIds.push(horse.id);
+    await prisma.$executeRaw`
+      UPDATE horses
+      SET "appearanceTendencies" = ${JSON.stringify(tendencies)}::jsonb,
+          "sireId" = ${sireId}::int, "damId" = ${damId}::int
+      WHERE id = ${horse.id}
+    `;
+    return horse.id;
+  }
+
+  const storedRecord = async () => (await prisma.horse.findUnique({ where: { id: foal } })).appearanceTendencies;
+
+  beforeAll(async () => {
+    ownBreed = await prisma.breed.create({ data: { name: `${stamp}_bands`, breedGeneticProfile: {} } });
+    // Both parents lie far inside the seal brown band, which the foal's breed does not have.
+    const parent = { ...currentRecord, values: { ...currentRecord.values, bayBlackDistribution: 950 } };
+    const [sireId, damId] = [await bandHorse('sire', parent), await bandHorse('dam', parent)];
+    foal = await bandHorse('foal', waitingRecord, sireId, damId);
+  }, 60000);
+
+  afterAll(async () => {
+    const { count } = await prisma.horse.deleteMany({ where: { id: { in: ownIds } } });
+    expect(count).toBe(ownIds.length);
+    await prisma.breed.delete({ where: { id: ownBreed.id } });
+  });
+
+  it('is skipped when the breed’s Agouti pairs change between the read and the write', async () => {
+    await setAgoutiPairs(['a/a', 'A/a', 'A/A', 'At/a']);
+    const racingClient = {
+      $queryRaw: async (...args) => {
+        const batch = await prisma.$queryRaw(...args);
+        await setAgoutiPairs(['a/a', 'A/a', 'A/A']);
+        return batch;
+      },
+      $executeRaw: (...args) => prisma.$executeRaw(...args),
+      horse: prisma.horse,
+    };
+    const summary = await run({ apply: true, client: racingClient, horseIds: [foal] });
+    expect(summary).toMatchObject({ lateInherited: 1, written: 0, changedDuringRun: 1 });
+    expect(await storedRecord()).toEqual(waitingRecord);
+  });
+
+  it('is given a black spread its breed can show, whatever its parents have', async () => {
+    await setAgoutiPairs(['a/a', 'A/a', 'A/A']);
+    expect(await run({ apply: true, horseIds: [foal] })).toMatchObject({ lateInherited: 1, written: 1 });
+    const { bayBlackDistribution } = (await storedRecord()).values;
+    expect(bayBlackDistribution).toBeGreaterThanOrEqual(350);
+    expect(bayBlackDistribution).toBeLessThanOrEqual(650);
   });
 });

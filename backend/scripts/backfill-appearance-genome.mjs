@@ -7,7 +7,9 @@
  * appearanceGenomeRecord.mjs).
  *
  *   - Dry run by default: reads everything, writes nothing, prints the summary.
- *     `--apply` writes.
+ *     `--apply` writes, and only together with `--confirm-database=<name>`
+ *     naming the database it would write to (the pigment backfill's guard).
+ *     No seed: the record follows from the horse's own genes, nothing is drawn.
  *   - Never touches `colorGenotype` or any other column. A horse whose genotype
  *     cannot be converted without loss gets a `quarantined` record (no genome,
  *     the reasons kept), and its genotype stays exactly as it was.
@@ -19,9 +21,10 @@
  *
  * Usage (DATABASE_URL picks the database; without it, backend/.env):
  *   node backend/scripts/backfill-appearance-genome.mjs            # dry run
- *   node backend/scripts/backfill-appearance-genome.mjs --apply
+ *   node backend/scripts/backfill-appearance-genome.mjs --apply --confirm-database=<name>
  *
- * Prints counts and horse ids only: never a database address or a genotype.
+ * Prints counts and horse ids, and for --apply the target database's host and
+ * name: never credentials or a genotype.
  */
 
 import { fileURLToPath } from 'node:url';
@@ -30,6 +33,7 @@ import {
   buildAppearanceGenomeRecord,
   readAppearanceGenomeRecord,
 } from '../modules/horses/index.mjs';
+import { applyConfirmation } from './backfill-appearance-pigment.mjs';
 
 const listedIdLimit = 50;
 
@@ -179,7 +183,16 @@ export async function backfillAppearanceGenomes({
 }
 
 async function main() {
-  const apply = process.argv.includes('--apply');
+  const { ok, apply, message } = applyConfirmation({
+    argv: process.argv.slice(2),
+    databaseUrl: process.env.DATABASE_URL,
+  });
+  console.log(message);
+  if (!ok) {
+    process.exitCode = 1;
+    await prisma.$disconnect();
+    return;
+  }
   try {
     const summary = await backfillAppearanceGenomes({ apply });
     if (summary.failed > 0) {

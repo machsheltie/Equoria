@@ -248,7 +248,7 @@ const shownFlagBounds = Object.freeze({
  * there does the split leave the average in place; any other mean, no evidence,
  * or a side the mean cannot reach takes the free draw.
  */
-function drawShownModifier({ value, status }, evidence, rng) {
+export function drawShownModifier({ value, status }, evidence, rng) {
   const bounds = status === 'derived' ? shownFlagBounds[evidence] : undefined;
   if (bounds) {
     try {

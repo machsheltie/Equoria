@@ -33,6 +33,9 @@ import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
 const stamp = `markingsBackfill${Date.now()}`;
+const seed = `${stamp}seed`;
+/** What a draw is made from: the secret seed and the horse's number (Equoria-8xxnf.40). */
+const drawId = id => `${seed}:${id}`;
 const ids = {};
 let breed;
 
@@ -95,7 +98,7 @@ const rows = async (scope = ids) =>
   );
 
 const run = (options = {}) =>
-  backfillAppearanceMarkings({ horseIds: Object.values(ids), log: () => {}, batchSize: 3, ...options });
+  backfillAppearanceMarkings({ seed, horseIds: Object.values(ids), log: () => {}, batchSize: 3, ...options });
 
 const withBlocks = buildFoundationOrdinaryWhite({
   markingBias: null,
@@ -204,7 +207,7 @@ describe('backfill-appearance-markings', () => {
       expect(savedWords(read.record.development)).toEqual(words);
       expect(after[label].appearanceTendencies).toMatchObject(
         buildLegacySeedOrdinaryWhite({
-          horseId: ids[label],
+          horseId: drawId(ids[label]),
           markingBias: breed.breedGeneticProfile.markingBias,
           colorGenotype: after[label].colorGenotype,
           phenotype: after[label].phenotype,
@@ -220,7 +223,7 @@ describe('backfill-appearance-markings', () => {
   it('a waiting foal inherits from its parents’ new blocks with the late, seeded rule', async () => {
     const after = await rows();
     const expected = buildLateInheritedOrdinaryWhite({
-      horseId: ids.foal,
+      horseId: drawId(ids.foal),
       sireBlock: after.blazeStockings.appearanceTendencies.ordinaryWhite,
       damBlock: after.plain.appearanceTendencies.ordinaryWhite,
       colorGenotype: after.foal.colorGenotype,
@@ -272,7 +275,7 @@ describe('stored blocks this code cannot read', () => {
     expect(read.record.values).toEqual(fourValues);
     expect(read.ignoredOrdinaryWhite.map(problem => problem.code)).toContain('wrongOrdinaryWhiteModelVersion');
     for (const apply of [false, true]) {
-      const summary = await backfillAppearanceMarkings({ horseIds: [kept.futureBlocks], log: () => {}, apply });
+      const summary = await backfillAppearanceMarkings({ seed, horseIds: [kept.futureBlocks], log: () => {}, apply });
       expect(summary).toMatchObject({
         scanned: 1,
         unreadableBlocksKept: 1,
@@ -329,7 +332,12 @@ describe('a foal waiting on a parent whose block can never become current', () =
 
   it('is finished with the stuck parent stood in for, and the stuck parent is left as it is', async () => {
     const before = await rows(line);
-    const summary = await backfillAppearanceMarkings({ horseIds: Object.values(line), log: () => {}, apply: true });
+    const summary = await backfillAppearanceMarkings({
+      seed,
+      horseIds: Object.values(line),
+      log: () => {},
+      apply: true,
+    });
     expect(summary).toMatchObject({
       scanned: 3,
       alreadyHasBlocks: 2,

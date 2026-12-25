@@ -391,16 +391,29 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
 | `backfill-appearance-pigment`    | Left alone. Adds only a missing pigment block.                                                                                                                           |
 | `backfill-appearance-markings`   | Left alone. Adds only missing white and marking blocks.                                                                                                                  |
 | `backfill-appearance-hair`       | Left alone. Adds only a missing hair block, which does not depend on the coat.                                                                                           |
-| Shade alignment                  | Not in the repository yet (Equoria-8xxnf.40, which adds its command here). Planned to correct the hidden shade, not the white markings.                                  |
+| `align-appearance-shades`        | **Corrected** where the hidden shade, black spread, sooty, pangare or flaxen is not the one the coat shows. Everything else, white markings included, is left alone.     |
 | `draw-existing-horse-curls`      | Left alone. Draws curl genes where there are none; needs the **same** `--seed` as before.                                                                                |
 
-- The genome and tendency scripts print no database name and do not ask for one.
-  Run the compare of step 5 right before them, in the same window. The others need
-  `--apply --confirm-database=<live name>`.
-- So a restored horse whose tendencies, pigment or markings were filled in from the
-  wrong coat **stays wrong in its hidden records**, and no script here repairs that.
-  Record those ids on the bead. The new release reads these records, so it does not
-  go out until they are settled.
+- Run each like this, first without the last two options (a dry run). Leave
+  `--seed` out for the genome script only: it draws nothing.
+
+  ```bash
+  node backend/scripts/align-appearance-shades.mjs --seed="$seed" --apply --confirm-database=<live name>
+  ```
+
+- **The seed is secret and the same for every script and every run on one
+  database.** This code is public, so a draw made from the horse's number alone
+  could be worked out by anyone. The seed is kept in the vault: never on a bead, in
+  a log or in this file. A script that draws stops without it. The hair script does
+  not take one yet (Equoria-8xxnf.16.2).
+- The shade script exits with 1 when it lists a horse. `missingIds`,
+  `quarantinedIds` and `unreadableIds` have no usable hidden record;
+  `unreachableIds` could not be fitted to their coat. Settle them before the new
+  release goes out.
+- A restored horse whose **white markings** were filled in from the wrong coat stays
+  wrong in its hidden record, and no script here repairs that. Record those ids on
+  the bead. The new release reads these records, so it does not go out until they
+  are settled.
 - Once the new release is live, run none of these for real: a rebuilt record could
   change a coat a player has already seen. Do the dry runs, and if one has anything
   to write, stop and record it on the bead.
