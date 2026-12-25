@@ -145,6 +145,8 @@ export interface SeedOwnedHorsesOptions {
    * "HORSE-LIST VISIBILITY" note above.
    */
   requireHorseListVisibility?: boolean;
+  /** Register each persisted horse for cleanup before any verification can fail. */
+  onCreated?: (horse: SeededHorse) => void;
 }
 
 type CreatedHorse = { id: number; name: string; sex: string };
@@ -331,14 +333,16 @@ export async function seedOwnedHorses(
   options: SeedOwnedHorsesOptions = {}
 ): Promise<SeededHorse[]> {
   expect(horses.length, 'seedOwnedHorses needs at least one horse to seed').toBeGreaterThan(0);
-  const { requireHorseListVisibility = true } = options;
+  const { requireHorseListVisibility = true, onCreated } = options;
 
   const userId = await resolveSessionUserId(session);
   const createHorseFromRequest = await getCreateHorseFromRequest();
 
   const seeded: SeededHorse[] = [];
   for (const horse of horses) {
-    seeded.push(await createOwnedHorse(createHorseFromRequest, userId, horse));
+    const created = await createOwnedHorse(createHorseFromRequest, userId, horse);
+    seeded.push(created);
+    onCreated?.(created);
   }
 
   for (const horse of seeded) {

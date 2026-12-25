@@ -180,24 +180,28 @@ test.describe('Trait Display — Genetics tab (Equoria-2xa8l)', () => {
     }
 
     const session = await createAuthedSession(browser);
-    let horseId: number | undefined;
+    let cleanupHorseId: number | undefined;
     try {
       // Open the fixture directly by ID, so the stable's cached list is irrelevant.
       const horse = await seedOwnedHorse(
         session,
         { breedId, name: `Trait Details ${Date.now()}`, sex: 'mare', age: 4 },
-        { requireHorseListVisibility: false }
+        {
+          requireHorseListVisibility: false,
+          onCreated: (horse) => {
+            cleanupHorseId = horse.id;
+          },
+        }
       );
-      horseId = horse.id;
       await prisma.$transaction([
         prisma.horse.update({
-          where: { id: horseId },
+          where: { id: horse.id },
           data: { epigeneticModifiers: { positive: ['adaptable'], negative: [], hidden: [] } },
         }),
       ]);
 
       const page = await session.context.newPage();
-      await openGeneticsTab(page, horseId);
+      await openGeneticsTab(page, horse.id);
 
       const card = page.getByTestId('trait-card').first();
       await expect(card).toBeVisible();
@@ -215,8 +219,8 @@ test.describe('Trait Display — Genetics tab (Equoria-2xa8l)', () => {
       try {
         await session.context.close();
       } finally {
-        if (horseId !== undefined) {
-          await prisma.$transaction([prisma.horse.delete({ where: { id: horseId } })]);
+        if (cleanupHorseId !== undefined) {
+          await prisma.$transaction([prisma.horse.delete({ where: { id: cleanupHorseId } })]);
         }
       }
     }
