@@ -33,9 +33,15 @@ export const rosterViewSpent: Record<RosterView, string> = {
   'breedable-mares': 'No mare is ready to breed right now.',
 };
 
-export function useRosterArrival(horses: HorseListItemDto[] | undefined) {
+/**
+ * `show` is what this player may see of the address (useRosterView): until the page has
+ * written over it, the address itself can still be another player's. Left out, the
+ * address is read.
+ */
+export function useRosterArrival(horses: HorseListItemDto[] | undefined, show?: string | null) {
   const [params, setParams] = useSearchParams();
-  const view = rosterViews.find((v) => v === params.get('show')) ?? null;
+  const asked = show === undefined ? params.get('show') : show;
+  const view = rosterViews.find((v) => v === asked) ?? null;
 
   const profile = useProfile();
   // Each read runs only for the view that counts from it.
