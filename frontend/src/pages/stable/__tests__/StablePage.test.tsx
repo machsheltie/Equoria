@@ -531,6 +531,25 @@ describe("the player's own barns", () => {
     expect(panel()).toHaveAccessibleName('Show String');
   });
 
+  it.each([
+    ['another tab', () => userEvent.click(tab('Mares')), '/?barn=mares', ['Elm', 'Aster']],
+    ['All', () => userEvent.click(tab('All')), '/', byAge],
+    ['another page', () => go('/world'), '/world', []],
+  ])('that answer late take nobody back who chose %s', async (_what, choose, address, names) => {
+    const barns = later();
+    serve({ barns: barns.answer });
+    open('/?barn=20');
+    await waitFor(() => expect(plate()).toContain('5 horses'));
+    expect(screen.getByText('Loading your horses')).toBeInTheDocument();
+    await choose();
+    await waitFor(() => expect(seen.address).toBe(address));
+    await barns.come(barnsWith([4, 1]));
+    await waitFor(() => expect(cards()).toEqual(names));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(seen.address).toBe(address);
+    expect(cards()).toEqual(names);
+  });
+
   it('say how a horse comes in when they are empty', async () => {
     serve({ barns: barnsWith([]) });
     open('/?barn=20');

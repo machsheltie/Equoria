@@ -4,7 +4,7 @@
  * same computer, the keyboard, and how soon a large stable is there. What needs odd or
  * late answers is in stable-page.spec.ts.
  */
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Response } from '@playwright/test';
 import { giveBarnSpaces } from './fixtures/barnSpaces';
 import { seedOwnedHorses } from './fixtures/ownedHorses';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -45,7 +45,8 @@ const test = base.extend<object, { few: SeededPlayerSession; many: SeededPlayerS
   ],
   many: [
     async ({ browser }, use) => {
-      const player = await playerWith(browser, 200);
+      // One more than the server sends at once.
+      const player = await playerWith(browser, 201);
       await use(player);
       await player.context.close();
     },
@@ -412,10 +413,33 @@ test('stands on the night from its first moment, also through an old link', asyn
   }
 });
 
-test('200 horses are all there, about as soon as 12', async ({ page, few, many }, info) => {
+test('201 horses are all there, each once, about as soon as 12', async ({
+  page,
+  few,
+  many,
+}, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  const lists: Response[] = [];
+  page.on('response', (answer) => {
+    if (new URL(answer.url()).pathname === '/api/v1/horses') lists.push(answer);
+  });
   const time = async (player: SeededPlayerSession, count: number) => {
+    lists.length = 0;
     await signIn(page, player);
+    await expect(cards(page)).toHaveCount(count);
+    const links = await cards(page).evaluateAll((all) => all.map((a) => a.getAttribute('href')));
+    expect(new Set(links).size).toBe(count);
+    // The oldest of them, so the last the server sends.
+    expect(links).toContain(`/horses/${player.starterHorseId}`);
+    const parts = await Promise.all(
+      lists.map(async (answer) => ({
+        isFirst: !new URL(answer.url()).searchParams.has('cursor'),
+        count: ((await answer.json()) as { data: unknown[] }).data.length,
+      }))
+    );
+    expect(parts).toContainEqual({ isFirst: true, count: Math.min(count, 200) });
+    expect(parts.some(({ isFirst }) => !isFirst)).toBe(count > 200);
+    if (count > 200) expect(parts).toContainEqual({ isFirst: false, count: count - 200 });
     const times: number[] = [];
     for (let turn = 0; turn < 4; turn += 1) {
       await page.goto('/bank');
@@ -434,9 +458,9 @@ test('200 horses are all there, about as soon as 12', async ({ page, few, many }
     return Math.min(...times);
   };
   const small = await time(few, 12);
-  const large = await time(many, 200);
-  info.annotations.push({ type: 'speed', description: `12: ${small} ms, 200: ${large} ms` });
-  console.log(`stable page speed: 12 horses ${small} ms, 200 horses ${large} ms`);
+  const large = await time(many, 201);
+  info.annotations.push({ type: 'speed', description: `12: ${small} ms, 201: ${large} ms` });
+  console.log(`stable page speed: 12 horses ${small} ms, 201 horses ${large} ms`);
   // The test game is not the built one, so this only catches a page that has become slow.
   expect(large).toBeLessThan(5000);
 });
