@@ -103,7 +103,10 @@ const LeaderboardTable = ({
           data-testid="table-header"
           role="row"
         >
-          <div className="flex-shrink-0 w-10" role="columnheader">
+          <div
+            className={isClubBoard ? 'leaderboard-rank' : 'flex-shrink-0 w-10'}
+            role="columnheader"
+          >
             Rank
           </div>
           {!isClubBoard && (

@@ -1,0 +1,4 @@
+.leaderboard-tabs {
+  /* Keep the focus ring inside the scroll container's clipping edge. */
+  padding: 2px;
+}

@@ -483,7 +483,7 @@ function secondaryStatsOf(board, period, row, percent) {
  * One page of a board, with its total, as page entries. The page, the total and the names
  * are read from one snapshot.
  *
- * @param {string} boardName - one of boardNames.
+ * @param {string} boardName - a key in boards, including clubWins.
  * @param {'overall'|'monthly'} period
  * @param {{ take: number, skip: number }} window
  * @param {{ discipline?: string, now?: Date, client?: object }} [options] - discipline for

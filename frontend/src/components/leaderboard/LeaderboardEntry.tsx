@@ -226,7 +226,7 @@ const LeaderboardEntryComponent = ({
       tabIndex={isClickable ? 0 : undefined}
     >
       {/* Rank Badge */}
-      <div className="flex-shrink-0">
+      <div className={isClubRow ? 'leaderboard-rank' : 'flex-shrink-0'}>
         <RankBadge rank={entry.rank} size="medium" />
       </div>
 

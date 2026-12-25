@@ -234,21 +234,63 @@ describe('LeaderboardCategorySelector', () => {
   });
 
   describe('Loading State', () => {
-    it('disables all category buttons when loading', () => {
-      render(<LeaderboardCategorySelector {...defaultProps} isLoading={true} />);
+    it('keeps category tabs usable during and after a board load', async () => {
+      const user = userEvent.setup();
+      function Harness({ loading }: { loading: boolean }) {
+        const [category, setCategory] = useState<LeaderboardCategory>('player-xp');
+        return (
+          <LeaderboardCategorySelector
+            {...defaultProps}
+            selectedCategory={category}
+            onCategoryChange={setCategory}
+            isLoading={loading && category !== 'player-xp'}
+          />
+        );
+      }
+      const { rerender } = render(<Harness loading />);
+      const selector = screen.getByTestId('leaderboard-category-selector');
+      screen.getByRole('tab', { name: 'Player XP' }).focus();
 
-      expect(screen.getByTestId('category-player-xp')).toBeDisabled();
-      expect(screen.getByTestId('category-player-earnings')).toBeDisabled();
-      expect(screen.getByTestId('category-horse-win-rate')).toBeDisabled();
-      expect(screen.getByTestId('category-discipline')).toBeDisabled();
-      expect(screen.getByTestId('category-horse-points')).toBeDisabled();
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByRole('tab', { name: 'Player Earnings', selected: true })).toHaveFocus();
+      expect(selector).toHaveAttribute('aria-busy', 'true');
+      for (const tab of screen.getAllByRole('tab')) expect(tab).toBeEnabled();
+      await user.keyboard('{End}');
+      expect(screen.getByRole('tab', { name: 'Club Wins', selected: true })).toHaveFocus();
+      await user.keyboard('{Home}');
+      expect(screen.getByRole('tab', { name: 'Player XP', selected: true })).toHaveFocus();
+      await user.keyboard('{ArrowRight}');
+      rerender(<Harness loading={false} />);
+      expect(selector).toHaveAttribute('aria-busy', 'false');
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByRole('tab', { name: 'Player Wins', selected: true })).toHaveFocus();
     });
 
-    it('disables all period buttons when loading', () => {
+    it('keeps both period buttons usable when loading', async () => {
+      const user = userEvent.setup();
       render(<LeaderboardCategorySelector {...defaultProps} isLoading={true} />);
 
-      expect(screen.getByTestId('period-overall')).toBeDisabled();
-      expect(screen.getByTestId('period-monthly')).toBeDisabled();
+      expect(screen.getByTestId('period-overall')).toBeEnabled();
+      expect(screen.getByTestId('period-monthly')).toBeEnabled();
+      await user.click(screen.getByTestId('period-monthly'));
+      expect(mockOnPeriodChange).toHaveBeenCalledWith('monthly');
+    });
+
+    it('keeps discipline choices usable when loading', async () => {
+      const user = userEvent.setup();
+      render(
+        <LeaderboardCategorySelector
+          {...defaultProps}
+          selectedCategory="discipline"
+          selectedDiscipline="dressage"
+          isLoading
+        />
+      );
+
+      const select = screen.getByRole('combobox', { name: 'Select discipline' });
+      expect(select).toBeEnabled();
+      await user.selectOptions(select, 'racing');
+      expect(mockOnDisciplineChange).toHaveBeenCalledWith('racing');
     });
   });
 

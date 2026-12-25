@@ -44,8 +44,9 @@ interface TabsContextValue {
   orientation: Orientation;
   activationMode: ActivationMode;
   /** Ordered registry of trigger values, used for roving + arrow nav. */
-  registerTrigger: (value: string, disabled: boolean) => void;
+  registerTrigger: (value: string) => void;
   unregisterTrigger: (value: string) => void;
+  setTriggerDisabled: (value: string, disabled: boolean) => void;
   /** Move focus+selection (automatic) or focus only (manual) to a neighbour. */
   onTriggerKeyDown: (event: React.KeyboardEvent, currentValue: string) => void;
   /** Ref map of trigger value → DOM node, for programmatic focus. */
@@ -122,17 +123,19 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       [value, isControlled, onValueChange]
     );
 
-    const registerTrigger = React.useCallback((triggerValue: string, disabled: boolean) => {
+    const registerTrigger = React.useCallback((triggerValue: string) => {
       if (!orderRef.current.includes(triggerValue)) {
         orderRef.current.push(triggerValue);
       }
-      disabledRef.current.set(triggerValue, disabled);
     }, []);
 
     const unregisterTrigger = React.useCallback((triggerValue: string) => {
       orderRef.current = orderRef.current.filter((v) => v !== triggerValue);
       disabledRef.current.delete(triggerValue);
-      triggerRefs.current.delete(triggerValue);
+    }, []);
+
+    const setTriggerDisabled = React.useCallback((triggerValue: string, disabled: boolean) => {
+      disabledRef.current.set(triggerValue, disabled);
     }, []);
 
     const focusTrigger = React.useCallback(
@@ -188,6 +191,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
         activationMode,
         registerTrigger,
         unregisterTrigger,
+        setTriggerDisabled,
         onTriggerKeyDown,
         triggerRefs,
       }),
@@ -199,6 +203,7 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
         activationMode,
         registerTrigger,
         unregisterTrigger,
+        setTriggerDisabled,
         onTriggerKeyDown,
       ]
     );
@@ -250,16 +255,21 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
       orientation,
       registerTrigger,
       unregisterTrigger,
+      setTriggerDisabled,
       onTriggerKeyDown,
       triggerRefs,
     } = ctx;
     const isActive = activeValue === value;
 
-    // Register in the ordered roving registry; re-run if disabled toggles.
+    // A disabled change must not alter the trigger's place in the navigation order.
     React.useEffect(() => {
-      registerTrigger(value, !!disabled);
+      registerTrigger(value);
       return () => unregisterTrigger(value);
-    }, [value, disabled, registerTrigger, unregisterTrigger]);
+    }, [value, registerTrigger, unregisterTrigger]);
+
+    React.useEffect(() => {
+      setTriggerDisabled(value, disabled);
+    }, [value, disabled, setTriggerDisabled]);
 
     const setRefs = React.useCallback(
       (node: HTMLButtonElement | null) => {

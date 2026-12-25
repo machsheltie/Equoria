@@ -35,6 +35,11 @@
   overflow-wrap: break-word;
 }
 
+.leaderboard-rank {
+  flex-shrink: 0;
+  min-width: 3.5rem;
+}
+
 /* The wins stay at the right, on whichever line they land. */
 .club-standing-row > [data-testid='primary-stat'] {
   margin-left: auto;

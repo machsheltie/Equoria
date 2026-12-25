@@ -188,6 +188,45 @@ describe('CanonicalTabs — uncontrolled mode', () => {
 // ─── (e) Keyboard navigation ──────────────────────────────────────────────────
 
 describe('CanonicalTabs — keyboard navigation', () => {
+  it('keeps focus targets and order when all or some triggers toggle disabled', async () => {
+    const user = userEvent.setup();
+    const tabs = (disableAll = false, disableMiddle = false) => (
+      <Tabs defaultValue="alpha">
+        <TabsList>
+          <TabsTrigger value="alpha" disabled={disableAll}>
+            Alpha
+          </TabsTrigger>
+          <TabsTrigger value="beta" disabled={disableAll || disableMiddle}>
+            Beta
+          </TabsTrigger>
+          <TabsTrigger value="gamma" disabled={disableAll}>
+            Gamma
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    );
+    const { rerender } = render(tabs());
+    const alpha = screen.getByRole('tab', { name: 'Alpha' });
+    const beta = screen.getByRole('tab', { name: 'Beta' });
+    const gamma = screen.getByRole('tab', { name: 'Gamma' });
+
+    rerender(tabs(true));
+    rerender(tabs());
+    alpha.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(beta).toHaveFocus();
+    expect(beta).toHaveAttribute('aria-selected', 'true');
+
+    alpha.focus();
+    rerender(tabs(false, true));
+    await user.keyboard('{ArrowRight}');
+    expect(gamma).toHaveFocus();
+    rerender(tabs());
+    await user.keyboard('{Home}{ArrowRight}');
+    expect(beta).toHaveFocus();
+    expect(beta).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('ArrowRight moves focus to next tab', async () => {
     // Suppress Radix roving-focus act() warning (see GoldTabs.test.tsx comment)
     const errorSpy = vi

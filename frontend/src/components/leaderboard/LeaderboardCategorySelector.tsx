@@ -4,8 +4,8 @@
  * Provides category tabs, time period filter, and discipline selector
  * for the leaderboards page.
  *
- * Category tabs use the canonical Radix-backed Tabs (CanonicalTabs underline
- * variant — DECISIONS.md §6, Equoria-o5hub.11). Radix supplies the tab
+ * Category tabs use the canonical Tabs (CanonicalTabs underline
+ * variant — DECISIONS.md §6, Equoria-o5hub.11). Tabs supplies the
  * accessibility semantics, selection state, and arrow-key navigation; the
  * component stays controlled via selectedCategory + onCategoryChange. The
  * time-period row is intentionally NOT tabs — it is a button-group filter
@@ -18,6 +18,7 @@ import { useEffect, useRef } from 'react';
 import { DISCIPLINES } from '../../lib/utils/training-utils';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
 import { Select } from '@/components/ui/form';
+import './LeaderboardCategorySelector.css';
 
 /**
  * The boards of the leaderboard redesign (Equoria-y3nia, owner rulings q10, q11,
@@ -109,8 +110,8 @@ const PERIODS: TimePeriod[] = ['overall', 'monthly'];
  * - Ten category tabs (CanonicalTabs underline variant, controlled)
  * - Overall and Monthly period buttons
  * - Discipline dropdown (visible only for discipline category)
- * - Loading state that disables all controls
- * - Radix-provided tablist/tab semantics + arrow-key navigation
+ * - Controls remain available while the board loads
+ * - Tablist/tab semantics + arrow-key navigation
  * - Responsive horizontal scroll on mobile (CanonicalTabs overflow handling)
  */
 const LeaderboardCategorySelector = ({
@@ -137,20 +138,16 @@ const LeaderboardCategorySelector = ({
     <div
       className={`glass-panel rounded-lg p-4 ${className}`}
       data-testid="leaderboard-category-selector"
+      aria-busy={isLoading}
     >
-      {/* Category Tabs — canonical Radix tabs, controlled by the parent page */}
+      {/* Category tabs are controlled by the parent page. */}
       <Tabs
         value={selectedCategory}
         onValueChange={(value) => onCategoryChange(value as LeaderboardCategory)}
       >
-        <TabsList ref={tabStrip} aria-label="Leaderboard categories">
+        <TabsList ref={tabStrip} className="leaderboard-tabs" aria-label="Leaderboard categories">
           {CATEGORIES.map((category) => (
-            <TabsTrigger
-              key={category}
-              value={category}
-              disabled={isLoading}
-              data-testid={`category-${category}`}
-            >
+            <TabsTrigger key={category} value={category} data-testid={`category-${category}`}>
               {categoryLabels[category]}
             </TabsTrigger>
           ))}
@@ -170,7 +167,6 @@ const LeaderboardCategorySelector = ({
                   id="discipline-select"
                   value={selectedDiscipline || ''}
                   onChange={(e) => onDisciplineChange?.(e.target.value)}
-                  disabled={isLoading}
                   className="md:w-64"
                   data-testid="discipline-selector"
                   aria-label="Select discipline"
@@ -195,12 +191,11 @@ const LeaderboardCategorySelector = ({
             <button
               key={period}
               onClick={() => onPeriodChange(period)}
-              disabled={isLoading}
               className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
                 isActive
                   ? 'bg-[var(--status-info)] text-[var(--text-primary)]'
                   : 'bg-[rgba(15,35,70,0.5)] text-slate-400 hover:bg-[rgba(37,99,235,0.2)]'
-              } ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+              }`}
               data-testid={`period-${period}`}
               aria-pressed={isActive}
             >
