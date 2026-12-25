@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as StatePill from '../statePill';
 import { statePill } from '../statePill';
 import { useStableClock } from '../useStableClock';
-import { card, cards, horse, nowSays, open, seen, serve, screenIs } from './stablePageHelpers';
+import { card, cards, horse, nowSays, open, seen, serve, screenIs, tab } from './stablePageHelpers';
 
 // The real one, counted: each card asks it once each time it is drawn.
 vi.mock('../statePill', async (original) => {
@@ -142,6 +142,22 @@ describe('on coming back to the page', () => {
     expect(card('Aster')).toHaveAccessibleName(/In Foal, 5 days left$/);
     act(() => void comeBack());
     expect(card('Aster')).toHaveAccessibleName(/In Foal, 4 days left/);
+  });
+});
+
+describe('an old needs-care link', () => {
+  it('counts from the moment the cards are drawn for, not from a clock of its own', async () => {
+    serve({ horses: evening() });
+    open('/?show=needs-care');
+    const note = () => screen.getByTestId('roster-arrival');
+    await waitFor(() => expect(note()).toHaveTextContent('Requires Care: 0 of 2'));
+    await wait(2000);
+    // Midnight has passed and the page has not turned yet: no timer ran.
+    vi.setSystemTime(lateEvening + 8 * hour);
+    act(() => tab('Mares').click());
+    await waitFor(() => expect(tab('Mares')).toHaveAttribute('aria-selected', 'true'));
+    expect(note()).toHaveTextContent('Requires Care: 0 of 2');
+    expect(cards()).toEqual([]);
   });
 });
 

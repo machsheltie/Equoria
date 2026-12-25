@@ -258,6 +258,19 @@ describe('once the barns have failed, every later try goes on behind the horses'
     await waitFor(() => expect(cards()).toEqual(['Dune']));
   });
 
+  it('All, though already lit, lets go of the barn in the link that could not be read', async () => {
+    serve({ barns: fails });
+    open('/?barn=20');
+    await allCards();
+    expect(openTab()).toHaveAccessibleName('All');
+    await userEvent.click(tab('All'));
+    await waitFor(() => expect(seen.address).toBe('/'));
+    nowSays({ barns: oneBarn });
+    await tryAgain();
+    expect(await screen.findByRole('heading', { name: 'Your Barns' })).toBeInTheDocument();
+    expect(cards()).toEqual(byAge);
+  });
+
   it('but a barn in the link is waited for through every try, so no other horses show first', async () => {
     const second = later();
     let asked = 0;
