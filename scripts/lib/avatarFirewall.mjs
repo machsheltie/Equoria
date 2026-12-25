@@ -25,6 +25,7 @@
 //   8. Seam call shape (avatarFirewallSeam.mjs): every reviewed seam file calls the grant
 //      seam only as `await grantAttireEntryTx(tx, { ... });` inside its own transaction,
 //      with nothing after it that survives a refusal and no catch that can observe it.
+//   9. Grant access: only reviewed backend files may name the grant or its registration port.
 // Tests (`__tests__`, `tests`, `*.test.*`) are not production files and are never walked.
 
 import fs from 'node:fs';
@@ -65,6 +66,16 @@ export const forbiddenDomains = Object.freeze([
 
 /** Write-seam identifiers a forbidden-domain file may import by name and mention. */
 export const seamIdentifiers = Object.freeze(['grantAttireEntryTx', 'newAttireEntryId']);
+
+// D-08 / X-02: the grant definition, its approved caller and the files that wire them together.
+const reviewedGrantFiles = [
+  'backend/modules/economy/clothiers/controllers/clothiersPurchase.mjs',
+  'backend/modules/economy/clothiers/services/clothiersGrantPort.mjs',
+  'backend/modules/economy/index.mjs',
+  'backend/modules/users/index.mjs',
+  'backend/modules/users/services/attireEntryService.mjs',
+  'backend/app/routers.mjs',
+];
 
 /**
  * Pinned exceptions: an exact string a file may hold although it carries a reserved
@@ -316,8 +327,20 @@ export function checkAvatarFirewall({ repoRoot, seamFiles = reviewedSeamFiles })
     }
   }
 
-  // 4. The wardrobe table and relation, whole backend, outside the protected family.
+  // 4 + 9. Backend-wide wardrobe names and grant references.
+  const allowedGrantFiles = new Set([...reviewedGrantFiles, ...seamFiles]);
   for (const file of production) {
+    const relativeFile = rel(file);
+    if (!allowedGrantFiles.has(relativeFile)) {
+      // Search before masking seam names. The literal name survives an alias or re-export.
+      // This catches mistakes; a name assembled at runtime is outside this check.
+      const code = codeOf(file);
+      for (const hit of code.matchAll(/\b(?:grantAttireEntryTx|registerClothiersGrant)\b/g)) {
+        violations.push(
+          `R6 ${relativeFile}:${lineOf(code, hit.index)} ${hit[0]} may only be named in a reviewed wardrobe grant file`
+        );
+      }
+    }
     if (isProtectedName(file)) {
       continue;
     }

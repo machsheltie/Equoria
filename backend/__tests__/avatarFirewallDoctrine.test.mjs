@@ -11,6 +11,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { checkAvatarFirewall, splitSqlStatements, stripComments } from '../../scripts/lib/avatarFirewall.mjs';
+import {
+  grantAttireEntryTx as portGrant,
+  registerClothiersGrant,
+} from '../modules/economy/clothiers/services/clothiersGrantPort.mjs';
 
 const realRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -42,7 +46,7 @@ const cleanTree = {
   'backend/modules/horses/services/score.mjs': 'export const scoreHorse = horse => horse.points;\n',
   'backend/modules/economy/index.mjs': "export { quote } from './services/shop.mjs';\n",
   'backend/modules/economy/services/shop.mjs':
-    "import { getUser, grantAttireEntryTx } from '../../users/index.mjs';\nexport const quote = async tx => { await grantAttireEntryTx(tx, {}); return getUser(); };\n",
+    "import { getUser } from '../../users/index.mjs';\nexport const quote = () => getUser();\n",
   'backend/modules/users/index.mjs':
     "export { grantAttireEntryTx } from './services/attireEntryService.mjs';\nexport { getUser } from './services/userService.mjs';\nexport { toPublicAvatar } from './rules/avatarPublicView.mjs';\n",
   'backend/modules/users/services/attireEntryService.mjs':
@@ -86,7 +90,7 @@ afterEach(() => {
 });
 
 describe('R6 walk from the forbidden domains', () => {
-  it('passes the clean tree, including the write seam imported through the users barrel', () => {
+  it('passes the clean tree, including a non-cosmetic import through the users barrel', () => {
     expect(run()).toEqual([]);
   });
 
@@ -137,6 +141,61 @@ describe('R6 walk from the forbidden domains', () => {
           "import { toPublicAvatar } from '../../users/index.mjs';\nexport const listAdmins = () => toPublicAvatar({});\n",
       }),
     ).toEqual([]);
+  });
+});
+
+describe('R6 reviewed wardrobe grant references', () => {
+  const shop = 'backend/modules/economy/services/shop.mjs';
+
+  it.each([
+    [
+      'the users barrel',
+      "import { getUser, grantAttireEntryTx } from '../../users/index.mjs';\nexport const quote = async tx => { await grantAttireEntryTx(tx, {}); return getUser(); };\n",
+    ],
+    [
+      'the direct path',
+      "import { grantAttireEntryTx } from '../../users/services/attireEntryService.mjs';\nexport const quote = tx => grantAttireEntryTx(tx, {});\n",
+    ],
+    [
+      'the Clothiers port under a renamed import',
+      "import { grantAttireEntryTx as grant } from '../clothiers/services/clothiersGrantPort.mjs';\nexport const quote = tx => grant(tx, {});\n",
+    ],
+    ['a renamed re-export', "export { grantAttireEntryTx as quote } from '../../users/index.mjs';\n"],
+  ])('rejects an unlisted shop referencing the grant through %s', (_label, source) => {
+    const v = plant({
+      'backend/modules/economy/clothiers/services/clothiersGrantPort.mjs':
+        'export const grantAttireEntryTx = () => {};\n',
+      [shop]: source,
+    });
+    expect(v).toContain(`R6 ${shop}:1 grantAttireEntryTx may only be named in a reviewed wardrobe grant file`);
+  });
+
+  it('rejects a registration reference outside the forbidden domains', () => {
+    const file = 'backend/app/other.mjs';
+    expect(plant({ [file]: "import { registerClothiersGrant } from '../modules/economy/index.mjs';\n" })).toContain(
+      `R6 ${file}:1 registerClothiersGrant may only be named in a reviewed wardrobe grant file`,
+    );
+  });
+
+  it('allows comments, longer identifiers and test files to name the grant', () => {
+    expect(
+      plant({
+        'backend/app/other.mjs':
+          '// grantAttireEntryTx and registerClothiersGrant\nexport const registerClothiersGrantAgain = 1;\n',
+        'backend/app/__tests__/other.test.mjs': 'export const grantAttireEntryTx = () => {};\n',
+      }),
+    ).toEqual([]);
+  });
+
+  it('keeps the first registered grant when another function is refused', async () => {
+    const pieces = [];
+    const piece = { userId: 'u', itemId: 'coat', color: 'black', origin: 'shop', originRef: null };
+    const grant = (tx, value) => tx.push(value);
+    registerClothiersGrant(grant);
+    expect(() => registerClothiersGrant(grant)).not.toThrow();
+    expect(() => registerClothiersGrant(() => {})).toThrow(/already filled/);
+    await expect(portGrant(pieces, piece)).resolves.toBeUndefined();
+    expect(pieces).toEqual([piece]);
   });
 });
 

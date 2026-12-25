@@ -18,10 +18,13 @@
 
 let filledGrant = null;
 
-/** Fill the port (once, at start-up, from the users barrel). */
+/** Fill the port at start-up. Rebuilding routers may register the same function again. */
 export function registerClothiersGrant(grant) {
   if (typeof grant !== 'function') {
     throw new TypeError('registerClothiersGrant needs the wardrobe grant function');
+  }
+  if (filledGrant !== null && filledGrant !== grant) {
+    throw new Error('Bridleway Clothiers grant port is already filled');
   }
   filledGrant = grant;
 }
