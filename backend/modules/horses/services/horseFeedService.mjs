@@ -259,6 +259,7 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       // concurrent feed:
       //   - lastFedDate := now, hungerSince := the hunger clock (the claim itself)
       //   - <stat> := <stat> + 1        (stat boost, when rolled)
+      //   - lastFedTier := tier         (the day's first feed only)
       //   - equippedFeedType := NULL    (when inventory hit 0)
       //   - pregnancyFeedingsByTier[tier] += 1  (when in-foal — JSONB increment)
       //
@@ -311,7 +312,13 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
         setFragments.push(Prisma.sql`${statCol} = ${statCol} + 1`);
       }
 
-      if (horse.inFoalSinceDate && !alreadyFedToday(horse.lastFedDate, feedNow)) {
+      const firstFeedToday = !alreadyFedToday(horse.lastFedDate, feedNow);
+      if (firstFeedToday) {
+        // Equoria-kwdrn: a mare bred later today counts this feed (countBreedingDayFeedTx).
+        setFragments.push(Prisma.sql`"lastFedTier" = ${tier.id}`);
+      }
+
+      if (horse.inFoalSinceDate && firstFeedToday) {
         // pregnancyFeedingsByTier[tier.id] += 1 at most once per Eastern game day
         // (Equoria-6euf8 / BF-13): same-day catch-up feeds restore hunger but must
         // not double-count gestation days toward the all-7-days stat boost.

@@ -48,6 +48,7 @@ import {
   validateBreedingPair,
   heldPairAgeRefusal,
   pregnancyClaimData,
+  countBreedingDayFeedTx,
   pendingRequestMessage,
 } from '../../horses/index.mjs';
 import {
@@ -204,6 +205,9 @@ export async function bookPublicStud(req, res) {
               message: ageRefusal.message,
             });
           }
+
+          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
+          await countBreedingDayFeedTx(tx, damId, now);
 
           // Owner ruling S-Q4: with the dam row held, a fresh read sees any
           // committed PENDING private request for her.

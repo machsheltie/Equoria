@@ -19,6 +19,7 @@ import {
   validateBreedingPair,
   heldPairAgeRefusal,
   pregnancyClaimData,
+  countBreedingDayFeedTx,
   pendingRequestMessage,
 } from '../services/breedingPairRules.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -167,6 +168,9 @@ export async function createFoal(req, res) {
           if (ageRefusal) {
             throw claimFailure('outsideBreedingAge', { refusal: ageRefusal });
           }
+
+          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
+          await countBreedingDayFeedTx(tx, dam.id, now);
 
           const pending = await tx.breedingRecord.findFirst({
             where: { damId: dam.id, status: 'PENDING' },

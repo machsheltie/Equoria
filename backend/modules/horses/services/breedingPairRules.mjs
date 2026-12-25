@@ -4,8 +4,9 @@
  *
  * Extracted verbatim from horseFoalingController.createFoal so the own-pair
  * route (POST /horses/foals) and the stud-booking routes apply ONE set of rules
- * with ONE set of messages. Nothing here writes: the guarded claims stay inline
- * in each caller's transaction, where the lock-order sentinel can see them.
+ * with ONE set of messages. The guarded claims stay inline in each caller's
+ * transaction, where the lock-order sentinel can see them; the one write here,
+ * countBreedingDayFeedTx, touches only the mare's row that claim already holds.
  *
  * Rules (unchanged; owner rulings cited where they exist):
  *   - both horses Fair or better: neither in Bad displayed health (Equoria-2e7e;
@@ -33,7 +34,11 @@ import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { getHorseAgeDays, getHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
-import { calendarDateDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
+import {
+  calendarDateDayIndex,
+  gameDayIndex,
+  startOfGameDayIndex,
+} from '../../../utils/gameTime.mjs';
 import { listedStudStatuses } from '../../../constants/schema.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 
@@ -399,6 +404,37 @@ export function pregnancyClaimData({ sireId, name, now }) {
     pregnancyFeedingsByTier: {},
     pendingFoalName: name ?? null,
   };
+}
+
+/**
+ * Counts the feed the mare already had on her breeding day (Equoria-kwdrn,
+ * BF-13-FINAL: all 7 days fed earns the birth stat boost). The breeding day is
+ * one of the 7 and she is fed once a day, so without this a mare fed in the
+ * morning and bred that afternoon could reach only 6.
+ *
+ * Call it after the pregnancy claim, in its transaction: the claim holds her row
+ * and the owner's, so no feed can land between this read and the commit. A mare
+ * with no recorded tier (one who arrived fed) starts empty.
+ *
+ * "On or after" the breeding day, not "on" it: `now` is read before the claim
+ * waits for its locks, so a feed just past midnight can be dated the next day.
+ * That day is in the pregnancy too, and she cannot be fed on it again.
+ *
+ * @param {object} tx - the caller's interactive transaction client, holding the mare's row
+ * @param {number} damId
+ * @param {Date} now - the instant the claim wrote as inFoalSinceDate
+ */
+export async function countBreedingDayFeedTx(tx, damId, now) {
+  const dam = await tx.horse.findUnique({
+    where: { id: damId },
+    select: { lastFedDate: true, lastFedTier: true },
+  });
+  if (dam?.lastFedTier && dam.lastFedDate && gameDayIndex(dam.lastFedDate) >= gameDayIndex(now)) {
+    await tx.horse.update({
+      where: { id: damId },
+      data: { pregnancyFeedingsByTier: { [dam.lastFedTier]: 1 } },
+    });
+  }
 }
 
 /** Owner ruling S-Q4 (Stacey, 2026-10-16): the 409 every other breeding path answers. */

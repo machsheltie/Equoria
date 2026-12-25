@@ -33,6 +33,7 @@ import {
   validateBreedingPair,
   heldPairAgeRefusal,
   pregnancyClaimData,
+  countBreedingDayFeedTx,
   pinHorseOwnerTx,
 } from '../../horses/index.mjs';
 import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
@@ -429,6 +430,9 @@ export async function approveStudRequest(req, res) {
               ageRefusal.message,
             );
           }
+
+          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
+          await countBreedingDayFeedTx(tx, dam.id, now);
 
           // ── Last claim write: the request itself ──
           const claimed = await tx.breedingRecord.updateMany({

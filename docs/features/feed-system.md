@@ -106,7 +106,9 @@ pregnancy negative-trait chance as it stands).
 Gestation lasts seven days. At most one daily feeding per Eastern game day while
 a mare is in foal increments `pregnancyFeedingsByTier` for the equipped tier
 (same-day catch-up feedings restore hunger without double-counting gestation
-days). At foaling (`Equoria-6euf8` / BF-13, owner rulings 2026-12-04):
+days). The breeding day is one of the seven: a feed the mare had earlier that day
+counts as soon as she is bred, at the tier of that day's first feed
+(`lastFedTier`; Equoria-kwdrn). At foaling (`Equoria-6euf8` / BF-13, owner rulings 2026-12-04):
 
 ```text
 totalFeedings     = sum(recognized tier counts)
