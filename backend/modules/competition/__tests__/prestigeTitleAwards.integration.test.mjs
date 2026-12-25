@@ -477,6 +477,32 @@ describe('a title changes nothing else', () => {
   }, 120000);
 });
 
+describe('a fault in the award table', () => {
+  it('an id collision fails the settlement instead of losing the title', async () => {
+    const holder = await fx.makeHorse(owner, 50);
+    const winner = await fx.makeHorse(owner, 50);
+    await settle(holder, await finishedShow());
+    const [{ id }] = await prisma.$queryRaw`
+      SELECT "id" FROM "horse_prestige_awards" WHERE "horseId" = ${holder.id}`;
+    const show = await finishedShow();
+
+    // The id sequence behind its rows, as a badly restored database would have it. ALTER SEQUENCE
+    // is transactional and this transaction always rolls back, so the sequence is never left so.
+    await expect(
+      prisma.$transaction(async tx => {
+        await tx.$executeRawUnsafe(`ALTER SEQUENCE "horse_prestige_awards_id_seq" RESTART WITH ${Number(id)}`);
+        const field = fieldOf(winner.id, 1, 5, 5);
+        await recordHorsePrestigeTx(tx, { show, field, horseId: winner.id, settledAt: new Date() });
+        throw new Error('the settlement went through without the title');
+      }),
+    ).rejects.toMatchObject({ meta: { code: '23505' } });
+
+    // Nothing was left behind, so the same win settles whole afterwards.
+    expect(await settle(winner, show)).toBe(17);
+    expect(await titlesOf(winner.id)).toEqual([['championship/ridden/Dressage', 50]]);
+  }, 60000);
+});
+
 describe('where titles are read', () => {
   it('the record lists them newest first, and total = shows + titles = sum of the types', async () => {
     const horse = await fx.makeHorse(owner, 50);

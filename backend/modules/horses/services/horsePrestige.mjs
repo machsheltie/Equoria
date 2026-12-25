@@ -303,7 +303,9 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
   const title = prestigeTitleOf({ ...e, showType: show.showType, discipline: show.discipline });
   if (title) {
     // The horse, type, discipline and date are the ledger row's own. Nothing is written when the
-    // horse already holds the title; the horse lock above puts two wins at once in order.
+    // horse already holds the title; the horse lock above puts two wins at once in order. Only
+    // that repeat is ignored: the row (one title per ledger row) was inserted just above, so any
+    // other unique clash is a fault and must fail the settlement.
     await tx.$executeRaw`
       INSERT INTO "horse_prestige_awards" (
         "horseId", "kind", "awardKey", "showType", "discipline", "prestigeEventId",
@@ -311,7 +313,7 @@ export async function recordHorsePrestigeTx(tx, { show, field, horseId, settledA
       SELECT e."horseId", ${title.kind}::text, ${title.awardKey}::text, e."showType", e."discipline",
              e."id", ${title.prestigeAwarded}::integer, ${titleRulesVersion}::text, e."settledAt"
       FROM "horse_prestige_events" e WHERE e."id" = ${prestigeEventId}
-      ON CONFLICT DO NOTHING`;
+      ON CONFLICT ("horseId", "kind", "awardKey") DO NOTHING`;
   }
   return prestigeAwarded;
 }

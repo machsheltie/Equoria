@@ -197,7 +197,8 @@ export async function getHorseCompetitionHistory(req, res, next) {
         totalPrizeMoney,
         averagePlacement: Math.round(averagePlacement * 100) / 100,
         bestPlacement,
-        // Equoria-jyf8c (Q-3F-3, Q-3F-3-FINAL): the sum of the horse's Prestige Event Ledger rows.
+        // Equoria-jyf8c (Q-3F-3, Q-3F-3-FINAL): the placing Prestige of the horse's Prestige Event
+        // Ledger rows plus its title awards (Equoria-jyf8c.8).
         prestige: await computeHorsePrestige(horseId),
       },
       competitions,
@@ -235,10 +236,12 @@ function parseCompetitionPlacement(placement) {
  * GET /api/v1/horses/:horseId/prestige (Equoria-2eylq, owner ruling Q-DESK-850 A)
  *
  * The horse page's Prestige record: overall total, total per competition type
- * and the shows that earned it, from the Prestige Event Ledger. Any signed-in
- * player may read it (owner ruling Q-DESK-918 B, Equoria-2pptw), like Show
- * Results; a missing horse answers 404. The body holds no owner or breeder data
- * (Q-DESK-852 C). Read-only; no rank until ranks exist (Equoria-jyf8c.1).
+ * and the shows that earned it, from the Prestige Event Ledger, plus the titles
+ * the horse has won and their Prestige (award rows, Equoria-jyf8c.8), which the
+ * totals include. Any signed-in player may read it (owner ruling Q-DESK-918 B,
+ * Equoria-2pptw), like Show Results; a missing horse answers 404. The body holds
+ * no owner or breeder data (Q-DESK-852 C). Read-only; no rank until ranks exist
+ * (Equoria-jyf8c.1).
  */
 export async function getHorsePrestige(req, res, next) {
   try {
