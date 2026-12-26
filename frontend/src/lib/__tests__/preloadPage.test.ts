@@ -4,7 +4,14 @@
  * is made up, because a real page file cannot be made to go missing here.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { earlyPages, preloadPage } from '../preloadPage';
+import {
+  earlyPages,
+  loadCompetitionBrowserPage,
+  loadHorseDetailPage,
+  loadStablePage,
+  preloadPage,
+  sharedLoad,
+} from '../preloadPage';
 
 afterEach(() => window.history.replaceState(null, '', '/'));
 
@@ -66,14 +73,27 @@ describe('preloadPage', () => {
     expect(loaded).toEqual([stable, horse, shows]);
   }, 60_000);
 
-  it('stays quiet when a page file does not arrive: the route asks again and speaks for itself', async () => {
-    const failing = [
-      {
-        name: 'StablePage',
-        address: /^\/$/,
-        load: () => Promise.reject(new TypeError('Failed to fetch dynamically imported module')),
-      },
-    ];
-    await expect(preloadPage(failing)).resolves.toBeUndefined();
+  it('stays quiet when a page file does not arrive, and leaves the failure to the route', async () => {
+    const failure = new TypeError('Failed to fetch dynamically imported module');
+    let started = 0;
+    const load = sharedLoad(() => {
+      started += 1;
+      return Promise.reject(failure);
+    });
+    await expect(
+      preloadPage([{ name: 'StablePage', address: /^\/$/, load }])
+    ).resolves.toBeUndefined();
+    await expect(load()).rejects.toBe(failure);
+    expect(started).toBe(1);
   });
+
+  it('gives the route the very download the early call started', async () => {
+    for (const { load } of earlyPages) expect(load()).toBe(load());
+    expect(earlyPages.map(({ load }) => load)).toEqual([
+      loadStablePage,
+      loadHorseDetailPage,
+      loadCompetitionBrowserPage,
+    ]);
+    await Promise.all(earlyPages.map(({ load }) => load()));
+  }, 60_000);
 });
