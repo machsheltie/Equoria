@@ -37,6 +37,14 @@ export {
   minBreedingAgeYears,
   maxBreedingAgeYears,
 } from './services/breedingPairRules.mjs';
+// Equoria-omqzc.9: the Breeding Specialist's report asks which pairs may be compared, and names the
+// horses foaling's own count finds more than once.
+export { pairingReportRefusal } from './rules/pairingReportRules.mjs';
+export {
+  pedigreeAppearancesWithPath,
+  penaltyWindowGenerations,
+} from './services/foalInbreeding.mjs';
+export { fetchPedigreeGraph } from './services/pedigreeWalker.mjs';
 // Equoria-m2jpv.1: what a horse is offered for, asked by the Marketplace search and a Horse Sales thread.
 export { marketTermsOf } from './services/horseListingState.mjs';
 // Equoria-q4uem.9: a sale ends the stallion's pending stud requests and the mare's (marketplace).

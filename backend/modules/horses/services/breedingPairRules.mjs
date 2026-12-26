@@ -105,13 +105,13 @@ function mareHealthRefusal(dam, now) {
   return hasBadHealth(dam, now) ? refuse(400, badHealthMessage(dam.name, 'breed'), 'mare') : null;
 }
 
-function mareSexRefusal(dam, now) {
+export function mareSexRefusal(dam, now) {
   return femaleSexes.has(dam.sex)
     ? null
     : refuse(400, `Dam must be a Mare (${dam.name} is ${liveHorseSex(dam, now)})`, 'mare');
 }
 
-function mareAgeRefusal(dam, now) {
+export function mareAgeRefusal(dam, now) {
   const ageState = breedingAgeState(dam, now);
   const damAgeYears = getHorseAgeYears(dam.dateOfBirth, now);
   if (ageState === 'tooYoung') {
@@ -240,13 +240,13 @@ function sireHealthRefusal(sire, now) {
   return hasBadHealth(sire, now) ? refuse(400, badHealthMessage(sire.name, 'breed'), 'sire') : null;
 }
 
-function sireSexRefusal(sire, now) {
+export function sireSexRefusal(sire, now) {
   return isMaleHorse(sire)
     ? null
     : refuse(400, `Sire must be a Stallion (${sire.name} is ${liveHorseSex(sire, now)})`, 'sire');
 }
 
-function sireAgeRefusal(sire, now) {
+export function sireAgeRefusal(sire, now) {
   const ageState = breedingAgeState(sire, now);
   const sireAgeYears = getHorseAgeYears(sire.dateOfBirth, now);
   if (ageState === 'tooYoung') {

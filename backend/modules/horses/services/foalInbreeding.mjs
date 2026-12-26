@@ -63,35 +63,53 @@ export const penaltyPercentPerDuplicate = 1;
  * already-fetched graph. A horse is listed at each slot it reaches, but the
  * walk stops behind a repeated appearance (Q-DESK-819 A): only the first,
  * nearest appearance of a horse leads on to its parents. Ids absent from the
- * graph are skipped.
+ * graph are skipped. `path` is the way there from the foal: ['sire', 'dam'] is
+ * the sire's dam (Equoria-omqzc.9, the Breeding Specialist's report).
  *
  * @param {Map<number, {id:number,sireId:number|null,damId:number|null}>} graph
  * @param {number} sireId
  * @param {number} damId
  * @param {number} generations
- * @returns {Array<{id:number, generation:number}>}
+ * @returns {Array<{id:number, generation:number, path:Array<'sire'|'dam'>}>}
  */
-export function pedigreeAppearances(graph, sireId, damId, generations) {
+export function pedigreeAppearancesWithPath(graph, sireId, damId, generations) {
   const appearances = [];
   const walked = new Set();
-  let frontier = [sireId, damId];
+  let frontier = [
+    { id: sireId, path: ['sire'] },
+    { id: damId, path: ['dam'] },
+  ];
   for (let generation = 1; generation <= generations && frontier.length > 0; generation += 1) {
     const next = [];
-    for (const id of frontier) {
+    for (const { id, path } of frontier) {
       const row = id ? graph.get(id) : undefined;
       if (!row) {
         continue;
       }
-      appearances.push({ id, generation });
+      appearances.push({ id, generation, path });
       if (walked.has(id)) {
         continue; // a repeat: its ancestors were walked at its nearer first appearance
       }
       walked.add(id);
-      next.push(row.sireId, row.damId);
+      next.push(
+        { id: row.sireId, path: [...path, 'sire'] },
+        { id: row.damId, path: [...path, 'dam'] },
+      );
     }
     frontier = next;
   }
   return appearances;
+}
+
+/**
+ * {@link pedigreeAppearancesWithPath} without the paths: what foaling counts.
+ *
+ * @returns {Array<{id:number, generation:number}>}
+ */
+export function pedigreeAppearances(graph, sireId, damId, generations) {
+  return pedigreeAppearancesWithPath(graph, sireId, damId, generations).map(
+    ({ id, generation }) => ({ id, generation }),
+  );
 }
 
 /**
