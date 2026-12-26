@@ -226,12 +226,12 @@ const MessagesPage: React.FC = () => {
         variant="first-use"
         icon={<Bell className="h-8 w-8 text-[var(--gold-400)]" aria-hidden="true" />}
         title="No game notifications yet"
-        description="Stat gains from feeding will appear here"
+        description="Show results, sales and news about your horses, staff and clubs will appear here."
       />
     </div>
   ) : (
     <div className="space-y-2">
-      {[...gameNotifications].reverse().map((notif) => (
+      {gameNotifications.map((notif) => (
         <GameNotifRow key={notif.id} notif={notif} />
       ))}
     </div>
