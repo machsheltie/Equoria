@@ -3,7 +3,7 @@
  *
  * Verifies real-DB lookup of public player profiles from Community -> Player Search:
  *   - Returns username, stableName, bio, level, joinedAt, horseCount, and safe public horse list
- *   - Case-insensitive exact username lookup
+ *   - Exact username lookup, with an unambiguous case-insensitive fallback
  *   - Strictly excludes PII (email, firstName, lastName, money, password, dateOfBirth, settings)
  *     and hidden horse traits
  *   - 404 for unknown player, 401 when unauthenticated
@@ -23,6 +23,9 @@ import { birthDateForAge } from '../../../utils/horseAge.mjs';
 const ORIGIN = 'http://localhost:3000';
 const tag = randomBytes(4).toString('hex');
 const cleanup = createCleanupTracker();
+const caseVariants = [`TwinStable${tag}`, `twinstable${tag}`];
+const underscoreLookalike = `StarStableX${tag}`;
+const lookupFixtures = [...caseVariants, underscoreLookalike];
 
 let viewer;
 let viewerToken;
@@ -41,6 +44,10 @@ beforeAll(async () => {
   cleanup.add(
     () => prisma.user.deleteMany({ where: { id: { in: [viewer?.id, target?.id].filter(Boolean) } } }),
     'users',
+  );
+  cleanup.add(
+    () => prisma.user.deleteMany({ where: { username: { in: lookupFixtures } } }),
+    'username lookup fixtures',
   );
 
   viewer = await prisma.user.create({
@@ -73,6 +80,15 @@ beforeAll(async () => {
     },
   });
   viewerToken = generateTestToken({ id: viewer.id, email: viewer.email, role: 'user' });
+  await prisma.user.createMany({
+    data: lookupFixtures.map((username, index) => ({
+      username,
+      email: `pubprof-lookup-${tag}-${index}@test.com`,
+      password: 'irrelevant-hash',
+      firstName: 'LookupFirst',
+      lastName: 'LookupLast',
+    })),
+  });
 
   const breed = await prisma.breed.upsert({
     where: { name: 'Thoroughbred' },
@@ -156,6 +172,44 @@ describe('GET /api/v1/users/public/:username (Equoria-h3b6u)', () => {
     expect(serialized).not.toContain('PrivateLastName');
     expect(serialized).not.toContain('secretHiddenTrait');
     expect(serialized).not.toContain('98765');
+  });
+
+  it.each(caseVariants)('opens the exact profile for %s when names differ only in case', async username => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/${encodeURIComponent(username)}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${viewerToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.player.username).toBe(username);
+  });
+
+  it('returns 404 for an ambiguous capitalization with no exact match', async () => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/${caseVariants[0].toUpperCase()}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${viewerToken}`);
+
+    expect(res.status).toBe(404);
+  });
+
+  it('opens the exact underscore name when a one-character lookalike exists', async () => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/${encodeURIComponent(target.username)}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${viewerToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.player.username).toBe(target.username);
+  });
+
+  it('returns 404 for a percent sign instead of matching every username', async () => {
+    const res = await request(app)
+      .get(`/api/v1/users/public/${encodeURIComponent('%')}`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${viewerToken}`);
+
+    expect(res.status).toBe(404);
   });
 
   it('returns 400 when username exceeds 100 characters', async () => {

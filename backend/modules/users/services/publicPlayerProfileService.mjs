@@ -33,7 +33,7 @@ function settledLevel({ level, xp }, unsettledXp) {
 }
 
 /**
- * Look up a player's safe public profile by username (case-insensitive exact match).
+ * Look up a player's safe public profile by exact username, with a fallback for unique case variants.
  *
  * @param {string} username
  * @param {{ client?: object }} [options] a Prisma client
@@ -48,8 +48,24 @@ export async function getPublicPlayerProfileByUsername(username, { client = pris
   // One snapshot, so a placement paid between the reads is in both or in neither.
   const { user, unsettledXp } = await client.$transaction(
     async tx => {
+      const exactMatch = await tx.user.findUnique({
+        where: { username: clean },
+        select: { id: true },
+      });
+      let id = exactMatch?.id;
+      if (!id) {
+        // Equality treats underscores and percent signs as literal characters.
+        const matches = await tx.$queryRaw`
+          SELECT id FROM "User" WHERE lower(username) = lower(${clean}) LIMIT 2
+        `;
+        if (matches.length !== 1) {
+          return { user: null, unsettledXp: 0 };
+        }
+        id = matches[0].id;
+      }
+
       const user = await tx.user.findFirst({
-        where: { username: { equals: clean, mode: 'insensitive' } },
+        where: { id },
         select: {
           id: true, // for the read below; never returned
           username: true,
