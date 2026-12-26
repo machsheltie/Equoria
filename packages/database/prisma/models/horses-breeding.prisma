@@ -12,6 +12,8 @@ model Breed {
   /// JSONB containing ratingProfiles (conformation, gaits, gaited config) and temperamentWeights
   breedGeneticProfile Json?
   horses              Horse[]
+  breederStandings    BreederStanding[]
+  registryShows       Show[]
 
   @@map("breeds")
 }

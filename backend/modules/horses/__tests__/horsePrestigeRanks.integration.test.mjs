@@ -29,6 +29,7 @@ import {
   rankNamesOf,
   ranksOf,
 } from '../../../__tests__/helpers/prestigeRankStore.mjs';
+import { registryBreedFor } from '../../../__tests__/helpers/schemaRows.mjs';
 import { catchUpHorsePrestigeRanks, recordHorsePrestigeTx } from '../index.mjs';
 import { judgeHorsePrestigeRanksTx } from '../services/horsePrestigeRanks.mjs';
 import {
@@ -84,6 +85,7 @@ async function finishedShow({ eventClass = 'regular', showType = 'ridden', disci
       status: 'completed',
       prestigeEventClass: eventClass,
       prestigeOccurrenceKey: eventClass === 'regular' ? null : `${eventClass}/${prefix}-${uid()}`,
+      ...(await registryBreedFor(eventClass)),
     },
   });
   fx.ids.show.push(show.id);

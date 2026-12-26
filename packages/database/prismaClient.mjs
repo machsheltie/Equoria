@@ -130,13 +130,24 @@ function applyHorseSexExtension(client) {
 // Equoria-0p4lt: a horse's part-point from trainer stars and who bred it are never sent to a player,
 // and whole horse rows are. Nor, until the code that uses them picks what to send, are the horse a
 // thread is about, a club's crest and the month of an automatic vote: their rows go out whole too.
+//
+// Equoria-sanaf: a team show's saved draw and rolls, a Registry Championship's breed column, and what
+// earned a breeder's standing or a club's Prestige quarter are the game's own bookkeeping.
 export const sharedClientOmit = {
   horse: { trait: true, trainerStarCarry: true, breederId: true },
-  show: { weeklyConformationSlot: true, prestigeEventClass: true, prestigeOccurrenceKey: true },
+  show: {
+    weeklyConformationSlot: true,
+    prestigeEventClass: true,
+    prestigeOccurrenceKey: true,
+    registryBreedId: true,
+    teamRun: true,
+  },
   horsePrestigeEvent: { runOwnerId: true, runOwnerClubIds: true, ranAt: true },
   forumThread: { horseId: true },
   club: { crest: true },
   clubElection: { automaticMonth: true },
+  breederStanding: { evidence: true },
+  clubPrestigeQuarter: { evidence: true },
 };
 
 // Connection pool configuration for Prisma

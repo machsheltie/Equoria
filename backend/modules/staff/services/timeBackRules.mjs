@@ -180,6 +180,12 @@ const fieldRules = Object.freeze([
     column: 'claimClosesAt',
     extra: w => Prisma.sql`t."weekKey" <= ${w.startDate}`,
   },
+  // Equoria-sanaf: the last moment to make a quarter's pennant. One already past never reopens.
+  {
+    key: 'ClubPrestigeQuarter.closesAt',
+    table: 'club_prestige_quarters',
+    column: 'closesAt',
+  },
 ]);
 
 const ruleOf = key =>

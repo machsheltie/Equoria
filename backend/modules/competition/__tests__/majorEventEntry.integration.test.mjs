@@ -20,6 +20,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { registryBreedFor } from '../../../__tests__/helpers/schemaRows.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
@@ -273,7 +274,7 @@ describe.each([
   it('asks a Registry Championship entrant for Accomplished', async () => {
     const player = await makeUser();
     const event = { prestigeEventClass: 'registryChampionship', prestigeOccurrenceKey: `registry/${uid()}` };
-    const show = await makeShow({ showType, ...event });
+    const show = await makeShow({ showType, ...event, ...(await registryBreedFor('registryChampionship')) });
     await expectRefused(
       player,
       show,

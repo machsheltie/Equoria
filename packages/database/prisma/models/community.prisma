@@ -243,6 +243,8 @@ model Club {
   crest       Json?
   members     ClubMembership[]
   elections   ClubElection[]
+  showTeams   ShowTeam[]
+  prestigeQuarters ClubPrestigeQuarter[]
 
   /// Equoria-lffdv: the clubs a player leads (account erasure, leader checks).
   @@index([leaderId])
@@ -528,4 +530,27 @@ model HallOfFameInduction {
   roundId    Int             @unique
   round      HallOfFameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
   inductedAt DateTime
+}
+
+/// Equoria-t6jpd.2 (Q-DESK-1018 to 1020, 1070 to 1073): one club's team of three in a team show. It
+/// keeps the club's name after the club is gone. A team with an entry cannot be deleted by itself,
+/// so no paid place is lost; deleting the show removes both. teamNumber is 1 or more (CHECK).
+model ShowTeam {
+  id         Int         @id @default(autoincrement())
+  showId     Int
+  show       Show        @relation(fields: [showId], references: [id], onDelete: Cascade)
+  clubId     Int?
+  club       Club?       @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  clubName   String
+  teamNumber Int
+  /// When the third horse joined; from then on nobody may step out (Q-DESK-1072)
+  filledAt   DateTime?
+  createdAt  DateTime    @default(now())
+  entries    ShowEntry[]
+
+  @@unique([showId, clubId, teamNumber])
+  /// For the entry's two-column key: a team's entries are in the team's own show.
+  @@unique([id, showId])
+  @@index([clubId])
+  @@map("show_teams")
 }

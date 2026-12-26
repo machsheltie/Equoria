@@ -20,6 +20,7 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { registryBreedFor } from '../../../__tests__/helpers/schemaRows.mjs';
 import { recordHorsePrestigeTx } from '../../horses/index.mjs';
 import { createEventParade } from '../shows/eventParadeService.mjs';
 import { openThemeParades } from '../shows/themeParadeService.mjs';
@@ -102,6 +103,7 @@ async function makeGameEvent(show, eventClass) {
       createdByUserId: null,
       prestigeEventClass: eventClass,
       prestigeOccurrenceKey: occurrenceKey,
+      ...(await registryBreedFor(eventClass)),
     },
   });
   return occurrenceKey;

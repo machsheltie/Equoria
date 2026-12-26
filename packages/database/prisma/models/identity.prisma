@@ -124,6 +124,10 @@ model User {
   craftingMaterialEntries        CraftingMaterialEntry[]
   /// Equoria-e31ko.2: the stable crest document (opaque catalog ids, at most 1 KB), or null for none.
   stableCrest                    Json?
+  /// Equoria-sanaf: standing as a breeder, and Club Prestige pennants.
+  breederStandings               BreederStanding[]
+  clubPrestigePiecesMade         ClubPrestigePiece[] @relation("ClubPrestigePiecesMade")
+  clubPrestigePiecesOwned        ClubPrestigePiece[] @relation("ClubPrestigePiecesOwned")
 
   @@index([email])
   @@index([emailVerified])
@@ -374,4 +378,76 @@ model PasswordResetToken {
   @@index([userId])
   @@index([expiresAt])
   @@map("password_reset_tokens")
+}
+
+/// Equoria-2xni0.3 (Q-DESK-765, 1022): a standing a player reached as a breeder of one breed, for
+/// good. Removing or merging a breed must also check this table and Show.registryBreedId.
+model BreederStanding {
+  id           Int      @id @default(autoincrement())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  breedId      Int
+  breed        Breed    @relation(fields: [breedId], references: [id], onDelete: Restrict)
+  /// established, respected or celebrated (CHECK)
+  standing     String
+  /// The horses and results that earned it. Never read out by the shared client
+  evidence     Json
+  rulesVersion String
+  reachedAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, breedId, standing])
+  @@index([breedId])
+  @@map("breeder_standings")
+}
+
+/// Equoria-1zgbx.1 (Q-DESK-777, 1064): a club named a Prestige Club of a quarter. The honor and the
+/// club's name outlive the club.
+model ClubPrestigeQuarter {
+  id           Int                 @id @default(autoincrement())
+  clubId       Int?
+  club         Club?               @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  clubName     String
+  /// '2027-Q2' (CHECK)
+  quarter      String
+  /// What earned it. Never read out by the shared client, never shown
+  evidence     Json
+  rulesVersion String
+  /// The last moment to make a pennant; an outage's lost time is added while it is still ahead
+  closesAt     DateTime
+  namedAt      DateTime
+  pieces       ClubPrestigePiece[]
+
+  @@unique([clubId, quarter])
+  /// For the piece's two-column key: a piece is of its club's own quarter.
+  @@unique([id, quarter])
+  @@map("club_prestige_quarters")
+}
+
+/// Equoria-1zgbx.2 (Q-DESK-778, 1078, 1079): a pennant a member of a Prestige Club made. One per
+/// maker per quarter, whoever owns it now. CHECKs: price above 0; price and listedAt both or neither;
+/// never shown while on sale. club_prestige_pieces_one_shown_key, a partial unique index, holds one
+/// shown pennant per owner.
+model ClubPrestigePiece {
+  id                    Int                 @id @default(autoincrement())
+  clubPrestigeQuarterId Int
+  quarter               String
+  prestigeQuarter       ClubPrestigeQuarter @relation(fields: [clubPrestigeQuarterId, quarter], references: [id, quarter], onDelete: Restrict, onUpdate: Restrict)
+  /// Null only when the maker's account is gone
+  madeById              String?
+  madeBy                User?               @relation("ClubPrestigePiecesMade", fields: [madeById], references: [id], onDelete: SetNull)
+  ownerId               String
+  owner                 User                @relation("ClubPrestigePiecesOwned", fields: [ownerId], references: [id], onDelete: Cascade)
+  madeAt                DateTime
+  /// Set, with listedAt, while it is on sale
+  price                 Int?
+  listedAt              DateTime?
+  /// Hangs beside the stable banner
+  shown                 Boolean             @default(false)
+
+  @@unique([madeById, quarter])
+  @@index([clubPrestigeQuarterId])
+  @@index([ownerId])
+  @@index([listedAt])
+  @@map("club_prestige_pieces")
 }

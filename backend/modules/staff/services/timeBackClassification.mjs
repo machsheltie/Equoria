@@ -73,6 +73,8 @@ export const pendingDeadlineFields = Object.freeze([
   // Equoria-0p4lt (for Equoria-hoawb.1): a membership running when the outage began gets the lost
   // time added to its end.
   'PremiumMembership.endsAt',
+  // Equoria-sanaf (for Equoria-1zgbx.1): the last moment to make a quarter's Club Prestige pennant.
+  'ClubPrestigeQuarter.closesAt',
 ]);
 
 export const unruledFields = Object.freeze([]);
@@ -296,6 +298,15 @@ export const neverMovedFields = Object.freeze([
   // already pays every week begun since this mark, so an outage costs a club nothing. Moving it
   // forward would skip pay weeks.
   'Club.treasuryPaidWeekStart',
+  // Equoria-sanaf: when a team was made and filled, a breeder's standing reached, a club named for a
+  // quarter, and a pennant made or put on sale are records, never game clocks.
+  'ShowTeam.filledAt',
+  'ShowTeam.createdAt',
+  'BreederStanding.reachedAt',
+  'BreederStanding.createdAt',
+  'ClubPrestigeQuarter.namedAt',
+  'ClubPrestigePiece.madeAt',
+  'ClubPrestigePiece.listedAt',
 ]);
 
 /** 'Model.field' -> 'pastEvent' | 'pendingDeadline' | 'neverMoved' | 'unruled'. */

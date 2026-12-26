@@ -58,6 +58,12 @@ model Show {
   /// Which occurrence of an event this show belongs to. Classes of one event share the key.
   /// Required unless the class is regular (CHECK). Never read out by the shared client.
   prestigeOccurrenceKey String?
+  /// Equoria-2xni0.3 (Q-DESK-1082): the breed of a Registry Championship, and only of one (CHECK).
+  /// shows_registry_championship_once_key, a partial unique index, holds one per occurrence key.
+  registryBreedId    Int?
+  registryBreed      Breed?              @relation(fields: [registryBreedId], references: [id], onDelete: Restrict)
+  /// Equoria-t6jpd.2: a team show's saved draw, laps and rolls. Hidden, as registryBreedId is.
+  teamRun            Json?
   /// Optional description (BA-2)
   description        String?
   /// Show type: 'ridden' (default discipline scoring), 'conformation', or 'parade' (presentation scoring)
@@ -78,6 +84,7 @@ model Show {
   competitionResults CompetitionResult[]
   prestigeEvents     HorsePrestigeEvent[]
   entries            ShowEntry[]
+  teams              ShowTeam[]
   themeShow          SeasonalThemeShow?
   hostUser           User?               @relation(fields: [hostUserId], references: [id])
   createdByUser      User?               @relation("ShowCreator", fields: [createdByUserId], references: [id])
@@ -524,8 +531,14 @@ model ShowEntry {
   /// Equoria-k1p62.9 were backfilled to this shape (Equoria-car5d.6).
   groomSnapshot Json?
   createdAt DateTime @default(now())
+  /// Equoria-t6jpd.2: the horse's team and the part it takes there; both or neither (CHECK).
+  /// show_entries_team_player_key, a partial unique index, holds one team place per player per show.
+  teamId    Int?
+  teamPart  String?
+  team      ShowTeam? @relation(fields: [teamId, showId], references: [id, showId], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([showId, horseId], name: "showIdHorseId")
+  @@unique([teamId, teamPart])
   @@index([horseId])
   @@index([userId])
   @@index([groomId])

@@ -19,6 +19,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { createBarrierClient, horseRowLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { registryBreedFor } from '../../../__tests__/helpers/schemaRows.mjs';
 import { computeHorsePrestige, listHorsePrestigeLedger, recordHorsePrestigeTx } from '../../horses/index.mjs';
 import { createClubShow } from '../shows/clubShowService.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
@@ -67,7 +68,7 @@ const titlesOf = async horseId => (await awardsOf(horseId)).map(a => [a.awardKey
 const newKey = eventClass => (eventClass === 'regular' ? null : `${eventClass}/${prefix}-${uid()}`);
 
 /** Make a due show one the game created for an event: no host, no creator, a class and a key. */
-const makeGameEvent = (show, eventClass, data = {}) =>
+const makeGameEvent = async (show, eventClass, data = {}) =>
   prisma.show.update({
     where: { id: show.id },
     data: {
@@ -75,6 +76,7 @@ const makeGameEvent = (show, eventClass, data = {}) =>
       createdByUserId: null,
       prestigeEventClass: eventClass,
       prestigeOccurrenceKey: newKey(eventClass),
+      ...(await registryBreedFor(eventClass)),
       ...data,
     },
   });

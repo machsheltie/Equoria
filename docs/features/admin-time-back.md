@@ -139,8 +139,9 @@ earlier in its life), `StaffMarketplaceState.lastRefresh`, `PlayerJob.pickedAt`
 `Show.runDate` (status `open` only), `ClubElection.startsAt` / `endsAt` (status
 not `closed`), `Groom.feeUnpaidSince` (bucketed by pay week — a pause under 7 days changes
 nothing), `PremiumMembership.endsAt` (only a membership that started before `S`
-and that the Owner has not ended). `Show.openDate` is always the creation time,
-so it is never pending.
+and that the Owner has not ended), `ClubPrestigeQuarter.closesAt` (the last
+moment to make a quarter's Club Prestige pennant; one already past never
+reopens). `Show.openDate` is always the creation time, so it is never pending.
 
 **Owner ruling q383 (2026-11-18): the clocks added after the survey get the
 time back too, the same as every other game clock.**
