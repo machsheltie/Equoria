@@ -171,6 +171,13 @@ is a layout, a page structure or a copy deck.
   A, 995 A). It never says who is selling or where a piece came from. A block
   between two players changes nothing, and a frozen or banned player's pieces
   stay on sale (Q-DESK-997 A).
+- The Feed Shop's shelf takes the five herbs and supplements a Herbalist makes, at
+  set prices: Sweet Clover Bundle 15 EQ, Rosehip Treat 12, Raspberry Leaf Blend
+  20, Golden Oat Tonic 35, Mare's Gold Mash 50 (Q-DESK-963 A, 971 A). A listing
+  ignores any price sent with it. All five are always in view, also before the
+  first is made. Everything else is as for tack: the seller gets the whole price,
+  20 of each per player, and any owner may list one, with or without the job. No
+  page reads this shelf yet (Equoria-t4ekc.5).
 
 ## Vet
 

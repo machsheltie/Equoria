@@ -2026,6 +2026,14 @@ paths:
       responses:
         '200': { description: 'Shelves and sellable pieces; never who is selling' }
 
+  /shop-shelves/feed-shop:
+    get:
+      tags: [Services]
+      summary: "The five herbs and supplements on the Feed Shop's shelf, and what the player can put there"
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'As the Tack Shop, all five always there, each with its setPrice' }
+
   /shop-shelves/list:
     post:
       tags: [Services]
@@ -2037,10 +2045,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [inventoryItemId, price]
+              required: [inventoryItemId]
               properties:
                 inventoryItemId: { type: string }
-                price: { type: integer, minimum: 1, maximum: 9999999 }
+                price:
+                  description: 'Required, except for a good with a setPrice, which ignores it'
+                  type: integer
+                  minimum: 1
+                  maximum: 9999999
       responses:
         '200': { description: 'On the shelf, and out of the inventory' }
         '400': { description: 'data.code priceOutOfRange or notTakenHere' }

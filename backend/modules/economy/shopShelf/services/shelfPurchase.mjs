@@ -17,7 +17,7 @@ import {
   TransferPayeeNotFoundError,
   transferUserMoneyOrThrow,
 } from '../../services/userMoneyTransfer.mjs';
-import { craftedGoodDefinition } from '../../tackShop/services/craftedTackPort.mjs';
+import { shelfGoodDefinition } from './shelfGoods.mjs';
 import { craftedInventoryRecord, lockInventoryTx, writeInventoryTx } from './shelfInventory.mjs';
 import { homeShopNameOf, homeShopOf, isPieceId, ShelfRefusedError } from './shelfRules.mjs';
 
@@ -27,7 +27,7 @@ async function buyPieceTx(tx, { buyerId, pieceId }) {
     where: { id: pieceId },
     select: { goodId: true, sellerId: true, price: true },
   });
-  const recipe = craftedGoodDefinition(piece?.goodId);
+  const recipe = shelfGoodDefinition(piece?.goodId);
   // The shelves hide a good no shop sells, so its pieces cannot be bought either.
   if (!piece || homeShopOf(recipe) === null) {
     throw new ShelfRefusedError('pieceGone');

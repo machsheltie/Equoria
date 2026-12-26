@@ -4,8 +4,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { updateUserSettingsPaths } from '../../../../utils/userSettingsPaths.mjs';
-import { craftedGoodDefinition } from '../../tackShop/services/craftedTackPort.mjs';
 import { tackEffectFields } from '../../tackShop/services/tackInventory.mjs';
+import { shelfGoodDefinition } from './shelfGoods.mjs';
 
 /** The inventory in a stored settings document; [] when there is none. */
 export function inventoryOf(settings) {
@@ -34,14 +34,14 @@ export async function writeInventoryTx(tx, userId, inventory) {
 }
 
 /**
- * The inventory record of a crafted good, on no horse. What it is comes from its recipe; only
- * `origin` is the piece's own.
+ * The inventory record of a good players make, on no horse. What it is comes from its definition;
+ * only `origin` is the piece's own. An herb gets no tack fields, as when it was made.
  *
  * @param {string} goodId
  * @param {string|null} origin where the piece came from, or null when that was never recorded
  */
 export function craftedInventoryRecord(goodId, origin) {
-  const recipe = craftedGoodDefinition(goodId);
+  const recipe = shelfGoodDefinition(goodId);
   if (!recipe) {
     throw new Error(`No recipe makes the good ${goodId}`);
   }
@@ -51,7 +51,7 @@ export function craftedInventoryRecord(goodId, origin) {
     category: recipe.resultCategory,
     name: recipe.resultName,
     ...tackEffectFields(recipe),
-    isCosmetic: recipe.isCosmetic,
+    ...('isCosmetic' in recipe ? { isCosmetic: recipe.isCosmetic } : {}),
     quantity: 1,
     ...(origin === null ? {} : { origin }),
     equippedToHorseId: null,

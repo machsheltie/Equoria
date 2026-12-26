@@ -22,7 +22,12 @@ export const getTackShopShelves = answerWith(viewerId =>
   readShopShelves({ shop: 'tackShop', viewerId }),
 );
 
-/** POST /shop-shelves/list  { inventoryItemId, price } */
+/** GET /shop-shelves/feed-shop */
+export const getFeedShopShelves = answerWith(viewerId =>
+  readShopShelves({ shop: 'feedShop', viewerId }),
+);
+
+/** POST /shop-shelves/list  { inventoryItemId, price }; a good with a set price needs no price */
 export const listPieceEndpoint = answerWith((sellerId, { inventoryItemId, price }) =>
   listPiece({ sellerId, inventoryItemId, price }),
 );

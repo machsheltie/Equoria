@@ -1,11 +1,12 @@
 /**
- * What the World shop shelves take, at what price, and how they refuse (Equoria-8o83w.1, .2).
+ * What the World shop shelves take, at what price, and how they refuse (Equoria-8o83w.1, .2,
+ * Equoria-t4ekc.2).
  */
 
 /** The most pieces of one good a player may have on its shelf (Q-DESK-998 A). */
 export const shelfLimit = 20;
 
-/** The prices a player may name, in whole EQ (Q-DESK-996 A). */
+/** The prices a player may name, in whole EQ (Q-DESK-996 A). An herb's price is set, not named. */
 const lowestPrice = 1;
 const highestPrice = 9_999_999;
 
@@ -47,7 +48,7 @@ export function isPieceId(value) {
  * The one shop that sells a good, or null when no shop takes it. A recipe that names no shop is
  * not taken, and one with a rarity never is (Q-DESK-955 A).
  *
- * @param {object|null} recipe the crafting recipe that makes the good (craftedGoodDefinition)
+ * @param {object|null} recipe what the good is (shelfGoodDefinition)
  * @returns {string|null}
  */
 export function homeShopOf(recipe) {
@@ -55,7 +56,7 @@ export function homeShopOf(recipe) {
 }
 
 /** The shops as the player reads them; the key is a recipe's `homeShop`. */
-const shopNames = Object.freeze({ tackShop: 'Tack Shop' });
+const shopNames = Object.freeze({ tackShop: 'Tack Shop', feedShop: 'Feed Shop' });
 
 /**
  * The name of the shop that sells a good, for the player.

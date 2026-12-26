@@ -1,6 +1,6 @@
 /**
- * Putting a crafted piece on its World shop shelf, and taking it back (Equoria-8o83w.1; owner
- * rulings Q-DESK-951 B, 953 A, 955 A, 996 A to 1000 A).
+ * Putting a crafted piece or an herb on its World shop shelf, and taking it back (Equoria-8o83w.1,
+ * Equoria-t4ekc.2; owner rulings Q-DESK-951 B, 953 A, 955 A, 971 A, 996 A to 1000 A).
  *
  * Lock order, for every shelf path: User rows in ascending id order, then the piece row. The
  * shelf row is never locked: the limit is each player's own, so their User row guards it. A
@@ -11,7 +11,7 @@
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
-import { craftedGoodDefinition } from '../../tackShop/services/craftedTackPort.mjs';
+import { shelfGoodDefinition } from './shelfGoods.mjs';
 import {
   craftedInventoryRecord,
   lockInventoryTx,
@@ -42,7 +42,8 @@ function withoutOnePiece(inventory, index) {
 }
 
 /**
- * Put one of the player's crafted pieces on its shelf at the price they name.
+ * Put one of the player's pieces on its shelf: tack at the price they name, an herb at its set
+ * price, whatever the request says.
  *
  * @param {{ sellerId: string, inventoryItemId: unknown, price: unknown }} listing the last two
  *   straight from the request; checked here.
@@ -50,9 +51,6 @@ function withoutOnePiece(inventory, index) {
  * @throws {ShelfRefusedError} when the shop turns it down
  */
 export async function listPiece({ sellerId, inventoryItemId, price }) {
-  if (!isShelfPrice(price)) {
-    throw new ShelfRefusedError('priceOutOfRange');
-  }
   if (typeof inventoryItemId !== 'string') {
     throw new ShelfRefusedError('goodGone');
   }
@@ -68,8 +66,13 @@ export async function listPiece({ sellerId, inventoryItemId, price }) {
       }
       const record = inventory[index];
       const goodId = record.itemId;
-      if (homeShopOf(craftedGoodDefinition(goodId)) === null) {
+      const good = shelfGoodDefinition(goodId);
+      if (homeShopOf(good) === null) {
         throw new ShelfRefusedError('notTakenHere');
+      }
+      const listedPrice = good.setPrice ?? price;
+      if (!isShelfPrice(listedPrice)) {
+        throw new ShelfRefusedError('priceOutOfRange');
       }
       if (isWorn(record)) {
         throw new ShelfRefusedError('pieceWorn');
@@ -82,10 +85,10 @@ export async function listPiece({ sellerId, inventoryItemId, price }) {
       await tx.shopShelf.createMany({ data: [{ goodId }], skipDuplicates: true });
       await writeInventoryTx(tx, sellerId, withoutOnePiece(inventory, index));
       const piece = await tx.shopShelfPiece.create({
-        data: { goodId, sellerId, price, origin: record.origin ?? null },
+        data: { goodId, sellerId, price: listedPrice, origin: record.origin ?? null },
         select: { id: true },
       });
-      return { pieceId: piece.id, goodId, price };
+      return { pieceId: piece.id, goodId, price: listedPrice };
     }),
   );
 }
