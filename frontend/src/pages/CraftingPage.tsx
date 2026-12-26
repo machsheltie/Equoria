@@ -37,6 +37,7 @@ import { useProfile } from '@/hooks/useAuth';
 import { MaterialCounter } from './crafting/MaterialCounter';
 import { ThemedMaterials } from './crafting/ThemedMaterials';
 import type { CraftingRecipe, CraftingMaterials } from '@/lib/api-client';
+import '@/styles/leathersmith.css';
 
 // ── Tier labels ───────────────────────────────────────────────────────────────
 const tierLabels: Record<number, string> = {
@@ -142,21 +143,16 @@ function RecipeCard({
             <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate">
               {recipe.name}
             </h3>
-            {recipe.comingSoon ? (
+            {recipe.comingSoon && (
               <span className="text-xs px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--badge-rare-bg)] text-[var(--text-muted)] whitespace-nowrap">
                 Coming soon
-              </span>
-            ) : recipe.isCosmetic ? (
-              <span className="text-xs px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--badge-rare-bg)] text-[var(--status-rare)] whitespace-nowrap">
-                Cosmetic
-              </span>
-            ) : (
-              <span className="text-xs px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-[var(--role-success-bg)] text-[var(--role-success-text)] whitespace-nowrap">
-                {recipe.bonus}
               </span>
             )}
           </div>
           <p className="text-xs text-[var(--text-muted)] leading-relaxed">{recipe.description}</p>
+          {!recipe.comingSoon && recipe.bonus && (
+            <p className="leathersmith-recipe__effect">{recipe.bonus}</p>
+          )}
         </div>
         {recipe.locked ? (
           <Lock className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0 mt-0.5" />

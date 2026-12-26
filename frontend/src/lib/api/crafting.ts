@@ -25,7 +25,7 @@ export interface CraftingRecipe {
   result: string;
   resultName: string;
   resultCategory: string;
-  /** What the item scores (saddles and bridles only). */
+  /** What the item scores (saddles, bridles and halters only). */
   bonus?: string;
   /** True for crafted items that do not score yet. */
   comingSoon?: boolean;

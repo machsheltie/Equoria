@@ -52,6 +52,13 @@
   font-size: var(--text-sm);
 }
 
+/* What a recipe's item scores, on its own line under the description (Equoria-bcm6l). */
+.leathersmith-recipe__effect {
+  margin: var(--space-1) 0 0;
+  color: var(--role-success-text);
+  font-size: var(--text-xs);
+}
+
 .leathersmith-material__have {
   margin: 0;
   color: var(--gold-light);

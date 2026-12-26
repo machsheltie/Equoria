@@ -12,12 +12,14 @@
  *   - result: the inventory item produced (matches TACK_INVENTORY id or is crafting-only)
  *   - resultName: display name of produced item
  *   - resultCategory: tack category (saddle|bridle|halter|blanket|cosmetic)
- *   - bonus (saddles and bridles only): what the item scores, from the same
- *     label the tack shop uses. Only saddles and bridles score (owner decision A);
- *     any other crafted item has no effect text.
+ *   - bonus (saddles, bridles and halters): what the item scores, from the same
+ *     labels the tack shop uses. Saddles and bridles score in ridden shows (owner
+ *     decision A) and halters in Conformation Shows (Q-DESK-530); any other
+ *     crafted item has no effect text.
  *   - comingSoon: true for crafted items that do not score yet (owner ruling q32,
  *     2026-10-23); the client says "Coming soon" and no effect.
- *   - isCosmetic: true if no stat bonus
+ *   - isCosmetic: a stored mark on the recipe and the items made from it. It does
+ *     not mean the item never scores: the Basic Halter carries it and scores.
  *   - homeShop: the one World shop whose shelf takes the item from players
  *     (Q-DESK-955 A, Equoria-8o83w.1). A recipe that names none cannot be sold, and
  *     neither can one with a rarity.
