@@ -370,9 +370,11 @@ function dnaOf(interpretation, breedName) {
 }
 
 /**
- * What a player may be told about a horse's hair. `looks` are always given;
- * `estimates` and `dna` only when `colorGeneticsTested` is true. The two curly
- * rows appear only for the curly breed or a horse with a copy.
+ * What a player may be told about a horse's hair. `looks` need no test;
+ * `estimates` and `dna` only when `colorGeneticsTested` is true. `looks` and
+ * `estimates` come from the hair block and are empty when it cannot be read;
+ * `dna` needs the genes alone (Equoria-8xxnf.49). The two curly rows appear only
+ * for the curly breed or a horse with a copy.
  *
  * @param {{ hairBlock: unknown, interpretation?: object|null, colorGeneticsTested?: boolean,
  *   breedName?: string|null }} input
@@ -386,13 +388,10 @@ export function playerHairDisclosure({
   breedName = null,
 }) {
   const look = hairObservation({ hairBlock, interpretation });
-  if (look === null) {
-    return { looks: [], estimates: [], dna: [] };
-  }
   const tested = colorGeneticsTested === true;
   return {
-    looks: looksOf(look),
-    estimates: tested ? estimatesOf(hairBlock) : [],
+    looks: look === null ? [] : looksOf(look),
+    estimates: tested && look !== null ? estimatesOf(hairBlock) : [],
     dna: tested ? dnaOf(interpretation, breedName) : [],
   };
 }

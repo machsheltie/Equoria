@@ -98,16 +98,14 @@ describe('the coat of a foal, from its parents’ stored rows', () => {
   ])('%s: each parent keeps its own part', async (_order, damFirst, seed) => {
     const pair = await savedPair(`order${seed}`, seed, { damFirst });
     expect(pair.dam.id < pair.sire.id).toBe(damFirst);
-    let swapShows = false;
     for (let foal = seed; foal < seed + 6; foal++) {
       const coat = await coatFor(pair, foal);
       expect(coat.source).toBe('new');
       expect(coat).toEqual(expectedCoat(pair, foal));
-      const swapped = expectedCoat({ sire: pair.dam, dam: pair.sire }, foal);
-      swapShows ||= JSON.stringify(swapped) !== JSON.stringify(coat);
     }
-    expect(swapShows).toBe(true);
     expect(fallbackWarnings()).toEqual([]);
+    // Swapped parents would not pass for the right ones.
+    expect(expectedCoat({ sire: pair.dam, dam: pair.sire }, seed).source).toBe('fallback');
   });
 
   it.each(['sire', 'dam'])('an inbred %s is measured from the family line', async role => {
@@ -137,8 +135,8 @@ describe('the coat of a foal, from its parents’ stored rows', () => {
       prisma.$transaction(async tx => {
         const founders = founderPair(breedName, seed);
         pair = {
-          sire: await savedParent('open_sire', founders.sire, {}, tx),
-          dam: await savedParent('open_dam', founders.dam, {}, tx),
+          sire: await savedParent('openSire', founders.sire, {}, tx),
+          dam: await savedParent('openDam', founders.dam, {}, tx),
         };
         coat = await coatFor(pair, seed, tx);
         throw new Error(rolledBack);
@@ -178,26 +176,26 @@ describe('a parent that is read but cannot be used', () => {
 });
 
 describe('a read that fails', () => {
-  /** foalCoat in a transaction that fails for good just before its read number `failsAt`. */
-  function coatWithFailedRead(pair, seed, failsAt) {
-    let tx;
+  /** The real client, but its read number `failsAt` runs where PostgreSQL refuses it; the others work. */
+  function clientWithFailedRead(failsAt) {
     let reads = 0;
-    const client = prisma.$extends({
+    return prisma.$extends({
       query: {
         horse: {
-          async findMany({ args, query }) {
+          findMany({ args, query }) {
             reads += 1;
-            if (reads === failsAt) {
-              await expect(tx.$queryRaw`SELECT 1 / 0`).rejects.toThrow(/division by zero/);
+            if (reads !== failsAt) {
+              return query(args);
             }
-            return query(args);
+            return prisma.$transaction(async tx => {
+              await expect(tx.$queryRaw`SELECT 1 / 0`).rejects.toMatchObject({
+                message: expect.stringContaining('division by zero'),
+              });
+              return tx.horse.findMany(args);
+            });
           },
         },
       },
-    });
-    return client.$transaction(open => {
-      tx = open;
-      return coatFor(pair, seed, tx);
     });
   }
 
@@ -207,7 +205,9 @@ describe('a read that fails', () => {
   ])('%s: it throws, no coat is made, and the next try gives one', async (what, failsAt) => {
     const seed = 0x770 + failsAt * 2;
     const pair = await savedPair(`failed${failsAt}`, seed);
-    await expect(coatWithFailedRead(pair, seed, failsAt)).rejects.toThrow(/current transaction is aborted/);
+    await expect(coatFor(pair, seed, clientWithFailedRead(failsAt))).rejects.toMatchObject({
+      message: expect.stringContaining('current transaction is aborted'),
+    });
     expect(fallbackWarnings()).toEqual([]);
     expect(await coatFor(pair, seed)).toEqual(expectedCoat(pair, seed));
   });

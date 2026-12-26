@@ -78,9 +78,10 @@ function geneTable(colorGenotype) {
 }
 
 /**
- * The result of a horse's color test, or null for an untested horse. When a
- * hidden record cannot be read, both lists are empty and the gene table is
- * still given.
+ * The result of a horse's color test, or null for an untested horse. The gene
+ * table is always given. When the genes cannot be read as a whole, both lists are
+ * empty; when only the hidden values cannot, the DNA rows stay and the estimates
+ * that need them are missing (Equoria-8xxnf.49).
  *
  * @param {{ colorGenotype?: unknown, sex?: unknown, phenotype?: unknown,
  *   appearanceGenome?: unknown, appearanceTendencies?: unknown,
@@ -107,24 +108,25 @@ export function vetAppearanceView({
   }
   const table = geneTable(colorGenotype);
   const genome = resolveAppearanceGenome(appearanceGenome, { colorGenotype, sex });
-  const tendencies = readAppearanceTendencyRecord(appearanceTendencies);
-  if (genome.status !== 'resolved' || tendencies.state !== 'current') {
+  if (genome.status !== 'resolved') {
     return { colorGenotype: table, estimates: [], dna: [] };
   }
 
   const { interpretation } = genome;
-  const { values, hair } = tendencies.record;
-  const colors = isWhiteHorse(phenotype, colorGenotype)
-    ? []
-    : colorEstimates
-        .filter(({ appliesTo }) => appliesTo(interpretation))
-        .map(({ trait, label, confidence }) => ({
-          label,
-          value: estimateWordOf(values[trait]),
-          confidence,
-        }));
+  const tendencies = readAppearanceTendencyRecord(appearanceTendencies);
+  const hidden = tendencies.state === 'current' ? tendencies.record : null;
+  const colors =
+    hidden === null || isWhiteHorse(phenotype, colorGenotype)
+      ? []
+      : colorEstimates
+          .filter(({ appliesTo }) => appliesTo(interpretation))
+          .map(({ trait, label, confidence }) => ({
+            label,
+            value: estimateWordOf(hidden.values[trait]),
+            confidence,
+          }));
   const { estimates, dna } = playerHairDisclosure({
-    hairBlock: hair,
+    hairBlock: hidden?.hair,
     interpretation,
     colorGeneticsTested,
     breedName,

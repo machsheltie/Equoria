@@ -24,7 +24,8 @@
  * fixed at birth, so there is no age or season input (Q-DESK-1097 A, Q-DESK-1100 A). The
  * picture is not chosen here: createHorse picks it from the color name.
  *
- * Dark until the genetics cutover (Q-GEN-CUTOVER): nothing calls it. Pure: no database access.
+ * Dark until the genetics cutover (Q-GEN-CUTOVER): only the hidden reader of a
+ * foal's parents calls it, and nothing calls that. Pure: no database access.
  */
 
 import logger from '../../../utils/logger.mjs';

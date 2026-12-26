@@ -78,10 +78,11 @@ const pigmentPedigreeGenerations = 6;
 
 /**
  * The parents' inbreeding coefficients for the pigment Mendelian sampling,
- * read on the insert's client. A read failure reaches the caller's catch
- * (a quarantined record), like the parents' own read.
+ * read on the insert's client. A read failure reaches the caller: below it
+ * gives a quarantined record, like the parents' own read; the hidden reader of
+ * a foal's parents (Equoria-8xxnf.49) lets it stop the birth.
  */
-async function parentInbreeding(client, sireId, damId) {
+export async function parentInbreeding(client, sireId, damId) {
   const graph = await fetchPedigreeGraph(
     [sireId, damId].filter(Boolean),
     pigmentPedigreeGenerations,
@@ -161,12 +162,35 @@ async function appearanceTendencyRecordFor(
   }
 }
 
+const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * The four columns of a finished coat, by name: the rest of a birth result (`source`,
+ * `fallbackReason`) is no column. A missing part would harm the horse's foals unseen, so
+ * it is refused.
+ */
+function finishedCoat(birthAppearance) {
+  const { colorGenotype, phenotype, appearanceGenome, appearanceTendencies } =
+    birthAppearance ?? {};
+  const coat = { colorGenotype, phenotype, appearanceGenome, appearanceTendencies };
+  const missing = Object.keys(coat).filter(field => !isPlainObject(coat[field]));
+  if (missing.length > 0) {
+    throw new Error(`birthAppearance is incomplete: ${missing.join(', ')}`);
+  }
+  return coat;
+}
+
 /**
  * @param {object} horseData
  * @param {object} [client] - the caller's transaction client, else the global client
- * @param {{ tendencyRng?: () => number }} [options] - test seam for the tendency draws only
+ * @param {{ tendencyRng?: () => number, birthAppearance?: object }} [options]
+ *   `tendencyRng`: test seam for the tendency draws only.
+ *   `birthAppearance`: a finished coat (birthAppearance.mjs), saved as it is instead of any
+ *   coat in `horseData` or one made here. Read from the options only, so nothing a request
+ *   puts in `horseData` can set it. Nothing passes it before the genetics cutover
+ *   (Q-GEN-CUTOVER; Equoria-8xxnf.42).
  */
-async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
+async function createHorse(horseData, client = prisma, { tendencyRng, birthAppearance } = {}) {
   try {
     const {
       name,
@@ -273,14 +297,16 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       hidden: [],
     };
 
+    const birthCoat = birthAppearance === undefined ? null : finishedCoat(birthAppearance);
+
     // Equoria-ennm: Auto-generate colorGenotype + phenotype when caller omits them.
     // createHorse is the GENERIC creation path called from horseRoutes POST /horses,
     // marketplace tests, breeding tests, etc. Without this defence any caller that
     // forgets to pass color genetics produces a NULL-phenotype horse. The horseRoutes
     // POST /horses path already pre-computes these; this branch is the safety net for
     // every other caller. Throws on generation failure so the model layer fails loud.
-    let resolvedColorGenotype = colorGenotype;
-    let resolvedPhenotype = phenotype;
+    let resolvedColorGenotype = birthCoat ? birthCoat.colorGenotype : colorGenotype;
+    let resolvedPhenotype = birthCoat ? birthCoat.phenotype : phenotype;
     if (
       resolvedColorGenotype === null ||
       resolvedColorGenotype === undefined ||
@@ -343,14 +369,19 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       imageUrl,
     );
 
-    const appearanceTendencies = await appearanceTendencyRecordFor(client, {
-      breedId: breedIdOf(breedId, breed),
-      sireId,
-      damId,
-      colorGenotype: resolvedColorGenotype,
-      phenotype: resolvedPhenotype ?? null,
-      rng: tendencyRng,
-    });
+    const hiddenAppearance = birthCoat ?? {
+      // Genetics slice 2: the phased genome is written with the genotype, in this same insert.
+      ...(resolvedColorGenotype && appearanceGenomeWriteFields(resolvedColorGenotype, sex)),
+      // Genetics slice 4: the hidden tendencies, fixed at birth, in this same insert.
+      appearanceTendencies: await appearanceTendencyRecordFor(client, {
+        breedId: breedIdOf(breedId, breed),
+        sireId,
+        damId,
+        colorGenotype: resolvedColorGenotype,
+        phenotype: resolvedPhenotype ?? null,
+        rng: tendencyRng,
+      }),
+    };
 
     // Create horse on `client` — caller's tx if passed, else global prisma (Equoria-gumnp).
     const horse = await client.horse.create({
@@ -362,10 +393,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
         ...(sex && { sex }),
         ...(dateOfBirth && { dateOfBirth: new Date(dateOfBirth) }),
         ...(resolvedColorGenotype && { colorGenotype: resolvedColorGenotype }),
-        // Genetics slice 2: the phased genome is written with the genotype, in this same insert.
-        ...(resolvedColorGenotype && appearanceGenomeWriteFields(resolvedColorGenotype, sex)),
-        // Genetics slice 4: the hidden tendencies, fixed at birth, in this same insert.
-        appearanceTendencies,
+        ...hiddenAppearance,
         // The phenotype carries the horse's only stored shade (Equoria-u7xr5.3, ruling 2026-12-03 #2).
         ...(resolvedPhenotype && { phenotype: resolvedPhenotype }),
         ...(resolvedImageUrl && { imageUrl: resolvedImageUrl }),

@@ -492,6 +492,11 @@
       "reason": "resolveFoalInbreeding({ sireId, damId }): reads the pedigree of the two parents handed; no writes."
     },
     {
+      "name": "parentInbreeding",
+      "files": ["backend/modules/horses/services/horseCreation.mjs"],
+      "reason": "parentInbreeding(client, sireId, damId): reads the pedigree of the two parents handed; no writes."
+    },
+    {
       "name": "resolveFoalLineageStatBonus",
       "files": ["backend/modules/horses/services/foalLineageStatBonus.mjs"],
       "reason": "resolveFoalLineageStatBonus({ sireId, damId, lineage }): reads the lineage handed; no writes."
