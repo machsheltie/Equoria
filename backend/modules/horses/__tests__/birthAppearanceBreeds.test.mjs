@@ -21,11 +21,11 @@ import { inheritColorGenotype } from '../services/breedingColorInheritanceServic
 import { camarilloRegistrationStatus } from '../services/camarilloRegistration.mjs';
 import { coatColorNames } from '../services/coatColorNames.mjs';
 import { dilutedColorName, familyShadeNames, getBaseColor } from '../services/coatColorNaming.mjs';
-import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
+import { coreLoci, generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
 import { inheritMarkings } from '../services/markingGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { foalInput, founderInput, profiles, rowOf } from './birthAppearanceTestUtils.mjs';
+import { foalInput, foalsOf, founderInput, founderPair, profiles, rowOf } from './birthAppearanceTestUtils.mjs';
 
 const breeds = [
   'Abaga',
@@ -76,7 +76,7 @@ function familiesOf(breedName, seed) {
   return births;
 }
 
-const seen = { families: new Set(), marked: 0, foals: 0 };
+const seen = { families: new Set(), appaloosas: 0, marked: 0, foals: 0 };
 
 describe.each(breeds)('%s', breedName => {
   const profile = profiles.get(breedName);
@@ -114,6 +114,20 @@ describe.each(breeds)('%s', breedName => {
         phenotype: { baseColorName: colorName, pigmentAxesSource: 'storedPigment' },
       });
       expect(shade).toBe('standard');
+    }
+  });
+
+  it('an appaloosa has the pattern name today’s game gives the same genes', () => {
+    const writtenToday = new Set([...coreLoci, ...Object.keys(profile.allowedAlleles)]);
+    for (const { birth } of births) {
+      const { isAppaloosa, isGrey } = birth.phenotype;
+      if (!isAppaloosa || isGrey) {
+        continue; // a grey's name is rolled
+      }
+      const genes = Object.entries(birth.colorGenotype).filter(([locus]) => writtenToday.has(locus));
+      const today = calculatePhenotype(Object.fromEntries(genes), profile.shadeBias, seededRng(1));
+      expect(birth.phenotype.colorName).toBe(today.colorName);
+      seen.appaloosas += 1;
     }
   });
 
@@ -169,8 +183,9 @@ describe.each(breeds)('%s', breedName => {
   });
 });
 
-it('the breeds above held enough shades, and seal brown or wild bay foals', () => {
+it('the breeds above held enough shades, appaloosas, and seal brown or wild bay foals', () => {
   expect(seen.families.size).toBeGreaterThan(20);
+  expect(seen.appaloosas).toBeGreaterThan(40);
   expect(seen.marked).toBeGreaterThan(40);
   expect(seen.foals).toBeGreaterThan(seen.marked);
 });
@@ -250,9 +265,11 @@ describe('founder colors keep today’s odds', () => {
 it('a Camarillo with W4 can be registered, one without cannot', () => {
   const breedName = 'Camarillo White Horse';
   const statuses = new Set();
-  for (let seed = 1; seed <= 60; seed++) {
-    const { source, colorGenotype } = foundBirthAppearance(founderInput(breedName, 'Mare', seed));
-    expect(source).toBe('new');
+  // Every founder has it; a foal of two carriers may not.
+  const pair = founderPair(breedName, 0x4000);
+  const foals = foalsOf(breedName, pair, 60, 0x4001);
+  foals.forEach(({ source }) => expect(source).toBe('new'));
+  for (const { colorGenotype } of [pair.sire, pair.dam, ...foals]) {
     const status = camarilloRegistrationStatus({ breedName, colorGenotype });
     expect(status).toBe(splitAlleles(colorGenotype.W_DominantWhite).includes('W4') ? 'eligible' : 'ineligible');
     statuses.add(status);

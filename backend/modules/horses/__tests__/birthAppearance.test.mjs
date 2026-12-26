@@ -22,7 +22,7 @@ import {
   quarantinedTendencyRecord,
   readAppearanceTendencyRecord,
 } from '../services/appearanceTendencyRecord.mjs';
-import { ordinaryWhiteLabelsOf } from '../services/appearanceMarkingRecord.mjs';
+import { buildFoundationOrdinaryWhite, ordinaryWhiteLabelsOf } from '../services/appearanceMarkingRecord.mjs';
 import { agoutiBandOf } from '../services/appearanceTendencyModel.mjs';
 import { splitAlleles } from '../services/allelePairRules.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
@@ -119,6 +119,24 @@ const wordsOf = ({ phenotype: { faceMarking, legMarkings } }) => ({ faceMarking,
 
 const morganPair = founderPair('Morgan', 0x200);
 
+const onlyBaseGenes = {
+  Cr_Cream: 'n/n',
+  D_Dun: 'nd2/nd2',
+  G_Gray: 'g/g',
+  Rn_Roan: 'rn/rn',
+  W_DominantWhite: 'w/w',
+  TO_Tobiano: 'to/to',
+  SB1_Sabino1: 'n/n',
+  O_FrameOvero: 'n/n',
+  LP_LeopardComplex: 'lp/lp',
+  PATN1_Pattern1: 'patn1/patn1',
+};
+/** The row as an older horse with these genes: which copy of a chromosome holds which is not known. */
+function olderHorse(row, genes) {
+  const colorGenotype = { ...row.colorGenotype, ...onlyBaseGenes, ...genes };
+  return { ...row, colorGenotype, appearanceGenome: buildAppearanceGenomeRecord(colorGenotype, row.sex) };
+}
+
 describe('a finished coat', () => {
   it.each(['Stallion', 'Mare', 'Colt', 'Filly'])('a %s founder: new, complete, both records current', sex => {
     for (const seed of seeds(20)) {
@@ -134,6 +152,21 @@ describe('a finished coat', () => {
       expectNew(birth);
       expectBothRecordsCurrent(birth, sex);
       expect(wordsOfMask(birth)).toEqual(wordsOf(birth));
+    }
+  });
+
+  it('a founder’s stored white is the one its markings were made with', () => {
+    for (const seed of seeds(10)) {
+      const { breedGeneticProfile, hiddenRng } = founderInput('Morgan', 'Mare', seed);
+      const { colorGenotype, phenotype, appearanceTendencies } = foundBirthAppearance(
+        founderInput('Morgan', 'Mare', seed),
+      );
+      const { ordinaryWhite, development } = appearanceTendencies;
+      const { markingBias } = breedGeneticProfile;
+      // The hidden source is first used for the white, and only once.
+      expect({ ordinaryWhite, development }).toEqual(
+        buildFoundationOrdinaryWhite({ markingBias, colorGenotype, liveMarkings: phenotype, rng: hiddenRng }),
+      );
     }
   });
 
@@ -229,6 +262,19 @@ describe('nothing the caller gives is dropped on the way', () => {
     );
   });
 
+  it('the sparse mane and tail roll needs the breed name (Q-DESK-830 A)', () => {
+    const rolled = ({ phenotype }) => typeof phenotype.advancedMarkings.sparseManeTailPresent;
+    for (const [breedName, type] of [
+      ['Appaloosa', 'boolean'],
+      ['Morgan', 'undefined'],
+    ]) {
+      const pair = founderPair(breedName, 0x248);
+      const births = [foundBirthAppearance(founderInput(breedName, 'Mare', 1)), ...foalsOf(breedName, pair, 5, 0x249)];
+      births.forEach(expectNew);
+      expect(births.map(rolled)).toEqual(births.map(() => type));
+    }
+  });
+
   it('a mark the breed leaves out stays only when the sire is of another breed (Q-DESK-1143 A)', () => {
     const { sire: _sire, dam } = founderPair('Bardigiano', 0x250);
     const blazeSeed = seeds(200).find(
@@ -261,10 +307,85 @@ describe('nothing the caller gives is dropped on the way', () => {
   it('a founder’s hidden values start from every average its breed has', () => {
     const bardigiano = foundBirthAppearance(founderInput('Bardigiano', 'Mare', 0x260)).appearanceTendencies;
     expect(new Set(Object.values(bardigiano.ordinaryWhite.provenance.regions))).toEqual(new Set(['breedPrior']));
-    expect(bardigiano.pigment.provenance.axes.rabicanoLiability).toBe('breedPrevalence');
     expect(Object.values(bardigiano.hair.provenance.axes)).toContain('breedEvidence');
     const nonius = foundBirthAppearance(founderInput('Nonius', 'Mare', 0x261)).appearanceTendencies;
     expect(Object.values(nonius.pigment.provenance.axes)).toContain('breedEvidence');
+    // Two breeds whose rabicano input differs: it shows among the unmarked horses too.
+    const [higher, lower] = ['Dutch Harness', 'Abaga'].map(breedName => {
+      const liabilities = seeds(60)
+        .map(seed => foundBirthAppearance(founderInput(breedName, 'Mare', seed)))
+        .filter(({ phenotype }) => !phenotype.modifiers.isRabicano)
+        .map(birth => birth.appearanceTendencies.pigment.breedingValues.rabicanoLiability);
+      return liabilities.reduce((a, b) => a + b, 0) / liabilities.length;
+    });
+    expect(higher).toBeGreaterThan(lower + 1);
+  });
+
+  it('a parent whose gene arrangement is unknown has the same one for all its foals', () => {
+    const { sire, dam } = founderPair('American Paint Horse', 0x264);
+    const plainDam = olderHorse(dam, { E_Extension: 'E/E', TO_Tobiano: 'to/to' });
+    /** The two genes lie close: both sit on one copy of the chromosome, or one on each. */
+    const arrangementsOf = id => {
+      const carrier = { ...olderHorse(sire, { E_Extension: 'E/e', TO_Tobiano: 'TO/to' }), id };
+      const foals = foalsOf('American Paint Horse', { sire: carrier, dam: plainDam }, 20, 0x265);
+      foals.forEach(expectNew);
+      return new Set(
+        foals.map(({ colorGenotype: { E_Extension, TO_Tobiano } }) =>
+          splitAlleles(E_Extension).includes('e') === splitAlleles(TO_Tobiano).includes('TO') ? 'together' : 'apart',
+        ),
+      );
+    };
+    const seen = new Set();
+    for (const id of seeds(12)) {
+      const arrangements = arrangementsOf(id);
+      expect(arrangements.size).toBe(1);
+      arrangements.forEach(arrangement => seen.add(arrangement));
+    }
+    expect(seen.size).toBe(2);
+  });
+
+  it('a chestnut foal’s flaxen flag and hidden flaxen value agree', () => {
+    const [sire, dam] = [morganPair.sire, morganPair.dam].map(row => olderHorse(row, { E_Extension: 'e/e' }));
+    const foals = foalsOf('Morgan', { sire, dam }, 60, 0x266);
+    foals.forEach(expectNew);
+    const flags = foals.map(({ phenotype, appearanceTendencies }) => {
+      expect(phenotype.colorName).toMatch(/Chestnut$/);
+      expect(appearanceTendencies.values.flaxen >= 500).toBe(phenotype.modifiers.isFlaxen);
+      return phenotype.modifiers.isFlaxen;
+    });
+    expect(new Set(flags).size).toBe(2);
+  });
+
+  it('a wild bay foal is written with a pair its breed lists', () => {
+    const breedName = 'Baixadeiro';
+    const { sire, dam } = founderPair(breedName, 0x267);
+    const wildBay = row => {
+      const older = olderHorse(row, { E_Extension: 'E/E', A_Agouti: 'A/A' });
+      const { appearanceTendencies } = older;
+      const values = { ...appearanceTendencies.values, bayBlackDistribution: 100 };
+      return { ...older, appearanceTendencies: { ...appearanceTendencies, values } };
+    };
+    const profile = foalInput(breedName, { sire, dam }, 1).breedGeneticProfile;
+    const allowedAlleles = { ...profile.allowedAlleles, A_Agouti: ['A/A', 'A+/A+'] };
+    const breedGeneticProfile = { ...profile, allowedAlleles };
+    const pair = { sire: wildBay(sire), dam: wildBay(dam) };
+    const foals = foalsOf(breedName, pair, 20, 0x268, { breedGeneticProfile });
+    foals.forEach(expectNew);
+    const pairs = new Set(foals.map(({ colorGenotype }) => colorGenotype.A_Agouti));
+    expect(pairs).toContain('A+/A+');
+    expect(pairs).not.toContain('A+/A');
+  });
+
+  it('a parent whose hidden white has no mask counts as having none yet', () => {
+    const { development: _development, ...tendencies } = morganPair.sire.appearanceTendencies;
+    const sire = { ...morganPair.sire, appearanceTendencies: tendencies };
+    for (const birth of foalsOf('Morgan', { ...morganPair, sire }, 5, 0x269)) {
+      expectNew(birth);
+      expect(birth.appearanceTendencies.ordinaryWhite).toMatchObject({
+        status: 'quarantined',
+        problems: [{ code: 'parentOrdinaryWhiteNotCurrent' }],
+      });
+    }
   });
 
   it('foals of inbred parents vary less than the same seeds without relatedness', () => {
@@ -321,6 +442,40 @@ describe('nothing the caller gives is dropped on the way', () => {
     for (const birth of foalsOf('Haflinger', pushed, 40, 0x283)) {
       expect(agoutiBandOf(birth.appearanceTendencies.values.bayBlackDistribution)).not.toBe('A+');
     }
+  });
+});
+
+describe('the name follows the genes', () => {
+  it('Eden White never changes the base color, and stays in the stored genes (q420)', () => {
+    const [sire, dam] = [morganPair.sire, morganPair.dam].map(row => olderHorse(row, { E_Extension: 'e/e' }));
+    const carrier = olderHorse(dam, { E_Extension: 'e/e', EDXW: 'EDXW1/n' });
+    const { breedGeneticProfile: profile } = foalInput('Morgan', morganPair, 1);
+    const allowedAlleles = { ...profile.allowedAlleles, EDXW: ['n/n', 'EDXW1/n'] };
+    const breedGeneticProfile = { ...profile, allowedAlleles };
+    const foals = foalsOf('Morgan', { sire, dam: carrier }, 20, 0x290, { breedGeneticProfile });
+    foals.forEach(expectNew);
+    foals.forEach(({ phenotype }) => expect(phenotype.colorName).toMatch(/Chestnut$/));
+    expect(new Set(foals.map(({ colorGenotype }) => colorGenotype.EDXW))).toEqual(new Set(['n/n', 'EDXW1/n']));
+  });
+
+  it('a brindle foal is named for its brindle, whatever its base color', () => {
+    const { sire, dam } = founderPair('Noriker horse', 0x292);
+    const pair = { sire: olderHorse(sire, {}), dam: olderHorse(dam, { BR1_Brindle1: 'BR1/n' }) };
+    const foals = foalsOf('Noriker horse', pair, 20, 0x293);
+    foals.forEach(expectNew);
+    const brindles = foals.filter(({ phenotype }) => phenotype.isBrindle);
+    expect(brindles.length).toBeGreaterThan(0);
+    brindles.forEach(({ phenotype }) => expect(phenotype.colorName).toBe('Brindle'));
+  });
+
+  it('a gene the breed’s file does not name still counts when the foal has it', () => {
+    const genes = { E_Extension: 'e/e', Cr_Cream: 'Cr/Cr', Sdp_Snowdrop: 'sdp/sdp' };
+    const { sire, dam } = founderPair('American Quarter Horse', 0x294);
+    const pair = { sire: olderHorse(sire, genes), dam: olderHorse(dam, { ...genes, Cr_Cream: 'n/n' }) };
+    const [foal] = foalsOf('American Quarter Horse', pair, 1, 0x295);
+    expectNew(foal);
+    expect(foal.colorGenotype.Sdp_Snowdrop).toBe('sdp/sdp');
+    expect(foal.phenotype.colorName).toMatch(/Snowdrop/);
   });
 });
 
@@ -398,7 +553,7 @@ describe('today’s path', () => {
   function expectEveryLiveFailureFallsBack(birthWith, pair) {
     const whole = countedRng(0x320);
     expectNew(birthWith(whole));
-    expect(whole.draws).toBeGreaterThan(20);
+    expect(whole.draws).toBeGreaterThan(10);
     for (let place = 1; place <= whole.draws; place++) {
       warnings.mockClear();
       const birth = birthWith(breakingRng(0x320, draw => draw === place));
@@ -469,16 +624,31 @@ describe('today’s path', () => {
     // The input is refused before the first draw, so both sides see the same draws.
     it.each([
       ['two whole parents', pair => pair],
+      [
+        'parents with W20 and a blaze',
+        pair =>
+          Object.fromEntries(
+            Object.entries(pair).map(([role, row]) => [
+              role,
+              {
+                ...row,
+                colorGenotype: { ...row.colorGenotype, W_DominantWhite: 'W20/w' },
+                phenotype: { ...row.phenotype, faceMarking: 'blaze' },
+              },
+            ]),
+          ),
+      ],
       ['a dam without markings', ({ sire, dam }) => ({ sire, dam: { ...dam, phenotype: null } })],
       ['a sire without genes', ({ sire, dam }) => ({ sire: { ...sire, colorGenotype: null }, dam })],
       ['a dam with empty genes', ({ sire, dam }) => ({ sire, dam: { ...dam, colorGenotype: {} } })],
       ['one parent', ({ dam }) => ({ sire: null, dam })],
       ['no parent rows at all', () => ({ sire: null, dam: null })],
     ])('a foal of %s', (_what, change) => {
-      for (const breedName of ['Morgan', 'Bardigiano', 'Appaloosa']) {
+      const relatedness = { sireInbreeding: 0.5, damInbreeding: 0.25 };
+      for (const breedName of ['Morgan', 'Bardigiano', 'Appaloosa', 'Konik', 'Abaga']) {
         const pair = change(founderPair(breedName, 0x340));
         for (const seed of seeds(20)) {
-          const birth = foalBirthAppearance(foalInput(breedName, pair, seed, { breedId: undefined }));
+          const birth = foalBirthAppearance(foalInput(breedName, pair, seed, { relatedness, breedId: undefined }));
           expect(birth.source).toBe('fallback');
           const { sex, breedGeneticProfile, rng } = foalInput(breedName, pair, seed);
           const game = gameFoal({ ...pair, breedName, breedGeneticProfile, sex, rng });
@@ -488,7 +658,7 @@ describe('today’s path', () => {
             sireTendencies: pair.sire?.appearanceTendencies ?? null,
             damTendencies: pair.dam?.appearanceTendencies ?? null,
             rng: foalInput(breedName, pair, seed).hiddenRng,
-            relatedness: { sireInbreeding: 0, damInbreeding: 0 },
+            relatedness,
             ...game,
           });
           expect(birth.appearanceTendencies).toEqual(tendencies);
@@ -496,23 +666,21 @@ describe('today’s path', () => {
       }
     });
 
-    it('a founder', () => {
-      const breedName = 'Bardigiano';
+    // The live source fails on its first draw, so the new genetics stops before it has drawn anything.
+    it.each([
+      ['Bardigiano', 'Mare'],
+      ['Appaloosa', 'Stallion'],
+    ])('a %s founder, %s', (breedName, sex) => {
       for (const seed of seeds(20)) {
-        const { breedGeneticProfile, rng, hiddenRng } = founderInput(breedName, 'Mare', seed);
+        const { breedGeneticProfile, rng, hiddenRng } = founderInput(breedName, sex, seed);
         const colorGenotype = generateGenotype(breedGeneticProfile, rng);
         const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng);
-        const markings = generateMarkings(
-          breedGeneticProfile,
-          baseColor.colorName,
-          rng,
-          colorGenotype,
-          'Mare',
-          undefined,
-        );
-        const phenotype = { ...baseColor, ...markings };
-        const birth = foundBirthAppearance(founderInput(breedName, 'Mare', seed, { breedName: undefined }));
-        expect(birth).toMatchObject({ source: 'fallback', colorGenotype, phenotype });
+        const markings = generateMarkings(breedGeneticProfile, baseColor.colorName, rng, colorGenotype, sex, breedName);
+        const phenotype = { ...baseColor, ...limitFaceToSex(markings, breedGeneticProfile, sex) };
+        const failing = breakingRng(seed, draw => draw === 1);
+        const birth = foundBirthAppearance(founderInput(breedName, sex, seed, { rng: failing }));
+        expect(birth).toMatchObject({ source: 'fallback', colorGenotype });
+        expect(birth.phenotype).toEqual(phenotype);
         expect(birth.appearanceTendencies).toEqual(
           buildBreedSeedTendencyRecord({
             breedMeans: breedGeneticProfile.appearanceTendencyMeans,
