@@ -9,11 +9,15 @@
  * read their own list; nothing here or anywhere else tells a player who blocked or
  * muted them. A player can't block or mute themself or a steward, and a steward
  * doesn't block or mute (the Steward's Office and the forum stay whole for them).
+ *
+ * A block also ends a friendship or a friend request between the two (Equoria-korit.1).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs';
 import { isStaffRole } from '../../staff/index.mjs';
+import { endFriendshipForBlockTx, lockFriendsOfTx } from '../services/friendships.mjs';
 import { playerBlockKinds } from '../services/playerBlocks.mjs';
 
 const refuse = (res, status, code, message) =>
@@ -93,7 +97,9 @@ export async function setPlayerBlock(req, res) {
   }
 
   try {
-    await prisma.$transaction(async tx => {
+    await runRetryableTransaction(prisma, async tx => {
+      // First, so a friend action between the two is wholly before or wholly after this.
+      await lockFriendsOfTx(tx, blockerId, blockedId);
       const target = await tx.user.findUnique({
         where: { id: blockedId },
         select: { id: true, role: true },
@@ -113,12 +119,18 @@ export async function setPlayerBlock(req, res) {
         create: { blockerId, blockedId, kind },
         update: { kind },
       });
+      if (kind === 'block') {
+        await endFriendshipForBlockTx(tx, blockerId, blockedId);
+      }
     });
     logger.info(`[playerBlocks] user ${blockerId} set ${kind} on ${blockedId}`);
     return res.json({ success: true, data: { userId: blockedId, kind } });
   } catch (error) {
     if (error instanceof BlockRefusal) {
       return refuse(res, error.status, error.code, error.message);
+    }
+    if (error?.status === 503) {
+      return res.status(503).json({ success: false, message: error.message });
     }
     logger.error(`[playerBlocks.set] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to update that player' });
