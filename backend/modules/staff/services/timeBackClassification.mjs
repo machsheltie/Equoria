@@ -307,6 +307,8 @@ export const neverMovedFields = Object.freeze([
   'ClubPrestigeQuarter.namedAt',
   'ClubPrestigePiece.madeAt',
   'ClubPrestigePiece.listedAt',
+  // Equoria-omqzc.4: when a Breeding Specialist's report was written is a record.
+  'SpecialistReport.createdAt',
 ]);
 
 /** 'Model.field' -> 'pastEvent' | 'pendingDeadline' | 'neverMoved' | 'unruled'. */

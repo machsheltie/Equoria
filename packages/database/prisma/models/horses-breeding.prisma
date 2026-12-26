@@ -191,6 +191,8 @@ model Horse {
   breedingRecordsAsSire   BreedingRecord[]      @relation("BreedingRecordSire")
   breedingRecordsAsDam    BreedingRecord[]      @relation("BreedingRecordDam")
   breedingRecordAsFoal    BreedingRecord?       @relation("BreedingRecordFoal")
+  specialistReportsAsMare     SpecialistReport[] @relation("SpecialistReportMare")
+  specialistReportsAsStallion SpecialistReport[] @relation("SpecialistReportStallion")
   hallOfFameNomination    HallOfFameNomination?
   hallOfFameInduction     HallOfFameInduction?
 

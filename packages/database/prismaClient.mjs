@@ -133,6 +133,9 @@ function applyHorseSexExtension(client) {
 //
 // Equoria-sanaf: a team show's saved draw and rolls, a Registry Championship's breed column, and what
 // earned a breeder's standing or a club's Prestige quarter are the game's own bookkeeping.
+//
+// Equoria-omqzc.4: a Breeding Specialist never learns who ordered a report or on which horses
+// (Q-DESK-633), and only the mare's owner reads what it says (Q-DESK-637).
 export const sharedClientOmit = {
   horse: { trait: true, trainerStarCarry: true, breederId: true },
   show: {
@@ -148,6 +151,14 @@ export const sharedClientOmit = {
   clubElection: { automaticMonth: true },
   breederStanding: { evidence: true },
   clubPrestigeQuarter: { evidence: true },
+  specialistReport: {
+    clientId: true,
+    mareId: true,
+    stallionId: true,
+    snapshot: true,
+    requestKey: true,
+    requestFingerprint: true,
+  },
 };
 
 // Connection pool configuration for Prisma

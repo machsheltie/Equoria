@@ -91,10 +91,12 @@ describe("a specialist's report", () => {
   });
 
   it('must hold what the client was shown', async () => {
-    const id = await prisma.$queryRaw`
+    const insert = shown => prisma.$executeRaw`
       INSERT INTO "specialist_reports" ("mareId", "snapshot", "requestKey", "requestFingerprint")
-      VALUES (${pair.mare.id}, NULL, 'schemaTest', 'schemaTest') RETURNING "id"`.catch(reason => reason.meta?.message);
-    expect(id).toMatch(/null value in column "snapshot".* violates not-null constraint/);
+      VALUES (${pair.mare.id}, ${shown}::jsonb, 'schemaTest', 'schemaTest')`;
+    expect(await prismaRejectionOf(insert('{}'))).toBe(accepted);
+    // 23502: a required column is empty. Only the snapshot differs from the row just accepted.
+    expect(await prismaRejectionOf(insert(null))).toBe('P2010 23502');
   });
 
   it('is by a real specialist, for a real client, about real horses', async () => {

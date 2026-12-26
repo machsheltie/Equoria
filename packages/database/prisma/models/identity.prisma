@@ -128,6 +128,9 @@ model User {
   breederStandings               BreederStanding[]
   clubPrestigePiecesMade         ClubPrestigePiece[] @relation("ClubPrestigePiecesMade")
   clubPrestigePiecesOwned        ClubPrestigePiece[] @relation("ClubPrestigePiecesOwned")
+  /// Equoria-omqzc.4: their price as a Breeding Specialist, and the reports they ordered.
+  breedingSpecialist             BreedingSpecialist?
+  specialistReportsOrdered       SpecialistReport[]
 
   @@index([email])
   @@index([emailVerified])
@@ -450,4 +453,46 @@ model ClubPrestigePiece {
   @@index([ownerId])
   @@index([listedAt])
   @@map("club_prestige_pieces")
+}
+
+/// Equoria-omqzc.4 (Q-DESK-631): what a player asks for a report as a Breeding Specialist, and
+/// whether they are taking orders. Whether they hold the job now is asked of `holdsJob`, never here.
+model BreedingSpecialist {
+  id      Int                @id @default(autoincrement())
+  userId  String             @unique
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 0 or more (CHECK)
+  price   Int                @default(0)
+  isOpen  Boolean            @default(false)
+  reports SpecialistReport[]
+
+  @@map("breeding_specialists")
+}
+
+/// Equoria-omqzc.4 (Q-DESK-632, 633, 637): a report on a mare and a stallion. It stays with the mare,
+/// so only her page's owner reads it, and it outlives the accounts of its specialist and its client.
+/// The shared client never reads out the client, the horses, the snapshot or the request.
+model SpecialistReport {
+  id                 Int                 @id @default(autoincrement())
+  /// Null only when the specialist's account is gone
+  specialistId       Int?
+  specialist         BreedingSpecialist? @relation(fields: [specialistId], references: [id], onDelete: SetNull)
+  /// Null only when the client's account is gone. Never sent to anyone
+  clientId           String?
+  client             User?               @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  mareId             Int
+  mare               Horse               @relation("SpecialistReportMare", fields: [mareId], references: [id], onDelete: Cascade)
+  stallionId         Int?
+  stallion           Horse?              @relation("SpecialistReportStallion", fields: [stallionId], references: [id], onDelete: SetNull)
+  /// What the client was shown, with a version number inside
+  snapshot           Json
+  /// Not blank (CHECK). A repeated press finds its report by it
+  requestKey         String
+  requestFingerprint String
+  createdAt          DateTime            @default(now())
+
+  @@unique([clientId, requestKey])
+  @@index([specialistId])
+  @@index([mareId, createdAt])
+  @@map("specialist_reports")
 }
