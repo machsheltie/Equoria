@@ -60,4 +60,19 @@ describe('queryEventRecorder — late query events (Equoria-hajbq)', () => {
 
     expect(statements).toEqual(['SELECT 10 AS "hajbq_measured_after"']);
   });
+
+  it('keeps repeated SQL and its parameters inside the barriers even after an identical replay', async () => {
+    const sql = 'SELECT $1::int AS "horseId"';
+    await client.$queryRawUnsafe(sql, 11);
+    const { statements, events } = await recorder.measure(async () => {
+      await client.$queryRawUnsafe(sql, 22);
+      await client.$queryRawUnsafe(sql, 33);
+    });
+
+    expect(statements).toEqual([sql, sql]);
+    expect(events.map(({ query, params }) => [query, JSON.parse(params)])).toEqual([
+      [sql, [22]],
+      [sql, [33]],
+    ]);
+  });
 });

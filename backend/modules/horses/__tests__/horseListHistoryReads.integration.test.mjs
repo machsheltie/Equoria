@@ -35,8 +35,6 @@ observedClient = new PrismaClient({
 });
 const { createQueryEventRecorder } = await import('../../../__tests__/helpers/queryEventRecorder.mjs');
 const recorder = createQueryEventRecorder(observedClient);
-let queryEvents = [];
-observedClient.$on('query', event => queryEvents.push(event));
 
 const { default: request } = await import('supertest');
 const { default: app } = await import('../../../app.mjs');
@@ -141,12 +139,12 @@ async function makeStable(herd, history) {
 
 /** The list once, with the statements it sent and the rows each result statement returned. */
 async function measuredList(player) {
-  queryEvents = [];
-  const { result, statements } = await recorder.measure(() => player.list());
+  // A replay from the previous list can emit its event late with identical SQL.
+  // Only the recorder's barrier-delimited events belong to this request.
+  const { result, events: recorded } = await recorder.measure(() => player.list());
   // Signing in also stamps user_presence without waiting for it (stampLastActive in
   // middleware/auth.mjs), so that write can land inside or outside this window.
-  const sent = new Set(statements.filter(sql => !sql.startsWith('INSERT INTO "public"."user_presence"')));
-  const events = queryEvents.filter(e => sent.has(e.query));
+  const events = recorded.filter(e => !e.query.startsWith('INSERT INTO "public"."user_presence"'));
   const rowsPerResultRead = [];
   for (const event of events.filter(e => e.query.includes('"competition_results"'))) {
     const rows = await observedClient.$queryRawUnsafe(event.query, ...JSON.parse(event.params));

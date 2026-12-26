@@ -18,7 +18,8 @@
  * call's (plus anything else that ran on the client concurrently, as before).
  *
  * Usage: create once per client, before any measured call, then
- *   const { result, statements } = await recorder.measure(() => work());
+ *   const { result, statements, events } = await recorder.measure(() => work());
+ * Use events for parameters: the same SQL may have run outside the barriers.
  * measure() calls must not overlap.
  */
 
@@ -28,14 +29,14 @@ let barrierSequence = 0;
 /**
  * @param {{ $on: Function, $queryRawUnsafe: Function }} client a PrismaClient
  *   created with query-event logging
- * @returns {{ measure: (fn: () => any) => Promise<{ result: any, statements: string[] }> }}
+ * @returns {{ measure: (fn: () => any) => Promise<{ result: any, statements: string[], events: {query: string, params: string}[] }> }}
  */
 export function createQueryEventRecorder(client) {
   const log = [];
   const pendingBarriers = new Map();
 
   client.$on('query', event => {
-    log.push(event.query);
+    log.push(event);
     const arrived = pendingBarriers.get(event.query);
     if (arrived) {
       pendingBarriers.delete(event.query);
@@ -75,9 +76,9 @@ export function createQueryEventRecorder(client) {
       const start = await barrier();
       const result = await fn();
       const end = await barrier();
-      const statements = log.slice(start + 1, end);
+      const events = log.slice(start + 1, end);
       log.length = 0;
-      return { result, statements };
+      return { result, statements: events.map(event => event.query), events };
     },
   };
 }
