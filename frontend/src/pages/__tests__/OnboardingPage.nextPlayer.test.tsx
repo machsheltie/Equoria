@@ -5,7 +5,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
-import { claimRosterPlace, forgetRosterPlace } from '@/lib/rosterPlace';
+import {
+  claimRosterPlace,
+  forgetRosterPlace,
+  readRosterPlace,
+  rosterPlaceGeneration,
+  saveRosterPlace,
+} from '@/lib/rosterPlace';
 import OnboardingPage from '../OnboardingPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -50,6 +56,26 @@ it('starts a different player at the welcome with their own choices in the same 
   await saveFirstPlayerProgress();
   claimRosterPlace(secondPlayer);
 
+  renderWizard();
+  expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
+  expect(await enterHorseStep()).toHaveValue('');
+});
+
+it('discards an unowned legacy wizard draft on the first claim and keeps the roster place', async () => {
+  sessionStorage.clear();
+  sessionStorage.setItem(stepKey, 'horse');
+  sessionStorage.setItem(horseKey, JSON.stringify({ horseName: 'Midnight Comet' }));
+  sessionStorage.setItem('equoria-day1', 'true');
+  const place = { search: 'breed=Thoroughbred', page: 2, scroll: 50 };
+  const generation = rosterPlaceGeneration();
+  saveRosterPlace(place);
+
+  claimRosterPlace(secondPlayer);
+
+  expect(readRosterPlace()).toEqual(place);
+  expect(rosterPlaceGeneration()).toBe(generation);
+  expect(sessionStorage.getItem('equoria-day1')).toBe('true');
+  expect([sessionStorage.getItem(stepKey), sessionStorage.getItem(horseKey)]).toEqual([null, null]);
   renderWizard();
   expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
   expect(await enterHorseStep()).toHaveValue('');

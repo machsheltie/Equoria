@@ -138,10 +138,9 @@ export function claimRosterPlace(userId: string): void {
   if (owner === userId) return;
   if (owner !== null) forgetRosterPlace();
   try {
-    if (owner !== null) {
-      window.sessionStorage.removeItem(onboardingStepKey);
-      window.sessionStorage.removeItem(onboardingHorseKey);
-    }
+    // Older tabs may have a draft from before ownership was recorded.
+    window.sessionStorage.removeItem(onboardingStepKey);
+    window.sessionStorage.removeItem(onboardingHorseKey);
     window.sessionStorage.setItem(ownerKey, userId);
   } catch {
     // swallowed-catch: storage-guard - blocked storage keeps no place, so none can be shared.
