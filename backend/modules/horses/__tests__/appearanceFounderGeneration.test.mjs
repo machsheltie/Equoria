@@ -412,10 +412,20 @@ describe('genome-native founders', () => {
   });
 
   it('re-roll silently: an unproven compound is phased in cis, an unproven homozygote never forms', () => {
-    const cis = planted('Arabian', { TO_Tobiano: { 'TO/to': 1 }, W_DominantWhite: { 'W3/w': 1 } });
+    const quarterHorse = 'American Quarter Horse';
+    const cis = planted(quarterHorse, { TO_Tobiano: { 'TO/to': 1 }, W_DominantWhite: { 'W31/w': 1 } });
     for (let seed = 0; seed < 50; seed++) {
-      const copies = copyIds(founder('Arabian', cis, seed).genome, 'ECA3');
-      expect(copies.some(ids => ids.includes('KIT_TO') && ids.includes('KIT_W3'))).toBe(true);
+      const copies = copyIds(founder(quarterHorse, cis, seed).genome, 'ECA3');
+      expect(copies.some(ids => ids.includes('KIT_TO') && ids.includes('KIT_W31'))).toBe(true);
+    }
+    // Tobiano with W3 is born (Q-DESK-1161 A), so the two sit on opposite copies.
+    const trans = planted('Arabian', { TO_Tobiano: { 'TO/to': 1 }, W_DominantWhite: { 'W3/w': 1 } });
+    for (let seed = 0; seed < 50; seed++) {
+      const copies = copyIds(founder('Arabian', trans, seed).genome, 'ECA3');
+      expect(copies.map(ids => ids.filter(id => id === 'KIT_TO' || id === 'KIT_W3')).sort()).toEqual([
+        ['KIT_TO'],
+        ['KIT_W3'],
+      ]);
     }
     const mixed = planted('Camarillo White', { W_DominantWhite: { 'W4/W4': 0.5, 'W4/w': 0.5 } });
     let rerolled = 0;

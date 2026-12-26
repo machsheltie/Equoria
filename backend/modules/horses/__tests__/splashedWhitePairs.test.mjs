@@ -122,7 +122,14 @@ describe('what the ruling leaves alone', () => {
       expect(isLethalCombination(locus, `n/${allele}`)).toBe(false);
       expect(isLethalCombination(locus, `SW/${allele}`)).toBe(false);
     }
-    expect([...lethalCombinations.W_DominantWhite]).toEqual(['W3/W3', 'W5/W5', 'W10/W10', 'W13/W13', 'W22/W22']);
+    // Q-DESK-1161 A (Equoria-8xxnf.47) added the 15 pairs of two different strong whites.
+    expect([...lethalCombinations.W_DominantWhite].sort()).toEqual(
+      [
+        ...['W3/W3', 'W5/W5', 'W10/W10', 'W13/W13', 'W22/W22'],
+        ...['W3/W4', 'W3/W5', 'W3/W10', 'W3/W13', 'W3/W22', 'W4/W5', 'W4/W10', 'W4/W13'],
+        ...['W4/W22', 'W5/W10', 'W5/W13', 'W5/W22', 'W10/W13', 'W10/W22', 'W13/W22'],
+      ].sort(),
+    );
     expect([...lethalCombinations.O_FrameOvero]).toEqual(['O/O']);
     expect([...lethalCombinations.EDXW]).toEqual(['EDXW2/EDXW2']);
   });

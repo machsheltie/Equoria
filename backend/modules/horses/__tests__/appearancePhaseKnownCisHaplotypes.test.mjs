@@ -209,16 +209,20 @@ describe('Q-DESK-686: viable same-chromosome KIT combinations and specific viabi
     }
   });
 
-  it('keeps an unavoidable unreported KIT cis combination when trans is blocked by viability safeguards (W20+W32+W35+W3)', () => {
+  it('keeps an unavoidable unreported KIT cis combination when trans is blocked by viability safeguards (W20+W32+W35+W31)', () => {
     for (const seed of seeds) {
-      const arrangement = samplePhaseArrangement(hetCalls('KIT_W20', 'KIT_W32', 'KIT_W35', 'KIT_W3'), seededRng(seed), {
-        copyCount: 2,
-        accept: isViableChromosome,
-      });
+      const arrangement = samplePhaseArrangement(
+        hetCalls('KIT_W20', 'KIT_W32', 'KIT_W35', 'KIT_W31'),
+        seededRng(seed),
+        {
+          copyCount: 2,
+          accept: isViableChromosome,
+        },
+      );
       expect(arrangement).not.toBeNull();
       expect(isViableChromosome(arrangement)).toBe(true);
-      expect(onOneCopy(arrangement, 'KIT_W20', 'KIT_W32', 'KIT_W35', 'KIT_W3')).toBe(true);
-      expect(arrangementKey(arrangement)).toBe('|KIT_W20+KIT_W3+KIT_W32+KIT_W35');
+      expect(onOneCopy(arrangement, 'KIT_W20', 'KIT_W32', 'KIT_W35', 'KIT_W31')).toBe(true);
+      expect(arrangementKey(arrangement)).toBe('|KIT_W20+KIT_W31+KIT_W32+KIT_W35');
     }
   });
 

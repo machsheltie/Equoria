@@ -82,8 +82,13 @@ describe('a parent whose arrangement is not known', () => {
   it('prefers an arrangement that a living horse can have', () => {
     // Tobiano opposite this white is bred again, so a living horse holds them on one copy.
     for (let id = 1; id <= 20; id++) {
+      const ready = readyParentGenome(row(id, { TO_Tobiano: 'TO/to', W_DominantWhite: 'W31/w' }));
+      expect(copiesOf(ready, 'ECA3').filter(ids => ids.length > 0)).toEqual([['KIT_TO', 'KIT_W31']]);
+    }
+    // Tobiano opposite W3 is born (Q-DESK-1161 A), so nothing puts them on one copy.
+    for (let id = 1; id <= 20; id++) {
       const ready = readyParentGenome(row(id, { TO_Tobiano: 'TO/to', W_DominantWhite: 'W3/w' }));
-      expect(copiesOf(ready, 'ECA3').filter(ids => ids.length > 0)).toEqual([['KIT_TO', 'KIT_W3']]);
+      expect(copiesOf(ready, 'ECA3').sort()).toEqual([['KIT_TO'], ['KIT_W3']]);
     }
   });
 

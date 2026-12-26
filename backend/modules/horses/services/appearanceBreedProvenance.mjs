@@ -26,6 +26,7 @@
  *   - q410: appearance-only; ZERO health-genetics fields or hooks.
  */
 
+import { mildWhites, strongWhites } from './allelePairRules.mjs';
 import { getVariant, knownCisHaplotypes, variantRegistry } from './appearanceVariantRegistry.mjs';
 
 export const breedProvenanceVersion = 1;
@@ -317,12 +318,22 @@ const viableWhiteCompoundPairs = new Set(
     ['MITF_SW1', 'MITF_SW6'],
     ['MITF_SW1', 'MITF_SW7'],
     ['KIT_W4', 'KIT_W20'],
+    ['KIT_W10', 'KIT_W20'],
+    ['KIT_W13', 'KIT_SB1'],
+    ['KIT_W13', 'KIT_TO'],
     ['KIT_W17_E667D', 'KIT_W17_L674P'],
     ['KIT_W20', 'KIT_W22'],
     ['KIT_W32', 'KIT_W35'],
     ['KIT_W35', 'KIT_W37'],
     ['KIT_RN1', 'KIT_RN2'],
   ].map(([a, b]) => orderedPairKey(a, b)),
+);
+
+/** A strong white with a mild one: the owner lets the foal be born (Q-DESK-1161 A). */
+const ownerRuledWhitePairs = new Set(
+  strongWhites.flatMap(strong =>
+    mildWhites.map(mild => orderedPairKey(`KIT_${strong}`, `KIT_${mild}`)),
+  ),
 );
 
 const homozygousRerollReasonByStatus = Object.freeze({
@@ -526,7 +537,7 @@ export function evaluateHomozygousViability(variantId) {
 
 /**
  * Evaluate whether a pair of white-pattern variants (homozygous or compound)
- * is viable or requires silent re-roll (q394, q422, q428, Q-DESK-1140).
+ * is viable or requires silent re-roll (q394, q422, q428, Q-DESK-1140, Q-DESK-1161).
  *
  * @param {string} variantA
  * @param {string} variantB
@@ -549,6 +560,9 @@ export function evaluateWhitePatternPairViability(variantA, variantB) {
   }
   if (viableWhiteCompoundPairs.has(orderedPairKey(variantA, variantB))) {
     return { viable: true, rerollRequired: false, reason: 'confirmedViableCompound' };
+  }
+  if (ownerRuledWhitePairs.has(orderedPairKey(variantA, variantB))) {
+    return { viable: true, rerollRequired: false, reason: 'bornByOwnerRuling' };
   }
   if (aEntry.gene !== bEntry.gene) {
     return { viable: true, rerollRequired: false, reason: 'independentLoci' };

@@ -34,7 +34,7 @@
  *     and so DOES create a same-gene cis pair the registry does not list.
  *     That happens when a gene has three or more heterozygous variants (two
  *     copies cannot keep three apart, for example tobiano, sabino-1 and roan on
- *     KIT) or when the trans pair would re-roll (tobiano with W3). Tobiano with
+ *     KIT) or when the trans pair would re-roll (tobiano with W31). Tobiano with
  *     sabino-1 alone does not fall back: both have observed viable homozygotes,
  *     so the trans pair is accepted. Measured on the real founder generator
  *     (Equoria-o01f3, re-run Equoria-2p90a on the 459-breed roster): 82 of

@@ -12,7 +12,9 @@
  *   - no fatal pair is ever born: it is bred again (q394);
  *   - the reverse does not hold for a few pairs of white genes. The viability rule
  *     (appearanceFoalViability.mjs) breeds again each pair of one gene's variants
- *     without proof that such a horse lives, W10/W20 for one; the live rules keep it;
+ *     without proof that such a horse lives and without an owner ruling, W20/W31 for
+ *     one; the live rules keep it. A strong white with a mild one is born in both, and
+ *     two strong ones in neither (Q-DESK-1161);
  *   - a breed also has the genes it is approved to start new horses with
  *     (appearanceFounderCarrierRates.mjs, by breed name). Its file leaves them out
  *     until the cutover, because the live game would show them at once. Mushroom in

@@ -13,9 +13,11 @@
  *     seeded by the horse id: every foal of that horse sees the same one, and
  *     nothing is written to the parent. An arrangement a living horse could have
  *     is preferred, and copies that are already known stay as they are. Two
- *     splashed whites of one gene are the exception: the old pair (`SW3/SW5`) says
- *     one came from each parent, so they stay on opposite copies even when a new
- *     foal could not have both (Q-DESK-1140 leaves living horses as they are);
+ *     splashed whites of one gene, and two W genes, are the exception: the old pair
+ *     (`SW3/SW5`, `W10/W22`) says one came from each parent, so they stay on opposite
+ *     copies even when a new foal could not have both (Q-DESK-1140 and Q-DESK-1161
+ *     leave living horses as they are). W genes that the registry knows on one copy
+ *     stay together (W20 with W22, Q-GEN-LINKAGE);
  *   - an empty genotype says nothing about the horse, so it is refused, not read as
  *     a plain bay. The live game rolls such a parent's genes for the foal's breed;
  *   - genes with no known chromosome (an old splash with no exact type) are
@@ -42,17 +44,25 @@ function refused(reason, details = {}) {
   return { status: 'refused', reason, ...details };
 }
 
-/** Pairs of unplaced splashed whites of one gene: one from each parent, so never on one copy. */
-function splashTransPairs(calls) {
-  const splashes = calls
-    .map(({ variantId }) => ({ variantId, entry: getVariant(variantId) }))
-    .filter(({ entry }) => entry?.phenotypeModelId === 'splashWhite');
-  return splashes.flatMap((a, i) =>
-    splashes
-      .slice(i + 1)
-      .filter(b => a.entry.gene === b.entry.gene)
-      .map(b => [a.variantId, b.variantId]),
-  );
+/** Whether the old genotype wrote this gene in its splashed white pair or in its W pair. */
+const isSplash = id => getVariant(id)?.phenotypeModelId === 'splashWhite';
+const isDominantWhite = id => /^KIT_W\d/.test(id) || id === 'kitWhiteUnknownLegacy';
+
+/**
+ * Pairs of unplaced white genes that the old genotype wrote as one pair: one came from
+ * each parent, so they are never on one copy, unless the registry knows them there.
+ */
+function onePerParentPairs(calls) {
+  return [isSplash, isDominantWhite].flatMap(inStoredPair => {
+    const ids = calls.map(call => call.variantId).filter(inStoredPair);
+    return ids.flatMap((a, i) =>
+      ids
+        .slice(i + 1)
+        .filter(b => getVariant(a).gene === getVariant(b).gene)
+        .filter(b => !getVariant(a).knownCisWith.includes(b))
+        .map(b => [a, b]),
+    );
+  });
 }
 
 /** The chromosome with every call on a copy, or null when no arrangement is possible. */
@@ -81,7 +91,7 @@ function settledChromosome(chromosome, chromosomeId, horseId) {
         copyCount: chromosome.copies.length,
         transPairs: [
           ...(chromosome.phaseConstraints ?? []).map(c => c.variantIds),
-          ...splashTransPairs(chromosome.unphasedCalls),
+          ...onePerParentPairs(chromosome.unphasedCalls),
         ],
         accept,
       },
