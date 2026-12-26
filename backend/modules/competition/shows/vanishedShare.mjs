@@ -3,7 +3,8 @@
  * rows go with it) still earned its share: it is paid to the player who entered it, from the
  * escrow, with no result row (the horse is gone) and never twice. Every show type: Parades
  * (Equoria-3s28k, Codex qrkmj-r5), player-hosted and club shows (Equoria-0mnse, Q-DESK-950).
- * The owner XP for the place goes with it, once, in every show type (Q-DESK-972, Equoria-74dda).
+ * The owner XP for the place goes with it, once, in every show type (Q-DESK-972, Equoria-74dda),
+ * and the player gets the ordinary placing notice of what the place won (Equoria-ct49n).
  *
  * "Already paid" is read from the payout's ledger row, not from the result row: the result
  * row is deleted with the horse, the ledger row is the entrant's and stays.
@@ -17,6 +18,7 @@ import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
 import { lockUserRowsTx, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
 import { payoutUserIds, planPlacementPayouts } from './showSettlementRecovery.mjs';
+import { announcePlacement } from './placementNotice.mjs';
 
 const payoutCategory = 'showPayoutPrize';
 
@@ -134,13 +136,16 @@ async function ordinaryOwnerXpGivenInTx(tx, show, staged) {
  * payout does. A show whose escrow cannot cover the share fails for a Parade; any other show
  * pays no coins, as its placings with a horse do (a prize never escrowed, Equoria-law5w). The
  * owner XP for the place, and a theme show's material (Equoria-hmm14.2), are given in the same
- * transaction, coins or not.
+ * transaction, coins or not. `staged` carries the news to announceVanishedShare: `wonNow`, whether
+ * this payout gave the place anything, and the `material` it gave. A place that was settled before
+ * is planned again by some recoveries, gets nothing and is no news.
  *
  * @returns {Promise<number>} the coins paid to the entrant
  */
 export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeShare = 0) {
   const isParade = show.showType === 'parade';
   const placing = { showId: show.id, userId: staged.userId, placement: staged.placement, isParade };
+  staged.wonNow = false;
   // The order of a placing's payout: Users, then the Club, then the show row.
   await lockUserRowsTx(tx, payoutUserIds(show, staged, unpaidPrizeShare));
   if (staged.placement === 1 && unpaidPrizeShare > 0) {
@@ -182,14 +187,25 @@ export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeS
   if (staged.placement === 1) {
     await refundUnpaidPrizeShareToPayerInTx(tx, show, unpaidPrizeShare);
   }
-  if (paid > 0 || !(await ordinaryOwnerXpGivenInTx(tx, show, staged))) {
-    await grantVanishedOwnerXpInTx(tx, placing);
-  }
+  const gaveXp =
+    (paid > 0 || !(await ordinaryOwnerXpGivenInTx(tx, show, staged))) &&
+    (await grantVanishedOwnerXpInTx(tx, placing));
   if (isThemeShow(show)) {
     const { userId, horseId, placement } = staged;
-    await grantThemeShowMaterialTx(tx, { show, userId, horseId, placement });
+    staged.material = await grantThemeShowMaterialTx(tx, { show, userId, horseId, placement });
   }
+  staged.wonNow = paid > 0 || gaveXp || Boolean(staged.material);
   return paid;
+}
+
+/**
+ * Tell the entrant what the vanished placing won (Equoria-ct49n), after the payout has committed:
+ * the notice a horse that is still there gets, and only from the run that paid.
+ */
+export async function announceVanishedShare(show, staged, paid) {
+  if (staged.wonNow) {
+    await announcePlacement(show, staged, paid);
+  }
 }
 
 /** Of these placings, those whose owner XP has no XpEvent yet. One read for the whole group. */
@@ -273,9 +289,13 @@ export async function repairVanishedShareOwnerXp({
   return granted;
 }
 
-/** The executor's recovery: one vanished placing, one transaction. */
-export function settleVanishedShare(show, staged, prize, unpaidPrizeShare) {
-  return prisma.$transaction(tx => payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeShare));
+/** The executor's recovery: one vanished placing, one transaction, then its notice. */
+export async function settleVanishedShare(show, staged, prize, unpaidPrizeShare) {
+  const paid = await prisma.$transaction(tx =>
+    payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeShare),
+  );
+  await announceVanishedShare(show, staged, paid);
+  return paid;
 }
 
 /** The recovery's payout jobs for the vanished placings (see payOutPlacements). */

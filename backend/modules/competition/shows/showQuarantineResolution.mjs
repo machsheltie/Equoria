@@ -57,7 +57,12 @@ import {
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
 import { checkConservation, countCoins } from './settlementCoinCount.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
-import { payVanishedShareInTx, planVanishedPlacings, readPaidPlacings } from './vanishedShare.mjs';
+import {
+  announceVanishedShare,
+  payVanishedShareInTx,
+  planVanishedPlacings,
+  readPaidPlacings,
+} from './vanishedShare.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
 import { recordSettledResultTotals } from '../../../utils/monthlyTotals.mjs';
 
@@ -315,7 +320,7 @@ async function settleQuarantinedInTx(
     ...plan.pending.map(({ staged }) => ({ staged, paid: paidByHorse.get(staged.horseId) ?? 0 })),
     ...vanishedPaid,
   ];
-  return { live, plan, digest, paidByHorse, placings, conservation };
+  return { live, plan, digest, paidByHorse, vanishedPaid, placings, conservation };
 }
 
 /** What a settlement did, in the shape the owner's page shows. */
@@ -550,6 +555,9 @@ export async function runQuarantinedShow(
   // Committed. Caches and notifications are fail-soft, outside the transaction.
   for (const { staged } of settled.plan.pending) {
     await announceSettledEntry(settled.live, staged, settled.paidByHorse.get(staged.horseId));
+  }
+  for (const { staged, paid } of settled.vanishedPaid) {
+    await announceVanishedShare(settled.live, staged, paid);
   }
   return { showId, status: 'completed', settled: settled.placings.length };
 }
