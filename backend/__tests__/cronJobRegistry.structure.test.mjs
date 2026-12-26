@@ -29,6 +29,7 @@
  * @gameWideLock exclusive
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, afterEach } from '@jest/globals';
 import { cronJobRegistry } from '../services/jobs/index.mjs';
 import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
@@ -176,6 +177,18 @@ afterEach(() => {
 });
 
 describe('cron job registry structure (Equoria-fx4e7)', () => {
+  it('gives every registered job an authored Server Health label (Equoria-4egri)', () => {
+    const words = readFileSync(
+      new URL('../../frontend/src/components/staff/serverHealthWords.ts', import.meta.url),
+      'utf8',
+    );
+    const jobNames = words.match(/^const jobNames:[^\n]*= \{\r?\n([\s\S]*?)^\};/m)?.[1] ?? '';
+    const namedJobs = new Set(Array.from(jobNames.matchAll(/^\s*(\w+):\s*['"][^'"\s]/gm), ([, name]) => name));
+    const missingLabels = cronJobRegistry.map(({ jobName }) => jobName).filter(name => !namedJobs.has(name));
+
+    expect(missingLabels).toEqual([]);
+  });
+
   it('exports every descriptor in the original registration order', () => {
     expect(cronJobRegistry).toHaveLength(expectedJobs.length);
     expect(cronJobRegistry.map(j => j.jobName)).toEqual(expectedJobs.map(j => j.jobName));

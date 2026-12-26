@@ -27,6 +27,7 @@ const jobNames: Record<string, string> = {
   riderTrainerRetirement: 'Rider and trainer retirements',
   dailyStaffFamiliarity: 'Riders and trainers getting to know their horses',
   owedWeeklyRewards: 'Granting weekly rewards owed after an outage',
+  clubTreasuryWeeklyPay: 'Weekly club treasury pay',
   weeklyConformationShows: 'Opening the weekly Conformation Shows',
   seasonalThemeParades: 'Opening the monthly theme’s Parades',
   riderPoolFill: 'Keeping new riders waiting for hire',
