@@ -561,3 +561,80 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
     });
   }
 });
+
+/**
+ * Where a focused chapter link's ring is cut off by the list's scroll box. Empty
+ * when the whole ring shows.
+ */
+async function ringCutOff(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const link = document.activeElement!;
+    const list = link.closest('.guide__aside')!;
+    const style = getComputedStyle(link);
+    const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    if (style.outlineStyle === 'none' || !(reach > 0)) return ['no focus ring'];
+    const box = link.getBoundingClientRect();
+    const left = list.getBoundingClientRect().left + list.clientLeft;
+    const top = list.getBoundingClientRect().top + list.clientTop;
+    const room = {
+      left: box.left - left,
+      right: left + list.clientWidth - box.right,
+      top: box.top - top,
+      bottom: top + list.clientHeight - box.bottom,
+    };
+    return Object.entries(room)
+      .filter(([, space]) => space < reach - 0.5)
+      .map(([side]) => `${link.textContent}: ring cut off at the ${side}`);
+  });
+}
+
+test.describe('The Guide chapter list beside the text (Equoria-41mcs)', () => {
+  for (const width of [1024, 1280, 1440]) {
+    for (const textSize of [16, 20, 24]) {
+      const size = `${width} px wide, ${textSize} px text`;
+
+      test(`${size}: the Chapters heading stays below the bar`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await openWithText(page, '/guide', textSize);
+        // Halfway down the text, where the list has stuck under the bar.
+        await page.evaluate(() =>
+          window.scrollTo({ top: document.body.scrollHeight / 2, behavior: 'instant' })
+        );
+
+        await expectLandedBelowTopBar(page, '#guide-index .guide-index__heading');
+      });
+
+      test(`${size}: a focused chapter link shows its whole ring`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await openWithText(page, '/guide', textSize);
+        const links = page.locator('#guide-index .guide-index__link');
+        const count = await links.count();
+        expect(count).toBeGreaterThan(5);
+
+        await links.first().focus();
+        const cutOff: string[] = [];
+        for (let step = 0; step < count; step += 1) {
+          await expect(links.nth(step)).toBeFocused();
+          cutOff.push(...(await ringCutOff(page)));
+          await page.keyboard.press('Tab');
+        }
+        // And back up, where a scrolled list meets each link at its top edge.
+        await links.last().focus();
+        for (let step = count - 1; step >= 0; step -= 1) {
+          await expect(links.nth(step)).toBeFocused();
+          cutOff.push(...(await ringCutOff(page)));
+          await page.keyboard.press('Shift+Tab');
+        }
+        expect(cutOff).toEqual([]);
+
+        // The room made for the ring must not move the words.
+        const column = (await page.locator('.guide__body').boundingBox())!.x;
+        const heading = page.locator('#guide-index .guide-index__heading');
+        expect((await heading.boundingBox())!.x).toBeCloseTo(column, 0);
+        const link = (await links.first().boundingBox())!;
+        expect(link.x).toBeCloseTo(column, 0);
+        expect(link.width).toBeCloseTo(15 * textSize, 0);
+      });
+    }
+  }
+});

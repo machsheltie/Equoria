@@ -50,6 +50,12 @@
         var(--space-3)
     );
     overflow-y: auto;
+    /* The scroll box cuts off whatever stands outside it, so it leaves room for
+       a link's focus ring (2px wide, 2px out); the equal negative margin keeps
+       the words where they were (Equoria-41mcs). */
+    margin-inline: calc(-1 * var(--space-1));
+    padding: 0 var(--space-1) var(--space-1);
+    scroll-padding-block: var(--space-1);
   }
 }
 
