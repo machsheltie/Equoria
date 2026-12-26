@@ -70,6 +70,7 @@
 }
 
 .major-events__none {
+  text-wrap: pretty;
   max-width: 44rem;
   overflow-wrap: anywhere;
   color: var(--text-secondary);
