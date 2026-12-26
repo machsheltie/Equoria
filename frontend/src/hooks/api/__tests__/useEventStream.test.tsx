@@ -203,6 +203,8 @@ describe('useEventStream', () => {
       'shopGoodSold',
       // Equoria-4m2ca.7: themeShowPrize tells the winner of a theme show about the piece.
       'themeShowPrize',
+      // Equoria-hoawb.2: membershipTokens tells a Premium member that their monthly tokens came.
+      'premiumTokens',
     ]);
   });
 

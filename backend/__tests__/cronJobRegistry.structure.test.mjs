@@ -43,6 +43,7 @@ import { runWeeklyConformationShows } from '../services/jobs/weeklyConformationS
 import { runSeasonalThemeParades } from '../services/jobs/seasonalThemeParadesJob.mjs';
 import { runRiderPoolFill } from '../services/jobs/riderPoolFillJob.mjs';
 import { runMonthlyPresidentVotes } from '../services/jobs/monthlyPresidentVotesJob.mjs';
+import { runMembershipTokens } from '../services/jobs/membershipTokensJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -172,6 +173,14 @@ const expectedJobs = [
   // Equoria-2xni0.4: names breeders of standing in each breed, nightly 05:50 Eastern (a free
   // minute, after the shows have paid), appended last.
   { jobName: 'breederStandings', schedule: '50 5 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
+  // Equoria-hoawb.2 (Q-DESK-980 A): Premium members' monthly tokens, nightly 00:50 Eastern (a free
+  // minute; a missed night is made up the next, and each token day pays once), appended last.
+  {
+    jobName: 'membershipTokens',
+    schedule: '50 0 * * *',
+    lockKey: 'cronJobService:membershipTokens',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
 ];
 
 afterEach(() => {
@@ -261,6 +270,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       staffPayCatchUp: runStaffPayCatchUp,
       prestigeRankCatchUp: runPrestigeRankCatchUp,
       breederStandings: runBreederStandings,
+      membershipTokens: runMembershipTokens,
     };
 
     for (const job of cronJobRegistry) {
