@@ -377,3 +377,91 @@ describe('when the offer comes and goes (Equoria-hxt2t)', () => {
     await waitFor(() => expect(backLink()).toBeInTheDocument());
   });
 });
+
+describe('who trains the horse, just after a hire (Equoria-hxt2t, review 1)', () => {
+  it('the new trainer is not called the one to be replaced, until she chooses again', async () => {
+    serveStable();
+    const { user } = visit('/trainers?horseId=9');
+    await hireTrainer(user);
+    expect(await screen.findByText('Comet is now with Ada Reed.')).toHaveAttribute(
+      'role',
+      'status'
+    );
+    await settle();
+    expect(screen.queryByText(/will be replaced/)).not.toBeInTheDocument();
+
+    // Choosing another trainer for a horse that has one: the warning is due.
+    await user.selectOptions(screen.getByTestId('sort-select'), 'rate-asc');
+    expect(
+      await screen.findByText('Comet: now with Ada Reed, who will be replaced')
+    ).toBeInTheDocument();
+  });
+
+  it('the trainer just replaced is not named again, though the newest list never came', async () => {
+    const state = serveStable();
+    state.trainers = [ownTrainer(5, 'Ada Finch')];
+    state.trainerAssignments = [{ trainerId: 5, trainerName: 'Ada Finch', horseId: 9 }];
+    const { user } = visit('/trainers?horseId=9');
+    await screen.findByText('Comet: now with Ada Finch, who will be replaced');
+    state.failing.trainerAssignments = 500;
+    await hireTrainer(user, 'Bea');
+    expect(await screen.findByText('Comet is now with Bea Reed.')).toBeInTheDocument();
+    await settle();
+    expect(screen.queryByText(/Ada Finch/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the assignment worked and the next read failed (Equoria-hxt2t, review 1)', () => {
+  it('a groom: the news and the way back stay', async () => {
+    const state = serveStable();
+    state.grooms = [ownGroom(5, 'Nell Ward')];
+    const { user } = visit('/grooms?horseId=9');
+    const dialog = await screen.findByTestId('assign-groom-modal');
+    state.failing.groomAssignments = 500;
+    const readBefore = state.reads.groomAssignments!;
+    await user.click(within(dialog).getByRole('radio', { name: /Nell Ward/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Assign groom' }));
+
+    await waitFor(() => expect(state.reads.groomAssignments).toBeGreaterThan(readBefore));
+    await settle();
+    expect(screen.getByText('Nell Ward now looks after Comet.')).toBeInTheDocument();
+    expect(backLink()).toHaveAttribute('href', '/horses/9');
+  });
+
+  it('a rider: the news and the way back stay on their card', async () => {
+    const state = serveStable();
+    state.riders = [ownRider(5, 'Zoe Vale')];
+    const { user } = visit('/riders?horseId=9');
+    await user.click(screen.getByTestId('manage-tab'));
+    await user.click(await screen.findByTestId('assign-button-5'));
+    state.failing.riderAssignments = 500;
+    await pickHorse(user, 'Comet');
+
+    await screen.findByText("The newest list of your riders didn't load.");
+    const card = screen.getByTestId('rider-card-5');
+    expect(within(card).getByText('Now rides Comet.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Back to Comet' })).toBeInTheDocument();
+  });
+
+  it('a trainer: the news and the way back stay on their card, until a list says otherwise', async () => {
+    const state = serveStable();
+    state.trainers = [ownTrainer(5, 'Bram Holt'), ownTrainer(6, 'Ada Finch')];
+    const { user } = visit('/trainers?horseId=9');
+    await user.click(await screen.findByRole('button', { name: 'Choose one of my trainers' }));
+    await user.click(await screen.findByTestId('assign-button-5'));
+    state.failing.trainerAssignments = 500;
+    await pickHorse(user, 'Comet');
+
+    await screen.findByText("The newest list of your trainers didn't load.");
+    const card = screen.getByTestId('trainer-card-5');
+    expect(within(card).getByText('Now trains Comet.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Back to Comet' })).toBeInTheDocument();
+
+    // Given to somebody else in another tab: the first list that loads ends the news.
+    state.trainerAssignments = [{ trainerId: 6, trainerName: 'Ada Finch', horseId: 9 }];
+    state.failing = {};
+    await user.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(screen.queryByText('Now trains Comet.')).not.toBeInTheDocument());
+    expect(backLink()).not.toBeInTheDocument();
+  });
+});
