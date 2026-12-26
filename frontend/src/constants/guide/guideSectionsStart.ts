@@ -257,7 +257,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**What training does:** each session adds **+5 to the horse's score in that discipline.** It doesn't change the horse's stats, and it doesn't help any other discipline. A horse trained in Hunter is no better at Racing. Five weeks of Hunter training adds +25 to its Hunter score.",
+        text: "**What training does:** each session adds **+5 to the horse's training score in that discipline.** It doesn't change the horse's stats, and it doesn't help any other discipline. A horse trained in Hunter is no better at Racing. Five weeks of Hunter training adds +25 to its Hunter training score.",
       },
       { kind: 'paragraph', text: '**Trainers:**' },
       {

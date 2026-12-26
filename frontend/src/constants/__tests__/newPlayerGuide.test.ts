@@ -110,6 +110,15 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
     );
   });
 
+  // Equoria-ze3i7: the Training tab calls this number the training score.
+  it('calls what training raises the training score, as the Training tab does', () => {
+    const rule = blocksOf('training')
+      .flatMap(textOf)
+      .find((text) => text.startsWith('**What training does:**'));
+    expect(rule).toContain("+5 to the horse's training score in that discipline.");
+    expect(rule).toContain('adds +25 to its Hunter training score.');
+  });
+
   it('explains the feed stat chance plainly, tier by tier', () => {
     const table = tableCaptioned('Chance of +1 to a random stat on each feeding');
     expect(table?.rows).toEqual([
