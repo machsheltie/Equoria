@@ -115,7 +115,7 @@ const CompetitionCard = ({
     >
       {/* Header: Name and Discipline */}
       <div className="mb-3">
-        <h3 className="text-lg font-semibold text-role-primary truncate">{name}</h3>
+        <h3 className="show-card__name text-lg font-semibold text-role-primary">{name}</h3>
         <p className="text-sm text-role-secondary">{discipline}</p>
       </div>
 

@@ -119,8 +119,8 @@ describe('before a week opens', () => {
     expect(
       await screen.findByText('The next Qualifiers open Monday, February 8.')
     ).toBeInTheDocument();
-    expect(screen.getByText(/^For horses with the Prestige rank/)).toHaveTextContent(
-      'For horses with the Prestige rank Recognized in that discipline. 100 EQ to enter.'
+    expect(screen.getByText(/^One in each discipline/)).toHaveTextContent(
+      'One in each discipline and one in Conformation, for horses with the Prestige rank Recognized there. 100 EQ to enter.'
     );
     expect(screen.queryByText(intro)).not.toBeInTheDocument();
   });

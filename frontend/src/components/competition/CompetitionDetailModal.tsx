@@ -444,6 +444,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                        punching through the night register (Equoria-izmsb). */
                     <Select
                       id="competition-entry-horse"
+                      className="show-entry__horse"
                       data-testid="competition-entry-horse-select"
                       value={selectedHorseId}
                       onChange={(event) =>

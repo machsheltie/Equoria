@@ -96,6 +96,17 @@
   outline-offset: -2px;
 }
 
+/* index.css and the Reduced Motion setting move every ring outside its control. */
+@media (prefers-reduced-motion: reduce) {
+  .conformation-entry__groom:focus-visible {
+    outline-offset: -2px !important;
+  }
+}
+
+:root[data-reduced-motion='true'] .conformation-entry__groom:focus-visible {
+  outline-offset: -2px !important;
+}
+
 /* On a phone the window's buttons stand above each other, with room for a thumb between. */
 @media (max-width: 39.99rem) {
   .conformation-entry__actions {

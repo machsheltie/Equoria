@@ -58,6 +58,11 @@
   color: var(--gold-light);
 }
 
+/* The night that is running and the week that takes entries are two programs. */
+.major-events__week + .major-events__week {
+  margin-top: var(--space-5);
+}
+
 .major-events__heading {
   display: grid;
   gap: var(--space-1);

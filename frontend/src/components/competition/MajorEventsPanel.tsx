@@ -191,8 +191,8 @@ const NextOpening = ({ opening }: { opening: MajorEventOpening }) => (
         : `The next ${opening.kind}s open ${dateWords(opening.opensOn ?? '', longDay)}.`}
     </p>
     <p>
-      For horses with the Prestige rank {opening.rank} in that discipline.{' '}
-      <Currency amount={opening.entryFee} /> to enter.
+      One in each discipline and one in Conformation, for horses with the Prestige rank{' '}
+      {opening.rank} there. <Currency amount={opening.entryFee} /> to enter.
     </p>
   </li>
 );
