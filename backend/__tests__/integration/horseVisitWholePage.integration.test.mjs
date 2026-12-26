@@ -213,6 +213,95 @@ describe('GET /horses/:id/visit shows the whole horse page (q205)', () => {
     }
   });
 
+  // Equoria-bj9pb (q205): a visitor reads the same marking words as the owner.
+  const advancedWords = [
+    'bloodyShoulderPresent',
+    'snowflakePresent',
+    'frostPresent',
+    'bodyWhitePresent',
+    'sparseManeTailPresent',
+  ];
+  const modifierWords = ['isSooty', 'isFlaxen', 'hasPangare', 'isRabicano'];
+  const allTrue = names => Object.fromEntries(names.map(name => [name, true]));
+
+  /** A mare of the owner's with this coat, read by the visitor and then removed. */
+  const withCoat = async (markingGroups, read) => {
+    const coat = fixtureColor();
+    delete coat.phenotype.advancedMarkings;
+    delete coat.phenotype.modifiers;
+    const marked = await prisma.horse.create({
+      data: await testHorseData(prisma, {
+        colorGenotype: coat.colorGenotype,
+        phenotype: { ...coat.phenotype, ...markingGroups },
+        name: `VisitMarked ${tag} ${randomBytes(4).toString('hex')}`,
+        sex: 'Mare',
+        dateOfBirth: gameCalendarDate(new Date(), -40),
+        age: 5,
+        userId: owner.user.id,
+      }),
+    });
+    try {
+      const res = await request(app)
+        .get(`/api/v1/horses/${marked.id}/visit`)
+        .set('Authorization', `Bearer ${visitor.token}`);
+      expect(res.status).toBe(200);
+      await read(res, marked);
+    } finally {
+      await prisma.horse.deleteMany({ where: { id: marked.id } });
+    }
+  };
+
+  it('shows a visitor every marking word the owner reads (Equoria-bj9pb)', async () => {
+    const stored = {
+      advancedMarkings: allTrue(advancedWords),
+      modifiers: allTrue(modifierWords),
+    };
+
+    await withCoat(stored, async (res, marked) => {
+      expect(res.body.data.advancedMarkings).toEqual(stored.advancedMarkings);
+      expect(res.body.data.modifiers).toEqual(stored.modifiers);
+
+      const own = await request(app).get(`/api/v1/horses/${marked.id}`).set('Authorization', `Bearer ${owner.token}`);
+      expect(own.status).toBe(200);
+      expect(own.body.data.phenotype.advancedMarkings).toEqual(res.body.data.advancedMarkings);
+      expect(own.body.data.phenotype.modifiers).toEqual(res.body.data.modifiers);
+    });
+  });
+
+  it('sends no marking group when no word is set or none is stored (Equoria-bj9pb)', async () => {
+    const noneSet = {
+      advancedMarkings: Object.fromEntries(advancedWords.map(name => [name, false])),
+      modifiers: Object.fromEntries(modifierWords.map(name => [name, false])),
+    };
+
+    for (const stored of [noneSet, {}]) {
+      await withCoat(stored, res => {
+        expect(res.body.data).toMatchObject({ advancedMarkings: null, modifiers: null });
+      });
+    }
+  });
+
+  it('sends a visitor only the named words that are true (Equoria-bj9pb)', async () => {
+    const stored = {
+      advancedMarkings: {
+        frostPresent: true,
+        snowflakePresent: false,
+        bodyWhitePresent: 'yes',
+        inventedAdvancedKey: true,
+      },
+      modifiers: { isSooty: true, isFlaxen: 'yes', hasPangare: false, inventedModifierKey: true },
+    };
+
+    await withCoat(stored, res => {
+      expect(res.body.data.advancedMarkings).toEqual({ frostPresent: true });
+      expect(res.body.data.modifiers).toEqual({ isSooty: true });
+      const body = JSON.stringify(res.body);
+      expect(body).not.toContain('inventedAdvancedKey');
+      expect(body).not.toContain('inventedModifierKey');
+      expect(body).not.toContain('colorGenotype');
+    });
+  });
+
   // Coordinator directive 2026-10-28 (q205): the visitor page is the owner's
   // page read-only, so the visit carries every section's data.
   it('carries every visitor tab: all stats, disciplines, conformation, gaits, health, offspring', async () => {

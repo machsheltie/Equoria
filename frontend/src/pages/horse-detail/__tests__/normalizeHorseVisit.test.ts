@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { HorseVisit } from '@/lib/api/studs';
+import type { HorseSummary } from '@/lib/api/types';
+import { normalizeHorseDetail } from '../normalizeHorseDetail';
 import { normalizeHorseVisit } from '../normalizeHorseVisit';
 
 function visitFixture(overrides: Partial<HorseVisit> = {}): HorseVisit {
@@ -48,6 +50,42 @@ describe('normalizeHorseVisit', () => {
     );
     expect(normalizeHorseVisit(visitFixture({ whitePattern: null })).whitePattern).toBeNull();
     expect(normalizeHorseVisit(visitFixture()).whitePattern).toBeNull();
+  });
+
+  it('keeps a marking word on a horse with no face or leg marking (Equoria-bj9pb)', () => {
+    const { markings } = normalizeHorseVisit(visitFixture({ modifiers: { isSooty: true } }));
+
+    expect(markings?.modifiers?.isSooty).toBe(true);
+    expect(markings?.faceMarking).toBeUndefined();
+    expect(markings?.legMarkings).toBeUndefined();
+  });
+
+  it('reads an answer without the marking groups as face and legs alone', () => {
+    const older = visitFixture({ faceMarking: 'blaze', legMarkings: { frontLeft: 'sock' } });
+    const empty = visitFixture({ advancedMarkings: null, modifiers: null });
+
+    expect(normalizeHorseVisit(older).markings).toEqual({
+      faceMarking: 'blaze',
+      legMarkings: { frontLeft: 'sock' },
+    });
+    expect(normalizeHorseVisit(empty).markings).toBeNull();
+    expect(normalizeHorseVisit(visitFixture()).markings).toBeNull();
+  });
+
+  it("gives a visit the same markings as the owner's read of the same coat (Equoria-bj9pb)", () => {
+    const coat = {
+      faceMarking: 'star',
+      legMarkings: { frontLeft: 'sock', hindRight: 'stocking' },
+      advancedMarkings: { frostPresent: true, sparseManeTailPresent: true },
+      modifiers: { isFlaxen: true, isRabicano: true },
+    };
+    const own = normalizeHorseDetail({
+      id: 42,
+      name: 'Sultan Echo',
+      phenotype: coat,
+    } as unknown as HorseSummary);
+
+    expect(normalizeHorseVisit(visitFixture(coat)).markings).toEqual(own.markings);
   });
 
   it('preserves breedRegistrationStatus and true inherited coat color', () => {

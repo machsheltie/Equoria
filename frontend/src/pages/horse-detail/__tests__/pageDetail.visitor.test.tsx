@@ -169,6 +169,28 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     expect(screen.getByTestId('care-team-groom')).toHaveTextContent('No groom assigned.');
   });
 
+  it("Overview shows the visited horse's marking words in the Markings row (Equoria-bj9pb)", async () => {
+    serve({
+      success: true,
+      data: {
+        ...visit,
+        advancedMarkings: { sparseManeTailPresent: true },
+        modifiers: { isFlaxen: true, isSooty: true },
+      },
+    });
+    renderAt('/horses/99');
+
+    const row = within(await screen.findByTestId('horse-detail-markings'));
+    expect(row.getByTestId('markings-modifier-isFlaxen')).toHaveTextContent('Flaxen');
+    expect(row.getByTestId('markings-modifier-isSooty')).toHaveTextContent('Sooty');
+    expect(row.getByTestId('markings-advanced-sparseManeTailPresent')).toHaveTextContent(
+      'Sparse mane and tail'
+    );
+    expect(row.queryByTestId('markings-modifier-isRabicano')).not.toBeInTheDocument();
+    expect(row.queryByTestId('markings-advanced-frostPresent')).not.toBeInTheDocument();
+    expect(row.queryByTestId('markings-not-recorded')).not.toBeInTheDocument();
+  });
+
   it('does not request the owner-only development record when visiting a foal', async () => {
     const born = new Date((gameDayIndex(new Date()) - 4) * 86_400_000).toISOString();
     serve({ success: true, data: { ...visit, age: 0, dateOfBirth: born } });
