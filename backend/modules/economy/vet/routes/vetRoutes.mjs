@@ -4,8 +4,11 @@
  *
  * Path summary:
  *   GET  /services           → the two vet services
- *   GET  /horses             → the player's horses under 21 with vetted / tested state
- *   POST /book-appointment   → book an appointment for a horse
+ *   GET  /horses             → the player's horses under 21 or in foal, with vetted / tested
+ *                              state and the health check fee
+ *   POST /book-appointment   → book a service: { horseId, serviceId, price }. `price` is the
+ *                              fee the button showed; any other, or none, answers 409
+ *                              priceChanged and charges nothing
  */
 
 import express from 'express';

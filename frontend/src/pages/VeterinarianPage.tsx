@@ -26,7 +26,7 @@ import { Activity, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
-import { SectionLoading, ErrorState } from '@/components/ui/state';
+import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import type { ServiceHorseOption } from '@/components/world/ServiceHorseBox';
@@ -160,6 +160,10 @@ const VeterinarianPage: React.FC = () => {
     if (vetHorses.length === 0) {
       return (
         <div data-testid="vet-services">
+          {/* The refused horse may have been the only one listed. */}
+          {outcome?.failure && (
+            <InlineError message={outcome.failure} className="flex justify-center mb-4" />
+          )}
           <EmptyState
             variant="first-use"
             icon={<Activity className="w-8 h-8" aria-hidden="true" />}

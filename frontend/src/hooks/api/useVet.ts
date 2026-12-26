@@ -60,25 +60,26 @@ export function useBookVetAppointment() {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     onError: (error, { horseId, serviceId }) => {
-      // A 409 says the horse has moved on (vetted elsewhere, or her health and so the
-      // fee): the list's card and who can train may be out of date.
-      if (error.statusCode === 409) {
-        void queryClient.invalidateQueries({ queryKey: ['horses'] });
-        refreshWhoCanTrain(queryClient);
-      }
+      // A 409 says the horse has moved on (vetted elsewhere, 21 by now, or her health and
+      // so the fee): the dropdowns, the list's card and who can train may be out of date.
+      if (error.statusCode !== 409) return;
+      void queryClient.invalidateQueries({ queryKey: ['horses'] });
+      refreshWhoCanTrain(queryClient);
       const currentPrice = currentPriceOf(error);
-      if (currentPrice === undefined) return;
-      // The refusal carries the fee now: put it on the button at once, then re-read.
-      // The re-read is not awaited, so one that hangs never keeps the button disabled.
-      if (serviceId === 'genetic-testing') {
+      // A changed price comes with the fee now: put it on the button at once, then re-read.
+      if (currentPrice !== undefined && serviceId === 'genetic-testing') {
         queryClient.setQueryData<VetService[]>(vetKeys.services(), (services) =>
           services?.map((s) => (s.id === serviceId ? { ...s, cost: currentPrice } : s))
         );
-      } else {
+      } else if (currentPrice !== undefined) {
+        // Her health word went with the old fee: show none until the re-read brings hers.
         queryClient.setQueryData<VetHorse[]>(vetKeys.horses(), (horses) =>
-          horses?.map((h) => (h.id === horseId ? { ...h, healthCheckFee: currentPrice } : h))
+          horses?.map((h) =>
+            h.id === horseId ? { ...h, healthCheckFee: currentPrice, vetHealth: '' } : h
+          )
         );
       }
+      // Once, and not awaited: a re-read that hangs never keeps the button disabled.
       void queryClient.invalidateQueries({ queryKey: vetKeys.all });
     },
     // No answer or a 5xx: the visit may have been made. Read once the player has left.

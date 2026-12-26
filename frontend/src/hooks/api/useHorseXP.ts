@@ -19,15 +19,20 @@ export const useHorseXP = (horseId: number) =>
  * Spend one earned stat allocation (Equoria-a0fim; bible Vol 13: every 1,000
  * Horse Points earns one player-directed stat allocation). On success the
  * horse's Points status and everything under its ['horses', id] prefix (its
- * page, its Discipline Scores) refresh, since the stat changed.
+ * page, its Discipline Scores) refresh, since the stat changed. A refused point
+ * (400, or 404) refreshes the same: the page was out of date (Equoria-pwx0m).
  */
 export const useAllocateStat = (horseId: number) => {
   const queryClient = useQueryClient();
+  const refreshHorse = () => {
+    void queryClient.invalidateQueries({ queryKey: xpKeys.detail(horseId) });
+    void queryClient.invalidateQueries({ queryKey: ['horses', horseId] });
+  };
   return useMutation<AllocateStatResult, ApiError, string>({
     mutationFn: (statName) => horsesApi.allocateStat(horseId, statName),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: xpKeys.detail(horseId) });
-      void queryClient.invalidateQueries({ queryKey: ['horses', horseId] });
+    onSuccess: refreshHorse,
+    onError: (error) => {
+      if (error.statusCode === 400 || error.statusCode === 404) refreshHorse();
     },
   });
 };
