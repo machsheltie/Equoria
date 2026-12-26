@@ -195,6 +195,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
       totalEarnings,
       sireId,
       damId,
+      breederId,
       studStatus,
       studFee,
       lastBredDate,
@@ -385,6 +386,8 @@ async function createHorse(horseData, client = prisma, { tendencyRng } = {}) {
         ...(totalEarnings !== undefined && { totalEarnings }),
         ...(sireId && { sire: { connect: { id: sireId } } }),
         ...(damId && { dam: { connect: { id: damId } } }),
+        // Who bred a foal, stored at its birth and never changed or shown (Equoria-xx1rz).
+        ...(breederId && { breeder: { connect: { id: breederId } } }),
         ...(studStatus && { studStatus }),
         ...(studFee !== undefined && { studFee }),
         ...(lastBredDate && { lastBredDate: new Date(lastBredDate) }),

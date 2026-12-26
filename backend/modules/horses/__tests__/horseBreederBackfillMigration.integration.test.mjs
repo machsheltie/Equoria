@@ -14,7 +14,12 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { createBarrierClient, waitForBlockedSessions } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  blockedSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { schemaRows, tag } from '../../../__tests__/helpers/schemaRows.mjs';
 
 const rows = schemaRows('TestFixture-xx1rzBackfill');
@@ -33,8 +38,8 @@ const migrationsDir = path.resolve(
 
 /** The statements of the migration file, without its comments and its own transaction. */
 function statements() {
-  const folder = readdirSync(migrationsDir).find(name => name.endsWith('_horse_breeder_backfill'));
-  return readFileSync(path.join(migrationsDir, folder ?? 'horse_breeder_backfill', 'migration.sql'), 'utf8')
+  const folder = readdirSync(migrationsDir).find(name => /^\d+_horse_breeder_backfill$/.test(name));
+  return readFileSync(path.join(migrationsDir, folder, 'migration.sql'), 'utf8')
     .split('\n')
     .filter(line => !line.trim().startsWith('--'))
     .join('\n')
@@ -200,7 +205,8 @@ describe('the fill', () => {
 
 /**
  * The game still runs while the migration does. `first` and `then` are the two halves of a player's
- * action on its own connection; the migration starts between them and must come to wait for it.
+ * action on its own connection. The migration starts between them, and waits for the player unless
+ * `waits` is false: then it is done before the player goes on.
  */
 describe('a player acting while it runs', () => {
   const bredHorse = 2000;
@@ -217,7 +223,7 @@ describe('a player acting while it runs', () => {
 
   const sellToBen = async tx => [await pay(tx), await giveToBen(tx)];
 
-  async function meanwhile(first, then) {
+  async function meanwhile(first, then, { waits = true } = {}) {
     let proceed;
     let started;
     const go = new Promise(resolve => {
@@ -241,7 +247,7 @@ describe('a player acting while it runs', () => {
     const fill = migrate();
     const both = Promise.allSettled([action, fill]);
     try {
-      await waitForBlockedSessions(prisma, pid, 1);
+      await (waits ? waitForBlockedSessions(prisma, pid, 1) : fill);
     } finally {
       proceed();
     }
@@ -263,4 +269,35 @@ describe('a player acting while it runs', () => {
     },
     60000,
   );
+
+  it('a sale has only been paid for: it is done first, and the seller is still the breeder', async () => {
+    const handOver = async tx => [await giveToBen(tx), await sell(tx, bredHorse, sale(21, 'alma', 'ben'))];
+    expect(await meanwhile(pay, handOver, { waits: false })).toEqual(bothFinished);
+    expect(await breederOf(bredHorse)).toBe('alma');
+  }, 60000);
+
+  it('stopped by a held player, it leaves nothing behind and can be run again', async () => {
+    const other = bredHorse + 2;
+    await put('horses', { id: other, userId: 'ben', breederId: null, ...bred });
+    const both = async () => [await breederOf(bredHorse), await breederOf(other)];
+    const held = await holdLock(secondPlayer, async tx => {
+      await inScratch(tx);
+      await query('SELECT "id" FROM "User" WHERE "id" = \'alma\' FOR UPDATE')(tx);
+    });
+    try {
+      const stopped = migrate().then(
+        () => 'finished',
+        error => error.message,
+      );
+      await held.waitForQueued(1);
+      const [pid] = await blockedSessionPids(prisma, held.pid);
+      await prisma.$queryRaw`SELECT pg_cancel_backend(${pid}::int)`;
+      expect(await stopped).toMatch(/57014/);
+      expect(await both()).toEqual([null, null]);
+    } finally {
+      await held.release();
+    }
+    await migrate();
+    expect(await both()).toEqual(['alma', 'ben']);
+  }, 60000);
 });

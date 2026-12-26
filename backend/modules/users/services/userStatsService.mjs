@@ -146,15 +146,13 @@ export async function computeUserCompetitionStats(userId) {
  * Count foals BRED within the game that the user currently owns — i.e. horses
  * owned by :userId that have BOTH parents recorded (sireId AND damId non-null).
  *
- * SEMANTIC NOTE (Equoria-oey96.2): there is no immutable "breeder" attribution
- * in the schema. A newly-foaled horse is assigned to the dam-owner at foaling
- * (foalingService.createFoalFromPregnancy: `userId: options.userId ||
- * dam.userId`). This count therefore means "bred horses currently in the
+ * SEMANTIC NOTE (Equoria-oey96.2): this counts "bred horses currently in the
  * user's stable" — the product of in-game breeding, distinguished from
  * foundation/starter stock which is created with null parents. A foal sold
- * away stops counting for the seller and starts counting for the buyer. This
- * is the cheapest honest query available; a true lifetime "foals I bred"
- * metric would require a breederId column (deferred — see Equoria follow-up).
+ * away stops counting for the seller and starts counting for the buyer.
+ *
+ * It does not read `Horse.breederId`, the player who owned the mare at the
+ * birth (Equoria-xx1rz): that record is never shown to a player (Q-DESK-852 C).
  *
  * @param {string} userId
  * @returns {Promise<number>}

@@ -457,7 +457,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     const ownerId = options.userId || mareNow?.userId || null;
     // A mare who turned 21 in foal kept her staff until now (owner ruling 2026-10-23).
     await releaseStaffIfRetiredTx(tx, damId);
-    const foal = await createHorse({ ...horseData, userId: ownerId }, tx);
+    const foal = await createHorse({ ...horseData, userId: ownerId, breederId: ownerId }, tx);
     await linkBreedingRecordToFoalTx(tx, { damId, sireId, foalId: foal.id });
     if (ownerId) {
       await createNotificationTx(tx, ownerId, 'foalBorn', foalBornPayload(foal, dam, sire));
