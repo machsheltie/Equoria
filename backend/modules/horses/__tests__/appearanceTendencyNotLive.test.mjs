@@ -85,6 +85,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       // Equoria-8xxnf.20: one function makes the finished coat, dark until the cutover.
       'modules/horses/services/birthAppearance.mjs',
       'modules/horses/services/horseCreation.mjs',
+      // Equoria-yk3fi: the hair words, imported by nothing yet (appearanceHairNotLive.test.mjs).
+      'modules/horses/services/horseHairLines.mjs',
       // Equoria-8xxnf.19: the dark vet view turns the four values into words.
       'modules/horses/services/vetAppearanceView.mjs',
     ]);
@@ -100,6 +102,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       // Equoria-8xxnf.20: one function makes the finished coat, dark until the cutover.
       'modules/horses/services/birthAppearance.mjs',
       'modules/horses/services/horseCreation.mjs',
+      // Equoria-yk3fi: the hair words read the record of the horse they are handed.
+      'modules/horses/services/horseHairLines.mjs',
       'modules/horses/services/publicGenotypeView.mjs',
       // Equoria-8xxnf.19: the dark vet view reads the record it is handed.
       'modules/horses/services/vetAppearanceView.mjs',

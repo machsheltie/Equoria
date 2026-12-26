@@ -2,8 +2,9 @@
  * Equoria-8xxnf.16: the hair model and the hair look/disclosure stay dark
  * until the cutover (q404, q440, Q-GEN-CUTOVER). Production code reaches the
  * model only through the tendency record (written at creation, never read by
- * a live path); nothing in production imports the look/disclosure module yet,
- * and the horses barrel exports neither. Static check of the real source
+ * a live path); only dark files import the look/disclosure module, and the
+ * horses barrel exports neither. The hair words (horseHairLines, Equoria-yk3fi)
+ * may go live before the cutover (Q-DESK-1012 A), but nothing calls them yet. Static check of the real source
  * tree; no database.
  */
 
@@ -32,10 +33,12 @@ describe('the hair modules are never on a live path', () => {
     ]);
   });
 
-  it('nothing in production imports the hair look and disclosure yet', () => {
+  it('only the exact dark files import the hair look and disclosure', () => {
     expect(importers('appearanceHairPhenotype')).toEqual([
       // Equoria-8xxnf.44: the dark family preview composes observations only.
       'modules/horses/services/appearanceFamilyPreview.mjs',
+      // Equoria-yk3fi: the hair words, themselves imported by nothing (below).
+      'modules/horses/services/horseHairLines.mjs',
       // Equoria-8xxnf.19: the dark vet view shows the estimates and DNA rows.
       'modules/horses/services/vetAppearanceView.mjs',
     ]);
@@ -48,6 +51,11 @@ describe('the hair modules are never on a live path', () => {
   it('nothing in production imports the dark vet view', () => {
     expect(files.map(relativeProductionPath)).toContain('modules/horses/services/vetAppearanceView.mjs');
     expect(importers('vetAppearanceView')).toEqual([]);
+  });
+
+  it('nothing in production imports the hair words yet', () => {
+    expect(files.map(relativeProductionPath)).toContain('modules/horses/services/horseHairLines.mjs');
+    expect(importers('horseHairLines')).toEqual([]);
   });
 
   it('restricts the regional-whorl model to its exact dark readers', () => {
@@ -83,6 +91,8 @@ describe('the hair modules are never on a live path', () => {
       'isEstablishedVariant',
       'estimateWordOf',
       'brindleDnaLabel',
+      'curlyBreedName',
+      'horseHairLines',
       'vetAppearanceView',
       'brindleStripeField',
       'appearanceFamilyPreviewObservation',
