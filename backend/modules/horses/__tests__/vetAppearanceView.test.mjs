@@ -5,6 +5,10 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { breedsDir, readSeedFile } from '../../../scripts/generate-appearance-tendency-means.mjs';
+import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
 import {
   appearanceGenomeRecordVersion,
   buildAppearanceGenomeRecord,
@@ -24,6 +28,8 @@ import {
 } from '../services/appearanceTendencyRecord.mjs';
 import { appearanceTendencyModelVersion, appearanceTendencyTraits } from '../services/appearanceTendencyModel.mjs';
 import { buildFoundationHairBlock } from '../services/appearanceHairModel.mjs';
+import { genericDefaults, genericStarterWeights } from '../services/genotypeGenerationService.mjs';
+import { legacyLocusKeys } from '../services/legacyColorGenotypeConversion.mjs';
 import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { vetAppearanceView } from '../services/vetAppearanceView.mjs';
 
@@ -93,6 +99,18 @@ function nativeHorse(copyA, copyB, own = {}) {
   return testedHorse(built.colorGenotype, { appearanceGenome: built.record, ...own });
 }
 
+/** What must never be in an answer's gene table: anything but a known gene with a plain pair, or Brindle. */
+function expectPlainGeneTable(table) {
+  for (const [locus, pair] of Object.entries(table)) {
+    expect(legacyLocusKeys).toContain(locus);
+    expect(pair).toEqual(expect.stringMatching(/^[A-Za-z]+[0-9]*\/[A-Za-z]+[0-9]*$/));
+  }
+  expect(table).not.toHaveProperty('BR1_Brindle1');
+  expect(['A/A', 'A/a', 'a/A', 'a/a', undefined]).toContain(table.A_Agouti);
+}
+
+const withoutBrindle = ({ BR1_Brindle1: _brindle, ...genes }) => genes;
+
 const labelsOf = rows => rows.map(row => row.label);
 const colorRows = view => view.estimates.filter(row => colorLabels.includes(row.label));
 const estimate = (view, label) => view.estimates.find(row => row.label === label);
@@ -140,6 +158,8 @@ describe('vetAppearanceView after the paid test', () => {
       expect(label).toMatch(/^[A-Z][a-z]+(?:[ ,-]+[A-Za-z]+)*$/);
       expect(label).not.toMatch(/[a-z][A-Z]/);
     }
+    expectPlainGeneTable(view.colorGenotype);
+    expect(Object.keys(view.colorGenotype)).toEqual(Object.keys(withoutBrindle(horse.colorGenotype)));
     const words = JSON.stringify([view.estimates, view.dna]).toLowerCase();
     expect(words).not.toMatch(/[0-9%_]/);
     expect(words).not.toMatch(/health|disease|lethal|risk|fatal|foal|odds|chance|breed|carrier/);
@@ -177,14 +197,90 @@ describe('the gene table', () => {
     });
   });
 
-  it('brindle appears once: as a DNA row, or in the table when there is no DNA row', () => {
+  it('brindle is only ever a DNA row, and nothing at all when it cannot be read', () => {
     const horse = testedHorse({ BR1_Brindle1: 'br1/n' });
     const read = vetAppearanceView(horse);
     expect(read.dna).toEqual([{ label: 'Brindle', value: 'One copy' }]);
     expect(read.colorGenotype).not.toHaveProperty('BR1_Brindle1');
     const unread = vetAppearanceView({ ...horse, appearanceGenome: null });
     expect(unread.dna).toEqual([]);
-    expect(unread.colorGenotype.BR1_Brindle1).toBe('br1/n');
+    expect(unread.colorGenotype).toEqual({ E_Extension: 'E/e', A_Agouti: 'A/a', W_DominantWhite: 'w/w' });
+  });
+
+  const strayFields = {
+    breedOdds: { chestnut: 0.42 },
+    healthRisk: 'carrier',
+    foalOutcome: 'E/e',
+    constructor: 'n/n',
+    CURLY_SP6: 'n/n',
+  };
+  const readable = {};
+  const unreadable = { appearanceGenome: null, appearanceTendencies: null };
+
+  it.each([
+    ['readable', readable],
+    ['unreadable', unreadable],
+  ])('a field that is no gene is left out, with %s hidden records', (_name, records) => {
+    const horse = testedHorse(strayFields, records);
+    const view = vetAppearanceView(horse);
+    expect(view.estimates.length > 0).toBe(records === readable);
+    expect(view.colorGenotype).toEqual({ E_Extension: 'E/e', A_Agouti: 'A/a', W_DominantWhite: 'w/w' });
+  });
+
+  it.each([
+    ['E_Extension', 17],
+    ['E_Extension', { chance: 0.42 }],
+    ['E_Extension', ['E/e']],
+    ['E_Extension', null],
+    ['E_Extension', 'E'],
+    ['E_Extension', 'E/e/e'],
+    ['E_Extension', 'E/?'],
+    ['E_Extension', 'Cr/n'],
+    ['A_Agouti', 'At/0.42'],
+    ['A_Agouti', 42],
+    ['Cr_Cream', 'cr/prl'],
+    ['Cr_Cream', 'n/constructor'],
+    ['W_DominantWhite', 'W99/w'],
+    ['O_FrameOvero', 'carrier'],
+    ['Prl_Pearl', 'Cr/prl'],
+  ])('%s holding %j is left out and the other genes stay', (locus, value) => {
+    const { [locus]: _replaced, ...others } = { ...bayGenes, G_Gray: 'G/g' };
+    for (const records of [readable, unreadable]) {
+      const view = vetAppearanceView(testedHorse({ G_Gray: 'G/g', [locus]: value }, records));
+      expect(view.colorGenotype).toEqual(withoutBrindle(others));
+    }
+  });
+
+  it('shows every pair a breed or a starter horse can have, except Brindle', () => {
+    const profiles = readdirSync(breedsDir)
+      .filter(file => file.endsWith('.txt'))
+      .map(file => readSeedFile(join(breedsDir, file)).profile);
+    expect(profiles).toHaveLength(breedRosterCount);
+    const pairs = new Map();
+    const add = (locus, pair) => pairs.set(`${locus} ${pair}`, [locus, pair]);
+    for (const { allowedAlleles, alleleWeights } of profiles) {
+      for (const [locus, allowed] of Object.entries(allowedAlleles)) {
+        allowed.forEach(pair => add(locus, pair));
+      }
+      for (const [locus, weights] of Object.entries(alleleWeights)) {
+        Object.keys(weights).forEach(pair => add(locus, pair));
+      }
+    }
+    Object.entries(genericDefaults).forEach(([locus, pair]) => add(locus, pair));
+    for (const [locus, weights] of Object.entries(genericStarterWeights)) {
+      Object.keys(weights).forEach(pair => add(locus, pair));
+    }
+    expect(pairs.size).toBeGreaterThan(60);
+    expect([...pairs.keys()]).toEqual(expect.arrayContaining(['Prl_Pearl cr/prl', 'Sdp_Snowdrop sdp/n']));
+    for (const [locus, pair] of pairs.values()) {
+      const shown = locus === 'A_Agouti' ? pair.replaceAll(/At|A\+/g, 'A') : pair;
+      const expected = locus === 'BR1_Brindle1' ? {} : { [locus]: shown };
+      expect(vetAppearanceView({ colorGenotype: { [locus]: pair }, colorGeneticsTested: true })).toEqual({
+        colorGenotype: expected,
+        estimates: [],
+        dna: [],
+      });
+    }
   });
 });
 
@@ -339,7 +435,7 @@ describe('unreadable hidden records', () => {
     ['junk', { appearanceGenome: 'x', appearanceTendencies: [1] }],
   ])('%s: the gene table and two empty lists', (_name, broken) => {
     expect(vetAppearanceView({ ...horse, ...broken })).toEqual({
-      colorGenotype: { ...horse.colorGenotype, A_Agouti: 'A/a' },
+      colorGenotype: { ...withoutBrindle(horse.colorGenotype), A_Agouti: 'A/a' },
       estimates: [],
       dna: [],
     });
@@ -350,7 +446,7 @@ describe('unreadable hidden records', () => {
     const view = vetAppearanceView({ ...horse, appearanceTendencies: withoutHair });
     expect(labelsOf(view.estimates)).toEqual(['Black spread', 'Sooty', 'Pangare']);
     expect(view.dna).toEqual([]);
-    expect(view.colorGenotype.BR1_Brindle1).toBe('n/n');
+    expect(view.colorGenotype).not.toHaveProperty('BR1_Brindle1');
   });
 
   it.each([null, undefined, 'E/e', ['E/e']])('a genotype that is %p gives an empty table, not an error', value => {

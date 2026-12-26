@@ -8,9 +8,10 @@
  * Three kinds of result stay apart:
  *   - `colorGenotype`: the gene table. Its Agouti pair holds only A and a: wild
  *     bay and seal brown are no genes, they read from the black spread estimate.
+ *     Only a known gene with a known pair is in it, and never Brindle.
  *   - `estimates`: inherited tendencies as Low, Average or High with a
  *     confidence word. Never the stored value.
- *   - `dna`: the hair genes, by authored name and copies found.
+ *   - `dna`: the hair genes, Brindle among them, by authored name and copies found.
  * What the horse looks like is not here: it is visible without a test. Looks
  * only, no health (q410), and nothing about a future foal (q91).
  *
@@ -19,12 +20,9 @@
 
 import { resolveAppearanceGenome } from './appearanceMolecularResolver.mjs';
 import { readAppearanceTendencyRecord } from './appearanceTendencyRecord.mjs';
-import {
-  brindleDnaLabel,
-  estimateWordOf,
-  playerHairDisclosure,
-} from './appearanceHairPhenotype.mjs';
+import { estimateWordOf, playerHairDisclosure } from './appearanceHairPhenotype.mjs';
 import { dominantWhiteName } from './coatColorNaming.mjs';
+import { isKnownLegacyPair } from './legacyColorGenotypeConversion.mjs';
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -58,17 +56,25 @@ const colorEstimates = Object.freeze([
 const isWhiteHorse = (phenotype, colorGenotype) =>
   phenotype?.isWhite === true || dominantWhiteName(colorGenotype.W_DominantWhite) !== null;
 
-/** The stored genotype with At and A+ read as A. */
-function geneTable(colorGenotype) {
-  const agouti = colorGenotype.A_Agouti;
-  if (typeof agouti !== 'string') {
-    return { ...colorGenotype };
-  }
-  const shown = agouti
+/** An Agouti pair with At and A+ read as A. */
+const plainAgouti = pair =>
+  pair
     .split('/')
     .map(allele => (allele === 'At' || allele === 'A+' ? 'A' : allele))
     .join('/');
-  return { ...colorGenotype, A_Agouti: shown };
+
+/**
+ * The pairs of the stored genotype a player may see. Anything that is not a
+ * known gene with a known pair is left out, so a damaged record tells nothing.
+ * Brindle is left out always: its DNA row says it, and counts a male's single
+ * copy correctly.
+ */
+function geneTable(colorGenotype) {
+  return Object.fromEntries(
+    Object.entries(colorGenotype)
+      .filter(([locus, pair]) => locus !== 'BR1_Brindle1' && isKnownLegacyPair(locus, pair))
+      .map(([locus, pair]) => [locus, locus === 'A_Agouti' ? plainAgouti(pair) : pair]),
+  );
 }
 
 /**
@@ -123,10 +129,5 @@ export function vetAppearanceView({
     colorGeneticsTested,
     breedName,
   });
-  // Brindle has a DNA row of its own, which also counts a male's single copy
-  // correctly; the table's pair would say it a second time.
-  if (dna.some(({ label }) => label === brindleDnaLabel)) {
-    delete table.BR1_Brindle1;
-  }
   return { colorGenotype: table, estimates: [...colors, ...estimates], dna };
 }

@@ -269,7 +269,7 @@ const confidenceForStrength = {
 };
 
 /** The authored name of the brindle DNA row. */
-export const brindleDnaLabel = 'Brindle';
+const brindleDnaLabel = 'Brindle';
 
 /**
  * The genes that bear on hair, by registry variant id, with the authored name a

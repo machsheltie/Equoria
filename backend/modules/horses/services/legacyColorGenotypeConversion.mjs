@@ -153,6 +153,32 @@ function splitPair(value) {
   return parts.length === 2 && parts.every(p => legacyTokenPattern.test(p)) ? parts : null;
 }
 
+/** A `cr` in the Prl_Pearl slot: the cream of a trans cream/pearl compound. */
+const isPearlSlotCream = (legacyLocus, token) => legacyLocus === 'Prl_Pearl' && token === 'cr';
+
+/**
+ * Whether `value` is a pair of two tokens the game knows for this locus. False
+ * for a locus it does not know and for anything that is not such a string.
+ *
+ * @param {string} legacyLocus
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isKnownLegacyPair(legacyLocus, value) {
+  const spec = legacySpec(legacyLocus);
+  const parts = splitPair(value);
+  if (!spec || !parts) {
+    return false;
+  }
+  return parts.every(
+    token =>
+      spec.wild.includes(token) ||
+      Object.hasOwn(spec.tokens, token) ||
+      spec.observations?.includes(token) === true ||
+      isPearlSlotCream(legacyLocus, token),
+  );
+}
+
 function chromosomeFor(genome, chromosomeId) {
   if (!genome.chromosomes[chromosomeId]) {
     const hemizygous = chromosomeId === 'ECAX' && genome.sexChromosomes === 'XY';
@@ -305,7 +331,7 @@ export function fromLegacyColorGenotype(legacyGenotype, { sexChromosomes = 'UNKN
       if (spec.wild.includes(token)) {
         continue;
       }
-      if (legacyLocus === 'Prl_Pearl' && token === 'cr') {
+      if (isPearlSlotCream(legacyLocus, token)) {
         pearl.count += count;
         pearl.value = value;
         continue;
@@ -494,7 +520,7 @@ export function toLegacyColorGenotype(genome) {
       }
     }
     // Legacy spells a pearl-slot cream first (`cr/prl`), however it was kept.
-    const pearlSlotCream = obs.legacyLocus === 'Prl_Pearl' && obs.token === 'cr';
+    const pearlSlotCream = isPearlSlotCream(obs.legacyLocus, obs.token);
     for (let i = 0; i < obs.count; i++) {
       slots[obs.legacyLocus][pearlSlotCream ? 'unshift' : 'push'](obs.token);
     }
