@@ -16,6 +16,9 @@ import {
   gameDateParts,
   gameDayIndex,
   gameMonthsLater,
+  gameQuarterBounds,
+  gameQuarterKey,
+  gameQuarterMonths,
   startOfGameDay,
   startOfGameDayIndex,
   startOfGameWeek,
@@ -131,5 +134,61 @@ describe('gameMonthsLater', () => {
 
   it.each([0, -1, 1.5, undefined])('refuses %s months', months => {
     expect(() => gameMonthsLater(new Date('2026-12-28T20:00:00Z'), months)).toThrow(RangeError);
+  });
+});
+
+// Equoria-0q8zk: the quarter clock for the quarterly Prestige awards (Q-DESK-775).
+describe('game quarters', () => {
+  const justBefore = instant => new Date(new Date(instant).getTime() - 1);
+
+  it.each([
+    ['2027-01-01T05:00:00.000Z', '2026-Q4', '2027-Q1'],
+    ['2027-04-01T04:00:00.000Z', '2027-Q1', '2027-Q2'],
+    ['2027-07-01T04:00:00.000Z', '2027-Q2', '2027-Q3'],
+    ['2027-10-01T04:00:00.000Z', '2027-Q3', '2027-Q4'],
+    ['2028-01-01T05:00:00.000Z', '2027-Q4', '2028-Q1'],
+  ])('a new quarter starts at %s, 00:00 Eastern', (instant, before, after) => {
+    expect(gameQuarterKey(new Date(instant))).toBe(after);
+    expect(gameQuarterKey(justBefore(instant))).toBe(before);
+    expect(gameQuarterBounds(after).start.toISOString()).toBe(instant);
+    expect(gameQuarterBounds(before).end.toISOString()).toBe(instant);
+  });
+
+  it('takes the year from the Eastern calendar on the last evening of December', () => {
+    // 22:00 EST on December 31, 2027 is already 2028 in UTC.
+    expect(gameQuarterKey(new Date('2028-01-01T03:00:00Z'))).toBe('2027-Q4');
+    expect(gameQuarterKey(new Date('2026-12-31T12:00:00Z'))).toBe('2026-Q4');
+  });
+
+  it.each([
+    ['spring', '2027-Q1', ['2027-03-13T12:00:00Z', '2027-03-14T07:00:00Z', '2027-03-15T12:00:00Z']],
+    ['autumn', '2027-Q4', ['2027-11-06T12:00:00Z', '2027-11-07T06:00:00Z', '2027-11-08T12:00:00Z']],
+  ])('the %s clock-change weekend stays inside %s', (_season, key, instants) => {
+    const { start, end } = gameQuarterBounds(key);
+    for (const instant of instants) {
+      expect(gameQuarterKey(new Date(instant))).toBe(key);
+      expect(new Date(instant) >= start && new Date(instant) < end).toBe(true);
+    }
+  });
+
+  it.each([
+    ['2027-Q1', 'January to March 2027'],
+    ['2027-Q2', 'April to June 2027'],
+    ['2027-Q3', 'July to September 2027'],
+    ['2027-Q4', 'October to December 2027'],
+  ])('%s is written for players as %s', (key, words) => {
+    expect(gameQuarterMonths(key)).toBe(words);
+  });
+
+  it.each(['2027-Q5', '2027-Q0', '2027-2', '2027-q2', '27-Q2', ' 2027-Q2', '2027-Q2 ', '', undefined])(
+    'refuses the quarter %j',
+    key => {
+      expect(() => gameQuarterBounds(key)).toThrow(RangeError);
+      expect(() => gameQuarterMonths(key)).toThrow(RangeError);
+    },
+  );
+
+  it('refuses a date that was not read', () => {
+    expect(() => gameQuarterKey(undefined)).toThrow(RangeError);
   });
 });
