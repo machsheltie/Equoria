@@ -79,6 +79,7 @@
 }
 
 .conformation-entry__groom option,
+.conformation-entry__groom optgroup,
 .conformation-tab__select option {
   background-color: var(--bg-midnight);
   color: var(--text-primary);
@@ -88,6 +89,18 @@
 .conformation-tab__select:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
+}
+
+/* Inside the edge: the window's scrolling body cuts off a ring that stands around the field. */
+.conformation-entry__groom:focus-visible {
+  outline-offset: -2px;
+}
+
+/* On a phone the window's buttons stand above each other, with room for a thumb between. */
+@media (max-width: 39.99rem) {
+  .conformation-entry__actions {
+    gap: var(--space-3);
+  }
 }
 
 /* The tab: open on the night page, hairlines between shows, no boxes. */

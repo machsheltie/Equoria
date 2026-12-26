@@ -66,6 +66,7 @@
 
 .major-events__none {
   max-width: 44rem;
+  overflow-wrap: anywhere;
   color: var(--text-secondary);
 }
 
@@ -122,6 +123,7 @@
 
 .major-event__ranked {
   grid-column: 1 / -1;
+  overflow-wrap: anywhere;
   color: var(--text-primary);
 }
 
@@ -129,6 +131,20 @@
   height: auto;
   min-height: 44px;
   padding: var(--space-1) var(--space-2);
+}
+
+/* A show the player has no horse for: a quiet word, so the ones they can enter stand out. */
+.major-event[data-ranked='no'] .major-event__open {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.major-event[data-ranked='no'] .major-event__open:hover {
+  color: var(--text-primary);
+}
+
+.major-event[data-ranked='yes'] .major-event__open {
+  border-color: var(--gold-primary);
 }
 
 .major-event__entered {
