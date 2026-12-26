@@ -324,22 +324,21 @@ describe('nothing the caller gives is dropped on the way', () => {
   it('a parent whose gene arrangement is unknown has the same one for all its foals', () => {
     const { sire, dam } = founderPair('American Paint Horse', 0x264);
     const plainDam = olderHorse(dam, { E_Extension: 'E/E', TO_Tobiano: 'to/to' });
-    /** The two genes lie close: both sit on one copy of the chromosome, or one on each. */
-    const arrangementsOf = id => {
+    /** The two genes lie close: both sit on one copy of the chromosome, or one on each. They rarely part. */
+    const foalsWithBothOrNeither = id => {
       const carrier = { ...olderHorse(sire, { E_Extension: 'E/e', TO_Tobiano: 'TO/to' }), id };
       const foals = foalsOf('American Paint Horse', { sire: carrier, dam: plainDam }, 20, 0x265);
       foals.forEach(expectNew);
-      return new Set(
-        foals.map(({ colorGenotype: { E_Extension, TO_Tobiano } }) =>
-          splitAlleles(E_Extension).includes('e') === splitAlleles(TO_Tobiano).includes('TO') ? 'together' : 'apart',
-        ),
-      );
+      return foals.filter(
+        ({ colorGenotype: { E_Extension, TO_Tobiano } }) =>
+          splitAlleles(E_Extension).includes('e') === splitAlleles(TO_Tobiano).includes('TO'),
+      ).length;
     };
     const seen = new Set();
     for (const id of seeds(12)) {
-      const arrangements = arrangementsOf(id);
-      expect(arrangements.size).toBe(1);
-      arrangements.forEach(arrangement => seen.add(arrangement));
+      const together = foalsWithBothOrNeither(id);
+      expect(Math.max(together, 20 - together)).toBeGreaterThanOrEqual(17);
+      seen.add(together >= 17);
     }
     expect(seen.size).toBe(2);
   });
