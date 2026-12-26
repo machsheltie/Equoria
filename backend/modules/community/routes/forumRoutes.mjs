@@ -15,6 +15,7 @@ import express from 'express';
 import { body, query } from 'express-validator';
 import { requireRole, requireStaffCheckin } from '../../../middleware/auth.mjs';
 import { postMaxLength, postTitleMaxLength } from '../../../constants/communityTextLimits.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import {
   getThreads,
   getThread,
@@ -53,6 +54,11 @@ router.post(
     checkRequiredText(body('title'), 'title', postTitleMaxLength),
     checkRequiredText(body('content'), 'content', postMaxLength),
     checkTags(body('tags').optional(), 5, 30),
+    // Equoria-m2jpv.1: a custom check sees the value itself; isInt would look inside a list.
+    body('horseId')
+      .optional()
+      .custom(id => Number.isInteger(id) && id >= 1 && id <= maxPostgresInt)
+      .withMessage('horseId must be one whole number'),
     handleValidation,
   ],
   createThread,

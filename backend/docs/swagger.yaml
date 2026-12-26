@@ -1379,10 +1379,17 @@ paths:
                   type: array
                   maxItems: 5
                   items: { type: string, minLength: 1, maxLength: 30 }
+                horseId:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                  description: "One of the writer's own horses that is for sale or at stud; section sales only"
       responses:
         '201': { description: 'Thread created' }
-        '400': { description: 'Validation error' }
+        '400': { description: 'Validation error, or a horse outside the sales section' }
         '401': { description: Unauthorized }
+        '404': { description: "No such horse in the writer's stable" }
+        '409': { description: 'The horse is neither for sale nor at stud' }
 
   '/forum/threads/{id}':
     get:
@@ -1392,7 +1399,8 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        '200': { description: 'Thread detail' }
+        '200':
+          description: "Thread detail; horseCard is the live card of the thread's horse, or null"
         '404': { description: 'Thread not found' }
 
   '/forum/threads/{id}/posts':

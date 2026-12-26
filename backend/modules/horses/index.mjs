@@ -36,6 +36,8 @@ export {
   minBreedingAgeYears,
   maxBreedingAgeYears,
 } from './services/breedingPairRules.mjs';
+// Equoria-m2jpv.1: what a horse is offered for, asked by the Marketplace search and a Horse Sales thread.
+export { marketTermsOf } from './services/horseListingState.mjs';
 // Equoria-q4uem.9: a sale ends the stallion's pending stud requests and the mare's (marketplace).
 export {
   declinePendingRequestsForSire,

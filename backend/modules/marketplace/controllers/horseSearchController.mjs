@@ -9,39 +9,17 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InvalidCursorError, clampLimit } from '../../../utils/paginationHelper.mjs';
-import { studStatuses } from '../../../constants/schema.mjs';
-import { birthDateForAge, liveHorseSex } from '../../../utils/horseAge.mjs';
+import { liveHorseSex } from '../../../utils/horseAge.mjs';
 import { getDisplayedHealth } from '../../../utils/horseHealth.mjs';
 import { playerTraitLabels } from '../../traits/index.mjs';
 import { withoutUnrevealedTraits } from '../../breeding/index.mjs';
-import {
-  coatColorNames,
-  isMaleHorse,
-  minBreedingAgeYears,
-  maxBreedingAgeYears,
-} from '../../horses/index.mjs';
+import { coatColorNames, marketTermsOf } from '../../horses/index.mjs';
 import { parseOr400 } from '../services/listingQueryParams.mjs';
 import {
   horseSearchPage,
   horseSearchWhere,
   parseHorseSearch,
 } from '../services/horseSearchQuery.mjs';
-
-const modeByStatus = Object.freeze({
-  [studStatuses.public]: 'public',
-  [studStatuses.private]: 'private',
-});
-
-/** A stallion stands at stud only from 3 to 20, whatever his stored status says. */
-function standsAtStud(row) {
-  const born = new Date(row.dateOfBirth);
-  return (
-    isMaleHorse(row) &&
-    modeByStatus[row.studStatus] !== undefined &&
-    born <= birthDateForAge(minBreedingAgeYears) &&
-    born > birthDateForAge(maxBreedingAgeYears + 1)
-  );
-}
 
 function toSearchRow(view, viewerId) {
   const traits = view.epigeneticModifiers ?? {};
@@ -68,10 +46,7 @@ function toSearchRow(view, viewerId) {
     traitLabels: playerTraitLabels([...(traits.positive ?? []), ...(traits.negative ?? [])]),
     displayedHealth: getDisplayedHealth(view),
     imageUrl: view.imageUrl,
-    sale: view.forSale === true ? { price: view.salePrice ?? 0 } : null,
-    stud: standsAtStud(view)
-      ? { mode: modeByStatus[view.studStatus], fee: view.studFee ?? 0 }
-      : null,
+    ...marketTermsOf(view),
   };
 }
 

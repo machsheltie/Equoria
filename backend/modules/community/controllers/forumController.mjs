@@ -41,6 +41,12 @@ import {
 // Equoria-10fyr (owner ruling BF-09B-10): a player's mutes hide those authors' threads
 // and posts from that player only; a block hides them both ways (Q-DESK-490 B).
 import { forumHidingFor, hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
+import {
+  horseSectionRefusal,
+  salesHorseCard,
+  salesHorseRefusal,
+  salesHorseSelect,
+} from '../services/salesHorse.mjs';
 import { activityAsSeen, findThreadPageHidingWriters } from '../services/forumThreadActivity.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
@@ -217,7 +223,7 @@ export async function getThreads(req, res) {
 
 /**
  * GET /api/forum/threads/:id
- * Returns a single thread with all its posts.
+ * Returns a single thread with all its posts, and the card of the horse it shows, if any.
  */
 export async function getThread(req, res) {
   const id = parseInt(req.params.id, 10);
@@ -232,6 +238,7 @@ export async function getThread(req, res) {
       where: { id },
       include: {
         author: { select: { id: true, username: true } },
+        horse: { select: salesHorseSelect },
         posts: {
           where: { ...visibleTo(viewerId), ...notBy(hiddenIds) },
           orderBy: { createdAt: 'asc' },
@@ -256,7 +263,8 @@ export async function getThread(req, res) {
       return res.json({ success: true, data: { threadHidden: true } });
     }
 
-    const { posts, ...threadData } = thread;
+    // Equoria-m2jpv.1: the horse row never goes out, only the card made from it.
+    const { posts, horse, ...threadData } = thread;
     // q382: the viewer's own open reports, so a post they reported says so.
     const reported =
       typeof viewerId === 'string' && viewerId !== '' && posts.length > 0
@@ -290,7 +298,12 @@ export async function getThread(req, res) {
         : threadData;
     return res.json({
       success: true,
-      data: { thread: threadShown, posts: shaped, hiddenPostCount },
+      data: {
+        thread: threadShown,
+        posts: shaped,
+        hiddenPostCount,
+        horseCard: salesHorseCard(horse, thread.authorId),
+      },
     });
   } catch (error) {
     logger.error(`[forumController.getThread] ${error.message}`);
@@ -301,11 +314,15 @@ export async function getThread(req, res) {
 /**
  * POST /api/forum/threads
  * Creates a thread and its first post atomically.
- * Body: { section, title, content, tags? }
+ * Body: { section, title, content, tags?, horseId? }; horseId in Horse Sales only (Equoria-m2jpv.1)
  */
 export async function createThread(req, res) {
-  const { section, title, content, tags = [] } = req.body;
+  const { section, title, content, tags = [], horseId } = req.body;
   const authorId = req.user.id;
+  const wrongSection = horseSectionRefusal(section, horseId);
+  if (wrongSection) {
+    return res.status(wrongSection.status).json(wrongSection.body);
+  }
 
   try {
     // Equoria-7x9po: transient P2028 tx-timeout -> retryable 503 (catch honours error.status).
@@ -317,8 +334,13 @@ export async function createThread(req, res) {
           content,
           ...(Array.isArray(tags) ? tags : []),
         ]);
+        const refused =
+          horseId === undefined ? null : await salesHorseRefusal(tx, horseId, authorId);
+        if (refused) {
+          throw new PostingRefusal(refused.status, refused.body);
+        }
         const t = await tx.forumThread.create({
-          data: { section, title, authorId, tags, status },
+          data: { section, title, authorId, tags, status, horseId },
           include: { author: { select: { id: true, username: true } } },
         });
         const p = await tx.forumPost.create({
