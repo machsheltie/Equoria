@@ -18,7 +18,11 @@ import { server } from '@/test/msw/server';
 import CraftingPage from '../CraftingPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const materialNames = { snowflakeLace: 'Snowflake Lace', copperStuds: 'Copper Studs' };
+const materialNames = {
+  snowflakeLace: 'Snowflake Lace',
+  copperStuds: 'Copper Studs',
+  laurelGold: 'Laurel Gold',
+};
 type Pieces = Partial<Record<keyof typeof materialNames, number>>;
 
 const items = [
@@ -207,6 +211,17 @@ describe('Themed materials at the Leathersmith', () => {
 
     expect(words).not.toHaveTextContent(/snowflakeLace|copperStuds|undefined|tier|upgrade/i);
     expect(words.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it('says where Laurel Gold comes from, under its name and nowhere else', async () => {
+    openWorkshop({ pieces: { snowflakeLace: 3, laurelGold: 8 } });
+    renderPage();
+    const words = await section();
+    const origin = 'From a horse whose Prestige reached a new rank.';
+    const gold = within(words).getByRole('group', { name: 'Laurel Gold, 8 pieces' });
+    expect(within(gold).getByText(origin)).toBeInTheDocument();
+    expect(within(words).getAllByText(origin)).toHaveLength(1);
+    expect(words).not.toHaveTextContent(/laurelGold|prestigeRank|recognized/i);
   });
 
   it('shows what is short: too few pieces, a workshop that cannot make it, too few EQ', async () => {
