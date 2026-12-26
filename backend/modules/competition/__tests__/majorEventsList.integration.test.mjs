@@ -243,6 +243,88 @@ describe('GET /major-events', () => {
   }, 60_000);
 });
 
+describe('a player with an Active barn (BF-03)', () => {
+  let owner;
+  let barn;
+  let standing;
+  const activate = isActive => prisma.customBarn.update({ where: { id: barn.id }, data: { isActive } });
+  const programOf = async show => {
+    const res = await get(owner, '/major-events');
+    expect(res.status).toBe(200);
+    const events = res.body.data.weeks.flatMap(({ lines }) => lines.flatMap(line => line.events));
+    return { ...res.body.data, event: events.find(({ showId }) => showId === show.id) };
+  };
+
+  beforeAll(async () => {
+    owner = await makeUser();
+    barn = await prisma.customBarn.create({ data: { userId: owner.id, name: 'Youngsters', isActive: true } });
+    const inside = { customBarnId: barn.id };
+    standing = {
+      ranked: await makeHorse(owner.id, 'Inside', inside),
+      unranked: await makeHorse(owner.id, 'Unranked', inside),
+      retired: await makeHorse(owner.id, 'OldInside', {
+        ...inside,
+        age: 21,
+        dateOfBirth: competitionDateOfBirth(21),
+      }),
+      outside: await makeHorse(owner.id, 'Outside'),
+    };
+    for (const scope of [riddenScope('Dressage'), conformationScope]) {
+      await giveRank(standing.ranked.id, 'recognized', scope);
+      await giveRank(standing.retired.id, 'elite', scope);
+      await giveRank(standing.outside.id, 'accomplished', scope);
+    }
+  }, 60_000);
+
+  afterAll(async () => {
+    await prisma.horse.updateMany({ where: { userId: owner.id }, data: { customBarnId: null } });
+    await prisma.customBarn.deleteMany({ where: { userId: owner.id } });
+  });
+
+  it('counts the horses of that barn only, and says that ranked horses stand elsewhere', async () => {
+    const low = await programOf(qualifier);
+    expect(low.activeBarn).toBe('Youngsters');
+    expect(low.event).toMatchObject({
+      horsesWithRank: 1,
+      rankedHorseIds: [standing.ranked.id],
+      rankedElsewhere: 1,
+    });
+    for (const show of [championship, conformation]) {
+      expect((await programOf(show)).event).toMatchObject({
+        horsesWithRank: 0,
+        rankedHorseIds: [],
+        rankedElsewhere: 1,
+      });
+    }
+  });
+
+  it('offers both entry windows the horses of that barn', async () => {
+    const { horses } = await programOf(conformation);
+    expect(horses.map(({ id }) => id).sort()).toEqual([standing.ranked.id, standing.unranked.id].sort());
+
+    const res = await get(owner, `/show/${championship.id}/entry-options`);
+    expect(res.status).toBe(200);
+    const offered = new Map(res.body.data.horses.map(horse => [horse.horseId, horse.offered]));
+    expect(offered.get(standing.ranked.id)).toBe(true);
+    expect(offered.get(standing.unranked.id)).toBe(true);
+    expect(offered.get(standing.outside.id)).toBe(false);
+  });
+
+  it('counts and offers every horse once no barn is Active', async () => {
+    await activate(false);
+    try {
+      const { activeBarn, horses, event } = await programOf(championship);
+      expect(activeBarn).toBeNull();
+      expect(horses.map(({ id }) => id)).toContain(standing.outside.id);
+      expect(event).toMatchObject({ rankedHorseIds: [standing.outside.id], rankedElsewhere: 0 });
+      const res = await get(owner, `/show/${championship.id}/entry-options`);
+      expect(res.body.data.horses.every(({ offered }) => offered)).toBe(true);
+    } finally {
+      await activate(true);
+    }
+  });
+});
+
 describe('the open-show list', () => {
   it('words a major event, and leaves an ordinary show as it was', async () => {
     const { own, text } = await listed(player);

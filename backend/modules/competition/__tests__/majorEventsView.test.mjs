@@ -50,7 +50,7 @@ function view({ shows = [], openedKeys = keysOf(shows), now, firstMondays = week
     shows,
     openedKeys,
     enteredHorses: new Map(),
-    countHorsesWithRank: () => 0,
+    rankedHorses: () => ({ offered: [], elsewhere: 0 }),
     now,
     firstMondays,
     ...rest,
@@ -80,7 +80,10 @@ describe('the weeks of the program', () => {
       shows,
       now: minutes(february1, 60),
       enteredHorses: new Map([[dressage.id, ['Moonflower', 'Juniper']]]),
-      countHorsesWithRank: (rank, scope) => (rank === 'accomplished' && scope === 'ridden/Dressage' ? 3 : 0),
+      rankedHorses: (rank, scope) =>
+        rank === 'accomplished' && scope === 'ridden/Dressage'
+          ? { offered: [7, 8, 9], elsewhere: 2 }
+          : { offered: [], elsewhere: 0 },
     });
     const line = answer.weeks[0].lines.find(({ competition }) => competition === 'Dressage');
     expect(line.events[1]).toEqual({
@@ -96,6 +99,8 @@ describe('the weeks of the program', () => {
       entries: 12,
       enteredHorses: ['Moonflower', 'Juniper'],
       horsesWithRank: 3,
+      rankedHorseIds: [7, 8, 9],
+      rankedElsewhere: 2,
     });
     expect(line.events[0]).toMatchObject({ rank: 'Recognized', horsesWithRank: 0, enteredHorses: [] });
     const conformation = answer.weeks[0].lines.at(-1).events[0];

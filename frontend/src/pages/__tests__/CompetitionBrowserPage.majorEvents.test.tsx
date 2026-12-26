@@ -45,6 +45,8 @@ const program = (entered: string[] = []) => ({
               entries: 12,
               enteredHorses: entered,
               horsesWithRank: 1,
+              rankedHorseIds: [2],
+              rankedElsewhere: 0,
             },
           ],
         },
@@ -52,6 +54,8 @@ const program = (entered: string[] = []) => ({
     },
   ],
   next: [],
+  activeBarn: null,
+  horses: [{ id: 2, name: 'Midnight Dream' }],
 });
 const answer = (data: object) => http.get(url, () => HttpResponse.json({ success: true, data }));
 
@@ -184,6 +188,69 @@ describe('the entry window of a major event', () => {
     expect(refused).toHaveTextContent(reason);
     await user.click(button);
     expect(await screen.findByText('Entered: Midnight Dream.')).toBeInTheDocument();
+  });
+});
+
+describe('the entry window while a barn is Active', () => {
+  const barns = (stabled: Array<{ id: number }>) =>
+    http.get(`${base}/api/v1/custom-barns`, () =>
+      HttpResponse.json({
+        success: true,
+        data: {
+          slots: 1,
+          horses: [],
+          barns: [{ id: 5, name: 'Youngsters', isActive: true, horses: stabled }],
+        },
+      })
+    );
+  const options = (horses: object[]) =>
+    http.get(`${base}/api/v1/competition/show/11/entry-options`, () =>
+      HttpResponse.json({ success: true, data: { show: { id: 11 }, horses } })
+    );
+  const field = http.get(`${base}/api/v1/competition/show/11/entries`, () =>
+    HttpResponse.json({ success: true, show: { id: 11 }, entryCount: 0, entries: [] })
+  );
+  const verdict = (horseId: number, offered: boolean) => ({
+    horseId,
+    offered,
+    eligible: true,
+    code: null,
+    reason: null,
+  });
+  const openWindow = async () => {
+    const user = renderPage('/competitions?tab=major');
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose a horse for the Dressage Championship' })
+    );
+    return within(await screen.findByTestId('competition-detail-modal'));
+  };
+
+  it('offers the horses the server offers, whatever the page read of the barns before', async () => {
+    server.use(
+      answer(program()),
+      barns([{ id: 1 }]),
+      field,
+      options([verdict(1, false), verdict(2, true)])
+    );
+    const dialog = await openWindow();
+    expect(await dialog.findByRole('option', { name: 'Midnight Dream' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(dialog.queryByRole('option', { name: 'Storm Runner' })).not.toBeInTheDocument()
+    );
+  });
+
+  it('names the barn when it is empty, and does not ask for a first horse', async () => {
+    server.use(
+      answer(program()),
+      barns([]),
+      field,
+      options([verdict(1, false), verdict(2, false)])
+    );
+    const dialog = await openWindow();
+    expect(
+      await dialog.findByText('Your Active barn, Youngsters, has no horses to enter.')
+    ).toBeInTheDocument();
+    expect(dialog.queryByText(/^Add a horse to your stable/)).not.toBeInTheDocument();
   });
 });
 

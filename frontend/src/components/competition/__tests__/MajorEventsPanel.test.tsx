@@ -6,12 +6,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, delay, http } from 'msw';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import type { MajorEvent, MajorEventWeek, MajorEvents } from '@/lib/api/majorEvents';
+import { useSetActiveCustomBarn } from '@/hooks/api/useCustomBarns';
 import MajorEventsPanel from '../MajorEventsPanel';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -35,6 +37,8 @@ const event = (showId: number, data: Partial<MajorEvent> = {}): MajorEvent => ({
   entries: 12,
   enteredHorses: [],
   horsesWithRank: 0,
+  rankedHorseIds: [],
+  rankedElsewhere: 0,
   ...data,
 });
 const qualifier = (showId: number, data: Partial<MajorEvent> = {}) =>
@@ -73,13 +77,21 @@ const next = (data = {}) => ({
 function show(answer: Partial<MajorEvents>) {
   server.use(
     http.get(url, () =>
-      HttpResponse.json({ success: true, data: { weeks: [], next: [], ...answer } })
+      HttpResponse.json({
+        success: true,
+        data: { weeks: [], next: [], activeBarn: null, horses, ...answer },
+      })
     )
   );
   return renderPanel();
 }
 
-function renderPanel() {
+const NoActiveBarn = () => {
+  const setActive = useSetActiveCustomBarn();
+  return <button onClick={() => setActive.mutate(null)}>No Active barn</button>;
+};
+
+function renderPanel(beside: ReactNode = null) {
   const onOpenShow = vi.fn();
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -88,7 +100,8 @@ function renderPanel() {
     <QueryClientProvider client={qc}>
       <MockAuthProvider>
         <MemoryRouter>
-          <MajorEventsPanel onOpenShow={onOpenShow} horses={horses} />
+          <MajorEventsPanel onOpenShow={onOpenShow} />
+          {beside}
         </MemoryRouter>
       </MockAuthProvider>
     </QueryClientProvider>
@@ -137,7 +150,10 @@ describe('loading', () => {
         reads += 1;
         return reads === 1
           ? HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 500 })
-          : HttpResponse.json({ success: true, data: { weeks: [week()], next: [] } });
+          : HttpResponse.json({
+              success: true,
+              data: { weeks: [week()], next: [], activeBarn: null, horses },
+            });
       })
     );
     const { user } = renderPanel();
@@ -154,7 +170,9 @@ describe('a week that takes entries', () => {
   it('is headed by the night to enter by, with the intro once', async () => {
     show({ weeks: [week()], next: [next({ opensOn: '2027-02-08T05:00:00.000Z' })] });
     expect(
-      await screen.findByRole('heading', { name: 'Enter by Sunday night, February 7.' })
+      await screen.findByRole('heading', {
+        name: /^Enter by Sunday night, February\s7, before midnight Eastern\.$/,
+      })
     ).toBeInTheDocument();
     expect(
       screen.getByText('The shows run overnight, into Monday, February 8.')
@@ -169,7 +187,7 @@ describe('a week that takes entries', () => {
     });
     expect(
       await screen.findByRole('heading', {
-        name: /^Enter by Monday, February 8, 2:00\sPM Eastern\.$/,
+        name: /^Enter by Monday, February\s8, 2:00\sPM Eastern\.$/,
       })
     ).toBeInTheDocument();
     expect(
@@ -252,6 +270,72 @@ describe('a week that takes entries', () => {
   });
 });
 
+describe('while a barn is Active', () => {
+  const activeBarn = 'Youngsters';
+  const dressage = (...events: MajorEvent[]) => [
+    week({ lines: [{ competition: 'Dressage', showType: 'ridden', events }] }),
+  ];
+
+  it('does not say that no horse has the rank when one outside the barn does', async () => {
+    show({ activeBarn, weeks: dressage(qualifier(10), event(11, { rankedElsewhere: 1 })) });
+    expect(
+      await screen.findByText(
+        'No horse in Youngsters, your Active barn, has a rank these shows ask for yet, but another of your horses does.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/none of your horses/i)).not.toBeInTheDocument();
+  });
+
+  it('speaks of the barn when some shows can be entered from it', async () => {
+    show({
+      activeBarn,
+      weeks: dressage(
+        qualifier(10, { horsesWithRank: 1, rankedHorseIds: [1], rankedElsewhere: 2 }),
+        event(11, { rankedElsewhere: 2 })
+      ),
+    });
+    expect((await line(10)).getByText('1 horse in Youngsters holds this rank')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Where a show says Look closer, no horse in Youngsters, your Active barn, has its rank yet.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/of your horses/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the plain words when no ranked horse stands elsewhere', async () => {
+    show({ activeBarn, weeks: [week()] });
+    expect(
+      await screen.findByText('None of your horses has a rank these shows ask for yet.')
+    ).toBeInTheDocument();
+  });
+
+  it('reads the program again after another barn is made Active', async () => {
+    let made = false;
+    server.use(
+      http.delete(`${base}/api/v1/custom-barns/active`, () => {
+        made = true;
+        return HttpResponse.json({ success: true, data: null });
+      }),
+      http.get(url, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            weeks: dressage(made ? event(11, { horsesWithRank: 1 }) : event(11)),
+            next: [],
+            activeBarn: made ? null : activeBarn,
+            horses,
+          },
+        })
+      )
+    );
+    const { user } = renderPanel(<NoActiveBarn />);
+    expect((await line(11)).getByRole('button')).toHaveTextContent('Look closer');
+    await user.click(screen.getByRole('button', { name: 'No Active barn' }));
+    expect(await screen.findByText('1 of your horses holds this rank')).toBeInTheDocument();
+  });
+});
+
 describe('a week whose entries have closed', () => {
   it('keeps its lines and the entered horses, with no buttons, above the new week', async () => {
     const closed = week({
@@ -303,7 +387,7 @@ describe('the Conformation window', () => {
     });
   };
 
-  async function openWindow() {
+  async function openWindow(answer: Partial<MajorEvents> = { weeks: [week()] }) {
     const reads: string[] = [];
     server.use(
       grooms,
@@ -311,7 +395,7 @@ describe('the Conformation window', () => {
         eligibility(String(params.horseId), reads)
       )
     );
-    const { user } = show({ weeks: [week()] });
+    const { user } = show(answer);
     await user.click((await line(12)).getByRole('button'));
     const dialog = within(await screen.findByTestId('conformation-entry-modal'));
     return { user, dialog, reads };
@@ -333,6 +417,37 @@ describe('the Conformation window', () => {
     await user.selectOptions(dialog.getByLabelText('Horse'), 'Moonflower');
     expect(await dialog.findByText('Moonflower has not reached the rank.')).toBeInTheDocument();
     expect(submit).toBeDisabled();
+  });
+
+  it('puts the horses that hold the rank first, under their own heading', async () => {
+    const conformation = event(12, { horsesWithRank: 1, rankedHorseIds: [2] });
+    const { dialog } = await openWindow({
+      weeks: [
+        week({
+          lines: [
+            { competition: 'Conformation', showType: 'conformation', events: [conformation] },
+          ],
+        }),
+      ],
+    });
+    const [ranked, others] = dialog
+      .getAllByRole('group')
+      .filter((group) => group.tagName === 'OPTGROUP');
+    expect(ranked).toHaveAccessibleName('Holds this rank');
+    expect(within(ranked).getByRole('option')).toHaveTextContent('Juniper');
+    expect(others).toHaveAccessibleName('Not at this rank yet');
+    expect(within(others).getByRole('option')).toHaveTextContent('Moonflower');
+  });
+
+  it('names the Active barn when it has no horse to offer', async () => {
+    const { dialog } = await openWindow({
+      weeks: [week()],
+      activeBarn: 'Youngsters',
+      horses: [],
+    });
+    expect(
+      dialog.getByText('Your Active barn, Youngsters, has no horses to enter.')
+    ).toBeInTheDocument();
   });
 
   it('a rank refused at the last moment is named, and the horse is judged again', async () => {
