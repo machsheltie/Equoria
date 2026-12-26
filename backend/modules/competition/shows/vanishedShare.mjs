@@ -215,9 +215,16 @@ async function withoutTheirXpEvent(placings) {
  * transaction. A placing that fails does not stop the others: each is tried, then one error names
  * those that failed, and the next night tries them again (Equoria-zj74v).
  *
+ * @param {{ showIds?: number[]|null, readSize?: number, beforeRead?: () => Promise<void> }} [options]
+ *   `showIds` names the shows to repair; `readSize` and `beforeRead` (run before each group's
+ *   read) are test seams.
  * @returns {Promise<number>} how many placings it granted XP to
  */
-export async function repairVanishedShareOwnerXp({ showIds = null } = {}) {
+export async function repairVanishedShareOwnerXp({
+  showIds = null,
+  readSize = repairReadSize,
+  beforeRead,
+} = {}) {
   const rows = await prisma.userTransaction.findMany({
     where: { category: payoutCategory, metadata: { path: ['horseGone'], equals: true } },
     select: { userId: true, metadata: true },
@@ -239,8 +246,9 @@ export async function repairVanishedShareOwnerXp({ showIds = null } = {}) {
     );
   let granted = 0;
   const failures = [];
-  for (let start = 0; start < placings.length; start += repairReadSize) {
-    const missing = await withoutTheirXpEvent(placings.slice(start, start + repairReadSize));
+  for (let start = 0; start < placings.length; start += readSize) {
+    await beforeRead?.();
+    const missing = await withoutTheirXpEvent(placings.slice(start, start + readSize));
     for (const placing of missing) {
       try {
         granted += await prisma.$transaction(async tx => {
