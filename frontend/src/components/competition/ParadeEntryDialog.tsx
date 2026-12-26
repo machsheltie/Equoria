@@ -58,7 +58,8 @@ const paradeEntryCodes = {
   entryPeriodClosed: 'Entries for this Parade have closed.',
   showNotOpen: 'This Parade is no longer taking entries.',
   riderRequired: 'A Parade horse needs its rider. Assign a rider to this horse first.',
-  groomRequired: 'A Parade horse needs its groom. Assign a groom to this horse first.',
+  // Also the server's refusal for a groom who is assigned but owed a fee.
+  groomRequired: 'A Parade horse needs a groom who is assigned and paid.',
 };
 
 /** Refused Put on and Use Glitter Spray, by the server's refusal code (Equoria-v2ims). */
@@ -124,7 +125,11 @@ export default function ParadeEntryDialog({
       setError(null);
       await refreshAfterDress();
     },
-    onError: (err) => setError(actionMessageFor(err, equipRefused, paradeDressCodes)),
+    onError: (err) => {
+      setError(actionMessageFor(err, equipRefused, paradeDressCodes));
+      // What was on screen no longer matches what the server judged: read it again.
+      void refreshAfterDress();
+    },
   });
 
   const enter = useMutation<unknown, unknown, ShowEntryOptionHorse>({
@@ -141,7 +146,10 @@ export default function ParadeEntryDialog({
         refetchProfile(),
       ]);
     },
-    onError: (err) => setError(actionMessageFor(err, enterShowRefused, paradeEntryCodes)),
+    onError: (err) => {
+      setError(actionMessageFor(err, enterShowRefused, paradeEntryCodes));
+      void refreshAfterDress();
+    },
   });
 
   // A failed or unfinished inventory read is not an empty inventory: no entry until it is in.
@@ -287,7 +295,11 @@ export default function ParadeEntryDialog({
                     sprayTodayLasts={show.glitterSprayTodayLasts !== false}
                     inventory={inventory.items}
                     busy={busy}
-                    onDress={(action) => dress.mutate(action)}
+                    onDress={(action) => {
+                      // A re-read must not move the player to another horse.
+                      setChosenId(chosen.horseId);
+                      dress.mutate(action);
+                    }}
                   />
                 )}
               </>
@@ -308,7 +320,11 @@ export default function ParadeEntryDialog({
           {show && !entered && (
             <Button
               type="button"
-              onClick={() => chosen && enter.mutate(chosen)}
+              onClick={() => {
+                if (!chosen) return;
+                setChosenId(chosen.horseId);
+                enter.mutate(chosen);
+              }}
               disabled={!chosen || !chosen.eligible || !show.entryOpen || !inventoryReady || busy}
               pending={enter.isPending}
               data-testid="parade-enter"
@@ -366,7 +382,7 @@ function HorseTurnout({
   const sprayNote = glitter
     ? null
     : wearsOff
-      ? 'Its Glitter Spray wears off before parade night. You can use another once it has.'
+      ? 'Its Glitter Spray wears off before parade night.'
       : spray && !sprayTodayLasts
         ? 'A spray used today wears off before parade night.'
         : null;

@@ -290,7 +290,7 @@ describe('ParadeEntryDialog: entering (fee on the button, one entry)', () => {
     [402, 'insufficientFunds', "You don't have enough EQ for this entry fee."],
     [409, 'showNotOpen', 'This Parade is no longer taking entries.'],
     [400, 'riderRequired', 'A Parade horse needs its rider. Assign a rider to this horse first.'],
-    [400, 'groomRequired', 'A Parade horse needs its groom. Assign a groom to this horse first.'],
+    [400, 'groomRequired', 'A Parade horse needs a groom who is assigned and paid.'],
   ])(
     'a %s %s refusal reads in words and leaves the horse unentered',
     async (status, code, text) => {
@@ -587,9 +587,7 @@ describe('ParadeEntryDialog: Glitter Spray timing and the four places', () => {
     expect(screen.getByRole('button', { name: 'Use Glitter Spray' })).toBeDisabled();
     expect(screen.getByText('3 of 4 places')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        'Its Glitter Spray wears off before parade night. You can use another once it has.'
-      )
+      screen.getByText('Its Glitter Spray wears off before parade night.')
     ).toBeInTheDocument();
     expect(
       screen.getByText('No more can go on for now: its Glitter Spray holds a place while it lasts.')
@@ -702,5 +700,98 @@ describe('ParadeEntryDialog: after a successful entry, a failed re-read is not a
     await waitFor(() => expect(asked).toBe(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('ParadeEntryDialog: after a refusal the horses are read again', () => {
+  const groomWords = 'A Parade horse needs a groom who is assigned and paid.';
+  const moonbeam = { ...starlight, horseId: 10, name: 'Moonbeam' };
+  const unpaid = {
+    ...starlight,
+    eligible: false,
+    code: 'groomRequired',
+    reason: 'A Parade horse needs a groom. Assign a groom to this horse before entering.',
+    groom: null,
+  };
+
+  /** The first read gives `before`; each later one gives `after`, or fails without it. */
+  function readsChange(before: Horse[], after?: Horse[]) {
+    const reads = { count: 0 };
+    server.use(
+      http.get(optionsRoute, () => {
+        reads.count += 1;
+        const horses = reads.count === 1 ? before : after;
+        return horses
+          ? HttpResponse.json({ success: true, data: { show: parade, horses } })
+          : HttpResponse.json({ success: false, message: 'down' }, { status: 500 });
+      })
+    );
+    return reads;
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const refusal = (code: string) =>
+    HttpResponse.json(
+      { success: false, code, message: 'server words' },
+      { status: 400 }
+    ) as Response;
+
+  it('a refused entry reads once more and stays on the chosen horse', async () => {
+    stubParade({ enterResponse: () => refusal('groomRequired') });
+    const reads = readsChange([starlight, moonbeam], [unpaid, moonbeam]);
+    renderDialog();
+    fireEvent.click(await screen.findByTestId('parade-enter'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('parade-horse-7')).not.toHaveTextContent('Ready')
+    );
+    await settle();
+    expect(reads.count).toBe(2);
+    expect(radioOf(7)).toBeChecked();
+    const turnout = screen.getByRole('region', { name: "Starlight's turnout" });
+    expect(turnout).toHaveTextContent('Groomed by no groom yet');
+    expect(screen.getByRole('alert')).toHaveTextContent(groomWords);
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+  });
+
+  it.each([
+    ['Put on', '*/api/v1/inventory/equip', 'paradePlacesFull', 'Take one off first.'],
+    [
+      'Use Glitter Spray',
+      '*/api/v1/inventory/apply-glitter-spray',
+      'glitterSprayPlacesFull',
+      'Take one off before using Glitter Spray.',
+    ],
+  ])('a refused %s reads once more and shows what the horse wears now', async (...row) => {
+    const [button, route, code, words] = row;
+    stubParade({
+      inventory: [
+        invRecord('inv-wrap', 'braided-mane-wrap', 'Braided Mane Wrap', null),
+        invRecord('inv-spray', 'glitter-spray', 'Glitter Spray', null),
+      ],
+    });
+    server.use(http.post(route, () => refusal(code)));
+    const wearing = { ...starlight, decorations: [{ itemId: 'show-ribbon', name: 'Show Ribbon' }] };
+    const reads = readsChange([starlight], [wearing]);
+    renderDialog();
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+
+    expect(await screen.findByText('1 of 4 places')).toBeInTheDocument();
+    await settle();
+    expect(reads.count).toBe(2);
+    expect(screen.getByRole('alert')).toHaveTextContent(words);
+  });
+
+  it('a failed re-read leaves the refusal sentence on screen', async () => {
+    stubParade({ enterResponse: () => refusal('groomRequired') });
+    const reads = readsChange([starlight]);
+    renderDialog();
+    fireEvent.click(await screen.findByTestId('parade-enter'));
+
+    expect(await screen.findByText(/Couldn't read your horses/)).toBeInTheDocument();
+    await settle();
+    expect(reads.count).toBe(2);
+    expect(screen.getByText(groomWords)).toBeInTheDocument();
+    expect(radioOf(7)).toBeChecked();
   });
 });
