@@ -94,6 +94,17 @@ const startsBlackBased = profile =>
     ([pair, weight]) => alleles(pair).includes('E') && weight > 0,
   );
 
+// Q-DESK-680 A (Stacey, 2026-12-14; Equoria-wboyb; authorises this change to an existing test): the main studbook of the
+// American Cream Draft takes only horses with Champagne, so every founder carries Ch, and seal brown with Champagne is
+// named Sable Champagne. Old contract: its founders could lack Champagne, so one had to read seal brown. New contract:
+// only the visible founder roll is exempt, and there Ch_Champagne is forced to n/n, which the breed still allows, so the
+// real generator and color engine still prove seal brown shows in a descendant without Champagne.
+const isAlwaysChampagne = profile => {
+  const allowed = profile.allowedAlleles.Ch_Champagne ?? [];
+  const weighted = Object.entries(profile.alleleWeights?.Ch_Champagne ?? {}).filter(([, weight]) => weight > 0);
+  return allowed.includes('n/n') && weighted.length > 0 && weighted.every(([pair]) => alleles(pair).includes('Ch'));
+};
+
 describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672)', () => {
   const profiles = new Map();
   let bayBreeds;
@@ -261,6 +272,7 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     const chestnutOnly = [];
     const alwaysWhite = [];
     const alwaysGrey = [];
+    const alwaysChampagne = [];
     for (const name of bayBreeds) {
       const profile = profiles.get(name);
       const whiteFounders = isAlwaysWhite(profile);
@@ -270,6 +282,10 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
       const greyFounders = isAlwaysGrey(profile);
       if (greyFounders) {
         alwaysGrey.push(name);
+      }
+      const champagneFounders = isAlwaysChampagne(profile);
+      if (champagneFounders) {
+        alwaysChampagne.push(name);
       }
       const showsBlackPigment = startsBlackBased(profile);
       if (!showsBlackPigment) {
@@ -294,6 +310,11 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
           // shows the At it carries.
           genotype.G_Gray = 'g/g';
         }
+        if (champagneFounders) {
+          // Q-DESK-680 A: the Champagne founder never reads seal brown; its descendant without
+          // Champagne (n/n) shows the At it carries.
+          genotype.Ch_Champagne = 'n/n';
+        }
         found = isSealBased(calculateBreedPhenotype(genotype, profile, rng).colorName);
       }
       if (!found) {
@@ -304,5 +325,6 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     expect(chestnutOnly.sort()).toEqual(['American Cream Draft', 'Gidran', 'Haflinger', 'Suffolk Punch']);
     expect(alwaysWhite.sort()).toEqual(['Camarillo White Horse']);
     expect(alwaysGrey.sort()).toEqual(['Camargue horse']);
+    expect(alwaysChampagne.sort()).toEqual(['American Cream Draft']);
   });
 });
