@@ -14,6 +14,7 @@ import { Mail, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { useVerifyEmail, useResendVerification, useVerificationStatus } from '../hooks/useAuth';
 import { useAuth } from '../contexts/AuthContext';
 import { AuthLayout } from '@/components/auth/AuthLayout';
+import { RenewalUnavailable } from '@/components/auth/RenewalUnavailable';
 import { Button } from '@/components/ui/button';
 import { resendVerificationMessage, verifyLinkMessage } from '@/lib/http/authErrorMessages';
 import '@/styles/auth.css';
@@ -31,6 +32,7 @@ const VerifyEmailPage: React.FC = () => {
     isAuthenticated,
     isLoading: isAuthLoading,
     isEmailVerified,
+    renewalError,
     logout,
     isLoggingOut,
     refetchProfile,
@@ -174,6 +176,8 @@ const VerifyEmailPage: React.FC = () => {
       </AuthLayout>
     );
   }
+
+  if (renewalError && !isAuthenticated) return <RenewalUnavailable />;
 
   // ── Error ────────────────────────────────────────────────────────────
   if (state === 'error' || verifyError) {

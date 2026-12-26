@@ -505,9 +505,11 @@ describe('once the Try Again card is up', () => {
     expect(profileCalls).toBe(outage === 'offline' ? before : before + 1);
   }
 
-  function expectStillThere(card: HTMLElement) {
+  async function expectStillThere(card: HTMLElement, outage: Outage) {
     // The very same card, not one put back after a spinner or a visit to /login.
     expect(screen.getByRole('alert')).toBe(card);
+    if (outage === 'offline')
+      await screen.findByRole('button', { name: 'Try Again' }, { timeout: 2000 });
     expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
     expect(screen.getByTestId('address')).toHaveTextContent('/stable?view=barn');
     expect(screen.queryByTestId('stable-page')).not.toBeInTheDocument();
@@ -522,9 +524,9 @@ describe('once the Try Again card is up', () => {
 
     // Twice: the first answer replaces the error that put the card up.
     await settle(trigger, outage);
-    expectStillThere(card);
+    await expectStillThere(card, outage);
     await settle(trigger, outage);
-    expectStillThere(card);
+    await expectStillThere(card, outage);
 
     // Recovery: the same page opens, by itself when the device is online again.
     refreshAnswer = 200;
