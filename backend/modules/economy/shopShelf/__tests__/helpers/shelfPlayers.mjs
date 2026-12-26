@@ -17,7 +17,7 @@ import { schemaRows } from '../../../../../__tests__/helpers/schemaRows.mjs';
 const origin = 'http://localhost:3000';
 export const shelvesPath = '/api/v1/shop-shelves';
 
-/** An inventory record as `POST /crafting/craft` writes it, with a fresh id. */
+/** An inventory record as `POST /crafting/craft` or `/herbalist/make` writes it, with a fresh id. */
 export function craftedRecord(goodId, extra = {}) {
   return {
     id: `crafted-${randomUUID()}-${goodId}`,
@@ -51,6 +51,8 @@ export function craftedRecord(goodId, extra = {}) {
         comingSoon: true,
         isCosmetic: false,
       },
+      goldenOatTonic: { category: 'herb', name: 'Golden Oat Tonic' },
+      sweetCloverBundle: { category: 'herb', name: 'Sweet Clover Bundle' },
     }[goodId],
     ...extra,
   };
@@ -105,6 +107,15 @@ export function shelfPlayers(goodId) {
           .send(body);
       const get = path =>
         request(app).get(path).set('Origin', origin).set('Authorization', `Bearer ${token}`);
+      /** One shop's shelves as this player sees them; `shelf` is this file's good. */
+      const readShop = async shop => {
+        const res = await get(`${shelvesPath}/${shop}`);
+        if (res.status !== 200) {
+          throw new Error(`GET ${shop} answered ${res.status}: ${JSON.stringify(res.body)}`);
+        }
+        const { shelves, sellable } = res.body.data;
+        return { res, shelves, sellable, shelf: shelves.find(shelf => shelf.goodId === goodId) };
+      };
       const settingsNow = async () =>
         (await prisma.user.findUnique({ where: { id }, select: { settings: true } })).settings;
 
@@ -130,15 +141,8 @@ export function shelfPlayers(goodId) {
             where: { userId: id },
             select: { type: true, payload: true },
           }),
-        /** The Tack Shop's shelves as this player sees them. */
-        async tackShop() {
-          const res = await get(`${shelvesPath}/tack-shop`);
-          if (res.status !== 200) {
-            throw new Error(`GET tack-shop answered ${res.status}: ${JSON.stringify(res.body)}`);
-          }
-          const { shelves, sellable } = res.body.data;
-          return { res, sellable, shelf: shelves.find(shelf => shelf.goodId === goodId) };
-        },
+        tackShop: () => readShop('tack-shop'),
+        feedShop: () => readShop('feed-shop'),
         pieces: () =>
           prisma.shopShelfPiece.findMany({
             where: { goodId, sellerId: id },
