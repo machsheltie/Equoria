@@ -18,7 +18,9 @@ Lineage, genotype, traits, training, care, and competition records remain
 legible through structures that feel like bloodline, journal, record, or
 stable life—not database inspection.
 
-- Stable is an inhabited home and roster, not an index dashboard.
+- Stable is one page, at `/` (Q-DESK-1108 A): a name plate, the painted barn at
+  night, and all of the player's horses under it, with Tonight's Care beside
+  them. It is an inhabited home and roster, not an index dashboard.
 - Horse and foal pages may share accessible behavior without sharing a rigid
   `EntityHeader + KPI strip + thirteen tabs` silhouette.
 - Genetics must preserve probability precision and non-color meaning while
@@ -29,8 +31,12 @@ stable life—not database inspection.
 ## Current implementation map
 
 - Routed pages and focused sections live in `frontend/src/pages/`, especially
-  `HorseDetailPage.tsx`, `FoalDetailPage.tsx`, `pages/stable/`, and
-  `pages/horse-detail/`.
+  `HorseDetailPage.tsx`, `pages/stable/` (the stable page),
+  `pages/stable-roster/` (its list and Refine), and `pages/horse-detail/`.
+- The stable page reads the horse list, who can train, the player's barns, the
+  rider assignments and `GET /stable-home` (the entered shows). Every piece
+  counts its days from one moment (`useStableClock.ts`): give it on as `now`,
+  never read a clock in a piece.
 - Reusable horse presentation lives under `frontend/src/components/horse/`
   and related feature directories.
 - Shared headers, tabs, surfaces, and dialogs record current implementation;
