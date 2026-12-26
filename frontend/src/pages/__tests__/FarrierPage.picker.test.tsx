@@ -15,7 +15,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -179,4 +179,78 @@ describe('FarrierPage opens with the horse chosen (Equoria-7ho8q.6.3)', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     }
   );
+});
+
+describe('FarrierPage and a horse of 21 (Equoria-cludh)', () => {
+  const shoesWords = 'Shoeing failed: Shoes are for horses under 21.';
+
+  /** Refuses the shoeing by age; every read of the horses after that answers `laterRead`. */
+  function refuseByAge(laterRead: () => Response, firstRead: unknown = horses) {
+    const reads = { count: 0 };
+    server.use(
+      http.get(HORSES, () => {
+        reads.count += 1;
+        return reads.count === 1
+          ? HttpResponse.json({ success: true, data: firstRead })
+          : laterRead();
+      }),
+      http.post(SHOE, () =>
+        HttpResponse.json(
+          { success: false, code: 'horseRetired', message: 'server words', data: null },
+          { status: 409 }
+        )
+      )
+    );
+    return reads;
+  }
+
+  async function shoeStarlight() {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <FarrierPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const box = await screen.findByTestId('service-box-basic-shoes');
+    await user.selectOptions(within(box).getByRole('combobox'), 'Starlight');
+    await user.click(within(box).getByRole('button', { name: /shoe horse/i }));
+    return queryClient;
+  }
+
+  beforeEach(() => stub());
+
+  it('says shoes are for horses under 21 and reads the list again', async () => {
+    const reads = refuseByAge(() => HttpResponse.json({ success: true, data: [horses[1]] }));
+    await shoeStarlight();
+    expect(await screen.findByRole('alert')).toHaveTextContent(shoesWords);
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: /Starlight/ })).not.toBeInTheDocument()
+    );
+    expect(reads.count).toBe(2);
+    expect(screen.getByRole('alert')).toHaveTextContent(shoesWords);
+  });
+
+  it('keeps the words above the empty page when she was the only horse', async () => {
+    refuseByAge(() => HttpResponse.json({ success: true, data: [] }), [horses[0]]);
+    await shoeStarlight();
+    expect(await screen.findByText('No horses to shoe')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(shoesWords);
+  });
+
+  it('keeps the box and the words when the list cannot be read again', async () => {
+    const reads = refuseByAge(() =>
+      HttpResponse.json({ success: false, message: 'down' }, { status: 500 })
+    );
+    const queryClient = await shoeStarlight();
+    await waitFor(() =>
+      expect(queryClient.getQueryState(['farrier', 'horses'])?.status).toBe('error')
+    );
+    expect(reads.count).toBe(2);
+    const box = screen.getByTestId('service-box-basic-shoes');
+    expect(within(box).getByRole('alert')).toHaveTextContent(shoesWords);
+    expect(screen.queryByText('Unable to Load Horses')).not.toBeInTheDocument();
+  });
 });

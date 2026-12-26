@@ -590,3 +590,29 @@ describe('VeterinarianPage opens with the horse chosen (Equoria-7ho8q.6.3)', () 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('VeterinarianPage and a horse of 21 (Equoria-cludh)', () => {
+  beforeEach(() => stub());
+
+  it.each([
+    ['health-check', /vet horse/i],
+    ['genetic-testing', /run panel/i],
+  ])('%s: says which horses the vet sees', async (serviceId, buttonName) => {
+    server.use(
+      http.post(BOOK, () =>
+        HttpResponse.json(
+          { success: false, code: 'horseRetired', message: 'server words', data: null },
+          { status: 409 }
+        )
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const box = await screen.findByTestId(`service-box-${serviceId}`);
+    await user.selectOptions(within(box).getByRole('combobox'), '1');
+    await user.click(within(box).getByRole('button', { name: buttonName }));
+    expect(await within(box).findByRole('alert')).toHaveTextContent(
+      /^The vet sees horses under 21, and mares in foal\.$/
+    );
+  });
+});
