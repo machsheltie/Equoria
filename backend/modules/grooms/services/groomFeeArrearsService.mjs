@@ -35,7 +35,13 @@ import {
   arrearsWrittenOffStatus,
   calculateWeeklyFee,
 } from './groomFeeBasisService.mjs';
-import { hadFullWeekBeforePayday, hadFullWeekToPay, lastDayToPay } from '../../staff/index.mjs';
+import {
+  appliedTimeBackWindows,
+  hadFullWeekBeforePayday,
+  hadFullWeekToPay,
+  lastDayToPay,
+  weekGivenBack,
+} from '../../staff/index.mjs';
 import {
   engagementEndReasons,
   groomFeeUnpaidNotificationType,
@@ -46,7 +52,6 @@ import {
   releaseGroomTx,
 } from './groomEngagementService.mjs';
 import { getPayWeekEnd, getPayWeekStart, isInPayWeek, payWeekKey } from './groomPayWeek.mjs';
-import { appliedTimeBackWindows, weekGivenBack } from '../../staff/index.mjs';
 
 /** The status of the row that records the week a groom left for not being paid. */
 const leftUnpaidStatus = 'terminatedNonPayment';
