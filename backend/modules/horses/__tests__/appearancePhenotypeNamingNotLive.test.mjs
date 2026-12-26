@@ -29,7 +29,7 @@ describe('Genetics slice 7 molecular phenotype naming stays dark until cutover (
     }
   });
 
-  it('no production file imports slice 7 modules outside slice 7 itself', () => {
+  it('no production file imports slice 7 modules outside slice 7 itself and the hidden birth function', () => {
     const importers = files
       .filter(file => darkSlice7Modules.some(name => readFileSync(file, 'utf8').includes(name)))
       .map(relativePath)
@@ -38,6 +38,8 @@ describe('Genetics slice 7 molecular phenotype naming stays dark until cutover (
       'modules/horses/services/appearanceBayShadeProfile.mjs',
       'modules/horses/services/appearancePhenotypeNaming.mjs',
       'modules/horses/services/appearancePhenotypeNamingAudit.mjs',
+      // Equoria-8xxnf.20: one function makes the finished coat, dark until the cutover.
+      'modules/horses/services/birthAppearance.mjs',
     ]);
   });
 

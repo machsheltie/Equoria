@@ -1,0 +1,95 @@
+/**
+ * Newborns for the birthAppearance tests (Equoria-8xxnf.20): the real breed files,
+ * seeded random sources, and a horse row with the seven fields a parent is read by.
+ */
+
+import { foalBirthAppearance, foundBirthAppearance } from '../services/birthAppearance.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { loadBreedSourceProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
+
+export const profiles = await loadBreedSourceProfiles();
+const breedNames = [...profiles.keys()];
+
+/** A stable whole number for a breed, as its row id. */
+export const breedIdOf = breedName => breedNames.indexOf(breedName) + 1;
+
+/** A seeded random source that counts its draws. */
+export function countedRng(seed) {
+  const source = seededRng(seed);
+  const rng = () => {
+    rng.draws += 1;
+    return source();
+  };
+  rng.draws = 0;
+  return rng;
+}
+
+/** A seeded random source that throws on the draws `breaksOn` names, counted from 1. */
+export function breakingRng(seed, breaksOn) {
+  const source = seededRng(seed);
+  let draws = 0;
+  return () => {
+    draws += 1;
+    if (breaksOn(draws)) {
+      throw new Error('the random source broke at E/e');
+    }
+    return source();
+  };
+}
+
+/** Everything a founder needs; `changes` replaces parts of it. */
+export function founderInput(breedName, sex, seed, changes = {}) {
+  return {
+    breedName,
+    breedGeneticProfile: profiles.get(breedName),
+    sex,
+    rng: seededRng(seed),
+    hiddenRng: seededRng(seed + 0x10000),
+    ...changes,
+  };
+}
+
+/** The row a birth is saved as. */
+export const rowOf = (birth, { id, sex, breedName }) => ({
+  id,
+  sex,
+  breedId: breedIdOf(breedName),
+  colorGenotype: birth.colorGenotype,
+  phenotype: birth.phenotype,
+  appearanceGenome: birth.appearanceGenome,
+  appearanceTendencies: birth.appearanceTendencies,
+});
+
+/** A founder pair as rows, made by the function under test. */
+export function founderPair(breedName, seed) {
+  const [sire, dam] = ['Stallion', 'Mare'].map((sex, i) =>
+    rowOf(foundBirthAppearance(founderInput(breedName, sex, seed + i)), {
+      id: seed * 2 + i + 1,
+      sex,
+      breedName,
+    }),
+  );
+  return { sire, dam };
+}
+
+/** Everything a foal of these parents needs; `changes` replaces parts of it. */
+export function foalInput(breedName, { sire, dam }, seed, changes = {}) {
+  return {
+    sire,
+    dam,
+    breedId: breedIdOf(breedName),
+    breedName,
+    breedGeneticProfile: profiles.get(breedName),
+    sex: seed % 2 === 0 ? 'Filly' : 'Colt',
+    relatedness: { sireInbreeding: 0, damInbreeding: 0 },
+    rng: seededRng(seed),
+    hiddenRng: seededRng(seed + 0x10000),
+    ...changes,
+  };
+}
+
+/** `count` foals of one pair, each from its own seeds. */
+export const foalsOf = (breedName, pair, count, seed, changes = {}) =>
+  Array.from({ length: count }, (_, i) =>
+    foalBirthAppearance(foalInput(breedName, pair, seed + i, changes)),
+  );

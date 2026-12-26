@@ -50,9 +50,14 @@ describe('the ordinary-white model is never on a live path', () => {
     ]);
   });
 
-  it('no production file uses the birth markings yet (Equoria-8xxnf.38)', () => {
+  it('only the hidden birth function uses the birth markings (Equoria-8xxnf.38, Equoria-8xxnf.20)', () => {
     expect(files.map(relativePath)).toContain('modules/horses/services/birthMarkings.mjs');
-    expect(importersOf(files, 'birthMarkings')).toEqual([]);
+    expect(importersOf(files, 'birthMarkings')).toEqual(['modules/horses/services/birthAppearance.mjs']);
+  });
+
+  it('no production file uses the finished coat of a newborn yet (Equoria-8xxnf.20)', () => {
+    expect(files.map(relativePath)).toContain('modules/horses/services/birthAppearance.mjs');
+    expect(importersOf(files, 'birthAppearance')).toEqual([]);
   });
 
   it('the horses barrel exports none of it', async () => {
@@ -69,6 +74,8 @@ describe('the ordinary-white model is never on a live path', () => {
       'ordinaryWhitePriorMeans',
       'founderBirthMarkings',
       'foalBirthMarkings',
+      'foundBirthAppearance',
+      'foalBirthAppearance',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }

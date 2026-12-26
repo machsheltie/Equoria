@@ -22,12 +22,16 @@ const darkModules = [
   'appearanceParentGenome',
   'appearanceFoalGenes',
 ];
-const darkFiles = darkModules.map(name => `modules/horses/services/${name}.mjs`);
+const darkFiles = [
+  ...darkModules.map(name => `modules/horses/services/${name}.mjs`),
+  // Equoria-8xxnf.20: the finished coat of a newborn; nothing imports it (appearanceMarkingNotLive).
+  'modules/horses/services/birthAppearance.mjs',
+];
 
 describe('genome-native genetics stays dark until cutover (Q-GEN-CUTOVER)', () => {
   const files = productionFiles();
 
-  it('only the dark genome-native modules name each other', () => {
+  it('only the dark genome-native modules and the hidden birth function name them', () => {
     const importers = files
       .filter(file => darkModules.some(name => readFileSync(file, 'utf8').includes(name)))
       .map(relativePath)

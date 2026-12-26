@@ -652,6 +652,48 @@ describe('when the hidden white cannot be built, the foal still has complete mar
     expect(birth.markings).toEqual(liveWords(seed));
     expect(markedLegs(birth.markings.legMarkings)).toBeLessThanOrEqual(2);
   });
+
+  it('a second build that fails once is tried again for the live words (Equoria-8xxnf.20)', () => {
+    const parentRng = seededRng(0x3e2);
+    const sire = parentShowing('blaze', 'stocking', parentRng);
+    const dam = parentShowing('none', 'sock', parentRng);
+    /** One colt; the hidden random source breaks on that one draw only. */
+    const birthWith = (seed, brokenDraw) => {
+      const source = seededRng(seed + 1);
+      let draws = 0;
+      const birth = foalBirthMarkings({
+        sire,
+        dam,
+        breedName: 'Camargue horse',
+        breedGeneticProfile: profileOf('Camargue horse'),
+        colorName: 'Bay',
+        colorGenotype: plainGenes,
+        sex: 'Colt',
+        rng: seededRng(seed),
+        hiddenRng: () => {
+          draws += 1;
+          if (draws === brokenDraw) {
+            throw new Error('the random source broke');
+          }
+          return source();
+        },
+      });
+      return { birth, draws };
+    };
+    let retried = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const whole = birthWith(seed, 0);
+      if (whole.birth.ordinaryWhite.provenance.conditionedOn !== 'liveMarkings') {
+        continue; // its first, free build was kept
+      }
+      const { birth } = birthWith(seed, whole.draws);
+      const live = liveFoal({ sire, dam, breedName: 'Camargue horse', sex: 'Colt', rng: seededRng(seed) });
+      expect(birth.markings).toEqual(live);
+      expectAgreement(birth);
+      retried += JSON.stringify(faceAndLegs(live)) === JSON.stringify(faceAndLegs(whole.birth.markings)) ? 0 : 1;
+    }
+    expect(retried).toBeGreaterThan(5);
+  });
 });
 
 describe('limitMarkedLegs', () => {
