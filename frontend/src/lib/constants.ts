@@ -8,6 +8,8 @@
  * Story 2.1: Profile Management - Added profileSchema
  */
 
+import { bioMaxLength } from '../constants/profileTextLimits';
+
 // =============================================================================
 // Validation Rules
 // =============================================================================
@@ -56,7 +58,7 @@ export const validationRules = {
     maxLength: 30,
   },
   bio: {
-    maxLength: 500,
+    maxLength: bioMaxLength,
   },
 } as const;
 

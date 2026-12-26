@@ -55,6 +55,7 @@ import { horseQueryKeys } from '@/hooks/api/useHorses';
 import { forumSections } from '@/lib/api-client';
 import type { ForumThread, ForumSection } from '@/lib/api-client';
 import { postMaxLength, postTitleMaxLength } from '@/constants/communityTextLimits';
+import { limitTextInput } from '@/lib/utils/textLength';
 import '@/styles/messageBoard.css';
 
 const threadsPerPage = 20;
@@ -340,8 +341,9 @@ const MessageBoardPage: React.FC = () => {
                   {...fieldProps}
                   placeholder="Thread title"
                   value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  maxLength={postTitleMaxLength}
+                  onChange={(e) =>
+                    setNewTitle(limitTextInput(e.target, newTitle, postTitleMaxLength))
+                  }
                   data-testid="new-thread-title"
                 />
               )}
@@ -353,8 +355,9 @@ const MessageBoardPage: React.FC = () => {
                   className="resize-none h-32"
                   placeholder="Write your post…"
                   value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
-                  maxLength={postMaxLength}
+                  onChange={(e) =>
+                    setNewContent(limitTextInput(e.target, newContent, postMaxLength))
+                  }
                   data-testid="new-thread-content"
                 />
               )}

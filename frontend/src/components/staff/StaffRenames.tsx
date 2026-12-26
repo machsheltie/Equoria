@@ -22,6 +22,7 @@ import {
   useRenameShow,
 } from '@/hooks/api/useStaffContent';
 import { showNameMaxLength } from '@/constants/showTextLimits';
+import { usernameMaxLength } from '@/constants/profileTextLimits';
 import { horseNameMaxLength } from '@/lib/horseNamePolicy';
 import { staffErrorMessage } from './staffMessages';
 import StaffSection from './StaffSection';
@@ -203,6 +204,7 @@ function RenamePlayer() {
             {...field}
             value={newUsername}
             onChange={(event) => setNewUsername(event.target.value)}
+            maxLength={usernameMaxLength}
             autoComplete="off"
           />
         )}

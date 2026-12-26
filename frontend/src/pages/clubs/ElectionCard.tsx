@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/form';
 import { InlineError, SectionLoading } from '@/components/ui/state';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { clubStatementMaxLength } from '@/constants/clubTextLimits';
+import { limitTextInput } from '@/lib/utils/textLength';
 import { nominateRefused, nominateRefusedByCode, voteRefused } from './clubMessages';
 import { ClubQueryError } from './ClubQueryError';
 import { lastVotingDay } from './clubVoteDates';
@@ -91,8 +92,9 @@ export const ElectionCard: React.FC<{ election: ClubElection; isMember: boolean 
             className="mb-2 text-xs"
             placeholder="Optional statement…"
             value={statement}
-            onChange={(e) => setStatement(e.target.value)}
-            maxLength={clubStatementMaxLength}
+            onChange={(e) =>
+              setStatement(limitTextInput(e.target, statement, clubStatementMaxLength))
+            }
             aria-label="Nomination statement"
           />
           <Button

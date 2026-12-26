@@ -47,11 +47,11 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import AppError from '../../../errors/AppError.mjs';
+import { jobHoldReasonMaxLength } from '../../../constants/staffTextLimits.mjs';
 import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { recordStaffActionTx } from './staffActionLogService.mjs';
 
 const controlId = 1;
-const maxReasonLength = 500;
 const barrierKey = jobNameToLockKey('nightlyJobBarrier');
 /** How long hold, release, apply or undo waits for running jobs before refusing. */
 const holdLockWaitMs = 10_000;
@@ -280,7 +280,14 @@ export async function inJobHoldTransaction(body, txOptions) {
  * @returns {Promise<object>} the hold after the change
  */
 export async function setJobHold({ actor, held, reason }) {
-  const note = typeof reason === 'string' ? reason.trim().slice(0, maxReasonLength) : '';
+  const note = typeof reason === 'string' ? reason.trim() : '';
+  if (note.length > jobHoldReasonMaxLength) {
+    throw new JobHoldError(
+      `The reason can be at most ${jobHoldReasonMaxLength} characters.`,
+      400,
+      'jobHoldReasonTooLong',
+    );
+  }
   return inJobHoldTransaction(
     async (tx, before) => {
       if (before.held === held) {

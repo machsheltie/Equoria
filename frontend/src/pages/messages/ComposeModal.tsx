@@ -36,6 +36,7 @@ import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { helpRefusalCodes } from '@/lib/http/actionMessage';
 import { messageMaxLength, messageSubjectMaxLength } from '@/constants/communityTextLimits';
+import { limitTextInput } from '@/lib/utils/textLength';
 
 /** What a refused send says, by the server's refusal code. */
 const sendRefusals = new Map<string, string | undefined>([
@@ -214,9 +215,10 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
                 {...fieldProps}
                 type="text"
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(e) =>
+                  setSubject(limitTextInput(e.target, subject, messageSubjectMaxLength))
+                }
                 placeholder="Message subject"
-                maxLength={messageSubjectMaxLength}
               />
             )}
           </FormField>
@@ -225,9 +227,8 @@ export const ComposeModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
               <Textarea
                 {...fieldProps}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => setContent(limitTextInput(e.target, content, messageMaxLength))}
                 placeholder="Write your message..."
-                maxLength={messageMaxLength}
                 rows={5}
                 className="resize-none"
               />

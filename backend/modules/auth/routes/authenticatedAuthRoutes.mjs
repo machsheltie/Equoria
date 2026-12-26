@@ -12,6 +12,11 @@
 import express from 'express';
 import { body } from 'express-validator';
 import {
+  bioMaxLength,
+  usernameMaxLength,
+  usernameMinLength,
+} from '../../../constants/profileTextLimits.mjs';
+import {
   handleValidationErrors,
   sanitizeRequestData,
 } from '../../../middleware/validationErrorHandler.mjs';
@@ -47,18 +52,21 @@ router.put(
       .escape(),
     body('username')
       .optional()
-      .isLength({ min: 3, max: 30 })
-      .withMessage('Username must be between 3 and 30 characters')
+      .isLength({ min: usernameMinLength, max: usernameMaxLength })
+      .withMessage(
+        `Username must be between ${usernameMinLength} and ${usernameMaxLength} characters`,
+      )
       .matches(/^[a-zA-Z0-9_]+$/)
       .withMessage('Username can only contain letters, numbers, and underscores')
       .trim()
       .escape(),
+    // Equoria-usyx5: counted as typed. It is escaped where it is stored
+    // (modules/users/rules/bioText.mjs), after the checks.
     body('bio')
       .optional()
       .trim()
-      .isLength({ max: 500 })
-      .withMessage('Bio must be 500 characters or less')
-      .escape(),
+      .isLength({ max: bioMaxLength })
+      .withMessage(`Bio must be ${bioMaxLength} characters or less`),
     // Equoria-kgush (owner ruling 2026-10-28, q250): the stable's own name,
     // separate from the username. Not escaped: an apostrophe ("Stacey's Barn")
     // is a legitimate character; the controller strips markup instead.

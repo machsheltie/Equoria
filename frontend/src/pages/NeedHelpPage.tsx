@@ -27,6 +27,7 @@ import type { HelpStaffMember } from '@/lib/api-client';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { helpRefusalCodes } from '@/lib/http/actionMessage';
 import { messageMaxLength } from '@/constants/communityTextLimits';
+import { limitTextInput } from '@/lib/utils/textLength';
 import '@/styles/needHelp.css';
 
 const helpSubject = 'Need Help?';
@@ -88,9 +89,8 @@ const Compose: React.FC<{ person: HelpStaffMember; onDone: () => void }> = ({ pe
           <Textarea
             {...fieldProps}
             value={content}
-            maxLength={messageMaxLength}
             onChange={(event) => {
-              setContent(event.target.value);
+              setContent(limitTextInput(event.target, content, messageMaxLength));
             }}
           />
         )}

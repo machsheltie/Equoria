@@ -43,6 +43,7 @@ import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useThread, useCreatePost, useIncrementView } from '@/hooks/api/useForum';
 import type { ForumPost } from '@/lib/api-client';
 import { postMaxLength } from '@/constants/communityTextLimits';
+import { characterCount, limitTextInput } from '@/lib/utils/textLength';
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -332,8 +333,7 @@ const MessageThreadPage: React.FC = () => {
               rows={4}
               placeholder="Write your reply…"
               value={reply}
-              onChange={(e) => setReply(e.target.value)}
-              maxLength={postMaxLength}
+              onChange={(e) => setReply(limitTextInput(e.target, reply, postMaxLength))}
               data-testid="reply-input"
               aria-label="Reply"
             />
@@ -341,7 +341,9 @@ const MessageThreadPage: React.FC = () => {
               <InlineError message={forumPostErrorMessage(createPost.error)} className="mb-3" />
             )}
             <div className="flex items-center justify-between">
-              <span className="text-xs text-role-muted">{reply.length}/10000</span>
+              <span className="text-xs text-role-muted">
+                {characterCount(reply)}/{postMaxLength}
+              </span>
               <Button
                 type="button"
                 onClick={handleReply}

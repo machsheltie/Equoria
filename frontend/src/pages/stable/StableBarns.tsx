@@ -24,13 +24,12 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { useRosterView } from '@/hooks/useRosterView';
 import type { CustomBarn, CustomBarnRoster } from '@/lib/api/customBarns';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { barnNameMaxLength } from '@/constants/profileTextLimits';
+import { codePointCount, limitTextInput } from '@/lib/utils/textLength';
 import { phoneSceneMedia } from './stableArt';
 import './stableScene.css';
 import './stableTools.css';
 import './stableBarns.css';
-
-/** As the server counts them (customBarnNameMaxLength). */
-const barnNameMaxLength = 40;
 
 type FormName = 'new' | 'move' | 'edit';
 
@@ -367,8 +366,9 @@ function NewBarn({
         <span>Name your new barn</span>
         <input
           value={name}
-          maxLength={barnNameMaxLength}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) =>
+            setName(limitTextInput(event.target, name, barnNameMaxLength, codePointCount))
+          }
         />
       </label>
       <button
@@ -474,8 +474,9 @@ function EditBarn({
           <span>Barn name</span>
           <input
             value={name}
-            maxLength={barnNameMaxLength}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) =>
+              setName(limitTextInput(event.target, name, barnNameMaxLength, codePointCount))
+            }
           />
         </label>
         <button

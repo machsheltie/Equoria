@@ -15,6 +15,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { showTextProblem } from '../../../constants/showTextRules.mjs';
+import { usernameMaxLength, usernameMinLength } from '../../../constants/profileTextLimits.mjs';
 import logger from '../../../utils/logger.mjs';
 import { horseNameRejection } from '../services/contentRulesPort.mjs';
 import {
@@ -26,7 +27,7 @@ import {
   runContentAction,
 } from '../services/staffContentAction.mjs';
 
-const usernameShape = /^[a-zA-Z0-9_]{3,30}$/;
+const usernameShape = new RegExp(`^[a-zA-Z0-9_]{${usernameMinLength},${usernameMaxLength}}$`);
 
 const horseNameMessages = {
   type: 'Write the new name.',
@@ -188,7 +189,7 @@ export function renamePlayer(req, res, next) {
     return fail(
       res,
       400,
-      'A username is 3 to 30 letters, numbers or underscores.',
+      `A username is ${usernameMinLength} to ${usernameMaxLength} letters, numbers or underscores.`,
       'renameNameInvalid',
     );
   }

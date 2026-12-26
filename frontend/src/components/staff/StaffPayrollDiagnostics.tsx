@@ -41,6 +41,7 @@ import { formatDateTime } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { staffTimeOptions, staffErrorMessage } from './staffMessages';
 import StaffSection from './StaffSection';
+import { payrollSearchMaxLength } from '@/constants/staffTextLimits';
 import CopyReportPanel from './CopyReportPanel';
 
 const kindOptions = [
@@ -373,6 +374,7 @@ export function StaffPayrollDiagnostics({ onCheckinRequired }: StaffPayrollDiagn
               {...field}
               value={name}
               onChange={(event) => setName(event.target.value)}
+              maxLength={payrollSearchMaxLength}
               autoComplete="off"
             />
           )}

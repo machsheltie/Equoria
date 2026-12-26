@@ -47,6 +47,9 @@ export { grantAttireEntryTx, newAttireEntryId } from './services/attireEntryServ
 export { purgeFixtureWardrobeTx } from './services/attireFixturePurge.mjs';
 export { toPublicAvatar } from './rules/avatarPublicView.mjs';
 
+// Equoria-usyx5: the one way a bio is checked, stored and read back.
+export { bioProblem, readBio, storedBio } from './rules/bioText.mjs';
+
 // Equoria-e31ko.2: stable crest. The public projection every response that shows another
 // player's crest uses (builds a new object from an allow-list; never carries an id).
 export { toPublicCrest } from './rules/crestPublicView.mjs';

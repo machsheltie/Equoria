@@ -30,7 +30,6 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { allowedPreferenceKeys } from '../constants/authConstants.mjs';
-import { sanitizeInput } from '../../../utils/securityValidation.mjs';
 import {
   normalizeStableName,
   stableNameLength,
@@ -39,18 +38,14 @@ import {
   stableNameRawMaxLength,
 } from '../validators/stableName.mjs';
 import { emailCheckAnswer } from '../rules/emailCheck.mjs';
-import { toPublicCrest } from '../../users/index.mjs';
+import { bioProblem, readBio, storedBio, toPublicCrest } from '../../users/index.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 
 /**
- * Equoria-pnd1z (XSS/control-char hardening): bio is free-text persisted in
- * User.settings JSONB and rendered back into the profile form. Sanitize on
- * write so a stored payload can never be a stored-XSS vector and never breaks
- * the JSONB write:
- *   1. Drop control + zero-width chars FIRST (code-point filter, keeps TAB/LF/
- *      CR) — a raw NUL is illegal in Postgres text/jsonb and would 500 the
- *      write; zero-width space / BOM are invisible-injection noise.
- *   2. Run the shared sanitizeInput() (strips <>, javascript:, on*=, data:).
+ * Equoria-pnd1z (control-char hardening): bio is free text persisted in User.settings JSONB.
+ * Control and zero-width characters are dropped first (keeps TAB/LF/CR): a raw NUL is illegal in
+ * Postgres text/jsonb and would 500 the write; zero-width space / BOM are invisible-injection noise.
+ * How it is then checked, stored and read back is modules/users/rules/bioText.mjs (Equoria-usyx5).
  */
 const stripControlChars = raw =>
   String(raw)
@@ -72,7 +67,6 @@ const stripControlChars = raw =>
       return true;
     })
     .join('');
-const sanitizeBio = raw => sanitizeInput(stripControlChars(raw));
 
 /**
  * Hard cap on the serialized size of the display and notification settings
@@ -157,7 +151,7 @@ export const getProfile = async (req, res, next) => {
     // Equoria-pnd1z: bio lives in settings JSONB (the User table has no bio
     // column — that field belongs to Groom/Rider). Stored/read here alongside
     // notifications + display, matching the existing profile-data pattern.
-    const bio = typeof settings.bio === 'string' ? settings.bio : '';
+    const bio = readBio(settings);
     const stableName = readStableName(settings);
 
     // Story 21S-5: flatten user preferences for the /settings page
@@ -264,14 +258,17 @@ export const updateProfile = async (req, res, next) => {
       }
     }
 
-    // Equoria-pnd1z: server-authoritative bio validation (string + 500-char
-    // cap, matching the frontend profile form's documented limit).
+    // Equoria-pnd1z: server-authoritative bio validation. The length is checked by
+    // the route, on what the player typed (Equoria-usyx5).
+    let typedBio = '';
     if (hasBioUpdate) {
       if (typeof bio !== 'string') {
         throw new ValidationError('bio must be a string');
       }
-      if (bio.length > 500) {
-        throw new ValidationError('bio must be 500 characters or fewer');
+      typedBio = stripControlChars(bio).trim();
+      const problem = bioProblem(typedBio);
+      if (problem) {
+        throw new ValidationError(problem);
       }
     }
 
@@ -359,9 +356,8 @@ export const updateProfile = async (req, res, next) => {
         settingsMerge.display = display;
       }
       if (hasBioUpdate) {
-        // Equoria-pnd1z: persist the SANITIZED bio (XSS + control chars
-        // stripped) — never the raw payload. '' clears it.
-        settingsSet.bio = sanitizeBio(bio);
+        // Equoria-pnd1z: persist the ESCAPED bio, never the raw payload. '' clears it.
+        Object.assign(settingsSet, storedBio(typedBio));
       }
     }
     const hasSettingsWrite =
@@ -430,7 +426,7 @@ export const updateProfile = async (req, res, next) => {
           id: updatedUser.id,
           username: updatedUser.username,
           email: updatedUser.email,
-          bio: typeof updatedSettings.bio === 'string' ? updatedSettings.bio : '',
+          bio: readBio(updatedSettings),
           stableName: readStableName(updatedSettings),
           createdAt: updatedUser.createdAt,
           updatedAt: updatedUser.updatedAt,

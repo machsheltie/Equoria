@@ -36,6 +36,7 @@ import type {
 import { gameDateKey } from '@/lib/gameTime';
 import { monthWords, nextMonthKey, seasonalError, weekWords } from './seasonalWords';
 import StaffSection from './StaffSection';
+import { themeNameMaxLength, themeStoryMaxLength } from '@/constants/staffTextLimits';
 import { paradesReady, StaffSeasonalParades } from './StaffSeasonalParades';
 import '@/styles/staffSeasonal.css';
 
@@ -155,11 +156,24 @@ function ThemeForm({
   return (
     <div className="staff-seasonal__stack staff-seasonal__stack--wide">
       <FormField label="Theme name">
-        {(field) => <Input {...field} value={name} onChange={(e) => setName(e.target.value)} />}
+        {(field) => (
+          <Input
+            {...field}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={themeNameMaxLength}
+          />
+        )}
       </FormField>
       <FormField label="Theme story (optional)">
         {(field) => (
-          <Textarea {...field} rows={3} value={story} onChange={(e) => setStory(e.target.value)} />
+          <Textarea
+            {...field}
+            rows={3}
+            value={story}
+            onChange={(e) => setStory(e.target.value)}
+            maxLength={themeStoryMaxLength}
+          />
         )}
       </FormField>
       {piecesFrozen ? (

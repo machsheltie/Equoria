@@ -39,6 +39,7 @@ import prisma, { Prisma } from '../../../../../packages/database/prismaClient.mj
 import { isSavableText } from '../../../../constants/savableText.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import { startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
+import { themeNameMaxLength, themeStoryMaxLength } from '../../../../constants/staffTextLimits.mjs';
 import {
   currentWeeklyTaskWeek,
   isWeeklyTaskWeekKey,
@@ -67,8 +68,6 @@ export const weeklyTaskScheduleCapability = 'seasonal.schedule';
 const monthKeyPattern = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const msPerDay = 86_400_000;
 const maxThemeItems = 50;
-const maxNameLength = 120;
-const maxStoryLength = 4000;
 
 /** A refused write. `status` is the HTTP status, `code` a stable machine code. */
 export class WeeklyTaskPublishingError extends Error {
@@ -150,15 +149,19 @@ export const themeInclude = { items: true };
 export const setInclude = { tasks: true, theme: { select: { monthKey: true } } };
 
 function validateThemeText({ name, story }) {
-  if (typeof name !== 'string' || name.trim() === '' || name.trim().length > maxNameLength) {
-    throw refuse(400, 'themeName', `A theme needs a name of up to ${maxNameLength} characters.`);
+  if (typeof name !== 'string' || name.trim() === '' || name.trim().length > themeNameMaxLength) {
+    throw refuse(
+      400,
+      'themeName',
+      `A theme needs a name of up to ${themeNameMaxLength} characters.`,
+    );
   }
   if (
     story !== undefined &&
     story !== null &&
-    (typeof story !== 'string' || story.length > maxStoryLength)
+    (typeof story !== 'string' || story.length > themeStoryMaxLength)
   ) {
-    throw refuse(400, 'themeStory', `A theme story is up to ${maxStoryLength} characters.`);
+    throw refuse(400, 'themeStory', `A theme story is up to ${themeStoryMaxLength} characters.`);
   }
 }
 

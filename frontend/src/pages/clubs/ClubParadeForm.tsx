@@ -22,6 +22,7 @@ import { InlineError } from '@/components/ui/state';
 import { FormField, Input, NumberInput, Select } from '@/components/ui/form';
 import { actionMessageFor, type ActionCodeCopy, type ActionCopy } from '@/lib/http/actionMessage';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
+import { showNameMaxLength } from '@/constants/showTextLimits';
 import { useCreateClubParade } from '@/hooks/api/useClubs';
 import type { ClubMembership } from '@/lib/api-client';
 
@@ -94,7 +95,7 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
             placeholder="Parade name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            maxLength={100}
+            maxLength={showNameMaxLength}
             data-testid="club-parade-name"
           />
         )}

@@ -24,6 +24,7 @@
 import { createHash } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import AppError from '../../../errors/AppError.mjs';
+import { payrollSearchMaxLength } from '../../../constants/staffTextLimits.mjs';
 import logger from '../../../utils/logger.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
 import {
@@ -123,7 +124,10 @@ export async function loadPayrollStaff(staffType, staffId) {
  */
 export async function searchPayrollStaff(staffType, query = '') {
   const counts = await payrollFailureCounts(staffType);
-  const text = typeof query === 'string' ? query.trim().slice(0, 60) : '';
+  const text = typeof query === 'string' ? query.trim() : '';
+  if (text.length > payrollSearchMaxLength) {
+    throw refusal(`Search for at most ${payrollSearchMaxLength} characters`, 400, 'searchTooLong');
+  }
   let rows;
   if (text === '') {
     const ids = [...counts.keys()].slice(0, payrollSearchLimit);

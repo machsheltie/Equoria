@@ -14,6 +14,7 @@ import { liveHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import { toPublicCrest } from '../rules/crestPublicView.mjs';
 import { unsettledXpOfPlayer } from '../rules/playerResults.mjs';
 import { levelForXp } from './userModelService.mjs';
+import { readBio } from '../rules/bioText.mjs';
 
 function readOptionalText(settings, key) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
@@ -106,7 +107,7 @@ export async function getPublicPlayerProfileByUsername(username, { client = pris
     username: user.username,
     stableName: readOptionalText(user.settings, 'stableName'),
     crest: toPublicCrest(user.stableCrest),
-    bio: readOptionalText(user.settings, 'bio'),
+    bio: readBio(user.settings) || null,
     level: settledLevel(user, unsettledXp),
     joinedAt: user.createdAt,
     horseCount: user._count.horses,

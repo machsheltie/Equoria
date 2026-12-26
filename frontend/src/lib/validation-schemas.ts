@@ -12,6 +12,12 @@
 
 import { z } from 'zod';
 import { passwordPolicy } from './constants';
+import {
+  bioMaxLength,
+  stableNameMaxLength,
+  stableNameMinLength,
+} from '../constants/profileTextLimits';
+import { characterCount, stableNameCount } from './utils/textLength';
 
 // =============================================================================
 // Base Field Schemas
@@ -192,7 +198,10 @@ export const displayNameSchema = z
  */
 export const bioSchema = z
   .string()
-  .max(500, 'Bio must be at most 500 characters')
+  .refine(
+    (bio) => characterCount(bio) <= bioMaxLength,
+    `Bio must be at most ${bioMaxLength} characters`
+  )
   .optional()
   .or(z.literal(''));
 
@@ -205,8 +214,14 @@ export const bioSchema = z
 export const stableNameSchema = z
   .string()
   .trim()
-  .min(3, 'Stable name must be at least 3 characters')
-  .max(40, 'Stable name must be at most 40 characters')
+  .refine(
+    (name) => stableNameCount(name) >= stableNameMinLength,
+    `Stable name must be at least ${stableNameMinLength} characters`
+  )
+  .refine(
+    (name) => stableNameCount(name) <= stableNameMaxLength,
+    `Stable name must be at most ${stableNameMaxLength} characters`
+  )
   .optional()
   .or(z.literal(''));
 

@@ -32,6 +32,7 @@ import type { TimeBackRecord, TimeBackWindow, WallTimeOccurrence } from '@/lib/a
 import { easternWallTimeCount } from '@/lib/gameTime';
 import { staffTimeOptions } from './staffMessages';
 import StaffSection from './StaffSection';
+import { jobHoldReasonMaxLength } from '@/constants/staffTextLimits';
 import {
   movedLines,
   pauseWords,
@@ -94,6 +95,7 @@ function JobHoldLine() {
                 {...field}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
+                maxLength={jobHoldReasonMaxLength}
               />
             )}
           </FormField>

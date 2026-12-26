@@ -12,6 +12,7 @@
 
 import express from 'express';
 import { body } from 'express-validator';
+import { usernameMaxLength, usernameMinLength } from '../../../constants/profileTextLimits.mjs';
 import {
   handleValidationErrors,
   sanitizeRequestData,
@@ -34,8 +35,10 @@ router.post(
   [
     body('email').isEmail().withMessage('Valid email is required').normalizeEmail().trim(),
     body('username')
-      .isLength({ min: 3, max: 30 })
-      .withMessage('Username must be between 3 and 30 characters')
+      .isLength({ min: usernameMinLength, max: usernameMaxLength })
+      .withMessage(
+        `Username must be between ${usernameMinLength} and ${usernameMaxLength} characters`,
+      )
       .matches(/^[a-zA-Z0-9_]+$/)
       .withMessage('Username can only contain letters, numbers, and underscores')
       .trim()

@@ -44,7 +44,9 @@ import ActivityFeed from '../components/common/ActivityFeed';
 import { StatisticType } from '../lib/statistics-utils';
 import { ActivityType, type Activity } from '../lib/activity-utils';
 import { profileSchema, type ProfileFormData } from '../lib/validation-schemas';
-import { validationRules, uiText } from '../lib/constants';
+import { uiText } from '../lib/constants';
+import { bioMaxLength, stableNameMaxLength } from '../constants/profileTextLimits';
+import { characterCount, limitTextInput, stableNameCount } from '../lib/utils/textLength';
 import { useProfile, useUpdateProfile } from '../hooks/useAuth';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, saveProfileRefused } from '@/lib/http/actionMessage';
@@ -103,7 +105,19 @@ const ProfilePage: React.FC = () => {
   }, [profileData]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    // Equoria-usyx5: the bio and the stable name stop where the server does, emoji included.
+    let { value } = e.target;
+    if (name === 'bio') {
+      value = limitTextInput(e.target, formData.bio ?? '', bioMaxLength);
+    } else if (name === 'stableName') {
+      value = limitTextInput(
+        e.target,
+        formData.stableName ?? '',
+        stableNameMaxLength,
+        stableNameCount
+      );
+    }
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (validationErrors[name]) {
       setValidationErrors((prev) => {
@@ -145,7 +159,7 @@ const ProfilePage: React.FC = () => {
     resetSave();
   };
 
-  const bioCharactersRemaining = validationRules.bio.maxLength - (formData.bio?.length || 0);
+  const bioCharactersRemaining = bioMaxLength - characterCount(formData.bio ?? '');
   const activities: Activity[] = activityItems.map((activity) => {
     const type = Object.values(ActivityType).includes(activity.type as ActivityType)
       ? (activity.type as ActivityType)
@@ -379,7 +393,6 @@ const ProfilePage: React.FC = () => {
                       placeholder="Name your stable"
                       value={formData.stableName ?? ''}
                       onChange={handleChange}
-                      maxLength={40}
                       autoComplete="off"
                       className="pl-10"
                     />
@@ -403,7 +416,6 @@ const ProfilePage: React.FC = () => {
                         placeholder={uiText.profile.bioPlaceholder}
                         value={formData.bio || ''}
                         onChange={handleChange}
-                        maxLength={validationRules.bio.maxLength}
                         rows={4}
                         className="pl-10 min-h-[100px]"
                       />
