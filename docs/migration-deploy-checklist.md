@@ -289,9 +289,14 @@ Nothing else. Any other run after the switch-over could change a coat a player h
 already seen.
 
 1. Note the highest horse number on the bead: `SELECT max(id) FROM horses;`.
-2. Set the seed without showing it: type `read -rs seed`, press Enter, paste it from the
-   vault, press Enter. Then `echo ${#seed}` must show the same count as
-   `tr -d '\r\n' < "<vault file>" | wc -c`; if not, set it again before running anything.
+2. Count the seed's characters in the vault, without showing it:
+   `tr -d '\r\n' < "<vault file>" | wc -c` must show exactly 64. Any other count means the
+   file is cut short or damaged: **stop, run no script**, and do not lengthen the seed or
+   make a new one, because horses may already have looks drawn from the whole one. Find the
+   whole seed first (an older copy of the vault), or ask Stacey.
+   Then set it, also without showing it: type `read -rs seed`, press Enter, paste it from
+   the vault, press Enter. `echo ${#seed}` must show exactly 64 too; if not, set it again
+   before running anything.
    Never type it in a command. Use `"$seed"` in the commands, and `unset seed` when the
    last script is done.
 3. Run the scripts in the order of the table under "Hidden records after a way back",
@@ -503,7 +508,8 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
   a log or in this file. A script that draws stops without it, or when it has fewer than
   32 characters. If the vault has none yet for this database, make one of 64 characters
   straight into a new vault file, without showing it (this refuses a file that exists):
-  `(set -C; openssl rand -hex 32 > "<vault file>")`.
+  `(set -C; openssl rand -hex 32 > "<vault file>")`. Count it at once, as step 2 of "Run the
+  scripts" says: only a file of exactly 64 may be used.
   Never replace or lengthen one that a script has already written with.
 - The shade script exits with 1 when it lists a horse. `missingIds`,
   `quarantinedIds` and `unreadableIds` have no usable hidden record;
