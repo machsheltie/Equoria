@@ -6,7 +6,8 @@
  *   - useClearPlayerBlock()    → mutation(userId)
  *
  * A change refetches the list, the forum (posts by that player appear or vanish),
- * the Community hub's news of new threads, and the message boxes.
+ * the Community hub's news of new threads, the message boxes, and the friends list (a
+ * block ends a friendship and any request, Equoria-korit.1).
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -28,6 +29,7 @@ function refreshAfterChange(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ['forum'] });
   queryClient.invalidateQueries({ queryKey: ['community', 'activity'] });
   queryClient.invalidateQueries({ queryKey: ['messages'] });
+  queryClient.invalidateQueries({ queryKey: ['friends'] });
 }
 
 export function useSetPlayerBlock() {

@@ -1,6 +1,6 @@
 # Equoria Privacy Policy
 
-**Last updated:** 2026-10-29
+**Last updated:** 2026-12-26
 **Applies to:** the Equoria horse breeding & competition simulation game (web).
 
 This policy describes what personal data Equoria collects, why we collect
@@ -34,7 +34,7 @@ advertising, no third-party analytics SDK, and no sale of personal data**.
 | Preferences                  | settings JSON (theme, UI preferences) (`User.settings`)                                                                                                                             | To remember how you like the game configured                                                                                           |
 | Game assets you own          | horses, grooms, riders, trainers and their full state                                                                                                                               | These are the objects you play with — the game cannot function without them                                                            |
 | Game activity                | competition results, training logs, transactions, horse sales, notifications                                                                                                        | To run competitions, the economy, and show you your history                                                                            |
-| Social activity              | forum threads/posts, direct messages, club memberships, election ballots                                                                                                            | To provide community features you opt into by using them                                                                               |
+| Social activity              | forum threads/posts, direct messages, friends and friend requests, club memberships, election ballots                                                                               | To provide community features you opt into by using them                                                                               |
 | Operational security         | a server-side audit trail of sensitive actions (login, financial, breeding, training, admin, account, groom)                                                                        | Fraud/abuse prevention and security forensics (lawful basis: legitimate interest)                                                      |
 | Sign-in location and conduct | the IP address and a random device identifier (a cookie the game itself sets; only a hash of it is stored) from each sign-in, and any warning, freeze or ban placed on your account | To keep the game safe: enforcing bans and spotting ban evasion (lawful basis: legitimate interest). Nothing is sent to any third party |
 

@@ -1,0 +1,166 @@
+/**
+ * The friends register on Player Search (Equoria-korit.2): the visitors' book by the stable door.
+ * Names signed one under another on one ruled page: who waits for your answer, your friends, and
+ * whom you asked. Only you see it.
+ *
+ * A line stays where it is until the server has answered. Then the names close up, focus goes to
+ * the next name (or the heading, when none is left), and a quiet line says what happened.
+ */
+
+import { useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { LoadingRegion, Skeleton } from '@/components/ui/state';
+import { useFriends } from '@/hooks/api/useFriends';
+import type { FriendAction } from '@/lib/api/friends';
+import { FriendActions, focusIsLoose } from './FriendActions';
+import { doneWords, friendDay } from './friendWords';
+import '@/styles/friends.css';
+
+interface Entry {
+  username: string;
+  /** The date beside the name, in words. */
+  when: string;
+}
+
+interface EntryLineProps {
+  entry: Entry;
+  offers: FriendAction[];
+  changedAt: React.RefObject<number>;
+  onDone: (_words: string) => void;
+  heading: React.RefObject<HTMLHeadingElement | null>;
+}
+
+function EntryLine({ entry, offers, changedAt, onDone, heading }: EntryLineProps) {
+  const { username, when } = entry;
+  const line = useRef<HTMLLIElement>(null);
+  const name = useRef<HTMLAnchorElement>(null);
+
+  const leave = (action: FriendAction) => {
+    if (focusIsLoose() || line.current?.contains(document.activeElement)) {
+      const next = line.current?.nextElementSibling ?? line.current?.previousElementSibling;
+      (next?.querySelector('a') ?? heading.current)?.focus();
+    }
+    onDone(doneWords[action](username));
+  };
+
+  return (
+    <li ref={line} className="friends-register__line">
+      <p className="friends-register__entry">
+        <Link
+          ref={name}
+          to={`/players/${encodeURIComponent(username)}`}
+          className="friends-register__name"
+        >
+          {username}
+        </Link>
+        <span className="friends-register__when">{when}</span>
+      </p>
+      <FriendActions
+        username={username}
+        offers={offers}
+        changedAt={changedAt}
+        onDone={leave}
+        fallback={name}
+      />
+    </li>
+  );
+}
+
+export function FriendsRegister() {
+  const { data, isError, refetch } = useFriends();
+  const [happened, setHappened] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const changedAt = useRef(-Infinity);
+
+  const lines = (entries: Entry[], offers: FriendAction[]) => (
+    <ul className="friends-register__lines">
+      {entries.map((entry) => (
+        <EntryLine
+          key={entry.username}
+          entry={entry}
+          offers={offers}
+          changedAt={changedAt}
+          onDone={setHappened}
+          heading={heading}
+        />
+      ))}
+    </ul>
+  );
+  const asked = (requests: { username: string; askedAt: string }[]) =>
+    requests.map(({ username, askedAt }) => ({ username, when: `Asked ${friendDay(askedAt)}` }));
+
+  const nobody = data && data.friends.length + data.received.length + data.sent.length === 0;
+
+  return (
+    <div className="friends-register" data-testid="friends-register">
+      <p className="friends-register__happened" role="status">
+        {happened}
+      </p>
+
+      {data && data.received.length > 0 && (
+        <section className="friends-register__part" aria-labelledby="friends-received-heading">
+          <h2 id="friends-received-heading" className="friends-register__heading">
+            Waiting for your answer
+          </h2>
+          {lines(asked(data.received), ['accept', 'decline'])}
+        </section>
+      )}
+
+      <section className="friends-register__part" aria-labelledby="friends-heading">
+        <h2 ref={heading} id="friends-heading" className="friends-register__heading" tabIndex={-1}>
+          Friends
+        </h2>
+        {data === undefined && !isError && (
+          <LoadingRegion label="Loading your friends" className="friends-register__loading">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="friends-register__line">
+                <Skeleton.Line className="friends-register__blank" />
+              </div>
+            ))}
+          </LoadingRegion>
+        )}
+        {data === undefined && isError && (
+          <div className="friends-register__failed">
+            <p role="alert">Your friends list could not be loaded.</p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                heading.current?.focus();
+                void refetch();
+              }}
+            >
+              Try Again
+            </Button>
+          </div>
+        )}
+        {data && data.friends.length === 0 && (
+          <p className="friends-register__empty">
+            {nobody
+              ? 'No names here yet. Find a player above and ask from their profile.'
+              : 'No names here yet.'}
+          </p>
+        )}
+        {data &&
+          data.friends.length > 0 &&
+          lines(
+            data.friends.map(({ username, since }) => ({
+              username,
+              when: `since ${friendDay(since)}`,
+            })),
+            ['remove']
+          )}
+      </section>
+
+      {data && data.sent.length > 0 && (
+        <section className="friends-register__part" aria-labelledby="friends-sent-heading">
+          <h2 id="friends-sent-heading" className="friends-register__heading">
+            You asked
+          </h2>
+          {lines(asked(data.sent), ['withdraw'])}
+        </section>
+      )}
+    </div>
+  );
+}

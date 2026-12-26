@@ -53,6 +53,8 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - shopGoodSold           (shelfPurchase — your piece sold from a World shop's shelf, Equoria-8o83w.2)
  *   - themeShowPrize         (themeShowPrize — your horse won a theme show and its piece, Equoria-4m2ca.7)
  *   - premiumTokens          (membershipTokens — your monthly Premium Tokens came, Equoria-hoawb.2)
+ *   - friendRequest          (friendships — a player asked you to be friends, Equoria-korit.1)
+ *   - friendAccepted         (friendships — a player you asked said yes, Equoria-korit.1)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
@@ -97,6 +99,9 @@ export const sseEventNames = [
   'themeShowPrize',
   // Equoria-hoawb.2: the player was given Premium Tokens.
   'premiumTokens',
+  // Equoria-korit.2: a player asked to be friends, or said yes. A no sends nothing.
+  'friendRequest',
+  'friendAccepted',
 ] as const;
 
 /**
@@ -225,6 +230,11 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
     };
 
+    // My friends and requests (useFriends.ts).
+    const invalidateFriends = () => {
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+    };
+
     // Server frames are named events (e.g. `event: statGain`). A named
     // EventSource event does NOT fire the generic `message` handler, so we
     // must register a listener for every concrete event type the backend
@@ -244,6 +254,8 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
       }
       source.addEventListener('shopGoodSold', invalidateShelves);
       source.addEventListener('themeShowPrize', invalidateInventory);
+      source.addEventListener('friendRequest', invalidateFriends);
+      source.addEventListener('friendAccepted', invalidateFriends);
       // Equoria-9qsmo: the DM frame (`event: message`) is the only path that
       // carries a new private message, so it also refreshes the open inbox list
       // (same key useInbox reads), not just the badge and notification count.
@@ -280,6 +292,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
         invalidateClubs();
         invalidateShelves();
         invalidateInventory();
+        invalidateFriends();
       },
       onOtherPlayer,
     });

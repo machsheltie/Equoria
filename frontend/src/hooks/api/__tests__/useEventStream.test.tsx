@@ -205,6 +205,9 @@ describe('useEventStream', () => {
       'themeShowPrize',
       // Equoria-hoawb.2: membershipTokens tells a Premium member that their monthly tokens came.
       'premiumTokens',
+      // Equoria-korit.1: friendships tells a player of a request, and of a yes to theirs.
+      'friendRequest',
+      'friendAccepted',
     ]);
   });
 
@@ -292,6 +295,29 @@ describe('useEventStream', () => {
     happen();
 
     expect(spy).toHaveBeenCalledWith({ queryKey: ['inventory'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['game-notifications'] });
+  });
+
+  // Equoria-korit.2: an open friends list shows the request, or the new friend, at once.
+  it.each([
+    ['a request arrives', () => lastSource!.emit('friendRequest')],
+    ['a yes arrives', () => lastSource!.emit('friendAccepted')],
+    [
+      'a broken connection comes back',
+      () => {
+        lastSource!.onerror!();
+        lastSource!.emit('streamReady');
+      },
+    ],
+  ])('refreshes the friends and the notices when %s', (_when, happen) => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+    spy.mockClear();
+    happen();
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['friends'] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ['game-notifications'] });
   });
 

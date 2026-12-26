@@ -4,6 +4,7 @@
  * Replaces Messages in the Community submenu (Messages stays in the top HUD bar).
  * Queries GET /api/v1/users/search?username=... (prefix-only, PII-free) and links
  * each matching player directly to their public profile at `/players/:username`.
+ * Until a search is typed, the friends register is under the box (Equoria-korit.2).
  */
 
 import React, { useEffect, useState } from 'react';
@@ -17,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/form';
 import { Skeleton, ErrorState } from '@/components/ui/state';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FriendsRegister } from '@/components/community/FriendsRegister';
 import { usersApi } from '@/lib/api-client';
 import { userMessageFor } from '@/lib/http/userMessage';
 
@@ -99,12 +101,13 @@ const PlayerSearchPage: React.FC = () => {
       </Surface>
 
       {!queryReady ? (
-        <EmptyState
-          variant="first-use"
-          icon={<User className="h-8 w-8" aria-hidden="true" />}
-          title="Search the Equoria community"
-          description={`Type at least ${minQueryLength} characters of a username to look up a player.`}
-        />
+        <>
+          <p className="player-search-prompt">
+            <strong className="player-search-prompt__title">Search the Equoria community</strong>
+            Type at least {minQueryLength} characters of a username to look up a player.
+          </p>
+          <FriendsRegister />
+        </>
       ) : isLoading ? (
         <Surface variant="panel" role="status" aria-label="Searching players">
           <div className="space-y-3" data-testid="player-search-loading">

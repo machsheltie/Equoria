@@ -31,8 +31,8 @@ export const PrivacyPolicyPage: React.FC = () => (
         </li>
         <li>
           <strong>Gameplay records:</strong> your stable, horses, pedigrees, training and show
-          history, staff assignments, marketplace transactions, club memberships, forum posts, and
-          in-game messages.
+          history, staff assignments, marketplace transactions, club memberships, friends and friend
+          requests, forum posts, and in-game messages.
         </li>
         <li>
           <strong>Security &amp; moderation logs:</strong> session cookies, IP/device integrity

@@ -178,6 +178,15 @@ describe('Public Legal, Terms, Privacy & Support routes (Equoria-gg8nb)', () => 
     );
   });
 
+  it('names friends and friend requests among the records kept (Equoria-korit.2)', async () => {
+    stubLoggedOut();
+    renderPublicRoutes('/privacy');
+
+    expect(await screen.findByTestId('privacy-page')).toHaveTextContent(
+      'club memberships, friends and friend requests, forum posts'
+    );
+  });
+
   it('shows Back to Stable header link for an authenticated player visiting /privacy', async () => {
     stubLoggedIn();
     renderPublicRoutes('/privacy');

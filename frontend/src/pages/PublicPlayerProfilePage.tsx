@@ -4,7 +4,7 @@
  *
  * Displays only safe public facts returned by GET /api/v1/users/public/:username:
  * username, stable name, bio, level, horse count, and public horses linking to
- * `/horses/:id`. Never displays PII, email, or private account settings.
+ * `/horses/:id`, and the friend line (Equoria-korit.2). Never displays PII, email, or private account settings.
  */
 
 import React from 'react';
@@ -19,11 +19,14 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { usersApi, type ApiError, type PublicPlayerProfile } from '@/lib/api-client';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { HorsePicture } from '@/components/horse/HorsePicture';
+import { FriendLine } from '@/components/community/FriendLine';
+import { useProfile } from '@/hooks/useAuth';
 
 const PublicPlayerProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { username = '' } = useParams<{ username: string }>();
   const trimmedUsername = username.trim();
+  const me = useProfile().data?.user?.username;
 
   const { data, isLoading, isError, error, refetch } = useQuery<
     { player: PublicPlayerProfile },
@@ -110,6 +113,10 @@ const PublicPlayerProfilePage: React.FC = () => {
             : `Level ${player.level}`
         }
         icon={<User className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
+        metadata={
+          me !== undefined &&
+          me !== player.username && <FriendLine key={player.username} username={player.username} />
+        }
         className="mb-6"
       />
 

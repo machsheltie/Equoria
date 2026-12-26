@@ -21,6 +21,7 @@ import { GameNotifShell } from './GameNotifShell';
 import { TraitNewsRow } from './TraitNewsRow';
 import { StaffNewsRow } from './StaffNewsRow';
 import { ClubNewsRow } from './ClubNewsRow';
+import { FriendNewsRow } from './FriendNewsRow';
 import { PlacingRow } from './PlacingRow';
 import { HorseSaleRow } from './HorseSaleRow';
 import { ShopSaleRow } from './ShopSaleRow';
@@ -552,6 +553,9 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
     case 'clubLeadershipTransferred':
     case 'clubVoteReopened':
       return <ClubNewsRow notif={notif} />;
+    case 'friendRequest':
+    case 'friendAccepted':
+      return <FriendNewsRow notif={notif} />;
     case 'horseSold':
     case 'horsePurchased':
       return <HorseSaleRow notif={notif} />;

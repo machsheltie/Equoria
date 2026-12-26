@@ -17,6 +17,8 @@ export interface ApiError {
    * (e.g. `staffCheckinRequired`). For branching only; never shown to players.
    */
   code?: string;
+  /** When a player may be asked again (ISO), on the friendAskWait refusal. Shown only as a date. */
+  canAskAt?: string;
   /** The day a freeze ends (ISO), on the accountFrozen refusal. Shown only as a formatted date. */
   until?: string;
   /**

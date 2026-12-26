@@ -1,0 +1,210 @@
+/**
+ * Friends (Equoria-korit.2): the register on Player Search and the line on a profile.
+ *
+ * The register is the visitors' book by the stable door: one ruled page at night, a margin rule
+ * down its side, names signed one under another. One page, never a card per friend.
+ */
+
+.friends-register {
+  position: relative;
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-4) var(--space-6) calc(var(--space-6) + var(--space-2));
+  border-top: 1px solid var(--gold-dim);
+  border-bottom: 1px solid var(--gold-dim);
+  background: var(--bg-night-sky);
+}
+
+/* The words under the search box, kept short so that the book is on the first screen. */
+.player-search-prompt {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.player-search-prompt__title {
+  display: block;
+  color: var(--text-primary);
+  font-size: var(--text-body);
+}
+
+/* The book's margin: two thin rules beside the names. */
+.friends-register::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-4);
+  width: 4px;
+  border-inline: 1px solid var(--alpha-gold-primary-40);
+}
+
+.friends-register__happened {
+  min-height: 1.5em;
+  margin: 0 0 var(--space-2);
+  color: var(--gold-light);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.friends-register__part + .friends-register__part {
+  margin-top: var(--space-6);
+}
+
+.friends-register__heading {
+  margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--alpha-gold-primary-40);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-h3);
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.friends-register__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friends-register__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.friends-register__entry {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  margin: 0;
+}
+
+.friends-register__name {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.friends-register__name:hover {
+  color: var(--gold-light);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.friends-register__when {
+  padding-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.friends-register__empty,
+.friends-register__failed {
+  margin: 0;
+  padding: var(--space-4) 0;
+  color: var(--text-secondary);
+}
+
+.friends-register__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.friends-register__blank {
+  width: min(12rem, 60%);
+}
+
+/* Room for the date in its own column, lined up down the page. */
+@media (min-width: 40em) {
+  .friends-register__heading {
+    font-size: var(--text-h2);
+  }
+
+  .friends-register__entry {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-3);
+  }
+
+  .friends-register__when {
+    flex-shrink: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* The line under a player's name. Its height is kept while the list loads. */
+.friend-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 44px;
+}
+
+.friend-line__words {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.friend-line__words:not(:empty) {
+  margin-inline-end: var(--space-3);
+}
+
+/* The buttons and the reason one failed, in both places. */
+.friend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Taking a name off the page is always quieter than the name. */
+.friend-actions .friend-actions__quiet {
+  padding-inline: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.friend-actions .friend-actions__quiet:hover {
+  color: var(--gold-light);
+}
+
+.friend-refusal {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--status-danger);
+  font-size: var(--text-sm);
+}
+
+.friend-refusal__icon {
+  flex-shrink: 0;
+  width: 1.2em;
+  height: 1.2em;
+  margin-top: 0.15em;
+}
+
+.friend-refusal__link {
+  display: inline-block;
+  padding-block: 10px;
+  margin-block: -10px;
+  color: var(--link-gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
