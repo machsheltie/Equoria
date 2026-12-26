@@ -151,10 +151,10 @@ Use two **Git Bash** windows (not PowerShell: the commands differ) and never cha
 what one points at. In each, first:
 `export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"`.
 
-| Window        | `DATABASE_URL` and the `PG` variables | Steps done in it                                                          |
-| ------------- | ------------------------------------- | ------------------------------------------------------------------------- |
-| **LIVE**      | the live database                     | Take the backup, the switch itself, Check after the scripts ran, Way back |
-| **REHEARSAL** | the laptop, `equoria_rehearsal`       | Prove it on a copy, Run the game on the copy                              |
+| Window        | `DATABASE_URL` and the `PG` variables | Steps done in it                                                                                    |
+| ------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **LIVE**      | the live database                     | Take the backup, the switch itself, Run the scripts (second), Check after the scripts ran, Way back |
+| **REHEARSAL** | the laptop, `equoria_rehearsal`       | Prove it on a copy, Run the game on the copy, Run the scripts (first)                               |
 
 Put the connection in the shell, never in a command or a file:
 `read -rs DATABASE_URL && export DATABASE_URL`, then paste; the same for
@@ -324,7 +324,10 @@ already seen.
    read as "all". With `--ids`, `scanned` must be how many horses you named.
 
 5. A horse in `changedDuringRunIds` was skipped: run that script again at once with the
-   same seed. For the other lists see "Hidden records after a way back".
+   same seed. The genome, tendency, pigment, marking and hair scripts give only a count,
+   `changedDuringRun`, and still exit with 0: when it is not 0, run that script again
+   until `written` and `changedDuringRun` are both 0. For the other lists see "Hidden
+   records after a way back".
 
 **Straight after the deploy,** this finds the horses born by the old rules since step 1.
 Their numbers are the `--ids` for the shade script, after a new before-shades snapshot:
@@ -336,8 +339,21 @@ WHERE id > <the number from step 1>
 ORDER BY id;
 ```
 
-In that round the dry run of the genome script must say `stale` 0. If it does not, stop:
-a rebuilt record loses its curl genes.
+**No numbers: skip the shade script in this round.** It refuses an empty `--ids=`. Never
+leave `--ids` out instead: that runs every horse.
+
+In that round the dry run of the genome script must say `stale` 0 and `unreadable` 0. If
+either is not 0, stop: a rebuilt record loses its curl genes.
+
+**For a later foal,** the log line of its birth says "fell back to old inheritance" and
+names only its sire and dam. This finds the foal; take the one born when the line was
+logged, and use its number as the `--ids`:
+
+```sql
+SELECT id, name, "createdAt" FROM horses
+WHERE "sireId" = <sire> AND "damId" = <dam>
+ORDER BY id DESC;
+```
 
 ### Check after the scripts ran
 
@@ -468,6 +484,10 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
   ```bash
   node backend/scripts/align-appearance-shades.mjs --seed="$seed" --apply --confirm-database=<live name>
   ```
+
+  For the shade script, first do step 4 of "Run the scripts": a new before-shades
+  snapshot, and the `tee` form of this command, which keeps `writtenIds`. Those two are
+  the only way back for a wrong hidden shade.
 
 - **The seed is secret and the same for every script and every run on one
   database.** This code is public, so a draw made from the horse's number alone
