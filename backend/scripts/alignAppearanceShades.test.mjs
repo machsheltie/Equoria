@@ -476,7 +476,8 @@ describe('a family that all needs the correction', () => {
       const real = await planned(ids, { batchSize, apply: true });
       expect(real.plans).toEqual(dry.plans);
       expect(await recordsOf(ids)).toEqual(dry.plans);
-      expect(real.summary).toEqual({ ...dry.summary, mode: 'apply', written: ids.length });
+      const writtenIds = [...ids].sort((a, b) => a - b);
+      expect(real.summary).toEqual({ ...dry.summary, mode: 'apply', written: ids.length, writtenIds });
       for (const { values } of Object.values(dry.plans)) {
         expect(values.sooty).toBeGreaterThanOrEqual(500);
         expect(values.pangare).toBeLessThan(500);

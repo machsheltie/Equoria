@@ -2,7 +2,7 @@
 
 **Status:** Active runbook
 **Owner:** Database and deployment configuration
-**Last reviewed:** 2026-12-24
+**Last reviewed:** 2026-12-26
 **Load only when:** planning or reviewing a dependency-major, Prisma/schema, data, or authentication/authorization migration, or backing up or restoring the live database
 **Do not load for:** ordinary package use, patch/minor updates, routine Prisma queries, or unrelated implementation
 **Live sources:** manifests/lockfiles, Prisma schema and migration history, `.railway/railway.ts`, affected readers/writers/tests, target platform configuration, and current official vendor guidance
@@ -193,9 +193,10 @@ before-switch snapshot on the bead is the only good one, whatever stops or is
 started over. A snapshot taken later holds any damage already done, and a check
 against it gives an all-clear on wrong coats. Write "first `--apply`" with the date
 and time on the bead when it happens; if you cannot tell whether one has run, treat
-it as run. To take the backup again before that, first run the compare of "Check
-after the scripts ran" against the snapshot already on the bead: it must pass. Then
-mark the old names on the bead as replaced.
+it as run. (The extra snapshot in "Run the scripts" is a third file with its own name.
+It never takes the place of this one.) To take the backup again before that, first run
+the compare of "Check after the scripts ran" against the snapshot already on the bead:
+it must pass. Then mark the old names on the bead as replaced.
 
 LIVE window, from the repository folder. The names hold the time, so a new file never
 replaces an older one:
@@ -273,6 +274,71 @@ set `NODE_ENV=production` there: that starts the nightly jobs. Set no `GMAIL_*` 
 database and mail settings. The server fills the rider pool of the copy when it
 starts, which is harmless.
 
+### Run the scripts
+
+First in the REHEARSAL window on the copy, then in the LIVE window. When they may run
+for real on the live game:
+
+| When                                | What                                                                                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Before the switch-over**          | All of them, for every horse, in the order below.                                                                                                                |
+| **Once, straight after the deploy** | The same scripts in the same order, for the horses born during it. The shade script **only with `--ids`**. The curl script for the whole herd, then never again. |
+| **Later**                           | Only the shade script, only with `--ids`, for a foal that was born by today's rules (its birth logged that it fell back to the old inheritance).                 |
+
+Nothing else. Any other run after the switch-over could change a coat a player has
+already seen.
+
+1. Note the highest horse number on the bead: `SELECT max(id) FROM horses;`.
+2. Set the seed without showing it: type `read -rs seed`, press Enter, paste it from the
+   vault, press Enter. Never type it in a command. Use `"$seed"` in the commands, and
+   `unset seed` when the last script is done.
+3. Run the scripts in the order of the table under "Hidden records after a way back",
+   which also shows the command. Each one three times: a dry run, a real run, and a
+   second real run, which must write 0. If the tendency, pigment, marking or hair
+   script still writes foals the second time, run it again until it writes 0: such a
+   foal has a lower number than a parent.
+
+   **The dry runs of those four can count too low.** A foal waiting for its parents is
+   reported as still waiting, though the real run fills the parents first and then
+   finishes it. That is not a fault, and no wrong value is stored. Judge by the real
+   run: after the last one, no foal may still be waiting.
+
+4. **Just before the first real run of the shade script, in each row of the table above,
+   take one more snapshot,** and write its name on the bead as "before-shades". On the
+   copy, put `rehearsal` in the name:
+
+   ```bash
+   shades="$folder/$(date +%Y-%m-%d-%H%M%S)-before-shades-horses.jsonl"
+   node backend/scripts/snapshot-horse-appearance.mjs --snapshot="$shades"
+   ```
+
+   Then keep what the shade script prints, in the same folder. `writtenIds` in it names
+   every horse it changed. Add `--ids=12,15` to correct only those horses:
+
+   ```bash
+   node backend/scripts/align-appearance-shades.mjs --seed="$seed" --apply --confirm-database=<name> | tee "$shades.$(date +%H%M%S).txt"
+   echo "${PIPESTATUS[0]}"
+   ```
+
+   That number is the script's own exit code. A list it cannot read is refused, never
+   read as "all". With `--ids`, `scanned` must be how many horses you named.
+
+5. A horse in `changedDuringRunIds` was skipped: run that script again at once with the
+   same seed. For the other lists see "Hidden records after a way back".
+
+**Straight after the deploy,** this finds the horses born by the old rules since step 1.
+Their numbers are the `--ids` for the shade script, after a new before-shades snapshot:
+
+```sql
+SELECT id FROM horses
+WHERE id > <the number from step 1>
+  AND "appearanceGenome"->>'status' IS DISTINCT FROM 'genomeNative'
+ORDER BY id;
+```
+
+In that round the dry run of the genome script must say `stale` 0. If it does not, stop:
+a rebuilt record loses its curl genes.
+
 ### Check after the scripts ran
 
 Back to the **LIVE** window. Do the two checks of "Which database am I on" again.
@@ -303,14 +369,16 @@ play (look at each listed starter: its color must fit the breed its player chose
 Only when stored coats are wrong. A problem in the release itself is undone by
 reverting its commit, not here.
 
-LIVE window, after the two checks of "Which database am I on". There are now two
-snapshots, and only one is the way back:
+LIVE window, after the two checks of "Which database am I on". There are now three
+snapshots, and only one is the way back for a coat:
 
 - `$before`, **from before the switch**: the good coats. Every step below uses it.
 - `$damaged`, taken in step 1: the coats as they are now, wrong ones included. It is
   only for undoing this restore. **Restoring from it by mistake puts the wrong coats
   back,** and a compare with it then passes. Every command below must show the
   before-switch file as `snapshotFile`.
+- `$shades`, from just before the shade script: only for hidden records, see "A wrong
+  hidden shade".
 
 1. Take the snapshot of the damage, and write its name on the bead as "damaged":
 
@@ -349,9 +417,9 @@ snapshots, and only one is the way back:
    node backend/scripts/snapshot-horse-appearance.mjs --restore="$before" --ids=1,2 --apply --confirm-database=<live name>
    ```
 
-   It writes back `phenotype`, `colorGenotype` and `imageUrl` and nothing else, so a
-   sale, a new name or a foal since then stays. A horse in `changedDuringRunIds` was
-   skipped: look at it, then run again.
+   It writes back the visible coat (`phenotype`, `colorGenotype` and `imageUrl`) and
+   nothing else, **not the hidden record**, so a sale, a new name or a foal since then
+   stays. A horse in `changedDuringRunIds` was skipped: look at it, then run again.
 
    One run may take 120 seconds. Over that it fails with an error code, exits with 1
    and has written **nothing**. Restore in smaller groups then, for example 100 ids
@@ -410,13 +478,30 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
   `quarantinedIds` and `unreadableIds` have no usable hidden record;
   `unreachableIds` could not be fitted to their coat; `pedigreeLoopIds` are
   recorded as their own ancestors. Settle them before the new release goes out.
+  **For a loop: settle the wrong parent, then run the script again.** Until then the
+  looped horse also keeps a wrong hidden shade or black spread.
 - A restored horse whose **white markings** were filled in from the wrong coat stays
   wrong in its hidden record, and no script here repairs that. Record those ids on
   the bead. The new release reads these records, so it does not go out until they
   are settled.
-- Once the new release is live, run none of these for real: a rebuilt record could
-  change a coat a player has already seen. Do the dry runs, and if one has anything
-  to write, stop and record it on the bead.
+- Once the new release is live, run these for real only as the first table of "Run the
+  scripts" allows: once straight after the deploy for the horses born during it, and
+  later only the shade script with `--ids` for a foal born by today's rules. Anything
+  else could change a coat a player has already seen. For any other horse do the dry
+  runs, and if one has anything to write, stop and record it on the bead.
+
+### A wrong hidden shade
+
+`--restore` does **not** put a hidden record back, and running the shade script again
+does not either: it finds nothing wrong. The only way back is the before-shades snapshot
+together with `writtenIds`:
+
+- The horses to look at are those in `writtenIds`, and those in `failedIds`: a write
+  that lost its connection may still have been stored. If the printed list is lost,
+  `--compare="$shades" --hidden` straight after the run names the same horses.
+- The old record of each is its `appearanceTendencies` in the before-shades file.
+- No script writes it back. Stop, put the horse numbers on the bead and get help. Never
+  put a record back on a horse that is not in one of the two lists.
 
 ### Clean up
 

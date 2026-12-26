@@ -5,8 +5,10 @@
  * it already shows, once, at the genetics switch-over. Until then nothing in the
  * game reads the result. Run by the orchestrator after the genome, tendency,
  * pigment, markings and hair scripts and before draw-existing-horse-curls.mjs.
- * NEVER after the switch-over: a later run could change a coat a player has
- * already seen. The bead that removes the one-time scripts deletes this one too.
+ * After the switch-over only once, straight after the deploy, for horses born
+ * during it, and later only for horses born by today's rules: both times with
+ * `--ids`, never the whole herd. Any other later run could change a coat a player
+ * has already seen. The bead that removes the one-time scripts deletes this one too.
  *
  * Which horses are wrong is decided by reading their hidden values back, not by
  * where those came from, so foals and starting horses are treated alike and a
@@ -32,7 +34,11 @@
  *   - Only `appearanceTendencies` is written, and in it only what was wrong;
  *     blocks this code cannot read are kept as stored. Each write is one
  *     id-scoped UPDATE in a transaction, guarded by everything of the horse's own
- *     and its breed's that it was made from (its parents' records are not).
+ *     and its breed's that it was made from. A foal's parents' records are read
+ *     but NOT guarded: one changed by something else during the run is not noticed.
+ *   - `writtenIds` names every horse written, also when the run stops halfway.
+ *     Keep it: with the snapshot taken just before this script it is the only way
+ *     back for a hidden record.
  *
  * The seed: this code is public and a draw follows from the horse's number, so
  * `--seed=<text>` makes it secret. Use the SAME long random text for every
@@ -43,6 +49,8 @@
  * the live game database: only the orchestrator runs --apply there):
  *   node backend/scripts/align-appearance-shades.mjs --seed=<text>          # dry run
  *   node backend/scripts/align-appearance-shades.mjs --seed=<text> --apply --confirm-database=<name>
+ * Either with `--ids=12,15` for those horses only. An empty or unreadable list, or
+ * an unknown option, is refused: it is never read as "all".
  *
  * Prints counts and horse ids, and for --apply the target database's host and
  * name: never credentials, the seed, a value or a gene. Exits with 1 when a
@@ -90,6 +98,8 @@ const problemLists = [
   'failedIds',
 ];
 
+const largestId = 2147483647;
+
 function emptySummary(apply) {
   return {
     mode: apply ? 'apply' : 'dryRun',
@@ -98,6 +108,7 @@ function emptySummary(apply) {
     toWrite: 0,
     corrected: { pigment: 0, blackBand: 0, sooty: 0, pangare: 0, flaxen: 0 },
     written: 0,
+    writtenIds: [],
     ...Object.fromEntries(problemLists.map(list => [list, []])),
   };
 }
@@ -358,24 +369,8 @@ function readBatch(client, afterId, batchSize, horseIds) {
   `;
 }
 
-/**
- * @param {{ seed: string, client?: object, apply?: boolean, batchSize?: number,
- *   horseIds?: number[]|null, onPlan?: (horseId: number, record: object) => void,
- *   log?: (msg: string) => void }} options
- *   `horseIds` limits the run to those horses, `onPlan` sees every planned record (tests)
- * @returns {Promise<object>} the summary
- */
-export async function alignAppearanceShades({
-  seed,
-  client = prisma,
-  apply = false,
-  batchSize = 200,
-  horseIds = null,
-  onPlan = () => {},
-  log = console.log,
-}) {
-  requireSeed(seed, 'alignAppearanceShades');
-  const summary = emptySummary(apply);
+/** Goes through the horses by number and keeps `summary` up to date after each one. */
+async function alignHorses({ seed, client, apply, batchSize, horseIds, onPlan, log }, summary) {
   let afterId = 0;
   for (;;) {
     const horses = await readBatch(client, afterId, batchSize, horseIds);
@@ -399,6 +394,7 @@ export async function alignAppearanceShades({
           summary.changedDuringRunIds.push(horse.id);
         } else {
           summary.written++;
+          summary.writtenIds.push(horse.id);
         }
       } catch (error) {
         summary.failedIds.push(horse.id);
@@ -406,18 +402,75 @@ export async function alignAppearanceShades({
       }
     }
   }
+}
+
+/**
+ * @param {{ seed: string, client?: object, apply?: boolean, batchSize?: number,
+ *   horseIds?: number[]|null, onPlan?: (horseId: number, record: object) => void,
+ *   log?: (msg: string) => void }} options
+ *   `horseIds` limits the run to those horses, `onPlan` sees every planned record (tests)
+ * @returns {Promise<object>} the summary
+ */
+export async function alignAppearanceShades({
+  seed,
+  client = prisma,
+  apply = false,
+  batchSize = 200,
+  horseIds = null,
+  onPlan = () => {},
+  log = console.log,
+}) {
+  requireSeed(seed, 'alignAppearanceShades');
+  const summary = emptySummary(apply);
+  try {
+    await alignHorses({ seed, client, apply, batchSize, horseIds, onPlan, log }, summary);
+  } catch (error) {
+    // The horses already written stay written, so their list must not be lost.
+    log('Stopped before the end. Until then:');
+    log(JSON.stringify(summary, null, 2));
+    throw error;
+  }
   log(JSON.stringify(summary, null, 2));
   return summary;
 }
 
+/**
+ * The horses `--ids=12,15` names, or null without that option (the whole herd).
+ * Anything it cannot read, an unknown option included, is a refusal, so a slip never
+ * turns into a run over every horse. The refusal quotes nothing: it could be the seed.
+ * @returns {{ horseIds?: number[]|null, refusal?: string }}
+ */
+function horseIdsFrom(argv) {
+  const known = arg => arg === '--apply' || /^--(seed|confirm-database|ids)=/.test(arg);
+  const lists = argv.filter(arg => arg.startsWith('--ids='));
+  if (!argv.every(known) || lists.length > 1) {
+    return { refusal: 'Refusing: an option is unknown, or --ids is given twice.' };
+  }
+  if (lists.length === 0) {
+    return { horseIds: null };
+  }
+  const texts = lists[0].slice('--ids='.length).split(',');
+  if (!texts.every(text => /^[1-9]\d*$/.test(text) && Number(text) <= largestId)) {
+    return { refusal: 'Refusing: --ids takes horse numbers, like --ids=12,15.' };
+  }
+  return { horseIds: texts.map(Number) };
+}
+
 async function main() {
+  const argv = process.argv.slice(2);
+  const { horseIds, refusal } = horseIdsFrom(argv);
+  if (refusal) {
+    console.log(refusal);
+    process.exitCode = 1;
+    return;
+  }
   const { ok, apply, seed, message } = seededRunConfirmation({
-    argv: process.argv.slice(2),
+    argv,
     databaseUrl: process.env.DATABASE_URL,
   });
   console.log(message);
   try {
-    if (!ok || needsAttention(await alignAppearanceShades({ seed, apply }))) {
+    if (!ok || needsAttention(await alignAppearanceShades({ seed, apply, horseIds }))) {
       process.exitCode = 1;
     }
   } finally {
@@ -428,6 +481,7 @@ async function main() {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch(error => {
     console.error(`align-appearance-shades failed: ${error.code ?? error.name}`);
-    process.exit(1);
+    // Not process.exit: that could cut off the printed list of written horses.
+    process.exitCode = 1;
   });
 }
