@@ -290,8 +290,10 @@ already seen.
 
 1. Note the highest horse number on the bead: `SELECT max(id) FROM horses;`.
 2. Set the seed without showing it: type `read -rs seed`, press Enter, paste it from the
-   vault, press Enter. Never type it in a command. Use `"$seed"` in the commands, and
-   `unset seed` when the last script is done.
+   vault, press Enter. Then `echo ${#seed}` must show the same count as
+   `tr -d '\r\n' < "<vault file>" | wc -c`; if not, set it again before running anything.
+   Never type it in a command. Use `"$seed"` in the commands, and `unset seed` when the
+   last script is done.
 3. Run the scripts in the order of the table under "Hidden records after a way back",
    which also shows the command. Each one three times: a dry run, a real run, and a
    second real run, which must write 0. If the tendency, pigment, marking or hair
@@ -498,7 +500,11 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
 - **The seed is secret and the same for every script and every run on one
   database.** This code is public, so a draw made from the horse's number alone
   could be worked out by anyone. The seed is kept in the vault: never on a bead, in
-  a log or in this file. A script that draws stops without it.
+  a log or in this file. A script that draws stops without it, or when it has fewer than
+  32 characters. If the vault has none yet for this database, make one of 64 characters
+  straight into a new vault file, without showing it (this refuses a file that exists):
+  `(set -C; openssl rand -hex 32 > "<vault file>")`.
+  Never replace or lengthen one that a script has already written with.
 - The shade script exits with 1 when it lists a horse. `missingIds`,
   `quarantinedIds` and `unreadableIds` have no usable hidden record;
   `unreachableIds` could not be fitted to their coat; `pedigreeLoopIds` are

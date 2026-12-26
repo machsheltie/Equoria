@@ -32,10 +32,10 @@
  *     refuses without a matching confirmation.
  *   - Deterministic: draws are seeded from the seed and the horse id, so the
  *     dry run and the apply compute the same blocks.
- *   - `--seed=<text>` is required: this code is public and a draw follows from
- *     the horse's number, so the seed keeps it secret. Use the SAME long random
- *     text for every appearance script on one database. Keep it in the vault,
- *     never on a bead. This script never prints it.
+ *   - `--seed=<text>` is required, at least 32 characters: this code is public
+ *     and a draw follows from the horse's number, so the seed keeps it secret.
+ *     Use the SAME long random text for every appearance script on one database.
+ *     Keep it in the vault, never on a bead. This script never prints it.
  *   - Each write is one id-scoped UPDATE guarded by the record, phenotype,
  *     breed and breed rabicano prevalence it read, so a
  *     horse changed since it was read is skipped.
@@ -333,10 +333,18 @@ export function seedFrom(argv) {
   return seed?.trim() ? seed : null;
 }
 
-/** Throws unless `seed` is a text that is not blank. */
+/** The fewest characters a seed may have, not counting spaces around it. */
+const minimumSeedLength = 32;
+const seedTooShort = `the seed needs at least ${minimumSeedLength} characters`;
+const isTooShort = seed => seed.trim().length < minimumSeedLength;
+
+/** Throws unless `seed` is a text of at least `minimumSeedLength` characters. */
 export function requireSeed(seed, caller) {
   if (typeof seed !== 'string' || seed.trim() === '') {
     throw new TypeError(`${caller}: a seed is required`);
+  }
+  if (isTooShort(seed)) {
+    throw new TypeError(`${caller}: ${seedTooShort}`);
   }
 }
 
@@ -353,15 +361,19 @@ export const seededHorseId = (seed, horseId) => `${seed}:${horseId}`;
 export function seededRunConfirmation({ argv, databaseUrl }) {
   const seed = seedFrom(argv);
   const confirmation = applyConfirmation({ argv, databaseUrl });
-  return seed === null
-    ? {
-        ...confirmation,
-        ok: false,
-        seed,
-        message:
-          'Refusing to run without --seed=<text>: use the same secret text for every run on this database.',
-      }
-    : { ...confirmation, seed };
+  if (seed === null) {
+    return {
+      ...confirmation,
+      ok: false,
+      seed,
+      message:
+        'Refusing to run without --seed=<text>: use the same secret text for every run on this database.',
+    };
+  }
+  if (isTooShort(seed)) {
+    return { ...confirmation, ok: false, seed: null, message: `Refusing to run: ${seedTooShort}.` };
+  }
+  return { ...confirmation, seed };
 }
 
 async function main() {

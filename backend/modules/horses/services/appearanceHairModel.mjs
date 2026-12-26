@@ -458,8 +458,8 @@ export function awaitsParentHair(block) {
 
 /**
  * Such a foal's block once both parents have current blocks (a backfill): the
- * birth rule on a stream seeded by the foal's id, so a dry run and an apply
- * agree and the block is the same however often it is rebuilt.
+ * birth rule on a stream seeded by `horseId`, the text the caller passes (the
+ * scripts make it from their seed and the foal's number), so a rebuild agrees.
  */
 export function buildLateInheritedHairBlock({ horseId, sireHair, damHair, relatedness = {} }) {
   return buildInheritedHairBlock({

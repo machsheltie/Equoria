@@ -26,7 +26,7 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
-const stamp = `s4backfill_${Date.now()}`;
+const stamp = `s4backfillTests_${Date.now()}`;
 const seed = `${stamp}seed`;
 /** What a draw is made from: the secret seed and the horse's number (Equoria-8xxnf.40). */
 const drawId = id => `${seed}:${id}`;

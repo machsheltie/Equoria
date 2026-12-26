@@ -89,8 +89,8 @@ import {
 /**
  * An existing horse's block (a backfill): a starting horse for the hair model
  * (no replay of past generations), drawn as a founder around its breed's
- * sourced priors on a stream seeded by its id, so a dry run and an apply agree
- * and a rebuild gives the same block.
+ * sourced priors on a stream seeded by `horseId`, the text the caller passes (the
+ * scripts make it from their seed and the horse's number): a rebuild gives the same.
  */
 export function buildLegacySeedHairBlock({ horseId, hairPriorScores }) {
   return buildFoundationHairBlock({
@@ -439,13 +439,13 @@ export function awaitsParentTendencies(stored) {
  * the same inheritance rule as at birth (parents' average plus the birth
  * variation per tendency). Parents' tendencies are fixed for life, so the
  * centre is the one the foal would have had at birth. Deterministic: each
- * draw comes from a hash of the foal's id, the trait and the model version, so
- * the dry run and the apply agree. A parent still without a current record
- * leaves the foal quarantined. The pigment block is the pigment backfill's
- * (buildLateInheritedPigmentBlock: its seeded stream, and `relatedness`, the
- * parents' inbreeding coefficients, for the Mendelian sampling). It carries
- * no ordinary-white block: the markings backfill adds that block from the
- * horse's own words (Equoria-8xxnf.13).
+ * draw comes from a hash of `horseId` (the text the caller passes, made from the
+ * script's seed and the foal's number), the trait and the model version. A parent
+ * still without a current record leaves the foal quarantined. The pigment block is
+ * the pigment backfill's (buildLateInheritedPigmentBlock: its seeded stream, and
+ * `relatedness`, the parents' inbreeding coefficients, for the Mendelian sampling).
+ * It carries no ordinary-white block: the markings backfill adds that block from
+ * the horse's own words (Equoria-8xxnf.13).
  *
  * @param {{ horseId: number, sireTendencies: unknown, damTendencies: unknown,
  *   relatedness?: { sireInbreeding?: number, damInbreeding?: number },
@@ -552,7 +552,7 @@ function evidenceBounds(evidence, mean) {
 
 /**
  * A horse that existed before slice 4 (the backfill). Deterministic: the draws
- * come from a hash of the horse id, the trait and the model version.
+ * come from a hash of `horseId` (see above), the trait and the model version.
  *   - bayBlackDistribution: the legacy A+/A/At anchor inside its band; a/a or an
  *     unreadable genotype uses the breed mean.
  *   - sooty, pangare, flaxen: a true legacy flag draws from the upper part of

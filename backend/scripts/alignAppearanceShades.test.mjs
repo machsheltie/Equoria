@@ -37,7 +37,7 @@ import { seededRng } from '../__tests__/helpers/seededRng.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 
-const stamp = `shadeAlign${Date.now()}`;
+const stamp = `shadeAlignTests${Date.now()}`;
 const seed = `${stamp}seed`;
 const ownedIds = [];
 const ownedBreedIds = [];

@@ -21,7 +21,7 @@ import { seededRng } from '../__tests__/helpers/seededRng.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 
-const stamp = `shadeNamed${Date.now()}`;
+const stamp = `shadeNamedTests${Date.now()}`;
 const seed = `${stamp}seed`;
 const ownedIds = [];
 let morgan;

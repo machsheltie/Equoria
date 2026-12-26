@@ -168,8 +168,8 @@ export function awaitsParentPigment(block) {
 
 /**
  * Such a foal's block once both parents have current blocks (the backfill):
- * the birth rule with draws seeded from the foal's id, so a dry run and an
- * apply agree.
+ * the birth rule with draws seeded from `horseId`, the text the caller passes
+ * (the scripts make it from their seed and the foal's number).
  */
 export function buildLateInheritedPigmentBlock({
   horseId,
@@ -381,7 +381,8 @@ export function buildNamedPigmentBlock({ phenotype, rabicanoPrevalence, pigmentP
 
 /**
  * A horse that existed before this slice (the backfill). Deterministic per
- * horse id; drawn like a new horse's block, but around the population averages.
+ * `horseId` (see above); drawn like a new horse's block, but around the
+ * population averages.
  *
  * @param {{ horseId: number, phenotype: unknown, rabicanoPrevalence?: unknown }} input
  * @returns {object} the block; never throws

@@ -399,8 +399,8 @@ function horseSources(horseId, purpose) {
 
 /**
  * A waiting foal once both parents have current blocks (the backfill): the
- * birth rule with draws seeded from the foal's id, so a dry run and an apply
- * agree.
+ * birth rule with draws seeded from `horseId`, the text the caller passes (the
+ * scripts make it from their seed and the foal's number).
  */
 export function buildLateInheritedOrdinaryWhite({ horseId, relatedness = {}, ...input }) {
   return inherited({ ...input, relatedness, ...horseSources(horseId, 'lateInherited') });
@@ -409,8 +409,8 @@ export function buildLateInheritedOrdinaryWhite({ horseId, relatedness = {}, ...
 /**
  * A horse that existed before this slice (the backfill): breed priors,
  * conditioned on the words it shows, every region 'legacyInferred'.
- * Deterministic per horse id. A horse with no readable words is quarantined
- * (nothing is guessed).
+ * Deterministic per `horseId` (see above). A horse with no readable words is
+ * quarantined (nothing is guessed).
  *
  * @param {{ horseId: number, markingBias?: unknown, colorGenotype?: unknown, phenotype: unknown }} input
  * @returns {{ ordinaryWhite: object, development: object|null }} never throws

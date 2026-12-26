@@ -39,7 +39,7 @@ import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
 const curlyBreedName = 'American Bashkir Curly';
 const memoryGuardBytes = 1.5 * 1024 ** 3;
-const stamp = `horseCurls${Date.now()}`;
+const stamp = `horseCurlsTests${Date.now()}`;
 const scriptPath = fileURLToPath(new URL('./draw-existing-horse-curls.mjs', import.meta.url));
 const ownedIds = [];
 const breeds = {};

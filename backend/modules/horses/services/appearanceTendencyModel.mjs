@@ -148,8 +148,8 @@ export function cryptoRandom() {
 
 /**
  * A deterministic uniform source for one horse and one tendency: successive
- * SHA-256 blocks of the horse id, the trait and the model version. A dry run
- * and an apply therefore compute the same values without storing a seed.
+ * SHA-256 blocks of `horseId` as passed, the trait and the model version. A dry
+ * run and an apply therefore compute the same values without storing a seed.
  *
  * @param {number|string} horseId
  * @param {string} trait

@@ -40,7 +40,7 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
-const stamp = `hairBackfill${Date.now()}`;
+const stamp = `hairBackfillTests${Date.now()}`;
 const ids = {};
 const extraHorseIds = [];
 const extraUserIds = [];
