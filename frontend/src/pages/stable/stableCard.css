@@ -99,7 +99,7 @@
   color: var(--text-primary);
   font-family: var(--font-body);
   text-decoration: none;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--duration-fast) ease;
 }
 
 .stable-card:hover {
@@ -473,6 +473,14 @@
 /* ── Forced colors (Windows contrast themes) ───────────────────────── */
 
 @media (forced-colors: active) {
+  /* The theme picks the color of lines and words to go with its own ground. */
+  .stable-card,
+  .stable-card--winner,
+  .stable-card__pill,
+  .stable-card__mark {
+    background: Canvas;
+  }
+
   .stable-card__dots::before,
   .stable-card__lit::before,
   .stable-card__label::before,
