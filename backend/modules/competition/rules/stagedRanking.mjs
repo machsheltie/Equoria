@@ -48,3 +48,26 @@ export function stagedRankingProblem(ranking) {
   // n distinct placements, each within 1..n, are exactly 1..n.
   return null;
 }
+
+/**
+ * The saved ranking of a held Parade whose places are final (owner ruling Q-DESK-482;
+ * Equoria-p23de), or null. runHeldParade marks every row `recorded` as it saves them. When the
+ * server stops before the payout, the next run pays these places as they stand: a horse deleted
+ * since does not make it score the field again, as it does for a ranking that is not recorded.
+ *
+ * @param {unknown} ranking - Show.stagedOrdering as read.
+ * @param {Array<{ horseId: number }>} entries - the show's entries now; each must be ranked.
+ * @returns {Array<object>|null}
+ */
+export function recordedRanking(ranking, entries) {
+  if (
+    !Array.isArray(ranking) ||
+    ranking.length === 0 ||
+    !ranking.every(member => member?.recorded === true) ||
+    stagedRankingProblem(ranking)
+  ) {
+    return null;
+  }
+  const rankedHorseIds = new Set(ranking.map(member => member.horseId));
+  return entries.every(entry => rankedHorseIds.has(entry.horseId)) ? ranking : null;
+}

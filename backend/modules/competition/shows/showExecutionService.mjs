@@ -59,6 +59,7 @@ import {
 // so the awards run INSIDE the per-entry tx below without a nested transaction.
 import { awardPlacementProgression } from '../services/competitionAwards.mjs';
 import { isThemeShow, paradePlacementAwardOptions } from '../rules/competitionRewards.mjs';
+import { recordedRanking } from '../rules/stagedRanking.mjs';
 import {
   buildRiddenResultRow,
   recordProgressionOnResult,
@@ -376,8 +377,10 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
   // it is replayed VERBATIM below — recovery pays exactly the placements
   // scored at the original claim, never a re-roll. NULL/invalid staging
   // (fresh show, or a stranding predating the staging migration) scores
-  // fresh; readStagedOrdering carries the JSONB shape guards.
-  const replayed = readStagedOrdering(show, show.entries);
+  // fresh; readStagedOrdering carries the JSONB shape guards. Places a held Parade recorded
+  // are replayed whoever is gone since (Equoria-p23de).
+  const recorded = recordedRanking(show.stagedOrdering, show.entries);
+  const replayed = recorded ?? readStagedOrdering(show, show.entries);
   let scored = null;
   if (!replayed) {
     // Equoria-h80q4 (Q-DESK-482): a Parade with broken core data is never scored on an invented
@@ -404,7 +407,12 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
     return { executed: false, failures: [] };
   }
 
-  return settleClaimedRiddenShow(show, claimedOrdering, { now, scoreRng, statGainRng });
+  return settleClaimedRiddenShow(show, claimedOrdering, {
+    now,
+    scoreRng,
+    statGainRng,
+    recorded: recorded !== null,
+  });
 }
 
 /**

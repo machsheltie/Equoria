@@ -287,6 +287,8 @@ export async function runHeldParade(showId, { now, scoreRng }) {
       now: new Date(hold.heldAt),
     }).map(staged => ({
       ...staged,
+      // These places are final, whoever is gone at the next run (Equoria-p23de, recordedRanking).
+      recorded: true,
       ...runFactsByHorseId.get(staged.horseId),
       ...(repairedByHorseId.has(staged.horseId)
         ? {
