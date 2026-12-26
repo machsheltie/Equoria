@@ -15,6 +15,7 @@ import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { showNameMaxLength } from '@/constants/showTextLimits';
 import CreateShowDialog from '../CreateShowDialog';
 import { server } from '@/test/msw/server';
 
@@ -268,5 +269,21 @@ describe('CreateShowDialog (Equoria-oey96.13)', () => {
     await user.click(screen.getByRole('button', { name: /^host show/i }));
     expect(await screen.findByText(/at least two characters/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/show name/i)).toBeInTheDocument();
+  });
+
+  it('takes a pasted show name up to the length the server allows, and no longer', async () => {
+    const world = newWorld();
+    stage(world);
+    const user = userEvent.setup();
+    renderDialog();
+
+    const nameBox = await screen.findByLabelText(/show name/i);
+    await user.click(nameBox);
+    await user.paste('N'.repeat(100));
+    expect(nameBox).toHaveValue('N'.repeat(100));
+
+    await user.clear(nameBox);
+    await user.paste('N'.repeat(101));
+    expect(nameBox).toHaveValue('N'.repeat(showNameMaxLength));
   });
 });

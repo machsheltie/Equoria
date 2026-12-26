@@ -26,6 +26,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { FormField, Input, NumberInput, Select } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
+import { showNameMaxLength } from '@/constants/showTextLimits';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDisciplines } from '@/hooks/api/useCompetitions';
 import { useCreateShow, useShowHosting } from '@/hooks/api/useShowHosting';
@@ -143,7 +144,7 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
                   <Input
                     {...field}
                     value={name}
-                    maxLength={60}
+                    maxLength={showNameMaxLength}
                     autoComplete="off"
                     onChange={(e) => setName(e.target.value)}
                   />
