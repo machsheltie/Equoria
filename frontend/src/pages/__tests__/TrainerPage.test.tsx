@@ -382,3 +382,112 @@ describe('TrainerPage — star level only (owner ruling q229, Equoria-wmjc0)', (
     );
   });
 });
+
+describe('TrainerPage — who trains the horse is not known yet (Equoria-hxt2t)', () => {
+  const unknown = /We couldn't check who trains this horse now/;
+  const adaTrainsComet = () =>
+    HttpResponse.json({
+      success: true,
+      data: [
+        {
+          id: 1,
+          trainerId: 44,
+          trainerName: 'Ada Finch',
+          horseId: 9,
+          horseName: 'Comet',
+          isActive: true,
+        },
+      ],
+    });
+  async function openDialog() {
+    const user = userEvent.setup();
+    renderAt('/trainers/10?horseId=9');
+    await user.click(await screen.findByTestId('assign-trainer-button'));
+    return { user, dialog: await screen.findByTestId('assign-trainer-dialog') };
+  }
+
+  it('while it is read the button is off and says why, then who is replaced is announced', async () => {
+    stubReads();
+    let open = () => {};
+    const reading = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    server.use(
+      http.get(ASSIGN, async () => {
+        await reading;
+        return adaTrainsComet();
+      })
+    );
+    const { dialog } = await openDialog();
+    const status = within(dialog).getByRole('status');
+    expect(status).toHaveTextContent('Checking who trains this horse...');
+    expect(within(dialog).getByTestId('confirm-assign-button')).toBeDisabled();
+
+    open();
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Now with Ada Finch, who will be replaced')
+    );
+    // The same element said both, so a screen reader hears the change.
+    expect(within(dialog).getByRole('status')).toBe(status);
+    expect(within(dialog).getByTestId('confirm-assign-button')).toBeEnabled();
+  });
+
+  it('when the read fails it says so, offers Try Again, and does not stand in the way', async () => {
+    stubReads();
+    let calls = 0;
+    server.use(
+      http.get(ASSIGN, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 500 })
+          : adaTrainsComet();
+      })
+    );
+    const { user, dialog } = await openDialog();
+    expect(await within(dialog).findByText(unknown)).toHaveTextContent(
+      'If it has a trainer, they will be replaced.'
+    );
+    expect(within(dialog).getByTestId('confirm-assign-button')).toBeEnabled();
+    expect(within(dialog).queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Try Again' }));
+    expect(
+      await within(dialog).findByText('Now with Ada Finch, who will be replaced')
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(unknown)).not.toBeInTheDocument();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('a refused hire reads the lists again', async () => {
+    stubReads();
+    const reads = { offers: 0, assignments: 0, horses: 0 };
+    server.use(
+      http.get(MARKETPLACE, () => {
+        reads.offers += 1;
+        return undefined;
+      }),
+      http.get(ASSIGN, () => {
+        reads.assignments += 1;
+        return HttpResponse.json({ success: true, data: [] });
+      }),
+      http.get(HORSES, () => {
+        reads.horses += 1;
+        return undefined;
+      }),
+      http.post(HIRE, () =>
+        HttpResponse.json(
+          { success: false, message: 'RAW-SERVER-TEXT', code: 'horseRetired' },
+          { status: 400 }
+        )
+      )
+    );
+    const user = userEvent.setup();
+    renderAt('/trainers/offers/mk-1?horseId=9');
+    await user.click(await screen.findByTestId('assign-trainer-button'));
+    const confirm = await screen.findByTestId('confirm-assign-button');
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(reads).toEqual({ offers: 1, assignments: 1, horses: 1 });
+    await user.click(confirm);
+    await waitFor(() => expect(reads).toEqual({ offers: 2, assignments: 2, horses: 2 }));
+  });
+});

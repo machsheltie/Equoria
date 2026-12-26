@@ -252,3 +252,36 @@ describe('MyTrainersDashboard: a trainer with many horses (Equoria-sriba)', () =
     expect(alert).not.toHaveTextContent(/highlighted|RAW-SERVER-TEXT/i);
   });
 });
+
+describe('MyTrainersDashboard: a list that fails to load again (Equoria-hxt2t)', () => {
+  it('a refusal followed by a failed read keeps the picker, the reason and the cards', async () => {
+    const user = show();
+    let refused = false;
+    const busy = () =>
+      HttpResponse.json({ success: false, message: 'RAW-SERVER-TEXT' }, { status: 429 });
+    server.use(
+      http.post(`${base}/api/v1/trainers/assignments`, () => {
+        refused = true;
+        return HttpResponse.json(
+          { success: false, message: 'RAW-SERVER-TEXT', code: 'horseRetired' },
+          { status: 400 }
+        );
+      }),
+      http.get(`${base}/api/v1/trainers/user/${userId}`, () => (refused ? busy() : undefined)),
+      http.get(`${base}/api/v1/trainers/assignments`, () => (refused ? busy() : undefined))
+    );
+    const picker = await openPicker(user);
+    await user.click(within(picker).getByRole('button', { name: /Sable/ }));
+
+    const notice = await screen.findByText("The newest list of your trainers didn't load.");
+    expect(within(picker).getByRole('alert')).toHaveTextContent(/Retired horses/);
+    expect(screen.getByTestId('trainer-card-10')).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load your trainers")).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    refused = false;
+    await user.click(await screen.findByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(notice).not.toBeInTheDocument());
+    expect(document.body).not.toHaveFocus();
+  });
+});
