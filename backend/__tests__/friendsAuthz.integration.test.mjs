@@ -251,9 +251,11 @@ describe('a block', () => {
 
 describe('the quiet no (Q-DESK-1030 A)', () => {
   const perCall = ['date', 'etag', 'set-cookie', 'x-request-id'];
-  const isPerCall = name => perCall.includes(name) || /^(x-)?ratelimit/.test(name);
+  // Clocks and memory gauges of the server, which no two calls share.
+  const gauges = /^x-(memory|processing-time|response-time|timestamp|resources)/;
+  const isPerCall = name => perCall.includes(name) || /^(x-)?ratelimit/.test(name) || gauges.test(name);
 
-  /** A whole answer, with the names and the moment of a new ask taken out. */
+  /** A whole answer, with the names, an id the asker sent, and the moment of a new ask taken out. */
   function plain(res, names, requestedAt) {
     let text = res.text;
     names.forEach((name, index) => {
@@ -293,7 +295,7 @@ describe('the quiet no (Q-DESK-1030 A)', () => {
     },
     'blocking and unblocking': {
       codes: [200, 200, 403, 200, 200, 409, 409],
-      steps: [setBlock, list, ask, clearBlock, list, ask, withdraw],
+      steps: [(asker, asked) => setBlock(asker, asked), list, ask, clearBlock, list, ask, withdraw],
     },
     'answering or removing it themselves': {
       codes: [409, 409, 200, 200],
@@ -335,7 +337,8 @@ describe('the quiet no (Q-DESK-1030 A)', () => {
       expect(answers.map(res => res.status)).toEqual(codes);
       expect(events).toEqual([]);
       expect(await noticesOf(asker)).toEqual([]);
-      const names = [asked, asker, extra, ...others].map(player => player.username);
+      // The block routes answer with the id the asker sent them.
+      const names = [asked, asker, extra, ...others].map(player => player.username).concat(asked.id);
       outcomes.push(answers.map(res => plain(res, names, requestedAt)));
     }
     expect(outcomes[1]).toEqual(outcomes[0]);
