@@ -269,6 +269,28 @@ describe('StaffServerHealth: scheduled jobs and live connections (q158)', () => 
     ).toBeInTheDocument();
   });
 
+  it('says when the server was too busy to start a job on time (Equoria-k8gaf)', async () => {
+    const foaling = jobHealth.jobs.foaling;
+    const [lastRun] = foaling.recentRuns;
+    const late = { ...lastRun, id: 42, status: 'skipped-late', errorsCount: null };
+    stubAll({
+      health: () =>
+        HttpResponse.json({
+          jobHealth: {
+            ...jobHealth,
+            jobs: { ...jobHealth.jobs, foaling: { ...foaling, recentRuns: [late] } },
+          },
+        }),
+    });
+    const { container } = renderPanel();
+
+    const foals = await screen.findByRole('listitem', { name: 'Foals being born' });
+    expect(
+      within(foals).getByText(/: skipped, because the server was too busy to start it on time$/)
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toContain('skipped-late');
+  });
+
   it('shows an unnamed job by its own name rather than hiding it', async () => {
     stubAll({
       status: () =>
