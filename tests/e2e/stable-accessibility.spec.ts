@@ -11,6 +11,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { gameCalendarDate } from '../../backend/utils/gameTime.mjs';
 import {
   assertNoCriticalA11yViolations,
+  faintSigns,
   focusedStop,
   sampledContrast,
   type FocusedStop,
@@ -183,6 +184,32 @@ for (const size of [wide, phone]) {
     }
   });
 }
+
+test('a chosen choice that finds no horse keeps its gold words under the pointer', async ({
+  page,
+}) => {
+  await page.setViewportSize(wide);
+  await stablePageApp(page, answers());
+  // No Unpainted needs care.
+  await page.goto('/?health=needsCare&breed=Unpainted&refine=open');
+  const chosen = page
+    .locator('.refine-choice[data-none]:has(:checked)')
+    .filter({ hasText: 'Needs care' });
+  await expect(chosen).toHaveCount(1);
+  const colors = () =>
+    chosen.evaluate(async (choice) => {
+      // The colors fade into each other: read them once they have settled.
+      const fades = choice.getAnimations({ subtree: true });
+      await Promise.all(fades.map((fade) => fade.finished));
+      return [choice, choice.querySelector('.refine-choice__count')!].map(
+        (part) => getComputedStyle(part).color
+      );
+    });
+  await page.mouse.move(0, 0);
+  const away = await colors();
+  await chosen.hover();
+  expect(await colors()).toEqual(away);
+});
 
 /**
  * Whether the screen changes around what holds the keyboard when it lets go: a ring may
@@ -477,6 +504,27 @@ test.describe('in a contrast theme of Windows', () => {
       expect(lines.length).toBeGreaterThan(3);
       expect(lines.slice(1), 'a line between the rows').not.toContain(false);
     });
+  }
+
+  // The theme recolors words and edges, but not the lines inside a drawing. These three
+  // hold every sign the page has.
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [size, name] of [
+      [wide, 'cards'],
+      [wide, 'list'],
+      [phone, 'cards'],
+      [phone, 'list'],
+      [phone, 'care sheet open'],
+    ] as const) {
+      const state = states.find((one) => one.name === name)!;
+      test(`${theme}, ${name}: every sign stands out from its ground, at ${screenName(size)}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+        await reach(page, state, size);
+        expect(await faintSigns(page, state.covers ?? '.stable-page')).toEqual([]);
+      });
+    }
   }
 });
 
