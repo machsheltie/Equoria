@@ -162,6 +162,12 @@
   color: var(--text-muted);
 }
 
+/* On the lit ground under the pointer the dimmed words would be 3.6:1. */
+.refine-choice[data-none]:hover,
+.refine-choice[data-none]:hover .refine-choice__count {
+  color: var(--refine-words);
+}
+
 .refine-choice:has(:checked) {
   background: linear-gradient(0deg, var(--refine-gilt) 0 2px, transparent 2px), var(--refine-lit);
   color: var(--gold-bright);

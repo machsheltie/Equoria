@@ -403,7 +403,7 @@
 .roster-ledger__crest {
   color: var(--stable-name);
   font-family: var(--font-entity);
-  font-size: 1rem;
+  font-size: calc(var(--roster-ledger-picture) * 8 / 15); /* the arch does not grow with the text */
   font-synthesis: none;
   line-height: 1;
   transform: translateY(2px); /* the arch is narrow at the top */

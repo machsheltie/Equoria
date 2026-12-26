@@ -228,3 +228,10 @@
     margin-inline: 1.5rem;
   }
 }
+
+@media (forced-colors: active) {
+  /* The theme picks the color of lines and words to go with its own ground. */
+  .stable-page {
+    background: Canvas;
+  }
+}
