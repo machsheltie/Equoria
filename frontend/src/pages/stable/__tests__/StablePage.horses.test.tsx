@@ -81,16 +81,22 @@ describe('Refine', () => {
       temperament: 'Spirited',
       lastFedDate: null,
     }),
-    horse(3, 'Cedar', { ageYears: 22, temperament: 'Calm', displayedHealth: 'Fair' }),
+    horse(3, 'Cedar', {
+      ageYears: 22,
+      temperament: 'Calm',
+      displayedHealth: 'Fair',
+      healthStatus: 'Fair',
+    }),
     horse(4, 'Dune', { breed: { id: 2, name: 'Arabian' }, temperament: 'Spirited' }),
   ];
-  const assignments = [1, 4].map((horseId) => ({
+  // Tobias rides Aster and Dune, and no longer rides Cedar.
+  const assignments = [1, 3, 4].map((horseId) => ({
     id: horseId,
     riderId: 7,
     horseId,
     horseName: '',
     riderName: 'Tobias',
-    isActive: true,
+    isActive: horseId !== 3,
   }));
 
   it('narrows by breed, age, health and care, temperament and rider, together too', async () => {
@@ -119,6 +125,9 @@ describe('Refine', () => {
     await clear();
     await user.click(refine.getByRole('radio', { name: 'Needs care' }));
     await names('Birch');
+    await clear();
+    await user.click(refine.getByRole('radio', { name: 'Fair' }));
+    await names('Cedar');
     await clear();
     await pick('Temperament', /^Spirited/);
     await names('Birch', 'Dune');

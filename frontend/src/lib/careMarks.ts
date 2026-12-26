@@ -48,11 +48,11 @@ function daysSince(date: unknown, now: number, dayOf: (_time: number) => number)
 }
 
 /** Eastern days since a feeding, grooming or shoeing; null when there is none to read. */
-export const careDays = (moment: unknown, now: number = Date.now()) =>
+const careDays = (moment: unknown, now: number = Date.now()) =>
   daysSince(moment, now, gameDayIndex);
 
 /** Eastern days since a vet visit, which is stored as a calendar date. */
-export const vetDays = (date: unknown, now: number = Date.now()) =>
+const vetDays = (date: unknown, now: number = Date.now()) =>
   daysSince(date, now, calendarDateDayIndex);
 
 function reasonWords(kind: CareKind, days: number | null): string {

@@ -1,13 +1,13 @@
 /**
  * RefineControls — the five filters, and nothing but them (Equoria-1sx3d.8;
- * Q-DESK-849 A), with the order and the search where Refine Roster holds them.
+ * Q-DESK-849 A), with the search where Refine Roster holds it.
  *
  * Age and health are written out; breed, temperament and rider are drop-downs.
  * Each choice says how many horses it would leave. One that leaves none is
  * dimmed and still works, so the player can always see what to undo.
  */
 import React from 'react';
-import { horseSortOptions, type RosterChoices, type RosterFilterKey } from '@/lib/rosterOrder';
+import type { RosterChoices, RosterFilterKey } from '@/lib/rosterOrder';
 import type { RefineOption } from '@/lib/rosterRefine';
 
 export interface RefineControlsProps {
@@ -16,8 +16,6 @@ export interface RefineControlsProps {
   options: Record<RosterFilterKey, RefineOption[]>;
   /** Off until the horses are read: a count is then a dash, never 0. */
   isCounted: boolean;
-  /** Portrait's order. The Ledger is sorted by its headings. */
-  hasOrder: boolean;
   /** Phones only: a computer has the search beside the tabs. */
   hasSearch: boolean;
   /** Riders are read on their own: still coming, failed, or in. */
@@ -118,7 +116,6 @@ export function RefineControls({
   onChange,
   options,
   isCounted,
-  hasOrder,
   hasSearch,
   riders,
   children,
@@ -160,15 +157,6 @@ export function RefineControls({
               onChange={(event) => onChange({ ...choices, search: event.target.value })}
             />
           </div>
-        )}
-        {hasOrder && (
-          <RefineSelect
-            label="Order"
-            isShort
-            value={choices.order}
-            options={horseSortOptions}
-            onChange={(order) => onChange({ ...choices, order })}
-          />
         )}
         <RefineSelect label="Breed" {...listField('breed')} />
       </div>

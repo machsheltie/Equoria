@@ -4,8 +4,7 @@
  * ## Ownership split (see docs/design-system/DECISIONS.md §1)
  *
  * - **Shell** (`DashboardLayout`, line 100): owns the outer application-width
- *   constraint (`max-w-[1440px] mx-auto`), horizontal gutters (`px-4 md:px-8`),
- *   and the gap between the main content column and the aside panel.
+ *   constraint (`max-w-[1440px] mx-auto`), and horizontal gutters (`px-4 md:px-8`).
  *   PageContainer MUST NOT add `px-*` classes — gutters already exist.
  *
  * - **PageContainer** (this file): constrains *content measure* within the

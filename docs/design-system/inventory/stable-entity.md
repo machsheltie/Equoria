@@ -29,7 +29,7 @@ stable life—not database inspection.
 ## Current implementation map
 
 - Routed pages and focused sections live in `frontend/src/pages/`, especially
-  `HorseDetailPage.tsx`, `FoalDetailPage.tsx`, `StableView.tsx`, and
+  `HorseDetailPage.tsx`, `FoalDetailPage.tsx`, `pages/stable/`, and
   `pages/horse-detail/`.
 - Reusable horse presentation lives under `frontend/src/components/horse/`
   and related feature directories.

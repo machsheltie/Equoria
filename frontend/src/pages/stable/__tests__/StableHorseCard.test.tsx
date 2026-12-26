@@ -324,6 +324,22 @@ describe('the horse in the arch', () => {
     expect(container.querySelector('.stable-arch__crest')).toHaveTextContent('S');
   });
 
+  it.each([
+    ['’Tis Élan', 'T'],
+    ['élan', 'É'],
+    ['42nd Street', '4'],
+    ['★', ''],
+  ])('puts the first letter or number of %s on the crest, unspoken', (name, initial) => {
+    const { container } = renderCard({
+      name,
+      imageUrl: undefined,
+      breed: { id: 9, name: 'Shire' },
+    });
+    const crest = container.querySelector('.stable-arch__crest');
+    expect(crest?.textContent).toBe(initial);
+    expect(crest?.closest('[aria-hidden="true"]')).toBeInTheDocument();
+  });
+
   it('is her initial when the picture does not load', () => {
     const { container } = renderCard();
     fireEvent.error(picture(container)!);

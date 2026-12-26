@@ -15,6 +15,7 @@ import {
   fails,
   nowSays,
   go,
+  horse,
   open,
   panel,
   screenIs,
@@ -157,6 +158,25 @@ describe('inside a list from a link (Equoria-7ho8q.4)', () => {
 
     await user.click(tab('Colts'));
     expect(panel()).toHaveTextContent('The one horse on this list is waiting under All.');
+  });
+
+  it.each([
+    ['needs-care', 'Everyone is looked after for now.'],
+    ['can-train', 'No horse is ready to train right now.'],
+    ['breedable-mares', 'No mare is ready to breed right now.'],
+  ])('%s: a finished list says so on a tab and under a search too', async (show, words) => {
+    const user = userEvent.setup();
+    serve({ horses: [horse(1, 'Aster')], trainable: [{ id: 1, canTrain: false }] });
+    open(`/?show=${show}`);
+    expect(await screen.findByText(words)).toBeInTheDocument();
+
+    await user.click(tab('Mares'));
+    expect(panel()).toHaveTextContent(words);
+    expect(panel()).not.toHaveTextContent(/match/);
+
+    await user.type(screen.getByRole('searchbox', { name: 'Find a horse' }), 'as');
+    expect(panel()).toHaveTextContent(words);
+    expect(panel()).not.toHaveTextContent(/match/);
   });
 
   it('claims no work done for a stable with no horses', async () => {

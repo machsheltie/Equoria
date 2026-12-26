@@ -117,8 +117,8 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
     });
 
     // Equoria-55bo.5/.6: each horse carries a lightweight `latestEvent` (its most
-    // recent competition result, for NarrativeChip.deriveLatestChapter) and its
-    // real 1st-place count (GoldBorderFrame, Spec 11.3.13). Both are read for the
+    // recent competition result) and its real 1st-place count (the gold edge of a
+    // champion's card, Spec 11.3.13). Both are read for the
     // whole page at once, without the rest of the history (Equoria-90smo).
     const { newestByHorse, winsByHorse } = await getResultSummariesForHorses(horses.map(h => h.id));
 
@@ -142,8 +142,7 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
           ...breedingStateFields(h, pendingByDam.get(h.id) ?? null, {
             viewerOwns: h.userId === req.user.id,
           }),
-          // Explicit null (not undefined) so the frontend key always exists
-          // and deriveLatestChapter can branch on its presence.
+          // Explicit null (not undefined) so the frontend key always exists.
           latestEvent: newest
             ? {
                 type: 'competition',

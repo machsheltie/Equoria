@@ -1,9 +1,9 @@
 /**
  * GET /api/v1/horses — latestEvent exposure on list endpoint (Equoria-55bo.5)
  *
- * NarrativeChip's deriveLatestChapter (Spec 11.3.12) wants to surface the
- * richest narrative — a recent competition result ("Won 2nd place in
- * yesterday's show") — without an N+1 per-card fetch. This test asserts the
+ * Spec 11.3.12 asks for the richest narrative — a recent competition result
+ * ("Won 2nd place in yesterday's show") — without an N+1 per-card fetch. This
+ * test asserts the
  * list endpoint attaches a lightweight `latestEvent` summary built from the
  * horse's most-recent CompetitionResult, batched (one query for the page).
  *

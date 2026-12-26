@@ -696,6 +696,22 @@ describe('the first visits', () => {
     expect(screen.queryByText('Getting Started')).not.toBeInTheDocument();
   });
 
+  it.each(['Train Your Horse', 'Enter a Competition', 'Hire a Groom'])(
+    'take the first-day card away once %s is followed',
+    async (words) => {
+      const user = userEvent.setup();
+      firstDay();
+      serve();
+      open();
+      const started = within(await screen.findByRole('region', { name: 'Getting Started' }));
+      await user.click(started.getByRole('link', { name: new RegExp(`^${words}`) }));
+      expect(screen.getByText('Elsewhere')).toBeInTheDocument();
+      await go('/');
+      await allCards();
+      expect(screen.queryByText('Getting Started')).not.toBeInTheDocument();
+    }
+  );
+
   it.each([
     ['the horses of an open barn', '/?barn=20', fiveHorses(), () => panel()],
     [

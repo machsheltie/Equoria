@@ -452,8 +452,8 @@ for (const viewport of viewports) {
 //     non-2xx handler (apiClient.ts:196-207) which surfaces errorData.message.
 //   HUB · empty/error   / (dashboard) — intercept GET **/api/v1/horses* (useHorses →
 //     GET /api/v1/horses?t=… cache-bust; match the path). Empty ([]) →
-//     [data-testid="empty-state-first-use"] (Index.tsx:398; EmptyState.tsx:269). 500 →
-//     <ErrorCard title="Unable to Load Horses"> role="alert" (Index.tsx:392; ErrorCard.tsx:51).
+//     "Your stalls are ready" (StablePage.tsx). 500 → "Your horses could not be
+//     loaded" (StablePage.tsx).
 //     GAP: /world (WorldHubPage.tsx) is a STATIC location grid (no fetch) — the hub's
 //     non-normal UI lives on / (dashboard), not /world.
 //   MARKETPLACE-ECONOMY · empty/error   /inventory — intercept GET **/api/v1/inventory

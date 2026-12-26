@@ -15,7 +15,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { lockBodyScroll } from '@/components/ui/dialogPresence';
 import type { HorseCardData } from '@/lib/api-client';
 import type { RiderAssignment } from '@/lib/api/types';
-import type { RosterChoices, RosterMode } from '@/lib/rosterOrder';
+import type { RosterChoices } from '@/lib/rosterOrder';
 import {
   clearRosterChoices,
   narrowRoster,
@@ -49,11 +49,8 @@ export interface RefineRosterProps {
   /** Every horse the player has: the choices come from these. Both are undefined
    *  until the horses are read, and nothing is then counted as 0. */
   stable: HorseCardData[] | undefined;
-  mode: RosterMode;
   /** Whether there is room for the board, where the page decides that itself. */
   hasBoardRoom?: boolean;
-  /** The page sorts from its own control, so no Order is offered here. */
-  sortsElsewhere?: boolean;
   choices: RosterChoices;
   onChange: (choices: RosterChoices) => void;
   /** Undefined until the riders have been read. */
@@ -105,17 +102,9 @@ type PresentationProps = Omit<RefineRosterProps, 'open' | 'hasBoardRoom'> & {
 const noHorses: HorseCardData[] = [];
 
 function useControls(
-  {
-    stable,
-    horses,
-    assignments,
-    mode,
-    sortsElsewhere,
-    ridersFailed,
-    onRetryRiders,
-  }: PresentationProps,
+  { stable, horses, assignments, ridersFailed, onRetryRiders }: PresentationProps,
   choices: RosterChoices
-): Pick<RefineControlsProps, 'choices' | 'options' | 'isCounted' | 'hasOrder' | 'riders'> {
+): Pick<RefineControlsProps, 'choices' | 'options' | 'isCounted' | 'riders'> {
   const options = React.useMemo(
     () => refineOptions(stable ?? noHorses, horses ?? noHorses, choices, assignments),
     [stable, horses, choices, assignments]
@@ -124,7 +113,6 @@ function useControls(
     choices,
     options,
     isCounted: horses !== undefined,
-    hasOrder: mode === 'portrait' && !sortsElsewhere,
     riders: {
       status: assignments ? 'ready' : ridersFailed ? 'failed' : 'loading',
       onRetry: onRetryRiders,

@@ -458,9 +458,7 @@ export function StableTools({
           barn={rosterBarnWords(view.barn, barnName)}
           horses={horses}
           stable={stable}
-          mode={view.mode}
           hasBoardRoom={isPanel}
-          sortsElsewhere
           choices={choices}
           onChange={view.setChoices}
           assignments={view.riderAssignments}

@@ -34,7 +34,7 @@ export function RosterNoMatch({
 
   const change = (next: RosterChoices) => {
     // The pressed button leaves with this message: keep the place in the page.
-    const panel = aisle.current?.closest<HTMLElement>('.roster-panel, [role="tabpanel"]');
+    const panel = aisle.current?.closest<HTMLElement>('[role="tabpanel"]');
     if (panel && !panel.hasAttribute('tabindex')) panel.tabIndex = -1;
     panel?.focus({ preventScroll: true });
     onChange(next);
