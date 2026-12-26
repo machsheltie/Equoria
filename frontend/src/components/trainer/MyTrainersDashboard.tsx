@@ -18,7 +18,7 @@
  * Mirrors MyRidersDashboard.tsx for the Trainer System.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { GraduationCap, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { SkeletonBase } from '@/components/ui/SkeletonCard';
@@ -72,10 +72,11 @@ interface MyTrainersDashboardProps {
   onBrowseMarketplace?: () => void;
 }
 
-/** The horse just given to a trainer. */
+/** The horse just given to a trainer, and when. */
 interface Given {
   trainerId: number;
   horse: HorseToReturnTo;
+  at: number;
 }
 
 const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
@@ -100,7 +101,6 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
     isError: trainersIsError,
     error: trainersError,
     errorUpdatedAt: trainersFailedAt,
-    isFetching: trainersFetching,
     refetch: refetchTrainers,
   } = useUserTrainers(userId);
   const {
@@ -109,7 +109,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
     isError: assignmentsIsError,
     error: assignmentsError,
     errorUpdatedAt: assignmentsFailedAt,
-    isFetching: assignmentsFetching,
+    dataUpdatedAt: assignmentsReadAt,
     refetch: refetchAssignments,
   } = useTrainerAssignments();
   // Owner ruling 2026-10-28 (q222): the trainer limit comes from the server, which
@@ -127,12 +127,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
   const finalAssignments: TrainerAssignmentEntry[] = assignments ?? [];
 
   const readFailed = trainersIsError || assignmentsIsError;
-  const isGood =
-    !readFailed && !trainersFetching && !assignmentsFetching && !!trainers && !!assignments;
-  const [hasBeenGood, setHasBeenGood] = useState(false);
-  useEffect(() => {
-    if (isGood) setHasBeenGood(true);
-  }, [isGood]);
+  const hasCards = finalTrainers.length > 0 && assignments !== undefined;
 
   if (!userId || trainersLoading || assignmentsLoading) {
     return (
@@ -170,9 +165,10 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
   // — the honest error avoids the fabrication. Empty stays reachable only after
   // a successful trainers fetch (trainers is a defined array there). Retry
   // refetches both; copy comes from userMessageFor so no raw server body leaks (§3).
-  // Once both lists were good on this visit, a failed reload keeps the cards and an open
-  // picker, with its refusal, and says so above them (Equoria-hxt2t).
-  if (readFailed && !hasBeenGood) {
+  // Only for lists never read: a failed reload of saved ones keeps the cards and an open picker,
+  // with its refusal, and says so above them (Equoria-hxt2t). A saved list of nobody has no
+  // cards to keep, and "none hired" may be old: that is this error too.
+  if (readFailed && !hasCards) {
     const { message, retryable } = userMessageFor(trainersError ?? assignmentsError);
     return (
       <ErrorState
@@ -249,17 +245,18 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
       {
         onSuccess: () => {
           setPickerOpen(false);
-          setGiven({ trainerId, horse: { id: horseId, name } });
+          setGiven({ trainerId, horse: { id: horseId, name }, at: Date.now() });
         },
       }
     );
   };
 
-  // For a player who came from a horse's page. The news stays for as long as it is true: until the horse is given to someone else.
+  // For a player who came from a horse's page. The news stays until a list read after it says
+  // the horse is with someone else; a read that failed says nothing.
   const givenHolds = (trainerId: number) =>
     viewedHorseId !== undefined &&
     given?.trainerId === trainerId &&
-    (assignmentsFetching ||
+    (assignmentsReadAt <= given.at ||
       getTrainerAssignments(trainerId).some((a) => a.horseId === given.horse.id));
 
   return (

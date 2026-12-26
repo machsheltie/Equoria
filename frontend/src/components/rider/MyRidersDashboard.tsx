@@ -10,7 +10,7 @@
  * Mirrors MyGroomsDashboard.tsx for the Rider System.
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Users, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
@@ -40,6 +40,7 @@ import { getBreedName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
 import HorsePickerDialog from '@/components/common/HorsePickerDialog';
+import ListReloadNotice from '@/components/common/ListReloadNotice';
 import StaffAssignedNews from '@/components/common/StaffAssignedNews';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 
@@ -72,8 +73,13 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   // The rider the horse picker is for: kept while the picker closes.
   const [assignFor, setAssignFor] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  // The horse just given to a rider.
-  const [given, setGiven] = useState<{ riderId: number; horse: HorseToReturnTo } | null>(null);
+  // The horse just given to a rider, and when.
+  const [given, setGiven] = useState<{
+    riderId: number;
+    horse: HorseToReturnTo;
+    at: number;
+  } | null>(null);
+  const slotsRef = useRef<HTMLDivElement>(null);
   const [expandedRiderId, setExpandedRiderId] = useState<number | null>(null);
   const [expandedSection, setExpandedSection] = useState<'career' | 'discovery'>('career');
 
@@ -85,6 +91,7 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
     isLoading: ridersLoading,
     isError: ridersIsError,
     error: ridersError,
+    errorUpdatedAt: ridersFailedAt,
     refetch: refetchRiders,
   } = useUserRiders(userId);
   const {
@@ -92,7 +99,8 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
     isLoading: assignmentsLoading,
     isError: assignmentsIsError,
     error: assignmentsError,
-    isFetching: assignmentsFetching,
+    errorUpdatedAt: assignmentsFailedAt,
+    dataUpdatedAt: assignmentsReadAt,
     refetch: refetchAssignments,
   } = useRiderAssignments();
   const unassignMutation = useDeleteRiderAssignment();
@@ -107,6 +115,8 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
 
   const finalRiders = ridersData ?? ridersResponse ?? [];
   const finalAssignments = assignmentsData ?? assignmentsResponse ?? [];
+  const readFailed = !ridersData && (ridersIsError || assignmentsIsError);
+  const hasCards = finalRiders.length > 0 && assignmentsResponse !== undefined;
 
   if (!ridersData && (ridersLoading || assignmentsLoading)) {
     return (
@@ -144,7 +154,9 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   // Self-fetch path only (gated on !ridersData, like the loading gate): a
   // props-injecting parent owns the states. Retry refetches both; copy comes from
   // userMessageFor so no raw server body leaks (§3).
-  if (!ridersData && (ridersIsError || assignmentsIsError)) {
+  // Only for lists never read, or saved with nobody on them: a failed reload keeps the cards
+  // and says so above them, as My Trainers does (Equoria-hxt2t).
+  if (readFailed && !hasCards) {
     const { message, retryable } = userMessageFor(ridersError ?? assignmentsError);
     return (
       <ErrorState
@@ -208,17 +220,23 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
       {
         onSuccess: () => {
           setPickerOpen(false);
-          setGiven({ riderId, horse: { id: horse.id, name: horse.name || undefined } });
+          setGiven({
+            riderId,
+            horse: { id: horse.id, name: horse.name || undefined },
+            at: Date.now(),
+          });
         },
       }
     );
   };
 
-  // For a player who came from a horse's page. The news stays for as long as it is true: until the horse is given to someone else.
+  // For a player who came from a horse's page. The news stays until a list read after it says
+  // the horse is with someone else; a read that failed says nothing.
   const givenHolds = (riderId: number) =>
     viewedHorseId !== undefined &&
     given?.riderId === riderId &&
-    (assignmentsFetching || getRiderAssignments(riderId).some((a) => a.horseId === given.horse.id));
+    (assignmentsReadAt <= given.at ||
+      getRiderAssignments(riderId).some((a) => a.horseId === given.horse.id));
 
   // Owner ruling q173: success is the page changing (the assignment or the rider
   // card leaves once the hook refetches); a failure shows beside the control that
@@ -235,7 +253,7 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   return (
     <div className="space-y-5" data-testid="my-riders-dashboard">
       {/* Slot Counter */}
-      <div className="glass-panel flex items-center justify-between">
+      <div ref={slotsRef} tabIndex={-1} className="glass-panel flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4 text-role-muted" />
           <span className="text-sm text-role-secondary">
@@ -257,6 +275,17 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
           ))}
         </div>
       </div>
+
+      <ListReloadNotice
+        testId="my-riders-load-error"
+        message={readFailed ? "The newest list of your riders didn't load." : null}
+        failure={ridersFailedAt + assignmentsFailedAt}
+        onRetry={async () => {
+          const answers = await Promise.all([refetchRiders(), refetchAssignments()]);
+          return !answers.some((answer) => answer.isError);
+        }}
+        placeRef={slotsRef}
+      />
 
       {/* Warnings */}
       {unassignedCount > 0 && (

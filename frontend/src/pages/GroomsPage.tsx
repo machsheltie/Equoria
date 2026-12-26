@@ -54,12 +54,17 @@ const GroomsPage: React.FC = () => {
     if (canDecide && assignWindow === 'undecided') setAssignWindow(hasGroom ? 'closed' : 'open');
   }, [canDecide, assignWindow, hasGroom]);
 
-  // The groom just given that horse, for as long as it stays true.
-  const [assigned, setAssigned] = useState<{ groomId: number; groomName: string } | null>(null);
+  // The groom just given that horse, until a list read after it says otherwise: a read that
+  // failed says nothing.
+  const [assigned, setAssigned] = useState<{
+    groomId: number;
+    groomName: string;
+    at: number;
+  } | null>(null);
   const stillAssigned =
     assigned !== null &&
-    (assignments.isFetching ||
-      !assignments.data ||
+    (!assignments.data ||
+      assignments.dataUpdatedAt <= assigned.at ||
       assignments.data.some(
         (a) => a.isActive && a.foalId === horseId && a.groomId === assigned.groomId
       ));
@@ -122,7 +127,7 @@ const GroomsPage: React.FC = () => {
           onClose={() => setAssignWindow('closed')}
           horseId={Number(horse.id)}
           horseName={String(horse.name ?? '')}
-          onAssignmentComplete={setAssigned}
+          onAssignmentComplete={(groom) => setAssigned({ ...groom, at: Date.now() })}
           availableGrooms={grooms}
         />
       )}

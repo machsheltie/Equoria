@@ -181,13 +181,14 @@
   padding: var(--space-3) var(--space-4);
 }
 
-/* Whom a second hire for this horse would replace. */
-.returning-staff__replaces {
+/* Who trains the chosen horse, and whom a hire would replace. */
+.returning-staff__present-trainer {
   color: var(--text-primary);
 }
 
-.returning-staff__replaces:empty {
-  display: none;
+/* Takes no room while empty. Never display: none, or screen readers miss its first words. */
+.returning-staff__present-trainer:empty {
+  position: absolute;
 }
 
 .returning-staff__gone-horse {

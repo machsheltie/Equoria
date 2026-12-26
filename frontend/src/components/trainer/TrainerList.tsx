@@ -226,8 +226,18 @@ const TrainerList: React.FC<TrainerListProps> = ({
     );
   }
 
-  const replaced =
-    assignHorseId === null ? null : trainerHorseNote(assignments ?? [], assignHorseId);
+  // Who trains the chosen horse. Just after a hire, only that: the trainer she hired is not the
+  // one to be replaced, and the list may not have been read again yet. Once she chooses again,
+  // whom a hire would replace.
+  const presentTrainer = () => {
+    if (assignHorseId === null) return '';
+    const horseName = nameOf(assignHorseId) ?? 'This horse';
+    if (joined?.horseId === assignHorseId) {
+      return `${horseName} is now with ${fullName(joined.trainer)}.`;
+    }
+    const note = trainerHorseNote(assignments ?? [], assignHorseId);
+    return note ? `${horseName}: ${note.words.replace(/^N/, 'n')}` : '';
+  };
 
   return (
     <main
@@ -388,11 +398,9 @@ const TrainerList: React.FC<TrainerListProps> = ({
         </Surface>
       )}
 
-      {/* A second press would swap the horse's trainer: say whom it replaces. */}
-      <p role="status" className="returning-staff__replaces">
-        {replaced && assignHorseId !== null
-          ? `${nameOf(assignHorseId) ?? 'This horse'}: ${replaced.words.replace(/^N/, 'n')}`
-          : ''}
+      {/* Always present, so that a screen reader hears the first words that arrive in it. */}
+      <p role="status" className="returning-staff__present-trainer">
+        {presentTrainer()}
       </p>
 
       {/* Trainer Grid */}

@@ -266,17 +266,29 @@ test.describe('Back to the horse after a hire (Equoria-hxt2t)', () => {
     const hires = page.locator('[data-testid^="hire-button-"]');
     await expect(hires.first()).toBeEnabled({ timeout: 20_000 });
     await expectWordsFit(page);
+    // Nobody trains her yet. The line that will say who does is there already, empty: a
+    // screen reader hears only what arrives in a line that was there before.
+    const presentTrainer = page.locator('.returning-staff__present-trainer');
+    await expect(presentTrainer).toHaveText('');
+    await expect(presentTrainer).not.toHaveCSS('display', 'none');
     await pressEnter(hires.first());
     const slip = page.getByTestId('staff-joined-slip');
     await expect(slip).toContainText(`Joined your trainers and now trains ${comet.name}.`);
     await expect(page).toHaveURL(`/trainers?horseId=${comet.id}`);
     await expectPlaceKept(page);
-    // A second hire would replace them: the list says whom.
-    await expect(page.getByText('who will be replaced')).toBeVisible();
-    await expectWordsFit(page);
+    // Just hired: who trains her, not that they are on the way out.
     const trainerName = (await slip.locator('.returning-staff__joined-name').innerText()).trim();
+    await expect(presentTrainer).toHaveText(`${comet.name} is now with ${trainerName}.`);
+    await expect(page.getByText('will be replaced')).toHaveCount(0);
+    await expectWordsFit(page);
     await pressEnter(backLink(page, comet));
     await expect(team.getByTestId('care-team-trainer')).toContainText(trainerName);
+    // Choosing a trainer again for a horse that has one: whom a hire would replace.
+    await page.goBack();
+    await expect(presentTrainer).toHaveText(
+      `${comet.name}: now with ${trainerName}, who will be replaced`
+    );
+    await expectWordsFit(page);
 
     // Another trainer's own page, for the other horse.
     await page.goto(`/trainers?horseId=${juniper.id}`, { waitUntil: 'domcontentloaded' });
