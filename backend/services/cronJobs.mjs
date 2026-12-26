@@ -15,7 +15,7 @@ import * as groomCareerProgressionImpl from './jobs/impl/groomCareerProgression.
 // + run thunk) live in backend/services/jobs/. start() iterates this registry
 // instead of carrying ten inline cron.schedule(...) blocks.
 import { cronJobRegistry } from './jobs/index.mjs';
-import { scheduleCronJob } from './jobs/cronJobStart.mjs';
+import { scheduleCronJob, startRetryDelaysMs } from './jobs/cronJobStart.mjs';
 import { runSalaryProcessing } from './jobs/weeklySalariesJob.mjs';
 import { requireStaffPaySettled } from './jobs/impl/staffPayWeeks.mjs';
 import staffPayCatchUpJob, { runStaffPayCatchUp } from './jobs/staffPayCatchUpJob.mjs';
@@ -123,9 +123,16 @@ class CronJobService {
     });
   }
 
-  /** One run of a registered job as the schedule makes it: under its own name and lock. */
+  /**
+   * One run of a registered job as the schedule makes it: under its own name and lock, and tried
+   * again when its database transaction could not start (Equoria-k8gaf).
+   */
   async runScheduled({ jobName, run, applyLock, lockKey }) {
-    return this.runWithHeartbeat(jobName, () => run(this), { applyLock, lockKey });
+    return this.runWithHeartbeat(jobName, () => run(this), {
+      applyLock,
+      lockKey,
+      startRetryDelaysMs,
+    });
   }
 
   /**
@@ -152,7 +159,13 @@ class CronJobService {
 
     for (const job of cronJobRegistry) {
       const { jobName, schedule } = job;
-      this.jobs.set(jobName, scheduleCronJob({ schedule, start: () => this.runScheduled(job) }));
+      const task = scheduleCronJob({
+        jobName,
+        schedule,
+        start: () => this.runScheduled(job),
+        persistRunLog: entry => this.persistRunLog(entry),
+      });
+      this.jobs.set(jobName, task);
     }
 
     // Start all jobs.

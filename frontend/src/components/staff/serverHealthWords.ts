@@ -46,6 +46,7 @@ const outcomeWords: Record<string, string> = {
   error: 'failed',
   running: 'was still running',
   'skipped-held': 'skipped, because the nightly jobs were on hold',
+  'skipped-late': 'skipped, because the server was too busy to start it on time',
   'skipped-locked': 'skipped, because another copy of the server was already running it',
 };
 

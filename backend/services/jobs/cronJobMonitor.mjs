@@ -4,6 +4,7 @@ import { withAdmission, withAdvisoryLock } from '../../utils/cronLock.mjs';
 import { cronJobRegistry } from './index.mjs';
 import electionTransitionJob from './electionTransitionJob.mjs';
 import { expectedIntervalMs, alertThresholdForIntervalMs } from './cronSchedule.mjs';
+import { warnStartRetried } from './cronJobStart.mjs';
 import { cronRunLogColumns, summaryFields } from './cronRunLogColumns.mjs';
 import { admitJobRunTx } from '../../modules/staff/index.mjs';
 
@@ -190,6 +191,8 @@ export class CronJobMonitor {
    * @param {string}  [opts.lockKey] - advisory-lock name when it differs from
    *   `jobName` (Equoria-cmw85.9: moved jobs retain their
    *   existing 'cronJobService:<job>' keys so a rolling deploy still excludes).
+   * @param {number[]} [opts.startRetryDelaysMs] - tries again after these waits when the
+   *   transaction could not start (Equoria-k8gaf); none for a run somebody is waiting for.
    */
   async runWithHeartbeat(jobName, handler, opts = {}) {
     const startedAt = new Date();
@@ -201,7 +204,11 @@ export class CronJobMonitor {
       lockHeld: applyLock ? true : null,
     });
     try {
-      const admission = { admit: admitJobRunTx };
+      const admission = {
+        admit: admitJobRunTx,
+        startRetryDelaysMs: opts.startRetryDelaysMs,
+        onStartRetried: retried => warnStartRetried(jobName, retried, this.heartbeats),
+      };
       const outcome = applyLock
         ? await withAdvisoryLock(opts.lockKey ?? jobName, handler, admission)
         : await withAdmission(handler, admission);
@@ -290,7 +297,7 @@ export class CronJobMonitor {
    * @param {string} entry.jobName
    * @param {Date} entry.startedAt
    * @param {Date} entry.finishedAt
-   * @param {'success'|'error'|'skipped-locked'|'skipped-held'} entry.status
+   * @param {'success'|'error'|'skipped-locked'|'skipped-held'|'skipped-late'} entry.status
    * @param {Object|null} [entry.summary]
    * @param {string|null} [entry.errorMessage]
    */

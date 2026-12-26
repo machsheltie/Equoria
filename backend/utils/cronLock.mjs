@@ -82,6 +82,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import prisma from '../../packages/database/prismaClient.mjs';
 import logger from './logger.mjs';
 
@@ -128,6 +129,8 @@ export function jobNameToLockKey(jobName) {
  *                            outcome is `{ acquired: true, admitted: false,
  *                            result: null }` (Equoria-puj1e.5: the nightly-job
  *                            hold is checked here, under the lock, not before it).
+ * - `opts.startRetryDelaysMs` given → a transaction that could not start is tried
+ *                            again after each delay (Equoria-k8gaf, runInLockTransaction).
  *
  * @template T
  * @param {string} jobName
@@ -136,6 +139,9 @@ export function jobNameToLockKey(jobName) {
  * @param {number} [opts.timeoutMs]  - transaction body timeout (default 60min)
  * @param {number} [opts.maxWaitMs]  - max wait to start the txn (default 5s)
  * @param {(tx: object) => Promise<boolean>} [opts.admit] - may this run start?
+ * @param {number[]} [opts.startRetryDelaysMs] - waits before the 2nd, 3rd... try (default none)
+ * @param {(retried: {started: boolean, tries: number, waitedMs: number}) => void}
+ *   [opts.onStartRetried] - told once, when the tries end, if there was more than one
  * @returns {Promise<{acquired: boolean, admitted?: boolean, result: T|null}>}
  */
 export async function withAdvisoryLock(jobName, handler, opts = {}) {
@@ -153,9 +159,48 @@ export async function withAdmission(handler, opts = {}) {
   return runInLockTransaction(null, handler, opts);
 }
 
-/** withAdvisoryLock's transaction; `jobName` null takes no per-job lock. */
+/**
+ * withAdvisoryLock's transaction; `jobName` null takes no per-job lock.
+ *
+ * With `opts.startRetryDelaysMs`, a transaction whose body was never entered is tried again
+ * (Equoria-k8gaf): nothing was written and no lock was taken, whatever the error says. Each try is
+ * a new transaction, so it takes the lock and asks `admit` again; the wait between holds no
+ * connection. Once the body began, every error is final: the handler may have done part of its work.
+ */
 async function runInLockTransaction(jobName, handler, opts) {
   const key = jobName === null ? null : jobNameToLockKey(jobName);
+  const delays = opts.startRetryDelaysMs ?? [];
+  const firstTryAt = Date.now();
+  let tries = 0;
+  let bodyEntered = false;
+  const triesEnded = started => {
+    if (tries > 1) {
+      opts.onStartRetried?.({ started, tries, waitedMs: Date.now() - firstTryAt });
+    }
+  };
+  const onBodyEntered = () => {
+    bodyEntered = true;
+    triesEnded(true);
+  };
+  for (;;) {
+    tries += 1;
+    try {
+      return await lockTransaction({ key, jobName, handler, opts, onBodyEntered });
+    } catch (error) {
+      if (bodyEntered) {
+        throw error;
+      }
+      if (tries > delays.length) {
+        triesEnded(false);
+        throw error;
+      }
+    }
+    await sleep(delays[tries - 1]);
+  }
+}
+
+/** One try of runInLockTransaction. */
+async function lockTransaction({ key, jobName, handler, opts, onBodyEntered }) {
   const timeout = opts.timeoutMs ?? defaultLockTxTimeoutMs;
   const maxWait = opts.maxWaitMs ?? defaultLockTxMaxWaitMs;
 
@@ -169,6 +214,7 @@ async function runInLockTransaction(jobName, handler, opts) {
   // No try/catch here because $transaction's own rollback handles release.
   await prisma.$transaction(
     async tx => {
+      onBodyEntered();
       // Acquire the TX-scoped lock on THIS transaction's connection.
       // pg_try_advisory_xact_lock returns true if acquired, false if
       // another transaction (on any replica) already holds it.
