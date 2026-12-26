@@ -85,10 +85,11 @@ const tackCategoryWords = Object.freeze({
   decorative: 'Decorative',
   feed: 'Feed',
   grooming: 'Grooming',
+  herb: 'Herb',
 });
 
 /**
- * Whether a category is horse tack: the words above (not feed or grooming) plus the crafted blanket. Either
+ * Whether a category is horse tack: the words above (not feed, grooming or herbs) plus the crafted blanket. Either
  * spelling of a two-word category counts, as for the label.
  * @param {unknown} category
  * @returns {boolean}
@@ -100,8 +101,9 @@ export function isTackCategory(category) {
   const key = category.trim().replace(/_([a-z])/g, (_match, letter) => letter.toUpperCase());
   // Feed keeps its word for the inventory page but is not tack: it goes to the horse by its own
   // path (horse.equippedFeedType), never into Horse.tack (Equoria-e31ko.1, Codex round-1211b M1).
-  // A grooming product is used on a horse, never worn (Equoria-ool9i).
-  if (key === 'feed' || key === 'grooming') {
+  // A grooming product is used on a horse, never worn (Equoria-ool9i), and an herb is given with
+  // a feeding or as a treat (Equoria-t4ekc.1).
+  if (key === 'feed' || key === 'grooming' || key === 'herb') {
     return false;
   }
   return key === 'blanket' || Object.hasOwn(tackCategoryWords, key);

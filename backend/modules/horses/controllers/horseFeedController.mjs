@@ -18,7 +18,12 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { feedCatalog, withCategoryLabel, withCurrentTackEffect } from '../../economy/index.mjs';
+import {
+  feedCatalog,
+  herbCategory,
+  withCategoryLabel,
+  withCurrentTackEffect,
+} from '../../economy/index.mjs';
 import { feedHorse } from '../services/horseFeedService.mjs';
 import { withHealth } from '../../../utils/horseHealth.mjs';
 import { createNotification } from '../../../utils/notificationService.mjs';
@@ -187,8 +192,9 @@ export async function getEquippableHandler(req, res) {
     const inventory = getInventory(ownerUser?.settings);
 
     const tack = inventory
-      // Feed has its own list, and a grooming product is used, not worn (Equoria-ool9i).
-      .filter(i => i.category !== 'feed' && i.category !== 'grooming')
+      // Feed has its own list; a grooming product (Equoria-ool9i) and an herb (Equoria-t4ekc.1)
+      // are used, not worn.
+      .filter(i => !['feed', 'grooming', herbCategory].includes(i.category))
       .filter(
         i =>
           i.equippedToHorseId === null ||

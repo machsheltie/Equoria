@@ -42,6 +42,7 @@ export const mirroredCategories = Object.freeze({
   vetServiceBurn: 'vetService',
   craftingFeeBurn: 'crafting',
   craftingMaterialsBurn: 'craftingMaterials',
+  herbMakingBurn: 'herbMaking',
   trainingFeeBurn: 'trainingFee',
   groomHireBurn: 'groomHire',
   groomMarketplaceRefreshBurn: 'groomMarketplaceRefresh',

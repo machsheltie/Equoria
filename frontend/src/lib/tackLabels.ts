@@ -19,6 +19,7 @@ const tackCategoryLabels: Readonly<Record<string, string>> = Object.freeze({
   girth: 'Girth',
   breastplate: 'Breastplate',
   decorative: 'Decorative',
+  herb: 'Herb',
 });
 
 /** A tack category as a title-cased word. */

@@ -255,6 +255,32 @@ is a layout, a page structure or a copy deck.
   2026-10-23; their saved copies were removed (no refund: the crafting fee was
   burned and the ledger has no pattern for paying a burn back).
 
+## Herbalist
+
+- Server side only (Equoria-t4ekc.1): the job is still closed, no page calls these
+  routes and nothing a Herbalist makes can be sold or given to a horse yet.
+- Only a player who holds the Herbalist job and is Premium now may gather or make;
+  others are refused with 403. Losing either keeps the plants and the items.
+- `POST /herbalist/gather` is free, once per Eastern day, and finds 6 plants
+  (Q-DESK-1136 A): six separate draws, five plants equally likely. The chances are
+  never shown. A second one that day answers 409 with the plants held.
+- `POST /herbalist/make` turns plants and a fee into one inventory record of
+  category `herb`, which no horse can wear. The request carries the plants and the
+  fee the page showed; any other is refused uncharged. A key that names one press
+  works as it does for a craft.
+
+| Item                 | Plants                                 | Fee, EQ |
+| -------------------- | -------------------------------------- | ------- |
+| Sweet Clover Bundle  | 3 Clover                               | 5       |
+| Rosehip Treat        | 2 Rosehip, 1 Honey                     | 5       |
+| Raspberry Leaf Blend | 3 Raspberry Leaf                       | 8       |
+| Golden Oat Tonic     | 2 Oat Sheaf, 1 Honey, 1 Rosehip        | 12      |
+| Mare's Gold Mash     | 2 Raspberry Leaf, 2 Oat Sheaf, 1 Honey | 15      |
+
+- Plants are counts in `User.settings.herbPlants`; the last gather is the Eastern
+  day in `herbGatheredOn`. The fee is ledger category `herbMaking`, never
+  `crafting`: those rows count pieces made at the workshop.
+
 ## Shipped gaps
 
 These are facts about the code today, not promises. Fixing any of them is an
@@ -275,7 +301,7 @@ owner decision and a fresh issue.
 - Crafted goods on the World shops' shelves: `backend/modules/economy/shopShelf/`
 - Vet services: `backend/modules/economy/vet/`; the farrier:
   `backend/modules/economy/farrier/`
-- Crafting recipes and craft: `backend/modules/crafting/`
+- Crafting recipes and craft, and the Herbalist: `backend/modules/crafting/`
 - Tack points in a show: `backend/modules/competition/rules/tackScoring.mjs`
 - Starter money, starter tack and starter materials:
   `backend/modules/auth/constants/authConstants.mjs`

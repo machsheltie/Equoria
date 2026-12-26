@@ -1940,6 +1940,76 @@ paths:
             Nothing was taken: the pieces changed since they were shown (data.code
             stockChanged), or the inventory changed during the craft
 
+  /herbalist:
+    get:
+      tags: [Services]
+      summary: "The Herbalist's plants, and what can be made from them"
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: >-
+            isHerbalist, gatheredToday, plants (key, name, quantity) and items (itemId, name, fee,
+            plants). The plants are named also when the player is not a Herbalist now
+
+  /herbalist/gather:
+    post:
+      tags: [Services]
+      summary: "Gather the day's plants, once per Eastern day"
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'found: the plants of this gather. plants: all plants held' }
+        '403': { description: 'Not a Herbalist, or Premium has ended (data.code notHerbalist)' }
+        '409': { description: 'Gathered today (data.code gatheredToday), with the plants held' }
+
+  /herbalist/make:
+    post:
+      tags: [Services]
+      summary: 'Make one herb or supplement'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema: { type: string, minLength: 1, maxLength: 100 }
+          description: >-
+            Names one press of Make. A repeat for the same item is answered as made, with the
+            plants and EQ of now, and nothing is taken again
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemId, have, price]
+              properties:
+                itemId:
+                  type: string
+                  enum:
+                    [
+                      sweetCloverBundle,
+                      rosehipTreat,
+                      raspberryLeafBlend,
+                      goldenOatTonic,
+                      maresGoldMash,
+                    ]
+                have:
+                  type: object
+                  additionalProperties: { type: integer, minimum: 0 }
+                  description: "The player's count of each plant the item takes, as shown"
+                price: { type: integer, description: 'The fee shown to the player' }
+      responses:
+        '200': { description: 'Made: item, plants held and newBalance' }
+        '400':
+          {
+            description: 'Too few plants (notEnoughPlants) or EQ (insufficientFunds); nothing taken',
+          }
+        '403': { description: 'Not a Herbalist, or Premium has ended (data.code notHerbalist)' }
+        '404': { description: 'Not something a Herbalist makes' }
+        '409':
+          description: >-
+            Nothing was taken: the plants changed since they were shown (data.code stockChanged),
+            or the price sent is missing or not the fee now (data.code priceChanged)
+        '428': { description: 'The Idempotency-Key is empty or too long; nothing was taken' }
+
   /shop-shelves/tack-shop:
     get:
       tags: [Services]

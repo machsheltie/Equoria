@@ -10,6 +10,9 @@
  */
 
 export { feedCatalog, feedCatalogItems } from './feedShop/services/feedCatalog.mjs';
+// Equoria-t4ekc.1: the herbs a Herbalist makes, and whether a player holds a job now.
+export { herbCatalog, herbCategory } from './feedShop/services/herbCatalog.mjs';
+export { holdsJob } from './membership/services/playerJobs.mjs';
 export {
   InsufficientFundsError,
   systemAccountBurn,
