@@ -16,8 +16,9 @@
  * built again for the limited words.
  *
  * When a foal's hidden white cannot be built (a parent has none yet, or the second build
- * fails), the foal shows today's inherited face and legs under the same limits, and its
- * block says why. The markings backfill finishes a block that only waited for a parent.
+ * fails), the foal shows today's inherited face and legs under the same limits. After a
+ * failed second build its hidden white is tried once more for those words; a block that
+ * could not be built says why. The markings backfill finishes a block that only waited for a parent.
  *
  * `rng` makes exactly the live game's draws, in its order; every hidden draw comes from
  * `hiddenRng`. The words are today's words (Q-DESK-1123 A).
@@ -218,6 +219,9 @@ export function foalBirthMarkings({
   const drawn = wordsOf(free.development);
   const limited = limit(drawn);
   const white = sameWords(drawn, limited) ? free : build(limited);
-  const markings = white.ordinaryWhite.status === 'current' ? { ...live, ...limited } : live;
-  return { markings, ...white };
+  if (white.ordinaryWhite.status === 'current') {
+    return { markings: { ...live, ...limited }, ...white };
+  }
+  // One more try, for the live words it shows now; a block that fails again says so.
+  return { markings: live, ...build(live) };
 }
