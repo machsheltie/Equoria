@@ -230,9 +230,7 @@
        type-ceremonial-title  Basteleur Moonlight: result/reward/reveal dialog
                               titles and substantial panel titles
        type-announcer-title   Basteleur Bold: cinematic announcements (birth,
-                              championship, major reward) — 24px and up
-       type-enchanted-accent  Whisperleaf: short static strings only, never
-                              below 20px (its proven readability floor) */
+                              championship, major reward) — 24px and up */
   .type-ceremonial-title {
     font-family: var(--font-entity);
     font-weight: 400;
@@ -242,13 +240,6 @@
   .type-announcer-title {
     font-family: var(--font-announcer);
     font-weight: 700;
-    font-synthesis: none;
-  }
-
-  .type-enchanted-accent {
-    font-family: var(--font-accent);
-    font-size: var(--text-xl); /* floor — enlarge, never shrink */
-    font-weight: 400;
     font-synthesis: none;
   }
 

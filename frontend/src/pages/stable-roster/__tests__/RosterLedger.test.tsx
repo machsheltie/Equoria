@@ -477,10 +477,7 @@ describe('authored, not stock', () => {
     const tokens = read('styles/tokens.css') + read('styles/fullWidthPage.css') + css;
     const settings = [...css.matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]);
     // RosterLedger sets the first; the others come from what is round the list, if it has them.
-    const given = [
-      ...['--roster-ledger-facts', '--shell-actions-height'],
-      ...['--stable-bar-height', '--roster-pinned-cover'],
-    ];
+    const given = ['--roster-ledger-facts', '--shell-actions-height', '--stable-bar-height'];
     expect(
       settings.filter((name) => !tokens.includes(`${name}:`) && !given.includes(name))
     ).toEqual([]);

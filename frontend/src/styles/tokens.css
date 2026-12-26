@@ -63,9 +63,8 @@
      --gold-primary stays the colour of DEFINITE things: button fills, active
      states, icons, focus.
 
-     It hid from three separate gold sweeps because it is almost never written
-     as a hex — 76 of its 78 occurrences are rgba(201,162,39,*). */
-  --gold-ember: #c9a227;
+     It is #c9a227, and only ever used thinned: take a tier of
+     --alpha-gold-ember-* below. */
 
   /* ── Text Colors (contrast-verified against --bg-night-sky) ────────── */
   --text-primary: #dcebff; /* 15.00:1 on --bg-night-sky — AAA — primary body text */
@@ -335,9 +334,8 @@
   /* Enchanted Accent (DESIGN.md role) — Whisperleaf, opt-in specialist for a
      few short static strings where readability is proven (shop-sign labels
      over location art, rare epithets). Never controls, tabs, statuses, data,
-     or dynamic names; use only through .type-enchanted-accent, and only at
-     DESIGN.md's candidate spots (Equoria-cunq3).
-     Single weight 400. */
+     or dynamic names; only at DESIGN.md's candidate spots (Equoria-cunq3), and
+     never below 20px, its proven readability floor. Single weight 400. */
   --font-accent: 'Whisperleaf', Georgia, serif;
   --font-body:
     'Proda Sans', system-ui, sans-serif; /* All UI text — replaced Inter (user ruling 2026-08-14); default figures proportional, numeric columns need tabular-nums */
@@ -391,7 +389,6 @@
 
 :root {
   --radius-none: 0;
-  --radius-badge: var(--radius-sm);
   --radius-card: var(--radius-md);
   --radius-panel: var(--radius-lg);
   --radius-modal: var(--radius-xl);
@@ -408,7 +405,6 @@
 
 :root {
   --shadow-panel: 0 8px 32px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(200, 168, 78, 0.1);
-  --shadow-button: 0 4px 15px rgba(0, 0, 0, 0.4);
   --shadow-modal: var(--shadow-floating);
   --shadow-card: var(--shadow-subtle);
   --shadow-card-hover: var(--shadow-raised);
@@ -1149,190 +1145,42 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
-/*  HORSE ROSTER (Equoria-1sx3d.4; wireframes F2, F3, F7)                      */
-/*  The settings block for the barn: every piece that approved art will        */
-/*  replace, and every size. The slate, engraved lines and plates come from    */
-/*  the HORSE PAGE block above. Used only by pages/stable-roster/*.css.        */
+/*  THE STABLE'S LIST (Equoria-1sx3d.4, Equoria-7ho8q.6)                       */
+/*  Sizes the list of horses, Refine and the bars round them share. Used by    */
+/*  pages/stable-roster/*.css, pages/stable/*.css and navigation.css.          */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
 :root {
-  /* Pieces */
-  --roster-canopy:
-    linear-gradient(180deg, rgba(255, 196, 120, 0.2) 0 1px, transparent 1px),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 97px),
-    linear-gradient(180deg, #5a3d26 0%, #412a19 45%, #24160d 100%);
-  --roster-post-left: linear-gradient(90deg, #6b4a2f 0%, #3d2818 60%, #21140b 100%);
-  --roster-post-right: linear-gradient(90deg, #21140b 0%, #4c3320 60%, #6b4a2f 100%);
-  --roster-brace: linear-gradient(180deg, #382415 0%, #2b1a0f 100%);
-  --roster-sill: linear-gradient(180deg, #16213a 0%, #0e172a 100%);
-  --roster-sill-edge: #7a5636; /* the worn timber lip along the top of a sill */
-  --roster-bay-wall:
-    radial-gradient(ellipse 80% 70% at 50% 0%, rgba(255, 170, 72, 0.24), transparent 75%),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 22px),
-    linear-gradient(180deg, #2a1d17 0%, #17121a 100%);
-  --roster-bay-wall-unlit:
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 22px),
-    linear-gradient(180deg, #10131f 0%, #0a0f1c 100%);
-  --roster-board: linear-gradient(180deg, #18233d 0%, #0e172a 100%);
-  --roster-strap: linear-gradient(90deg, #2b1a0f 0%, #6b4a2f 45%, #2b1a0f 100%);
-  --roster-pinned-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
-
-  /* Barn emblems, used as masks so they take the color of the words beside them */
-  --roster-emblem-all: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M2.5 7 8 2.3 13.5 7v6.7h-11zM6 13.7V9.2h4v4.5'/%3E%3C/svg%3E");
-  --roster-emblem-mares: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M13.2 10A5.9 5.9 0 1 1 6.6 2.2a4.9 4.9 0 0 0 6.6 7.8z'/%3E%3C/svg%3E");
-  --roster-emblem-stallions: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M8 1.5 9.7 6.3 14.5 8 9.7 9.7 8 14.5 6.3 9.7 1.5 8 6.3 6.3z'/%3E%3C/svg%3E");
-  --roster-emblem-colts: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M5.3 13.7H2.9C1.9 5.6 4.3 2.2 8 2.2s6.1 3.4 5.1 11.5h-2.4C11.5 8 10.6 5.2 8 5.2S4.5 8 5.3 13.7z'/%3E%3C/svg%3E");
-  --roster-emblem-fillies: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4'%3E%3Ccircle cx='8' cy='4.3' r='2.5'/%3E%3Ccircle cx='11.7' cy='8' r='2.5'/%3E%3Ccircle cx='8' cy='11.7' r='2.5'/%3E%3Ccircle cx='4.3' cy='8' r='2.5'/%3E%3C/svg%3E");
-  --roster-emblem-retired: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M2.2 3v11M13.8 3v11M2.2 5.6h11.6M2.2 11.4h11.6M2.2 11.4 13.8 5.6'/%3E%3C/svg%3E");
-  --roster-emblem-size: 15px;
-
-  /* Rail and controls: phone, tablet, and any touch screen */
-  --roster-fixture-height: 42px;
-  --roster-fixture-gap: 2px;
-  --roster-press-reach: 1px; /* past a fixture's edge: 42 + 1 + 1 = 44 */
+  /* Controls: phone, tablet, and any touch screen */
   --roster-control-height: 34px;
   --roster-control-reach: 5px; /* past a control's edge: 34 + 5 + 5 = 44 */
   --roster-gutter: 12px;
+  --roster-bay-gap: 16px;
 
-  /* Where the pinned rail stops: the height of the top bar (navigation.css) */
+  /* Where a pinned row stops: the height of the top bar (navigation.css) */
   --roster-pin-top: calc(4.55rem + 2px);
   /* What the page leaves between a bar and a control it scrolls into view. Set
      where the bars are (navigation.css); no bars, no gap. */
   --shell-scroll-gap: 0px;
-  --roster-pinned-height: 136px; /* rail and utility row together */
-
-  /* Bays */
-  --roster-bay-gap: 16px;
-  --roster-column-min: max(8.5rem, 34%); /* two a row; one when text is very large */
-  --roster-canopy-height: 14px;
-  --roster-post-width: 8px;
-  --roster-brace-size: 12px;
-  --roster-picture-height: 132px;
-  --roster-sill-height: 8.5rem;
-}
-
-@media (min-width: 640px) {
-  :root {
-    --roster-column-min: max(8.5rem, 26%); /* three */
-  }
 }
 
 @media (min-width: 768px) {
   :root {
     --roster-pin-top: calc(5.125rem + 2px);
-    --roster-pinned-height: 92px; /* the rail is one row from here */
   }
 }
 
 @media (min-width: 1024px) {
   :root {
-    --roster-column-min: max(8.5rem, 21%); /* four */
     --roster-gutter: 18px;
     --roster-bay-gap: 24px;
-    --roster-canopy-height: 18px;
-    --roster-post-width: 10px;
-    --roster-brace-size: 16px;
-    --roster-picture-height: 158px;
-    --roster-sill-height: 5.5rem;
   }
 }
 
-/* A mouse needs less room: title, rail and utility row are 96 px together. */
+/* A mouse needs less room. */
 @media (min-width: 1024px) and (pointer: fine) {
   :root {
-    --roster-fixture-height: 34px;
     --roster-control-height: 28px;
     --roster-control-reach: 2px;
-    --roster-pinned-height: 72px;
   }
-}
-
-@media (min-width: 1600px) {
-  :root {
-    --roster-column-min: max(8.5rem, 17%); /* five */
-  }
-}
-
-@media (min-width: 1920px) {
-  :root {
-    --roster-column-min: max(8.5rem, 14.5%); /* six */
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────── */
-/*  STABLE HOME (Equoria-7ho8q.5)                                              */
-/*                                                                             */
-/*  The yard's materials, drawn until the approved paintings arrive            */
-/*  (Equoria-7ho8q.7). Words sit only on the timber or the slate: 6.4:1 or     */
-/*  better. Positions are in pages/stable-home/yardPlaces.css.                 */
-/* ─────────────────────────────────────────────────────────────────────────── */
-
-:root {
-  /* The top bar on /, which has no trail of links under it; the wide yard fits below it */
-  --stable-home-top-bar: calc(3.45rem + 1px);
-
-  --yard-ground: #122d3c; /* grass at night */
-  --yard-flower: rgba(94, 138, 255, 0.75);
-  --yard-boards:
-    linear-gradient(180deg, rgba(8, 14, 32, 0.45) 0%, transparent 35%, rgba(8, 14, 32, 0.25) 100%),
-    linear-gradient(90deg, rgba(228, 172, 104, 0.2) 0%, transparent 45%),
-    repeating-linear-gradient(
-      90deg,
-      rgba(20, 32, 56, 0.6) 0 1px,
-      rgba(214, 230, 250, 0.16) 1px 2px,
-      transparent 2px 12px
-    ),
-    #46617c;
-  --yard-roof:
-    linear-gradient(
-      180deg,
-      rgba(150, 214, 205, 0.16) 0%,
-      transparent 40%,
-      rgba(3, 10, 18, 0.5) 100%
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(4, 14, 22, 0.5) 0 1px,
-      rgba(140, 205, 200, 0.1) 1px 2px,
-      transparent 2px 11px
-    ),
-    #1a404f;
-  --yard-stall:
-    radial-gradient(ellipse 75% 80% at 50% 45%, transparent 30%, rgba(3, 5, 12, 0.7) 100%),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 17px),
-    linear-gradient(180deg, #11131f 0%, #1a1718 78%, #0d0c12 100%);
-  --yard-stall-lit:
-    radial-gradient(
-      ellipse 85% 95% at 12% 22%,
-      rgba(255, 183, 92, 0.5),
-      rgba(228, 150, 70, 0.16) 55%,
-      transparent 80%
-    ),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 17px),
-    linear-gradient(180deg, #33231a 0%, #2a1d18 78%, #150f10 100%);
-  --yard-timber:
-    repeating-linear-gradient(180deg, transparent 0 13px, rgba(10, 6, 4, 0.16) 13px 14px),
-    linear-gradient(180deg, #3a2a1c 0%, #2a2018 100%);
-  --yard-timber-edge: #5d4630; /* the worn lip along the top of a sill */
-  --yard-post: linear-gradient(90deg, #3a2a1c 0%, #2f2319 45%, #1a130e 100%);
-  --yard-chain: #8b7635;
-  --yard-slate: linear-gradient(180deg, #141e34 0%, #101a2d 100%);
-
-  --yard-gilt: #c8a84e;
-  --yard-gilt-lit: #ecd893;
-  --yard-gilt-shade: #6f5a22;
-  --yard-silver: #8f9aa8;
-  --yard-silver-lit: #c4ccd6;
-  --yard-silver-shade: #454e5c;
-  --yard-bronze: #a5623a;
-  --yard-bronze-lit: #cd7f4a;
-  --yard-bronze-shade: #57301a;
-
-  --yard-door-glow: radial-gradient(
-    ellipse 50% 50% at 50% 52%,
-    rgba(228, 172, 104, 0.42),
-    rgba(201, 162, 39, 0.16) 55%,
-    transparent 100%
-  );
-  --yard-spark: #f5e6a3;
 }

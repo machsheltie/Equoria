@@ -75,7 +75,6 @@ Defined in `tokens.css` under `RADIUS TOKENS — Legacy aliases`.
 
 | Token             | Resolves to          | Value    | Applies to                                                               |
 | ----------------- | -------------------- | -------- | ------------------------------------------------------------------------ |
-| `--radius-badge`  | `var(--radius-sm)`   | `6px`    | Badges, stat bars, small chips                                           |
 | `--radius-button` | `var(--radius-md)`   | `12px`   | **Buttons** (changed from `--radius-full`), inputs, selects, small cards |
 | `--radius-card`   | `var(--radius-md)`   | `12px`   | Cards                                                                    |
 | `--radius-panel`  | `var(--radius-lg)`   | `16px`   | Content panels, framed tools                                             |
@@ -184,57 +183,20 @@ Slate and brass come from section 5.
 
 ---
 
-## 7. Horse Roster
+## 7. The stable's list
 
-Defined in `tokens.css` under `HORSE ROSTER` (Equoria-1sx3d.4; wireframes F2,
-F3, F7). The settings block for the barn on the roster page: approved art
-replaces the pieces here, and every size is here. Used only by the CSS in
-`pages/stable-roster/`. Slate, engraved lines and plates come from section 5.
+Defined in `tokens.css` under `THE STABLE'S LIST` (Equoria-1sx3d.4,
+Equoria-7ho8q.6). Sizes the list of horses, Refine and the bars round them
+share. Used by the CSS in `pages/stable-roster/`, `pages/stable/` and
+`navigation.css`. Slate, engraved lines and plates come from section 5.
 
-| Token                                                                  | Value                                                    | Applies to                                                 |
-| ---------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
-| `--roster-canopy`                                                      | timber gradient                                          | The beam over each row of bays                             |
-| `--roster-post-left`, `-right`                                         | timber gradient                                          | Half a post at each side of a bay                          |
-| `--roster-brace`                                                       | timber gradient                                          | The corner between post and canopy                         |
-| `--roster-sill`, `--roster-sill-edge`                                  | `#16213a` → `#0e172a`, `#7a5636`                         | Solid slate under a horse, for its words                   |
-| `--roster-bay-wall`, `-unlit`                                          | boarded gradient                                         | Back wall of a bay, lamplit or empty                       |
-| `--roster-board`, `--roster-strap`                                     | `#18233d` → `#0e172a`, leather gradient                  | The hung notice board                                      |
-| `--roster-emblem-*`                                                    | line drawings (masks)                                    | The six barn emblems                                       |
-| `--roster-emblem-size`                                                 | `15px`                                                   | Emblem size                                                |
-| `--roster-fixture-height`                                              | `42px`; `34px`                                           | One barn on the rail; with a mouse from 1024px             |
-| `--roster-control-height`                                              | `34px`; `28px`                                           | Mode switch, search, Refine; the same                      |
-| `--roster-press-reach`, `--roster-control-reach`                       | `1px`, `5px`; `2px` with a mouse                         | How far a press area passes the drawn edge (44px by touch) |
-| `--roster-fixture-gap`, `--roster-gutter`                              | `2px`; `12px`, `18px` from 1024px                        | Rail and row spacing                                       |
-| `--roster-pin-top`                                                     | `calc(4.55rem + 2px)`; `calc(5.125rem + 2px)` from 768px | Height of the top bar, where the rail pins                 |
-| `--roster-pinned-height`                                               | `136px`, `92px`, `72px`                                  | Rail and utility row, for scroll margins                   |
-| `--roster-pinned-shadow`                                               | `0 6px 14px rgba(0, 0, 0, 0.55)`                         | Under the pinned rail after scrolling                      |
-| `--roster-column-min`                                                  | `max(8.5rem, 34%)` and down                              | Bays a row: 2, 3, 4, 5, 6                                  |
-| `--roster-bay-gap`                                                     | `16px`; `24px` from 1024px                               | Between bays                                               |
-| `--roster-canopy-height`, `--roster-post-width`, `--roster-brace-size` | `14px`, `8px`, `12px`; `18px`, `10px`, `16px`            | Timber sizes                                               |
-| `--roster-picture-height`, `--roster-sill-height`                      | `132px`, `8.5rem`; `158px`, `5.5rem`                     | Space kept for a horse and its words                       |
-
----
-
-## 8. Stable Home
-
-Defined in `tokens.css` under `STABLE HOME` (Equoria-7ho8q.5; Q-DESK-922). The
-yard's materials, drawn until the approved paintings arrive (Equoria-7ho8q.7).
-Used only by the CSS in `pages/stable-home/`. Words sit only on the timber or the
-slate, never on the painting: 6.4:1 or better. Where each piece stands is in
-`pages/stable-home/yardPlaces.css`. Engraved lines and link styles come from
-section 5.
-
-| Token                                                              | Value                                     | Applies to                                                    |
-| ------------------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------- |
-| `--stable-home-top-bar`                                            | `calc(3.45rem + 1px)`                     | Height of the top bar on Home; the wide yard fits below it    |
-| `--yard-ground`, `--yard-flower`                                   | `#122d3c`, `rgba(94, 138, 255, 0.75)`     | Grass at night, and the blue flowers in it                    |
-| `--yard-boards`, `--yard-roof`                                     | boarded gradients on `#46617c`, `#1a404f` | The stall fronts, drawn until they are painted                |
-| `--yard-stall`, `--yard-stall-lit`                                 | boarded gradients                         | Inside a stall, dark or lamplit                               |
-| `--yard-timber`, `--yard-timber-edge`                              | `#3a2a1c` → `#2a2018`, `#5d4630`          | Sills, the door's step, the first-visit strip; their worn lip |
-| `--yard-post`, `--yard-chain`                                      | timber gradient, `#8b7635`                | What the Stable Rounds slate hangs from                       |
-| `--yard-slate`                                                     | `#141e34` → `#101a2d`                     | The Stable Rounds slate                                       |
-| `--yard-gilt`, `--yard-silver`, `--yard-bronze` (`-lit`, `-shade`) | `#c8a84e`, `#8f9aa8`, `#a5623a`           | Rank frames: first, second, third                             |
-| `--yard-door-glow`, `--yard-spark`                                 | lamplight ellipse, `#f5e6a3`              | The lit door, and the sparks over it                          |
+| Token                     | Value                                                    | Applies to                                                 |
+| ------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
+| `--roster-control-height` | `34px`; `28px` with a mouse from 1024px                  | Refine's buttons as drawn                                  |
+| `--roster-control-reach`  | `5px`; `2px` with a mouse from 1024px                    | How far a press area passes the drawn edge (44px by touch) |
+| `--roster-gutter`         | `12px`; `18px` from 1024px                               | Side space in Refine on a phone or tablet                  |
+| `--roster-bay-gap`        | `16px`; `24px` from 1024px                               | Refine's overhang (half of it)                             |
+| `--roster-pin-top`        | `calc(4.55rem + 2px)`; `calc(5.125rem + 2px)` from 768px | Height of the top bar, where a pinned row stops            |
 
 ---
 
@@ -253,3 +215,4 @@ section 5.
 | 2026-12-22 | Stable Home tokens (Equoria-7ho8q.5)                                                       |
 | 2026-12-23 | Stall fits the window height; raw stall colors became tokens (Equoria-mz0at.13)            |
 | 2026-12-23 | Stall fits phones and low windows; names never split (Equoria-mz0at.3)                     |
+| 2026-12-25 | Old Horse Roster and Stable Home tokens taken out with their pages (Equoria-7ho8q.6.10)    |

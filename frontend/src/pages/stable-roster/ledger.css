@@ -52,7 +52,7 @@
      menu. On a short screen a few lines' height, which always fits under the pinned
      row once the page is scrolled. */
   --roster-ledger-start: 20rem;
-  --roster-ledger-cover: var(--stable-bar-height, var(--roster-pinned-cover, 0px));
+  --roster-ledger-cover: var(--stable-bar-height, 0px);
   --roster-ledger-room: calc(
     100dvh - var(--bottom-nav-height) - var(--safe-area-bottom) - var(--shell-actions-height, 0px) -
       var(--roster-ledger-foot)
@@ -118,7 +118,7 @@
 /* Too short for a pinned row: the stable page's goes by with the horses. */
 @media (max-height: 29.99em) {
   .roster-ledger {
-    --roster-ledger-cover: var(--roster-pinned-cover, 0px);
+    --roster-ledger-cover: 0px;
   }
 }
 

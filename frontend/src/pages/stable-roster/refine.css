@@ -187,26 +187,11 @@
 
 /* ── The board, on a computer ──────────────────────────────────────── */
 
+/* Where it stands is in stable/stableTools.css. */
 .refine-board {
   --refine-row: var(--touch-target-min);
-}
-
-/*
- * It hangs still while the horses go by, and ends above the ribbon also before
- * the title has scrolled away. Taller than that, it scrolls.
- */
-.refine-board {
   --refine-overhang: calc(var(--roster-bay-gap) / 2);
 
-  position: sticky;
-  z-index: 2;
-  top: calc(var(--roster-pin-top) + var(--roster-pinned-height));
-  grid-area: 1 / 2;
-  align-self: start;
-  max-height: calc(
-    100vh - var(--roster-pin-top) - var(--roster-above-height) - var(--roster-pinned-height) -
-      var(--bottom-nav-height) - var(--safe-area-bottom)
-  );
   margin-left: calc(-1 * var(--refine-overhang));
   padding: 0 var(--space-2) var(--space-1) 0;
   overflow-y: auto;
@@ -262,15 +247,6 @@
 
   .refine-board .refine-field[data-short] .horse-page-label {
     margin: 0;
-  }
-}
-
-/* The rail is not pinned on so short a screen, and neither is the board. */
-@media (max-height: 29.99em) {
-  .refine-board {
-    position: relative;
-    top: auto;
-    max-height: none;
   }
 }
 

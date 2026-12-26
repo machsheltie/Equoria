@@ -430,50 +430,6 @@
   white-space: nowrap;
 }
 
-/* ── Home reminder: tonight's grooming ─────────────────────────────── */
-
-.grooming-reminder__line {
-  margin: 0;
-  color: var(--text-primary);
-  line-height: 1.6;
-}
-
-.grooming-reminder__lead {
-  color: var(--gold-light);
-}
-
-.grooming-reminder__link {
-  display: inline-block;
-  min-height: 44px;
-  padding: var(--space-2) 0;
-  color: var(--link-gold);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.grooming-reminder__quiet {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-}
-
-.grooming-reminder__error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.grooming-reminder__retry {
-  min-height: 44px;
-  background: none;
-  border: 0;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* ── A mare in foal: how far along she is and what she has eaten ───── */
 
 .horse-in-foal {
