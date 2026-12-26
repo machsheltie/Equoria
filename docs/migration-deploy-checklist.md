@@ -304,8 +304,9 @@ already seen.
    run: after the last one, no foal may still be waiting.
 
 4. **Just before the first real run of the shade script, in each row of the table above,
-   take one more snapshot,** and write its name on the bead as "before-shades". On the
-   copy, put `rehearsal` in the name:
+   take one more snapshot,** and write its name on the bead as "before-shades". Every
+   such file keeps its own name and time on the bead; the way back for a run is the one
+   taken just before that run. On the copy, put `rehearsal` in the name:
 
    ```bash
    shades="$folder/$(date +%Y-%m-%d-%H%M%S)-before-shades-horses.jsonl"
@@ -324,9 +325,9 @@ already seen.
    read as "all". With `--ids`, `scanned` must be how many horses you named.
 
 5. A horse in `changedDuringRunIds` was skipped: run that script again at once with the
-   same seed. The genome, tendency, pigment, marking and hair scripts give only a count,
+   same seed, and for the shade script the same `--ids`. The genome, tendency, pigment, marking and hair scripts give only a count,
    `changedDuringRun`, and still exit with 0: when it is not 0, run that script again
-   until `written` and `changedDuringRun` are both 0. For the other lists see "Hidden
+   until `written`, `changedDuringRun` and `failed` are all 0. For the other lists see "Hidden
    records after a way back".
 
 **Straight after the deploy,** this finds the horses born by the old rules since step 1.
@@ -346,14 +347,18 @@ In that round the dry run of the genome script must say `stale` 0 and `unreadabl
 either is not 0, stop: a rebuilt record loses its curl genes.
 
 **For a later foal,** the log line of its birth says "fell back to old inheritance" and
-names only its sire and dam. This finds the foal; take the one born when the line was
-logged, and use its number as the `--ids`:
+names only its sire and dam. This finds the foal. Take only one whose `createdAt` (UTC) is
+the time the line was logged, and use its number as the `--ids`. If none is, or the line
+says `unknown` for a parent, run nothing and record the line on the bead:
 
 ```sql
 SELECT id, name, "createdAt" FROM horses
 WHERE "sireId" = <sire> AND "damId" = <dam>
+  AND "appearanceGenome"->>'status' IS DISTINCT FROM 'genomeNative'
 ORDER BY id DESC;
 ```
+
+A line that begins "A new horse" is not a foal: run nothing for it.
 
 ### Check after the scripts ran
 
@@ -486,8 +491,9 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
   ```
 
   For the shade script, first do step 4 of "Run the scripts": a new before-shades
-  snapshot, and the `tee` form of this command, which keeps `writtenIds`. Those two are
-  the only way back for a wrong hidden shade.
+  snapshot, and the `tee` form of this command, which keeps `writtenIds` (once the new
+  release is live, with `--ids`, as the last point below says). Those two are the only way
+  back for a wrong hidden shade.
 
 - **The seed is secret and the same for every script and every run on one
   database.** This code is public, so a draw made from the horse's number alone
