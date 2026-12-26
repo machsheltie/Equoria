@@ -1,7 +1,7 @@
 /**
  * A horse's Prestige record (Equoria-2eylq, owner ruling Q-DESK-850 A):
  * GET /api/v1/horses/:horseId/prestige, read from the Prestige Event Ledger.
- * Open to visitors (Q-DESK-918 B); no rank until ranks exist (Equoria-jyf8c.1).
+ * Open to visitors (Q-DESK-918 B), with its titles (Equoria-jyf8c.9) and ranks (Equoria-jyf8c.6).
  */
 
 import { useQuery } from '@tanstack/react-query';
@@ -34,6 +34,13 @@ export interface HorsePrestigeTitle {
   awardedAt: string;
 }
 
+/** The highest rank the horse holds in one kind of competition; both null for overall. */
+export interface HorsePrestigeRank {
+  showType: string | null;
+  discipline: string | null;
+  rank: string;
+}
+
 export interface HorsePrestigeRecord {
   horseId: number;
   total: number;
@@ -41,6 +48,8 @@ export interface HorsePrestigeRecord {
   shows: HorsePrestigeShow[];
   /** Newest first. Left out for a horse without titles. */
   titles?: HorsePrestigeTitle[];
+  /** Left out for a horse without a rank. */
+  ranks?: HorsePrestigeRank[];
 }
 
 export function fetchHorsePrestige(horseId: number): Promise<HorsePrestigeRecord> {

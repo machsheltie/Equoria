@@ -35,7 +35,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { prestigeScopeOf } from '../../../constants/prestigeRanks.mjs';
-import { judgeHorsePrestigeRanksTx } from './horsePrestigeRanks.mjs';
+import { judgeHorsePrestigeRanksTx, shownPrestigeRanks } from './horsePrestigeRanks.mjs';
 
 /** Stored on every ledger row so a later rules change can be told apart. */
 export const horsePrestigeRulesVersion = 'v6Q3f3Final.1';
@@ -399,8 +399,9 @@ export async function horsePrestigeByDiscipline(
  * first, each with its own Prestige (Equoria-jyf8c.8); without one the field is left out.
  * The total is the sum of the shows and the titles. Any player may read it, so a show still
  * paying its placements is in none of the four (Equoria-54vp8). The horse's own owner,
- * already paid and told, sees it in all of them.
- * No rank (not shown to players yet, Equoria-jyf8c.6) and no ownership history.
+ * already paid and told, sees it in all of them. `ranks` holds the highest Prestige rank overall
+ * and of each kind of competition under the same rule (Equoria-jyf8c.6, shownPrestigeRanks); it
+ * is left out for a horse without one. No ownership history.
  *
  * @param {number} horseId
  * @param {object} [client]
@@ -410,15 +411,16 @@ export async function horsePrestigeByDiscipline(
  *   shows: Array<{ showId: number, showName: string|null, showType: string,
  *     discipline: string, placement: number, prestigeAwarded: number, settledAt: Date }>,
  *   titles?: Array<{ showId: number, showName: string|null, eventClass: string, showType: string,
- *     discipline: string, prestigeAwarded: number, awardedAt: Date }> }>}
+ *     discipline: string, prestigeAwarded: number, awardedAt: Date }>,
+ *   ranks?: Array<{ showType: string|null, discipline: string|null, rank: string }> }>}
  */
 export async function getHorsePrestigeRecord(
   horseId,
   client = prisma,
   { includeUnsettled = false } = {},
 ) {
-  // One snapshot for both reads: a Prestige row committed between them (a show
-  // settling) is seen by both of them or by neither, so the total always equals the sum of
+  // One snapshot for every read: a Prestige row committed between them (a show
+  // settling) is seen by all of them or by none, so the total always equals the sum of
   // the per-type totals, and of the listed shows and titles. A caller already inside a
   // transaction keeps its own snapshot.
   const read = async db => {
@@ -458,11 +460,13 @@ export async function getHorsePrestigeRecord(
         prestigeAwarded: titlePrestige,
         awardedAt,
       }));
+    const ranks = (await shownPrestigeRanks(db, [horseId], { includeUnsettled })).get(horseId);
     return {
       total,
       byType: byType.filter(t => t.prestige > 0),
       shows,
       ...(titles.length > 0 ? { titles } : {}),
+      ...(ranks ? { ranks } : {}),
     };
   };
   if (typeof client.$transaction !== 'function') {

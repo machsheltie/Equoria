@@ -37,6 +37,8 @@ const title = (
   awardedAt: '2027-02-08T12:00:00.000Z',
 });
 const type = (prestige: number, kind = dressage) => ({ ...kind, prestige });
+const overall = (rank: string) => ({ showType: null, discipline: null, rank });
+const inKind = (rank: string, kind = dressage) => ({ ...kind, rank });
 
 async function open(record: Partial<HorsePrestigeRecord>, props: { retired?: boolean } = {}) {
   server.use(
@@ -143,5 +145,115 @@ describe('the kinds of competition', () => {
     ]);
     expect(screen.getByText('1,391')).toBeInTheDocument();
     expect(lines('Shows that earned Prestige')[0]).toContain('+1,391');
+  });
+});
+
+describe('the Prestige ranks', () => {
+  const reining = { showType: 'ridden', discipline: 'Reining' };
+  const unranked = /rank|recognized|accomplished|distinguished|elite|renowned|legendary/i;
+
+  it('says the overall rank before the total, and each other rank beside its kind', async () => {
+    const container = await open({
+      total: 1590,
+      byType: [
+        type(1240),
+        type(200, { showType: 'parade', discipline: 'Dressage' }),
+        type(110, { showType: 'parade', discipline: 'Reining' }),
+        type(40, reining),
+      ],
+      shows: [show(1590)],
+      ranks: [
+        overall('accomplished'),
+        inKind('accomplished'),
+        inKind('recognized', { showType: 'parade', discipline: 'Parade' }),
+      ],
+    });
+    expect(container.textContent).toMatch(
+      /^PrestigePrestige rank Accomplished1,590 Prestige earned in all/
+    );
+    expect(lines('Prestige by competition type')).toEqual([
+      'Dressage 1,240, Accomplished',
+      'Parade 310, Recognized',
+      'Reining 40',
+    ]);
+    expect(container.textContent).not.toMatch(/accomplished|recognized|next|to go|unranked/);
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['recognized', 'Recognized'],
+    ['accomplished', 'Accomplished'],
+    ['distinguished', 'Distinguished'],
+    ['elite', 'Elite'],
+    ['renowned', 'Renowned'],
+    ['legendary', 'Legendary'],
+  ])('%s has its authored name', async (rank, words) => {
+    await open({ total: 300, byType: [type(300)], shows: [show(300)], ranks: [overall(rank)] });
+    expect(screen.getByText(/^Prestige rank/)).toHaveTextContent(`Prestige rank ${words}`);
+  });
+
+  it('says a rank in one kind only there', async () => {
+    const container = await open({
+      total: 22,
+      byType: [type(22, { showType: 'conformation', discipline: 'conformation' })],
+      shows: [show(22, conformation)],
+      ranks: [inKind('recognized', conformation)],
+    });
+    expect(lines('Prestige by competition type')).toEqual(['Conformation 22, Recognized']);
+    expect(container.textContent).not.toContain('Prestige rank');
+  });
+
+  it('says nothing about ranks for a horse without one', async () => {
+    const container = await open({ total: 40, byType: [type(40)], shows: [show(40)] });
+    expect(container.textContent).not.toMatch(unranked);
+  });
+
+  it('shows no rank for a code it does not know, and never the code', async () => {
+    const container = await open({
+      total: 300,
+      byType: [type(300)],
+      shows: [show(300)],
+      ranks: [overall('moonlit'), inKind('moonlit')],
+    });
+    expect(container.textContent).not.toMatch(/moonlit|Prestige rank/);
+    expect(lines('Prestige by competition type')).toEqual(['Dressage 300']);
+  });
+
+  it('keeps the ranks of a horse whose shows are gone, with no empty amounts or lists', async () => {
+    const container = await open({ ranks: [overall('accomplished'), inKind('accomplished')] });
+    expect(screen.getByText(/^Prestige rank/)).toHaveTextContent('Prestige rank Accomplished');
+    expect(lines('Prestige by competition type')).toEqual(['Dressage, Accomplished']);
+    expect(headings()).toEqual(['Prestige']);
+    expect(container.textContent).not.toMatch(/0|earned/);
+  });
+});
+
+describe('a horse that earned no Prestige', () => {
+  it('may still earn some while it shows', async () => {
+    await open({}, { retired: false });
+    expect(screen.getByText(/No Prestige earned yet/)).toBeInTheDocument();
+  });
+
+  it('is not told how to earn it once it is retired', async () => {
+    const container = await open({}, { retired: true });
+    expect(
+      screen.getByText('This horse earned no Prestige in its show years.')
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/yet|placing/);
+  });
+
+  it('a retired horse keeps its honors', async () => {
+    await open(
+      {
+        total: 360,
+        byType: [type(360)],
+        shows: [show(310)],
+        titles: [title('championship', 50)],
+        ranks: [overall('recognized'), inKind('recognized')],
+      },
+      { retired: true }
+    );
+    expect(headings()).toEqual(['Prestige', 'Titles won', 'Earned at']);
+    expect(screen.getByText(/^Prestige rank/)).toHaveTextContent('Prestige rank Recognized');
   });
 });

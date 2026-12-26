@@ -229,6 +229,24 @@ describe('the tabs', () => {
     expect(panel()).toHaveAccessibleName('Overview');
   });
 
+  it('hold the honors of a horse, retired or not (Equoria-jyf8c.6)', async () => {
+    const none = { horseId: 7, total: 0, byType: [], shows: [] };
+    serve({
+      '/horses/7': { ...thunder, age: 22, ageYears: 22, dateOfBirth: daysOld(156) },
+      '/horses/7/prestige': none,
+      '/horses/99/prestige': {
+        ...none,
+        ranks: [{ showType: null, discipline: null, rank: 'recognized' }],
+      },
+    });
+    open('/horses/7?tab=show-results');
+    expect(
+      await screen.findByText('This horse earned no Prestige in its show years.')
+    ).toBeInTheDocument();
+    await go('/horses/99?tab=show-results');
+    expect(await screen.findByText(/^Prestige rank/)).toHaveTextContent('Prestige rank Recognized');
+  });
+
   it('open Overview for a word that is no tab', async () => {
     serve();
     open('/horses/7?tab=coat');

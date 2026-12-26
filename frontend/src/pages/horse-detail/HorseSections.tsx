@@ -15,6 +15,7 @@ import type { Horse } from './HorseDetailPageTypes';
 import HorseOffspringList from './HorseOffspringList';
 import OverviewTab from './OverviewTab';
 import PedigreeTab from './PedigreeTab';
+import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import PrestigeSection from './PrestigeSection';
 import ProgressionTab from './ProgressionTab';
 import ShowResultsTab from './ShowResultsTab';
@@ -110,7 +111,7 @@ export function HorseSections({
       </Section>
       <Section tab="show-results">
         {/* Visitors see the Prestige too (Q-DESK-918 B). */}
-        <PrestigeSection horseId={horse.id} />
+        <PrestigeSection horseId={horse.id} retired={isTooOldToTrain(horse.ageYears)} />
         <ShowResultsTab horseId={horse.id} />
       </Section>
       <Section tab="pedigree">

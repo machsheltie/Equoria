@@ -238,10 +238,10 @@ function parseCompetitionPlacement(placement) {
  * The horse page's Prestige record: overall total, total per competition type
  * and the shows that earned it, from the Prestige Event Ledger, plus the titles
  * the horse has won and their Prestige (award rows, Equoria-jyf8c.8), which the
- * totals include. Any signed-in player may read it (owner ruling Q-DESK-918 B,
- * Equoria-2pptw), like Show Results; a missing horse answers 404. The body holds
- * no owner or breeder data (Q-DESK-852 C). Read-only; no rank until ranks exist
- * (Equoria-jyf8c.1).
+ * totals include, and its Prestige ranks (Equoria-jyf8c.6). Any signed-in player
+ * may read it (owner ruling Q-DESK-918 B, Equoria-2pptw), like Show Results; a
+ * missing horse answers 404. The body holds no owner or breeder data (Q-DESK-852 C)
+ * and nothing about how a rank was reached. Read-only.
  */
 export async function getHorsePrestige(req, res, next) {
   try {

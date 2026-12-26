@@ -73,6 +73,24 @@ describe('the horse page Prestige', () => {
     );
   });
 
+  it('a retired horse without Prestige is not told how to earn it (Equoria-jyf8c.6)', async () => {
+    server.use(
+      http.get(`${base}/api/v1/horses/:id`, () =>
+        HttpResponse.json({ success: true, data: { ...mockHorse, age: 22, ageYears: 22 } })
+      ),
+      http.get(`${base}/api/v1/horses/:id/prestige`, () =>
+        HttpResponse.json({ success: true, horseId: 1, total: 0, byType: [], shows: [] })
+      )
+    );
+    renderAt('/horses/1');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Show Results' }));
+
+    const panel = within(await screen.findByRole('tabpanel', { name: 'Show Results' }));
+    expect(
+      await panel.findByText('This horse earned no Prestige in its show years.')
+    ).toBeInTheDocument();
+  });
+
   it("a visitor sees the horse's Prestige on the Show Results tab", async () => {
     server.use(
       http.get(`${base}/api/v1/horses/:id`, () =>

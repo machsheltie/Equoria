@@ -6,9 +6,10 @@
  *   written, so a result and the ranks it completes are stored together or not at all.
  * - catchUpHorsePrestigeRanks does the same for horses that were missed: the nightly job. It
  *   looks at every horse every time, so a missed night needs no care. Never add a date filter.
+ * - shownPrestigeRanks reads the ranks players see (Equoria-jyf8c.6).
  *
- * Both hold the horse's row while they judge it, so two shows of one horse, or a show and the
- * catch-up, are judged one after the other. Ranks are only ever inserted: never updated, never
+ * The first two hold the horse's row while they judge it, so two shows of one horse, or a show
+ * and the catch-up, are judged one after the other. Ranks are only ever inserted: never updated, never
  * deleted, whatever happens to the horse's points, age or owner. A record that cannot be judged
  * throws: hiding it would hide a rank that is owed.
  */
@@ -16,6 +17,7 @@
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import {
   overallPrestigeScope,
+  prestigeRankAtLeast,
   prestigeRanks,
   prestigeScopeOf,
 } from '../../../constants/prestigeRanks.mjs';
@@ -269,4 +271,65 @@ export async function catchUpHorsePrestigeRanks(options = {}) {
     page = await nextHorseIds(horseIds, page.at(-1), pageSize);
   }
   return report;
+}
+
+/**
+ * The ranks players see: for each horse the highest one of every scope, always in the same
+ * order. A horse without any is not in the map.
+ *
+ * A show still paying its placings is not public yet. A rank completed by its result, or by any
+ * later one, counted its points, so it is held back until the last placing is paid; the rank
+ * reached before it is shown instead. Only the horse's own owner, already paid and told, sees it
+ * at once. A rank whose ledger row is gone with its show rests on nothing that is still paying.
+ *
+ * Send it as it is: the points, results and date behind a rank are not for players.
+ *
+ * @param {object} db - Prisma client or transaction
+ * @param {number[]} horseIds
+ * @param {{ includeUnsettled?: boolean }} [options] true only for the horses' own owner
+ * @returns {Promise<Map<number, Array<{ showType: string|null, discipline: string|null,
+ *   rank: string }>>>} by horse id; both null for the overall rank
+ */
+export async function shownPrestigeRanks(db, horseIds, { includeUnsettled = false } = {}) {
+  const held = await db.horsePrestigeRank.findMany({
+    where: { horseId: { in: horseIds } },
+    select: {
+      horseId: true,
+      scopeKey: true,
+      showType: true,
+      discipline: true,
+      rank: true,
+      prestigeEventId: true,
+    },
+    orderBy: { scopeKey: 'asc' },
+  });
+  if (held.length === 0) {
+    return new Map();
+  }
+  const firstUnsettled = includeUnsettled ? new Map() : await firstUnsettledResults(db, horseIds);
+  const highest = new Map();
+  for (const row of held) {
+    const unsettledFrom = firstUnsettled.get(row.horseId) ?? Infinity;
+    if (row.prestigeEventId !== null && row.prestigeEventId >= unsettledFrom) {
+      continue;
+    }
+    const scopes = highest.get(row.horseId) ?? new Map();
+    const best = scopes.get(row.scopeKey);
+    if (!best || prestigeRankAtLeast(row.rank, best.rank)) {
+      const { showType, discipline, rank } = row;
+      scopes.set(row.scopeKey, { showType, discipline, rank });
+    }
+    highest.set(row.horseId, scopes);
+  }
+  return new Map([...highest].map(([horseId, scopes]) => [horseId, [...scopes.values()]]));
+}
+
+/** Each horse's first ledger row at a show still paying; ledger ids follow the order written. */
+async function firstUnsettledResults(db, horseIds) {
+  const rows = await db.horsePrestigeEvent.findMany({
+    where: { horseId: { in: horseIds }, show: { stagedOrdering: { not: Prisma.DbNull } } },
+    select: { id: true, horseId: true },
+    orderBy: { id: 'desc' },
+  });
+  return new Map(rows.map(({ id, horseId }) => [horseId, id])); // the lowest id is set last
 }

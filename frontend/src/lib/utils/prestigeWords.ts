@@ -1,6 +1,6 @@
 /**
- * The words players read for a horse's Prestige (Equoria-jyf8c.9): the kinds of competition and
- * the titles. The server sends stored codes; one that is not known here is never printed.
+ * The words players read for a horse's Prestige (Equoria-jyf8c.9): the kinds of competition,
+ * the titles and the ranks (Equoria-jyf8c.6). The server sends stored codes; one that is not known here is never printed.
  */
 
 import type { HorsePrestigeTitle } from '@/lib/api/horsePrestige';
@@ -16,6 +16,21 @@ export function prestigeTypeLabel({ showType, discipline }: CompetitionKind): st
   return competitionDisciplineLabel(
     showType === 'conformation' || showType === 'parade' ? showType : discipline
   );
+}
+
+/** Q-DESK-766: lowest first. */
+const rankNames = new Map([
+  ['recognized', 'Recognized'],
+  ['accomplished', 'Accomplished'],
+  ['distinguished', 'Distinguished'],
+  ['elite', 'Elite'],
+  ['renowned', 'Renowned'],
+  ['legendary', 'Legendary'],
+]);
+
+/** Null for no rank, and for one not known here: the page then says nothing about it. */
+export function prestigeRankName(rank: string | undefined): string | null {
+  return (rank !== undefined && rankNames.get(rank)) || null;
 }
 
 /** Q-DESK-772: the events whose first win is a title. */

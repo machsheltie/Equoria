@@ -1,8 +1,8 @@
 /**
- * The words for a horse's titles (Equoria-jyf8c.9): authored names only, never a stored code.
+ * The words for a horse's titles (Equoria-jyf8c.9) and ranks (Equoria-jyf8c.6): authored names only, never a stored code.
  */
 import { describe, expect, it } from 'vitest';
-import { prestigeTypeLabel, titleShowWords, titleWords } from '../prestigeWords';
+import { prestigeRankName, prestigeTypeLabel, titleShowWords, titleWords } from '../prestigeWords';
 
 const dressage = { showType: 'ridden', discipline: 'Dressage' };
 const conformation = { showType: 'conformation', discipline: 'Conformation' };
@@ -15,6 +15,23 @@ describe('the kind of competition', () => {
     [parade, 'Parade'],
   ])('%o reads %s', (kind, words) => {
     expect(prestigeTypeLabel(kind)).toBe(words);
+  });
+});
+
+describe('a rank', () => {
+  it.each([
+    ['recognized', 'Recognized'],
+    ['accomplished', 'Accomplished'],
+    ['distinguished', 'Distinguished'],
+    ['elite', 'Elite'],
+    ['renowned', 'Renowned'],
+    ['legendary', 'Legendary'],
+  ])('%s has its authored name', (rank, name) => {
+    expect(prestigeRankName(rank)).toBe(name);
+  });
+
+  it.each(['moonlit', 'toString', undefined])('%s has none', (rank) => {
+    expect(prestigeRankName(rank)).toBeNull();
   });
 });
 

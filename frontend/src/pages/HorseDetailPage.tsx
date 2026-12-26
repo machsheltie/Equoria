@@ -63,6 +63,7 @@ import { useDelistHorse } from '@/hooks/api/useMarketplace';
 // Competition history (Story 5-3)
 import ShowResultsTab from './horse-detail/ShowResultsTab';
 import PrestigeSection from './horse-detail/PrestigeSection';
+import { isTooOldToTrain } from '@/lib/horseAgePolicy';
 import { isUnnamed } from '@/lib/horseNamePolicy';
 import { rosterReturnPath, rosterReturnState } from '@/lib/rosterPlace';
 // Shared types for page + lazy tabs
@@ -380,7 +381,7 @@ const HorseDetailPage: React.FC = () => {
               </TabsContent>
               <TabsContent value="show-results" className="horse-detail-section mt-0 p-6">
                 {/* Equoria-2eylq (Q-DESK-850 A): the horse's Prestige; visitors see it too (Q-DESK-918 B). */}
-                <PrestigeSection horseId={horse.id} />
+                <PrestigeSection horseId={horse.id} retired={isTooOldToTrain(horse.ageYears)} />
                 <ShowResultsTab horseId={horse.id} />
               </TabsContent>
               <TabsContent value="pedigree" className="horse-detail-section mt-0 p-6">
