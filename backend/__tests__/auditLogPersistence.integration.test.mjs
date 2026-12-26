@@ -125,17 +125,21 @@ describe('Equoria-jw10w: DB-backed audit trail', () => {
       createdUserIds.add(res.body.user.id);
     }
 
-    // Give the fail-soft async write a tick to land.
+    // The fail-soft async write lands after the response: poll for it.
+    const where = {
+      path: '/api/v1/auth/register',
+      method: 'POST',
+      createdAt: { gte: before },
+      metadata: { path: ['username'], equals: username },
+    };
+    const deadline = Date.now() + 10_000;
+    while ((await prisma.auditLog.count({ where })) === 0 && Date.now() <= deadline) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+    // "Exactly one": leave a second, duplicate write time to show up too.
     await new Promise(r => setTimeout(r, 200));
 
-    const rows = await prisma.auditLog.findMany({
-      where: {
-        path: '/api/v1/auth/register',
-        method: 'POST',
-        createdAt: { gte: before },
-        metadata: { path: ['username'], equals: username },
-      },
-    });
+    const rows = await prisma.auditLog.findMany({ where });
 
     expect(rows).toHaveLength(1);
     const row = rows[0];

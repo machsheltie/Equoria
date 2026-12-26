@@ -33,6 +33,18 @@ function uniq(prefix) {
   return `${prefix}${randomBytes(6).toString('hex')}`;
 }
 
+/** The audit write is fire-and-forget after the response; poll until it lands. */
+async function waitForRows(where) {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const rows = await prisma.auditLog.findMany({ where });
+    if (rows.length > 0 || Date.now() > deadline) {
+      return rows;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+}
+
 /** ISO yyyy-mm-dd for `now` shifted back by `years` (and optional `days`). */
 function dobYearsAgo(years, days = 0) {
   const d = new Date();
@@ -159,17 +171,12 @@ describe('INTEGRATION: COPPA age verification at registration (Equoria-iqzn)', (
     expect(res.status).toBe(201);
 
     // The globalAuditTrail persists the register request body in metadata
-    // via a fail-soft async write — give it a tick to land (same pattern as
-    // the jw10w audit persistence suite).
-    await new Promise(r => setTimeout(r, 300));
-
-    const rows = await prisma.auditLog.findMany({
-      where: {
-        path: '/api/v1/auth/register',
-        method: 'POST',
-        createdAt: { gte: before },
-        metadata: { path: ['username'], equals: username },
-      },
+    // via a fail-soft async write.
+    const rows = await waitForRows({
+      path: '/api/v1/auth/register',
+      method: 'POST',
+      createdAt: { gte: before },
+      metadata: { path: ['username'], equals: username },
     });
     expect(rows.length).toBeGreaterThanOrEqual(1);
     for (const row of rows) {
