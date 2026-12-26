@@ -158,6 +158,9 @@ describe('the entry window of a major event', () => {
           },
         })
       ),
+      http.get(`${base}/api/v1/competition/show/11/entries`, () =>
+        HttpResponse.json({ success: true, show: { id: 11 }, entryCount: 0, entries: [] })
+      ),
       http.post(`${base}/api/v1/competition/enter`, () => {
         entered = true;
         return HttpResponse.json({ success: true, data: { entryId: 101 } });

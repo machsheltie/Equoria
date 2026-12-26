@@ -55,12 +55,10 @@ interface EventProps {
   event: MajorEvent;
   competition: string;
   entriesOpen: boolean;
-  /** The week's heading already says that no horse holds any of its ranks. */
-  noneRankedSaid: boolean;
   onOpen: () => void;
 }
 
-const ProgramEvent = ({ event, competition, entriesOpen, noneRankedSaid, onOpen }: EventProps) => {
+const ProgramEvent = ({ event, competition, entriesOpen, onOpen }: EventProps) => {
   const ranked = event.horsesWithRank > 0;
   return (
     <li
@@ -77,10 +75,6 @@ const ProgramEvent = ({ event, competition, entriesOpen, noneRankedSaid, onOpen 
         </p>
         <p>Prestige rank {event.rank}</p>
         <p>{enteredCount(event.entries)}</p>
-        {entriesOpen && ranked && (
-          <p className="major-event__ranked">{rankedCount(event.horsesWithRank)}</p>
-        )}
-        {entriesOpen && !ranked && !noneRankedSaid && <p>None of your horses has this rank yet</p>}
       </div>
       {entriesOpen && (
         <Button
@@ -97,6 +91,9 @@ const ProgramEvent = ({ event, competition, entriesOpen, noneRankedSaid, onOpen 
           {ranked ? 'Choose a horse' : 'Look closer'}
         </Button>
       )}
+      {entriesOpen && ranked && (
+        <p className="major-event__ranked">{rankedCount(event.horsesWithRank)}</p>
+      )}
       {event.enteredHorses.length > 0 && (
         <p className="major-event__entered">Entered: {event.enteredHorses.join(', ')}.</p>
       )}
@@ -112,9 +109,8 @@ interface WeekProps {
 const ProgramWeek = ({ week, onOpen }: WeekProps) => {
   const { enterBy, run } = weekWords(week);
   const headingId = `major-events-${Date.parse(week.closesAt)}`;
-  const noneRanked =
-    week.entriesOpen &&
-    week.lines.every(({ events }) => events.every((event) => event.horsesWithRank === 0));
+  const events = week.lines.flatMap((line) => line.events);
+  const ranked = events.filter((event) => event.horsesWithRank > 0).length;
 
   return (
     <section
@@ -127,9 +123,12 @@ const ProgramWeek = ({ week, onOpen }: WeekProps) => {
           {week.entriesOpen ? enterBy : 'Entries have closed. The shows run overnight.'}
         </h2>
         {week.entriesOpen && <p>{run}</p>}
-        {noneRanked && (
+        {/* Said once here, not again on every line that has no ranked horse. */}
+        {week.entriesOpen && ranked < events.length && (
           <p className="major-events__none">
-            None of your horses has a rank these shows ask for yet.
+            {ranked === 0
+              ? 'None of your horses has a rank these shows ask for yet.'
+              : 'Where a show says Look closer, none of your horses has its rank yet.'}
           </p>
         )}
       </header>
@@ -148,7 +147,6 @@ const ProgramWeek = ({ week, onOpen }: WeekProps) => {
                   event={event}
                   competition={line.competition}
                   entriesOpen={week.entriesOpen}
-                  noneRankedSaid={noneRanked}
                   onOpen={() => onOpen(line, event)}
                 />
               ))}

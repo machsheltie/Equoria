@@ -205,8 +205,10 @@ describe('a week that takes entries', () => {
     expect(first.getByText('1 of your horses holds this rank')).toBeInTheDocument();
     expect(first.getByText('1 horse entered')).toBeInTheDocument();
     const invitational = await line(13);
-    expect(invitational.getByText('None of your horses has this rank yet')).toBeInTheDocument();
     expect(invitational.getByRole('button')).toHaveTextContent('Look closer');
+    expect(
+      screen.getAllByText('Where a show says Look closer, none of your horses has its rank yet.')
+    ).toHaveLength(1);
   });
 
   it('says once that no horse is ready, not on every line', async () => {
@@ -214,7 +216,7 @@ describe('a week that takes entries', () => {
     expect(
       await screen.findByText('None of your horses has a rank these shows ask for yet.')
     ).toBeInTheDocument();
-    expect(screen.queryByText('None of your horses has this rank yet')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Where a show says/)).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Look closer at the/ })).toHaveLength(3);
   });
 
@@ -273,7 +275,7 @@ describe('a week whose entries have closed', () => {
     ).toBeInTheDocument();
     expect(within(first).getByText('Entered: Juniper.')).toBeInTheDocument();
     expect(within(first).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(first).queryByText(/None of your horses/)).not.toBeInTheDocument();
+    expect(within(first).queryByText(/none of your horses/i)).not.toBeInTheDocument();
     expect(within(second).getAllByRole('button')).toHaveLength(3);
   });
 });

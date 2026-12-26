@@ -179,6 +179,9 @@ export default function ConformationEntryModal({
                     </option>
                   ))}
                 </select>
+                {horses.length === 0 && (
+                  <p className="conformation-entry__quiet">There is no horse to choose here yet.</p>
+                )}
               </div>
             )}
 

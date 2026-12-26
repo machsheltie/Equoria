@@ -2,13 +2,14 @@
  * Qualifiers & Championships (Equoria-3siaj.6): the program of the season's great nights on the
  * Arena. Sister to paradeProgram.css: lines of a printed program on the open night, each under
  * its own gilt rule; no cards. Celestial Night tokens only. Phone first: one column, the events
- * under the discipline's name, nothing scrolls sideways at 320 px. From 60rem two columns, so
- * all 25 lines are in view together.
+ * under the discipline's name, nothing scrolls sideways at 320 px. From 60rem two columns of
+ * lines, and from 75rem the events of a line side by side, to keep the 25 lines close together.
  */
 
 .major-events {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
+  padding-top: var(--space-4);
   color: var(--text-primary);
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
@@ -60,7 +61,7 @@
 .major-events__heading {
   display: grid;
   gap: var(--space-1);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
 }
 
 .major-events__none {
@@ -70,12 +71,11 @@
 
 .major-events__lines {
   display: grid;
-  gap: var(--space-5) var(--space-7);
+  gap: var(--space-3) var(--space-6);
 }
 
 /* The discipline's name stands on its gilt rule, like a heading in a printed program. */
 .major-events__discipline {
-  padding-bottom: var(--space-1);
   border-bottom: 1px solid var(--alpha-gold-primary-40);
   font-family: var(--font-entity);
   font-size: var(--text-lg);
@@ -96,9 +96,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: var(--space-3);
-  padding: var(--space-2) 0;
+  column-gap: var(--space-2);
+  padding: var(--space-1) 0;
   font-size: var(--text-sm);
+  line-height: 1.35;
   color: var(--text-secondary);
 }
 
@@ -120,11 +121,14 @@
 }
 
 .major-event__ranked {
+  grid-column: 1 / -1;
   color: var(--text-primary);
 }
 
 .major-event__open {
+  height: auto;
   min-height: 44px;
+  padding: var(--space-1) var(--space-2);
 }
 
 .major-event__entered {
@@ -137,11 +141,21 @@
   .major-events__lines {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
+@media (min-width: 75rem) {
   /* Two events stand side by side; a week with four fills a second row. */
   .major-events__events {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-5);
+    column-gap: var(--space-4);
+  }
+
+  /* The words keep their width: the button's own break onto two short lines instead. */
+  .major-event__open {
+    max-width: 5.25rem;
+    white-space: normal;
+    text-wrap: balance;
+    line-height: 1.2;
   }
 
   .major-event {

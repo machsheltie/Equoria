@@ -259,6 +259,13 @@ const CompetitionBrowserPage = (): JSX.Element => {
     tabParam && otherTabs.includes(tabParam) && (tabParam !== 'major' || showMajorTab)
       ? tabParam
       : 'ridden';
+  // On a phone the tabs scroll sideways and this one is the last: a link to it brings it in view.
+  const majorTabRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (activeTab === 'major') {
+      majorTabRef.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    }
+  }, [activeTab, majorEvents.data]);
   const selectTab = useCallback(
     (tab: BrowserTab) => {
       setSearchParams(
@@ -369,7 +376,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
         Parades
       </TabsTrigger>
       {showMajorTab && (
-        <TabsTrigger value="major" data-testid="tab-major">
+        <TabsTrigger ref={majorTabRef} value="major" data-testid="tab-major">
           Qualifiers &amp; Championships
         </TabsTrigger>
       )}

@@ -108,7 +108,7 @@ const CompetitionCard = ({
       variant="interactive"
       as="button"
       type="button"
-      className={`block w-full text-left rounded-lg p-4 ${className}`}
+      className={`show-card w-full text-left rounded-lg p-4 ${className}`}
       data-testid="competition-card"
       onClick={handleClick}
       aria-label={`View details for ${name} competition`}
@@ -142,7 +142,7 @@ const CompetitionCard = ({
 
         {/* Prize Pool — rendered by the canonical Currency (DECISIONS §9) */}
         <div className="flex items-center" data-testid="competition-prize">
-          <Trophy className="h-4 w-4 text-[var(--gold-light)] mr-2" aria-hidden="true" />
+          <Trophy className="show-level__icon mr-2" aria-hidden="true" />
           <span className="text-[var(--text-primary)]">
             {competition.prizeNote ?? (
               <>
