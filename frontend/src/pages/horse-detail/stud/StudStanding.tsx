@@ -11,6 +11,7 @@
 import React, { useId, useState } from 'react';
 import { InlineError } from '@/components/ui/state';
 import { useSetStudStanding, type StudStanding as Standing } from '@/hooks/api/useStuds';
+import { standingOf } from '@/lib/utils/horseListing';
 import { maxBreedingAge, minBreedingAge, standingRefusal } from './studBreeding';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
@@ -28,12 +29,6 @@ const EXPLAIN: Record<Standing, string> = {
   private:
     'Private Stud: players send a request, and you accept or reject each one. The fee moves only when you accept.',
 };
-
-export function standingOf(studStatus: string | undefined): Standing {
-  if (studStatus === 'At Public Stud') return 'public';
-  if (studStatus === 'At Private Stud') return 'private';
-  return 'none';
-}
 
 export interface StudStandingProps {
   horseId: number;

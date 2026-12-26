@@ -43,9 +43,15 @@ import {
 } from '@/components/ui/game';
 import { FormField, Input, Textarea } from '@/components/ui/form';
 import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
-import { forumPostErrorMessage, heldLabel } from '@/components/forum/forumModeration';
+import {
+  forumPostErrorMessage,
+  heldLabel,
+  isSalesHorseRefusal,
+} from '@/components/forum/forumModeration';
+import { SalesHorsePicker } from '@/components/community/SalesHorsePicker';
 import EmptyState from '@/components/ui/EmptyState';
 import { useThreads, useCreateThread } from '@/hooks/api/useForum';
+import { horseQueryKeys } from '@/hooks/api/useHorses';
 import { forumSections } from '@/lib/api-client';
 import type { ForumThread, ForumSection } from '@/lib/api-client';
 import { postMaxLength, postTitleMaxLength } from '@/constants/communityTextLimits';
@@ -103,6 +109,7 @@ const MessageBoardPage: React.FC = () => {
   const [showNewThread, setShowNewThread] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
+  const [newHorseId, setNewHorseId] = useState<number | null>(null);
 
   const { threads, total, isLoading, error } = useThreads(activeSection, page);
   const createThread = useCreateThread();
@@ -121,13 +128,24 @@ const MessageBoardPage: React.FC = () => {
     if (!newTitle.trim() || !newContent.trim() || createThread.isPending) return;
     // The composer keeps what was typed until the server accepts it (§2).
     createThread.mutate(
-      { section: activeSection, title: newTitle.trim(), content: newContent.trim() },
+      {
+        section: activeSection,
+        title: newTitle.trim(),
+        content: newContent.trim(),
+        ...(newHorseId !== null && { horseId: newHorseId }),
+      },
       {
         onSuccess: () => {
           setShowNewThread(false);
           setNewTitle('');
           setNewContent('');
+          setNewHorseId(null);
           setPage(1);
+        },
+        onError: (refused) => {
+          if (!isSalesHorseRefusal(refused)) return;
+          setNewHorseId(null);
+          queryClient.invalidateQueries({ queryKey: horseQueryKeys.all, exact: true });
         },
       }
     );
@@ -138,6 +156,7 @@ const MessageBoardPage: React.FC = () => {
     setShowNewThread(false);
     setNewTitle('');
     setNewContent('');
+    setNewHorseId(null);
   };
 
   return (
@@ -295,7 +314,7 @@ const MessageBoardPage: React.FC = () => {
               New Thread in {sectionConfig[activeSection].label}
             </GameDialogTitle>
           </GameDialogHeader>
-          <div className="pt-4 space-y-3">
+          <div className="message-board__composer pt-4 space-y-3">
             <FormField label="Title">
               {(fieldProps) => (
                 <Input
@@ -321,6 +340,9 @@ const MessageBoardPage: React.FC = () => {
                 />
               )}
             </FormField>
+            {showNewThread && activeSection === 'sales' && (
+              <SalesHorsePicker value={newHorseId} onChange={setNewHorseId} />
+            )}
             {createThread.isError && (
               <InlineError message={forumPostErrorMessage(createThread.error)} />
             )}

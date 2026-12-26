@@ -1,0 +1,202 @@
+/**
+ * The horse on a Horse Sales thread, and the picker that puts it there (Equoria-m2jpv.2).
+ * Authored CSS over the Celestial Night tokens: one lantern-lit band across the thread,
+ * like an entry in a sale-ring catalogue, between two gold rules. Not a boxed card.
+ */
+
+.sales-horse {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+  background:
+    radial-gradient(ellipse 22rem 14rem at 6rem 50%, rgba(255, 190, 110, 0.16), transparent 75%),
+    linear-gradient(90deg, var(--bg-midnight), var(--bg-night-sky));
+}
+
+/* The gold rules above and below, fading to the sides. */
+.sales-horse::before,
+.sales-horse::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--gradient-gold-divider);
+}
+
+.sales-horse::before {
+  top: 0;
+}
+
+.sales-horse::after {
+  bottom: 0;
+}
+
+.sales-horse__picture {
+  --horse-picture-width: 11rem;
+  --horse-picture-border: 1px solid var(--shell-gilt-border);
+}
+
+.sales-horse__words {
+  min-width: 0;
+}
+
+.sales-horse__name {
+  margin: 0;
+  font: 400 var(--text-h2) / var(--leading-tight) var(--font-entity);
+  color: var(--gold-light);
+  overflow-wrap: anywhere;
+}
+
+.sales-horse__facts {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.sales-horse__offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  max-width: 17rem;
+}
+
+.sales-horse-terms {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.sales-horse-terms > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.sales-horse-terms dt {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.sales-horse-terms dd {
+  margin: 0;
+  font-size: var(--text-stat);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.sales-horse__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--link-gold);
+  text-align: right;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  transition: var(--transition-color);
+}
+
+.sales-horse__link:hover {
+  color: var(--gold-light);
+  text-decoration-thickness: 2px;
+}
+
+.sales-horse__link:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Sold, retired or withdrawn: one plain line between the same two rules. */
+.sales-horse--notice {
+  display: block;
+  background: linear-gradient(90deg, var(--bg-midnight), var(--bg-night-sky));
+}
+
+.sales-horse--notice p {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* The picker in New Post. */
+.sales-horse-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+.sales-horse-picker__empty {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+/* The gold arrow that says this is a list. */
+.sales-horse-picker__select {
+  min-height: var(--touch-target-min);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%23c8a84e' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+
+.sales-horse-chosen {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.sales-horse-chosen__picture {
+  --horse-picture-width: 6rem;
+}
+
+.sales-horse-chosen__name {
+  margin: 0;
+  font: 400 var(--text-h3) / var(--leading-tight) var(--font-entity);
+  color: var(--gold-light);
+  overflow-wrap: anywhere;
+}
+
+/* A phone: picture and name, then the terms, then the link. */
+@media (max-width: 47.99rem) {
+  .sales-horse {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .sales-horse__picture {
+    --horse-picture-width: 8rem;
+  }
+
+  .sales-horse__offer {
+    grid-column: 1 / -1;
+    align-items: stretch;
+    max-width: none;
+  }
+
+  .sales-horse__link {
+    text-align: left;
+  }
+
+  .sales-horse-chosen {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sales-horse-chosen > .sales-horse-terms {
+    grid-column: 1 / -1;
+  }
+}

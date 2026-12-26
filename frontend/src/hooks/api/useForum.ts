@@ -3,7 +3,7 @@
  *
  * React Query hooks for the community message board.
  *   - useThreads(section?, page?)   → { threads, total, page, isLoading, error }
- *   - useThread(id)                 → { thread, posts, isLoading, error }
+ *   - useThread(id)                 → { thread, posts, horseCard, isLoading, error }
  *   - useCreateThread()             → mutation(CreateThreadRequest)
  *   - useCreatePost()               → mutation({ threadId, content })
  *   - useIncrementView()            → mutation(threadId)
@@ -55,6 +55,7 @@ export function useThread(id: number | null) {
     posts: data?.posts ?? [],
     hiddenPostCount: data?.hiddenPostCount ?? 0,
     threadHidden: data?.threadHidden === true,
+    horseCard: data?.horseCard ?? null,
     isLoading,
     error,
   };

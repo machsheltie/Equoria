@@ -36,6 +36,7 @@ import {
   PlayerSafetyControls,
   PlayerSafetyUnavailableNotice,
 } from '@/components/community/PlayerSafetyControls';
+import { SalesHorseCard } from '@/components/community/SalesHorseCard';
 import { PostStewardTools } from '@/components/forum/PostStewardTools';
 import { forumPostErrorMessage, heldLabel } from '@/components/forum/forumModeration';
 import { useOptionalAuth } from '@/contexts/AuthContext';
@@ -134,7 +135,9 @@ const MessageThreadPage: React.FC = () => {
   const { threadId } = useParams<{ threadId: string }>();
   const id = parseInt(threadId ?? '0', 10);
 
-  const { thread, posts, hiddenPostCount, threadHidden, isLoading, error } = useThread(id || null);
+  const { thread, posts, hiddenPostCount, threadHidden, horseCard, isLoading, error } = useThread(
+    id || null
+  );
   const createPost = useCreatePost();
   const incrementView = useIncrementView();
   const queryClient = useQueryClient();
@@ -241,6 +244,8 @@ const MessageThreadPage: React.FC = () => {
             </div>
           </Surface>
         )}
+
+        {thread && horseCard && <SalesHorseCard card={horseCard} />}
 
         {isLoading && (
           <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading thread">

@@ -18,6 +18,23 @@ const cooldownCode = 'forumPostingCooldown';
 export const blockedWordMessage =
   'This cannot be posted as written. Please change the wording and try again.';
 
+/** Why a horse could not be shown on a new Horse Sales thread (Equoria-m2jpv.2). */
+const salesHorseMessages: ReadonlyMap<string, string> = new Map([
+  ['forumHorseSection', 'A horse can only be shown on a thread in Horse Sales.'],
+  ['forumHorseNotFound', 'That horse could not be found in your stable.'],
+  [
+    'forumHorseNotListed',
+    'That horse is not for sale or at stud any more. Choose another horse, or post without one.',
+  ],
+]);
+
+const salesHorseMessage = (error: unknown) =>
+  salesHorseMessages.get(((error ?? {}) as Partial<ApiError>).code ?? '');
+
+/** True when a new thread was refused because of its horse, not its words. */
+export const isSalesHorseRefusal = (error: unknown): boolean =>
+  salesHorseMessage(error) !== undefined;
+
 /** q382: the reasons a player may give for reporting a post, in the players' words. */
 export const reportReasonLabels: Record<ForumReportReason, string> = {
   rudeOrBullying: 'Rude or bullying',
@@ -46,5 +63,5 @@ export function forumPostErrorMessage(error: unknown): string {
     }
     return 'A steward has paused your forum posting for now.';
   }
-  return userMessageFor(error).message;
+  return salesHorseMessage(error) ?? userMessageFor(error).message;
 }

@@ -82,6 +82,27 @@ export interface ThreadsResponse {
   page: number;
 }
 
+/**
+ * The horse on a Horse Sales thread, worked out by the server at every read
+ * (Equoria-m2jpv.1, salesHorse.mjs). Sold, and a horse with no owner, carry no name.
+ */
+export type SalesHorseCard =
+  | {
+      state: 'listed';
+      horseId: number;
+      name: string;
+      breed: string;
+      age: number;
+      sex: string;
+      color: string | null;
+      imageUrl: string | null;
+      sale: { price: number } | null;
+      stud: { mode: 'public' | 'private'; fee: number } | null;
+    }
+  | { state: 'sold' }
+  | { state: 'retired'; name: string }
+  | { state: 'withdrawn'; name?: string };
+
 export interface ThreadDetailResponse {
   /** Absent when the thread is hidden from the viewer (`threadHidden`). */
   thread?: ForumThread;
@@ -93,6 +114,8 @@ export interface ThreadDetailResponse {
    * the server sends nothing else about it.
    */
   threadHidden?: boolean;
+  /** The horse this thread shows; null when it has none. */
+  horseCard?: SalesHorseCard | null;
 }
 
 export interface CreateThreadRequest {
@@ -100,6 +123,8 @@ export interface CreateThreadRequest {
   title: string;
   content: string;
   tags?: string[];
+  /** One of the writer's own horses for sale or at stud; Horse Sales only. */
+  horseId?: number;
 }
 
 export const forumApi = {
