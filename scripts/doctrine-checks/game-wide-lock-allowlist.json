@@ -717,6 +717,11 @@
       "reason": "vanishedShareJobs(show, plan): wraps the one show handed."
     },
     {
+      "name": "announceVanishedShare",
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
+      "reason": "announceVanishedShare(show, staged, paid): writes one notification to the player of one vanished placing (Equoria-ct49n)."
+    },
+    {
       "name": "settleVanishedShare",
       "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
       "reason": "settleVanishedShare(show, staged, prize, unpaidPrizeShare): pays one placing of the one show handed to its entrant."
