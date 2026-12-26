@@ -241,6 +241,44 @@ describe('VeterinarianPage (Equoria-7dmzp)', () => {
     ).toBeInTheDocument();
   });
 
+  // Equoria-7oij7: a mare of 21 in foal always reads 'retired' as her shown
+  // health, so only her hunger itself says whether she needs feeding.
+  it.each([
+    ['Very Good', false],
+    ['Good', false],
+    ['Fair', true],
+    ['Bad', true],
+  ])('a retired mare in foal with %s hunger: hunger line %s', async (feedHealth, hungry) => {
+    server.use(
+      http.post(BOOK, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            horse: {
+              id: 1,
+              name: 'Due Mare',
+              lastVettedDate: '2026-10-27',
+              colorGeneticsTested: false,
+              vetHealth: 'retired',
+              feedHealth,
+              displayedHealth: 'retired',
+            },
+            service: services[0],
+            cost: 400,
+            remainingMoney: 900,
+          },
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const check = await screen.findByTestId('service-box-health-check');
+    await user.selectOptions(within(check).getByRole('combobox'), '1');
+    await user.click(within(check).getByRole('button', { name: /vet horse/i }));
+    expect(await within(check).findByText(/Due Mare is in Excellent health\./)).toBeInTheDocument();
+    expect(within(check).queryByText(/Due Mare is hungry/) !== null).toBe(hungry);
+  });
+
   it('refreshes the horse queries after a vet visit so the horse page shows the new health', async () => {
     server.use(
       http.post(BOOK, () =>
