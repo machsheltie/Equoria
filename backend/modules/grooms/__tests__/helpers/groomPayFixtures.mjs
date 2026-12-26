@@ -200,8 +200,8 @@ export const press = (player, groom, body) =>
 /** A press as the page sends it: with the amount its button shows (Equoria-6ylxn.2). */
 export const pay = async (player, groom) =>
   press(player, groom, { price: (await payLine(player, groom))?.amountDue });
-export const groomHorse = (player, horse) =>
-  send('post', `/api/v1/grooms/care/${horse.id}/groom`, player);
+export const groomHorse = (player, horse, body) =>
+  send('post', `/api/v1/grooms/care/${horse.id}/groom`, player, body);
 export const enterShow = (player, { horse, show }) =>
   send('post', '/api/v1/competition/enter', player, { horseId: horse.id, showId: show.id });
 /** The groom's line on the Staff page. */
