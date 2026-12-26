@@ -93,7 +93,6 @@ function alignmentStory(tier: AvatarTier): StoryObj<typeof meta> {
       const screenshot = await page.screenshot({
         element: page.getByTestId('avatar-alignment'),
         save: false,
-        scale: 'css',
       });
       const { data, width, height } = await screenshotPixels(screenshot);
       const half = width / 2;

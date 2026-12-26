@@ -64,7 +64,7 @@ export const forbiddenDomains = Object.freeze([
   'community',
 ]);
 
-/** Write-seam identifiers a forbidden-domain file may import by name and mention. */
+/** Write-seam identifiers that only the reviewed files below may import by name and mention. */
 export const seamIdentifiers = Object.freeze(['grantAttireEntryTx', 'newAttireEntryId']);
 
 // D-08 / X-02: the grant definition, its approved caller and the files that wire them together.
