@@ -17,9 +17,9 @@
  *   that makes the health endpoint able to say "this pass has not run" — the
  *   whole reason the job lives in this registry.
  *
- * The advisory lock (`applyLock: true`, Equoria-dx65z) makes the pass run exactly
- * once cluster-wide, which matters more here than for most jobs because two
- * concurrent passes would each advance `careerWeeks`. Retirement itself is
+ * The advisory lock (`applyLock: true`, Equoria-dx65z) keeps two passes from
+ * running at once; a second pass later in the same game week adds no year to a
+ * groom already aged (Equoria-bvddn.18). Retirement itself is
  * additionally guarded inside `processRetirement` by a conditional update whose
  * affected-row count must be 1, so even a lock failure cannot produce two
  * retirements or two notifications for one groom.

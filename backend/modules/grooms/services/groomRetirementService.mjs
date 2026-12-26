@@ -100,7 +100,7 @@ import {
 // secret, unlike the retirement age above; see groomAgeService.mjs.
 import { groomAgeYears } from './groomAgeService.mjs';
 // Equoria-puj1e.5: each career week is recorded with its increment (outage time-back).
-import { tickOneStaff } from '../../../utils/staffCareerTicks.mjs';
+import { tickedSince, tickOneStaff } from '../../../utils/staffCareerTicks.mjs';
 // Equoria-bgdfb (F3): the arrears vocabulary, so a career ending also ends the debt.
 import { arrearsOwedStatuses, arrearsWrittenOffStatus } from './groomFeeBasisService.mjs';
 // Equoria-ypb7d.2: retirement CLOSES the engagement (players never own grooms).
@@ -518,17 +518,21 @@ export async function processRetirement(groomId, reason = null, voluntary = fals
  * including after a Time Back undo, can still retire unannounced on that pass.
  *
  * @param {number} groomId
- * @param {{addCareerWeek?: boolean}} options - Age the groom before deciding if notice is due
+ * @param {{addCareerWeek?: boolean, onceSince?: Date}} options - Age the groom before deciding if
+ *   notice is due, unless it has a career week recorded since `onceSince`
  * @returns {Promise<boolean>} true when this call sent the notice
  */
-export async function sendAdvanceRetirementNoticeIfDue(groomId, { addCareerWeek = false } = {}) {
+export async function sendAdvanceRetirementNoticeIfDue(
+  groomId,
+  { addCareerWeek = false, onceSince } = {},
+) {
   const committed = await prisma.$transaction(async tx => {
     const [current] = await tx.$queryRaw`
       SELECT "retired" FROM "grooms" WHERE "id" = ${groomId} FOR NO KEY UPDATE`;
     if (!current || current.retired) {
       return null;
     }
-    if (addCareerWeek) {
+    if (addCareerWeek && !(onceSince && (await tickedSince(tx, 'groom', groomId, onceSince)))) {
       await incrementCareerWeeks(groomId, tx);
     }
     const groom = await tx.groom.findUniqueOrThrow({

@@ -29,6 +29,7 @@
  */
 
 import logger from '../../../utils/logger.mjs';
+import { startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { processWeeklyCareerProgression } from '../../../modules/grooms/index.mjs';
 
 /**
@@ -37,7 +38,8 @@ import { processWeeklyCareerProgression } from '../../../modules/grooms/index.mj
  * Per non-retired active groom: draw and persist the hidden retirement age if it
  * has none yet, advance `careerWeeks` by one game-year, and retire the groom if
  * it has reached that age — ending its active assignments and notifying the
- * player inside one transaction.
+ * player inside one transaction. A groom already aged this game week (from Monday
+ * 00:00 Eastern) gets no second year from another run (Equoria-bvddn.18).
  *
  * @returns {Promise<Object>} the processWeeklyCareerProgression result
  *   ({ processed, retired, scheduled, errors, retirements }).
@@ -45,7 +47,9 @@ import { processWeeklyCareerProgression } from '../../../modules/grooms/index.mj
 export async function runGroomCareerProgression() {
   logger.info('[CronJobService.runGroomCareerProgression] Starting weekly groom career pass');
 
-  const result = await processWeeklyCareerProgression();
+  const result = await processWeeklyCareerProgression(null, {
+    onceSince: startOfGameWeek(new Date(), 1),
+  });
 
   logger.info(
     `[CronJobService.runGroomCareerProgression] Completed: ${result.processed} processed, ` +

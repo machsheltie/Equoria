@@ -10,6 +10,10 @@
  * failed to add (a per-groom error, or the trainers' half failing after the
  * riders' half committed).
  *
+ * The record is also what keeps a year to a week (Equoria-bvddn.18): given `onceSince`, a pass
+ * adds no week to staff who have one recorded since then, so a second run in the same game week
+ * ages nobody again. A week a time-back gave back still counts: its undo adds that week again.
+ *
  * Instants are bound as ISO text through timestamptz to UTC, never as raw Date
  * binds (a non-UTC session shifts those, Equoria-7uphu).
  */
@@ -49,15 +53,42 @@ export function tickOneStaff(client, staffKind, staffId, at = new Date()) {
 }
 
 /**
+ * Has this staff member a career week recorded since `since`? Ask while holding its row lock, on
+ * the client that holds it: every week is recorded under that lock.
+ */
+export async function tickedSince(client, staffKind, staffId, since) {
+  const tick = await client.staffCareerTick.findFirst({
+    where: { staffKind, staffId, tickedAt: { gte: since } },
+    select: { id: true },
+  });
+  return tick !== null;
+}
+
+/**
  * One career week for every staff member of `staffKind` not retired, each recorded. A new
  * rider waiting in the pool for its first hire does not age (Equoria-cs5sh.3); one a player
  * holds, or ever held, does. The player check covers a rider hired by an older server
  * during a deploy, which has no hire date.
+ *
+ * With `onceSince`, staff with a week recorded since then are passed over. Two passes at the same
+ * moment do not see each other's weeks: the job lock keeps them apart.
  */
-export function tickEveryActiveStaff(client, staffKind, at = new Date()) {
-  const condition =
+export function tickEveryActiveStaff(
+  client,
+  staffKind,
+  at = new Date(),
+  { onceSince = null } = {},
+) {
+  const active =
     staffKind === 'rider'
       ? Prisma.sql`"retired" = false AND ("userId" IS NOT NULL OR "hiredAt" IS NOT NULL)`
       : Prisma.sql`"retired" = false`;
+  const table = Prisma.raw(`"${careerTickTables[staffKind]}"`);
+  const condition = onceSince
+    ? Prisma.sql`${active} AND NOT EXISTS (
+        SELECT 1 FROM "staff_career_ticks" AS tick
+        WHERE tick."staffKind" = ${staffKind} AND tick."staffId" = ${table}."id"
+          AND tick."tickedAt" >= ${utcInstant(onceSince)})`
+    : active;
   return tickStaff(client, staffKind, condition, at);
 }

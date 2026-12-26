@@ -8,6 +8,7 @@
  */
 
 import logger from '../../../utils/logger.mjs';
+import { startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { incrementWeeklyCareerWeeks } from '../../../modules/trainers/index.mjs';
 import { purgeExpiredAuditLogs as purgeExpiredAuditLogsService } from '../../../modules/admin/index.mjs';
 import {
@@ -24,7 +25,8 @@ import {
 
 /**
  * Equoria-r1nr: Weekly career-week ++ pass for riders and trainers.
- * Mirrors the groom progression cron for the other NPC types.
+ * Mirrors the groom progression cron for the other NPC types. Staff already aged this game week
+ * (from Monday 00:00 Eastern) get no second year from another run (Equoria-bvddn.18).
  *
  * @returns {Promise<{ ridersTicked: number, trainersTicked: number }>}
  */
@@ -34,7 +36,9 @@ export async function tickRiderTrainerCareerWeeks() {
     '[CronJobService.tickRiderTrainerCareerWeeks] Starting weekly rider/trainer career-week tick',
   );
 
-  const result = await incrementWeeklyCareerWeeks();
+  const result = await incrementWeeklyCareerWeeks({
+    onceSince: startOfGameWeek(new Date(), 1),
+  });
   const duration = Date.now() - startTime;
   logger.info(
     `[CronJobService.tickRiderTrainerCareerWeeks] Completed in ${duration}ms — riders: ${result.ridersTicked}, trainers: ${result.trainersTicked}`,

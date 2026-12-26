@@ -8,7 +8,8 @@
  * failure mode (a per-groom error must not stop the week), and the natural home
  * for the two idempotent backstops that fill in state older grooms lack.
  *
- * THE CLOCK. `careerWeeks` advances by exactly one here, once per weekly pass.
+ * THE CLOCK. `careerWeeks` advances by exactly one here, once per weekly pass, and
+ * the job runs that pass at most once a game week for each groom (Equoria-bvddn.18).
  * One weekly pass is one game-year on Equoria's clock (1 real week = 1 game-year,
  * declared in backend/utils/horseAge.mjs, which is what horses age on), and a
  * groom's age is `startAge + careerWeeks`. So this loop IS the year-per-week tick
@@ -17,7 +18,7 @@
  *
  * THE SCHEDULER: backend/services/jobs/groomCareerProgressionJob.mjs (registry A —
  * advisory-locked, heartbeat-wrapped, visible at /api/v1/staff/server-health/job-health), Mondays
- * 09:45 UTC, deliberately AFTER weeklySalaries at 09:00. Read that descriptor's
+ * 09:45 Eastern, deliberately AFTER weeklySalaries at 09:00. Read that descriptor's
  * header before relying on it.
  */
 
@@ -42,7 +43,8 @@ import {
  *   - draw and persist the START age (18-24) if it has none yet;
  *   - draw and persist the hidden retirement age if it has none yet;
  *   - advance `careerWeeks` by one, which advances the groom's age by one
- *     game-year, and write any one-week advance notice in that transaction;
+ *     game-year, and write any one-week advance notice in that transaction. A
+ *     groom already aged since `onceSince` gets no year, only a notice still due;
  *   - retire the groom if it has reached its retirement age, notifying the player
  *     inside the retirement transaction.
  *
@@ -58,9 +60,11 @@ import {
  * that groom entirely untouched, because the retirement is one transaction.
  *
  * @param {string|null} userId - Optional user ID to scope processing (used in tests for isolation)
+ * @param {{onceSince?: Date}} [options] - Add no year to a groom with one recorded since then (the
+ *   weekly job, Equoria-bvddn.18); without it every pass adds one
  * @returns {Promise<Object>} Processing results with statistics
  */
-export async function processWeeklyCareerProgression(userId = null) {
+export async function processWeeklyCareerProgression(userId = null, { onceSince } = {}) {
   try {
     logger.info('Starting weekly career progression processing');
 
@@ -71,7 +75,7 @@ export async function processWeeklyCareerProgression(userId = null) {
     }
     const activeGrooms = await prisma.groom.findMany({
       where: whereClause,
-      select: { id: true, name: true, careerWeeks: true, startAge: true, starLevel: true },
+      select: { id: true, name: true, startAge: true, starLevel: true },
     });
 
     const results = {
@@ -103,22 +107,22 @@ export async function processWeeklyCareerProgression(userId = null) {
           results.scheduled++;
         }
 
-        await sendAdvanceRetirementNoticeIfDue(groom.id, { addCareerWeek: true });
+        await sendAdvanceRetirementNoticeIfDue(groom.id, { addCareerWeek: true, onceSince });
         results.processed++;
 
         // Retire if the groom has reached its hidden retirement age.
         const eligibility = await checkRetirementEligibility(groom.id);
         if (eligibility.eligible) {
-          await processRetirement(groom.id, eligibility.reason);
+          const retirement = await processRetirement(groom.id, eligibility.reason);
           results.retired++;
           results.retirements.push({
             groomId: groom.id,
             groomName: groom.name,
             reason: eligibility.reason,
             // Equoria-maeba (owner, 2026-09-14): the pass reports the AGE the
-            // groom retired at, in game-years. `careerWeeks + 1` — years WORKED
-            // since hire — was the retired career-weeks reading of that age.
-            ageYears: startAge + groom.careerWeeks + 1,
+            // groom retired at, in game-years, from the row as it retired: this pass
+            // may have added a year or not (Equoria-bvddn.18).
+            ageYears: startAge + retirement.groom.careerWeeks,
             starLevel: groom.starLevel,
           });
 

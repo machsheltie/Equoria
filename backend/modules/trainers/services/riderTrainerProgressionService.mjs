@@ -27,12 +27,15 @@ import { tickEveryActiveStaff } from '../../../utils/staffCareerTicks.mjs';
  * one statement, so the record matches what committed even when one half fails
  * after the other committed. Both halves always finish before the pass reports,
  * and a failure in either fails the pass (the run log says 'error').
+ *
+ * @param {{onceSince?: Date}} [options] - pass over staff with a career week recorded since then
+ *   (the weekly job, Equoria-bvddn.18); without it every pass adds one
  */
-export async function incrementWeeklyCareerWeeks() {
+export async function incrementWeeklyCareerWeeks({ onceSince } = {}) {
   const at = new Date();
   const [riders, trainers] = await Promise.allSettled([
-    tickEveryActiveStaff(prisma, 'rider', at),
-    tickEveryActiveStaff(prisma, 'trainer', at),
+    tickEveryActiveStaff(prisma, 'rider', at, { onceSince }),
+    tickEveryActiveStaff(prisma, 'trainer', at, { onceSince }),
   ]);
   const failed = [riders, trainers].find(half => half.status === 'rejected');
   if (failed) {

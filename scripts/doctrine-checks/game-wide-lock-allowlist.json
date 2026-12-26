@@ -909,7 +909,7 @@
     {
       "name": "sendAdvanceRetirementNoticeIfDue",
       "files": ["backend/modules/grooms/services/groomRetirementService.mjs"],
-      "reason": "sendAdvanceRetirementNoticeIfDue(groomId): checks and records the one-week advance retirement notice for the single groom handed."
+      "reason": "sendAdvanceRetirementNoticeIfDue(groomId): can add the career week, and checks and records the one-week advance retirement notice, for the single groom handed."
     },
     {
       "name": "autoCreateLegacyOnRetirement",
@@ -1020,6 +1020,11 @@
       "name": "tickOneStaff",
       "files": ["backend/utils/staffCareerTicks.mjs"],
       "reason": "tickOneStaff(client, staffKind, staffId): ticks one rider or trainer; the every-staff tick is the catalogued tickEveryActiveStaff."
+    },
+    {
+      "name": "tickedSince",
+      "files": ["backend/utils/staffCareerTicks.mjs"],
+      "reason": "tickedSince(client, staffKind, staffId, since): reads whether one staff member has a career week since then (Equoria-bvddn.18); writes nothing."
     },
     {
       "name": "settledFieldTx",
