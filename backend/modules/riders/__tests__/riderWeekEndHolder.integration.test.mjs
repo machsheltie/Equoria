@@ -342,6 +342,24 @@ describe('the job acts on the rider as it is now, not on the roster it read', ()
   });
 });
 
+it.each([
+  ['the week just ended is owed too', false, 'missed'],
+  ['the time-back covers the week just ended: it stays free', true, 'arrearsWrittenOff'],
+])('let go with a mark a time-back moved onto it: %s', async (_label, covered, status) => {
+  const player = await makePlayer();
+  const rider = await makeRider(player);
+  await payRow(player, rider, weeksAgo(2), 'missed');
+  await prisma.rider.update({ where: { id: rider.id }, data: { feeUnpaidSince: ended() } });
+  const window = { windowStart: ended(), windowEnd: thisWeek(), pauseSeconds: 604800, summary: {} };
+  await prisma.timeBack.createMany({ data: covered ? [{ ...window, appliedById: player.id }] : [] });
+  try {
+    await ok(letGo(player, rider));
+    expect(await payRows(player)).toEqual([missed(weeksAgo(2)), [status, keyOf(ended())]]);
+  } finally {
+    await prisma.timeBack.deleteMany({ where: { appliedById: player.id } });
+  }
+});
+
 describe("the owner's re-run", () => {
   const rerun = (player, rider) =>
     prisma.$transaction(tx =>

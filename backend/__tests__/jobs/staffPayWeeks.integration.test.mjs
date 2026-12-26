@@ -120,6 +120,7 @@ const kinds = {
     left: 'terminatedNonPayment',
     unpaidNotice: 'groomFeeUnpaid',
     leftNotice: 'groomReleased',
+    fee: grooms.weekPrice,
     pass: 'groom pay weeks',
     otherPass: 'rider pay weeks',
     table: 'grooms',
@@ -135,6 +136,7 @@ const kinds = {
     left: 'releasedNonPayment',
     unpaidNotice: 'riderFeeUnpaid',
     leftNotice: 'riderReleased',
+    fee: riders.weekPrice,
     pass: 'rider pay weeks',
     otherPass: 'groom pay weeks',
     table: 'riders',
@@ -456,7 +458,6 @@ describe.each(Object.keys(kinds))('a %s nobody paid, around time given back', na
   const kind = kinds[name];
   const hour = 60 * 60 * 1000;
   const now = () => new Date();
-
   // Hired four weeks ago; no Sunday since was settled.
   it.each([
     [
@@ -669,6 +670,61 @@ describe.each(Object.keys(kinds))('a %s pass that fails (Equoria-qpqb3)', name =
   }, 60000);
 });
 
+describe.each(Object.keys(kinds))('a %s whose unpaid mark a time-back moved onto the week just ended', name => {
+  const kind = kinds[name];
+  /** An older debt, its pay row moved too when `moved`; the week just ended is unpaid. */
+  const markMoved = async (moved = false) => {
+    const player = await makePlayer();
+    const staff = await kind.make(player, hiredInWeek(4));
+    await kind.paidWeek(player, staff, weeksAgo(3));
+    if (moved) {
+      await kind.paidWeek(player, staff, weeksAgo(2));
+    }
+    await kind.missedWeek(player, staff, moved ? ended() : weeksAgo(2));
+    await prisma[name].update({ where: { id: staff.id }, data: { feeUnpaidSince: ended() } });
+    return [player, staff];
+  };
+  const owedWeeks = async player =>
+    (await kind.rows(player)).filter(([status]) => status === kind.missed).map(([, week]) => week);
+
+  it.each([
+    ['the player could pay that week: it is owed too', false, false, () => [weeksAgo(2), ended()]],
+    ['the time-back covers that week: it is free', false, true, () => [weeksAgo(2)]],
+    ['the pay row was moved with the mark: owed once', true, false, () => [ended()]],
+  ])(
+    '%s',
+    async (_label, moved, covered, owed) => {
+      const [player, staff] = await markMoved(moved);
+      const window = { windowStart: ended(), windowEnd: thisWeek(), pauseSeconds: 604800, summary: {} };
+      const data = covered ? [{ ...window, appliedById: player.id }] : [];
+      await prisma.timeBack.createMany({ data });
+      try {
+        await dailyJob();
+        await dailyJob();
+        expect(await owedWeeks(player)).toEqual(owed().map(keyOf));
+        expect(await stateOf(kind, staff)).toEqual(unpaidSince(ended()));
+        expect((await kind.pay(player, staff)).status).toBe(200);
+        expect(await moneyOf(player)).toBe(1000 - kind.fee * (owed().length + 1));
+        await dailyJob();
+        expect(await owedWeeks(player)).toEqual([]);
+        expect(await stateOf(kind, staff)).toEqual(inGoodStanding);
+        expect(await noticesOf(player)).toEqual([]);
+      } finally {
+        await prisma.timeBack.deleteMany({ where: { appliedById: player.id } });
+      }
+    },
+    60000,
+  );
+
+  it('it stays through that week and leaves when the next one is unpaid too', async () => {
+    const [player, staff] = await markMoved();
+    await dailyJob();
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(ended()));
+    await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
+    expect(await stateOf(kind, staff)).toEqual(left);
+  }, 60000);
+});
+
 describe('a rider marked for a week that has no pay row (a time-back moved its mark)', () => {
   it('is not charged that week again once the debt is paid', async () => {
     const player = await makePlayer();
@@ -678,7 +734,7 @@ describe('a rider marked for a week that has no pay row (a time-back moved its m
     await prisma.rider.update({ where: { id: rider.id }, data: { feeUnpaidSince: ended() } });
 
     await dailyJob();
-    expect((await riders.pay(player, rider)).body.data.paid.amount).toBe(400);
+    expect((await riders.pay(player, rider)).body.data.paid.amount).toBe(600);
     await dailyJob();
 
     expect(await stateOf(kinds.rider, rider)).toEqual(inGoodStanding);

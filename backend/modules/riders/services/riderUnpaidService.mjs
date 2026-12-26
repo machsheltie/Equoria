@@ -14,7 +14,8 @@
  *     -> GRACE. `feeUnpaidSince` is stamped with this pay week, the rider stays on
  *        the roster but cannot ride, and the player is told.
  *   marked unpaid for THIS pay week already, or for a later one
- *     -> nothing new: no second notice. The week is still written down, so it is settled once.
+ *     -> nothing new: no second notice. The week is still written down, once: owed too, unless a
+ *        time-back that moved the mark here gave this week back.
  *
  * A rider unpaid for an earlier week also stays, still unpaid, when the player has paid a LATER
  * week, or when the server missed the Sunday that would have told them (Equoria-82zoc, the groom
@@ -60,6 +61,7 @@ import {
 } from './riderPayWeek.mjs';
 import { returnRiderToPoolTx } from './riderFreeAgentPool.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
+import { appliedTimeBackWindows, weekGivenBack } from '../../staff/index.mjs';
 
 /** The player is told this rider cannot ride until the week's pay is taken. */
 export const riderFeeUnpaidNotificationType = 'riderFeeUnpaid';
@@ -316,14 +318,17 @@ async function settleLockedRiderTx(
   }
   if (rider.feeUnpaidSince.getTime() === payWeekStart.getTime()) {
     // Marked for this very week with no row for it: a time-back moved an older week's mark here.
-    // That week is the debt. This one is written down as settled, or a later run would charge it.
+    // This week went unpaid as well, so it is owed too, as for a groom, unless the time-back gave
+    // this very week back. The rider stays: the mark is not from an earlier week.
+    const week = { start: payWeekStart, end: getRiderPayWeekEnd(payWeekStart) };
+    const free = weekGivenBack(await appliedTimeBackWindows(week.start, tx), week);
     await recordUnpaidWeekTx(tx, {
       rider,
       userId,
       payWeekStart,
-      status: riderArrearsWrittenOffStatus,
+      status: free ? riderArrearsWrittenOffStatus : riderArrearsOwedStatus,
     });
-    return { outcome: 'alreadySettled', payload: null };
+    return { outcome: free ? 'alreadySettled' : 'stillUnpaid', payload: null };
   }
   const mayLeave = allowLeave && hasFullUnpaidRiderWeek(rider.feeUnpaidSince, payWeekStart);
   if (mayLeave && !(await keepsPayingTx(tx, riderId, userId, payWeekStart))) {
