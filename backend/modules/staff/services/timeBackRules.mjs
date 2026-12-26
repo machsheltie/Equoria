@@ -365,12 +365,19 @@ export async function updateAndRecordTx(tx, timeBackId, { table, column, key, id
   return { key, changed: recorded };
 }
 
-/** Apply one moved-field rule inside the apply transaction. */
-export function applyFieldRuleTx(tx, timeBackId, rule, w) {
+/**
+ * Apply one moved-field rule inside the apply transaction.
+ * @param {number[]} [heldIds] move only these rows: for a horse rule, the horses already held
+ *   (lockHorsesForApplyTx), never one saved since
+ */
+export function applyFieldRuleTx(tx, timeBackId, rule, w, heldIds) {
   const { newValue, condition } = fieldExpressions(rule, w);
+  const onlyHeld = heldIds
+    ? Prisma.sql`AND t.${ident(rule.id)} = ANY(${heldIds}::int[])`
+    : Prisma.empty;
   const select = Prisma.sql`
     SELECT t.${ident(rule.id)} AS rid, t.${ident(rule.column)} AS old, ${newValue} AS nv
-    FROM ${ident(rule.table)} t WHERE ${condition} FOR NO KEY UPDATE OF t`;
+    FROM ${ident(rule.table)} t WHERE ${condition} ${onlyHeld} FOR NO KEY UPDATE OF t`;
   return updateAndRecordTx(tx, timeBackId, rule, select);
 }
 

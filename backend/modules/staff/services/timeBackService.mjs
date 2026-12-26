@@ -348,17 +348,19 @@ async function applyOnce({ actor, input, proof }, now) {
       const owedClaims = await grantOwedWeeklyClaimsTx(tx, record.id, window);
       const owedRewards = await grantOwedWeeklyRewardsTx(tx, record.id, window);
       const fields = {};
-      let horsesHeld = false;
+      let heldHorseIds;
       const moveFields = async rules => {
         for (const rule of rules) {
-          // All horses at once, lowest id first, before the first rule that moves one's clock.
-          if (rule.table === 'horses' && !horsesHeld) {
-            await lockHorsesForApplyTx(tx);
-            horsesHeld = true;
+          // All horses at once, lowest id first, before the first rule that moves one's clock;
+          // then every horse rule moves those horses and no other.
+          const movesHorses = rule.table === 'horses';
+          if (movesHorses) {
+            heldHorseIds ??= await lockHorsesForApplyTx(tx);
           }
+          const heldIds = movesHorses ? heldHorseIds : undefined;
           fields[rule.key] = ruleIsIdle(rule, w)
             ? 0
-            : (await applyFieldRuleTx(tx, record.id, rule, w)).changed;
+            : (await applyFieldRuleTx(tx, record.id, rule, w, heldIds)).changed;
         }
       };
       await moveFields(rulesBeforeCounters);

@@ -87,7 +87,9 @@ a stud request was declined. A request sent after that pass, by a player it did
 not lock, makes apply roll back and start again; after three starts it is
 refused (409 `timeBackStudRequestsChanged`) and nothing changes (Equoria-wa1ze). The horses are
 also locked in one pass, lowest id first, before the first rule moves one: apply takes every
-horse, undo every horse it recorded a change of (`timeBackHorseLocks.mjs`, Equoria-83sgo).
+horse, undo every horse it recorded a change of (`timeBackHorseLocks.mjs`, Equoria-83sgo). Apply
+then moves only the horses it took: one saved after that pass is new since the outage, lost no
+time, and keeps its clocks and its age.
 
 | Rule                   | Applies to                                          | New value                                                                |
 | ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
