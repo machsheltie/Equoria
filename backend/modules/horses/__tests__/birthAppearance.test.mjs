@@ -355,6 +355,21 @@ describe('nothing the caller gives is dropped on the way', () => {
     expect(new Set(flags).size).toBe(2);
   });
 
+  it.each([
+    ['a chestnut', 'n/n', 'Chestnut', { colorName: 'Light Chestnut', shade: 'standard' }],
+    ['a cremello', 'Cr/Cr', 'Cremello', { colorName: 'Cremello', shade: 'light' }],
+  ])('%s foal only has a shade its breed gives', (_what, Cr_Cream, color, expected) => {
+    const breedName = 'American Quarter Horse';
+    const { sire, dam } = founderPair(breedName, 0x26a);
+    const [first, second] = [sire, dam].map(row => olderHorse(row, { E_Extension: 'e/e', Cr_Cream }));
+    const pair = { sire: first, dam: second };
+    const profile = foalInput(breedName, pair, 1).breedGeneticProfile;
+    const breedGeneticProfile = { ...profile, shadeBias: { [color]: { light: 1 } } };
+    const foals = foalsOf(breedName, pair, 20, 0x26b, { breedGeneticProfile });
+    foals.forEach(expectNew);
+    foals.forEach(({ phenotype }) => expect(phenotype).toMatchObject(expected));
+  });
+
   it('a wild bay foal is written with a pair its breed lists', () => {
     const breedName = 'Baixadeiro';
     const { sire, dam } = founderPair(breedName, 0x267);
