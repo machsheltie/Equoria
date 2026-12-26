@@ -42,6 +42,12 @@ export interface ApiError {
    */
   accountRefused?: boolean;
   /**
+   * Set by the profile read (hooks/useAuth.ts), not by the transport: the sign-in is
+   * over, and this browser still named a player when she opened the page. So the login
+   * page tells her she was signed out (Equoria-0rp5v). A visitor's refusal has no mark.
+   */
+  wasSignedIn?: boolean;
+  /**
    * The limit a refusal ran into: how many the player may hold (rosterCapReached), or
    * how many horses one rider or groom takes. Shown only as a number.
    */

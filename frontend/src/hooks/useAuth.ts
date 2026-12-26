@@ -123,6 +123,8 @@ export interface RegisterData {
 async function readProfile(context: QueryFunctionContext): Promise<{ user: User }> {
   const startAgain = () =>
     context.client.resetQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'profile' });
+  // Another tab may remove the name while this one asks: she was signed in all the same.
+  const wasSignedIn = signedInPlayer() !== null;
   for (;;) {
     const asker = signedInPlayer();
     try {
@@ -149,8 +151,9 @@ async function readProfile(context: QueryFunctionContext): Promise<{ user: User 
         continue;
       }
       // Also on a page that never had a player: the browser must not go on naming her.
-      if (isSignInOverError(error)) noteSignedOut(asker);
-      throw error;
+      if (!isSignInOverError(error)) throw error;
+      noteSignedOut(asker);
+      throw wasSignedIn ? { ...(error as ApiError), wasSignedIn } : error;
     }
   }
 }

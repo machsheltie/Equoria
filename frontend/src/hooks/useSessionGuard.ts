@@ -73,8 +73,12 @@ export interface SessionGuardOptions {
 export interface RedirectState {
   /** Original path the user was trying to access */
   from?: string;
+  /** Whose page that was: the player this tab last showed */
+  fromPlayerId?: string;
   /** Message to display (e.g., session expired) */
   message?: string;
+  /** She was signed in and did not log out herself: the login page says so (Equoria-0rp5v) */
+  wasSignedIn?: boolean;
 }
 
 /**
@@ -193,6 +197,7 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
           from: location.pathname + location.search + location.hash,
           fromPlayerId: rosterOwner() ?? undefined,
           message: sessionMessage || undefined,
+          wasSignedIn: error?.wasSignedIn,
         },
       };
     }

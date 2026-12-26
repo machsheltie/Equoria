@@ -13,11 +13,12 @@
  * code first, and can always go back to sign in for a fresh one.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router';
 import { Mail, Lock } from 'lucide-react';
 import { loginSchema, type LoginFormData } from '../lib/validation-schemas';
 import { useLogin, useVerifyLoginCode } from '../hooks/useAuth';
+import type { RedirectState } from '../hooks/useSessionGuard';
 import type { LoginResult } from '../lib/api/auth';
 import { Button } from '@/components/ui/button';
 import { safeRedirectTarget } from '../lib/safeRedirect';
@@ -29,10 +30,27 @@ import { InlineError } from '@/components/ui/state';
 import { credentialsMessage, signInCodeMessage } from '@/lib/http/authErrorMessages';
 import '@/styles/auth.css';
 
+/** What the pages that send a player here say about her visit. */
+type LoginVisit = RedirectState & { accountReady?: boolean };
+
+/**
+ * Equoria-0rp5v, Q-DESK-1125: one sentence, however her sign-in ended. The element is
+ * drawn empty and filled right after, or a screen reader may not announce it.
+ */
+const SignedOutReason: React.FC = () => {
+  const [words, setWords] = useState('');
+  useEffect(() => setWords('You were signed out. Log in to keep playing.'), []);
+  return (
+    <p role="status" className="text-role-secondary">
+      {words}
+    </p>
+  );
+};
+
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { mutate: login, isPending, error } = useLogin();
+  const visit = useLocation().state as LoginVisit | null;
+  const { mutate: login, isPending, isIdle, error } = useLogin();
   const verifyLoginCode = useVerifyLoginCode();
   const [formData, setFormData] = useState<LoginFormData>({ email: '', password: '' });
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
@@ -41,9 +59,7 @@ const LoginPage: React.FC = () => {
   const [verificationError, setVerificationError] = useState<string | null>(null);
   // Whose pages the return path points back to: the redirect says, or else the
   // last player here, read before anyone signs in.
-  const [lastPlayerId] = useState(
-    () => (location.state as { fromPlayerId?: string } | null)?.fromPlayerId ?? rosterOwner()
-  );
+  const [lastPlayerId] = useState(() => visit?.fromPlayerId ?? rosterOwner());
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -74,9 +90,8 @@ const LoginPage: React.FC = () => {
       navigate('/verify-email', { replace: true, state: { fromLogin: true } });
       return;
     }
-    const rawFrom = (location.state as { from?: string })?.from;
     // CWE-601: validate redirect target before navigating (Equoria-rxkna).
-    const target = safeRedirectTarget(rawFrom, '/');
+    const target = safeRedirectTarget(visit?.from, '/');
     // Another player's stable address, new or old, carries their search and filters.
     const someoneElse = lastPlayerId !== null && lastPlayerId !== result.user.id;
     const isStable = /^\/(?:stable\/?)?(?=[?#])/i.test(target);
@@ -87,7 +102,7 @@ const LoginPage: React.FC = () => {
    * Equoria-nqky1: sign-up created the account but could not open its session,
    * so registration sent the player here. Say so, so she simply signs in.
    */
-  const accountReady = (location.state as { accountReady?: boolean } | null)?.accountReady === true;
+  const accountReady = visit?.accountReady === true;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,6 +164,8 @@ const LoginPage: React.FC = () => {
           Your account is ready. Sign in to continue.
         </p>
       )}
+
+      {visit?.wasSignedIn && isIdle && <SignedOutReason />}
 
       {challengeToken ? (
         <form onSubmit={handleVerifyCode} className="auth-form">

@@ -10,11 +10,12 @@
  * - Redirects to /login (with session-expired message if 401) if not authenticated
  */
 
-import React, { ReactNode, useEffect, useRef } from 'react';
+import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { RenewalUnavailable } from './RenewalUnavailable';
 import { useSessionGuard } from '../../hooks/useSessionGuard';
 import { subscribeSessionEnd, type SessionEndReason } from '../../lib/sessionEnd';
+import { pendingSignOut } from '../../lib/pendingSignOut';
 import { safeRedirectTarget } from '../../lib/safeRedirect';
 import { rosterOwner } from '../../lib/rosterPlace';
 import '@/styles/auth.css';
@@ -42,8 +43,12 @@ const sessionEndMessages: Record<SessionEndReason, string> = {
  * protected page for /login and carry a same-origin return path. Only
  * protected routes subscribe, so /login and the other public pages never
  * redirect to themselves.
+ *
+ * Returns true once her sign-in has ended here without her own log-out: the login page
+ * tells her so (Equoria-0rp5v).
  */
-function useSessionEndRedirect() {
+function useSessionEndRedirect(): boolean {
+  const [wasSignedOut, setWasSignedOut] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const locationRef = useRef(location);
@@ -55,27 +60,38 @@ function useSessionEndRedirect() {
     () =>
       subscribeSessionEnd((reason) => {
         const { pathname, search, hash } = locationRef.current;
+        const wasSignedIn = pendingSignOut() === null;
+        setWasSignedOut(wasSignedIn);
         navigate('/login', {
           replace: true,
           state: {
             from: safeRedirectTarget(pathname + search + hash, '/'),
             fromPlayerId: rosterOwner() ?? undefined,
             message: sessionEndMessages[reason],
+            wasSignedIn,
           },
         });
       }),
     [navigate]
   );
+  return wasSignedOut;
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { isLoading, shouldRedirect, renewalUnavailable, redirectPath, redirectState } =
     useSessionGuard();
-  useSessionEndRedirect();
+  const wasSignedOut = useSessionEndRedirect();
+  // This page stays up until the login page has been loaded. The guard may redirect in
+  // that time too, when nobody is named any more, and its state replaces the first one's.
+  // Kept as one object: Navigate goes again whenever it is given a new one.
+  const loginState = useMemo(
+    () => (wasSignedOut ? { ...redirectState, wasSignedIn: true } : redirectState),
+    [wasSignedOut, redirectState]
+  );
 
   if (isLoading) return <DefaultLoading />;
   if (renewalUnavailable) return <RenewalUnavailable />;
-  if (shouldRedirect) return <Navigate to={redirectPath} replace state={redirectState} />;
+  if (shouldRedirect) return <Navigate to={redirectPath} replace state={loginState} />;
   return <>{children}</>;
 };
 
