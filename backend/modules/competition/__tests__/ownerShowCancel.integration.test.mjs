@@ -32,10 +32,12 @@ import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
+import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { createShow } from '../shows/showController.mjs';
 import { createClubShow } from '../shows/clubShowService.mjs';
+import { cancelShowByOwner } from '../shows/showCancelService.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { loadActiveDisciplineTypes } from '../../../utils/competitionEntryRules.mjs';
 import { getHorseShowResults, getShowResultsView } from '../services/competitionResultRecord.mjs';
@@ -153,8 +155,8 @@ async function makeClubShow(club, president, entryFee = 25) {
   return show;
 }
 
-async function makeEntrant(money) {
-  const owner = await makeUser('user', money);
+async function makeEntrant(money, player = null) {
+  const owner = player ?? (await makeUser('user', money));
   const horse = await createTestHorse(
     prisma,
     {
@@ -504,6 +506,121 @@ describe('a cancelled show is not listed to players and does not lock its club o
     });
     showIds.push(second.id);
     expect(second.status).toBe('open');
+  });
+});
+
+describe('a horse deleted since it was entered: its fee goes back too (Equoria-p23de)', () => {
+  const barrierClient = createBarrierClient();
+  let ownerAccount;
+
+  beforeAll(async () => {
+    ownerAccount = await makeAccount('owner');
+  }, 60000);
+  afterAll(() => barrierClient.$disconnect());
+
+  const deleteHorse = ({ horse }) => prisma.horse.delete({ where: { id: horse.id } });
+  /** The refunds the player got back for this show, as the player's own ledger lists them. */
+  const refundsOf = async (userId, showId) =>
+    (await cancelLedgerOf(userId, showId)).filter(row => row.type === 'credit').map(row => row.amount);
+  const lockUser = userId => tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+
+  it('refunds the deleted horse and the horse still entered, and holds no coin back', async () => {
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
+    const still = await makeEntrant(100);
+    const gone = await makeEntrant(40);
+    await enter(still, show.id);
+    await enter(gone, show.id);
+    await deleteHorse(gone);
+    const escrowBefore = await escrowAccountBalance();
+
+    const res = await cancelAs(ownerAccount, show.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ refundedEntries: 2, feesRefunded: 50, prizeReturned: 1_000 });
+    expect(await moneyOf(still.owner.id)).toBe(100);
+    expect(await moneyOf(gone.owner.id)).toBe(40);
+    expect(await showRow(show.id)).toMatchObject({ status: 'cancelled', feeEscrow: 0, prizeEscrow: 0 });
+    expect(await escrowAccountBalance()).toBe(escrowBefore - 1_050);
+    expect(await refundsOf(gone.owner.id, show.id)).toEqual([25]);
+
+    expect((await cancelAs(ownerAccount, show.id)).status).toBe(409);
+    expect(await moneyOf(gone.owner.id)).toBe(40);
+  });
+
+  it('one player, three horses, two deleted: each fee comes back once, and no other show is touched', async () => {
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
+    const other = await makeClubShow(club, president, 10);
+    const first = await makeEntrant(200);
+    const second = await makeEntrant(0, first.owner);
+    const third = await makeEntrant(0, first.owner);
+    for (const entrant of [first, second, third]) {
+      await enter(entrant, show.id);
+    }
+    await enter(second, other.id);
+    expect(await moneyOf(first.owner.id)).toBe(115);
+    await deleteHorse(second);
+    await deleteHorse(third);
+
+    const res = await cancelAs(ownerAccount, show.id);
+
+    expect(res.body.data).toMatchObject({ refundedEntries: 3, feesRefunded: 75 });
+    expect(await moneyOf(first.owner.id)).toBe(190);
+    expect(await refundsOf(first.owner.id, show.id)).toEqual([25, 25, 25]);
+    expect(await showRow(show.id)).toMatchObject({ status: 'cancelled', feeEscrow: 0 });
+    expect(await showRow(other.id)).toMatchObject({ status: 'open', feeEscrow: 10 });
+  });
+
+  it('cancels nothing when the held fees cannot cover the deleted horse, and works once they can', async () => {
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
+    const still = await makeEntrant(25);
+    const gone = await makeEntrant(25);
+    await enter(still, show.id);
+    await enter(gone, show.id);
+    await deleteHorse(gone);
+    await prisma.show.update({ where: { id: show.id }, data: { feeEscrow: 49 } });
+
+    expect((await cancelAs(ownerAccount, show.id)).status).toBe(500);
+
+    expect(await showRow(show.id)).toMatchObject({ status: 'open', feeEscrow: 49, prizeEscrow: 1_000 });
+    expect(await moneyOf(still.owner.id)).toBe(0);
+    expect(await moneyOf(gone.owner.id)).toBe(0);
+
+    await prisma.show.update({ where: { id: show.id }, data: { feeEscrow: 50 } });
+    expect((await cancelAs(ownerAccount, show.id)).status).toBe(200);
+    expect(await moneyOf(still.owner.id)).toBe(25);
+    expect(await moneyOf(gone.owner.id)).toBe(25);
+  });
+
+  it('a horse entered and deleted while the cancel waits: refused, nothing changed, then refunded', async () => {
+    const { club, president } = await makeClub();
+    const show = await makeClubShow(club, president);
+    const seen = await makeEntrant(25);
+    const late = await makeEntrant(25);
+    await enter(seen, show.id);
+    const barrier = await holdLock(barrierClient, lockUser(seen.owner.id));
+    const cancelling = cancelShowByOwner(show.id).then(
+      () => null,
+      error => error,
+    );
+    try {
+      await barrier.waitForQueued(1);
+      await enter(late, show.id);
+      await deleteHorse(late);
+    } finally {
+      await barrier.release();
+    }
+
+    expect(await cancelling).toMatchObject({ code: 'showFieldChanged', status: 409 });
+    expect(await showRow(show.id)).toMatchObject({ status: 'open', feeEscrow: 50, prizeEscrow: 1_000 });
+    expect(await moneyOf(seen.owner.id)).toBe(0);
+    expect(await moneyOf(late.owner.id)).toBe(0);
+
+    expect(await cancelShowByOwner(show.id)).toMatchObject({ refundedEntries: 2, feesRefunded: 50 });
+    expect(await moneyOf(seen.owner.id)).toBe(25);
+    expect(await moneyOf(late.owner.id)).toBe(25);
   });
 });
 

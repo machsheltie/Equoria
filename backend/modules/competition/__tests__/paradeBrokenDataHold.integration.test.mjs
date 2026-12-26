@@ -28,6 +28,9 @@ import {
 import { creditSystemAccount } from '../../economy/index.mjs';
 import { startOfGameDayIndex, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
+import { cancelShowByOwner } from '../shows/showCancelService.mjs';
+import { runHeldParade } from '../services/paradeShowRun.mjs';
+import { reapStaleExecutingShows } from '../../../services/jobs/impl/showExecutionReaper.mjs';
 
 const prefix = 'TestFixture-h80q4-parade';
 const ORIGIN = 'http://localhost:3000';
@@ -394,6 +397,75 @@ describe('a held Parade pays the places it recorded, whoever is gone since (Q-DE
     // Another run pays nothing more.
     await runAt(show, new Date(runNight.getTime() + 2 * dayMs));
     expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([100, 60, 40, 0]);
+  }, 120000);
+
+  /**
+   * The server stops right after the held Parade's places were recorded: withdrawn fees are back
+   * and the show waits as 'executing', its claim old enough for the reaper.
+   */
+  const crashAfterRecording = async (show, now) => {
+    expect((await runHeldParade(show.id, { now, scoreRng: () => 0.5 })).status).toBe('ready');
+    await prisma.show.update({
+      where: { id: show.id },
+      data: { claimedAt: new Date(Date.now() - 3 * 60 * 60 * 1000) },
+    });
+  };
+
+  it('a stop right after the places were recorded: the next run pays them, though a placed horse is gone', async () => {
+    const { host, show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(4, 1000);
+    const [best, gone, third, lost] = entrants;
+    await breakGaits(lost.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    await crashAfterRecording(show, new Date(runNight.getTime() + 8 * dayMs));
+    const recorded = new Map((await showRow(show.id)).stagedOrdering.map(s => [s.horseId, s]));
+    expect([best, gone, third].map(e => recorded.get(e.horse.id).placement)).toEqual([1, 2, 3]);
+    await deleteHorse(gone.horse);
+    // Scored again from today's horses, the best one would be last.
+    await prisma.horse.update({
+      where: { id: best.horse.id },
+      data: { gaitScores: { walk: 1, trot: 1, canter: 1, gallop: 1, gaiting: null }, conformationScores: regions(1) },
+    });
+
+    expect(await reapStaleExecutingShows({ showIds: [show.id] })).toMatchObject({ recoveredCount: 1 });
+
+    const byHorse = new Map((await resultsOf(show.id)).map(r => [r.horseId, r]));
+    for (const { horse } of [best, third]) {
+      const { placement, score } = recorded.get(horse.id);
+      expect([byHorse.get(horse.id).placement, Number(byHorse.get(horse.id).score)]).toEqual([placement, score]);
+    }
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([500, 300, 200, entryFee]);
+    expect(await moneyOf(host.id)).toBe(1000 + 3 * entryFee);
+    expect(await showRow(show.id)).toMatchObject({
+      status: 'completed',
+      stagedOrdering: null,
+      prizeEscrow: 0,
+      feeEscrow: 0,
+    });
+  }, 120000);
+
+  it('a cancel after a withdrawn horse had its fee back does not refund it again, gone or not', async () => {
+    const { host, show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(4, 1000);
+    const [, gone, lost, lostAndGone] = entrants;
+    await breakGaits(lost.horse);
+    await breakGaits(lostAndGone.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    await crashAfterRecording(show, new Date(runNight.getTime() + 8 * dayMs));
+    await deleteHorse(gone.horse);
+    await deleteHorse(lostAndGone.horse);
+    // Released, as the reaper does, but not run again yet.
+    await prisma.show.update({ where: { id: show.id }, data: { status: 'open', claimedAt: null } });
+
+    expect(await cancelShowByOwner(show.id)).toMatchObject({
+      refundedEntries: 2,
+      feesRefunded: 2 * entryFee,
+      prizeReturned: 1000,
+    });
+
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([entryFee, entryFee, entryFee, entryFee]);
+    expect(await moneyOf(host.id)).toBe(1000 + 1000);
+    expect(await showRow(show.id)).toMatchObject({ status: 'cancelled', prizeEscrow: 0, feeEscrow: 0 });
   }, 120000);
 
   it('still pays a recorded place when no entry is left at all', async () => {

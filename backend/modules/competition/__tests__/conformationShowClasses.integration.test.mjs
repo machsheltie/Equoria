@@ -400,6 +400,36 @@ describe('broken, withdrawn and deleted horses', () => {
     await expectNothingHeld(show.id);
   }, 120000);
 
+  it('a hosted show whose held fees cannot cover a withdrawn horse stays held, and settles once they can', async () => {
+    const host = await fixtures.makePlayer(0);
+    const { show, entrants } = await makeDueClasses(
+      fee,
+      [
+        { horse: adult, score: 95 },
+        { horse: adult, score: 80 },
+      ],
+      { hostUserId: host.id, createdByUserId: host.id },
+    );
+    await breakHorse(entrants[1]);
+    await settle(show, { now: runNight });
+    await prisma.show.update({ where: { id: show.id }, data: { feeEscrow: fee - 1 } });
+
+    await expect(settle(show, { now: eightDaysOn })).rejects.toThrow(/could not cover/);
+
+    const held = await readShow(show.id);
+    expect(held).toMatchObject({ status: 'closed', feeEscrow: fee - 1 });
+    expect(held.stagedOrdering.kind).toBe('conformationHold');
+    expect(await resultsOf(show.id)).toEqual([]);
+    expect(await moneyOf(host.id)).toBe(0);
+    expect(await moneyOfAll(entrants)).toEqual([startMoney - fee, startMoney - fee]);
+
+    await prisma.show.update({ where: { id: show.id }, data: { feeEscrow: 2 * fee } });
+    await settle(show, { now: eightDaysOn });
+    expect(await moneyOf(host.id)).toBe(fee);
+    expect(await moneyOfAll(entrants)).toEqual([startMoney - fee, startMoney]);
+    await expectNothingHeld(show.id);
+  }, 120000);
+
   it('a horse deleted before the show night leaves its fee to the biggest class, so no coin is burned', async () => {
     const { show, entrants } = await makeDueClasses(fee, [
       { horse: adult, score: 95 },
