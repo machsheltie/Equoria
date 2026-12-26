@@ -60,12 +60,16 @@ async function settleOwedRowsTx(tx, rowIds) {
 
 /**
  * Bring the unpaid mark of these grooms (rows locked by the caller, ascending id) in line with
- * what they still owe: the oldest owed week, or cleared. Then clear the player's own pointer,
- * which the salary summary renders, once none of their grooms is marked.
+ * what they still owe: the oldest owed week, or cleared. An outage time-back moves the mark on and
+ * leaves the pay rows, so while a week is owed a mark never moves back to an earlier week: the
+ * groom would leave sooner than the time-back allows (Equoria-83sgo). Then clear the player's own
+ * pointer, which the salary summary renders, once none of their grooms is marked.
  */
 async function updateUnpaidMarksTx(tx, { userId, grooms, stillOwed }) {
   for (const groom of grooms) {
-    const mark = stillOwed.get(groom.id)?.oldest ?? null;
+    const oldestOwed = stillOwed.get(groom.id)?.oldest ?? null;
+    const movedOn = oldestOwed !== null && groom.feeUnpaidSince > oldestOwed;
+    const mark = movedOn ? groom.feeUnpaidSince : oldestOwed;
     if ((groom.feeUnpaidSince?.getTime() ?? null) !== (mark?.getTime() ?? null)) {
       await tx.groom.update({ where: { id: groom.id }, data: { feeUnpaidSince: mark } });
     }
