@@ -10,6 +10,7 @@ describe('tackCategoryLabel', () => {
     [['leg', 'wraps'].join('_'), 'Leg Wraps'],
     ['breastplate', 'Breastplate'],
     ['decorative', 'Decorative'],
+    ['herb', 'Herb'],
   ])('%s reads %s', (raw, label) => {
     expect(tackCategoryLabel(raw)).toBe(label);
   });
