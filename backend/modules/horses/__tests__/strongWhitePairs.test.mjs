@@ -267,14 +267,18 @@ describe('foals of two carriers', () => {
     });
   });
 
-  // A refused foal is spread evenly over the others, as in every re-roll.
-  it.each(systems)('%s: a foal with neither gene is no more common than the re-roll makes it', (_name, breedOne) => {
+  // A refused foal is bred again. What to expect is worked out from the two parents, not written down.
+  it.each(systems)('%s: breeding a refused foal again gives what the two parents allow', (_name, breedOne) => {
     const born = foals(breedOne, horse('Stallion', carrierOf('W10')), horse('Mare', carrierOf('W22')), 206, 1500);
-    const outcomes = ['W10', 'W22', 'none'];
-    expect(seen(born)).toEqual(outcomes);
-    for (const which of outcomes) {
+    const refused = pairName(['W10', 'W22']);
+    const accepted = [['W10'], []]
+      .flatMap(fromSire => [['W22'], []].map(fromDam => pairName([...fromSire, ...fromDam]) || 'none'))
+      .filter(which => which !== refused);
+    expect(seen(born)).toEqual([...new Set(accepted)].sort());
+    for (const which of accepted) {
       const share = born.filter(genes => whitesOf(genes) === which).length / born.length;
-      expect(Math.abs(share - 1 / outcomes.length)).toBeLessThan(0.06);
+      const expected = accepted.filter(one => one === which).length / accepted.length;
+      expect(Math.abs(share - expected)).toBeLessThan(0.06);
     }
   });
 });
