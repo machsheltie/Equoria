@@ -55,6 +55,9 @@ the shard matrix's 1000/15min. A control suite that needs more headroom sets its
 controls" row above: `backend/__tests__/**` (middleware sentinels and cross-module
 integration, per `.claude/rules/CONTRIBUTING.md`) and `backend/modules/auth/__tests__/**`.
 
+A timing check (`*.perf.test.mjs`) in those folders is left out: it runs only in the
+Performance Tests job (Equoria-y1ntp).
+
 **2 — Naming convention for module-resident control tests.** Control tests are not
 filed by control source. IDOR, authz, admin-MFA, ownership, admin-guard and per-route
 rate-limit suites live with the domain module whose route they guard. Any `.test.mjs` or
