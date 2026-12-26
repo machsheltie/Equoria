@@ -217,7 +217,11 @@ is a layout, a page structure or a copy deck.
   uncharged. It also carries a key that names one press of Buy: a repeat of a
   press that was charged is answered as bought and never charged again, even
   after a craft in another tab changed the count. The page keeps the key until
-  the shop says it is bought, so a retry sends the same one. It also carries the
+  the shop says it is bought, so a retry sends the same one; it is answered as
+  bought also when the material has left sale. For Buy and Craft alike, a kept
+  key belongs to one player, and one kept from before a reload does not take the
+  next press: when the page already showed what the old press did, the new one
+  gets a key of its own. A purchase also carries the
   price of one that the button showed; a missing or different price is refused
   uncharged, and the button then shows the price now. Themed materials are won,
   never sold here. The price is on the Buy button and there is no receipt.

@@ -8,40 +8,81 @@
  * Kept in session storage: it survives a reload, and each tab has its own, because the same
  * purchase in two tabs is two presses. Where storage is blocked it lasts as long as the page.
  *
+ * A key belongs to one player (Equoria-lfmj1): another sign-in in the same tab never sends or
+ * settles it. `player` is who was on the page at the press. A page can be pressed before it
+ * knows its player; the first one known takes that press over.
+ *
  * `press` says what the button does, for example `craft:basic-halter`.
  */
 
-const nameOf = (press: string) => `equoria-${press}`;
+/**
+ * The unsettled keys handed out since this page was loaded, by name. `isStored` is false where
+ * the browser would not keep the key.
+ */
+const handedOut = new Map<string, { key: string; isStored: boolean }>();
 
-const withoutStorage = new Map<string, string>();
-
-/** The key of the unsettled press of this button, or a new one. */
-export function pressKeyFor(press: string): string {
-  const name = nameOf(press);
-  let kept = withoutStorage.get(name) ?? null;
+function keptKey(name: string): string | null {
+  const here = handedOut.get(name);
+  if (here && !here.isStored) return here.key;
   try {
-    kept ??= window.sessionStorage.getItem(name);
+    return window.sessionStorage.getItem(name);
   } catch {
-    // swallowed-catch: storage-guard - blocked storage: the map below is all there is.
+    // swallowed-catch: storage-guard - blocked storage: what this page remembers is all there is.
+    return here?.key ?? null;
   }
-  if (kept) return kept;
-  const key = crypto.randomUUID();
+}
+
+function keep(name: string, key: string): void {
+  let isStored = true;
   try {
     window.sessionStorage.setItem(name, key);
   } catch {
     // swallowed-catch: storage-guard - blocked or full; the page remembers it instead.
-    withoutStorage.set(name, key);
+    isStored = false;
   }
-  return key;
+  handedOut.set(name, { key, isStored });
 }
 
-/** The shop did it: the next press is one of its own. */
-export function settlePressKey(press: string): void {
-  const name = nameOf(press);
-  withoutStorage.delete(name);
+function forget(name: string): void {
+  handedOut.delete(name);
   try {
     window.sessionStorage.removeItem(name);
   } catch {
     // swallowed-catch: storage-guard - blocked storage holds no key to forget.
   }
+}
+
+function nameOf(press: string, player: string | null): string {
+  const unnamed = `equoria-${press}`;
+  if (player === null) return unnamed;
+  const name = `${unnamed}:${player}`;
+  const early = handedOut.has(unnamed) ? keptKey(unnamed) : null;
+  if (early) {
+    keep(name, early);
+    forget(unnamed);
+  }
+  return name;
+}
+
+/**
+ * Whether the key the next press would send was kept from before this page was loaded. Ask
+ * before `pressKeyFor`, which hands it out: from then on it is a press of this page.
+ */
+export function isPressKeyFromBefore(press: string, player: string | null = null): boolean {
+  const name = nameOf(press, player);
+  const key = keptKey(name);
+  return key !== null && handedOut.get(name)?.key !== key;
+}
+
+/** The key of the unsettled press of this button, or a new one. */
+export function pressKeyFor(press: string, player: string | null = null): string {
+  const name = nameOf(press, player);
+  const key = keptKey(name) ?? crypto.randomUUID();
+  keep(name, key);
+  return key;
+}
+
+/** The shop did it: the next press is one of its own. */
+export function settlePressKey(press: string, player: string | null = null): void {
+  forget(nameOf(press, player));
 }

@@ -110,6 +110,39 @@ test('a craft in another tab hides a purchase whose answer is lost: Buy again is
   await otherTab.close();
 });
 
+test('a page loaded again before the answer: the next Buy is a purchase of its own', async ({
+  page,
+}) => {
+  await openCounter(page);
+  const before = await onTheBooks(page);
+  // The server saves the purchase; the page is loaded again while it still waits to hear so.
+  let saved = () => {};
+  const isSaved = new Promise<void>((resolve) => {
+    saved = resolve;
+  });
+  await page.route(
+    buyRoute,
+    async (route) => {
+      await route.fetch();
+      saved();
+    },
+    { times: 1 }
+  );
+  const cloth = page.getByRole('listitem', { name: 'Cloth', exact: true });
+  const buy = cloth.getByRole('button', { name: 'Cloth: Buy 1 for 15 EQ' });
+  await buy.click();
+  await isSaved;
+  await openCounter(page);
+  await expect(cloth).toContainText(`You have ${before.materials.cloth + 1}`);
+  await buy.click();
+  await expect(cloth).toContainText(`You have ${before.materials.cloth + 2}`);
+  await expect(buy).toBeEnabled();
+  await expect(cloth.getByRole('alert')).toHaveCount(0);
+  const after = await onTheBooks(page);
+  expect(after.materials.cloth).toBe(before.materials.cloth + 2);
+  expect(after.money).toBe(before.money - 30);
+});
+
 test('a price changed since the page was read is not charged; the button then shows it', async ({
   page,
 }) => {

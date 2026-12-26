@@ -31,7 +31,9 @@
  * A purchase charges only the price its button showed (Equoria-dhwh1): a missing or different
  * price is refused inside the transaction, before the debit. A repeat of a paid purchase is
  * answered as bought before that check, so the price is no part of the mark. The refusal is
- * written out in the handler: the seam rules allow no helper call in its catch.
+ * written out in the handler: the seam rules allow no helper call in its catch. "Not on sale"
+ * waits for the same look: a piece can leave sale between a purchase and its repeat
+ * (Equoria-lfmj1).
  */
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
@@ -57,9 +59,13 @@ export function getStorefront(_req, res) {
   res.status(200).json({ success: true, message: 'Bridleway Clothiers', data: storefrontView() });
 }
 
+/** The shop knows the piece and color but does not sell it now (409); 404 is no piece of its own. */
+const mayHaveBeenSold = refusal => refusal.status === 409;
+
 /**
- * Buy one piece in one color. Refusals that need no database (not sold here, not on
- * sale yet) come back as `{ ok: false, status, message }`; too few coins throws
+ * Buy one piece in one color. Not sold here and not on sale yet come back as
+ * `{ ok: false, status, message }`. With a key, "not on sale yet" waits until the ledger
+ * shows no earlier purchase: the piece may have left sale since. Too few coins throws
  * `InsufficientFundsError` from the debit, a `price` that is not the price now throws
  * `PriceChangedError`, and nothing is written.
  *
@@ -74,7 +80,7 @@ export async function buyClothiersPiece(
   { storefront = clothiersStorefront } = {},
 ) {
   const refusal = storefrontRefusal(storefront, item, color);
-  if (refusal) {
+  if (refusal && !(requestKey && mayHaveBeenSold(refusal))) {
     return { ok: false, ...refusal };
   }
   // The storefront's own ids, not the request's strings.
@@ -84,6 +90,7 @@ export async function buyClothiersPiece(
   const purchaseMark = requestKey ? purchaseMarkOf(requestKey, soldItem, soldColor) : null;
   let cost = storefront.price;
   let remainingMoney = null;
+  let isRefused = false;
   await withRetryableTxMapping(
     prisma.$transaction(async tx => {
       if (purchaseMark) {
@@ -102,6 +109,10 @@ export async function buyClothiersPiece(
           remainingMoney = player.money;
           return;
         }
+      }
+      if (refusal) {
+        isRefused = true;
+        return;
       }
       assertShownPrice(price, cost);
       remainingMoney = await debitMoneyOrThrow(tx, {
@@ -129,6 +140,9 @@ export async function buyClothiersPiece(
     }),
     { message: 'Bridleway Clothiers is busy right now, please try again in a moment.' },
   );
+  if (isRefused) {
+    return { ok: false, ...refusal };
+  }
   return { ok: true, item: soldItem, color: soldColor, cost, remainingMoney };
 }
 
@@ -144,8 +158,11 @@ export async function purchaseClothiersPiece(
 ) {
   const { item, color, price } = req.body;
   const requestKey = req.get('Idempotency-Key');
-  const refusal = storefrontRefusal(storefront, item, color) ?? requestKeyRefusal(requestKey);
-  if (refusal) {
+  const keyRefusal = requestKeyRefusal(requestKey);
+  const saleRefusal = storefrontRefusal(storefront, item, color);
+  const refusal = saleRefusal ?? keyRefusal;
+  // With a good key, "not on sale yet" waits for the look at earlier purchases.
+  if (refusal && (keyRefusal || !mayHaveBeenSold(refusal))) {
     return res.status(refusal.status).json({ success: false, message: refusal.message });
   }
   let outcome;
@@ -169,6 +186,9 @@ export async function purchaseClothiersPiece(
       });
     }
     return next(error);
+  }
+  if (!outcome.ok) {
+    return res.status(outcome.status).json({ success: false, message: outcome.message });
   }
   return res.status(200).json({
     success: true,

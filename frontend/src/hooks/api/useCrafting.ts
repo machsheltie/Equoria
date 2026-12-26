@@ -22,13 +22,19 @@ import {
 import { craftingApi } from '@/lib/api-client';
 import type {
   CraftingStock,
+  CraftResult,
   MaterialPurchase,
   MaterialPurchaseResult,
   ThemedCraftResult,
 } from '@/lib/api-client';
 import type { ApiError } from '@/lib/http/types';
-import { purchaseKeyFor, settlePurchaseKey } from '@/lib/utils/materialPurchaseKey';
-import { pressKeyFor, settlePressKey } from '@/lib/utils/pressKey';
+import { playerOnPage } from '@/lib/keptPage';
+import {
+  isPurchaseKeyFromBefore,
+  purchaseKeyFor,
+  settlePurchaseKey,
+} from '@/lib/utils/materialPurchaseKey';
+import { isPressKeyFromBefore, pressKeyFor, settlePressKey } from '@/lib/utils/pressKey';
 
 /** `all` also covers both mutations: a purchase and a craft each change the materials. */
 export const craftingKeys = {
@@ -92,7 +98,62 @@ export function useCraftingRecipes() {
   });
 }
 
-const craftPress = (recipeId: string) => `craft:${recipeId}`;
+/** The shop's answer never came, so the press may have been done all the same. */
+const answerWasLost = ({ statusCode }: ApiError) =>
+  !statusCode || [408, 502, 504].includes(statusCode);
+
+/** The key of one button (pressKey.ts), for the player who pressed it. */
+interface PressKey {
+  isFromBefore: (_player: string | null) => boolean;
+  take: (_player: string | null) => string;
+  settle: (_player: string | null) => void;
+}
+
+const craftKey = (recipeId: string): PressKey => {
+  const press = `craft:${recipeId}`;
+  return {
+    isFromBefore: (player) => isPressKeyFromBefore(press, player),
+    take: (player) => pressKeyFor(press, player),
+    settle: (player) => settlePressKey(press, player),
+  };
+};
+
+interface Press<Answer> {
+  key: PressKey;
+  send: (_requestKey: string) => Promise<Answer>;
+  /** Whether the answer is of a press that the counts on the page already showed. */
+  wasInView: (_answer: Answer) => boolean;
+  /** What to do when no answer came; without it the press fails. */
+  whenLost?: (_sendAgain: () => Promise<Answer>, _error: ApiError) => Promise<Answer>;
+}
+
+/**
+ * Send one press with its key, and settle the key once the shop says it is done.
+ *
+ * A key kept from before the page was loaded may name a press that was done back then. When
+ * the page already showed what that one did, the player has now pressed for another: it is
+ * sent once more, with a key of its own (Equoria-lfmj1). Only after an answer that came at
+ * once: after a lost one, the press that was done can also be this one, and a retry within
+ * one page load is never charged twice.
+ */
+async function sendPress<Answer>({ key, send, wasInView, whenLost }: Press<Answer>) {
+  const player = playerOnPage();
+  const isFromBefore = key.isFromBefore(player);
+  const sendOnce = async () => {
+    const requestKey = key.take(player);
+    let wasLost = false;
+    const answer = await send(requestKey).catch((error: ApiError) => {
+      if (!whenLost || !answerWasLost(error)) throw error;
+      wasLost = true;
+      return whenLost(() => send(requestKey), error);
+    });
+    key.settle(player);
+    return { answer, wasLost };
+  };
+  const { answer, wasLost } = await sendOnce();
+  if (!isFromBefore || wasLost || !wasInView(answer)) return answer;
+  return (await sendOnce()).answer;
+}
 
 /**
  * Mutation to craft an item from a recipe.
@@ -103,16 +164,29 @@ const craftPress = (recipeId: string) => `craft:${recipeId}`;
  * Each press carries a key, kept until the workshop says it is made. A craft whose answer
  * was lost shows as failed, and pressing again is safe: the server answers a press that has
  * already made its item as made, uncharged (Equoria-hmm14.4).
+ *
+ * That answer carries no item. The counts alone would not do here: a craft sends no `have`,
+ * so one made while another tab bought materials can leave the very counts shown.
  */
 export function useCraftItem() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationKey: craftingKeys.craft(),
-    mutationFn: (recipeId: string) =>
-      craftingApi.craftItem(recipeId, pressKeyFor(craftPress(recipeId))),
-    onSuccess: (data, recipeId) => {
-      settlePressKey(craftPress(recipeId));
+    mutationFn: (recipeId: string) => {
+      const shown = queryClient.getQueryData<CraftingStock>(craftingKeys.materials())?.materials;
+      return sendPress<CraftResult>({
+        key: craftKey(recipeId),
+        send: (requestKey) => craftingApi.craftItem(recipeId, requestKey),
+        wasInView: ({ item, remainingMaterials: left }) =>
+          !item &&
+          !!shown &&
+          (Object.keys(shown) as (keyof typeof shown)[]).every(
+            (material) => left?.[material] === shown[material]
+          ),
+      });
+    },
+    onSuccess: (data) => {
       showMoney(queryClient, data.newBalance);
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
@@ -125,10 +199,6 @@ interface ThemedCraft {
   /** The count the player was shown. */
   have: number;
 }
-
-/** The workshop's answer never came, so the craft may have been made all the same. */
-const answerWasLost = ({ statusCode }: ApiError) =>
-  !statusCode || [408, 502, 504].includes(statusCode);
 
 /**
  * Craft an item from a themed material. Each press carries a key, as an ordinary craft does.
@@ -144,18 +214,14 @@ export function useCraftThemedItem() {
 
   return useMutation<ThemedCraftResult, ApiError, ThemedCraft>({
     mutationKey: craftingKeys.craft(),
-    mutationFn: async ({ recipeId, have }) => {
-      const requestKey = pressKeyFor(craftPress(recipeId));
-      const send = () => craftingApi.craftThemedItem(recipeId, have, requestKey);
-      try {
-        return await send();
-      } catch (error) {
-        if (!answerWasLost(error as ApiError)) throw error;
-        return send();
-      }
-    },
-    onSuccess: ({ newBalance }, { recipeId }) => {
-      settlePressKey(craftPress(recipeId));
+    mutationFn: ({ recipeId, have }) =>
+      sendPress({
+        key: craftKey(recipeId),
+        send: (requestKey) => craftingApi.craftThemedItem(recipeId, have, requestKey),
+        wasInView: ({ remainingPieces }) => remainingPieces?.quantity === have,
+        whenLost: (sendAgain) => sendAgain(),
+      }),
+    onSuccess: ({ newBalance }) => {
       showMoney(queryClient, newBalance);
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
     },
@@ -179,41 +245,48 @@ export function useBuyingMaterial(): boolean {
   return useIsMutating({ mutationKey: craftingKeys.buy() }) > 0;
 }
 
+/** Without the EQ left when only the count could tell that it was bought. */
+type Bought = Omit<MaterialPurchaseResult, 'remainingMoney'> & { remainingMoney?: number };
+
 /**
  * Buy materials. The server refuses, uncharged, a purchase whose `have` is no longer the
  * count. Each press carries a key, kept until it is known to be bought.
  *
- * An answer can be lost after the purchase was saved. The materials are then read again:
- * when exactly what was asked for has arrived, it was bought, and the player is not told
- * to try again. When something else arrived, a craft in another tab may have used what was
- * bought. It then shows as failed, and pressing Buy again is safe: it sends the same key, and
- * the server answers a press it has already charged as bought (Equoria-7apqc).
+ * An answer can be lost after the purchase was saved. The materials are then read again.
+ * When exactly what was asked for has arrived, the same press is sent once more and the shop
+ * says whether it was this one or another tab's (Equoria-lfmj1); only when that answer is
+ * lost too does the count decide. When something else arrived, a craft in another tab may
+ * have used what was bought. It then shows as failed, and pressing Buy again is safe: it
+ * sends the same key, and the server answers a press it has already charged as bought
+ * (Equoria-7apqc). A shop that says it failed is believed.
  */
 export function useBuyMaterial() {
   const queryClient = useQueryClient();
 
-  return useMutation<
-    Omit<MaterialPurchaseResult, 'remainingMoney'> & { remainingMoney?: number },
-    ApiError,
-    MaterialPurchase
-  >({
+  return useMutation<Bought, ApiError, MaterialPurchase>({
     mutationKey: craftingKeys.buy(),
-    mutationFn: async (purchase) => {
-      const requestKey = purchaseKeyFor(purchase.material, purchase.quantity);
-      try {
-        return await craftingApi.buyMaterial(purchase, requestKey);
-      } catch (error) {
-        const { material, quantity, have } = purchase;
-        // A code is the shop's own refusal: it did answer.
-        if ((error as ApiError).code) throw error;
-        await readMaterialsAgain(queryClient);
-        const now = queryClient.getQueryData<CraftingStock>(craftingKeys.materials());
-        if (now?.materials[material] !== have + quantity) throw error;
-        return { material, have: have + quantity };
-      }
+    mutationFn: (purchase) => {
+      const { material, quantity, have } = purchase;
+      return sendPress<Bought>({
+        key: {
+          isFromBefore: (player) => isPurchaseKeyFromBefore(material, quantity, player),
+          take: (player) => purchaseKeyFor(material, quantity, player),
+          settle: (player) => settlePurchaseKey(material, quantity, player),
+        },
+        send: (requestKey) => craftingApi.buyMaterial(purchase, requestKey),
+        wasInView: (bought) => bought.have === have,
+        whenLost: async (sendAgain, error) => {
+          await readMaterialsAgain(queryClient);
+          const now = queryClient.getQueryData<CraftingStock>(craftingKeys.materials());
+          if (now?.materials[material] !== have + quantity) throw error;
+          return sendAgain().catch((again: ApiError) => {
+            if (!answerWasLost(again)) throw again;
+            return { material, have: have + quantity };
+          });
+        },
+      });
     },
-    onSuccess: ({ remainingMoney }, { material, quantity }) => {
-      settlePurchaseKey(material, quantity);
+    onSuccess: ({ remainingMoney }) => {
       if (remainingMoney !== undefined) showMoney(queryClient, remainingMoney);
     },
     onSettled: () => settleMaterials(queryClient),

@@ -10,7 +10,8 @@
  * its mark on the player's ledger row and is answered as bought, with the counts of now;
  * nothing is written (economy's purchaseRepeat.mjs, Equoria-7apqc). The count alone cannot
  * tell: a craft in another tab can use the material before the page looks again. The same
- * key for another material or quantity is another purchase.
+ * key for another material or quantity is another purchase. The look comes before "not sold"
+ * too: a material can leave sale between a press and its repeat (Equoria-lfmj1).
  *
  * `have` is the count the player was looking at. Any other count is refused before coins
  * move, so a player buys only on top of what the page showed.
@@ -31,7 +32,7 @@ import {
   systemAccountBurn,
 } from '../../economy/index.mjs';
 import { materialPrices } from '../data/materialPrices.mjs';
-import { getMaterials } from './materialStock.mjs';
+import { getMaterials, materialNames } from './materialStock.mjs';
 
 /** The most of one material a single purchase may ask for. */
 const maxQuantity = 99;
@@ -66,18 +67,25 @@ export function materialsForSale() {
  * @param {{ userId: string, material: unknown, quantity: unknown, have: unknown,
  *   price: unknown, requestKey?: string }} purchase the first four after `userId` come straight
  *   from the request and are checked here; without a `requestKey` no repeat is recognized.
+ * @param {{ prices?: Record<string, number> }} [options] tests pass prices; nothing in production does
  * @returns {Promise<{ material: string, have: number, remainingMoney: number }>} `have` is the new count
  * @throws {MaterialPurchaseRefusedError} when the shop turns it down
  */
-export async function buyMaterial({ userId, material, quantity, have, price, requestKey }) {
+export async function buyMaterial(
+  { userId, material, quantity, have, price, requestKey },
+  { prices = materialPrices } = {},
+) {
   // hasOwn, and text only: "toString" is not on sale, and neither is ["leather"].
-  if (typeof material !== 'string' || !Object.hasOwn(materialPrices, material)) {
+  const isOnSale = typeof material === 'string' && Object.hasOwn(prices, material);
+  const isQuantity = Number.isInteger(quantity) && quantity >= 1 && quantity <= maxQuantity;
+  // Only a press that may have been paid while it was on sale is looked up.
+  const mayBeRepeat = Boolean(requestKey) && materialNames.includes(material) && isQuantity;
+  if (!isOnSale && !mayBeRepeat) {
     throw new MaterialPurchaseRefusedError('notSoldHere');
   }
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxQuantity) {
+  if (!isQuantity) {
     throw new MaterialPurchaseRefusedError('invalidQuantity');
   }
-  const cost = materialPrices[material] * quantity;
   const purchaseMark = requestKey ? purchaseMarkOf(requestKey, material, quantity) : null;
   const entry = { description: 'Leathersmith materials', metadata: { material, quantity } };
 
@@ -97,6 +105,9 @@ export async function buyMaterial({ userId, material, quantity, have, price, req
         ) {
           return { material, have: stock, remainingMoney: locked.money };
         }
+        if (!isOnSale) {
+          throw new MaterialPurchaseRefusedError('notSoldHere');
+        }
         // Before the coins, so a double click by a player with EQ for only one is not
         // told that the EQ ran out for something they just bought.
         // The second half: a count too large to add to exactly would be charged for nothing.
@@ -105,9 +116,10 @@ export async function buyMaterial({ userId, material, quantity, have, price, req
         }
         // Also before the coins. A request that names no price (a page left open from
         // before the price was sent) is refused like any other that does not match.
-        if (price !== materialPrices[material]) {
+        if (price !== prices[material]) {
           throw new MaterialPurchaseRefusedError('priceChanged');
         }
+        const cost = prices[material] * quantity;
 
         const remainingMoney = await debitMoneyOrThrow(tx, {
           userId,

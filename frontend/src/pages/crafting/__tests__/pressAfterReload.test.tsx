@@ -42,7 +42,7 @@ interface Body {
 
 const newBooks = () => ({
   leather: 3,
-  lace: 3,
+  lace: 5,
   money: 1000,
   charges: 0,
   /** The Idempotency-Key of each request, in order. */
@@ -152,7 +152,7 @@ const kinds = [
     kind: 'a themed Craft',
     press: `craft:${themedHalter}`,
     url: CRAFT,
-    body: { recipeId: themedHalter, have: 3 },
+    body: { recipeId: themedHalter, have: 5 },
     button: 'Snowflake Lace Halter: Craft for 75 EQ',
     fee: 75,
   },
@@ -265,7 +265,7 @@ describe('a press that only looks like a repeat', () => {
     };
     renderPage();
     await press(themed);
-    expect(u1).toMatchObject({ charges: 1, lace: 3 });
+    expect(u1).toMatchObject({ charges: 1, lace: 5 });
   });
 });
 
