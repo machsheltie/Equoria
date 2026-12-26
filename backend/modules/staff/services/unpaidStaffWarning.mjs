@@ -77,6 +77,8 @@ export function hadFullWeekBeforePayday(owed, payWeekStart, now) {
 /**
  * The last day an unpaid groom or rider can be paid before they leave: the Saturday that ends the
  * first pay week which can cost the player this one. The message and the Staff page name it.
+ * Only a week after the marked one can, and a time-back may have moved the mark to a week still to
+ * come.
  *
  * @param {Object} params
  * @param {Array<{paymentDate: Date, createdAt: Date}>} params.owed - weeks owed before this one
@@ -89,6 +91,6 @@ export function lastDayToPay({ owed, unpaidSince, thisWeekPaid, now = new Date()
   const thisWeek = payWeekOf(now);
   const thisWeekCounts =
     !thisWeekPaid && unpaidSince < thisWeek && hadFullWeekToPay(owed, thisWeek);
-  const leavesOn = payWeekOf(now, thisWeekCounts ? 1 : 2);
-  return gameDateKey(startOfGameDayIndex(gameDayIndex(leavesOn) - 1));
+  const leavesOn = Math.max(payWeekOf(now, thisWeekCounts ? 1 : 2), payWeekOf(unpaidSince, 2));
+  return gameDateKey(startOfGameDayIndex(gameDayIndex(new Date(leavesOn)) - 1));
 }
