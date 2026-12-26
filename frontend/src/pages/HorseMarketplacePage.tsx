@@ -36,6 +36,7 @@ import { useProfile } from '@/hooks/useAuth';
 import type { MyListing } from '@/lib/api-client';
 import { HorsePicture } from '@/components/horse/HorsePicture';
 import '@/components/marketplace/marketplaceNames.css';
+import '@/styles/horseMarket.css';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -237,10 +238,10 @@ const HorseMarketplacePage: React.FC = () => {
         }
       />
 
-      <div className="mt-6 pb-8">
+      <div className="horse-market mt-6 pb-8">
         {/* Tab Navigation + Content — CanonicalTabs underline variant (Equoria-o5hub.11) */}
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MarketplaceTab)}>
-          <TabsList aria-label="Marketplace sections">
+          <TabsList className="market-tabs" aria-label="Marketplace sections">
             <TabsTrigger value="browse" data-testid="tab-browse">
               🏷️ Browse
             </TabsTrigger>

@@ -143,7 +143,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-4">
-        <fieldset className="flex flex-wrap items-center gap-5 border-0 p-0 m-0">
+        <fieldset className="market-choices flex flex-wrap items-center gap-5 border-0 p-0 m-0">
           <legend className="sr-only">Show me</legend>
           <label className="flex items-center gap-2 min-h-11 cursor-pointer text-[var(--text-primary)]">
             <Checkbox
@@ -254,7 +254,10 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
       </div>
 
       {showFilters && (
-        <Surface variant="panel" className="mb-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Surface
+          variant="panel"
+          className="market-filters mb-4 grid grid-cols-2 sm:grid-cols-4 gap-3"
+        >
           <FormField label="Breed" htmlFor="filter-breedId">
             {(fieldProps) => (
               <Select

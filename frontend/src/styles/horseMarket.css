@@ -1,0 +1,23 @@
+/* The Horse Marketplace page. */
+
+/*
+ * Phones (Equoria-g1i3m). In two columns the filter lists cut their words off
+ * ("Public or Pr"), the third tab ran past the strip, and "At stud" dropped to a
+ * new line under a blank band. 24.5em takes in phones up to 390px wide. Each
+ * selector has two classes, so it beats the one utility class it replaces.
+ */
+@media (max-width: 24.5em) {
+  .horse-market .market-choices {
+    row-gap: 0;
+  }
+
+  .horse-market .market-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .horse-market .market-tabs {
+    flex-wrap: wrap;
+    /* No gap between tabs, so all three stay on one line at 390px. */
+    column-gap: 0;
+  }
+}
