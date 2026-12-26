@@ -54,11 +54,6 @@ function formatLabel(t: TimeRemaining): string {
 export interface CooldownTimerProps {
   /** ISO timestamp when cooldown ends. Null/undefined = no cooldown (Ready). */
   endsAt: string | null | undefined;
-  /**
-   * Said in place of "Ready!" once the cooldown is over, without the ready look:
-   * something other than the cooldown stands in the way.
-   */
-  notReadyLabel?: string;
   /** Contextual label shown above the timer */
   label?: string;
   /** When true, renders as an inline chip instead of a card */
@@ -68,7 +63,6 @@ export interface CooldownTimerProps {
 
 export function CooldownTimer({
   endsAt,
-  notReadyLabel,
   label,
   compact = false,
   className = '',
@@ -88,9 +82,8 @@ export function CooldownTimer({
     return () => clearInterval(interval);
   }, [endsAt, tick, time.total < 60_000]);
 
-  const isOver = time.total <= 0;
-  const isReady = isOver && !notReadyLabel;
-  const displayText = isOver && notReadyLabel ? notReadyLabel : formatLabel(time);
+  const isReady = time.total <= 0;
+  const displayText = formatLabel(time);
 
   if (compact) {
     return (

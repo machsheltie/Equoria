@@ -1,10 +1,10 @@
 /**
  * GET /api/v1/horses — per-horse championship signal (Equoria-55bo.6)
  *
- * Spec 11.3.13 reserves the ornate GoldBorderFrame for championship horses.
- * The non-HoF stable/dashboard cards consume the base `useHorses()` list
- * payload, which previously carried NO per-card 1st-place signal — so they
- * could not be framed without faking a flag (21R forbids that).
+ * Spec 11.3.13 reserves an ornate gold edge for championship horses.
+ * The stable cards consume the base `useHorses()` list payload, which
+ * previously carried NO per-card 1st-place signal — so they could not be
+ * marked without faking a flag (21R forbids that).
  *
  * This test asserts the list endpoint attaches REAL derived championship
  * fields, computed from the horse's actual 1st-place CompetitionResult rows,

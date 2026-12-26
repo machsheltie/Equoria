@@ -84,18 +84,18 @@ describe('Refine', () => {
     horse(3, 'Cedar', {
       ageYears: 22,
       temperament: 'Calm',
-      displayedHealth: 'Fair',
+      displayedHealth: 'Good',
       healthStatus: 'Fair',
     }),
     horse(4, 'Dune', { breed: { id: 2, name: 'Arabian' }, temperament: 'Spirited' }),
   ];
-  // Tobias rides Aster and Dune, and no longer rides Cedar.
+  // Tobias rides Aster and no longer rides Cedar; Mira rides Dune.
   const assignments = [1, 3, 4].map((horseId) => ({
     id: horseId,
-    riderId: 7,
+    riderId: horseId === 4 ? 8 : 7,
     horseId,
     horseName: '',
-    riderName: 'Tobias',
+    riderName: horseId === 4 ? 'Mira' : 'Tobias',
     isActive: horseId !== 3,
   }));
 
@@ -135,7 +135,9 @@ describe('Refine', () => {
     await pick('Rider', /^No rider/);
     await names('Birch', 'Cedar');
     await pick('Rider', /^Tobias/);
-    await names('Aster', 'Dune');
+    await names('Aster');
+    await pick('Rider', /^Mira/);
+    await names('Dune');
     await pick('Breed', /^Arabian/);
     await names('Dune');
   });

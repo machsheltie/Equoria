@@ -654,6 +654,7 @@ describe('the first visits', () => {
       'href',
       '/world'
     );
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
   });
 
   it('leave that link out with no horse', async () => {

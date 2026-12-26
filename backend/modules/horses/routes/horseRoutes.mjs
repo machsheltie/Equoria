@@ -154,8 +154,8 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
             : null,
           // Equoria-55bo.6: real championship signal derived from actual
           // 1st-place CompetitionResult rows (NOT a hardcoded flag). The
-          // frontend wraps a qualifying card in GoldBorderFrame when
-          // hasChampionship is true. firstPlaceWins is the underlying count.
+          // stable card draws its gold edge when hasChampionship is true.
+          // firstPlaceWins is the underlying count.
           firstPlaceWins,
           hasChampionship: firstPlaceWins > 0,
         };
