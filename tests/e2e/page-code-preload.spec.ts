@@ -168,11 +168,13 @@ test.describe('the built game', () => {
       await codeCame; // before any sign-in answer
       await expect(page.getByTestId('protected-route-loading')).toBeVisible();
       signIn.release();
-      await expect(page.getByTestId('protected-route-loading')).toHaveCount(0);
+      // React keeps the waiting card in the document, hidden, until the page is ready.
+      await expect(page.getByTestId('protected-route-loading')).toBeHidden();
       // Signed in and the code is here: only the stylesheet is still out.
       await page.waitForTimeout(2000);
       expect(held).toBe(1);
       await expect(page.locator(shown)).toHaveCount(0);
+      await expect(page.getByRole('status', { name: 'Loading', exact: true })).toBeVisible();
       release();
       await expect(page.locator(shown).first()).toBeVisible();
     });
