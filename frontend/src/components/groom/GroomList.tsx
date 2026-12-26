@@ -21,7 +21,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { formatTime } from '@/lib/formatDate';
-import { Users, Star, RefreshCw, Clock, AlertCircle, Wallet } from 'lucide-react';
+import { Users, RefreshCw, Clock, AlertCircle, Wallet } from 'lucide-react';
 import {
   useGroomMarketplace,
   useHireGroom,
@@ -29,6 +29,7 @@ import {
 } from '../../hooks/api/useGrooms';
 import { useAuth } from '../../contexts/AuthContext';
 import { MarketplaceGroom, MarketplaceData } from '../../lib/api-client';
+import GroomOfferCard from './GroomOfferCard';
 import GroomPersonalityBadge from './GroomPersonalityBadge';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
@@ -41,9 +42,9 @@ import {
   hireRefused,
   refreshRefused,
 } from '@/lib/http/actionMessage';
-import { focusInView } from '@/lib/focusInView';
 import { userMessageFor } from '@/lib/http/userMessage';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
+import ListReloadNotice from '@/components/common/ListReloadNotice';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
 import { useGroomPool, useHireGroomFromPool } from '@/hooks/api/useStaffPool';
 import type { PoolGroom } from '@/lib/api/staffPoolTypes';
@@ -131,23 +132,13 @@ const GroomList: React.FC<GroomListProps> = ({
       ? "The newest grooms back for hire didn't load."
       : "The grooms back for hire didn't load.";
   }
-  // The message Try Again was pressed under: it stays, button and all, until the answer.
-  const [retrying, setRetrying] = useState<string | null>(null);
-  const loadMessage = retrying ?? loadProblem;
-  const tryAgainRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const handleTryAgain = async () => {
-    if (retrying) return;
-    setRetrying(loadProblem);
+  const reloadLists = async () => {
     const answers = await Promise.all([
       marketplaceError ? marketplaceQuery.refetch() : null,
       pool.isError ? pool.refetch() : null,
     ]);
-    // The button is about to go: its place goes to the heading beside it, never to
-    // Refresh, where a second Enter could pay.
-    const loaded = !answers.some((answer) => answer?.isError);
-    if (loaded && document.activeElement === tryAgainRef.current) focusInView(headingRef.current);
-    setRetrying(null);
+    return !answers.some((answer) => answer?.isError);
   };
 
   // Another stable got there first: the card stays, with the refusal in the Hire button's
@@ -332,28 +323,13 @@ const GroomList: React.FC<GroomListProps> = ({
       )}
 
       {/* So does a list that failed to load, where Refresh was pressed (Equoria-srgmd). */}
-      {loadMessage && (
-        <div data-testid="groom-load-error" className="returning-staff__reload">
-          {/* A new failure is a new alert, so a screen reader hears it again. */}
-          <InlineError
-            key={marketplaceQuery.errorUpdatedAt + pool.errorUpdatedAt}
-            message={loadMessage}
-          />
-          <Button
-            ref={tryAgainRef}
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleTryAgain()}
-            // Not `disabled`: that would drop the keyboard's place while the lists load.
-            aria-disabled={retrying ? true : undefined}
-            aria-busy={retrying ? true : undefined}
-            className="returning-staff__try-again"
-          >
-            {retrying ? 'Trying Again...' : 'Try Again'}
-          </Button>
-        </div>
-      )}
+      <ListReloadNotice
+        testId="groom-load-error"
+        message={loadProblem}
+        failure={marketplaceQuery.errorUpdatedAt + pool.errorUpdatedAt}
+        onRetry={reloadLists}
+        placeRef={headingRef}
+      />
 
       {/* User Info & Refresh Status */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -480,87 +456,25 @@ const GroomList: React.FC<GroomListProps> = ({
                 );
               }
               const groom = entry.groom;
-              const hiringCost = calculateHiringCost(groom);
-              const canAfford = canAffordGroom(groom);
-
+              const attempted = selectedGroom?.marketplaceId === groom.marketplaceId;
               return (
-                <Surface
-                  variant="panel"
+                <GroomOfferCard
                   key={groom.marketplaceId}
-                  data-testid={`groom-card-${groom.marketplaceId}`}
-                  className="p-6"
-                >
-                  {/* Groom Header */}
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
-                      <h3 className="text-xl font-bold text-[var(--text-primary)]">
-                        {groom.firstName} {groom.lastName}
-                      </h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <StaffLevelStars level={groom.starLevel} />
-                      </div>
-                    </div>
-                    <Star className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />
-                  </div>
-
-                  {/* Groom Details */}
-                  <div className="space-y-2 mb-4 text-sm border-y border-[var(--glass-border)] py-4">
-                    <div className="flex justify-between">
-                      <span className="text-[var(--text-secondary)]">Experience:</span>
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {groom.experience} years
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[var(--text-secondary)]">Personality:</span>
-                      <GroomPersonalityBadge personality={groom.personality} />
-                    </div>
-                    {/* Owner ruling 2026-10-28 (q228): the groom's star level price
-                        each week, however many horses they look after. */}
-                    <div className="flex justify-between">
-                      <span className="text-[var(--text-secondary)]">Weekly fee:</span>
-                      <span className="font-bold inline-flex items-center gap-1">
-                        <Currency amount={groom.weeklyFee} />
-                        /wk
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Bio */}
-                  <p className="text-sm text-[var(--text-secondary)] mb-6 line-clamp-2 italic">
-                    "{groom.bio}"
-                  </p>
-
-                  {/* Hire Button */}
-                  <Button
-                    onClick={() => handleHireClick(groom)}
-                    disabled={!canAfford || hireMutation.isPending}
-                    variant={canAfford ? 'default' : 'outline'}
-                    className="w-full"
-                    aria-label={`Hire ${groom.firstName} ${groom.lastName}`}
-                  >
-                    {hireMutation.isPending &&
-                    selectedGroom?.marketplaceId === groom.marketplaceId ? (
-                      'Processing...'
-                    ) : canAfford ? (
-                      <span className="inline-flex items-center gap-1.5">
-                        Hire for <Currency amount={hiringCost} />
-                      </span>
-                    ) : (
-                      'Insufficient Funds'
-                    )}
-                  </Button>
-                  {hireMutation.isError && selectedGroom?.marketplaceId === groom.marketplaceId && (
-                    <InlineError
-                      message={actionMessageFor(
-                        hireMutation.error,
-                        hireRefused,
-                        hireRefusalCodes('groom', hireMutation.error)
-                      )}
-                      className="mt-3"
-                    />
-                  )}
-                </Surface>
+                  groom={groom}
+                  affordable={canAffordGroom(groom)}
+                  hiring={hireMutation.isPending && attempted}
+                  disabled={hireMutation.isPending}
+                  onHire={() => handleHireClick(groom)}
+                  errorMessage={
+                    hireMutation.isError && attempted
+                      ? actionMessageFor(
+                          hireMutation.error,
+                          hireRefused,
+                          hireRefusalCodes('groom', hireMutation.error)
+                        )
+                      : null
+                  }
+                />
               );
             })}
           </div>
