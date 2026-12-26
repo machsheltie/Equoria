@@ -836,3 +836,24 @@
   visibility: hidden !important;
   transition: none !important;
 }
+
+/* A stopped navigation leaves this document in place. Reveal essential text all at
+   once after the wait, including when the in-game Reduced Motion switch is on. */
+:root[data-hide-page='true'] body::after {
+  content: 'This page stopped loading. Reload it to go on.';
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  color: var(--text-primary);
+  text-align: center;
+  visibility: hidden;
+  animation: reveal-stopped-page 0s 5s forwards !important;
+}
+
+@keyframes reveal-stopped-page {
+  to {
+    visibility: visible;
+  }
+}

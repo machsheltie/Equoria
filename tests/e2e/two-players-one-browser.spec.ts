@@ -210,6 +210,111 @@ keptPageTest(
   }
 );
 
+test('a stopped navigation leaves the previous page hidden and shows a reload message after five seconds', async ({
+  browser,
+  baseURL,
+  first,
+  second,
+}) => {
+  const connection = await openConnection();
+  const context = await browser.newContext({ baseURL, proxy: { server: connection.url } });
+  try {
+    // Keep the Vite development socket out of the HTTP proxy in WebKit.
+    await context.routeWebSocket(/.*/, () => {});
+    const page = await context.newPage();
+    await signIn(page, first, firstCoins);
+    await openBank(page);
+    const oldAddress = page.url();
+    const loads = watchLoads(page);
+
+    const nextTab = await context.newPage();
+    await page.evaluate(() => {
+      // The CSS clock starts when the page is hidden, even on a slow sign-in.
+      const root = document.documentElement;
+      const observer = new MutationObserver(() => {
+        if (root.dataset.hidePage !== 'true') return;
+        observer.disconnect();
+        const end = Number(document.timeline.currentTime) + 5000;
+        const sample = () => {
+          if (Number(document.timeline.currentTime) >= end) {
+            sessionStorage.setItem('spec:earlyFrames', 'blank');
+            return;
+          }
+          const message = getComputedStyle(document.body, '::after');
+          if (
+            document.body.innerText.trim() !== '' ||
+            (message.content !== 'none' &&
+              message.content !== 'normal' &&
+              message.visibility === 'visible')
+          ) {
+            sessionStorage.setItem('spec:earlyFrames', 'visible');
+            return;
+          }
+          requestAnimationFrame(sample);
+        };
+        sample();
+      });
+      observer.observe(root, { attributeFilter: ['data-hide-page'] });
+      const controls = new BroadcastChannel('spec:stop-navigation');
+      controls.addEventListener(
+        'message',
+        () => {
+          // Let part of the five-second wait pass before this tab is activated again.
+          setTimeout(() => window.stop(), 1500);
+          controls.close();
+        },
+        { once: true }
+      );
+    });
+    const stopped = page.waitForEvent('requestfailed', {
+      predicate: (request) =>
+        request.isNavigationRequest() && new URL(request.url()).pathname === '/',
+      timeout: 15000,
+    });
+    const held = connection.holdNextAnswer('/');
+    try {
+      await Promise.all([
+        signIn(nextTab, second, secondCoins),
+        stopped,
+        held.arrived.then(() =>
+          nextTab.evaluate(() => {
+            const controls = new BroadcastChannel('spec:stop-navigation');
+            controls.postMessage('stop');
+            controls.close();
+          })
+        ),
+      ]);
+      await page.bringToFront();
+
+      await expect(page.locator('html')).toHaveAttribute('data-hide-page', 'true');
+      await expect(coins(page)).toBeHidden();
+
+      await expect
+        .poll(() => page.evaluate(() => sessionStorage.getItem('spec:earlyFrames')))
+        .toBe('blank');
+
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const message = getComputedStyle(document.body, '::after');
+            return message.visibility === 'visible'
+              ? { content: message.content, delay: message.animationDelay }
+              : null;
+          })
+        )
+        .toEqual({ content: '"This page stopped loading. Reload it to go on."', delay: '5s' });
+      await expect(coins(page)).toBeHidden();
+      expect(page.url()).toBe(oldAddress);
+      expect(loads).toEqual(['/']);
+    } finally {
+      held.release();
+    }
+  } finally {
+    await context.close();
+    await connection.close();
+  }
+});
+
 test('a tab that missed the change: its button does nothing for the other player', async ({
   page,
   context,
