@@ -21,3 +21,12 @@
     column-gap: 0;
   }
 }
+
+/* Sale History: the next older page, and why it did not load, under the list. */
+.market-older {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}

@@ -107,6 +107,12 @@ export interface SaleHistoryEntry {
   counterparty: string;
 }
 
+/** One server page of the sale history. `pageInfo.nextCursor` continues the list (Equoria-r8uzh). */
+export interface SaleHistoryPage {
+  data: SaleHistoryEntry[];
+  pageInfo?: { nextCursor: string | null; hasMore: boolean };
+}
+
 export interface BuyHorseResult {
   horseName: string;
   salePrice: number;
@@ -152,7 +158,13 @@ export const horseMarketplaceApi = {
   buyHorse: (horseId: number, price: number) =>
     apiClient.post<BuyHorseResult>(`/api/v1/marketplace/buy/${horseId}`, { price }),
   myListings: () => apiClient.get<MyListing[]>('/api/v1/marketplace/my-listings'),
-  saleHistory: () => apiClient.get<SaleHistoryEntry[]>('/api/v1/marketplace/history'),
+  /** One page, newest first. Pass the previous page's `pageInfo.nextCursor` for older sales. */
+  saleHistory: (cursor: string | null = null) =>
+    apiClient.getEnvelope<SaleHistoryPage>(
+      cursor
+        ? `/api/v1/marketplace/history?cursor=${encodeURIComponent(cursor)}`
+        : '/api/v1/marketplace/history'
+    ),
   buyStoreHorse: (breedId: number, sex: 'Mare' | 'Stallion') =>
     apiClient.post<{ horse: HorseSummary; pricePaid: number; newBalance: number }>(
       '/api/v1/marketplace/store/buy',

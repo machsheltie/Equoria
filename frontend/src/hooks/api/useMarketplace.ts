@@ -5,14 +5,14 @@
  *   - useMarketplaceSearch(filters)    → the all-horses search (for sale and/or at stud)
  *   - useCoatColors()                  → every coat color in the game (color dropdown)
  *   - useMyListings()                  → seller's active listings
- *   - useSaleHistory()                 → user's buy + sell history
+ *   - useSaleHistory()                 → user's buy + sell history, a page at a time
  *   - useListHorse()                   → mutation: list a horse for sale
  *   - useDelistHorse()                 → mutation: remove a listing
  *   - useBuyHorse()                    → mutation: purchase a horse atomically
  */
 
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { horseMarketplaceApi, MarketplaceSearchFilters } from '@/lib/api-client';
 import { refreshWhoCanTrain } from './useTraining';
 import { refreshOnConflict } from '@/lib/http/conflict';
@@ -46,10 +46,17 @@ export function useMyListings() {
   });
 }
 
+/**
+ * Sale history, newest first, a server page at a time (Equoria-r8uzh). `data`
+ * is every loaded page as one list; `fetchNextPage` loads the next older one.
+ */
 export function useSaleHistory() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['marketplace', 'history'],
-    queryFn: () => horseMarketplaceApi.saleHistory(),
+    queryFn: ({ pageParam }) => horseMarketplaceApi.saleHistory(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.pageInfo?.nextCursor ?? undefined,
+    select: (history) => history.pages.flatMap((page) => page.data),
     staleTime: 60_000,
   });
 }

@@ -147,7 +147,17 @@ const MyListingsTab: React.FC = () => {
 // ─── Sale History Tab (Story 21-5) ────────────────────────────────────────────
 
 const HistoryTab: React.FC = () => {
-  const { data: history, isLoading, isError, error, refetch } = useSaleHistory();
+  const {
+    data: history,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useSaleHistory();
 
   if (isLoading)
     return (
@@ -159,8 +169,9 @@ const HistoryTab: React.FC = () => {
     );
 
   // ERROR before EMPTY (doctrine §1): a failed fetch must never render the
-  // "No Sale History" empty state.
-  if (isError) return <TabErrorState error={error} onRetry={() => refetch()} />;
+  // "No Sale History" empty state. Sales already on screen stay when a later
+  // page or a refresh fails (Equoria-r8uzh).
+  if (isError && !history) return <TabErrorState error={error} onRetry={() => refetch()} />;
 
   if (!history || history.length === 0)
     return (
@@ -201,6 +212,24 @@ const HistoryTab: React.FC = () => {
           />
         </Surface>
       ))}
+      {hasNextPage && (
+        <div className="market-older">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void fetchNextPage()}
+            pending={isFetchingNextPage}
+          >
+            Show older sales
+          </Button>
+          {/* A failed older page reports at its own button (q161). */}
+          {isFetchNextPageError && (
+            <InlineError
+              message={`We couldn't load older sales. ${userMessageFor(error).message}`}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 };
