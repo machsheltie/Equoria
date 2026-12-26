@@ -6,6 +6,7 @@ import {
   trainRouteHandler,
   getTrainableHorses,
 } from '../controllers/trainingController.mjs';
+import { sharedTrainingReads } from '../services/trainingStatusReads.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { trainingLimiter } from '../../../middleware/trainingRateLimit.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
@@ -171,8 +172,10 @@ router.get(
       );
 
       const disciplines = getAllDisciplines();
+      // Equoria-o4ziu: the horse, its trainer and its history are read once for all of them.
+      const reads = sharedTrainingReads(parseInt(horseId));
       const statusPromises = disciplines.map(async discipline => {
-        return getTrainingStatus(parseInt(horseId), discipline);
+        return getTrainingStatus(parseInt(horseId), discipline, reads);
       });
       const statuses = await Promise.all(statusPromises);
 

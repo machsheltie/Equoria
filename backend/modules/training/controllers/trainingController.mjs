@@ -1,9 +1,8 @@
 import {
-  getLastTrainingDate,
-  getAnyRecentTraining,
   getTrainableHorses,
   activeTrainingCooldownEnd,
 } from '../services/trainingModelService.mjs';
+import { freshTrainingReads } from '../services/trainingStatusReads.mjs';
 import { PriceChangedError, sendPriceChanged } from '../../economy/index.mjs';
 import { getHorseById } from '../../horses/index.mjs';
 import { commitTrainingSession } from '../services/trainingSessionTx.mjs';
@@ -18,8 +17,6 @@ import logger from '../../../utils/logger.mjs';
 import { invalidateCache, invalidateCachePattern } from '../../../utils/cacheHelper.mjs';
 import {
   canonicalTrainingDiscipline,
-  trainerRefusalReason,
-  trainerStarShareFor,
   trainingRefusal,
   trainingRefusalReason,
   unknownDisciplineReason,
@@ -29,10 +26,12 @@ import {
  * Check if a horse is eligible to train in a specific discipline
  * @param {number} horseId - ID of the horse to check
  * @param {string} discipline - Discipline to train in
+ * @param {object} [reads] - where the horse and its trainer are read from
+ *   (services/trainingStatusReads.mjs); every call reads again by default
  * @returns {Object} - Eligibility result with eligible boolean and reason string
  * @throws {Error} - If validation fails or database error occurs
  */
-async function canTrain(horseId, discipline) {
+async function canTrain(horseId, discipline, reads) {
   try {
     // Validate input parameters
     if (horseId === undefined || horseId === null) {
@@ -59,13 +58,17 @@ async function canTrain(horseId, discipline) {
       return { eligible: false, reason: unknownDisciplineReason };
     }
 
-    // Compute eligibility fresh from DB on every call. The underlying query
-    // (get horse + get most recent training log) is a fast indexed lookup.
+    // Compute eligibility fresh from DB on every call (the all-disciplines status
+    // shares one read within its own request only).
     // Caching eligibility results is unsafe: negative results ("cooldown active")
     // become stale as the cooldown expires, and the test infrastructure
     // manipulates trainingLog timestamps directly, bypassing cache invalidation.
     // `await` so a rejection lands in the catch below and is wrapped (Equoria-5pjex).
-    return await computeCanTrain(parsedHorseId, canonical);
+    return await computeCanTrain(
+      parsedHorseId,
+      canonical,
+      reads ?? freshTrainingReads(parsedHorseId),
+    );
   } catch (error) {
     logger.error(
       `[trainingController.canTrain] Error checking training eligibility: ${error.message}`,
@@ -78,9 +81,9 @@ async function canTrain(horseId, discipline) {
  * Compute training eligibility from the DB.
  * Always called fresh — eligibility results are not cached.
  */
-async function computeCanTrain(parsedHorseId, discipline) {
+async function computeCanTrain(parsedHorseId, discipline, reads) {
   // Fetch horse upfront — needed for age check and trait requirements
-  const horse = await getHorseById(parsedHorseId);
+  const horse = await reads.horse();
   if (!horse) {
     logger.warn(`[trainingController.canTrain] Horse ${parsedHorseId} not found`);
     return {
@@ -108,7 +111,7 @@ async function computeCanTrain(parsedHorseId, discipline) {
   }
 
   // A trainer is required (owner ruling 2026-10-26, Equoria-r8a6h).
-  const noTrainer = await trainerRefusalReason(horse);
+  const noTrainer = await reads.trainerRefusal(horse);
   if (noTrainer) {
     logger.info(`[trainingController.canTrain] Horse ${parsedHorseId} has no assigned trainer`);
     return { eligible: false, reason: noTrainer, code: trainingRefusal.trainerRequired };
@@ -367,10 +370,17 @@ async function trainHorse(
  * Get training status for a horse in a specific discipline
  * @param {number} horseId - ID of the horse to check
  * @param {string} discipline - Discipline to check
+ * @param {object} [reads] - where the answer's facts are read from
+ *   (services/trainingStatusReads.mjs): the all-disciplines status passes one set of shared
+ *   reads; every call reads again by default
  * @returns {Object} - Training status with eligibility, last training date, and cooldown info
  * @throws {Error} - If validation fails or database error occurs
  */
-async function getTrainingStatus(horseId, requestedDiscipline) {
+async function getTrainingStatus(
+  horseId,
+  requestedDiscipline,
+  reads = freshTrainingReads(horseId),
+) {
   // Equoria-i42xr: the history lookup reads the canonical name the log stores.
   const discipline = canonicalTrainingDiscipline(requestedDiscipline) ?? requestedDiscipline;
   try {
@@ -379,14 +389,14 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     );
 
     // Get eligibility check (now uses global cooldown)
-    const eligibilityCheck = await canTrain(horseId, discipline);
+    const eligibilityCheck = await canTrain(horseId, discipline, reads);
 
     // Get additional status information with error handling
     let lastTrainingDateInDiscipline = null;
     let lastTrainingDateAny = null;
 
     try {
-      lastTrainingDateInDiscipline = await getLastTrainingDate(horseId, discipline);
+      lastTrainingDateInDiscipline = await reads.lastTrainingIn(discipline);
     } catch (error) {
       logger.warn(
         `[trainingController.getTrainingStatus] Error getting last training date: ${error.message}`,
@@ -394,7 +404,7 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     }
 
     try {
-      lastTrainingDateAny = await getAnyRecentTraining(horseId);
+      lastTrainingDateAny = await reads.lastTraining();
     } catch (error) {
       logger.warn(
         `[trainingController.getTrainingStatus] Error getting recent training: ${error.message}`,
@@ -416,7 +426,7 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
     // Equoria-0oay8: a failed read is not swallowed. A status without the cooldown
     // would read as "Ready" for a horse that may be resting, so the error goes up to
     // the outer catch and the route answers 500.
-    const horseRow = await getHorseById(horseId);
+    const horseRow = await reads.horse();
     cooldownEnd = activeTrainingCooldownEnd(horseRow?.trainingCooldown);
     // The same live age the eligibility verdict uses (Equoria-9tne4).
     const horseAge = horseRow ? liveHorseAgeYears(horseRow) : null;
@@ -424,7 +434,7 @@ async function getTrainingStatus(horseId, requestedDiscipline) {
       const stored = asFlagObject(horseRow?.disciplineScores)[discipline];
       score = Number.isFinite(stored) ? stored : 0;
       const gain = disciplineGainBreakdown(horseRow?.epigeneticModifiers, trainingDisciplineGain);
-      const starShare = await trainerStarShareFor(parseInt(horseId, 10));
+      const starShare = await reads.starShare();
       expectedDisciplineGain = starShare
         ? addTrainerStarGain(gain, starShare).disciplineGain.total
         : gain.total;
