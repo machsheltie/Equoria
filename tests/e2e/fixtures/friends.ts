@@ -19,6 +19,9 @@ type PrismaSubset = {
     deleteMany: (_a: { where: { id: { in: string[] } } }) => Promise<{ count: number }>;
   };
   friendship: { createMany: Rows };
+  playerBlock: {
+    create: (_a: { data: Record<string, unknown> }) => Promise<unknown>;
+  };
 };
 
 export interface FriendsWanted {
@@ -65,4 +68,10 @@ export async function fillFriendLists(
     // Their friendships go with them.
     await prisma.user.deleteMany({ where: { id: { in: lists.map(({ id }) => id) } } });
   };
+}
+
+/** `blockerId` has blocked `blockedId`. The row goes when either player does. */
+export async function blockPlayer(blockerId: string, blockedId: string): Promise<void> {
+  const prisma = (await loadE2ePrisma()) as PrismaSubset;
+  await prisma.playerBlock.create({ data: { blockerId, blockedId, kind: 'block' } });
 }

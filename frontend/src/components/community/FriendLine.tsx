@@ -6,7 +6,7 @@
  * does not say, and this line must not hint (Q-DESK-1030 A).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { friendsKey, useFriends } from '@/hooks/api/useFriends';
@@ -45,10 +45,14 @@ export function FriendLine({ username }: { username: string }) {
   const failed = data === undefined && isError;
   const between = data ? standing(data, username) : null;
 
-  // The button just pressed is gone: keep a keyboard player on the line.
-  useEffect(() => {
-    if (done && focusIsLoose()) line.current?.focus();
-  }, [done, data]);
+  // The button just pressed is going: keep a keyboard player on the line. Once, at the press,
+  // and without scrolling: a later change to the lists must not pull the page back here.
+  const settle = (action: FriendAction) => {
+    if (focusIsLoose() || line.current?.contains(document.activeElement)) {
+      line.current?.focus({ preventScroll: true });
+    }
+    setDone(action);
+  };
 
   let words = '';
   if (failed) words = 'Friends are unavailable right now.';
@@ -86,7 +90,7 @@ export function FriendLine({ username }: { username: string }) {
           username={username}
           offers={between?.offers ?? ['ask']}
           changedAt={changedAt}
-          onDone={setDone}
+          onDone={settle}
           onRefused={() => void queryClient.invalidateQueries({ queryKey: friendsKey })}
           fallback={line}
         />

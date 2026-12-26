@@ -12,6 +12,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { LoadingRegion, Skeleton } from '@/components/ui/state';
 import { useFriends } from '@/hooks/api/useFriends';
+import { cn } from '@/lib/utils';
 import type { FriendAction } from '@/lib/api/friends';
 import { FriendActions, focusIsLoose } from './FriendActions';
 import { doneWords, friendDay } from './friendWords';
@@ -39,13 +40,20 @@ function EntryLine({ entry, offers, changedAt, onDone, heading }: EntryLineProps
   const leave = (action: FriendAction) => {
     if (focusIsLoose() || line.current?.contains(document.activeElement)) {
       const next = line.current?.nextElementSibling ?? line.current?.previousElementSibling;
-      (next?.querySelector('a') ?? heading.current)?.focus();
+      // Without scrolling: the lines close up, so the next name comes to where the player is.
+      (next?.querySelector('a') ?? heading.current)?.focus({ preventScroll: true });
     }
     onDone(doneWords[action](username));
   };
 
   return (
-    <li ref={line} className="friends-register__line">
+    <li
+      ref={line}
+      className={cn(
+        'friends-register__line',
+        offers.length > 1 && 'friends-register__line--answer'
+      )}
+    >
       <p className="friends-register__entry">
         <Link
           ref={name}

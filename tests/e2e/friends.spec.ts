@@ -6,7 +6,7 @@
  */
 
 import { test as base, expect, type Page } from '@playwright/test';
-import { fillFriendLists } from './fixtures/friends';
+import { blockPlayer, fillFriendLists } from './fixtures/friends';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { setTextSize } from './helpers/rosterPage';
 
@@ -244,4 +244,94 @@ test('full lists and the longest names fit every screen and text size', async ({
   } finally {
     await remove();
   }
+});
+
+test('far down the book, the page stays put and says what happened', async ({ asker }) => {
+  const tag = asker.userId.slice(0, 8);
+  const asked = `Asked_${tag}`;
+  const remove = await fillFriendLists(asker.userId, {
+    friends: Array.from({ length: 30 }, (_, index) => `Rider${index}_${tag}`),
+    sent: [asked],
+  });
+  try {
+    const page = await openPage(asker, '/players');
+    const list = register(page);
+    const happened = list.locator('.friends-register__happened');
+    /** The line is on the screen with nothing over it, the top bar included. */
+    const inSight = () =>
+      happened.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return document.elementFromPoint(box.left + 4, box.top + box.height / 2) === el;
+      });
+
+    // The only "You asked" line: its part goes, and focus moves to a heading far above.
+    const withdraw = list.getByRole('button', { name: `Withdraw your request to ${asked}` });
+    await withdraw.scrollIntoViewIfNeeded();
+    await withdraw.click();
+    await expect(withdraw).toBeHidden();
+    await expect(happened).toHaveText(`You took back your request to ${asked}.`);
+    await expect(list.getByRole('heading', { name: 'Friends', exact: true })).toBeFocused();
+    await expect(list.getByRole('link').last()).toBeInViewport();
+    expect(await inSight()).toBe(true);
+
+    // The bottom friend: the line that says so is far from the top of the book.
+    const unfriend = list.getByRole('button', { name: /^Remove / }).last();
+    const gone = (await unfriend.getAttribute('aria-label'))!.replace('Remove ', '');
+    await expect(async () => {
+      // The first press after a change counts for nothing for 400 ms, so press until it is heard.
+      const button = list.getByRole('button', { name: `Remove ${gone}` });
+      if (await button.isVisible()) await button.click({ timeout: 1000 });
+      await expect(happened).toHaveText(`${gone} is no longer on your friends list.`, {
+        timeout: 1000,
+      });
+    }).toPass();
+    expect(await inSight()).toBe(true);
+  } finally {
+    await remove();
+  }
+});
+
+test('on a phone the two answers go below the name', async ({ asker }) => {
+  const tag = asker.userId.slice(0, 6);
+  // 30 characters each: a name a player might pick, and one with nowhere to break.
+  const likely = `Willowmere_Moon_Stable_${tag}x`;
+  const widest = `W${'W'.repeat(23)}${tag}`;
+  const remove = await fillFriendLists(asker.userId, {
+    received: [likely, widest],
+    friends: [`Amberley_${tag}`],
+  });
+  try {
+    const page = await asker.context.newPage();
+    await page.goto('/players');
+    for (const width of [320, 375, 390, 393, 412, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const name of [likely, widest]) {
+        const line = register(page).getByRole('listitem').filter({ hasText: name });
+        const entry = (await line.locator('.friends-register__entry').boundingBox())!;
+        const actions = (await line.locator('.friend-actions').boundingBox())!;
+        expect(actions.y, `${name} at ${width}px`).toBeGreaterThanOrEqual(
+          entry.y + entry.height - 1
+        );
+      }
+      // A friend has one quiet button, which stays beside the name.
+      const friend = register(page)
+        .getByRole('listitem')
+        .filter({ hasText: `Amberley_${tag}` });
+      const entry = (await friend.locator('.friends-register__entry').boundingBox())!;
+      const actions = (await friend.locator('.friend-actions').boundingBox())!;
+      expect(actions.x, `friend at ${width}px`).toBeGreaterThanOrEqual(entry.x + entry.width - 1);
+      expect(await layoutProblems(page), `${width}px`).toEqual([]);
+    }
+  } finally {
+    await remove();
+  }
+});
+
+test('the way to unblock is big enough to press', async ({ asker, other }) => {
+  await blockPlayer(asker.userId, other.userId);
+  const page = await openPage(asker, `/players/${other.username}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Ask to be friends' }).click();
+  await expect(friendLine(page).getByRole('link', { name: 'Open Settings' })).toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
 });

@@ -38,12 +38,26 @@
   border-inline: 1px solid var(--alpha-gold-primary-40);
 }
 
+/* What just happened stays in sight under the top bar, however far down the book it was. */
 .friends-register__happened {
+  position: sticky;
+  top: var(--roster-pin-top);
+  z-index: 1;
   min-height: 1.5em;
   margin: 0 0 var(--space-2);
   color: var(--gold-light);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+
+.friends-register__happened:not(:empty) {
+  background: var(--bg-night-sky);
+  box-shadow: 0 1px 0 var(--alpha-gold-primary-40);
+}
+
+/* A name reached with Shift+Tab stops below that line, not under it. */
+.friends-register :is(a, button) {
+  scroll-margin-top: 2rem;
 }
 
 .friends-register__part + .friends-register__part {
@@ -127,6 +141,13 @@
   width: min(12rem, 60%);
 }
 
+/* On a phone a request's two answers go below the name, which keeps the whole line. */
+@media (max-width: 39.99em) {
+  .friends-register__line--answer .friends-register__entry {
+    flex-basis: 100%;
+  }
+}
+
 /* Room for the date in its own column, lined up down the page. */
 @media (min-width: 40em) {
   .friends-register__heading {
@@ -202,9 +223,23 @@
 
 .friend-refusal__link {
   display: inline-block;
-  padding-block: 10px;
-  margin-block: -10px;
+  min-height: 44px;
+  padding-block: 12px;
+  margin-block: -12px;
   color: var(--link-gold);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* The two friend notices in Messages, coloured as the other notices are. */
+.friend-notice__icon {
+  background: var(--role-accent-bg);
+}
+
+.friend-notice__link {
+  color: var(--link-gold);
+}
+
+.friend-notice__link:hover {
+  text-decoration: underline;
 }

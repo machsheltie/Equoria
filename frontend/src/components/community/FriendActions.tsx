@@ -35,6 +35,9 @@ const buttons: Record<
  */
 const settleMs = 400;
 
+/** These two say why the buttons changed, so they stay while the lists catch up. */
+const explainingRefusals = new Set(['friendRequestGone', 'friendAlready']);
+
 /** True when focus is on nothing, as after a focused button was disabled or taken away. */
 export const focusIsLoose = () =>
   document.activeElement === null || document.activeElement === document.body;
@@ -63,20 +66,38 @@ export function FriendActions({
     changedAt.current = performance.now();
     onDone(done);
   });
-  const { error, isPending, variables } = action;
+  const { error, isPending, variables, reset } = action;
+  const offered = offers.join(' ');
+  /** The buttons that an explaining refusal is now shown under. */
+  const explainedUnder = useRef<string | null>(null);
+
+  // A refusal is about the button pressed. Once that button is gone the sentence is old, unless
+  // it says why it went: that one stays until the buttons change once more.
+  useEffect(() => {
+    if (!error || variables === undefined) return;
+    const gone = !offered.split(' ').includes(variables);
+    if (!explainingRefusals.has(error.code ?? '')) {
+      if (gone) reset();
+    } else if (explainedUnder.current === null) {
+      if (gone) explainedUnder.current = offered;
+    } else if (offered !== explainedUnder.current) {
+      reset();
+    }
+  }, [error, variables, offered, reset]);
 
   useEffect(() => {
     if (!error || !pressed.current) return;
     const button = pressed.current;
     pressed.current = null;
     if (focusIsLoose() || document.activeElement === button) {
-      (button.isConnected ? button : fallback.current)?.focus();
+      (button.isConnected ? button : fallback.current)?.focus({ preventScroll: true });
     }
   }, [error, fallback]);
 
   const press = (offer: FriendAction, button: HTMLButtonElement) => {
     if (performance.now() - changedAt.current < settleMs) return;
     pressed.current = button;
+    explainedUnder.current = null;
     action.mutate(offer, { onError: (refused) => refused.code && onRefused?.() });
   };
 

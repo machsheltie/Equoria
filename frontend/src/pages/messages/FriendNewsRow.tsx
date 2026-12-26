@@ -8,6 +8,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import type { GameNotification } from '@/lib/api-client';
 import { GameNotifShell } from './GameNotifShell';
+import '@/styles/friends.css';
 
 export const FriendNewsRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
   const sent = notif.payload?.username;
@@ -21,12 +22,12 @@ export const FriendNewsRow: React.FC<{ notif: GameNotification }> = ({ notif }) 
   return (
     <GameNotifShell
       notif={notif}
-      iconBg="bg-[var(--role-accent-bg)]"
+      iconBg="friend-notice__icon"
       emoji="🤝"
       badgeLabel="Friends"
       badgeVariant="default"
       title={
-        <Link to="/players" className="text-[var(--link-gold)] hover:underline">
+        <Link to="/players" className="friend-notice__link">
           {title}
         </Link>
       }
