@@ -2,9 +2,11 @@
  * appearanceHairPhenotype.mjs
  *
  * Genetics Equoria-8xxnf.16 (master spec §§4.7, 7.4, 10.2, 16): what a horse's
- * hair looks like, and what a player may be told about it. Dark until the
- * cutover (q404, q440, Q-GEN-CUTOVER): no route, controller or live colour
- * file calls it.
+ * hair looks like, and what a player may be told about it. No route, controller
+ * or live colour file calls it. Its callers are horseHairLines.mjs (the mane, tail
+ * and feathering words, which may be shown before the cutover, Q-DESK-1012 A),
+ * vetAppearanceView.mjs and appearanceFamilyPreview.mjs (both dark until the
+ * cutover: q404, q440, Q-GEN-CUTOVER).
  *
  * The look is fixed at birth (owner ruling Q-DESK-643 A): it reads only the
  * horse's hidden hair block (appearanceHairModel.mjs) and its molecular
@@ -281,7 +283,8 @@ const hairDnaTargets = Object.freeze([
   ['MBTPS2_BR1', brindleDnaLabel],
 ]);
 const copyWords = ['Not found', 'One copy', 'Two copies'];
-const curlyBreedName = 'American Bashkir Curly';
+/** The breed name whose curly DNA rows are always shown to a tested horse. */
+export const curlyBreedName = 'American Bashkir Curly';
 
 /** The registry's tiers A and B; a mixed A/B label is stored as B. */
 const establishedTiers = new Set(['aValidatedCausal', 'bStrongAssociation']);
