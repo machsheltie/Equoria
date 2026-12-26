@@ -1,0 +1,415 @@
+/**
+ * Once the game has named a day to pay by, an unpaid groom or rider never leaves before that day
+ * has ended, whatever takes them away: the Sunday settlement, the daily one, the Owner's own payday
+ * or her re-run, and also after a time-back, its undo, or letting go and hiring back (owner ruling
+ * Q-DESK-1156 A, Equoria-y4oni). Nor do they stay longer than it says.
+ *
+ * Every case is a short life of one groom or rider. After each step the page is read again and the
+ * latest day it ever named is kept; the check in `act` fails when they are gone before it ended.
+ *
+ * Real DB, the real pay routes, settlement, payday, re-run, let go and hire, and the real time-back
+ * with the Owner's fresh codes. Only the date is set: the weeks run in May and June 2026.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs setJobHold, applyTimeBack and undoTimeBack
+ * over every player's rows.
+ *
+ * @gameWideLock exclusive
+ */
+
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from '@jest/globals';
+
+import prisma from '../../../packages/database/prismaClient.mjs';
+import { settleStaffPayWeeks } from '../../services/jobs/impl/staffPayWeeks.mjs';
+import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../utils/gameTime.mjs';
+import * as groomPay from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
+import { replayGroomPayrollTx } from '../../modules/grooms/services/groomPayrollReplay.mjs';
+import { getGroomPayStatus, payGroom } from '../../modules/grooms/services/groomPlayerPayService.mjs';
+import { processWeeklySalaries } from '../../modules/grooms/services/groomSalaryService.mjs';
+import * as riderPay from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
+import { replayRiderPayrollTx } from '../../modules/riders/services/riderPayrollReplay.mjs';
+import { getRiderPayStatus, payRider } from '../../modules/riders/services/riderPlayerPayService.mjs';
+import {
+  createUserFactory,
+  startEmailCapture,
+  stopEmailCapture,
+} from '../../modules/staff/__tests__/helpers/staffFixtures.mjs';
+import {
+  actionCodesFor,
+  easternWall,
+  restoreHold,
+  snapshotHold,
+} from '../../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
+import { setJobHold } from '../../modules/staff/services/jobHoldService.mjs';
+import { checkFreshCode, requestFreshCode } from '../../modules/staff/services/staffFreshCodeService.mjs';
+import { applyTimeBack, undoTimeBack } from '../../modules/staff/services/timeBackService.mjs';
+import { atInstant } from '../helpers/atInstant.mjs';
+
+const prefix = 'TestFixture-dayHolds';
+const { makeUser, createdUserIds } = createUserFactory('sttbhold');
+const groomSide = groomPay.createGroomPayFixtures(prefix);
+const riderSide = riderPay.createRiderPayFixtures(prefix);
+let holdBefore;
+
+/** `hour`:`min` Eastern on day `day` (0 = Sunday) of pay week `n`; week 0 begins May 3, 2026. */
+const dayStart = (n, day = 0) => startOfGameDayIndex(gameDayIndex(new Date('2026-05-03T12:00:00Z')) + 7 * n + day);
+const time = (n, day, hour = 0, min = 0) => new Date(dayStart(n, day).getTime() + (hour * 60 + min) * 60_000);
+const sunday = n => time(n, 0, 0, 7);
+const saturday = n => gameDateKey(dayStart(n, 6));
+
+const logRun = (jobName, startedAt) =>
+  prisma.cronRunLog.create({ data: { jobName, startedAt, finishedAt: startedAt, status: 'success' } });
+
+beforeAll(async () => {
+  holdBefore = await snapshotHold();
+  const { cleanup } = groomSide;
+  const scope = { in: createdUserIds };
+  cleanup.add(() => restoreHold(holdBefore), 'job hold');
+  cleanup.add(async () => {
+    const applied = await prisma.timeBack.findMany({ where: { appliedById: scope }, select: { id: true } });
+    const ids = { in: applied.map(row => row.id) };
+    await prisma.timeBackChange.deleteMany({ where: { timeBackId: ids } });
+    await prisma.timeBack.deleteMany({ where: { id: ids } });
+  }, 'time-backs');
+  cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope } }), 'action log');
+  cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope } }), 'codes');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope } }), 'owners');
+  await prisma.gameControl.deleteMany({ where: { id: 1 } });
+  await setJobHold({ actor: await makeUser('owner'), held: true, reason: 'Outage test' });
+  // The game ran in every week a run here looks at.
+  for (let n = -7; n < 9; n++) {
+    await logRun(prefix, time(n, 1, 12));
+  }
+}, 60_000);
+
+const settledJob = 'weeklySalaries';
+const settledHere = { jobName: settledJob, startedAt: { gte: time(-7, 0), lt: time(9, 0) } };
+
+afterAll(async () => {
+  await prisma.cronRunLog.deleteMany({ where: { OR: [{ jobName: prefix }, settledHere] } });
+  await riderSide.cleanup.run();
+  await groomSide.cleanup.run();
+}, 60_000);
+
+beforeEach(() => startEmailCapture());
+// No case leaves its time-back applied, or its settlement on record.
+afterEach(async () => {
+  const open = await prisma.timeBack.findMany({
+    where: { appliedById: { in: createdUserIds }, reversedAt: null },
+    select: { id: true },
+  });
+  for (const { id } of open) {
+    await undo(id);
+  }
+  await prisma.cronRunLog.deleteMany({ where: settledHere });
+  stopEmailCapture();
+}, 60_000);
+
+/** A fresh code each time, from an Owner of its own: one account may ask for only a few. */
+async function ownerWithProof(purpose) {
+  const actor = await makeUser('owner', { emailVerifiedAt: groomPay.longAgo });
+  await requestFreshCode(actor, purpose);
+  return { actor, proof: await checkFreshCode(actor, purpose, actionCodesFor(actor.email).at(-1)) };
+}
+const undo = async timeBackId => undoTimeBack({ ...(await ownerWithProof('timeBackUndo')), timeBackId });
+/** The outage from `start` to `end`, given back; its number. */
+const giveBack = async (start, end) =>
+  (
+    await applyTimeBack({
+      ...(await ownerWithProof('timeBackApply')),
+      input: { start: easternWall(start), end: easternWall(end) },
+    })
+  ).id;
+
+const kinds = {
+  groom: {
+    make: player => groomSide.makeGroom(player, { startedAt: time(-2, 3) }),
+    row: groomPay.groomRow,
+    weekPrice: groomPay.weekPrice,
+    pay: payGroom,
+    replayTx: replayGroomPayrollTx,
+    lineAt: async (player, groom, now) =>
+      (await getGroomPayStatus(player.id, now)).grooms.find(line => line.groomId === groom.id),
+    letGo: groomPay.letGo,
+    hire: groomPay.hire,
+  },
+  rider: {
+    make: player => riderSide.makeRider(player, { hiredAt: time(-2, 3), createdAt: time(-2, 3) }),
+    row: riderPay.riderRow,
+    weekPrice: riderPay.weekPrice,
+    pay: payRider,
+    replayTx: replayRiderPayrollTx,
+    lineAt: async (player, rider, now) =>
+      (await getRiderPayStatus(player.id, now)).riders.find(line => line.riderId === rider.id),
+    letGo: riderPay.letGo,
+    hire: riderPay.hire,
+  },
+};
+
+/** One groom or rider, whose player has almost no coins, through the weeks. */
+async function lifeOf(name, money = 10) {
+  const kind = kinds[name];
+  const player = await groomSide.makePlayer(money);
+  const staff = await kind.make(player);
+  let latestShown = '';
+
+  const isHere = async () => (await kind.row(staff)).userId === player.id;
+  /** The day the page names at `instant`. */
+  const dayAt = async instant => {
+    const day = (await kind.lineAt(player, staff, instant))?.lastDayToPay;
+    if (day > latestShown) {
+      latestShown = day;
+    }
+    return day;
+  };
+  /** Do `work` at `instant`; whoever it takes away had until the end of every day ever named. */
+  const act = async (instant, work) => {
+    await dayAt(instant);
+    const result = await atInstant(instant, work);
+    if (!(await isHere())) {
+      expect({ left: gameDateKey(instant), afterTheDayNamed: gameDateKey(instant) > latestShown }).toEqual({
+        left: gameDateKey(instant),
+        afterTheDayNamed: true,
+      });
+    }
+    await dayAt(instant);
+    return result;
+  };
+  /** The scheduled settlement, with the record a run that worked leaves. */
+  const settle = instant =>
+    act(instant, async () => {
+      expect((await settleStaffPayWeeks(new Date(), { userId: player.id })).failed).toEqual([]);
+      await logRun(settledJob, instant);
+    });
+  const payday = instant => act(instant, () => processWeeklySalaries(new Date(), { userId: player.id }));
+  /** Settled each Sunday and the Wednesday after; the day stays `day`, and they go right after it. */
+  const expectLeavesOnSunday = async (n, from) => {
+    for (let week = from; week < n; week++) {
+      await settle(sunday(week));
+      await settle(time(week, 3, 0, 17));
+      expect([week, await isHere(), await dayAt(time(week, 6, 23, 59))]).toEqual([week, true, saturday(n - 1)]);
+    }
+    await settle(sunday(n));
+    expect(await isHere()).toBe(false);
+  };
+  return { kind, player, staff, isHere, dayAt, act, settle, payday, expectLeavesOnSunday };
+}
+
+describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', name => {
+  it.each([1, 2, 3])(
+    '%i week(s) given back, undone after the next Sunday was settled',
+    async weeks => {
+      const life = await lifeOf(name);
+      await life.settle(sunday(1));
+      expect(await life.dayAt(time(1, 2))).toBe(saturday(1));
+
+      // Begun before the unpaid week, or the mark would not move.
+      const began = -Math.max(weeks - 1, 1);
+      const timeBack = await life.act(time(1, 3, 13), () => giveBack(time(began, 3, 12), time(began + weeks, 3, 12)));
+      expect(await life.dayAt(time(1, 4))).toBe(saturday(1 + weeks));
+      await life.settle(sunday(2));
+      await life.act(time(2, 1, 9), () => undo(timeBack));
+
+      // The daily run looks at the settled weeks again.
+      await life.settle(time(2, 2, 0, 17));
+      expect(await life.dayAt(time(2, 2, 12))).toBe(saturday(1 + weeks));
+      await life.expectLeavesOnSunday(2 + weeks, 3);
+    },
+    90_000,
+  );
+
+  it('time given back and undone the same day', async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    const timeBack = await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(1, 3, 12)));
+    await life.act(time(1, 3, 14), () => undo(timeBack));
+
+    expect(await life.dayAt(time(1, 3, 15))).toBe(saturday(3));
+    await life.expectLeavesOnSunday(4, 2);
+  }, 90_000);
+
+  it('the week to pay was given back, then the time-back was undone', async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    // Down all of that week, and nothing settled it before the time was given back.
+    const timeBack = await life.act(time(2, 1, 9), () => giveBack(dayStart(1), dayStart(2)));
+    await life.settle(time(2, 1, 10));
+    expect(await life.dayAt(time(2, 1, 11))).toBe(saturday(2));
+    await life.act(time(2, 2, 9), () => undo(timeBack));
+
+    await life.settle(time(2, 3, 0, 17));
+    expect([await life.isHere(), await life.dayAt(time(2, 3, 12))]).toEqual([true, saturday(2)]);
+    await life.expectLeavesOnSunday(3, 3);
+  }, 90_000);
+
+  it("the owner's re-run of a week that is over", async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    const timeBack = await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(1, 3, 12)));
+    await life.settle(sunday(2));
+    await life.act(time(2, 1, 9), () => undo(timeBack));
+    for (const week of [0, 1]) {
+      await life.act(time(2, 2, 9), () =>
+        prisma.$transaction(tx =>
+          life.kind.replayTx(tx, {
+            staffId: life.staff.id,
+            userId: life.player.id,
+            source: 'weeklySettlement',
+            weekStart: dayStart(week),
+          }),
+        ),
+      );
+      expect(await life.isHere()).toBe(true);
+    }
+    await life.expectLeavesOnSunday(4, 3);
+  }, 90_000);
+
+  it('let go and hired back after a time-back', async () => {
+    const life = await lifeOf(name, 1000);
+    const { kind, player, staff } = life;
+    await life.settle(sunday(1));
+    await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(1, 3, 12)));
+    expect(await life.dayAt(time(1, 3, 14))).toBe(saturday(3));
+
+    await atInstant(time(1, 4, 9), async () => {
+      expect((await kind.letGo(player, staff)).status).toBe(200);
+      expect((await kind.hire(player, staff)).status).toBe(201);
+    });
+    expect(await life.dayAt(time(1, 4, 10))).toBe(saturday(3));
+    await life.expectLeavesOnSunday(4, 2);
+  }, 90_000);
+
+  it('just after midnight on Sunday the page names the day that ended, not one a week later', async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    expect(await life.dayAt(time(1, 6, 23, 59))).toBe(saturday(1));
+
+    expect(await life.dayAt(time(2, 0, 0, 3))).toBe(saturday(1));
+    await life.settle(sunday(2));
+    expect(await life.isHere()).toBe(false);
+  }, 60_000);
+
+  it('the Sunday settlement and its retry never ran: still the day that ended, until the next run', async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    expect(await life.dayAt(time(2, 0, 15))).toBe(saturday(1));
+    await life.settle(time(2, 1, 0, 17));
+    expect(await life.isHere()).toBe(false);
+  }, 60_000);
+
+  it('paid just after midnight on Sunday: stays, and has the week after', async () => {
+    const life = await lifeOf(name, 1000);
+    await life.settle(sunday(1));
+    const { kind, player, staff } = life;
+    await life.act(time(2, 0, 0, 3), () => kind.pay(player.id, staff.id));
+    await life.settle(sunday(2));
+    expect(await life.isHere()).toBe(true);
+  }, 60_000);
+
+  it('the game was down for the whole week to pay: once a run has passed over it, this Saturday', async () => {
+    const life = await lifeOf(name);
+    await life.settle(time(1, 4, 15));
+    expect(await life.dayAt(time(1, 5))).toBe(saturday(2));
+    const week2 = { jobName: prefix, startedAt: time(2, 1, 12) };
+    await prisma.cronRunLog.deleteMany({ where: week2 });
+    try {
+      await life.settle(time(3, 1, 9));
+      expect([await life.isHere(), await life.dayAt(time(3, 1, 10))]).toEqual([true, saturday(3)]);
+      await life.expectLeavesOnSunday(4, 4);
+    } finally {
+      await logRun(prefix, week2.startedAt);
+    }
+  }, 60_000);
+});
+
+describe("the Owner's own payday, short of coins, keeps the day the page named", () => {
+  const groomLife = () => lifeOf('groom');
+
+  it('marked on Sunday: a payday in the week to pay sends nobody away', async () => {
+    const life = await groomLife();
+    await life.settle(sunday(1));
+    await life.payday(time(1, 3, 9));
+    expect([await life.isHere(), await life.dayAt(time(1, 3, 10))]).toEqual([true, saturday(1)]);
+    await life.expectLeavesOnSunday(2, 2);
+  }, 60_000);
+
+  it.each([1, 2])(
+    '%i week(s) given back: a payday every Wednesday, and still the Sunday after the day named',
+    async weeks => {
+      const life = await groomLife();
+      await life.settle(sunday(1));
+      await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(weeks - 1, 3, 12)));
+      for (let week = 2; week <= 1 + weeks; week++) {
+        await life.settle(sunday(week));
+        await life.payday(time(week, 3, 9));
+        expect([week, await life.isHere(), await life.dayAt(time(week, 3, 10))]).toEqual([
+          week,
+          true,
+          saturday(1 + weeks),
+        ]);
+      }
+      await life.expectLeavesOnSunday(2 + weeks, 2 + weeks);
+    },
+    90_000,
+  );
+
+  it('two weeks given back and undone: the same', async () => {
+    const life = await groomLife();
+    await life.settle(sunday(1));
+    const timeBack = await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(1, 3, 12)));
+    await life.settle(sunday(2));
+    await life.act(time(2, 1, 9), () => undo(timeBack));
+    await life.payday(time(2, 3, 9));
+    expect(await life.isHere()).toBe(true);
+    await life.expectLeavesOnSunday(4, 3);
+  }, 90_000);
+
+  it('the Sunday settlement never ran: the payday leaves the ended week to it', async () => {
+    const life = await groomLife();
+    await life.settle(sunday(1));
+    await life.payday(time(2, 0, 9));
+    expect(await life.isHere()).toBe(true);
+    await life.settle(time(2, 1, 0, 17));
+    expect(await life.isHere()).toBe(false);
+  }, 60_000);
+
+  // Two older tests (groomFeeArrears, groomFeeArrearsOwed) say a payday sends away the groom it
+  // marked a week before, so that is the day named.
+  it('marked by a payday on Monday: the page and the message name the seventh day, and a payday after it takes the groom', async () => {
+    const life = await groomLife();
+    await life.payday(time(0, 1, 9));
+    const seventhDay = gameDateKey(dayStart(1, 0));
+    expect(await life.dayAt(time(0, 1, 10))).toBe(seventhDay);
+    const [notice] = await prisma.notification.findMany({ where: { userId: life.player.id } });
+    expect(notice.payload).toMatchObject({ lastDayToPay: seventhDay });
+
+    await life.settle(sunday(1));
+    await life.payday(time(1, 0, 23, 50));
+    await life.payday(time(1, 1, 8, 59));
+    expect([await life.isHere(), await life.dayAt(time(1, 1, 9))]).toEqual([true, seventhDay]);
+    await life.payday(time(1, 3, 9));
+    expect(await life.isHere()).toBe(false);
+  }, 60_000);
+
+  it('marked by a payday, and no other one is run: leaves when the next week ends', async () => {
+    const life = await groomLife();
+    await life.payday(time(0, 1, 9));
+    await life.settle(sunday(1));
+    await life.settle(time(1, 6, 0, 17));
+    expect(await life.isHere()).toBe(true);
+    await life.settle(sunday(2));
+    expect(await life.isHere()).toBe(false);
+  }, 60_000);
+
+  it('marked by a payday, then a week given back: the Saturday after it, and no payday takes the groom sooner', async () => {
+    const life = await groomLife();
+    await life.payday(time(0, 1, 9));
+    await life.act(time(0, 3, 13), () => giveBack(time(-1, 3, 12), time(0, 3, 12)));
+    expect(await life.dayAt(time(0, 3, 14))).toBe(saturday(2));
+    await life.settle(sunday(1));
+    await life.payday(time(1, 3, 9));
+    await life.settle(sunday(2));
+    await life.payday(time(2, 3, 9));
+    expect(await life.isHere()).toBe(true);
+    await life.expectLeavesOnSunday(3, 3);
+  }, 90_000);
+});
