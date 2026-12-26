@@ -9,11 +9,17 @@
  *     a quarantined block;
  *   - a horse that already has a hair block, and every record it must not
  *     touch, comes out byte for byte the same;
- *   - a dry run writes nothing and a second apply changes nothing.
+ *   - a dry run writes nothing and a second apply changes nothing;
+ *   - the secret seed is required, decides the draw together with the horse
+ *     number, and neither it nor a hair value is printed;
+ *   - a horse of a breed with sourced hair values is drawn around them.
  * Every run is scoped to the horses this file creates.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { backfillAppearanceHair } from './backfill-appearance-hair.mjs';
 import {
@@ -38,6 +44,8 @@ const stamp = `hairBackfill${Date.now()}`;
 const ids = {};
 const extraHorseIds = [];
 const extraUserIds = [];
+const seed = `${stamp}seed`;
+const scriptPath = fileURLToPath(new URL('./backfill-appearance-hair.mjs', import.meta.url));
 let breed;
 
 const v1 = (extra = {}) => ({
@@ -58,14 +66,14 @@ const failedHair = quarantinedHairBlock('breedSeed', [{ code: 'buildFailed', mes
 const keptHair = buildFoundationHairBlock({ rng: seededHairRandom('kept', 'test') });
 const futureHair = { ...keptHair, hairModelVersion: 99 };
 
-async function horseWith(label, { tendencies = null, sireId = null, damId = null }) {
+async function horseWith(label, { tendencies = null, sireId = null, damId = null, breedId = breed.id }) {
   const horse = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
       name: `${stamp}${label}`,
       sex: 'Mare',
       age: 4,
-      breedId: breed.id,
+      breedId,
       dateOfBirth: gameCalendarDate(new Date(), 0),
     }),
   });
@@ -80,6 +88,23 @@ async function horseWith(label, { tendencies = null, sireId = null, damId = null
   ids[label] = horse.id;
 }
 
+/** A horse of its own, outside the set the shared runs above count. */
+async function loneHorse(label, breedId) {
+  await horseWith(label, { tendencies: v1(), breedId });
+  const id = ids[label];
+  delete ids[label];
+  extraHorseIds.push(id);
+  return id;
+}
+
+const storedHair = async id =>
+  (await prisma.horse.findUnique({ where: { id }, select: { appearanceTendencies: true } })).appearanceTendencies.hair;
+
+const clearHair = id =>
+  prisma.$executeRaw`
+    UPDATE horses SET "appearanceTendencies" = ${JSON.stringify(v1())}::jsonb WHERE id = ${id}
+  `;
+
 const rows = async () =>
   Object.fromEntries(
     (await prisma.horse.findMany({ where: { id: { in: Object.values(ids) } } })).map(row => [
@@ -89,7 +114,7 @@ const rows = async () =>
   );
 
 const run = (options = {}) =>
-  backfillAppearanceHair({ horseIds: Object.values(ids), log: () => {}, batchSize: 3, ...options });
+  backfillAppearanceHair({ seed, horseIds: Object.values(ids), log: () => {}, batchSize: 3, ...options });
 
 const problemCodes = record => record.problems.map(problem => problem.code);
 
@@ -227,15 +252,17 @@ describe('backfill-appearance-hair', () => {
       expect(readHairBlock(read.record.hair).state).toBe('current');
       expect(read.record.hair.provenance.kind).toBe('breedSeed');
       expect(read.record.problems).toEqual([]);
-      // Seeded from the horse id: the block is the one a rebuild gives.
-      expect(read.record.hair).toEqual(buildFoundationHairBlock({ rng: seededHairRandom(ids[label], 'legacySeed') }));
+      // Seeded from the seed and the horse id: the block is the one a rebuild gives.
+      expect(read.record.hair).toEqual(
+        buildFoundationHairBlock({ rng: seededHairRandom(`${seed}:${ids[label]}`, 'legacySeed') }),
+      );
     }
 
     // The foal is finished from its parents' new blocks, and its entry is gone.
     const foalRecord = after.waitingFoal.appearanceTendencies;
     expect(foalRecord.hair).toEqual(
       buildLateInheritedHairBlock({
-        horseId: ids.waitingFoal,
+        horseId: `${seed}:${ids.waitingFoal}`,
         sireHair: after.sireNoHair.appearanceTendencies.hair,
         damHair: after.damNoHair.appearanceTendencies.hair,
       }),
@@ -308,4 +335,99 @@ describe('backfill-appearance-hair', () => {
     expect(after.blockedFoal.appearanceTendencies.problems).toEqual([]);
     expect((await run({ apply: true })).written).toBe(0);
   });
+});
+
+describe('backfill-appearance-hair: the secret seed (Equoria-8xxnf.16.2)', () => {
+  it('the exported function refuses to run without a seed, before it reads anything', async () => {
+    // A client with no methods: any read or write would fail with another message.
+    for (const noSeed of [undefined, null, '', '   ', 7]) {
+      for (const apply of [false, true]) {
+        await expect(backfillAppearanceHair({ seed: noSeed, apply, client: {}, log: () => {} })).rejects.toThrow(
+          'backfillAppearanceHair: a seed is required',
+        );
+      }
+    }
+  });
+
+  it('the command refuses a run without --seed before it reaches any database, and never prints a seed', async () => {
+    // Nothing listens here: a run that read or wrote would fail differently.
+    const env = { ...process.env, DATABASE_URL: 'postgresql://nobody:nothing@127.0.0.1:1/noSuchDatabase' };
+    const command = async (...args) => {
+      try {
+        const done = await promisify(execFile)(process.execPath, [scriptPath, ...args], { env });
+        return { code: 0, output: done.stdout + done.stderr };
+      } catch (error) {
+        return { code: error.code, output: error.stdout + error.stderr };
+      }
+    };
+    const confirm = '--confirm-database=noSuchDatabase';
+    for (const args of [[], ['--seed='], ['--seed=  '], ['--apply', confirm]]) {
+      const { code, output } = await command(...args);
+      expect(code).toBe(1);
+      expect(output).toContain('Refusing to run without --seed');
+      expect(output).not.toContain('failed');
+    }
+    // With a seed the run goes on to the database, fails there, and still keeps the seed out.
+    const { code, output } = await command(`--seed=${seed}`, '--apply', confirm);
+    expect(code).toBe(1);
+    expect(output).toContain('backfill-appearance-hair failed');
+    expect(output).not.toContain(seed);
+  }, 60000);
+
+  it('the seed decides the hair: a dry run and an apply agree, and another seed draws another block', async () => {
+    const id = await loneHorse('seeded', breed.id);
+    const lines = [];
+    const only = options => run({ horseIds: [id], log: line => lines.push(line), ...options });
+    const counts = ({ seeded, quarantined }) => ({ seeded, quarantined });
+
+    const dry = await only();
+    expect(await storedHair(id)).toBeUndefined();
+    const applied = await only({ apply: true });
+    expect(counts(applied)).toEqual(counts(dry));
+    const first = await storedHair(id);
+
+    await clearHair(id);
+    await only({ apply: true });
+    expect(await storedHair(id)).toEqual(first);
+
+    const otherSeed = `${seed}other`;
+    await clearHair(id);
+    await only({ apply: true, seed: otherSeed });
+    const second = await storedHair(id);
+    expect(second.status).toBe('current');
+    expect(second).not.toEqual(first);
+    expect((await only({ apply: true, seed: otherSeed })).written).toBe(0);
+
+    // The log is the summary's counts and ids: no seed, no part of a hair block.
+    const printed = lines.join('\n');
+    const hidden = [seed, first.development.seed, second.development.seed];
+    for (const block of [first, second]) {
+      for (const [key, value] of Object.entries(block)) {
+        if (key !== 'status' && value !== null && typeof value === 'object') {
+          hidden.push(`"${key}"`, ...(JSON.stringify(value).match(/-?\d+\.\d{3,}/g) ?? []));
+        }
+      }
+    }
+    expect(hidden.length).toBeGreaterThan(5);
+    for (const secret of hidden) {
+      expect(printed).not.toContain(secret);
+    }
+  });
+
+  it.each(['Friesian', 'Clydesdale'])(
+    'a %s without hair is drawn around its breed’s sourced hair values',
+    async name => {
+      const sourced = await prisma.breed.findUnique({ where: { name } });
+      const hairPriorScores = sourced?.breedGeneticProfile?.hairPriorScores;
+      expect(hairPriorScores).toBeDefined();
+      const id = await loneHorse(`sourced${name}`, sourced.id);
+
+      expect(await run({ horseIds: [id], apply: true })).toMatchObject({ seeded: 1, written: 1 });
+
+      const rng = () => seededHairRandom(`${seed}:${id}`, 'legacySeed');
+      const hair = await storedHair(id);
+      expect(hair).toEqual(buildFoundationHairBlock({ hairPriorScores, rng: rng() }));
+      expect(hair).not.toEqual(buildFoundationHairBlock({ rng: rng() }));
+    },
+  );
 });
