@@ -55,7 +55,7 @@ import { horseQueryKeys } from '@/hooks/api/useHorses';
 import { forumSections } from '@/lib/api-client';
 import type { ForumThread, ForumSection } from '@/lib/api-client';
 import { postMaxLength, postTitleMaxLength } from '@/constants/communityTextLimits';
-import { limitTextInput } from '@/lib/utils/textLength';
+import { useLimitedText } from '@/hooks/useLimitedText';
 import '@/styles/messageBoard.css';
 
 const threadsPerPage = 20;
@@ -112,6 +112,8 @@ const MessageBoardPage: React.FC = () => {
   const [newContent, setNewContent] = useState('');
   const [newHorseId, setNewHorseId] = useState<number | null>(null);
   const [horseGone, setHorseGone] = useState<HorseGone | null>(null);
+  const titleBox = useLimitedText(newTitle, setNewTitle, postTitleMaxLength);
+  const contentBox = useLimitedText(newContent, setNewContent, postMaxLength);
 
   const { threads, total, isLoading, error } = useThreads(activeSection, page);
   const createThread = useCreateThread();
@@ -341,9 +343,7 @@ const MessageBoardPage: React.FC = () => {
                   {...fieldProps}
                   placeholder="Thread title"
                   value={newTitle}
-                  onChange={(e) =>
-                    setNewTitle(limitTextInput(e.target, newTitle, postTitleMaxLength))
-                  }
+                  {...titleBox}
                   data-testid="new-thread-title"
                 />
               )}
@@ -355,9 +355,7 @@ const MessageBoardPage: React.FC = () => {
                   className="resize-none h-32"
                   placeholder="Write your post…"
                   value={newContent}
-                  onChange={(e) =>
-                    setNewContent(limitTextInput(e.target, newContent, postMaxLength))
-                  }
+                  {...contentBox}
                   data-testid="new-thread-content"
                 />
               )}

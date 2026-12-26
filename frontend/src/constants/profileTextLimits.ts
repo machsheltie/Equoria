@@ -5,6 +5,7 @@
  * names by code points (lib/utils/textLength.ts), as the server counts them.
  */
 export const bioMaxLength = 500;
+export const usernameMinLength = 3;
 export const usernameMaxLength = 30;
 export const stableNameMinLength = 3;
 export const stableNameMaxLength = 40;

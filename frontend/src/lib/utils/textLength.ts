@@ -1,10 +1,11 @@
+/// <reference lib="es2022.intl" />
 /**
  * Counting a player's text the way the server counts it, and holding a box to that count
  * (Equoria-usyx5). A box's own maxLength counts an emoji as two and the server as one, so it cut
  * text the server would take.
  */
 
-type Count = (text: string) => number;
+export type Count = (text: string) => number;
 
 /**
  * Posts, messages, statements and bios, as the server's length check (express-validator isLength)
@@ -22,10 +23,22 @@ export const codePointCount: Count = (text) => Array.from(text).length;
 /** Stable names: the server composes the letters first, then counts code points. */
 export const stableNameCount: Count = (text) => codePointCount(text.normalize('NFC'));
 
+const visibleCharacters = (text: string) =>
+  new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text);
+
+/** How much of the start of `before` is also the start of `next`, in whole visible characters. */
+function sameStart(before: string, next: string): number {
+  let same = 0;
+  while (same < before.length && before[same] === next[same]) same += 1;
+  if (same === before.length) return same;
+  return visibleCharacters(before).containing(same)?.index ?? 0;
+}
+
 /**
  * What a limited box should hold after a change from `previous` to `next`, with the cursor at
  * `caret`. As a box's own maxLength does, it keeps only as much of what was typed or pasted as
- * fits, and never cuts the text already there.
+ * fits, and never cuts the text already there. A family, a flag or an accented letter goes in
+ * whole or not at all.
  */
 export function limitedText(
   previous: string,
@@ -38,28 +51,28 @@ export function limitedText(
 
   const after = next.slice(caret);
   if (!previous.endsWith(after)) return { value: previous, caret: previous.length };
-  const before = Array.from(previous.slice(0, previous.length - after.length));
-  const upToCaret = Array.from(next.slice(0, caret));
-  let same = 0;
-  while (same < before.length && before[same] === upToCaret[same]) same += 1;
-
-  const kept = upToCaret.slice(0, same).join('');
-  const added = upToCaret.slice(same);
-  const withAdded = (howMany: number) => kept + added.slice(0, howMany).join('');
+  const upToCaret = next.slice(0, caret);
+  // Where the added text may be cut. Every visible character counts at least one, so no more
+  // than `max` of them can fit.
+  const cuts = [sameStart(previous.slice(0, previous.length - after.length), upToCaret)];
+  for (const { index, segment } of visibleCharacters(upToCaret)) {
+    if (cuts.length > max + 1) break;
+    if (index + segment.length > cuts[0]) cuts.push(index + segment.length);
+  }
   let fits = 0;
-  let tooMany = added.length + 1;
+  let tooMany = cuts.length;
   while (tooMany - fits > 1) {
     const half = Math.floor((fits + tooMany) / 2);
-    if (count(withAdded(half) + after) <= max) fits = half;
+    if (count(upToCaret.slice(0, cuts[half]) + after) <= max) fits = half;
     else tooMany = half;
   }
-  const front = withAdded(fits);
+  const front = upToCaret.slice(0, cuts[fits]);
   return { value: front + after, caret: front.length };
 }
 
 /**
- * For a box's onChange: the value it may now hold. When something had to be left out, the box and
- * its cursor are set here, so the cursor does not jump to the end.
+ * The value a box may hold after a change (used by useLimitedText). When something had to be left
+ * out, the box and its cursor are set here, so the cursor does not jump to the end.
  */
 export function limitTextInput(
   field: HTMLInputElement | HTMLTextAreaElement,

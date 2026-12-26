@@ -38,14 +38,14 @@ import {
   stableNameRawMaxLength,
 } from '../validators/stableName.mjs';
 import { emailCheckAnswer } from '../rules/emailCheck.mjs';
-import { bioProblem, readBio, storedBio, toPublicCrest } from '../../users/index.mjs';
+import { readBio, storedBio, toPublicCrest } from '../../users/index.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 
 /**
  * Equoria-pnd1z (control-char hardening): bio is free text persisted in User.settings JSONB.
  * Control and zero-width characters are dropped first (keeps TAB/LF/CR): a raw NUL is illegal in
  * Postgres text/jsonb and would 500 the write; zero-width space / BOM are invisible-injection noise.
- * How it is then checked, stored and read back is modules/users/rules/bioText.mjs (Equoria-usyx5).
+ * How it is then stored and read back is modules/users/rules/bioText.mjs (Equoria-usyx5).
  */
 const stripControlChars = raw =>
   String(raw)
@@ -266,10 +266,6 @@ export const updateProfile = async (req, res, next) => {
         throw new ValidationError('bio must be a string');
       }
       typedBio = stripControlChars(bio).trim();
-      const problem = bioProblem(typedBio);
-      if (problem) {
-        throw new ValidationError(problem);
-      }
     }
 
     // Finding 5 (Equoria-6p398.5): the recovery identity is read FIRST and the

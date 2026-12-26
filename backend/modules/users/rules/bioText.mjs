@@ -1,9 +1,9 @@
 /**
  * A player's bio, between what they type and what is stored (Equoria-usyx5).
  *
- * It is stored with its special characters escaped, and read back exactly as typed: the pages show
- * it as text, never as markup. Nothing is removed from it silently; markup and script links are
- * refused.
+ * It is stored with its special characters escaped, and read back exactly as typed. A player may
+ * type anything, `<b>` included: the answers are JSON and the pages show it as text, never as
+ * markup, so nothing is removed or refused for looking like code.
  *
  * Bios stored before this change were escaped again on every save that sent back what was read
  * (`&#x27;` became `&amp;#x27;`), so one without the `bioForm` mark is unescaped until it stops
@@ -27,14 +27,6 @@ const specialCharacter = /[&"'<>/\\`]/g;
 const escapeCode = /&(?:amp|quot|#x27|lt|gt|#x2F|#x5C|#96);/g;
 
 const unescapeOnce = text => text.replace(escapeCode, code => characters[code]);
-
-/** A tag opening (`<b`, `</`, `<!`) or a script link. `<3` and `a < b` are neither. */
-const markup = /<[a-z!/?]|javascript:/i;
-
-/** What is wrong with the bio a player typed, in words for them, or null. Length is the route's. */
-export function bioProblem(typed) {
-  return markup.test(typed) ? 'Bio cannot contain HTML tags or script links.' : null;
-}
 
 /** The settings keys that store a typed bio. */
 export const storedBio = typed => ({

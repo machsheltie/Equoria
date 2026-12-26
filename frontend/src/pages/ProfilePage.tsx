@@ -16,7 +16,7 @@
  *   items — wrapping them was card-in-card.
  * - Loading → PageLoading; error → ErrorState with a real retry (refetch).
  * - celestial-input × 2 → canonical Input/Textarea + FormField (validation
- *   timing, name attrs, autocomplete, maxLength, and counter preserved —
+ *   timing, name attrs, autocomplete, length limits, and counter preserved —
  *   the e2e contract in tests/e2e/profile-edit.spec.ts depends on them).
  * - Balance → canonical Currency (variant="balance").
  * - Page-local copyright footer removed — the DashboardLayout shell owns the
@@ -45,14 +45,34 @@ import { StatisticType } from '../lib/statistics-utils';
 import { ActivityType, type Activity } from '../lib/activity-utils';
 import { profileSchema, type ProfileFormData } from '../lib/validation-schemas';
 import { uiText } from '../lib/constants';
-import { bioMaxLength, stableNameMaxLength } from '../constants/profileTextLimits';
-import { characterCount, limitTextInput, stableNameCount } from '../lib/utils/textLength';
+import {
+  bioMaxLength,
+  stableNameMaxLength,
+  stableNameMinLength,
+  usernameMaxLength,
+  usernameMinLength,
+} from '../constants/profileTextLimits';
+import { characterCount, stableNameCount } from '../lib/utils/textLength';
+import { useLimitedText } from '../hooks/useLimitedText';
 import { useProfile, useUpdateProfile } from '../hooks/useAuth';
+import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, saveProfileRefused } from '@/lib/http/actionMessage';
 import { Button } from '@/components/ui/button';
 import { useActivityFeed, useUserProgress } from '../hooks/api/useUserProgress';
 import { useUserCompetitionStats } from '../hooks/api/useUserCompetitionStats';
+
+/** The server's own length refusals. They have no code, and no other server text is shown. */
+const lengthReasons = [
+  `Bio must be ${bioMaxLength} characters or less`,
+  `Username must be between ${usernameMinLength} and ${usernameMaxLength} characters`,
+  `Stable name must be between ${stableNameMinLength} and ${stableNameMaxLength} characters`,
+];
+
+function whyNotSaved(error: ApiError | null): string {
+  const reason = lengthReasons.find((known) => known === error?.message);
+  return reason ? `${reason}.` : actionMessageFor(error, saveProfileRefused);
+}
 
 const ProfilePage: React.FC = () => {
   const { data: profileData, isLoading, isError, refetch } = useProfile();
@@ -104,20 +124,7 @@ const ProfilePage: React.FC = () => {
     }
   }, [profileData]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name } = e.target;
-    // Equoria-usyx5: the bio and the stable name stop where the server does, emoji included.
-    let { value } = e.target;
-    if (name === 'bio') {
-      value = limitTextInput(e.target, formData.bio ?? '', bioMaxLength);
-    } else if (name === 'stableName') {
-      value = limitTextInput(
-        e.target,
-        formData.stableName ?? '',
-        stableNameMaxLength,
-        stableNameCount
-      );
-    }
+  const setField = (name: keyof ProfileFormData, value: string) => {
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (validationErrors[name]) {
       setValidationErrors((prev) => {
@@ -127,6 +134,14 @@ const ProfilePage: React.FC = () => {
       });
     }
   };
+  // Equoria-usyx5: the bio and the stable name stop where the server does, emoji included.
+  const bioBox = useLimitedText(formData.bio ?? '', (text) => setField('bio', text), bioMaxLength);
+  const stableNameBox = useLimitedText(
+    formData.stableName ?? '',
+    (text) => setField('stableName', text),
+    stableNameMaxLength,
+    stableNameCount
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -369,7 +384,7 @@ const ProfilePage: React.FC = () => {
                       type="text"
                       placeholder={uiText.profile.displayNamePlaceholder}
                       value={formData.username}
-                      onChange={handleChange}
+                      onChange={(e) => setField('username', e.target.value)}
                       autoComplete="username"
                       className="pl-10"
                     />
@@ -392,7 +407,7 @@ const ProfilePage: React.FC = () => {
                       type="text"
                       placeholder="Name your stable"
                       value={formData.stableName ?? ''}
-                      onChange={handleChange}
+                      {...stableNameBox}
                       autoComplete="off"
                       className="pl-10"
                     />
@@ -415,7 +430,7 @@ const ProfilePage: React.FC = () => {
                         name="bio"
                         placeholder={uiText.profile.bioPlaceholder}
                         value={formData.bio || ''}
-                        onChange={handleChange}
+                        {...bioBox}
                         rows={4}
                         className="pl-10 min-h-[100px]"
                       />
@@ -450,9 +465,7 @@ const ProfilePage: React.FC = () => {
                 </Button>
               </div>
               {isSaveError && (
-                <InlineError
-                  message={`Your profile was not saved. ${actionMessageFor(saveError, saveProfileRefused)}`}
-                />
+                <InlineError message={`Your profile was not saved. ${whyNotSaved(saveError)}`} />
               )}
             </form>
           </Surface>

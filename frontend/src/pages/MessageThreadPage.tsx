@@ -43,7 +43,8 @@ import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useThread, useCreatePost, useIncrementView } from '@/hooks/api/useForum';
 import type { ForumPost } from '@/lib/api-client';
 import { postMaxLength } from '@/constants/communityTextLimits';
-import { characterCount, limitTextInput } from '@/lib/utils/textLength';
+import { characterCount } from '@/lib/utils/textLength';
+import { useLimitedText } from '@/hooks/useLimitedText';
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -157,6 +158,7 @@ const MessageThreadPage: React.FC = () => {
   };
 
   const [reply, setReply] = useState('');
+  const replyBox = useLimitedText(reply, setReply, postMaxLength);
 
   useEffect(() => {
     if (id) incrementView.mutate(id);
@@ -333,7 +335,7 @@ const MessageThreadPage: React.FC = () => {
               rows={4}
               placeholder="Write your reply…"
               value={reply}
-              onChange={(e) => setReply(limitTextInput(e.target, reply, postMaxLength))}
+              {...replyBox}
               data-testid="reply-input"
               aria-label="Reply"
             />

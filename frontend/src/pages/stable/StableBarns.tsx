@@ -25,7 +25,8 @@ import type { useRosterView } from '@/hooks/useRosterView';
 import type { CustomBarn, CustomBarnRoster } from '@/lib/api/customBarns';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { barnNameMaxLength } from '@/constants/profileTextLimits';
-import { codePointCount, limitTextInput } from '@/lib/utils/textLength';
+import { codePointCount } from '@/lib/utils/textLength';
+import { useLimitedText } from '@/hooks/useLimitedText';
 import { phoneSceneMedia } from './stableArt';
 import './stableScene.css';
 import './stableTools.css';
@@ -347,6 +348,7 @@ function NewBarn({
   onMade,
 }: FormProps & { before: CustomBarn[]; onMade: () => void }) {
   const [name, setName] = React.useState('');
+  const nameBox = useLimitedText(name, setName, barnNameMaxLength, codePointCount);
   const createBarn = useCreateCustomBarn();
   return (
     <form
@@ -364,12 +366,7 @@ function NewBarn({
     >
       <label className="stable-barns__field">
         <span>Name your new barn</span>
-        <input
-          value={name}
-          onChange={(event) =>
-            setName(limitTextInput(event.target, name, barnNameMaxLength, codePointCount))
-          }
-        />
+        <input value={name} {...nameBox} />
       </label>
       <button
         type="submit"
@@ -456,6 +453,7 @@ function EditBarn({
   onRemoved,
 }: FormProps & { barn: CustomBarn; onRemoved: () => void }) {
   const [name, setName] = React.useState(barn.name);
+  const nameBox = useLimitedText(name, setName, barnNameMaxLength, codePointCount);
   const renameBarn = useRenameCustomBarn();
   const setActive = useSetActiveCustomBarn();
   const unassignHorse = useUnassignCustomBarnHorse();
@@ -472,12 +470,7 @@ function EditBarn({
       >
         <label className="stable-barns__field">
           <span>Barn name</span>
-          <input
-            value={name}
-            onChange={(event) =>
-              setName(limitTextInput(event.target, name, barnNameMaxLength, codePointCount))
-            }
-          />
+          <input value={name} {...nameBox} />
         </label>
         <button
           type="submit"

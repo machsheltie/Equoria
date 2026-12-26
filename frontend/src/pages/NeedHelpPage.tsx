@@ -27,7 +27,7 @@ import type { HelpStaffMember } from '@/lib/api-client';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { helpRefusalCodes } from '@/lib/http/actionMessage';
 import { messageMaxLength } from '@/constants/communityTextLimits';
-import { limitTextInput } from '@/lib/utils/textLength';
+import { useLimitedText } from '@/hooks/useLimitedText';
 import '@/styles/needHelp.css';
 
 const helpSubject = 'Need Help?';
@@ -51,6 +51,7 @@ export const PresencePill: React.FC<{ online: boolean }> = ({ online }) => (
 
 const Compose: React.FC<{ person: HelpStaffMember; onDone: () => void }> = ({ person, onDone }) => {
   const [content, setContent] = useState('');
+  const contentBox = useLimitedText(content, setContent, messageMaxLength);
   const [sent, setSent] = useState(false);
   const send = useSendMessage();
 
@@ -85,15 +86,7 @@ const Compose: React.FC<{ person: HelpStaffMember; onDone: () => void }> = ({ pe
   return (
     <form className="need-help__compose" onSubmit={submit}>
       <FormField label={`Your message to ${person.username}`}>
-        {(fieldProps) => (
-          <Textarea
-            {...fieldProps}
-            value={content}
-            onChange={(event) => {
-              setContent(limitTextInput(event.target, content, messageMaxLength));
-            }}
-          />
-        )}
+        {(fieldProps) => <Textarea {...fieldProps} value={content} {...contentBox} />}
       </FormField>
       {send.isError && <InlineError message={refusalMessage(send.error)} />}
       <div>
