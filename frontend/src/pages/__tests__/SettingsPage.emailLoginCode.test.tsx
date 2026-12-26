@@ -25,7 +25,7 @@ const player = {
   onboardingStep: 10,
   emailVerified: true,
   emailLoginCodeEnabled: false,
-  preferences: { reducedMotion: false, highContrast: false, compactCards: false },
+  preferences: { reducedMotion: false, highContrast: false },
 };
 
 describe('SettingsPage email sign-in codes', () => {

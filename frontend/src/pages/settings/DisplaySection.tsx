@@ -1,8 +1,8 @@
 /**
  * DisplaySection (extracted from SettingsPage — Equoria-qk3vi)
  *
- * Presentational display-preferences panel: reduced motion, high contrast,
- * compact cards. Receives the current values and a key-based setter factory
+ * Presentational display-preferences panel: reduced motion and high contrast.
+ * Receives the current values and a key-based setter factory
  * from the SettingsPage container.
  */
 
@@ -47,14 +47,6 @@ export const DisplaySection: React.FC<DisplaySectionProps> = ({ display, setDisp
         testId="display-high-contrast"
       />
       {errorBeside(saveError, 'highContrast')}
-      <Toggle
-        label="Compact Cards"
-        description="Show smaller horse cards in list views to fit more on screen"
-        checked={display.compactCards}
-        onChange={setDisp('compactCards')}
-        testId="display-compact-cards"
-      />
-      {errorBeside(saveError, 'compactCards')}
     </div>
   </Surface>
 );

@@ -51,9 +51,3 @@
   --glass-surface-subtle-bg: rgba(10, 22, 40, 0.9);
   --glass-border: rgba(226, 232, 240, 0.6);
 }
-
-/* Compact Cards — horse cards drop their ten-stat grid, so more horses fit on
-   screen; name, portrait, breed, age, traits and care strip remain. */
-:root[data-compact-cards='true'] [data-horse-card-stats] {
-  display: none;
-}

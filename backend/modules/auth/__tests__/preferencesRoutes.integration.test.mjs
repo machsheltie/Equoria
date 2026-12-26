@@ -87,7 +87,7 @@ describe('INTEGRATION: PATCH /api/v1/auth/profile/preferences (21S-5)', () => {
           emailBreeding: true,
           inAppTraining: false,
           reducedMotion: true,
-          compactCards: true,
+          highContrast: true,
         });
 
       expect(res.status).toBe(200);
@@ -96,7 +96,7 @@ describe('INTEGRATION: PATCH /api/v1/auth/profile/preferences (21S-5)', () => {
         emailBreeding: true,
         inAppTraining: false,
         reducedMotion: true,
-        compactCards: true,
+        highContrast: true,
       });
 
       // Reload — row persisted in DB
@@ -106,7 +106,7 @@ describe('INTEGRATION: PATCH /api/v1/auth/profile/preferences (21S-5)', () => {
         emailBreeding: true,
         inAppTraining: false,
         reducedMotion: true,
-        compactCards: true,
+        highContrast: true,
       });
     });
 
@@ -125,7 +125,7 @@ describe('INTEGRATION: PATCH /api/v1/auth/profile/preferences (21S-5)', () => {
           emailBreeding: true,
           inAppTraining: false,
           reducedMotion: true,
-          compactCards: true,
+          highContrast: false,
         });
 
       // A partial update should preserve the prior keys and only change what was sent.
@@ -143,6 +143,33 @@ describe('INTEGRATION: PATCH /api/v1/auth/profile/preferences (21S-5)', () => {
         highContrast: true, // new value applied
       });
     });
+  });
+
+  // Compact Cards left Settings (owner ruling Q-DESK-1094 A, Equoria-7ho8q.6.10).
+  it('lets a player who once saved Compact Cards change High Contrast, and no longer takes Compact Cards', async () => {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { settings: { preferences: { compactCards: true, reducedMotion: true } } },
+    });
+    const save = preferences =>
+      request(app)
+        .patch('/api/v1/auth/profile/preferences')
+        .set('Cookie', __csrf__.cookieHeader)
+        .set('X-CSRF-Token', __csrf__.csrfToken)
+        .set('Origin', 'http://localhost:3000')
+        .set('Authorization', `Bearer ${token}`)
+        .send(preferences);
+
+    const res = await save({ highContrast: true });
+    expect(res.status).toBe(200);
+    expect(res.body.data.preferences).toMatchObject({ highContrast: true, reducedMotion: true });
+    const { settings } = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { settings: true },
+    });
+    expect(settings.preferences).toMatchObject({ highContrast: true, reducedMotion: true });
+
+    expect((await save({ compactCards: false })).status).toBe(400);
   });
 
   describe('Validation', () => {
@@ -187,7 +214,7 @@ describe('INTEGRATION: PATCH /api/v1/auth/profile/preferences (21S-5)', () => {
           emailBreeding: true,
           inAppTraining: false,
           reducedMotion: true,
-          compactCards: true,
+          highContrast: false,
         });
       await request(app)
         .patch('/api/v1/auth/profile/preferences')

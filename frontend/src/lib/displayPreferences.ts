@@ -1,22 +1,21 @@
 /**
  * Display preferences (Equoria-apfwp, ACC-04).
  *
- * Owner ruling 2026-10-28 (q247): the three Display switches in Settings must
+ * Owner ruling 2026-10-28 (q247): the Display switches in Settings must
  * work. Each one is written to the document root as a data attribute, and the
  * stylesheet `styles/displayPreferences.css` gives the attribute its effect:
  *
  *   reducedMotion → data-reduced-motion="true"   (motion policy, MOTION.md)
  *   highContrast  → data-high-contrast="true"    (stronger text, borders, panels)
- *   compactCards  → data-compact-cards="true"    (read by the Horse Roster cards)
  *
- * An attribute is present only while its switch is on; signing out removes all three.
+ * An attribute is present only while its switch is on; signing out removes both.
  */
 
 import type { UserPreferences } from '@/lib/api-client';
 
-export type DisplayKey = 'reducedMotion' | 'highContrast' | 'compactCards';
+export type DisplayKey = 'reducedMotion' | 'highContrast';
 
-export const displayKeys: readonly DisplayKey[] = ['reducedMotion', 'highContrast', 'compactCards'];
+export const displayKeys: readonly DisplayKey[] = ['reducedMotion', 'highContrast'];
 
 /** Apply the player's display switches to the document root. */
 export function applyDisplayPreferences(

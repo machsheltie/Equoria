@@ -210,7 +210,6 @@ const SettingsPage: React.FC = () => {
   const display = {
     reducedMotion: merged.reducedMotion,
     highContrast: merged.highContrast,
-    compactCards: merged.compactCards,
   };
 
   // The switch whose save was refused, with authored copy shown beside it

@@ -25,7 +25,6 @@ export interface UserPreferences {
   // Display / accessibility
   reducedMotion: boolean;
   highContrast: boolean;
-  compactCards: boolean;
   // Sound
   soundEnabled: boolean;
 }

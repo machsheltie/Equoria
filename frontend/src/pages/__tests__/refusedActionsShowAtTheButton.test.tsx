@@ -64,7 +64,7 @@ const player = {
   welcomeSeen: true,
   completedOnboarding: true,
   onboardingStep: 10,
-  preferences: { reducedMotion: false, highContrast: false, compactCards: false },
+  preferences: { reducedMotion: false, highContrast: false },
 };
 
 function stubProfile() {
@@ -332,7 +332,7 @@ describe('Refused actions show their reason at the button (Equoria-bvddn.40)', (
  * saves (Equoria-c1sg6). Old behaviour: each page toasted the server's message
  * ("packs must be an integer ≥ 1", "Unknown feed tier: elite", "Item is not
  * currently equipped", "Current password is incorrect", "Preference
- * 'compactCards' must be a boolean") and showed nothing at the control.
+ * 'highContrast' must be a boolean") and showed nothing at the control.
  */
 describe('Refused feed, inventory and Settings actions show at the control (Equoria-c1sg6)', () => {
   it('a refused feed purchase shows under that tier only', async () => {
@@ -538,14 +538,14 @@ describe('Refused feed, inventory and Settings actions show at the control (Equo
     stubProfile();
     server.use(
       http.patch(`${base}/api/v1/auth/profile/preferences`, () =>
-        refusal("Preference 'compactCards' must be a boolean", 400)
+        refusal("Preference 'highContrast' must be a boolean", 400)
       )
     );
     const user = userEvent.setup();
     renderSettingsWith(client());
 
     await user.click(await screen.findByTestId('settings-nav-display'));
-    await user.click(within(screen.getByTestId('display-compact-cards')).getByRole('switch'));
+    await user.click(within(screen.getByTestId('display-high-contrast')).getByRole('switch'));
 
     const section = screen.getByTestId('settings-display');
     expect(await within(section).findByRole('alert')).toHaveTextContent(
