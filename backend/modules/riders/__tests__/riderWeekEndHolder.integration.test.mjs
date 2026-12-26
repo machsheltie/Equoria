@@ -8,6 +8,11 @@
  *
  * Real DB, real hire / let go / pay routes, real settlement and owner re-run. The routes run in
  * the real current week, so the settled week is the one that ended last Sunday.
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): one test adds a time-back row, which reaches
+ * every player's staff.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll } from '@jest/globals';
