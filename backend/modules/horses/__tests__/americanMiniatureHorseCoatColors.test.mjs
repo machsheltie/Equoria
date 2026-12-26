@@ -44,6 +44,12 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
+ * Equoria-5bb5p checks all 14 reachable seal brown modifier names individually. Ten use a
+ * separate 40000-roll stream that draws the seed's positive Dun, Silver and Champagne pairs
+ * equally within each locus. It checks reachability while the original streams measure breed
+ * frequencies. The shared namer list supplies the other 19 names, checked across all three streams.
+ * The probability of missing any of the 14 names in the supplemental sample is bounded at
+ * less than one in 100 million by summing the unmasked genotype routes to each name.
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
@@ -62,11 +68,13 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Miniature Horse.txt');
 const familyRolls = 400000;
 const shadeRolls = 600000;
+const sealModifierRolls = 40000;
 const familyTolerance = 0.3;
 const shadeTolerance = 0.15;
 
@@ -83,8 +91,23 @@ const sealBrownNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-// four modifiers on the seal brown base, by name (the genes can roll others, not listed here)
-const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const wholeBreedSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const supplementalSealModifierNames = [
+  'Sable Champagne',
+  'Sable Champagne Dun',
+  'Sable Cream Champagne',
+  'Sable Cream Dun Champagne',
+  'Silver Sable Champagne',
+  'Silver Sable Cream Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+];
+const absentSealModifierNames = absentSealBrownModifierNames([
+  ...wholeBreedSealModifierNames,
+  ...supplementalSealModifierNames,
+]);
 const chestnutNames = [
   'Standard Chestnut',
   'Red Chestnut',
@@ -105,7 +128,19 @@ const palominoNames = [
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const white = 'Dominant White Sabino';
 
-function roll(profile, seed, rolls) {
+function sealModifierSamplingProfile(profile) {
+  const alleleWeights = { ...profile.alleleWeights };
+  for (const locus of ['D_Dun', 'Z_Silver', 'Ch_Champagne']) {
+    const pairs = Object.entries(alleleWeights[locus] ?? {});
+    const positivePairCount = pairs.filter(([, weight]) => weight > 0).length;
+    alleleWeights[locus] = Object.fromEntries(
+      pairs.map(([pair, weight]) => [pair, weight > 0 ? 1 / positivePairCount : weight]),
+    );
+  }
+  return { ...profile, alleleWeights };
+}
+
+function roll(profile, seed, rolls, generationProfile = profile) {
   const rng = seededRng(seed);
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   const counts = new Map(); // plain base coats by colour name
@@ -115,7 +150,7 @@ function roll(profile, seed, rolls) {
   const unexpected = new Set();
   let offList = 0;
   for (let i = 0; i < rolls; i++) {
-    const genotype = generateGenotype(profile, rng);
+    const genotype = generateGenotype(generationProfile, rng);
     const phenotype = calculateBreedPhenotype(genotype, profile, rng);
     for (const [locus, pair] of Object.entries(genotype)) {
       if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
@@ -163,11 +198,13 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
   let profile;
   let family;
   let shade;
+  let sealModifiers;
 
   beforeAll(() => {
     ({ name, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Miniature Horse.txt'));
     family = roll(profile, 20261217, familyRolls);
     shade = roll(profile, 20261218, shadeRolls);
+    sealModifiers = roll(profile, 20261225, sealModifierRolls, sealModifierSamplingProfile(profile));
   }, 90000);
 
   const category = (stream, key) => ((stream.categories.get(key) ?? 0) / stream.rolls) * 100;
@@ -283,9 +320,17 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     within(['Copper Buckskin'], buckskin, 0.1);
   });
 
-  it('rolls the Roan, Dun, Buckskin and Dunskin seal brown modifiers, each by its own name', () => {
-    for (const modifier of sealModifierNames) {
-      expect([modifier, (shade.named.get(modifier) ?? 0) > 0]).toEqual([modifier, true]);
+  it.each(wholeBreedSealModifierNames)('rolls %s in the whole-breed sample', modifier => {
+    expect(shade.named.get(modifier) ?? 0).toBeGreaterThan(0);
+  });
+
+  it.each(supplementalSealModifierNames)('rolls %s in the supplemental seal brown sample', modifier => {
+    expect(sealModifiers.named.get(modifier) ?? 0).toBeGreaterThan(0);
+  });
+
+  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s', modifier => {
+    for (const stream of [family, shade, sealModifiers]) {
+      expect(stream.named.get(modifier) ?? 0).toBe(0);
     }
   });
 
