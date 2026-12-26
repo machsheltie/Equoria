@@ -119,6 +119,54 @@ describe('pressing Buy again', () => {
     expect(books.charges).toBe(1);
   });
 
+  it('a shop that says it failed (503) is believed, though another tab bought as much', async () => {
+    const books = openShop();
+    server.use(
+      http.post(
+        BUY,
+        () => {
+          books.shelf.leather += 1;
+          return HttpResponse.json({ success: false, message: 'server words' }, { status: 503 });
+        },
+        { once: true }
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const leather = await pressBuy(user);
+    expect(within(leather).getByRole('alert')).toBeInTheDocument();
+    expect(leather).toHaveTextContent('You have 3');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(books.charges).toBe(0);
+  });
+
+  it('is not called bought when it never arrived and another tab bought as much', async () => {
+    const books = openShop();
+    const neverArrived: (string | null)[] = [];
+    server.use(
+      http.post(
+        BUY,
+        ({ request }) => {
+          neverArrived.push(request.headers.get('Idempotency-Key'));
+          books.shelf.leather += 1;
+          return HttpResponse.error();
+        },
+        { once: true }
+      )
+    );
+    const user = userEvent.setup();
+    renderPage();
+    const leather = await pressBuy(user);
+    expect(within(leather).getByRole('alert')).toHaveTextContent(
+      'Your shelf just changed. Here is what you have now.'
+    );
+    expect(leather).toHaveTextContent('You have 3');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    // The page asked the shop about that same press, and only that.
+    expect(books.keys).toEqual(neverArrived);
+    expect(books.charges).toBe(0);
+  });
+
   it('with another quantity: a purchase of its own', async () => {
     const books = shopThatLosesTheFirstAnswer();
     const user = userEvent.setup();

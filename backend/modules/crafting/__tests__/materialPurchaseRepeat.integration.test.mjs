@@ -17,6 +17,8 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { materialPrices } from '../data/materialPrices.mjs';
+import { buyMaterial } from '../services/materialPurchase.mjs';
 
 const origin = 'http://localhost:3000';
 const prices = { leather: 20, cloth: 15 };
@@ -207,6 +209,60 @@ describe('one press of Buy, sent more than once (Equoria-7apqc)', () => {
     expect((await player.buy(key)).status).toBe(200);
     expect(await booksOf(player)).toEqual(boughtOnce);
   }, 60000);
+
+  describe('after leather left sale (Equoria-lfmj1)', () => {
+    const { leather: _offSale, ...prices } = materialPrices;
+    const buyNow = (requestKey, changes = {}) =>
+      buyMaterial(
+        { userId: player.id, material: 'leather', quantity: 3, have: 2, price: 20, requestKey, ...changes },
+        { prices },
+      );
+
+    it('a repeat of a paid press is answered as bought, with no new ledger row', async () => {
+      await player.buy(key);
+      expect(await buyNow(key)).toEqual({ material: 'leather', have: 5, remainingMoney: 940 });
+      expect(await booksOf(player)).toEqual(boughtOnce);
+    }, 60000);
+
+    it('a repeat waits for a first press that is still saving, and is answered as bought', async () => {
+      const [first, repeat] = await inOrder(
+        () => player.buy(key),
+        () => buyNow(key),
+      );
+      expect(first.status).toBe(200);
+      expect(repeat).toEqual({ material: 'leather', have: 5, remainingMoney: 940 });
+      expect(await booksOf(player)).toEqual(boughtOnce);
+    }, 60000);
+
+    it.each([
+      ['a new key', 'another', {}],
+      ['no key', undefined, {}],
+      ['the paid key for another quantity', 'paid', { quantity: 1 }],
+      ['the paid key and a quantity that is none', 'paid', { quantity: 0 }],
+    ])(
+      '%s is refused as not sold, uncharged',
+      async (_label, named, changes) => {
+        await player.buy(key);
+        const refusal = buyNow(named === 'paid' ? key : named, { have: 5, ...changes });
+        await expect(refusal).rejects.toMatchObject({ code: 'notSoldHere', status: 404 });
+        expect(await booksOf(player)).toEqual(boughtOnce);
+      },
+      60000,
+    );
+
+    it('says so before anything about the count, the price or the EQ', async () => {
+      await prisma.user.update({ where: { id: player.id }, data: { money: 0 } });
+      await expect(buyNow(key, { have: 9, price: 1 })).rejects.toMatchObject({ code: 'notSoldHere' });
+    }, 60000);
+
+    it('what the shop never sold is refused with a key too, and what it still sells is sold', async () => {
+      for (const material of ['snowflakeLace', 'toString', ['leather'], undefined]) {
+        await expect(buyNow(key, { material })).rejects.toMatchObject({ code: 'notSoldHere' });
+      }
+      expect(await buyNow(key, { material: 'cloth', price: 15 })).toMatchObject({ have: 5 });
+      expect(await booksOf(player)).toMatchObject({ money: 955, leather: 2, cloth: 5, paid: [45] });
+    }, 60000);
+  });
 
   it.each([
     ['an empty key', ''],

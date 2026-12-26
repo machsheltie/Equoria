@@ -250,6 +250,60 @@ describe('purchases that are not the same one', () => {
   });
 });
 
+describe('after the piece left sale (Equoria-lfmj1)', () => {
+  // The real storefront, where nothing is on sale, on the real handler.
+  const closed = express();
+  closed.use(express.json());
+  closed.post('/purchase', (req, res, next) => {
+    req.user = { id: req.get('X-Fixture-Player') };
+    return purchaseClothiersPiece(req, res, next);
+  });
+  const press = (userId, requestKey, piece = navyJacket) => {
+    const sending = request(closed).post('/purchase').set('X-Fixture-Player', userId);
+    if (requestKey !== undefined) {
+      sending.set('Idempotency-Key', requestKey);
+    }
+    return sending.send({ ...piece, price: 500 });
+  };
+  const notOnSale = { success: false, message: "That piece isn't on sale yet." };
+
+  it('a repeat of a paid purchase is answered as bought, and nothing is written', async () => {
+    const player = await makePlayer('leftsale');
+    await buy(player, navyJacketKey);
+    const { status, body } = await press(player, navyJacketKey);
+    expect({ status, body }).toEqual({
+      status: 200,
+      body: {
+        success: true,
+        message: 'Bought',
+        data: { ...navyJacket, cost: 500, remainingMoney: 1500 },
+      },
+    });
+    expect(await booksOf(player)).toEqual(boughtOnce(1500));
+  });
+
+  it.each([
+    ['a new key', 'another', navyJacket],
+    ['no key', undefined, navyJacket],
+    ['a key over 100 characters', 'k'.repeat(101), navyJacket],
+    ['the paid key for another color', navyJacketKey, { item: jacket.item, color: black }],
+  ])('%s is refused as not on sale, uncharged', async (_label, requestKey, piece) => {
+    const player = await makePlayer('stilloff');
+    await buy(player, navyJacketKey);
+    const { status, body } = await press(player, requestKey, piece);
+    expect({ status, body }).toEqual({ status: 409, body: notOnSale });
+    expect(await booksOf(player)).toEqual(boughtOnce(1500));
+  });
+
+  it("another player's paid key does not open the shop, and an unknown piece stays unknown", async () => {
+    const [ada, bea] = [await makePlayer('adaoff'), await makePlayer('beaoff')];
+    await buy(ada, navyJacketKey);
+    expect((await press(bea, navyJacketKey)).body).toEqual(notOnSale);
+    expect((await press(ada, navyJacketKey, { item: 'zzzz99', color: navy })).status).toBe(404);
+    expect(await booksOf(bea)).toEqual({ money: 2000, pieces: [], ledger: [] });
+  });
+});
+
 describe('what the server asks for and what it keeps', () => {
   it.each([
     ['no key', undefined],
