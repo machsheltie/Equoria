@@ -323,7 +323,7 @@ describe('a parent already in the game with two W genes', () => {
       const dam = horse('Mare', genesOf({ w, ...others }));
       const wGenes = genes => strongAndW20(genes).join('+') || 'none';
       expect(seen(foals(liveFoal, plain, dam, 210, 60), wGenes)).toEqual(splitAlleles(w).sort());
-      // The genes lie close together: in very few foals a crossover between them gives neither.
+      // A crossover between the two genes gives a foal neither, so those foals are left out here.
       const hidden = seen(foals(hiddenFoal, plain, dam, 211, 60), wGenes).filter(genes => genes !== 'none');
       expect(hidden).toEqual(splitAlleles(w).sort());
     }
@@ -409,7 +409,7 @@ describe('a parent already in the game with two W genes', () => {
 
     it('every foal gets one of the two', () => {
       const dam = partlyKnownMare('ECA3', [`KIT_${known}`], [], [`KIT_${open}`]);
-      // As above: a rare crossover between them gives neither.
+      // As above: foals with neither, from a crossover, are left out.
       const handedOn = seen(foals(hiddenFoal, plain, dam, 215, 120)).filter(genes => genes !== 'none');
       expect(handedOn).toEqual([known, open].sort());
     });
