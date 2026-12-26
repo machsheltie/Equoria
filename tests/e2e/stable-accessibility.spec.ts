@@ -390,7 +390,7 @@ test.describe('in a contrast theme of Windows', () => {
     page.locator('.stable-page *').evaluateAll((all) =>
       all
         .filter((part) =>
-          [...part.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
+          [...part.childNodes].some((n) => n instanceof Text && n.textContent?.trim())
         )
         .filter((part) => {
           let ground = 'rgba(0, 0, 0, 0)';
@@ -487,7 +487,7 @@ const cutWords = (page: Page) =>
   page.locator('.stable-page *, [role="dialog"] *').evaluateAll((all) =>
     all.flatMap((part) => {
       const own = [...part.childNodes].filter(
-        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
+        (node) => node instanceof Text && node.textContent?.trim()
       );
       if (own.length === 0 || part.closest('[inert]')) return [];
       const words = document.createRange();

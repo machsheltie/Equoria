@@ -213,13 +213,14 @@ describe('the day it turns 3, before the nightly pass has run', () => {
     60_000,
   );
 
-  it('Stable Home counts her among the mares ready to breed', async () => {
+  it('the stable page counts her among the mares ready to breed and calls her a Mare', async () => {
     const other = await newPlayer('home');
     const id = await foalBorn(21, 'Filly');
     await prisma.horse.update({ where: { id }, data: { userId: other.user.id } });
     const home = await get(other.token, '/stable-home');
     expect(home.data.breedableMareIds).toEqual([id]);
-    expect(sexesSaid(home, id)).toEqual(['Mare']);
+    // The page's cards take their words from the horse list.
+    expect(sexesSaid(await get(other.token, '/horses'), id)).toEqual(['Mare']);
   }, 60_000);
 });
 

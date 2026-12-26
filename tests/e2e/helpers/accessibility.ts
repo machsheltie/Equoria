@@ -274,7 +274,7 @@ export async function sampledContrast(page: Page, label: string, within?: string
       // Around the element's own words: a badge inside it has a ground of its own
       // (the count on the stable's Refine button, Equoria-7ho8q.6.10).
       const lines = [...el.childNodes]
-        .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+        .filter((node) => node instanceof Text && node.textContent?.trim())
         .flatMap((node) => {
           const words = document.createRange();
           words.selectNodeContents(node);
