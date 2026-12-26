@@ -3,8 +3,8 @@
  * ruling Q-DESK-467; avatar design draft X-04, D-08, X-02, §11 item 21).
  *
  *   GET  /api/v1/bridleway-clothiers/storefront → the pieces on sale, their colors, the price
- *   POST /api/v1/bridleway-clothiers/purchase   → { item, color }: buy one piece in one color;
- *        the Idempotency-Key header names the purchase
+ *   POST /api/v1/bridleway-clothiers/purchase   → { item, color, price }: buy one piece in one
+ *        color; the Idempotency-Key header names the purchase
  *
  * Just a shop (owner rulings 2026-10-26): one click, the fee on the button, no receipt.
  * The bought piece goes to the player's wardrobe as an attire entry with origin "shop";
@@ -27,6 +27,11 @@
  * only in that row, so clearing old ledger rows would forget it. A key reused for another
  * piece, or by another player, is another purchase. The mark also keeps catalog ids out of
  * the ledger (X-02b); it is no secret, since the page's keys are fixed texts.
+ *
+ * A purchase charges only the price its button showed (Equoria-dhwh1): a missing or different
+ * price is refused inside the transaction, before the debit. A repeat of a paid purchase is
+ * answered as bought before that check, so the price is no part of the mark. The refusal is
+ * written out in the handler: the seam rules allow no helper call in its catch.
  */
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
@@ -37,6 +42,7 @@ import {
   systemAccountBurn,
   InsufficientFundsError,
 } from '../../services/financialLedgerService.mjs';
+import { assertShownPrice, PriceChangedError } from '../../services/shownPrice.mjs';
 import { findEarlierPurchase, purchaseMarkOf } from '../../services/purchaseRepeat.mjs';
 import { grantAttireEntryTx } from '../services/clothiersGrantPort.mjs';
 import {
@@ -54,16 +60,17 @@ export function getStorefront(_req, res) {
 /**
  * Buy one piece in one color. Refusals that need no database (not sold here, not on
  * sale yet) come back as `{ ok: false, status, message }`; too few coins throws
- * `InsufficientFundsError` from the debit and nothing is written.
+ * `InsufficientFundsError` from the debit, a `price` that is not the price now throws
+ * `PriceChangedError`, and nothing is written.
  *
  * Without a `requestKey` every call is a purchase of its own. Players cannot reach that:
  * the handler below refuses a request with no key.
  *
- * @param {{userId: string, item: string, color: string, requestKey?: string}} purchase
+ * @param {{userId: string, item: string, color: string, price: number, requestKey?: string}} purchase
  * @param {{storefront?: object}} [options] tests pass a storefront fixture; nothing in production does
  */
 export async function buyClothiersPiece(
-  { userId, item, color, requestKey },
+  { userId, item, color, price, requestKey },
   { storefront = clothiersStorefront } = {},
 ) {
   const refusal = storefrontRefusal(storefront, item, color);
@@ -96,6 +103,7 @@ export async function buyClothiersPiece(
           return;
         }
       }
+      assertShownPrice(price, cost);
       remainingMoney = await debitMoneyOrThrow(tx, {
         userId,
         amount: cost,
@@ -125,7 +133,7 @@ export async function buyClothiersPiece(
 }
 
 /**
- * POST /purchase, body { item, color }, header Idempotency-Key. Only tests pass a storefront
+ * POST /purchase, body { item, color, price }, header Idempotency-Key. Only tests pass a storefront
  * (nothing is on sale yet); its default keeps this a three-argument Express handler.
  */
 export async function purchaseClothiersPiece(
@@ -134,7 +142,7 @@ export async function purchaseClothiersPiece(
   next,
   { storefront = clothiersStorefront } = {},
 ) {
-  const { item, color } = req.body;
+  const { item, color, price } = req.body;
   const requestKey = req.get('Idempotency-Key');
   const refusal = storefrontRefusal(storefront, item, color) ?? requestKeyRefusal(requestKey);
   if (refusal) {
@@ -143,7 +151,7 @@ export async function purchaseClothiersPiece(
   let outcome;
   try {
     outcome = await buyClothiersPiece(
-      { userId: req.user.id, item, color, requestKey },
+      { userId: req.user.id, item, color, price, requestKey },
       { storefront },
     );
   } catch (error) {
@@ -151,6 +159,13 @@ export async function purchaseClothiersPiece(
       return res.status(400).json({
         success: false,
         message: `Not enough EQ. Each piece costs ${storefront.price.toLocaleString('en-US')} EQ.`,
+      });
+    }
+    if (error instanceof PriceChangedError) {
+      return res.status(409).json({
+        success: false,
+        message: error.message,
+        data: { code: 'priceChanged', currentPrice: error.currentPrice },
       });
     }
     return next(error);

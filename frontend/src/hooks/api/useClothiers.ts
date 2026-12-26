@@ -10,7 +10,8 @@
  *
  * Neither wait, for the purchase or then for the wardrobe, lasts longer than `longestWaitMs`,
  * so a connection that goes silent cannot keep the shop shut. A refusal is an answer: it is
- * shown at once and waits for nothing.
+ * shown at once and waits for nothing. When the price has changed, the refusal carries the new
+ * one, and the button shows it at once (Equoria-dhwh1).
  */
 
 import {
@@ -23,10 +24,15 @@ import {
 import type { QueryClient } from '@tanstack/react-query';
 import { avatarApi } from '@/lib/api/avatar';
 import { clothiersApi } from '@/lib/api/clothiers';
-import type { ClothiersPurchaseResult, ClothiersStorefront } from '@/lib/api/clothiers';
+import type {
+  ClothiersPurchase,
+  ClothiersPurchaseResult,
+  ClothiersStorefront,
+} from '@/lib/api/clothiers';
 import { answerInTime, longestWaitMs, noAnswer } from '@/lib/http/answerInTime';
 import type { ApiError } from '@/lib/http/types';
 import { avatarKeys, type OwnAvatar } from './useAvatar';
+import { currentPriceOf } from './useMarketplace';
 
 export type { ClothiersPurchaseResult, ClothiersStorefront };
 
@@ -116,12 +122,20 @@ export function useClothiersBusy(): boolean {
 
 export function usePurchaseClothiersPiece() {
   const queryClient = useQueryClient();
-  return useMutation<ClothiersPurchaseResult, ApiError, { item: string; color: string }>({
+  return useMutation<ClothiersPurchaseResult, ApiError, ClothiersPurchase>({
     mutationKey: clothiersKeys.purchase(),
     mutationFn: (data) => answerInTime((signal) => clothiersApi.purchase(data, signal)),
     onSuccess: (result) => {
       queryClient.setQueryData(['profile'], (old: { user: Record<string, unknown> } | undefined) =>
         old?.user ? { ...old, user: { ...old.user, money: result.remainingMoney } } : old
+      );
+    },
+    onError: (error) => {
+      const price = currentPriceOf(error);
+      if (price === undefined) return;
+      // onSettled reads the list again too, but the button does not wait for that.
+      queryClient.setQueryData<ClothiersStorefront>(clothiersKeys.storefront(), (shop) =>
+        shop ? { ...shop, price } : shop
       );
     },
     onSettled: async (_result, error) => {

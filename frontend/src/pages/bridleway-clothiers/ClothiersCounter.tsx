@@ -2,7 +2,8 @@
  * ClothiersCounter (Equoria-e31ko.4): the Bridleway Clothiers rack, in the Tack Shop's
  * pattern. Just a shop (owner rulings 2026-10-26): one click buys one piece in one
  * color, the fee is on the button, and there is no receipt; the visible change is the
- * color turning to "In your wardrobe".
+ * color turning to "In your wardrobe". The press sends the price its button shows; when that
+ * has changed nothing is bought, and the button shows the new price (Equoria-dhwh1).
  *
  * Three reads, joined in the browser (avatar design draft X-04, D-08, §11 item 17):
  *   - the storefront (GET /bridleway-clothiers/storefront): which pieces and colors are
@@ -30,6 +31,7 @@ import Currency from '@/components/ui/Currency';
 import EmptyState from '@/components/ui/EmptyState';
 import { Surface } from '@/components/ui/Surface';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
+import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useAvatarCatalog, useOwnAvatar } from '@/hooks/api/useAvatar';
 import {
@@ -38,6 +40,7 @@ import {
   useClothiersStorefront,
   usePurchaseClothiersPiece,
 } from '@/hooks/api/useClothiers';
+import { currentPriceOf } from '@/hooks/api/useMarketplace';
 import type { AvatarCatalogReady } from '@/lib/api/avatar';
 import type { ClothiersStorefront } from '@/lib/api/clothiers';
 import '@/styles/clothiers.css';
@@ -74,8 +77,14 @@ export function rackFor(storefront: ClothiersStorefront, catalog: AvatarCatalogR
 
 const keyOf = (item: string, color: string) => `${item}:${color}`;
 
-/** Words for a failed purchase, beside its button (q173); never the server's own text. */
-function purchaseFailure(error: unknown): string {
+/**
+ * Words for a failed purchase, beside its button (q173); never the server's own text. A changed
+ * price speaks of the button, so not when `hasButton` is false.
+ */
+function purchaseFailure(error: unknown, hasButton: boolean): string {
+  if (hasButton && currentPriceOf(error) !== undefined) {
+    return actionMessageFor(error, {}, priceChangedCopy);
+  }
   const status = (error as { statusCode?: unknown } | null)?.statusCode;
   if (status === 400) return 'Not enough EQ for this piece.';
   if (status === 404 || status === 409) return "That piece isn't on sale right now.";
@@ -171,7 +180,7 @@ export const ClothiersCounter: React.FC = () => {
       {lastIsOwned ? (
         'That piece is in your wardrobe.'
       ) : (
-        <InlineError message={purchaseFailure(purchase.error)} />
+        <InlineError message={purchaseFailure(purchase.error, false)} />
       )}
     </p>
   );
@@ -204,7 +213,7 @@ export const ClothiersCounter: React.FC = () => {
     if (queryClient.isMutating({ mutationKey: clothiersKeys.purchase() }) > 0) return;
     focusOwed.current = true;
     purchase.mutate(
-      { item, color },
+      { item, color, price },
       { onSuccess: () => setBought((prev) => new Set(prev).add(keyOf(item, color))) }
     );
   };
@@ -281,7 +290,7 @@ export const ClothiersCounter: React.FC = () => {
                         </Button>
                       )}
                       {isLastPressed && purchase.isError && !isOwned && (
-                        <InlineError message={purchaseFailure(purchase.error)} />
+                        <InlineError message={purchaseFailure(purchase.error, true)} />
                       )}
                     </span>
                   </li>

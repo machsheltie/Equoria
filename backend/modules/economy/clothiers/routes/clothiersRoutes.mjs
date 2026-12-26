@@ -2,7 +2,8 @@
  * Bridleway Clothiers routes (Equoria-e31ko.4), mounted at /api/v1/bridleway-clothiers.
  *
  *   GET  /storefront → the pieces on sale, their colors and the price
- *   POST /purchase   → { item, color }: buy one piece in one color into the wardrobe. The
+ *   POST /purchase   → { item, color, price }: buy one piece in one color into the wardrobe, at
+ *                      the price the button showed; any other price, or none, is a 409. The
  *                      Idempotency-Key header names the purchase; a repeat is not charged
  *
  * Authentication and CSRF come from the authRouter (routers.mjs). The player is always

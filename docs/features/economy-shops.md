@@ -52,10 +52,10 @@ is a layout, a page structure or a copy deck.
   the sum of player money plus system balances is constant across a spend. An
   unpaired player debit is not expressible through the helper.
 - A button charges only the price it shows (Equoria-6ylxn). At the Vet, at Pay Groom
-  and Pay Rider, and at Train the request carries that price; a missing or
-  different one is refused uncharged with 409 `priceChanged` and the price now,
-  and the button then shows it. The other shop and fee buttons follow with the
-  same check, `economy/services/shownPrice.mjs`.
+  and Pay Rider, at Train and at Bridleway Clothiers the request carries that
+  price; a missing or different one is refused uncharged with 409 `priceChanged`
+  and the price now, and the button then shows it. The other shop and fee buttons
+  follow with the same check, `economy/services/shownPrice.mjs`.
 - Each spend writes the player's ledger row (`debit`, with a category such as
   `feedPurchase`, `tackPurchase`, `vetService`, `farrierService`, `crafting`,
   a description and metadata naming the horse or item) and the paired system

@@ -23,6 +23,13 @@ export interface ClothiersStorefront {
   pieces: ClothiersPiece[];
 }
 
+export interface ClothiersPurchase {
+  item: string;
+  color: string;
+  /** EQ, exactly as the pressed button showed it. */
+  price: number;
+}
+
 export interface ClothiersPurchaseResult {
   item: string;
   color: string;
@@ -40,7 +47,8 @@ const firstPurchaseKey = (item: string, color: string) => `first:${item}:${color
 
 export const clothiersApi = {
   getStorefront: () => apiClient.get<ClothiersStorefront>('/api/v1/bridleway-clothiers/storefront'),
-  purchase: (data: { item: string; color: string }, signal?: AbortSignal) =>
+  /** `price` is what the pressed button showed; any other is refused uncharged (priceChanged). */
+  purchase: (data: ClothiersPurchase, signal?: AbortSignal) =>
     apiClient.post<ClothiersPurchaseResult>('/api/v1/bridleway-clothiers/purchase', data, {
       headers: { 'Idempotency-Key': firstPurchaseKey(data.item, data.color) },
       signal,
