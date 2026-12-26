@@ -53,8 +53,10 @@ export function useShoeHorse() {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     onError: (error) => {
-      // A 409 says she has been shod already: the list's card may still ask for it.
+      // A 409 says she has been shod already, or is 21: the dropdown and the list's
+      // card may still offer it.
       if (error.statusCode === 409) {
+        void queryClient.invalidateQueries({ queryKey: farrierKeys.horses() });
         void queryClient.invalidateQueries({ queryKey: ['horses'] });
       }
     },

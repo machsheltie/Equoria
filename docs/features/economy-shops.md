@@ -187,6 +187,9 @@ is a layout, a page structure or a copy deck.
   A horse whose vet health is already Excellent cannot buy another check.
 - Genetic Testing costs 500 coins and sets `Horse.colorGeneticsTested`. It leaves
   the last vet visit date and vet health unchanged.
+- Both services are for horses under 21 and for a mare in foal, who keeps her vet
+  care until she foals. The list and the booking use the same rule on the live
+  Eastern age; any other horse answers 409 `horseRetired` and nothing is charged.
 - The five displayed health bands are Excellent, Very Good, Good, Fair, and
   Bad. Hunger at Fair lowers displayed health one band from vet health, and
   hunger at Bad lowers it two bands, with Bad as the floor. Breeding,
@@ -200,6 +203,9 @@ is a layout, a page structure or a copy deck.
   for now, gives +1 to one random stat. The week is game time (Eastern): a
   horse can be shod again seven Eastern calendar days after its last
   shoeing, enforced in the transaction by a guarded update on the horse row.
+- Shoes are for horses under 21, in foal or not. The list and the shoeing use the
+  same rule on the live Eastern age; an older horse answers 409 `horseRetired`
+  and nothing is charged.
 - There are no hoof trims, shoeing tiers, hoof condition, decay job or
   corrective conformation effects.
 

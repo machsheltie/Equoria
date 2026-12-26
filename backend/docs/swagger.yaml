@@ -1945,10 +1945,10 @@ paths:
       responses:
         '200': { description: 'Vet services' }
 
-  /vet/treat:
+  /vet/book-appointment:
     post:
       tags: [Services]
-      summary: 'Treat a horse at the vet'
+      summary: 'Book a vet service for a horse'
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -1956,13 +1956,19 @@ paths:
           application/json:
             schema:
               type: object
-              required: [horseId, serviceId]
+              required: [horseId, serviceId, price]
               properties:
                 horseId: { type: integer }
                 serviceId: { type: string }
+                price: { type: integer, description: 'The fee the button showed' }
       responses:
-        '200': { description: 'Horse treated' }
-        '402': { description: 'Insufficient funds' }
+        '200': { description: 'Service booked' }
+        '400': { description: 'Insufficient funds' }
+        '404': { description: 'Horse or service not found' }
+        '409':
+          {
+            description: 'Already done, the price changed, or the horse is 21 or over and not in foal',
+          }
 
   /tack-shop/inventory:
     get:
@@ -2006,7 +2012,7 @@ paths:
       responses:
         '200': { description: 'Horse shod' }
         '400': { description: 'Insufficient funds' }
-        '409': { description: 'Already shod this week' }
+        '409': { description: 'Already shod this week, or the horse is 21 or over' }
 
   /feed-shop/catalog:
     get:

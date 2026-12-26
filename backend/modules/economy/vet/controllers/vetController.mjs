@@ -16,7 +16,8 @@
  * tested" means colorGeneticsTested. Retired horses (21+) are not listed by
  * GET /vet/horses, except a mare still in foal: owner ruling 2026-10-23 keeps her
  * vetted until she foals, because the foal depends on it, so she is listed,
- * priced and vetted on her care as if she were not retired (vetHealthOf).
+ * priced and vetted on her care as if she were not retired (vetHealthOf). Both services
+ * have the same age rule: 409 with the code horseRetired, nothing charged (Equoria-cludh).
  *
  * The booking carries `price`, the fee the pressed button showed. Any other price, or
  * none, is refused with 409 `priceChanged` before anything is charged (Equoria-6ylxn.1):
@@ -35,7 +36,7 @@ import prisma from '../../../../../packages/database/prismaClient.mjs';
 import logger from '../../../../utils/logger.mjs';
 import { recordWeeklyTaskProgressTx } from '../../../events/index.mjs';
 import { gameCalendarDate } from '../../../../utils/gameTime.mjs';
-import { liveAgeBelowClauses } from '../../../../utils/horseAge.mjs';
+import { liveAgeBelowClauses, liveHorseAgeYears } from '../../../../utils/horseAge.mjs';
 import {
   careBeneathRetirement,
   getVetHealth,
@@ -44,6 +45,7 @@ import {
   healthWords,
 } from '../../../../utils/horseHealth.mjs';
 import { retirementAgeYears } from '../../../../constants/horseAgePolicy.mjs';
+import { horseRetiredCode } from '../../../../errors/HorseRetiredError.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import {
   recordTransactionTx,
@@ -82,6 +84,7 @@ export const vetServices = [
 ];
 
 class AlreadyDoneError extends Error {}
+class RetiredFromVetError extends Error {}
 
 const healthCheckStep = 100;
 
@@ -116,6 +119,13 @@ export function isAlreadyVetted(horse, now = new Date()) {
 const vetVisibleWhere = (now = new Date()) => ({
   OR: [...liveAgeBelowClauses(retirementAgeYears, now), { inFoalSinceDate: { not: null } }],
 });
+
+/** The same rule for a horse already read: 21 or over and not in foal. */
+function assertVetSees(horse, now) {
+  if (!horse.inFoalSinceDate && liveHorseAgeYears(horse, now) >= retirementAgeYears) {
+    throw new RetiredFromVetError();
+  }
+}
 
 /**
  * GET /api/v1/vet/services
@@ -208,7 +218,9 @@ export async function bookVetAppointment(req, res) {
           // only has to match. The row is read again after the debit's User lock
           // (below); a fee that moved between the two reads refuses the booking and
           // rolls the debit back.
-          const fee = isPanel ? service.cost : healthCheckFee(vetHealthOf(horse));
+          const askedAt = new Date();
+          assertVetSees(horse, askedAt);
+          const fee = isPanel ? service.cost : healthCheckFee(vetHealthOf(horse, askedAt));
           if (fee === null || (isPanel && horse.colorGeneticsTested)) {
             throw new AlreadyDoneError();
           }
@@ -244,19 +256,18 @@ export async function bookVetAppointment(req, res) {
           if (!fresh) {
             throw new AlreadyDoneError('missing');
           }
-          if (isPanel ? fresh.colorGeneticsTested : isAlreadyVetted(fresh)) {
+          // One clock for every rule from here, the update's included. A mare who has
+          // just foaled is retired, whatever else is true of her.
+          const now = new Date();
+          assertVetSees(fresh, now);
+          if (isPanel ? fresh.colorGeneticsTested : isAlreadyVetted(fresh, now)) {
             throw new AlreadyDoneError();
           }
           if (!isPanel) {
-            const freshFee = healthCheckFee(vetHealthOf(fresh));
-            // No fee any more: she foaled, and is retired from the vet.
-            if (freshFee === null) {
-              throw new AlreadyDoneError();
-            }
-            assertShownPrice(price, freshFee);
+            assertShownPrice(price, healthCheckFee(vetHealthOf(fresh, now)));
           }
           const { count } = await tx.horse.updateMany({
-            where: { id: horseId, userId },
+            where: { id: horseId, userId, AND: [vetVisibleWhere(now)] },
             data: updateData,
           });
           if (count !== 1) {
@@ -308,6 +319,14 @@ export async function bookVetAppointment(req, res) {
         { message: 'The vet office is busy right now, please retry in a moment.' },
       ));
     } catch (txErr) {
+      if (txErr instanceof RetiredFromVetError) {
+        return res.status(409).json({
+          success: false,
+          code: horseRetiredCode,
+          message: 'The vet sees horses under 21, and mares in foal',
+          data: null,
+        });
+      }
       if (txErr instanceof AlreadyDoneError) {
         return res.status(409).json({
           success: false,

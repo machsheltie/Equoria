@@ -23,7 +23,7 @@ import { Wrench, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
-import { SectionLoading, ErrorState } from '@/components/ui/state';
+import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import { actionMessageFor } from '@/lib/http/actionMessage';
@@ -65,11 +65,15 @@ const FarrierPage: React.FC = () => {
         onError: (error) => {
           setOutcome({
             serviceId: service.id,
-            failure: `Shoeing failed: ${actionMessageFor(error, {
-              400: "The farrier couldn't shoe that horse. Check your balance.",
-              404: "That horse couldn't be found. Reload and try again.",
-              409: 'That horse has already been shod this week.',
-            })}`,
+            failure: `Shoeing failed: ${actionMessageFor(
+              error,
+              {
+                400: "The farrier couldn't shoe that horse. Check your balance.",
+                404: "That horse couldn't be found. Reload and try again.",
+                409: 'That horse has already been shod this week.',
+              },
+              { horseRetired: 'Shoes are for horses under 21.' }
+            )}`,
           });
         },
       }
@@ -84,7 +88,8 @@ const FarrierPage: React.FC = () => {
         </div>
       );
     }
-    if (services.isError) {
+    // A failed re-read keeps what is on the page, with the horse the player chose.
+    if (services.isError && !services.data) {
       return (
         <div data-testid="farrier-services">
           <ErrorState
@@ -95,7 +100,7 @@ const FarrierPage: React.FC = () => {
         </div>
       );
     }
-    if (horses.isError) {
+    if (horses.isError && !horses.data) {
       return (
         <div data-testid="farrier-services">
           <ErrorState
@@ -123,6 +128,10 @@ const FarrierPage: React.FC = () => {
     if (farrierHorses.length === 0) {
       return (
         <div data-testid="farrier-services">
+          {/* The refused horse may have been the only one listed. */}
+          {outcome?.failure && (
+            <InlineError message={outcome.failure} className="flex justify-center mb-4" />
+          )}
           <EmptyState
             variant="first-use"
             icon={<Wrench className="w-8 h-8" aria-hidden="true" />}

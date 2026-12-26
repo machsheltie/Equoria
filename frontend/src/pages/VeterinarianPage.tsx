@@ -101,7 +101,10 @@ const VeterinarianPage: React.FC = () => {
                     ? 'That horse has already been tested.'
                     : 'That horse has already been vetted.',
               },
-              priceChangedCopy
+              {
+                ...priceChangedCopy,
+                horseRetired: 'The vet sees horses under 21, and mares in foal.',
+              }
             ),
           });
         },

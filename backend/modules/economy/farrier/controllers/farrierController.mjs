@@ -15,7 +15,8 @@
  * Owner ruling 2026-10-26 (q78, Equoria-zz14s): the farrier's shoe types are a
  * data list (farrierServices; Basic Shoes at 50 for now, more later). The page
  * shows each as a box with a dropdown of the player's horses: a horse shod this
- * week is greyed out and a retired horse (21+) is not listed (GET /horses).
+ * week is greyed out and a retired horse (21+) is not listed (GET /horses). Shoeing
+ * has the same age rule: 409 with the code horseRetired, nothing charged (Equoria-cludh).
  *
  * Routes:
  *   GET  /api/v1/farrier/shoe-types -> the shoe types
@@ -30,8 +31,9 @@ import { recordWeeklyTaskProgressTx } from '../../../events/index.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
 import { retirementAgeYears } from '../../../../constants/horseAgePolicy.mjs';
-import { liveAgeBelowClauses } from '../../../../utils/horseAge.mjs';
+import { liveAgeBelowClauses, liveHorseAgeYears } from '../../../../utils/horseAge.mjs';
 import { horseStatValues } from '../../../../constants/schema.mjs';
+import { horseRetiredCode } from '../../../../errors/HorseRetiredError.mjs';
 import {
   recordTransactionTx,
   debitMoneyOrThrow,
@@ -55,6 +57,8 @@ export const shoeingCost = farrierServices[0].cost;
 export const shoeingIntervalDays = 7;
 
 class AlreadyShodThisWeekError extends Error {}
+class HorseNotFoundError extends Error {}
+class TooOldForShoesError extends Error {}
 
 /**
  * Prisma `where` fragment: the horse has never been shod, or its last shoeing
@@ -159,15 +163,30 @@ export async function shoeHorse(req, res) {
             description: `Farrier fee, shoeing ${horse.name}`,
             metadata: { horseId },
           });
-          // The weekly limit: a guarded conditional update. A second concurrent
-          // click, or a click inside the week, matches no row and rolls the
-          // debit back with the thrown error.
+          // The weekly limit and the age rule: a guarded conditional update. A
+          // second concurrent click, a click inside the week or a horse of 21
+          // matches no row and rolls the debit back with the thrown error. Both
+          // rules are an OR, so they are joined with AND.
           const { count } = await tx.horse.updateMany({
-            where: { id: horseId, userId, ...shoeableWhere(now) },
+            where: {
+              id: horseId,
+              userId,
+              AND: [shoeableWhere(now), { OR: liveAgeBelowClauses(retirementAgeYears, now) }],
+            },
             data: { lastShod: now, [stat]: { increment: 1 } },
           });
           if (count !== 1) {
-            throw new AlreadyShodThisWeekError();
+            // Which rule refused, by the same clock.
+            const fresh = await tx.horse.findFirst({
+              where: { id: horseId, userId },
+              select: { age: true, dateOfBirth: true },
+            });
+            if (!fresh) {
+              throw new HorseNotFoundError();
+            }
+            throw liveHorseAgeYears(fresh, now) >= retirementAgeYears
+              ? new TooOldForShoesError()
+              : new AlreadyShodThisWeekError();
           }
           const shod = await tx.horse.findUnique({
             where: { id: horseId },
@@ -193,6 +212,17 @@ export async function shoeHorse(req, res) {
           success: false,
           message: `Insufficient funds. ${service.name} costs ${service.cost.toLocaleString('en-US')} EQ`,
           data: { required: service.cost },
+        });
+      }
+      if (txErr instanceof HorseNotFoundError) {
+        return res.status(404).json({ success: false, message: 'Horse not found', data: null });
+      }
+      if (txErr instanceof TooOldForShoesError) {
+        return res.status(409).json({
+          success: false,
+          code: horseRetiredCode,
+          message: 'Shoes are for horses under 21',
+          data: null,
         });
       }
       if (txErr instanceof AlreadyShodThisWeekError) {
