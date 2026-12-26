@@ -45,13 +45,11 @@ function unavailableReason(service: VetService, horse: VetHorse): string | undef
 
 /** The hunger line for a vetted horse that is still unwell because it is hungry. */
 function hungerLine(name: string, horse: VetAppointmentResult['horse']): string | undefined {
-  const { feedHealth, displayedHealth } = horse;
-  if (!feedHealth || !displayedHealth || displayedHealth === 'Excellent') {
-    return undefined;
-  }
-  return feedHealth === 'Excellent'
-    ? undefined
-    : `${name} is hungry. Feed it to bring its health up.`;
+  // Only Fair or Bad hunger lowers health. Read the hunger itself: a mare of 21
+  // in foal shows 'retired' as her health however well she has been fed.
+  return horse.feedHealth === 'Fair' || horse.feedHealth === 'Bad'
+    ? `${name} is hungry. Feed it to bring its health up.`
+    : undefined;
 }
 
 interface Outcome {
