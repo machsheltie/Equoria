@@ -38,8 +38,12 @@ import { isLethalCombination, splitAlleles } from '../services/allelePairRules.m
 import { foalsOf, founderPair, olderHorse, profiles } from './birthAppearanceTestUtils.mjs';
 
 const locus = 'W_DominantWhite';
-const breedName = 'American Paint Horse';
-const paint = profiles.get(breedName);
+
+/** The breeds whose own lists hold two strong whites and the mild one, found by that alone. */
+const breedsWithBoth = [...profiles].filter(([, profile]) => {
+  const own = new Set((profile.allowedAlleles?.[locus] ?? []).flatMap(splitAlleles));
+  return ['W10', 'W20', 'W22'].every(allele => own.has(allele));
+});
 
 const strongPairs = [
   ['W3', 'W4'],
@@ -109,9 +113,10 @@ const horse = (sex, colorGenotype) => ({
   appearanceGenome: buildAppearanceGenomeRecord(colorGenotype, sex),
 });
 
-const liveFoal = (sire, dam, rng, profile = null) =>
+const noBreed = [null, null];
+const liveFoal = (sire, dam, rng, [, profile] = noBreed) =>
   inheritColorGenotype(sire.colorGenotype, dam.colorGenotype, profile, rng);
-const breedHidden = (sire, dam, rng, profile = null) =>
+const breedHidden = (sire, dam, rng, [breedName, profile] = noBreed) =>
   breedFoalGenes({ sire, dam, foalSex: 'Filly', breedName, breedGeneticProfile: profile, rng });
 const hiddenFoal = (...args) => {
   const result = breedHidden(...args);
@@ -134,9 +139,9 @@ const whitesOf = genes =>
     .sort()
     .join('+') || 'none';
 
-const foals = (breedOne, sire, dam, seed, count, profile) => {
+const foals = (breedOne, sire, dam, seed, count, breed) => {
   const rng = seededRng(seed);
-  return Array.from({ length: count }, () => breedOne(sire, dam, rng, profile));
+  return Array.from({ length: count }, () => breedOne(sire, dam, rng, breed));
 };
 const seen = (list, read = whitesOf) => [...new Set(list.map(read))].sort();
 
@@ -194,6 +199,10 @@ describe('the ruling, pair by pair', () => {
 });
 
 describe('the breed files', () => {
+  it('some breeds have two strong whites and the mild one: the tests below need them', () => {
+    expect(breedsWithBoth.length).toBeGreaterThan(0);
+  });
+
   it('every pair a breed can make from its own genes gets one answer in both systems', () => {
     const reachable = new Map();
     for (const profile of profiles.values()) {
@@ -243,10 +252,12 @@ describe('foals of two carriers', () => {
 
     it('a breed with its own rules: W10 with W22 never both, W10 with W20 can be both', () => {
       const sire = horse('Stallion', carrierOf('W10'));
-      const strong = foals(breedOne, sire, horse('Mare', carrierOf('W22')), 203, 120, paint);
-      expect(seen(strong)).toEqual(['W10', 'W22', 'none']);
-      const mild = foals(breedOne, sire, horse('Mare', carrierOf('W20')), 204, 120, paint);
-      expect(seen(mild)).toEqual(['W10', 'W10+W20', 'W20', 'none']);
+      for (const breed of breedsWithBoth) {
+        const strong = foals(breedOne, sire, horse('Mare', carrierOf('W22')), 203, 120, breed);
+        expect(seen(strong)).toEqual(['W10', 'W22', 'none']);
+        const mild = foals(breedOne, sire, horse('Mare', carrierOf('W20')), 204, 120, breed);
+        expect(seen(mild)).toEqual(['W10', 'W10+W20', 'W20', 'none']);
+      }
     });
 
     it('a parent with two tobiano genes can have foals with W10', () => {
@@ -256,12 +267,14 @@ describe('foals of two carriers', () => {
     });
   });
 
-  // The refused quarter is spread over the other three, as in every re-roll: each about a third.
+  // A refused foal is spread evenly over the others, as in every re-roll.
   it.each(systems)('%s: a foal with neither gene is no more common than the re-roll makes it', (_name, breedOne) => {
     const born = foals(breedOne, horse('Stallion', carrierOf('W10')), horse('Mare', carrierOf('W22')), 206, 1500);
-    for (const which of ['none', 'W10', 'W22']) {
+    const outcomes = ['W10', 'W22', 'none'];
+    expect(seen(born)).toEqual(outcomes);
+    for (const which of outcomes) {
       const share = born.filter(genes => whitesOf(genes) === which).length / born.length;
-      expect(Math.abs(share - 1 / 3)).toBeLessThan(0.06);
+      expect(Math.abs(share - 1 / outcomes.length)).toBeLessThan(0.06);
     }
   });
 });
@@ -278,14 +291,16 @@ describe('a birth always ends in a foal', () => {
   });
 
   it('the whole new birth: the same two parents still have a foal, with at most one strong white', () => {
-    const { sire, dam } = founderPair(breedName, 208);
-    const parents = {
-      sire: olderHorse(sire, { [locus]: 'W3/W10' }),
-      dam: olderHorse(dam, { [locus]: 'W3/W10' }),
-    };
-    for (const birth of foalsOf(breedName, parents, 12, 209)) {
-      expect(strongAndW20(birth.colorGenotype).length).toBeLessThanOrEqual(1);
-      expect(birth.phenotype.colorName).toMatch(/^[A-Z]/);
+    for (const [breedName] of breedsWithBoth) {
+      const { sire, dam } = founderPair(breedName, 208);
+      const parents = {
+        sire: olderHorse(sire, { [locus]: 'W3/W10' }),
+        dam: olderHorse(dam, { [locus]: 'W3/W10' }),
+      };
+      for (const birth of foalsOf(breedName, parents, 12, 209)) {
+        expect(strongAndW20(birth.colorGenotype).length).toBeLessThanOrEqual(1);
+        expect(birth.phenotype.colorName).toMatch(/^[A-Z]/);
+      }
     }
   });
 });
@@ -334,24 +349,99 @@ describe('a parent already in the game with two W genes', () => {
     }
   });
 
-  it('two strong whites on one copy are never handed on together', () => {
+  /** A mare whose record knows the copy of some genes and not of others. */
+  const partlyKnownMare = (chromosomeId, onA, onB, unplaced = []) => {
     const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });
     genome.migrationProvenance = 'inherited';
     const call = variantId => ({ variantId, phaseQuality: 'DIRECT', ...registryCallRepresentation(variantId) });
-    genome.chromosomes.ECA3 = {
+    genome.chromosomes[chromosomeId] = {
       copies: [
-        { copyId: 'A', phasedVariants: [call('KIT_W10'), call('KIT_W22')] },
-        { copyId: 'B', phasedVariants: [] },
+        { copyId: 'A', phasedVariants: onA.map(call) },
+        { copyId: 'B', phasedVariants: onB.map(call) },
       ],
-      unphasedCalls: [],
-      phaseResolution: 'RESOLVED',
+      unphasedCalls: unplaced.map(variantId => ({ variantId, dosage: 1, ...registryCallRepresentation(variantId) })),
+      phaseResolution: unplaced.length === 0 ? 'RESOLVED' : 'UNRESOLVED',
     };
     const built = buildGenomeNativeRecord(genome);
     expect(built.status).toBe('built');
-    const dam = { id: nextId++, sex: 'Mare', colorGenotype: built.colorGenotype, appearanceGenome: built.record };
+    return { id: nextId++, sex: 'Mare', colorGenotype: built.colorGenotype, appearanceGenome: built.record };
+  };
+  /** Which genes each copy ends up with, as [gene, what the record says about its copy]. */
+  const settledCopies = (mare, chromosomeId) => {
+    const ready = readyParentGenome(mare);
+    expect(ready).toMatchObject({ status: 'ready', source: 'stored' });
+    return ready.genome.chromosomes[chromosomeId].copies.map(copy =>
+      copy.phasedVariants.map(call => [call.variantId, call.phaseQuality]).sort(),
+    );
+  };
+
+  it('two strong whites on one copy are never handed on together', () => {
+    const dam = partlyKnownMare('ECA3', ['KIT_W10', 'KIT_W22'], []);
     expect(readyParentGenome(dam)).toMatchObject({ status: 'ready', source: 'stored' });
     for (const genes of foals(hiddenFoal, plain, dam, 212, 120)) {
       expect(strongAndW20(genes).length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  describe.each([
+    ['W10', 'W22'],
+    ['W22', 'W10'],
+    ['W3', 'W10'],
+    ['W10', 'W3'],
+    ['W10', 'W20'],
+    ['W20', 'W10'],
+  ])('the copy of %s is known and that of %s is not', (known, open) => {
+    const placed = [[`KIT_${known}`, 'DIRECT']];
+    const chosen = [[`KIT_${open}`, 'UNKNOWN']];
+
+    it('the open one goes on the opposite copy, and the known one does not move', () => {
+      for (let i = 0; i < 12; i++) {
+        const onA = partlyKnownMare('ECA3', [`KIT_${known}`], [], [`KIT_${open}`]);
+        expect(settledCopies(onA, 'ECA3')).toEqual([placed, chosen]);
+        const onB = partlyKnownMare('ECA3', [], [`KIT_${known}`], [`KIT_${open}`]);
+        expect(settledCopies(onB, 'ECA3')).toEqual([chosen, placed]);
+      }
+    });
+
+    it('every foal gets one of the two', () => {
+      const dam = partlyKnownMare('ECA3', [`KIT_${known}`], [], [`KIT_${open}`]);
+      // As above: a rare crossover between them gives neither.
+      const handedOn = seen(foals(hiddenFoal, plain, dam, 215, 120)).filter(genes => genes !== 'none');
+      expect(handedOn).toEqual([known, open].sort());
+    });
+  });
+
+  it('two splashed whites of one gene follow the same rule', () => {
+    for (const [known, open] of bothWays(['MITF_SW3', 'MITF_SW5'])) {
+      const mare = partlyKnownMare('ECA16', [known], [], [open]);
+      expect(settledCopies(mare, 'ECA16')).toEqual([[[known, 'DIRECT']], [[open, 'UNKNOWN']]]);
+    }
+  });
+
+  it('two strong whites whose copies are both known stay there, while another gene is still open', () => {
+    const onlyWhites = copies => copies.map(copy => copy.filter(([id]) => id !== 'MC1R_e'));
+    for (let i = 0; i < 12; i++) {
+      const together = partlyKnownMare('ECA3', ['KIT_W10', 'KIT_W22'], [], ['MC1R_e']);
+      expect(onlyWhites(settledCopies(together, 'ECA3'))).toEqual([
+        [
+          ['KIT_W10', 'DIRECT'],
+          ['KIT_W22', 'DIRECT'],
+        ],
+        [],
+      ]);
+      const apart = partlyKnownMare('ECA3', ['KIT_W10'], ['KIT_W22'], ['MC1R_e']);
+      expect(onlyWhites(settledCopies(apart, 'ECA3'))).toEqual([[['KIT_W10', 'DIRECT']], [['KIT_W22', 'DIRECT']]]);
+    }
+  });
+
+  it('genes known to share one copy still do when only one of them is placed', () => {
+    for (const [known, open] of bothWays(['KIT_W20', 'KIT_W22'])) {
+      const mare = partlyKnownMare('ECA3', [known], [], [open]);
+      const both = [
+        [known, 'DIRECT'],
+        [open, 'UNKNOWN'],
+      ];
+      expect(settledCopies(mare, 'ECA3')).toEqual([both.sort(), []]);
     }
   });
 });
@@ -386,27 +476,29 @@ describe('horses the ruling does not change', () => {
   });
 
   it('a new starting horse with two tobiano genes and W10 is made at once in the hidden genetics', () => {
-    const profile = JSON.parse(JSON.stringify(paint));
-    for (const [place, pair] of [
-      ['TO_Tobiano', 'TO/TO'],
-      [locus, 'W10/w'],
-    ]) {
-      profile.alleleWeights[place] = { [pair]: 1 };
-      profile.allowedAlleles[place] = [pair];
-    }
-    for (const place of ['O_FrameOvero', 'SW_SplashWhite', 'SB1_Sabino1', 'Rn_Roan']) {
-      const [plainPair] = profile.allowedAlleles[place];
-      profile.alleleWeights[place] = { [plainPair]: 1 };
-    }
-    for (let seed = 0; seed < 20; seed++) {
-      const result = generateFounderAppearanceGenome({
-        breedName,
-        breedGeneticProfile: profile,
-        sex: 'Mare',
-        rng: seededRng(seed),
-      });
-      expect(result).toMatchObject({ status: 'generated', attempts: 1 });
-      expect(whitesOf(projectLegacyColorGenotype(result.genome).colorGenotype)).toBe('TO+TO+W10');
+    for (const [breedName, own] of breedsWithBoth) {
+      const profile = JSON.parse(JSON.stringify(own));
+      for (const [place, pair] of [
+        ['TO_Tobiano', 'TO/TO'],
+        [locus, 'W10/w'],
+      ]) {
+        profile.alleleWeights[place] = { [pair]: 1 };
+        profile.allowedAlleles[place] = [pair];
+      }
+      for (const place of ['O_FrameOvero', 'SW_SplashWhite', 'SB1_Sabino1', 'Rn_Roan']) {
+        const [plainPair] = profile.allowedAlleles[place];
+        profile.alleleWeights[place] = { [plainPair]: 1 };
+      }
+      for (let seed = 0; seed < 20; seed++) {
+        const result = generateFounderAppearanceGenome({
+          breedName,
+          breedGeneticProfile: profile,
+          sex: 'Mare',
+          rng: seededRng(seed),
+        });
+        expect(result).toMatchObject({ status: 'generated', attempts: 1 });
+        expect(whitesOf(projectLegacyColorGenotype(result.genome).colorGenotype)).toBe('TO+TO+W10');
+      }
     }
   });
 });
