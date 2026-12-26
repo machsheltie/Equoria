@@ -205,6 +205,59 @@ export function startOfGameMonth(date = new Date()) {
   return startOfGameDayIndex(Date.UTC(year, month - 1, 1) / 86_400_000);
 }
 
+/*
+ * GAME QUARTERS (Equoria-0q8zk, the quarterly Prestige awards): January to March, April to June,
+ * July to September and October to December, each from 00:00 Eastern. The quarter before `key`
+ * is gameQuarterKey(start - 1) and the one after it gameQuarterKey(end).
+ */
+
+const quarterMonths = [
+  'January to March',
+  'April to June',
+  'July to September',
+  'October to December',
+];
+
+function readQuarterKey(key) {
+  const match = /^(\d{4})-Q([1-4])$/.exec(key);
+  if (!match) {
+    throw new RangeError(`Not a game quarter such as '2027-Q2': ${key}`);
+  }
+  return { year: Number(match[1]), quarter: Number(match[2]) };
+}
+
+/**
+ * The Eastern game quarter of an instant, as 'YYYY-Qn'.
+ * @param {Date|string|number} date
+ * @returns {string}
+ */
+export function gameQuarterKey(date) {
+  const { year, month } = gameDateParts(date);
+  return `${year}-Q${Math.ceil(month / 3)}`;
+}
+
+/**
+ * The half-open interval [start, end) of a game quarter.
+ * @param {string} key - as gameQuarterKey gives it
+ * @returns {{start: Date, end: Date}}
+ */
+export function gameQuarterBounds(key) {
+  const { year, quarter } = readQuarterKey(key);
+  // Date.UTC carries month 12 into the next year.
+  const startOfMonth = month => startOfGameDayIndex(Date.UTC(year, month, 1) / msPerDay);
+  return { start: startOfMonth((quarter - 1) * 3), end: startOfMonth(quarter * 3) };
+}
+
+/**
+ * The quarter in words, "April to June 2027": the only form players see.
+ * @param {string} key - as gameQuarterKey gives it
+ * @returns {string}
+ */
+export function gameQuarterMonths(key) {
+  const { year, quarter } = readQuarterKey(key);
+  return `${quarterMonths[quarter - 1]} ${year}`;
+}
+
 /**
  * The instant of 00:00 Eastern on the same day of the month, `months` months after the Eastern
  * date of `date`, or on the last day of a shorter month. For a run of months always count from the
