@@ -49,15 +49,20 @@ const isSplash = id => getVariant(id)?.phenotypeModelId === 'splashWhite';
 const isDominantWhite = id => /^KIT_W\d/.test(id) || id === 'kitWhiteUnknownLegacy';
 
 /**
- * Pairs of unplaced white genes that the old genotype wrote as one pair: one came from
- * each parent, so they are never on one copy, unless the registry knows them there.
+ * Pairs of white genes that the old genotype wrote as one pair: one came from each
+ * parent, so they are never on one copy, unless the registry knows them there. A pair
+ * with both genes already on a copy is left as it is stored.
  */
-function onePerParentPairs(calls) {
+function onePerParentPairs({ copies, unphasedCalls }) {
+  const idsOf = calls => calls.map(call => call.variantId);
+  const placed = new Set(copies.flatMap(copy => idsOf(copy.phasedVariants)));
+  const called = [...new Set([...placed, ...idsOf(unphasedCalls)])];
   return [isSplash, isDominantWhite].flatMap(inStoredPair => {
-    const ids = calls.map(call => call.variantId).filter(inStoredPair);
+    const ids = called.filter(inStoredPair);
     return ids.flatMap((a, i) =>
       ids
         .slice(i + 1)
+        .filter(b => !(placed.has(a) && placed.has(b)))
         .filter(b => getVariant(a).gene === getVariant(b).gene)
         .filter(b => !getVariant(a).knownCisWith.includes(b))
         .map(b => [a, b]),
@@ -91,7 +96,7 @@ function settledChromosome(chromosome, chromosomeId, horseId) {
         copyCount: chromosome.copies.length,
         transPairs: [
           ...(chromosome.phaseConstraints ?? []).map(c => c.variantIds),
-          ...onePerParentPairs(chromosome.unphasedCalls),
+          ...onePerParentPairs(chromosome),
         ],
         accept,
       },
