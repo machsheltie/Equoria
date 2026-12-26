@@ -105,7 +105,6 @@ export const allowedPreferenceKeys = [
   // Display / accessibility
   'reducedMotion',
   'highContrast',
-  'compactCards',
   // Sound
   'soundEnabled',
 ];

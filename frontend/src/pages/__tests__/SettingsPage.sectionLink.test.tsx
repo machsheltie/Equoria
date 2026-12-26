@@ -33,7 +33,7 @@ const player = {
   welcomeSeen: true,
   completedOnboarding: true,
   onboardingStep: 10,
-  preferences: { reducedMotion: false, highContrast: false, compactCards: false },
+  preferences: { reducedMotion: false, highContrast: false },
 };
 
 describe('Settings opens the section a link asks for', () => {

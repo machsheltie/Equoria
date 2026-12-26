@@ -38,7 +38,6 @@ const fullPreferences: UserPreferences = {
   inAppNews: false,
   reducedMotion: false,
   highContrast: false,
-  compactCards: false,
   soundEnabled: true,
 };
 

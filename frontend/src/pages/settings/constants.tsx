@@ -75,7 +75,6 @@ export const defaultPreferences: UserPreferences = {
   inAppNews: false,
   reducedMotion: false,
   highContrast: false,
-  compactCards: false,
   soundEnabled: false,
 };
 

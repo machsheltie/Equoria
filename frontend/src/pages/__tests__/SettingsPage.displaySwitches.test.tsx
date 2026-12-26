@@ -39,7 +39,7 @@ const player = {
   welcomeSeen: true,
   completedOnboarding: true,
   onboardingStep: 10,
-  preferences: { reducedMotion: false, highContrast: false, compactCards: false },
+  preferences: { reducedMotion: false, highContrast: false },
 };
 
 const root = () => document.documentElement;
@@ -79,7 +79,6 @@ describe('Settings Display switches (Equoria-apfwp)', () => {
   afterEach(() => {
     delete root().dataset.reducedMotion;
     delete root().dataset.highContrast;
-    delete root().dataset.compactCards;
   });
 
   function renderSettings() {
@@ -106,7 +105,6 @@ describe('Settings Display switches (Equoria-apfwp)', () => {
   it.each([
     ['display-reduced-motion', 'reducedMotion', 'reducedMotion'],
     ['display-high-contrast', 'highContrast', 'highContrast'],
-    ['display-compact-cards', 'compactCards', 'compactCards'],
   ] as const)(
     'flipping %s on applies it to the page and saves it',
     async (testId, key, datasetKey) => {
@@ -124,6 +122,37 @@ describe('Settings Display switches (Equoria-apfwp)', () => {
       await waitFor(() => expect(root().dataset[datasetKey]).toBeUndefined());
     }
   );
+
+  // Compact Cards left Settings (Q-DESK-1094 A); a player may still have it saved.
+  it('offers two switches, and one with Compact Cards saved changes High Contrast alone', async () => {
+    saved = { compactCards: true };
+    const sent: unknown[] = [];
+    server.use(
+      http.patch(`${base}/api/v1/auth/profile/preferences`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, boolean>;
+        sent.push(body);
+        Object.assign(saved, body);
+        return HttpResponse.json({
+          success: true,
+          data: { preferences: { ...player.preferences, ...saved } },
+        });
+      })
+    );
+    const user = userEvent.setup();
+    queryClient.setQueryData(['profile'], {
+      user: { ...player, preferences: { ...player.preferences, ...saved } },
+    });
+    renderSettings();
+    await user.click(await screen.findByTestId('settings-nav-display'));
+    const display = within(screen.getByTestId('settings-display'));
+    expect(display.getAllByRole('switch')).toHaveLength(2);
+    expect(display.queryByText('Compact Cards')).not.toBeInTheDocument();
+    expect(root().dataset.compactCards).toBeUndefined();
+
+    await user.click(within(screen.getByTestId('display-high-contrast')).getByRole('switch'));
+    await waitFor(() => expect(root().dataset.highContrast).toBe('true'));
+    await waitFor(() => expect(sent).toEqual([{ highContrast: true }]));
+  });
 
   it('a saved switch is applied on arrival, before Settings is opened', async () => {
     queryClient.setQueryData(['profile'], {
