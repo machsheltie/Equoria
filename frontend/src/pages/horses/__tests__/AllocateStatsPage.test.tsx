@@ -154,3 +154,39 @@ describe('Allocate Stats page (q223)', () => {
     ]);
   });
 });
+
+describe('a refused stat point reads the horse again (Equoria-pwx0m)', () => {
+  it.each([400, 404])(
+    'after a %i the Points and the horse refresh and the words stay',
+    async (status) => {
+      stubXp({ currentXP: 1200, availableStatPoints: 1 });
+      server.use(
+        http.post('*/api/v1/horses/:horseId/allocate-stat', () => {
+          // The point was spent in another tab.
+          stubXp({ currentXP: 1200, availableStatPoints: 0 });
+          return HttpResponse.json({ success: false, error: 'server words' }, { status });
+        })
+      );
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      queryClient.setQueryData(['horses', horseId], { id: horseId });
+      render(
+        <MemoryRouter initialEntries={[`/horses/${horseId}/allocate-stats`]}>
+          <QueryClientProvider client={queryClient}>
+            <Routes>
+              <Route path="/horses/:id/allocate-stats" element={<AllocateStatsPage />} />
+            </Routes>
+          </QueryClientProvider>
+        </MemoryRouter>
+      );
+      await userEvent.setup().click(await screen.findByRole('button', { name: 'Allocate' }));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('stats-ready')).toHaveTextContent(
+          'No stats are ready to allocate.'
+        )
+      );
+      expect(queryClient.getQueryState(['horses', horseId])?.isInvalidated).toBe(true);
+      expect(within(screen.getByTestId('allocate-stats')).getByRole('alert')).toBeVisible();
+    }
+  );
+});

@@ -616,3 +616,81 @@ describe('VeterinarianPage and a horse of 21 (Equoria-cludh)', () => {
     );
   });
 });
+
+describe('VeterinarianPage reads the horses again after every refusal (Equoria-pwx0m)', () => {
+  beforeEach(() => stub());
+
+  /** Refuses with `refusal`; the first read answers `first`, every later one `later`. */
+  function refuseWith(refusal: object, first: unknown, later: () => Promise<Response> | Response) {
+    const reads = { count: 0 };
+    server.use(
+      http.get(HORSES, () => {
+        reads.count += 1;
+        return reads.count === 1 ? HttpResponse.json({ success: true, data: first }) : later();
+      }),
+      http.post(BOOK, () =>
+        HttpResponse.json({ success: false, message: 'server words', ...refusal }, { status: 409 })
+      )
+    );
+    return reads;
+  }
+
+  async function pressVetForTestedMare() {
+    const user = userEvent.setup();
+    renderPage();
+    const check = await screen.findByTestId('service-box-health-check');
+    await user.selectOptions(within(check).getByRole('combobox'), '3');
+    await user.click(within(check).getByRole('button', { name: /vet horse/i }));
+    return check;
+  }
+
+  it('greys out a horse that was already vetted elsewhere and keeps the words', async () => {
+    const reads = refuseWith({ data: null }, horses, () =>
+      HttpResponse.json({
+        success: true,
+        data: horses.map((h) =>
+          h.id === 3 ? { ...h, vetted: true, vetHealth: 'Excellent', healthCheckFee: null } : h
+        ),
+      })
+    );
+    const check = await pressVetForTestedMare();
+    expect(
+      await within(check).findByRole('option', { name: 'Tested Mare — already vetted' })
+    ).toBeDisabled();
+    expect(within(check).getByRole('alert')).toHaveTextContent(
+      'That horse has already been vetted.'
+    );
+    expect(within(check).getByRole('button', { name: /vet horse/i })).toBeDisabled();
+    expect(reads.count).toBe(2);
+  });
+
+  it('keeps the words above the empty page when she was the only horse', async () => {
+    refuseWith({ code: 'horseRetired', data: null }, [horses[2]], () =>
+      HttpResponse.json({ success: true, data: [] })
+    );
+    await pressVetForTestedMare();
+    expect(await screen.findByText('No horses to see')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The vet sees horses under 21, and mares in foal.'
+    );
+  });
+
+  it('shows no old health word beside the new fee while the list is read again', async () => {
+    const reads = refuseWith(
+      { data: { code: 'priceChanged', currentPrice: 200 } },
+      horses,
+      async () => {
+        await delay('infinite');
+        return HttpResponse.json({ success: true, data: horses });
+      }
+    );
+    const check = await pressVetForTestedMare();
+    await waitFor(() => expect(reads.count).toBe(2));
+    expect(within(check).getByRole('button', { name: /vet horse/i })).toHaveTextContent('200');
+    expect(within(check).getByRole('option', { name: /Tested Mare/ }).textContent).toBe(
+      'Tested Mare'
+    );
+    // The other horses keep theirs.
+    expect(within(check).getByRole('option', { name: 'Due Mare (Bad)' })).toBeInTheDocument();
+  });
+});
