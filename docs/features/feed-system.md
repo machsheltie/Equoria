@@ -28,7 +28,9 @@ and `DESIGN.md` govern presentation.
 
 The action is transactional. A concurrent double-submit may produce only one
 successful daily feed: inventory, `lastFedDate`, stat boost, and pregnancy
-counter must succeed or fail together.
+counter must succeed or fail together. A feeding belongs to the Eastern day on which
+it gets hold of the horse: one that waits past midnight is the new day's feeding, and
+so is its herb.
 
 ## Feed tiers and stat rolls
 

@@ -168,7 +168,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
   // after the txn has committed, preserves the clear. This is atomic with
   // the surrounding reads — no race window between commit and clear.
   //
-  // Concurrency model (Equoria-zvp4 — optimistic concurrency, NO row lock):
+  // Concurrency model (Equoria-zvp4 — optimistic concurrency):
   //   The pre-checks below (alreadyFedToday, inventory) are advisory — they
   //   produce friendly 400s on the COMMON path. They do NOT close the
   //   lost-update race on their own, because under READ COMMITTED two
@@ -184,12 +184,10 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
   //
   //   This replaces the removed SELECT…FOR-UPDATE lock (Equoria-5g5k) that
   //   caused Prisma transaction timeouts under test-pool pressure: the
-  //   optimistic UPDATE takes only the ordinary row write-lock for the
-  //   duration of the statement (no SELECT…FOR-UPDATE lock-wait), so it is
-  //   both race-safe AND timeout-free. The FOR-UPDATE-absence sentinel
-  //   (feedHorseService.test.mjs) stays green by construction — no row lock
-  //   is reintroduced. (Prose deliberately hyphenates "FOR-UPDATE" so the
-  //   broadened sentinel regex /FOR\s+UPDATE/i can't trip on this comment.)
+  //   optimistic UPDATE decides the race. Since Equoria-t4ekc.3 the horse's row
+  //   is held a little before that UPDATE, only so the time is read after the
+  //   wait. It is the lock the UPDATE takes, in the same User -> Horse order,
+  //   and the race is still decided by the UPDATE.
   const result = await withRetryableTxMapping(
     prisma.$transaction(async tx => {
       // Equoria-lmer7 lock order (User -> Horse): a guarded no-op update takes the owner's User row lock
@@ -221,8 +219,14 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         e.status = 404;
         throw e;
       }
+      // The claim below would wait for the horse after the time was read, and a feeding that waited
+      // past midnight would be written down under yesterday (Equoria-t4ekc.3). So wait for it here,
+      // with the lock the claim takes anyway, and read the time once, after both locks. The horse
+      // read above stays the claim's operand: a feed clock that moved during the wait is refused there.
+      await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`;
+      const feedNow = new Date();
       // Equoria-66qkj: the live age (a pending 21st birthday already counts).
-      const retired = liveHorseAgeYears(horse) >= retirementAgeYears;
+      const retired = liveHorseAgeYears(horse, feedNow) >= retirementAgeYears;
       if (retired && horse.inFoalSinceDate === null) {
         return { kind: 'retired', horse };
       }
@@ -233,7 +237,6 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         e.status = 400;
         throw e;
       }
-      const feedNow = new Date();
       const feedPlan = hungerFeedingPlan(horse, feedNow);
       if (!feedPlan.canFeed) {
         const e = new Error('Already fed today. Try again tomorrow.');
@@ -309,10 +312,6 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       //   counter — reject with the same "already fed today" 400 the
       //   advisory pre-check uses. (Fail-closed: a conflict rejects, it never
       //   silently double-applies.)
-      //
-      // No SELECT…FOR-UPDATE: this is a plain UPDATE taking only the ordinary
-      // per-row write lock for the statement's duration — race-safe and
-      // timeout-free (the FOR-UPDATE-absence sentinel stays green).
 
       // Equoria-lnblu: migrated off `tx.$executeRawUnsafe` (allowlisted unsafe
       // raw SQL) to the parameterized `tx.$executeRaw(Prisma.sql\`…\`)` form.
