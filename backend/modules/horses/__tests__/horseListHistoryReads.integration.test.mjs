@@ -1,6 +1,6 @@
 /**
- * Equoria-90smo: GET /api/v1/horses reads each horse's newest result and its win count, not
- * every result the horse ever had.
+ * Equoria-90smo: GET /api/v1/horses reads each horse's win count, not every result the
+ * horse ever had.
  *
  * Real database, real app. The shared client handle is pointed (before the app loads) at a REAL
  * PrismaClient with query-event logging; the statements the list sends against
@@ -161,14 +161,13 @@ describe('GET /api/v1/horses result-history reads', () => {
     const shortReads = await measuredList(short.player);
     const longReads = await measuredList(long.player);
 
-    // One newest result and one win count per horse.
-    expect(shortReads.rowsPerResultRead).toEqual([5, 5]);
-    expect(longReads.rowsPerResultRead).toEqual([5, 5]);
+    // One win count per horse.
+    expect(shortReads.rowsPerResultRead).toEqual([5]);
+    expect(longReads.rowsPerResultRead).toEqual([5]);
     for (const id of long.ids) {
       expect(longReads.byId.get(id)).toMatchObject({
         firstPlaceWins: 10,
         hasChampionship: true,
-        latestEvent: { showName: long.shows[19].name, placement: 3, date: day(20).toISOString() },
       });
     }
   }, 60_000);
@@ -181,11 +180,11 @@ describe('GET /api/v1/horses result-history reads', () => {
     const large = await measuredList(hundred.player);
 
     expect(large.statementCount).toBe(small.statementCount);
-    expect(small.rowsPerResultRead).toEqual([1, 1]);
-    expect(large.rowsPerResultRead).toEqual([100, 100]);
+    expect(small.rowsPerResultRead).toEqual([1]);
+    expect(large.rowsPerResultRead).toEqual([100]);
   }, 60_000);
 
-  it('answers for no results, no wins, several wins, no placing and a same-moment tie', async () => {
+  it('answers for no results, no wins, several wins, no placing and one win among two results', async () => {
     const player = await makePlayer();
     const rival = await makePlayer();
     const [none, noWins, severalWins, unplaced, tied] = await makeHorses(player, 5);
@@ -199,7 +198,6 @@ describe('GET /api/v1/horses result-history reads', () => {
         resultRow(severalWins, second, { placement: 1, runDate: day(1) }),
         resultRow(severalWins, third, { placement: 4, runDate: day(2) }),
         resultRow(unplaced, first, { placement: null, runDate: day(1) }),
-        // Two results at one moment: the higher result id (the later row) is the latest.
         resultRow(tied, first, { placement: 1, runDate: day(5) }),
         resultRow(tied, second, { placement: 6, runDate: day(5) }),
       ],
@@ -207,21 +205,16 @@ describe('GET /api/v1/horses result-history reads', () => {
 
     const byId = await player.list();
     const answer = id => {
-      const { latestEvent, firstPlaceWins, hasChampionship } = byId.get(id);
-      return { latestEvent, firstPlaceWins, hasChampionship };
+      const { firstPlaceWins, hasChampionship } = byId.get(id);
+      return { firstPlaceWins, hasChampionship };
     };
-    const event = (show, placement, n) => ({
-      type: 'competition',
-      showName: show.name,
-      discipline: 'Dressage',
-      placement,
-      date: day(n).toISOString(),
-    });
 
-    expect(answer(none)).toEqual({ latestEvent: null, firstPlaceWins: 0, hasChampionship: false });
-    expect(answer(noWins)).toEqual({ latestEvent: event(second, null, 2), firstPlaceWins: 0, hasChampionship: false });
-    expect(answer(severalWins)).toEqual({ latestEvent: event(first, 1, 3), firstPlaceWins: 2, hasChampionship: true });
-    expect(answer(unplaced)).toEqual({ latestEvent: event(first, null, 1), firstPlaceWins: 0, hasChampionship: false });
-    expect(answer(tied)).toEqual({ latestEvent: event(second, 6, 5), firstPlaceWins: 1, hasChampionship: true });
+    // No page shows a horse's newest result, so the list no longer sends one.
+    expect(byId.get(severalWins)).not.toHaveProperty('latestEvent');
+    expect(answer(none)).toEqual({ firstPlaceWins: 0, hasChampionship: false });
+    expect(answer(noWins)).toEqual({ firstPlaceWins: 0, hasChampionship: false });
+    expect(answer(severalWins)).toEqual({ firstPlaceWins: 2, hasChampionship: true });
+    expect(answer(unplaced)).toEqual({ firstPlaceWins: 0, hasChampionship: false });
+    expect(answer(tied)).toEqual({ firstPlaceWins: 1, hasChampionship: true });
   }, 60_000);
 });

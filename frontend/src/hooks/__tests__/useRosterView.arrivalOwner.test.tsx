@@ -38,7 +38,7 @@ function open(entries: InitialEntry[]) {
   // The player and the normal server answers are known before the first drawing.
   client.setQueryData(['profile'], { user: { id: 'playerB' } });
   client.setQueryData(trainingQueryKeys.trainable('playerB'), []);
-  client.setQueryData(stableHomeQueryKey, { enteredShows: [], openings: [], breedableMareIds: [] });
+  client.setQueryData(stableHomeQueryKey, { enteredShows: [], breedableMareIds: [] });
   const drawings: { search: string; view: ArrivalView; all: boolean }[] = [];
 
   const { result } = renderHook(

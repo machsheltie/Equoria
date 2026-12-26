@@ -300,7 +300,7 @@ export const usualAnswers = (horse: object = {}): HorseAnswers => ({
     { id: 120, name: 'Little Sonata' },
     { id: 121, name: 'Moonflower of the Quiet Silver River Bay' },
   ],
-  '/stable-home': { openings: [], enteredShows: [], breedableMareIds: [] },
+  '/stable-home': { enteredShows: [], breedableMareIds: [] },
   '/custom-barns': { slots: 0, horses: [], barns: [] },
 });
 

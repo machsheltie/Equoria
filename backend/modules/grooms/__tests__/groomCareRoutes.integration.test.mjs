@@ -630,32 +630,6 @@ describe('groom horse: foals follow the band schedule', () => {
   }, 60000);
 });
 
-describe('horses not yet groomed today', () => {
-  it('lists only horses with a groom and no groom today, foals first', async () => {
-    const owner = await makeUser('list');
-    const groom = await makeGroom(owner, 'list-groom');
-    const unpaid = await makeGroom(owner, 'list-unpaid', { feeUnpaidSince: new Date() });
-    const adult = await makeHorse(owner, 'list-adult');
-    const foal = await makeHorse(owner, 'list-foal', { ageDays: 5 });
-    const done = await makeHorse(owner, 'list-done');
-    const waiting = await makeHorse(owner, 'list-waiting');
-    await makeHorse(owner, 'list-nogroom');
-    await assign(owner, adult, groom);
-    await assign(owner, foal, groom);
-    await assign(owner, done, groom);
-    await assign(owner, waiting, unpaid);
-    expect((await post(owner, groomUrl(done))).status).toBe(200);
-
-    const res = await get(owner, '/api/v1/grooms/care/ungroomed-today');
-    expect(res.status).toBe(200);
-    expect(res.body.data.horses).toEqual([
-      { horseId: foal.id, horseName: foal.name, isFoal: true, canGroomToday: true },
-      { horseId: adult.id, horseName: adult.name, isFoal: false, canGroomToday: true },
-      { horseId: waiting.id, horseName: waiting.name, isFoal: false, canGroomToday: false },
-    ]);
-  }, 60000);
-});
-
 describe('home reminder: next-actions groom-foal', () => {
   it('leaves out a foal already groomed today and keeps one that is not', async () => {
     const owner = await makeUser('nextact');

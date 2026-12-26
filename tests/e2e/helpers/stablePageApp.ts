@@ -45,7 +45,6 @@ export function answersOf(stable: StableAnswers): AnswerMap {
     '/training/trainable/player-1': data(stable.trainable ?? []),
     '/custom-barns': data(stable.barns ?? { slots: 0, horses: [], barns: [] }),
     '/stable-home': data({
-      openings: [],
       enteredShows: stable.shows ?? [],
       breedableMareIds: stable.breedableMareIds ?? [],
     }),

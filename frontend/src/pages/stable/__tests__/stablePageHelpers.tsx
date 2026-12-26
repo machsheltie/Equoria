@@ -130,10 +130,7 @@ export function serve(some: Partial<Answers> = {}) {
     ),
     http.get(`${base}/api/v1/training/trainable/:userId`, say('trainable', data)),
     http.get(`${base}/api/v1/custom-barns`, say('barns', data)),
-    http.get(
-      `${base}/api/v1/stable-home`,
-      say('stableHome', (home) => data({ openings: [], ...(home as object) }))
-    ),
+    http.get(`${base}/api/v1/stable-home`, say('stableHome', data)),
     http.get(
       `${base}/api/v1/riders/assignments`,
       say('assignments', (rows) => rows as object)

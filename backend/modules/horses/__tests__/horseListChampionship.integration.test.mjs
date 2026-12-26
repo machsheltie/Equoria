@@ -8,8 +8,7 @@
  *
  * This test asserts the list endpoint attaches REAL derived championship
  * fields, computed from the horse's actual 1st-place CompetitionResult rows,
- * batched into the SAME single query that already powers `latestEvent`
- * (no N+1 per-card history fetch).
+ * batched into a single query (no N+1 per-card history fetch).
  *
  * Asserts:
  *  - a horse with >=1 real 1st-place result returns

@@ -4,12 +4,7 @@
  */
 
 import logger from '../../../utils/logger.mjs';
-import {
-  GroomCareRefusal,
-  getCareStatus,
-  groomHorse,
-  listUngroomedToday,
-} from '../services/groomCareService.mjs';
+import { GroomCareRefusal, getCareStatus, groomHorse } from '../services/groomCareService.mjs';
 
 function sendFailure(res, error, where) {
   if (error instanceof GroomCareRefusal) {
@@ -39,16 +34,6 @@ export function retiredGroomDoor(req, res) {
     message: 'Grooming is done with "groom horse" in the horse\'s Care area.',
     data: { code: 'useGroomHorse' },
   });
-}
-
-/** GET /grooms/care/ungroomed-today */
-export async function getUngroomedToday(req, res) {
-  try {
-    const horses = await listUngroomedToday(req.user.id);
-    return res.status(200).json({ success: true, data: { horses } });
-  } catch (error) {
-    return sendFailure(res, error, 'getUngroomedToday');
-  }
 }
 
 /** GET /grooms/care/:horseId */

@@ -397,39 +397,3 @@ function groomHorseOnce({ horseId, activity, now, actorUserId }) {
     }),
   );
 }
-
-/**
- * The player's horses that have a groom and have not been groomed this Eastern
- * game day, for the home reminders. Foals first, then by name.
- * @param {string} userId
- * @param {Date} [now]
- */
-export async function listUngroomedToday(userId, now = new Date()) {
-  const { start, end } = gameDayBounds(now);
-  const horses = await prisma.horse.findMany({
-    where: {
-      userId,
-      groomAssignments: { some: { isActive: true, groom: { userId } } },
-      groomInteractions: { none: { timestamp: { gte: start, lt: end } } },
-    },
-    select: {
-      id: true,
-      name: true,
-      dateOfBirth: true,
-      groomAssignments: {
-        where: { isActive: true, groom: { userId } },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        take: 1,
-        select: { groom: { select: groomSelect } },
-      },
-    },
-  });
-  return horses
-    .map(h => ({
-      horseId: h.id,
-      horseName: h.name,
-      isFoal: foalCareToday(h.dateOfBirth, now) !== null,
-      canGroomToday: checkGroomMayWork(h.groomAssignments[0]?.groom).allowed,
-    }))
-    .sort((a, b) => Number(b.isFoal) - Number(a.isFoal) || a.horseName.localeCompare(b.horseName));
-}
