@@ -17,7 +17,7 @@ import horseBirthCardRoutes from './horseBirthCardRoutes.mjs';
 import { maxPostgresInt, rejectPollutedRequest, validateHorseId } from './_validators.mjs';
 import {
   listHorses,
-  getResultSummariesForHorses,
+  getWinsByHorse,
   getPendingStudRequestsForDams,
 } from '../services/horseRouteQueries.mjs';
 import { breedingStateFields } from '../services/breedingPairRules.mjs';
@@ -116,11 +116,10 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
       cursor: typeof cursor === 'string' && cursor ? cursor : null,
     });
 
-    // Equoria-55bo.5/.6: each horse carries a lightweight `latestEvent` (its most
-    // recent competition result) and its real 1st-place count (the gold edge of a
-    // champion's card, Spec 11.3.13). Both are read for the
-    // whole page at once, without the rest of the history (Equoria-90smo).
-    const { newestByHorse, winsByHorse } = await getResultSummariesForHorses(horses.map(h => h.id));
+    // Equoria-55bo.6: each horse carries its real 1st-place count (the gold edge of a
+    // champion's card, Spec 11.3.13), read for the whole page at once, without the
+    // history (Equoria-90smo).
+    const winsByHorse = await getWinsByHorse(horses.map(h => h.id));
 
     // Equoria-q4uem.9 slice 6 (S-Q4): the pending stud request holding a mare
     // is shown to her OWNER only — an admin listing another player's horses
@@ -135,23 +134,12 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
       pageInfo,
       data: horses.map(h => {
         const firstPlaceWins = winsByHorse.get(h.id) ?? 0;
-        const newest = newestByHorse.get(h.id);
         return {
           ...withAgeYears(withHealth(h)),
           studFee: h.studFee ?? 0,
           ...breedingStateFields(h, pendingByDam.get(h.id) ?? null, {
             viewerOwns: h.userId === req.user.id,
           }),
-          // Explicit null (not undefined) so the frontend key always exists.
-          latestEvent: newest
-            ? {
-                type: 'competition',
-                showName: newest.showName,
-                discipline: newest.discipline,
-                placement: newest.placement ?? null,
-                date: newest.runDate ? new Date(newest.runDate).toISOString() : null,
-              }
-            : null,
           // Equoria-55bo.6: real championship signal derived from actual
           // 1st-place CompetitionResult rows (NOT a hardcoded flag). The
           // stable card draws its gold edge when hasChampionship is true.

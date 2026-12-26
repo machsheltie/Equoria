@@ -1,5 +1,5 @@
 /**
- * Last night's standouts, tonight's breedable mares and the entered shows still to run
+ * Tonight's breedable mares and the entered shows still to run
  * (Equoria-7ho8q.4, Equoria-7ho8q.6.2).
  */
 

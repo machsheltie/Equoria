@@ -23,7 +23,7 @@ export const horseHandlers = [
   // v1 horse list (horsesApi.list → GET /api/v1/horses?t=<timestamp>).
   // The list wire shape (Equoria-uzgyc): the columns of horseListSelect
   // (backend/modules/horses/services/horseRouteQueries.mjs) plus what the list
-  // route adds (ageYears, the three health bands, breeding state, latestEvent,
+  // route adds (ageYears, the three health bands, breeding state,
   // firstPlaceWins, hasChampionship). Flat stat columns, `sex`, `breed` as
   // {id,name}; no nested `stats`, `disciplineScores`, `gender`, `traits`,
   // `description` or `parentIds` — those are not on the list (Equoria-apik2).
@@ -81,7 +81,6 @@ export const horseHandlers = [
           breedingCooldownEndsAt: null,
           inFoal: false,
           pendingStudRequest: null,
-          latestEvent: null,
           firstPlaceWins: 0,
           hasChampionship: false,
         },
@@ -133,7 +132,6 @@ export const horseHandlers = [
           breedingCooldownEndsAt: null,
           inFoal: false,
           pendingStudRequest: null,
-          latestEvent: null,
           firstPlaceWins: 0,
           hasChampionship: false,
         },

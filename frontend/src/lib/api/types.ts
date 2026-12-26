@@ -277,19 +277,9 @@ export interface HorseSummary extends SimpleHorseStats {
   inFoalSinceDate?: string | null;
   pregnancySireId?: number | null;
   pregnancyFeedingsByTier?: Record<string, number>;
-  // Equoria-55bo.5: lightweight most-recent competition result, attached by
-  // the list serializer (one batched query, no N+1). No page reads it.
-  // Explicit null when the horse has no competition history.
-  latestEvent?: {
-    type: 'competition';
-    showName: string;
-    discipline: string;
-    placement: number | null;
-    date: string | null;
-  } | null;
   // Equoria-55bo.6: real per-horse championship signal, derived by the list
   // serializer from the horse's actual 1st-place CompetitionResult rows
-  // (counted in the same batched query as latestEvent, no N+1). Drives the
+  // (counted in one batched query, no N+1). Drives the
   // gold edge of a champion's card on the stable page (Spec 11.3.13).
   // NOT a hardcoded "featured" flag — hasChampionship === firstPlaceWins > 0.
   firstPlaceWins?: number;

@@ -29,7 +29,7 @@ function countStableHomeReads(): () => number {
   server.use(
     http.get('*/api/v1/stable-home', () => {
       reads += 1;
-      return ok({ openings: [], breedableMareIds: [], enteredShows: [] });
+      return ok({ breedableMareIds: [], enteredShows: [] });
     })
   );
   return () => reads;

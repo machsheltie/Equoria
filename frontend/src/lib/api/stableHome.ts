@@ -8,18 +8,6 @@
 
 import { apiClient } from '../http/apiClient.js';
 
-/** One stall opening: a standout from last night, or a resident with no rank. */
-export interface StableHomeOpening {
-  id: number;
-  name: string;
-  sex: string | null;
-  age: number;
-  breed: string | null;
-  imageUrl: string | null;
-  rank: number | null;
-  points: number | null;
-}
-
 /** A show still to run that the player has entered. */
 export interface StableHomeEnteredShow {
   showId: number;
@@ -35,8 +23,7 @@ export interface StableHomeEnteredShow {
 }
 
 export interface StableHome {
-  openings: StableHomeOpening[];
-  /** The player's mares that can be bred tonight: the slate's Breedable Mares. */
+  /** The player's mares that can be bred tonight, for the old Breedable Mares links. */
   breedableMareIds: number[];
   /** Soonest first. */
   enteredShows: StableHomeEnteredShow[];

@@ -31,7 +31,7 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 const PREFIX = 'TestFixture-q4uem9-listfields';
 
 // The list item's keys before slice 6 (HORSE_LIST_SELECT + withHealth +
-// withAgeYears + the latest-event/championship fields): all must remain.
+// withAgeYears + the championship fields): all must remain.
 const existingListKeys = [
   'id',
   'name',
@@ -70,7 +70,6 @@ const existingListKeys = [
   'vetHealth',
   'displayedHealth',
   'ageYears',
-  'latestEvent',
   'firstPlaceWins',
   'hasChampionship',
 ];
