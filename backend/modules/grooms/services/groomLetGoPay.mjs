@@ -13,7 +13,11 @@ import {
   lockGroomsForPayTx,
   releaseGroomTx,
 } from './groomEngagementService.mjs';
-import { recordUnpaidWeekTx, settleGroomWeekTx } from './groomFeeArrearsService.mjs';
+import {
+  payWeekGivenBackTx,
+  recordUnpaidWeekTx,
+  settleGroomWeekTx,
+} from './groomFeeArrearsService.mjs';
 import { readOwedWeeks } from './groomFeeCollection.mjs';
 import { getPayWeekEnd, getPayWeekStart, getPreviousPayWeekStart } from './groomPayWeek.mjs';
 
@@ -24,7 +28,8 @@ const insideWeek = payWeekStart => ({ gte: payWeekStart, lt: getPayWeekEnd(payWe
  *
  * The week that ended before `now` is settled first, as the job would, so letting go before the
  * job runs cancels nothing; without a notice, since the player is letting the groom go. A groom
- * already unpaid for an earlier week leaves by that settlement, debts written off.
+ * already unpaid for an earlier week leaves by that settlement, debts written off; not when a
+ * time-back gave the ended week back: it is let go and keeps the older debt.
  *
  * @param {Object} tx - Prisma transaction client; this must be its first statement
  * @param {{groomId: number, userId: string, now?: Date}} params
@@ -62,8 +67,8 @@ export async function letGroomGoTx(tx, { groomId, userId, now = new Date() }) {
 /**
  * Does this player, hiring the groom back, owe the week that just ended? Only when they let the
  * groom go during or after it, having had it since before it began, and nothing says otherwise:
- * no hire inside the week (that hire paid it), no record of the week already, and no older week
- * owed (the groom could not work in it).
+ * no hire inside the week (that hire paid it), no record of the week already, no time-back that
+ * gave the week back, and no older week owed (the groom could not work in it).
  */
 async function owesEndedWeekTx(tx, { groom, userId, endedWeek }) {
   const heldIntoIt = await tx.groomEngagement.findFirst({
@@ -92,7 +97,7 @@ async function owesEndedWeekTx(tx, { groom, userId, endedWeek }) {
     },
     select: { id: true },
   });
-  if (hiredInsideIt || recorded) {
+  if (hiredInsideIt || recorded || (await payWeekGivenBackTx(tx, endedWeek))) {
     return false;
   }
   const older = await readOwedWeeks(tx, { userId, groomIds: [groom.id], payWeekStart: endedWeek });

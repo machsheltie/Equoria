@@ -157,6 +157,12 @@ async function keepsPayingTx(tx, riderId, userId, payWeekStart) {
   );
 }
 
+/** Did an outage time-back give this pay week back? Then nobody owes it (Equoria-xylza). */
+async function weekGivenBackTx(tx, payWeekStart) {
+  const week = { start: payWeekStart, end: getRiderPayWeekEnd(payWeekStart) };
+  return weekGivenBack(await appliedTimeBackWindows(week.start, tx), week);
+}
+
 const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
 
 /**
@@ -275,7 +281,7 @@ async function graceTx(tx, { rider, userId, payWeekStart, notify }) {
  * Settle one ended pay week for one rider: the one definition, used by the weekly job, the
  * owner's re-run and letting go. The caller holds the locks (lockRiderForWeekEndTx) and passes
  * the locked row. Takes no money. A week already paid or already recorded is left alone, so a
- * late, repeated or overlapping run changes nothing.
+ * late, repeated or overlapping run changes nothing. So is a week a time-back gave back.
  *
  * @param {Object} tx
  * @param {{ rider: Object|null, riderId: number, userId: string, payWeekStart: Date,
@@ -312,24 +318,21 @@ async function settleLockedRiderTx(
   if (hiredAfterPayWeek(rider, payWeekStart)) {
     return { outcome: 'hiredThatWeek', payload: null };
   }
+  if (await weekGivenBackTx(tx, payWeekStart)) {
+    // Nothing is owed for it. A mark a time-back moved onto this very week keeps its record.
+    if (rider.feeUnpaidSince?.getTime() === payWeekStart.getTime()) {
+      const status = riderArrearsWrittenOffStatus;
+      await recordUnpaidWeekTx(tx, { rider, userId, payWeekStart, status });
+    }
+    return { outcome: 'alreadySettled', payload: null };
+  }
   if (rider.feeUnpaidSince === null) {
     const { payload, noticeId } = await graceTx(tx, { rider, userId, payWeekStart, notify });
     return { outcome: 'cannotRide', payload, noticeId };
   }
-  if (rider.feeUnpaidSince.getTime() === payWeekStart.getTime()) {
-    // Marked for this very week with no row for it: a time-back moved an older week's mark here.
-    // This week went unpaid as well, so it is owed too, as for a groom, unless the time-back gave
-    // this very week back. The rider stays: the mark is not from an earlier week.
-    const week = { start: payWeekStart, end: getRiderPayWeekEnd(payWeekStart) };
-    const free = weekGivenBack(await appliedTimeBackWindows(week.start, tx), week);
-    await recordUnpaidWeekTx(tx, {
-      rider,
-      userId,
-      payWeekStart,
-      status: free ? riderArrearsWrittenOffStatus : riderArrearsOwedStatus,
-    });
-    return { outcome: free ? 'alreadySettled' : 'stillUnpaid', payload: null };
-  }
+  // Marked for this very week with no row for it (a time-back moved an older week's mark here): it
+  // went unpaid as well, so it is owed too, as for a groom. The rider stays: the mark is not from
+  // an earlier week.
   const mayLeave = allowLeave && hasFullUnpaidRiderWeek(rider.feeUnpaidSince, payWeekStart);
   if (mayLeave && !(await keepsPayingTx(tx, riderId, userId, payWeekStart))) {
     const payload = await leaveTx(tx, { rider, userId, payWeekStart, notify, now });
@@ -525,7 +528,7 @@ export async function letRiderGoTx(tx, { riderId, userId, now = new Date() }) {
  *
  * A week the player let the rider go in, unpaid, becomes owed only when they hire it back in
  * the very next week and nobody paid the rider for it: they gave nothing up. After longer they
- * did, and owe nothing for it.
+ * did, and owe nothing for it. Nor do they for a week a time-back gave back.
  *
  * @param {Object} tx
  * @param {{riderId: number, userId: string, payWeekStart: Date}} params - the hire's pay week
@@ -533,7 +536,9 @@ export async function letRiderGoTx(tx, { riderId, userId, now = new Date() }) {
  */
 export async function riderDebtOnHireTx(tx, { riderId, userId, payWeekStart }) {
   const weekBefore = getPreviousRiderPayWeekStart(payWeekStart);
-  if (!(await paidForWeekTx(tx, riderId, weekBefore))) {
+  const free =
+    (await paidForWeekTx(tx, riderId, weekBefore)) || (await weekGivenBackTx(tx, weekBefore));
+  if (!free) {
     await tx.riderSalaryPayment.updateMany({
       where: {
         riderId,

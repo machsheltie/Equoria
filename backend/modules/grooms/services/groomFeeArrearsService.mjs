@@ -42,6 +42,7 @@ import {
   releaseGroomTx,
 } from './groomEngagementService.mjs';
 import { getPayWeekEnd, getPayWeekStart, isInPayWeek, payWeekKey } from './groomPayWeek.mjs';
+import { appliedTimeBackWindows, weekGivenBack } from '../../staff/index.mjs';
 
 /** The status of the row that records the week a groom left for not being paid. */
 const leftUnpaidStatus = 'terminatedNonPayment';
@@ -193,10 +194,21 @@ async function markUnpaidTx(tx, { groom, userId, payWeekStart }) {
 }
 
 /**
+ * Did an outage time-back give this pay week back? Then nobody owes it (Equoria-xylza).
+ * @param {Object} tx
+ * @param {Date} payWeekStart
+ * @returns {Promise<boolean>}
+ */
+export async function payWeekGivenBackTx(tx, payWeekStart) {
+  const week = { start: payWeekStart, end: getPayWeekEnd(payWeekStart) };
+  return weekGivenBack(await appliedTimeBackWindows(week.start, tx), week);
+}
+
+/**
  * Settle one ended pay week for one groom: the one definition, used by the weekly job, the
  * owner's re-run and letting go. The caller holds the locks and passes the locked row. Takes no
  * money. A week already paid or settled is left alone, so a late, repeated or overlapping run
- * changes nothing.
+ * changes nothing. So is a week an outage time-back gave back: nothing came due in it.
  *
  * @param {Object} tx
  * @param {{groom: Object, userId: string, payWeekStart: Date, lettingGo?: boolean, now?: Date}}
@@ -225,6 +237,9 @@ export async function settleGroomWeekTx(
     select: { status: true },
   });
   if (rows.some(row => closedWeekStatuses.includes(row.status))) {
+    return nothingDone('alreadySettled');
+  }
+  if (await payWeekGivenBackTx(tx, payWeekStart)) {
     return nothingDone('alreadySettled');
   }
   // Before the next check: a groom unpaid since an earlier week leaves even when this week's
