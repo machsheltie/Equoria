@@ -19,6 +19,10 @@ import {
 } from '../services/appearanceGenomeRecord.mjs';
 import { createEmptyAppearanceGenome, validateAppearanceGenome } from '../services/appearanceGenome.mjs';
 import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
+import { breedFoalGenes } from '../services/appearanceFoalGenes.mjs';
+import { genericDefaults } from '../services/genotypeGenerationService.mjs';
+import { splitAlleles } from '../services/allelePairRules.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const linked = { E_Extension: 'E/e', TO_Tobiano: 'TO/to' };
 const row = (id, colorGenotype, extra = {}) => ({ id, sex: 'Mare', colorGenotype, appearanceGenome: null, ...extra });
@@ -145,4 +149,91 @@ describe('a parent that cannot be used is refused, never thrown', () => {
   ])('%s', (_what, parent, reason) => {
     expect(readyParentGenome(parent)).toMatchObject({ status: 'refused', reason });
   });
+});
+
+/**
+ * Two Eden White genes in one old pair came one from each parent, like two W genes
+ * (Equoria-lmzh8), so they sit on opposite copies and a foal never gets both.
+ */
+describe('a parent with two stored Eden White genes', () => {
+  const genesOf = EDXW => ({ ...genericDefaults, E_Extension: 'E/E', EDXW });
+  const bothSpellings = pairs => pairs.flatMap(pair => [pair, pair.split('/').reverse().join('/')]);
+  const variantsOf = pair => splitAlleles(pair).map(allele => `HPS5_${allele}`);
+  const oneOnEachCopy = pair =>
+    variantsOf(pair)
+      .sort()
+      .map(id => [id]);
+
+  const expectOppositeCopies = pair => {
+    for (let id = 1; id <= 20; id++) {
+      const ready = readyParentGenome(row(id, genesOf(pair)));
+      expect(ready.status).toBe('ready');
+      expect(copiesOf(ready, 'ECA7').sort()).toEqual(oneOnEachCopy(pair));
+    }
+  };
+
+  it.each(bothSpellings(['EDXW1/EDXW2', 'EDXW2/EDXW3']))('%s: one gene on each copy', expectOppositeCopies);
+
+  // A guard: this pair already came out this way, because both genes are born in two copies.
+  it.each(bothSpellings(['EDXW1/EDXW3']))('%s: one gene on each copy, as before', expectOppositeCopies);
+
+  it.each(bothSpellings(['EDXW1/EDXW2', 'EDXW2/EDXW3']))('%s: hands on one of the two, never both', pair => {
+    const sire = row(100, genesOf('n/n'), { sex: 'Stallion' });
+    const edenOf = genes =>
+      splitAlleles(genes.EDXW)
+        .filter(allele => allele !== 'n')
+        .sort()
+        .join('+') || 'none';
+    for (let id = 1; id <= 12; id++) {
+      const dam = row(id, genesOf(pair));
+      const rng = seededRng(id);
+      const born = Array.from({ length: 60 }, () => {
+        const result = breedFoalGenes({
+          sire,
+          dam,
+          foalSex: 'Filly',
+          breedName: null,
+          breedGeneticProfile: null,
+          rng,
+        });
+        expect(result).toMatchObject({ status: 'bred' });
+        return edenOf(projectLegacyColorGenotype(result.genome).colorGenotype);
+      });
+      // A crossover between the two genes gives a foal neither, so those foals are left out here.
+      const handedOn = [...new Set(born)].filter(genes => genes !== 'none').sort();
+      expect(handedOn).toEqual(splitAlleles(pair).sort());
+    }
+  });
+
+  it('keeps its own row as it was', () => {
+    const parent = row(1, genesOf('EDXW1/EDXW2'));
+    parent.appearanceGenome = buildAppearanceGenomeRecord(parent.colorGenotype, parent.sex);
+    const before = JSON.parse(JSON.stringify(parent));
+    expect(readyParentGenome(parent)).toMatchObject({ status: 'ready', source: 'stored' });
+    expect(parent).toEqual(before);
+  });
+
+  it.each(bothSpellings(['EDXW1/EDXW2', 'EDXW2/EDXW3']))(
+    '%s with only one copy known: the other gene goes on the opposite copy',
+    pair => {
+      const [known, open] = variantsOf(pair);
+      const genome = createEmptyAppearanceGenome({ sexChromosomes: 'XX' });
+      genome.migrationProvenance = 'inherited';
+      genome.chromosomes.ECA7 = {
+        copies: [
+          { copyId: 'A', phasedVariants: [call(known, 'DIRECT')] },
+          { copyId: 'B', phasedVariants: [] },
+        ],
+        unphasedCalls: [{ variantId: open, dosage: 1, ...registryCallRepresentation(open) }],
+        phaseResolution: 'UNRESOLVED',
+      };
+      const built = buildGenomeNativeRecord(genome);
+      expect(built.status).toBe('built');
+      for (let id = 1; id <= 12; id++) {
+        const ready = readyParentGenome(row(id, built.colorGenotype, { appearanceGenome: built.record }));
+        expect(ready).toMatchObject({ status: 'ready', source: 'stored' });
+        expect(copiesOf(ready, 'ECA7')).toEqual([[known], [open]]);
+      }
+    },
+  );
 });
