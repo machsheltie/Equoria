@@ -114,7 +114,8 @@ const longestNames = [
 ];
 
 /* 640 to 768 px: where the panel changes from two columns to four. */
-for (const width of [320, 390, 412, 640, 685, 700, 720, 740, 768, 1366]) {
+/* 393 px is a common phone; two columns start above 416 px. */
+for (const width of [320, 375, 390, 393, 412, 417, 430, 640, 685, 700, 720, 740, 768, 1366]) {
   test(`every breed and color is read in full once chosen at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });

@@ -5,20 +5,25 @@
  * ("Public or Pr"), the third tab ran past the strip, and "At stud" dropped to a
  * new line under a blank band. 24.5em takes in phones up to 390px wide. Each
  * selector has two classes, so it beats the one utility class it replaces.
+ *
+ * The filters stay in one column longer, up to 26em (416px): at 393px, a common
+ * phone, two columns split the last letter of the longest one-word breed.
  */
 @media (max-width: 24.5em) {
   .horse-market .market-choices {
     row-gap: 0;
   }
 
-  .horse-market .market-filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .horse-market .market-tabs {
     flex-wrap: wrap;
     /* No gap between tabs, so all three stay on one line at 390px. */
     column-gap: 0;
+  }
+}
+
+@media (max-width: 26em) {
+  .horse-market .market-filters {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
