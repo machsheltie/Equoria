@@ -16,6 +16,7 @@
 -- a marked leg and the star share are kept. Shared marking code decides the exact shape of a star
 -- or coronet, and is not changed here.
 -- Not gaited. Default discipline Combined Driving.
+-- No Rabicano (Equoria-zdn5o, owner rulings Q-DESK-680 and Q-DESK-760): no pure-breed evidence.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Arabo-Friesian', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -73,7 +74,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.10,
     "flaxen": 0.00,
     "pangare": 0.03,
-    "rabicano": 0.03
+    "rabicano": 0.00
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,

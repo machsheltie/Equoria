@@ -3,6 +3,7 @@
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 -- Hair starting values (Equoria-8xxnf.16.1): sourced game estimates, never shown to players.
+-- No Rabicano (Equoria-zdn5o, owner rulings Q-DESK-680 and Q-DESK-760): no pure-breed evidence.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Friesian', 'Dressage', $json${
   "allowedAlleles": {
@@ -60,7 +61,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "sooty": 0.10,
     "flaxen": 0.00,
     "pangare": 0.03,
-    "rabicano": 0.03
+    "rabicano": 0.00
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
