@@ -26,6 +26,7 @@ import { HorseSaleRow } from './HorseSaleRow';
 import { ShopSaleRow } from './ShopSaleRow';
 import { StudNotifRow } from './StudNotifRow';
 import { ThemePrizeRow } from './ThemePrizeRow';
+import { PremiumTokensRow } from './PremiumTokensRow';
 import '@/styles/seasonalEvents.css';
 
 const StatGainRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
@@ -550,6 +551,8 @@ export const GameNotifRow: React.FC<{ notif: GameNotification }> = ({ notif }) =
       return <PlacingRow notif={notif} />;
     case 'themeShowPrize':
       return <ThemePrizeRow notif={notif} />;
+    case 'premiumTokens':
+      return <PremiumTokensRow notif={notif} />;
     default:
       return <UnknownNotifRow notif={notif} />;
   }

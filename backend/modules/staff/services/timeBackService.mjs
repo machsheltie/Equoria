@@ -115,6 +115,7 @@ const jobEffects = Object.freeze({
   staffPayCatchUp: 'Staff left unpaid stopped working or left. No wages were taken.',
   prestigeRankCatchUp: 'Horses may have been given Prestige ranks they had already earned.',
   breederStandings: 'Breeders may have been given a standing in a breed.',
+  membershipTokens: 'Premium members may have been given their monthly tokens.',
   hallOfFameRounds: 'Hall of Fame rounds were decided.',
   dailyNewsPosting: 'Daily news was posted.',
   emailOutboxDelivery: 'Staff ticket emails may have been sent.',

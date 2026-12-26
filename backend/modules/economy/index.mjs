@@ -44,6 +44,8 @@ export { assertShownPrice, PriceChangedError, sendPriceChanged } from './service
 // Equoria-ozsly: what each Premium level gives, and whether a player is Premium now.
 export { premiumLevels } from './membership/premiumLevels.mjs';
 export { readPremiumStatus } from './membership/services/premiumStatus.mjs';
+// Equoria-hoawb.2: members' monthly tokens, paid by the nightly job (services/jobs/membershipTokensJob.mjs).
+export { payMembershipTokens } from './membership/services/membershipTokens.mjs';
 // Equoria-7apqc: recognizing a purchase that is sent twice.
 export {
   findEarlierPurchase,

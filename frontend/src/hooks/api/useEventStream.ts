@@ -52,6 +52,7 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - clubVoteReopened       (clubVoteWithdrawal — your candidate left the club, Equoria-oxpp5)
  *   - shopGoodSold           (shelfPurchase — your piece sold from a World shop's shelf, Equoria-8o83w.2)
  *   - themeShowPrize         (themeShowPrize — your horse won a theme show and its piece, Equoria-4m2ca.7)
+ *   - premiumTokens          (membershipTokens — your monthly Premium Tokens came, Equoria-hoawb.2)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
@@ -94,6 +95,8 @@ export const sseEventNames = [
   'shopGoodSold',
   // Equoria-4m2ca.7: the player won a theme show; its piece is in the inventory.
   'themeShowPrize',
+  // Equoria-hoawb.2: the player was given Premium Tokens.
+  'premiumTokens',
 ] as const;
 
 /**

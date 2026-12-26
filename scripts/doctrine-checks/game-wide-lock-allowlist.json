@@ -1072,6 +1072,26 @@
       "reason": "Equoria-prcv0: premiumStatusOf(row, now): compares the dates of the row it is handed; no database."
     },
     {
+      "name": "payDueMembershipTokensTx",
+      "files": ["backend/modules/economy/membership/services/membershipTokens.mjs"],
+      "reason": "Equoria-hoawb.2: payDueMembershipTokensTx(tx, { userId, now }): pays the one member named, writing that player's token rows, membership count and notice only. The game-wide pass is payMembershipTokens, catalogued on its own."
+    },
+    {
+      "name": "dueTokenDays",
+      "files": ["backend/modules/economy/membership/services/membershipTokens.mjs"],
+      "reason": "Equoria-hoawb.2: dueTokenDays(row, now): works out the unpaid token days of the row it is handed; no database."
+    },
+    {
+      "name": "grantPremiumTokensTx",
+      "files": ["backend/modules/economy/services/premiumTokenLedgerService.mjs"],
+      "reason": "Equoria-hoawb.2: grantPremiumTokensTx(tx, { userId, ... }): writes at most one ledger row for the one player named."
+    },
+    {
+      "name": "findPremiumTokenEntry",
+      "files": ["backend/modules/economy/services/premiumTokenLedgerService.mjs"],
+      "reason": "Equoria-hoawb.2: findPremiumTokenEntry(client, { userId, operationKey }): reads one ledger row of the player named; no writes."
+    },
+    {
       "name": "recordStaffShowsTx",
       "files": ["backend/services/staffGrowthService.mjs"],
       "reason": "recordStaffShowsTx(tx, staffType, staffId, ...): grows one staff member."
@@ -1161,7 +1181,8 @@
         "backend/services/jobs/monthlyPresidentVotesJob.mjs",
         "backend/services/jobs/staffPayCatchUpJob.mjs",
         "backend/services/jobs/prestigeRankCatchUpJob.mjs",
-        "backend/services/jobs/breederStandingJob.mjs"
+        "backend/services/jobs/breederStandingJob.mjs",
+        "backend/services/jobs/membershipTokensJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },

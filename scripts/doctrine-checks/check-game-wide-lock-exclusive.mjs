@@ -226,6 +226,8 @@ export const allRowEntryPoints = [
   'runSeasonalThemeParades',
   // Club treasury weekly pay (Equoria-yu25a, Q-DESK-800): every club, as the job runs it.
   'runClubTreasuryWeeklyPay',
+  // Premium members' monthly tokens (Equoria-hoawb.2): every member, as the job runs it.
+  'runMembershipTokens',
   // The monthly President votes (Equoria-eg6wa.2): every club, as the job runs it.
   'runMonthlyPresidentVotes',
   // Trait reveal, as the nightly job runs it.
@@ -284,6 +286,8 @@ export const scopableEntryPoints = {
   claimDueEmails: /\bkeys\b/,
   // Equoria-yu25a: every club's weekly pay unless handed the clubs.
   payClubTreasuryWeeks: /\bclubIds\b/,
+  // Equoria-hoawb.2: every Premium member's monthly tokens unless handed the players.
+  payMembershipTokens: /\buserIds\b/,
   // Equoria-eg6wa.2: every club's monthly President vote unless handed the clubs.
   openMonthlyPresidentVotes: /\bclubIds\b/,
   // Equoria-jyf8c.5: every horse's missing Prestige ranks, unless handed the horses; the nightly
