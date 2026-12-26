@@ -150,8 +150,8 @@ describe('a live connection while the server cannot read sign-ins', () => {
     }
   }, 60_000);
 
-  it('is not opened when the check at its opening fails', async () => {
-    const { user, accessToken, familyId } = await signedInPlayer();
+  /** A stream whose opening check has to read the held table. */
+  async function openWhileHeld({ accessToken, familyId }) {
     const held = Promise.withResolvers();
     const between = express();
     const forgetAndHold = async (_req, _res, next) => {
@@ -163,7 +163,26 @@ describe('a live connection while the server cannot read sign-ins', () => {
     between.get('/health', (_req, res) => res.sendStatus(200));
     const server = await serve(between);
     const stream = liveUpdates.open(server, accessToken, '/stream');
-    const barrier = await held.promise;
+    return { server, stream, barrier: await held.promise };
+  }
+
+  it('is not opened when its sign-in ends while that is being read', async () => {
+    const player = await signedInPlayer();
+    const { stream, barrier } = await openWhileHeld(player);
+    try {
+      await barrier.waitForQueued(1);
+      // What every change that ends sessions calls. The read still finds the row.
+      forgetSessions([player.familyId]);
+    } finally {
+      await barrier.release();
+    }
+    expect(await stream.answered).toBe(401);
+    expect(userListenerCount(player.user.id)).toBe(0);
+  }, 60_000);
+
+  it('is not opened when the check at its opening fails', async () => {
+    const player = await signedInPlayer();
+    const { server, stream, barrier } = await openWhileHeld(player);
     try {
       await cancelQueuedRead(barrier);
       expect(await stream.answered).toBe(503);
@@ -176,7 +195,7 @@ describe('a live connection while the server cannot read sign-ins', () => {
       message: 'The server could not check your sign-in just now, please retry in a moment.',
       status: 'error',
     });
-    expect(userListenerCount(user.id)).toBe(0);
+    expect(userListenerCount(player.user.id)).toBe(0);
     await expectServerAnswers(server);
   }, 60_000);
 });

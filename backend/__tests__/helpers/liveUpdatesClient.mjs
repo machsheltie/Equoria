@@ -35,7 +35,7 @@ export function createLiveUpdatesClient() {
    * answered, or with null when the connection ended before that.
    */
   function open(server, accessToken, path = '/api/v1/events/stream') {
-    const stream = { closed: false, text: '', status: null };
+    const stream = { closed: false, wasCut: false, text: '', status: null };
     const request = http.get({
       host: '127.0.0.1',
       port: server.address().port,
@@ -55,6 +55,7 @@ export function createLiveUpdatesClient() {
         // A cut connection raises one; `closed` is what the tests read.
         response.on('error', () => {});
         response.on('close', () => {
+          stream.wasCut = !response.complete;
           stream.closed = true;
         });
         resolve(stream.status);

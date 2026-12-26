@@ -18,6 +18,8 @@
  * every path that ends a family evicts it at once, in this module and in the
  * password, email-change and conduct code (forgetSessionsOfUser), and an answer
  * still being read at that moment is not kept (Equoria-4f8ul).
+ * The same two calls close the live-updates connections of what they forget
+ * (watchSession, Equoria-hbgar), so they are for sessions that really ended.
  *
  * Lock order (Equoria-5mp0l): the player's User row first, then token rows.
  * A sign-in, a renewal and every change that ends sessions (password reset or
@@ -61,6 +63,8 @@ const sessionOpenCacheTtlMs = 30_000;
 const sessionOpenCache = new Map();
 /** Raised whenever sessions are forgotten; see isSessionOpen. */
 let endings = 0;
+/** One { userId, familyId, onEnd } per open live-updates connection. */
+const watchedSessions = new Set();
 
 /** A refresh-token row that can still be renewed. */
 const liveTokenWhere = () => ({
@@ -72,10 +76,11 @@ const liveTokenWhere = () => ({
 /**
  * Is this sign-in still open? True while its family has a live refresh token.
  * Read through a 30s cache; a lookup error propagates (the caller fails closed).
+ * `fresh` reads the database whatever is cached, and caches what it finds.
  */
-export async function isSessionOpen(familyId, userId) {
+export async function isSessionOpen(familyId, userId, { fresh = false } = {}) {
   const entry = sessionOpenCache.get(familyId);
-  if (entry && entry.expiresAt > Date.now() && entry.userId === userId) {
+  if (!fresh && entry && entry.expiresAt > Date.now() && entry.userId === userId) {
     return entry.open;
   }
   // Equoria-4f8ul: a session that ends while this read is under way may still
@@ -92,17 +97,56 @@ export async function isSessionOpen(familyId, userId) {
   return open;
 }
 
-/** Forget cached answers for families that were just ended. */
-export function forgetSessions(familyIds) {
-  endings += 1;
-  for (const familyId of familyIds) {
-    sessionOpenCache.delete(familyId);
+/**
+ * Be told once when a session ends (Equoria-hbgar). Held in memory only: no
+ * database connection is kept for it.
+ *
+ * @param {{ userId: string, familyId?: string }} session without a family, only
+ *   the end of all the player's sessions is told
+ * @param {() => void} onEnd
+ * @returns {() => void} stops watching
+ */
+export function watchSession({ userId, familyId }, onEnd) {
+  const entry = { userId, familyId, onEnd };
+  watchedSessions.add(entry);
+  return () => {
+    watchedSessions.delete(entry);
+  };
+}
+
+/**
+ * Tell the watched sessions that match. One end can be announced twice
+ * (endNowAndUnderLock), so an entry goes before it is told; and one that fails
+ * must not fail the change that ended the session.
+ */
+function endWatched(matches) {
+  for (const entry of [...watchedSessions].filter(matches)) {
+    watchedSessions.delete(entry);
+    try {
+      entry.onEnd();
+    } catch (error) {
+      logger.warn(`[sessions] A live connection did not close: ${error.message}`);
+    }
   }
 }
 
 /**
- * Forget every cached answer about one player. For a change that ends all of
- * the player's sessions; call it after the change has committed.
+ * Forget cached answers for families that were just ended, and close their live
+ * connections, whoever's they are. Call it after the end has committed.
+ */
+export function forgetSessions(familyIds) {
+  endings += 1;
+  const ended = new Set(familyIds);
+  for (const familyId of ended) {
+    sessionOpenCache.delete(familyId);
+  }
+  endWatched(entry => ended.has(entry.familyId));
+}
+
+/**
+ * Forget every cached answer about one player and close all their live
+ * connections. For a change that ends all of the player's sessions; call it
+ * after the change has committed.
  */
 export function forgetSessionsOfUser(userId) {
   endings += 1;
@@ -111,6 +155,7 @@ export function forgetSessionsOfUser(userId) {
       sessionOpenCache.delete(familyId);
     }
   }
+  endWatched(entry => entry.userId === userId);
 }
 
 /**

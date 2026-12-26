@@ -13,6 +13,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from
 import bcrypt from 'bcryptjs';
 import express from 'express';
 import { readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import app from '../../../app.mjs';
@@ -21,7 +22,7 @@ import { authenticateToken } from '../../../middleware/auth.mjs';
 import { streamUserEvents } from '../../../modules/events/controllers/eventStreamController.mjs';
 import { getActiveConnectionMetrics, userListenerCount } from '../../../services/eventBus.mjs';
 import { createNotification } from '../../../utils/notificationService.mjs';
-import { endSession } from '../../../utils/sessionFamilies.mjs';
+import { endSession, watchSession } from '../../../utils/sessionFamilies.mjs';
 import { hashRefreshToken } from '../../../utils/tokenRotationService.mjs';
 import { createCleanupTracker } from '../../helpers/failLoudCleanup.mjs';
 import { closeServer, createLiveUpdatesClient, holdsWithin, listen } from '../../helpers/liveUpdatesClient.mjs';
@@ -39,6 +40,7 @@ const ORIGIN = 'http://localhost:3000';
 const PASSWORD = 'PlayerPassword123!';
 const newPassword = 'RescuedPass9!x';
 const promptlyMs = 2_000;
+const busyRowMs = 5_500;
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('streamend');
@@ -210,6 +212,8 @@ describe('a live connection closes when its sign-in ends', () => {
     expect((await logOut()).status).toBe(200);
 
     await expectClosed(user, [phone.stream], 1);
+    // Cut, not finished: a finished answer is timed as one long request.
+    expect(phone.stream.wasCut).toBe(true);
     await expectStays(user, laptop.stream);
   }, 30_000);
 
@@ -298,17 +302,44 @@ describe('a live connection closes when its sign-in ends', () => {
       barrierClient,
       tx => tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR NO KEY UPDATE`,
     );
-    let answer;
+    let isAnswered = false;
+    let loggingOut;
     try {
-      const loggingOut = Promise.resolve(logOut());
+      loggingOut = Promise.resolve(logOut()).finally(() => {
+        isAnswered = true;
+      });
       await barrier.waitForQueued(1);
       await expectClosed(user, [phone.stream]);
-      answer = await loggingOut;
+      expect(isAnswered).toBe(false);
+      // Longer than a transaction may wait for the row.
+      await sleep(busyRowMs);
     } finally {
       await barrier.release();
     }
-    expect(answer.status).toBe(503);
+    expect((await loggingOut).status).toBe(503);
   }, 60_000);
+
+  it('whatever another connection of the same sign-in does, and the log-out is answered', async () => {
+    const user = await makePlayer();
+    const session = await signIn(user);
+    let told = 0;
+    const stopWatching = watchSession({ userId: user.id, familyId: session.familyId }, () => {
+      told += 1;
+      throw new Error('this connection cannot be closed');
+    });
+    try {
+      const stream = await openStream(user, session.accessToken);
+      const logOut = await prepareLogOut(session);
+
+      expect((await logOut()).status).toBe(200);
+
+      await expectClosed(user, [stream]);
+      // A log-out announces its end twice; each connection hears it once.
+      expect(told).toBe(1);
+    } finally {
+      stopWatching();
+    }
+  }, 30_000);
 
   it('at a later check when its row is gone without a word to the server', async () => {
     process.env.SSE_HEARTBEAT_MS = '20';
