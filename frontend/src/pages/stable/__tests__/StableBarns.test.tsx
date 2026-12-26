@@ -218,7 +218,10 @@ describe('making a barn', () => {
     await user.click(button('New Barn'));
     const name = screen.getByRole('textbox', { name: 'Name your new barn' });
     expect(name).toHaveFocus();
-    expect(name).toHaveAttribute('maxlength', '40');
+    // Equoria-usyx5: the box no longer uses maxlength, which counts an emoji as two.
+    await user.paste('n'.repeat(41));
+    expect(name).toHaveValue('n'.repeat(40));
+    await user.clear(name);
     expect(button('Create Barn')).toBeDisabled();
     await user.type(name, '   ');
     expect(button('Create Barn')).toBeDisabled();
