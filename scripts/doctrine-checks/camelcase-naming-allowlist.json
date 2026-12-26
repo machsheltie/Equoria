@@ -39,6 +39,7 @@
     }
   ],
   "tokens": {
+    "__REACT_DEVTOOLS_GLOBAL_HOOK__": "React DOM's DevTools global hook name, used to observe committed query errors in the session renewal browser test (Equoria-9rwq7)",
     "tool_name": "Claude Code hook-input JSON field (external contract read by .claude/hooks/warn-noisy-command; backend/__tests__/warnNoisyCommand.test.mjs feeds it)",
     "tool_input": "Claude Code hook-input JSON field (external contract read by .claude/hooks/warn-noisy-command; backend/__tests__/warnNoisyCommand.test.mjs feeds it)",
     "get_dmmf": "export of Prisma's schema WebAssembly module that parses a schema into its DMMF (time-back schema parity test, Equoria-89c8x)",
