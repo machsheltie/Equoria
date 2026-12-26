@@ -413,9 +413,7 @@ export async function checkVerificationStatus(userId) {
     logger.info('[EmailVerification] Verification status check', {
       userId,
       emailVerified: user.emailVerified,
-      emailVerifiedAtType: typeof user.emailVerifiedAt,
-      emailVerifiedAtValue: user.emailVerifiedAt,
-      verifiedAtResult: verifiedAt,
+      verifiedAt,
     });
 
     return {

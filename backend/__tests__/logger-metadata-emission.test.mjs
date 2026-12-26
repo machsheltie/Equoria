@@ -154,7 +154,11 @@ describe('logger transport output preserves metadata (21R-OBS-1)', () => {
   it('serializes shared metadata on each branch', () => {
     const timestamp = new Date('2026-12-22T12:00:00.000Z');
     const shared = [{ timestamp }];
-    logger.info('[Test] shared metadata', { first: shared, second: shared, timestamp });
+    logger.info('[Test] shared metadata', {
+      first: shared,
+      second: shared,
+      sharedTimestamp: timestamp,
+    });
 
     expect(capturedLines).toHaveLength(1);
     const timestampText = timestamp.toISOString();
@@ -162,7 +166,7 @@ describe('logger transport output preserves metadata (21R-OBS-1)', () => {
       JSON.stringify({
         first: [{ timestamp: timestampText }],
         second: [{ timestamp: timestampText }],
-        timestamp: timestampText,
+        sharedTimestamp: timestampText,
       }),
     );
   });

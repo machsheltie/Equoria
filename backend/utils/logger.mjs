@@ -52,29 +52,31 @@ function preprocessMetaValue(value, depth = 0, seen = new WeakSet()) {
   if (typeof value !== 'object') {
     return value;
   }
-  // Object / Array path. Circular detection: if we've seen this exact
-  // object reference earlier in the recursion, throw a TypeError matching
-  // JSON.stringify's "Converting circular structure to JSON" signature so
-  // buildMetaSuffix's catch falls through to the legacy unserializable
-  // marker — preserving the 21R-OBS-1 test contract for circular refs.
+  // A reference already on the current recursion path is a cycle.
+  // Match JSON.stringify's TypeError so buildMetaSuffix emits the legacy
+  // unserializable marker — preserving the 21R-OBS-1 test contract for circular refs.
   if (seen.has(value)) {
     throw new TypeError('Converting circular structure to JSON');
   }
   seen.add(value);
-  if (Array.isArray(value)) {
-    return value.map(v => preprocessMetaValue(v, depth + 1, seen));
+  try {
+    if (Array.isArray(value)) {
+      return value.map(v => preprocessMetaValue(v, depth + 1, seen));
+    }
+    // Plain objects only — leave Buffer / Date / Map / Set untouched so
+    // JSON.stringify's normal serialisation rules apply.
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== null && proto !== Object.prototype) {
+      return value;
+    }
+    const out = {};
+    for (const k of Object.keys(value)) {
+      out[k] = preprocessMetaValue(value[k], depth + 1, seen);
+    }
+    return out;
+  } finally {
+    seen.delete(value);
   }
-  // Plain objects only — leave Buffer / Date / Map / Set untouched so
-  // JSON.stringify's normal serialisation rules apply.
-  const proto = Object.getPrototypeOf(value);
-  if (proto !== null && proto !== Object.prototype) {
-    return value;
-  }
-  const out = {};
-  for (const k of Object.keys(value)) {
-    out[k] = preprocessMetaValue(value[k], depth + 1, seen);
-  }
-  return out;
 }
 
 function buildMetaSuffix(meta, message) {
