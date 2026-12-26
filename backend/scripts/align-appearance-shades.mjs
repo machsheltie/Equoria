@@ -20,13 +20,19 @@
  *   - Sooty, pangare, flaxen: on the side of the expression score the coat
  *     shows, only where the breed's average is `derived`. A foal's new value is
  *     drawn around its parents' average, any other horse's around its breed's.
+ *     The parents count as they are once THEY are corrected, worked out from the
+ *     seed whether or not that is written yet. So a dry run plans what a real
+ *     run stores, a stopped run can be repeated, and the order of the horse
+ *     numbers does not matter.
  *
  *   - A new value that still does not fit is not written: the horse is listed.
  *     So is a horse whose record or pigment block is missing, quarantined or
- *     unreadable, and one that changed while the script ran.
+ *     unreadable, one that changed while the script ran, and one that is its own
+ *     ancestor and needs its parents for the correction.
  *   - Only `appearanceTendencies` is written, and in it only what was wrong;
  *     blocks this code cannot read are kept as stored. Each write is one
- *     id-scoped UPDATE in a transaction, guarded by everything it was made from.
+ *     id-scoped UPDATE in a transaction, guarded by everything of the horse's own
+ *     and its breed's that it was made from (its parents' records are not).
  *
  * The seed: this code is public and a draw follows from the horse's number, so
  * `--seed=<text>` makes it secret. Use the SAME long random text for every
@@ -79,6 +85,7 @@ const problemLists = [
   'quarantinedIds',
   'unreadableIds',
   'unreachableIds',
+  'pedigreeLoopIds',
   'changedDuringRunIds',
   'failedIds',
 ];
@@ -138,17 +145,43 @@ function wrongParts({ values, pigment }, coat) {
   return wrong;
 }
 
-/** The parents' stored records, read now (a parent may have been corrected earlier in this run). */
-async function readParentRecords(client, { sireId, damId }) {
-  if (!Number.isInteger(sireId) || !Number.isInteger(damId)) {
-    return null;
-  }
-  const rows = await client.$queryRaw`
-    SELECT id AS "parentId", "appearanceTendencies"::text AS "tendenciesText"
-    FROM horses WHERE id = ANY(${[sireId, damId]}::int[])
+const hasBothParents = ({ sireId, damId }) => Number.isInteger(sireId) && Number.isInteger(damId);
+
+/** True when the horse is its own ancestor, whatever the hidden records say (UNION ends the loop). */
+async function isOwnAncestor(client, horseId) {
+  const [{ isLooped }] = await client.$queryRaw`
+    WITH RECURSIVE ancestors(id) AS (
+      SELECT parent.id FROM horses h
+      CROSS JOIN LATERAL (VALUES (h."sireId"), (h."damId")) AS parent(id)
+      WHERE h.id = ${horseId} AND parent.id IS NOT NULL
+      UNION
+      SELECT parent.id FROM ancestors a
+      JOIN horses h ON h.id = a.id
+      CROSS JOIN LATERAL (VALUES (h."sireId"), (h."damId")) AS parent(id)
+      WHERE parent.id IS NOT NULL
+    )
+    SELECT EXISTS (SELECT 1 FROM ancestors WHERE id = ${horseId}) AS "isLooped"
   `;
-  const recordOf = id => parsed(rows.find(row => row.parentId === id)?.tendenciesText);
-  const parents = { sireTendencies: recordOf(sireId), damTendencies: recordOf(damId) };
+  return isLooped;
+}
+
+/**
+ * Both parents' records as this script leaves them, or null when either has none.
+ * A parent still to be corrected is planned here, its own parents first. That ends:
+ * a horse in a parent loop never asks for its parents. `family` holds the ancestors
+ * of one horse already planned, so an inbred pedigree is not walked twice.
+ */
+async function correctedParentRecords(client, { sireId, damId }, seed, family) {
+  const missing = [sireId, damId].filter(id => !family.has(id));
+  const rows = missing.length > 0 ? await readBatch(client, 0, missing.length, missing) : [];
+  for (const row of rows) {
+    // The sire's own family may have held the dam.
+    if (!family.has(row.id)) {
+      const { record } = await planOf(client, row, seed, family);
+      family.set(row.id, record ?? parsed(row.tendenciesText));
+    }
+  }
+  const parents = { sireTendencies: family.get(sireId), damTendencies: family.get(damId) };
   return Object.values(parents).every(
     record => readAppearanceTendencyRecord(record).state === 'current',
   )
@@ -157,13 +190,12 @@ async function readParentRecords(client, { sireId, damId }) {
 }
 
 /** New sooty, pangare and flaxen values for the wrong ones among them. */
-async function redrawShownTraits(client, horse, record, coat, wrong, drawId) {
+function redrawShownTraits(parents, record, coat, wrong, drawId) {
   const traits = shownTraits.filter(trait => wrong.includes(trait));
   if (traits.length === 0) {
     return {};
   }
   const { breedMeans, phenotype } = coat;
-  const parents = await readParentRecords(client, horse);
   if (parents) {
     const rng = seededTendencyRandom(drawId, 'shadeAlign');
     const { values } = withFlaggedTendencies(record, { ...parents, phenotype, breedMeans, rng });
@@ -190,13 +222,12 @@ function redrawBlackSpread(coat, drawId) {
 }
 
 /** The stored record with every wrong part drawn again. */
-async function redrawn(client, horse, record, coat, wrong, seed) {
-  const drawId = seededHorseId(seed, horse.id);
+function redrawn(parents, record, coat, wrong, drawId) {
   const next = {
     ...record,
     values: {
       ...record.values,
-      ...(await redrawShownTraits(client, horse, record, coat, wrong, drawId)),
+      ...redrawShownTraits(parents, record, coat, wrong, drawId),
     },
   };
   if (wrong.includes('blackBand')) {
@@ -235,13 +266,16 @@ function blockedList(read) {
   return status === 'current' ? null : `${status}Ids`;
 }
 
-/** Plan one horse: the record to write, or null when nothing is written. */
-async function planHorse(client, horse, seed, summary) {
+/**
+ * What the seed makes of one horse, the same before and after its parents are written.
+ * @returns {Promise<{ lists: string[], corrected: string[], record: object|null }>} the
+ *   lists it goes on, the parts put right, and the record to write (null: nothing to write)
+ */
+async function planOf(client, horse, seed, family) {
   const record = parsed(horse.tendenciesText);
   const blocked = blockedList(readAppearanceTendencyRecord(record));
   if (blocked) {
-    summary[blocked].push(horse.id);
-    return null;
+    return { lists: [blocked], corrected: [], record: null };
   }
   const [breedMeans, rabicano, pigmentPriorScores] = parsed(horse.breedDataText) ?? [];
   const coat = {
@@ -253,21 +287,36 @@ async function planHorse(client, horse, seed, summary) {
   };
   const wrong = wrongParts(record, coat);
   if (wrong.length === 0) {
-    summary.alreadyFits++;
-    return null;
+    return { lists: [], corrected: [], record: null };
   }
-  const next = await redrawn(client, horse, record, coat, wrong, seed);
+  let parents = null;
+  if (hasBothParents(horse) && wrong.some(part => shownTraits.includes(part))) {
+    if (await isOwnAncestor(client, horse.id)) {
+      return { lists: ['pedigreeLoopIds'], corrected: [], record: null };
+    }
+    parents = await correctedParentRecords(client, horse, seed, family);
+  }
+  const next = redrawn(parents, record, coat, wrong, seededHorseId(seed, horse.id));
   const unfit = wrongParts(next, coat);
-  if (unfit.length > 0) {
-    summary.unreachableIds.push(horse.id);
+  const corrected = wrong.filter(part => !unfit.includes(part));
+  return {
+    lists: unfit.length > 0 ? ['unreachableIds'] : [],
+    corrected,
+    record: corrected.length > 0 ? withoutUnfitParts(next, record, unfit) : null,
+  };
+}
+
+/** Plan and count one horse: the record to write, or null when nothing is written. */
+async function planHorse(client, horse, seed, summary) {
+  const { lists, corrected, record } = await planOf(client, horse, seed, new Map());
+  lists.forEach(list => summary[list].push(horse.id));
+  corrected.forEach(part => summary.corrected[part]++);
+  if (record !== null) {
+    summary.toWrite++;
+  } else if (lists.length === 0) {
+    summary.alreadyFits++;
   }
-  const fixed = wrong.filter(part => !unfit.includes(part));
-  if (fixed.length === 0) {
-    return null;
-  }
-  fixed.forEach(part => summary.corrected[part]++);
-  summary.toWrite++;
-  return withoutUnfitParts(next, record, unfit);
+  return record;
 }
 
 function writeRecord(client, horse, record) {
@@ -311,8 +360,9 @@ function readBatch(client, afterId, batchSize, horseIds) {
 
 /**
  * @param {{ seed: string, client?: object, apply?: boolean, batchSize?: number,
- *   horseIds?: number[]|null, log?: (msg: string) => void }} options
- *   `horseIds` limits the run to those horses (tests)
+ *   horseIds?: number[]|null, onPlan?: (horseId: number, record: object) => void,
+ *   log?: (msg: string) => void }} options
+ *   `horseIds` limits the run to those horses, `onPlan` sees every planned record (tests)
  * @returns {Promise<object>} the summary
  */
 export async function alignAppearanceShades({
@@ -321,6 +371,7 @@ export async function alignAppearanceShades({
   apply = false,
   batchSize = 200,
   horseIds = null,
+  onPlan = () => {},
   log = console.log,
 }) {
   requireSeed(seed, 'alignAppearanceShades');
@@ -335,7 +386,11 @@ export async function alignAppearanceShades({
     for (const horse of horses) {
       summary.scanned++;
       const record = await planHorse(client, horse, seed, summary);
-      if (record === null || !apply) {
+      if (record === null) {
+        continue;
+      }
+      onPlan(horse.id, record);
+      if (!apply) {
         continue;
       }
       try {

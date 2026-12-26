@@ -408,8 +408,8 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
   not take one yet (Equoria-8xxnf.16.2).
 - The shade script exits with 1 when it lists a horse. `missingIds`,
   `quarantinedIds` and `unreadableIds` have no usable hidden record;
-  `unreachableIds` could not be fitted to their coat. Settle them before the new
-  release goes out.
+  `unreachableIds` could not be fitted to their coat; `pedigreeLoopIds` are
+  recorded as their own ancestors. Settle them before the new release goes out.
 - A restored horse whose **white markings** were filled in from the wrong coat stays
   wrong in its hidden record, and no script here repairs that. Record those ids on
   the bead. The new release reads these records, so it does not go out until they

@@ -6,6 +6,7 @@
  *     back as its own name; one that already fits is never touched.
  *   - Nothing a player sees changes, and nothing else in the hidden record.
  *   - A second run writes nothing, and a run stopped halfway can be finished.
+ *   - A dry run plans exactly what a real run stores, families included.
  *   - What cannot be corrected is listed, never guessed.
  *   - Every script that draws needs a secret seed, and every script that writes
  *     needs the name of its database.
@@ -393,6 +394,164 @@ describe('a foal', () => {
     });
     expect(await run([foal], { apply: true })).toMatchObject({ written: 1, unreachableIds: [] });
     expect((await valuesOf(foal)).sooty).toBeGreaterThanOrEqual(500);
+  });
+});
+
+describe('a family that all needs the correction', () => {
+  /** Shows sooty and hides none of it, so a foal's new value follows its parents' new ones. */
+  const member = () =>
+    saveHorse({
+      phenotype: showing('Honey Bay', 'honey', { isSooty: true }),
+      tendencies: hidden({ pangare: 720 }, { pigment: darkPigment }),
+    });
+  const setParents = (id, [sireId, damId]) =>
+    prisma.$executeRaw`UPDATE horses SET "sireId" = ${sireId}::int, "damId" = ${damId}::int WHERE id = ${id}`;
+
+  /** `parentsOf[i]` holds the two places of horse i's parents; horses are saved in list order. */
+  async function family(parentsOf) {
+    const ids = [];
+    while (ids.length < parentsOf.length) {
+      ids.push(await member());
+    }
+    for (const [i, parents] of parentsOf.entries()) {
+      if (parents) {
+        await setParents(
+          ids[i],
+          parents.map(place => ids[place]),
+        );
+      }
+    }
+    return ids;
+  }
+
+  const recordsOf = async ids => Object.fromEntries((await rowsOf(ids)).map(row => [row.id, row.appearanceTendencies]));
+  async function putBack(rows) {
+    for (const { id, appearanceTendencies } of rows) {
+      await prisma.horse.update({ where: { id }, data: { appearanceTendencies } });
+    }
+  }
+  /** A run and the records it planned, by horse id. */
+  async function planned(ids, options) {
+    const plans = {};
+    const onPlan = (id, record) => {
+      plans[id] = JSON.parse(JSON.stringify(record));
+    };
+    return { summary: await run(ids, { ...options, onPlan }), plans };
+  }
+  /** The real database, gone for good after `count` writes. */
+  function stoppingAfter(count) {
+    let writes = 0;
+    const unlessStopped = work => (writes >= count ? Promise.reject(new Error('stopped')) : work());
+    return {
+      $queryRaw: (...args) => unlessStopped(() => prisma.$queryRaw(...args)),
+      $transaction: work =>
+        unlessStopped(async () => {
+          const result = await prisma.$transaction(work);
+          writes++;
+          return result;
+        }),
+    };
+  }
+
+  const families = [
+    ['parents before their foal', [null, null, [0, 1]]],
+    ['parents after their foal', [[1, 2], null, null]],
+    ['one parent before and one after', [null, [0, 2], null]],
+    ['three generations, oldest first', [null, null, null, [0, 1], [3, 2]]],
+    ['three generations, youngest first', [[1, 2], [3, 4], null, null, null]],
+    ['a mare bred to her own sire', [null, null, [0, 1], [0, 2]]],
+  ];
+  // Batches of 1: parents always in another batch. Of 200: always in the same one.
+  const cases = families.flatMap(([label, shape]) => [1, 2, 200].map(size => [label, size, shape]));
+
+  it.each(cases)(
+    '%s, batches of %i: the dry run plans exactly what the real run stores',
+    async (_label, batchSize, shape) => {
+      const ids = await family(shape);
+      const before = await rowsOf(ids);
+      const dry = await planned(ids, { batchSize });
+      expect(await rowsOf(ids)).toEqual(before);
+      expect(dry.summary).toMatchObject({ toWrite: ids.length, written: 0 });
+
+      const real = await planned(ids, { batchSize, apply: true });
+      expect(real.plans).toEqual(dry.plans);
+      expect(await recordsOf(ids)).toEqual(dry.plans);
+      expect(real.summary).toEqual({ ...dry.summary, mode: 'apply', written: ids.length });
+      for (const { values } of Object.values(dry.plans)) {
+        expect(values.sooty).toBeGreaterThanOrEqual(500);
+        expect(values.pangare).toBeLessThan(500);
+      }
+
+      const again = await run(ids, { batchSize, apply: true });
+      expect(again).toMatchObject({ alreadyFits: ids.length, toWrite: 0, written: 0 });
+      expect(await recordsOf(ids)).toEqual(dry.plans);
+    },
+  );
+
+  it.each(families)('%s: stopped after any write and repeated, it ends like one whole run', async (_label, shape) => {
+    const ids = await family(shape);
+    const before = await rowsOf(ids);
+    await run(ids, { apply: true });
+    const whole = await recordsOf(ids);
+    for (let count = 1; count < ids.length; count++) {
+      await putBack(before);
+      const client = stoppingAfter(count);
+      await expect(run(ids, { apply: true, batchSize: 2, client })).rejects.toThrow('stopped');
+      expect(await recordsOf(ids)).not.toEqual(whole);
+      expect(await run(ids, { apply: true, batchSize: 2 })).toMatchObject({ written: ids.length - count });
+      expect(await recordsOf(ids)).toEqual(whole);
+    }
+  });
+
+  it('a parent whose write failed and is repeated leaves the family as one whole run does', async () => {
+    const ids = await family([null, null, [0, 1]]);
+    const before = await rowsOf(ids);
+    await run(ids, { apply: true });
+    const whole = await recordsOf(ids);
+    await putBack(before);
+    let writes = 0;
+    const client = {
+      $queryRaw: (...args) => prisma.$queryRaw(...args),
+      $transaction: work => (++writes === 1 ? Promise.reject(new Error('connection lost')) : prisma.$transaction(work)),
+    };
+    expect(await run(ids, { apply: true, client })).toMatchObject({ written: 2, failedIds: [ids[0]] });
+    expect(await run(ids, { apply: true })).toMatchObject({ alreadyFits: 2, written: 1 });
+    expect(await recordsOf(ids)).toEqual(whole);
+  });
+
+  it('a long inbred line is walked once per ancestor, not once per path to it', async () => {
+    const generations = 12;
+    const shape = Array.from({ length: generations * 2 }, (_, i) =>
+      i < 2 ? null : [i - (i % 2) - 2, i - (i % 2) - 1],
+    );
+    const ids = await family(shape);
+    let reads = 0;
+    const client = {
+      $queryRaw: (...args) => {
+        reads++;
+        return prisma.$queryRaw(...args);
+      },
+    };
+    expect(await run([ids.at(-1)], { client })).toMatchObject({ scanned: 1, toWrite: 1 });
+    // Two reads of the horse list, then at most two for each horse of the line.
+    expect(reads).toBeLessThanOrEqual(2 + 2 * ids.length);
+  });
+
+  it('lists horses that are their own ancestors, changes none, and still corrects their foal', async () => {
+    // 0 and 1 are each other's parent; 3 is a foal of 0.
+    const ids = await family([[1, 2], [0, 2], null, [0, 2]]);
+    const before = await recordsOf(ids);
+    const dry = await planned(ids);
+    const real = await planned(ids, { apply: true });
+    const looped = ids.slice(0, 2);
+    expect(real.summary).toMatchObject({ pedigreeLoopIds: looped, toWrite: 2, written: 2 });
+    expect(needsAttention(real.summary)).toBe(true);
+    expect(real.plans).toEqual(dry.plans);
+    expect(await recordsOf(ids)).toEqual({
+      ...Object.fromEntries(looped.map(id => [id, before[id]])),
+      ...dry.plans,
+    });
+    expect(await run(ids, { apply: true })).toMatchObject({ pedigreeLoopIds: looped, toWrite: 0, written: 0 });
   });
 });
 
