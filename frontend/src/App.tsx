@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { GameTooltipProvider as TooltipProvider } from '@/components/ui/game';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createAppQueryClient } from './lib/queryClient';
+import { loadHorseDetailPage } from './lib/preloadPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import { navItems } from './nav-items';
 import { AuthProvider } from './contexts/AuthContext';
@@ -50,7 +51,7 @@ const LegalPage = lazy(() => import('./pages/LegalPage'));
 const TermsOfServicePage = lazy(() => import('./pages/TermsOfServicePage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const SupportPage = lazy(() => import('./pages/SupportPage'));
-const HorseDetailPage = lazy(() => import('./pages/HorseDetailPage'));
+const HorseDetailPage = lazy(loadHorseDetailPage);
 const HorseEquipPage = lazy(() => import('./pages/horses/HorseEquipPage'));
 // Allocate Stats is its own page (owner ruling q223, 2026-10-28; Equoria-a0fim).
 const AllocateStatsPage = lazy(() => import('./pages/horses/AllocateStatsPage'));

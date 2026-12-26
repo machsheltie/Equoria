@@ -6,28 +6,48 @@
  * only fetches code. ProtectedRoute alone decides who sees a page, and a signed-out
  * visitor has at most downloaded a file that is public anyway.
  */
+
+/**
+ * One download per page, shared by the early call and the route.
+ *
+ * The routes of these pages must use the loaders below, not an `import()` of their own. In
+ * the built game only the first `import()` of a page waits for its stylesheets and hears
+ * that one is missing; a second one would show the page without them. For the same reason
+ * a failed download is kept: the card's Reload starts afresh.
+ */
+export function sharedLoad<T>(load: () => Promise<T>): () => Promise<T> {
+  let started: Promise<T> | undefined;
+  return () => (started ??= load());
+}
+
+export const loadStablePage = sharedLoad(() => import('@/pages/stable/StablePage'));
+export const loadHorseDetailPage = sharedLoad(() => import('@/pages/HorseDetailPage'));
+export const loadCompetitionBrowserPage = sharedLoad(
+  () => import('@/pages/CompetitionBrowserPage')
+);
+
 interface EarlyPage {
   name: string;
   address: RegExp;
   load: () => Promise<unknown>;
 }
 
-/** The pages players mostly open or refresh the game on. The files are the routes' own. */
+/** The pages players mostly open or refresh the game on. */
 export const earlyPages: readonly EarlyPage[] = [
   {
     name: 'StablePage',
     address: /^\/(stable\/?)?$/, // `/stable` only leads on to `/`
-    load: () => import('@/pages/stable/StablePage'),
+    load: loadStablePage,
   },
   {
     name: 'HorseDetailPage',
     address: /^\/horses\/\d+\/?$/,
-    load: () => import('@/pages/HorseDetailPage'),
+    load: loadHorseDetailPage,
   },
   {
     name: 'CompetitionBrowserPage',
     address: /^\/competitions\/?$/,
-    load: () => import('@/pages/CompetitionBrowserPage'),
+    load: loadCompetitionBrowserPage,
   },
 ];
 
@@ -37,6 +57,6 @@ export async function preloadPage(pages: readonly EarlyPage[] = earlyPages): Pro
   try {
     await page?.load();
   } catch {
-    // swallowed-catch: optimistic-rollback — nothing was shown yet; the route asks for the same file and shows its own failure.
+    // swallowed-catch: optimistic-rollback — nothing is shown yet; the route waits on this same download, so its failure reaches the "stable has been updated" card.
   }
 }

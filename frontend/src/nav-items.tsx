@@ -12,16 +12,17 @@ import {
   ShoppingCart,
   Package,
 } from 'lucide-react';
+import { loadCompetitionBrowserPage, loadStablePage } from './lib/preloadPage';
 
 // Lazy page imports — each page becomes a separate JS chunk loaded on demand
-const StablePage = lazy(() => import('./pages/stable/StablePage'));
+const StablePage = lazy(loadStablePage);
 const TrainingPage = lazy(() => import('./pages/TrainingPage'));
 const BreedingPage = lazy(() => import('./pages/BreedingPage'));
 const StableRedirect = lazy(() => import('./pages/stable/StableRedirect'));
 const ProfilePageNav = lazy(() => import('./pages/ProfilePage'));
 const AvatarPage = lazy(() => import('./pages/AvatarPage'));
 const CrestWorkshopPage = lazy(() => import('./pages/CrestWorkshopPage'));
-const CompetitionBrowserPage = lazy(() => import('./pages/CompetitionBrowserPage'));
+const CompetitionBrowserPage = lazy(loadCompetitionBrowserPage);
 const CompetitionResultsPage = lazy(() => import('./pages/CompetitionResultsPage'));
 // Equoria-e0cn / Equoria-8g4n — conformation shows are now a tab inside
 // CompetitionBrowserPage. ConformationShowsPage survives as a thin redirect
