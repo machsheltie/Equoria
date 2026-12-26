@@ -38,6 +38,32 @@ describe('limitedText', () => {
     expect(at('', horse.repeat(6), 12, 5)).toEqual({ value: horse.repeat(5), caret: 10 });
   });
 
+  const family = '👩‍👩‍👧';
+  const flag = '🇺🇸';
+  it.each([
+    ['a family', 'ab', family, 'ab'],
+    ['a flag', 'abcd', flag, 'abcd'],
+    ['a skin tone', 'abcd', '👋🏽', 'abcd'],
+    ['a letter with its accent', 'abcd', 'e\u0301', 'abcd'],
+    ['a second flag', '', flag + flag + flag, flag + flag],
+  ])('leaves out %s that only half fits', (_what, previous, pasted, held) => {
+    const next = previous + pasted;
+    expect(at(previous, next, next.length, 5)).toEqual({ value: held, caret: held.length });
+  });
+
+  it('keeps a family that fits', () => {
+    expect(at('', family, family.length, 5)).toEqual({ value: family, caret: family.length });
+  });
+
+  it('leaves no half family when another family that begins the same is pasted over it', () => {
+    const mother = '👩‍👦';
+    expect(at(`${mother}ab`, `${family}ab`, family.length, 5)).toEqual({ value: 'ab', caret: 0 });
+  });
+
+  it('keeps what was there when the paste would have joined onto it', () => {
+    expect(at('abc👩', 'abc👩‍👧', 8, 5)).toEqual({ value: 'abc👩', caret: 5 });
+  });
+
   it('never cuts the text after the cursor: typing in the middle of a full box does nothing', () => {
     expect(at('abcde', 'abXcde', 3, 5)).toEqual({ value: 'abcde', caret: 2 });
     expect(at(horse.repeat(2), `${horse}🐴${horse}`, 4, 2)).toEqual({

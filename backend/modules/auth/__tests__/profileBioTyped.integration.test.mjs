@@ -2,7 +2,8 @@
  * profileBioTyped.integration.test.mjs (Equoria-usyx5)
  *
  * A bio is counted by what the player typed, reads back exactly, and is never cut. It is still
- * stored with its special characters escaped, and bios stored that way before read correctly.
+ * stored with its special characters escaped, and bios stored that way before read correctly. Text
+ * that looks like code is only text: it is taken, stored escaped, and given back as JSON.
  *
  * Real HTTP, real DB, no mocks.
  */
@@ -35,14 +36,16 @@ describe('INTEGRATION: a bio is what the player typed (Equoria-usyx5)', () => {
     await cleanupTestData();
   }, 120000);
 
-  const save = bio =>
+  const save = bio => saveProfile({ bio });
+
+  const saveProfile = body =>
     request(app)
       .put('/api/v1/auth/profile')
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
       .set('Origin', origin)
       .set('Authorization', `Bearer ${token}`)
-      .send({ bio });
+      .send(body);
 
   const get = path => request(app).get(path).set('Origin', origin).set('Authorization', `Bearer ${token}`);
 
@@ -111,17 +114,32 @@ describe('INTEGRATION: a bio is what the player typed (Equoria-usyx5)', () => {
   });
 
   it.each([
+    'mares<geldings',
+    'a<b',
+    'I <love> horses',
+    'javascript: my hobby',
     '<script>alert("x")</script>Normal bio text',
     '<img src=x onerror=alert(1)>',
     '<div onclick="alert(1)">Horse enthusiast</div>',
     'read this </textarea>',
     'JavaScript:alert(document.cookie)',
-  ])('refuses markup and script links in clear words: %s', async payload => {
-    await expectSavedExactly('Kept');
-    const res = await save(payload);
-    expect(res.status).toBe(400);
-    expect(res.body.message).toBe('Bio cannot contain HTML tags or script links.');
-    expect(await storedBio()).toBe('Kept');
+  ])('takes text that looks like code as the text it is, and stores no markup: %s', async typed => {
+    await expectSavedExactly(typed);
+    expect(await storedBio()).not.toMatch(/[<>"']/);
+  });
+
+  it('an old bio holding a tag does not block changing the username or the stable name', async () => {
+    await storeAsBefore('&lt;b&gt;Hi&lt;&#x2F;b&gt;');
+    const bio = '<b>Hi</b>';
+    expect(await readBack()).toEqual([bio, bio]);
+
+    // The profile page sends the bio with every save.
+    const username = `biorenamed_${Date.now()}`;
+    const res = await saveProfile({ username, stableName: 'Willow Barn', bio });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user).toMatchObject({ username, stableName: 'Willow Barn', bio });
+    user.username = username;
+    expect(await readBack()).toEqual([bio, bio]);
   });
 
   it('reads a bio stored escaped before this change', async () => {

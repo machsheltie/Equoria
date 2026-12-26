@@ -9,7 +9,7 @@
  * Real page + real hooks + real apiClient; MSW only at the HTTP boundary.
  */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
@@ -158,5 +158,87 @@ describe('ProfilePage: how long the stable name and bio may be (Equoria-usyx5)',
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0].bio).toBe('🐎'.repeat(500));
+  });
+});
+
+/**
+ * Chinese, Japanese, Korean and accented letters are composed: the box holds unfinished letters
+ * until the word is chosen. Chromium's own input method is driven in tests/e2e/profile-edit.spec.ts;
+ * here the same events are sent in the order each browser sends them.
+ */
+describe('ProfilePage: a word still being composed is left alone (Equoria-usyx5)', () => {
+  async function boxHolding(label: string, text: string) {
+    const user = userEvent.setup();
+    stubBoundary(() => HttpResponse.json({ success: true, data: { user: USER } }));
+    renderPage();
+    const field = await screen.findByLabelText<HTMLInputElement | HTMLTextAreaElement>(label);
+    await user.click(field);
+    await user.paste(text);
+    expect(field).toHaveValue(text);
+    return field;
+  }
+  const composing = (field: Element, value: string) =>
+    fireEvent.input(field, { target: { value }, isComposing: true });
+
+  it.each([
+    ['Stable Name', 39, 'ma', '马'],
+    ['Stable Name', 37, 'nihao', '你好'],
+    ['Bio', 498, 'にほん', '日本'],
+  ])('%s, %i held: the finished word fits, so it stays', async (label, held, typed, word) => {
+    const before = 'a'.repeat(held);
+    const field = await boxHolding(label, before);
+    fireEvent.compositionStart(field);
+    for (let i = 1; i <= typed.length; i += 1) {
+      composing(field, before + typed.slice(0, i));
+      expect(field).toHaveValue(before + typed.slice(0, i));
+    }
+    composing(field, before + word);
+    fireEvent.compositionEnd(field, { data: word });
+    expect(field).toHaveValue(before + word);
+  });
+
+  it('keeps as much of the finished word as fits, and the text after it', async () => {
+    const field = await boxHolding('Stable Name', `${'a'.repeat(37)}z`);
+    fireEvent.compositionStart(field);
+    fireEvent.input(field, { target: { value: `${'a'.repeat(37)}你好马z` }, isComposing: true });
+    field.setSelectionRange(40, 40);
+    fireEvent.compositionEnd(field, { data: '你好马' });
+    expect(field).toHaveValue(`${'a'.repeat(37)}你好z`);
+    expect(field.selectionStart).toBe(39);
+  });
+
+  it('limits it too where the browser sends the last change after the end', async () => {
+    const before = 'a'.repeat(39);
+    const field = await boxHolding('Stable Name', before);
+    fireEvent.compositionStart(field);
+    composing(field, `${before}nihao`);
+    fireEvent.compositionEnd(field, { data: '你好' });
+    fireEvent.input(field, { target: { value: `${before}你好` } });
+    expect(field).toHaveValue(`${before}你`);
+  });
+});
+
+describe('ProfilePage: why a save was refused (Equoria-usyx5)', () => {
+  async function refusedWith(message: string) {
+    const user = userEvent.setup();
+    stubBoundary(() => HttpResponse.json({ success: false, message }, { status: 400 }));
+    renderPage();
+    await user.type(await screen.findByLabelText('Bio'), 'Hello');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    return screen.findByText(/your profile was not saved/i);
+  }
+
+  it.each([
+    'Bio must be 500 characters or less',
+    'Username must be between 3 and 30 characters',
+    'Stable name must be between 3 and 40 characters',
+  ])('shows the length reason the server gave: %s', async (reason) => {
+    expect(await refusedWith(reason)).toHaveTextContent(`Your profile was not saved. ${reason}.`);
+  });
+
+  it('never repeats any other server message', async () => {
+    expect(await refusedWith('display must be an object of primitive values')).toHaveTextContent(
+      'Your profile was not saved. Check your username, stable name and bio, then try again.'
+    );
   });
 });

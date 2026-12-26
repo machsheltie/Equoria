@@ -24,6 +24,9 @@
  *     - bio too long (> 500) shows "at most 500 characters" and prevents
  *       PUT.
  *  5. Bio character counter updates as the user types.
+ *     A word composed through an input method is limited only when it is
+ *     finished, and a bio that looks like code is shown as the text it is
+ *     (Equoria-usyx5).
  *  6. Server error path: editing username to one already taken by another
  *     user produces a real 409 response from PUT /api/v1/auth/profile;
  *     the form remains usable and the persisted username is unchanged on
@@ -322,26 +325,25 @@ test.describe('Profile edit flow (Equoria-wli8n)', () => {
     });
 
     const bioInput = page.getByLabel(/bio/i);
-    // The <textarea maxLength={500}> prevents typing past the cap; fill()
-    // sets the value directly via DOM, which still triggers the React
-    // onChange. The Zod check runs at submit and rejects > 500 chars even
-    // if the input maxLength briefly held it.
+    // The box has no maxLength (it counts an emoji as two, the server as one).
+    // The page's onChange keeps only what fits in 500, and fill() triggers it.
+    // The Zod check at submit rejects > 500 characters if the box ever held more.
     await bioInput.fill('a'.repeat(501));
 
     await page.getByRole('button', { name: /save changes/i }).click();
 
-    // The Zod error appears unless maxLength fully clamped the value at 500.
+    // The Zod error appears unless the box already held the value to 500.
     // Either way the failure mode we care about is "PUT fires with >500 chars".
-    // The HTML maxLength + the Zod schema together must guarantee that.
+    // The box's limit + the Zod schema together must guarantee that.
     await page.waitForTimeout(500);
 
     const actualValue = await bioInput.inputValue();
     if (actualValue.length > 500) {
-      // The HTML cap didn't hold — Zod must catch it.
+      // The box's limit didn't hold — Zod must catch it.
       await expect(page.getByText(/at most 500 characters/i)).toBeVisible();
       expect(putAttempted, 'PUT must NOT fire when bio exceeds 500 chars').toBe(false);
     } else {
-      // The HTML maxLength clamped to 500; that's also acceptable — the
+      // The box held it to 500; that's also acceptable — the
       // form is permitted to submit with exactly 500 chars (the boundary).
       // We assert PUT either succeeded with 500 chars OR didn't fire (no
       // accidental >500 payload either way).
@@ -374,6 +376,76 @@ test.describe('Profile edit flow (Equoria-wli8n)', () => {
 
     await bioInput.fill(''); // empty → 500 remaining
     await expect(page.getByText(/500 characters remaining/i)).toBeVisible();
+  });
+
+  test('a word composed through an input method near the limit is kept whole', async ({
+    page,
+    request,
+  }) => {
+    const player = await registerPlayer(request);
+    await loginAndOnboard(page, player);
+    await page.goto(`${FRONTEND}/profile`, { waitUntil: 'load', timeout: 30000 });
+    const inputMethod = await page.context().newCDPSession(page);
+
+    // Chromium's own input method: the unfinished letters, then the word chosen for them.
+    const compose = async (typed: string, word: string) => {
+      for (let end = 1; end <= typed.length; end += 1) {
+        await inputMethod.send('Input.imeSetComposition', {
+          text: typed.slice(0, end),
+          selectionStart: end,
+          selectionEnd: end,
+        });
+      }
+      await inputMethod.send('Input.insertText', { text: word });
+    };
+
+    const stableName = page.getByLabel(/stable name/i);
+    const bio = page.getByLabel(/bio/i);
+    for (const [box, held, typed, word, kept] of [
+      [stableName, 39, 'ma', '马', '马'],
+      [stableName, 37, 'nihao', '你好', '你好'],
+      [stableName, 39, 'nihao', '你好', '你'],
+      [bio, 498, 'にほん', '日本', '日本'],
+      [bio, 499, '´', 'é', 'é'],
+    ] as const) {
+      await box.fill('a'.repeat(held));
+      await box.press('End');
+      await compose(typed, word);
+      await expect(box).toHaveValue('a'.repeat(held) + kept);
+    }
+  });
+
+  test('a bio that looks like code is saved and shown as the text it is', async ({
+    page,
+    request,
+  }) => {
+    const player = await registerPlayer(request);
+    await loginAndOnboard(page, player);
+    await page.goto(`${FRONTEND}/profile`, { waitUntil: 'load', timeout: 30000 });
+    let dialogs = 0;
+    page.on('dialog', async (dialog) => {
+      dialogs += 1;
+      await dialog.dismiss();
+    });
+
+    const typed =
+      'mares<geldings, I <love> horses <img src=x onerror=alert(1)><script>alert(2)</script>';
+    const bio = page.getByLabel(/bio/i);
+    await expect(page.getByLabel(/display name/i)).toHaveValue(player.username);
+    await bio.fill(typed);
+    const saved = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/auth/profile') && r.request().method() === 'PUT'
+    );
+    await page.getByRole('button', { name: /save changes/i }).click();
+    expect((await saved).status()).toBe(200);
+
+    await page.reload({ waitUntil: 'load' });
+    await expect(bio).toHaveValue(typed);
+    await page.goto(`${FRONTEND}/players/${player.username}`, { waitUntil: 'load' });
+    const shown = page.getByText(typed, { exact: true });
+    await expect(shown).toBeVisible();
+    await expect(shown.locator('img, script')).toHaveCount(0);
+    expect(dialogs).toBe(0);
   });
 
   test('server 409 on duplicate username keeps original persisted value', async ({
