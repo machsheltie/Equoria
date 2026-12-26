@@ -15,8 +15,15 @@ import { userMessageFor } from '@/lib/http/userMessage';
 
 type OfflineRetry = 'idle' | 'trying' | 'checked';
 
-const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
-const getOnline = () => onlineManager.isOnline();
+function subscribeOnline(onChange: () => void) {
+  const unsubscribe = onlineManager.subscribe(onChange);
+  // The browser can go offline before React Query starts listening. Record
+  // that state so its next online event still triggers a profile retry.
+  if (!navigator.onLine) onlineManager.setOnline(false);
+  return unsubscribe;
+}
+
+const getOnline = () => navigator.onLine && onlineManager.isOnline();
 
 export function RenewalUnavailable() {
   // `isRenewing` comes with the profile itself. A `useIsFetching` here froze the
@@ -34,7 +41,7 @@ export function RenewalUnavailable() {
   }, [isOnline, offlineRetry]);
 
   function retry() {
-    if (isOnline) {
+    if (getOnline()) {
       void refetchProfile();
     } else {
       // React Query retries on reconnect. Give this press an answer here.

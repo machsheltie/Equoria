@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClientProvider, onlineManager, type QueryClient } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -42,6 +42,7 @@ describe('verification while the sign-in cannot be read (Equoria-9rwq7)', () => 
   afterEach(() => {
     cleanup();
     client.clear();
+    vi.restoreAllMocks();
     onlineManager.setOnline(true);
   });
 
@@ -117,6 +118,34 @@ describe('verification while the sign-in cannot be read (Equoria-9rwq7)', () => 
     );
     openVerification('/verify-email?token=letter-key');
     expect(await screen.findByRole('heading', { name: 'Email Verified!' })).toBeVisible();
+  });
+
+  it('answers an offline press and retries when the connection was lost before startup', async () => {
+    const browserOnline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    window.dispatchEvent(new Event('offline'));
+    openVerification();
+
+    expect(await screen.findByRole('heading', { name: "You're Offline" })).toBeVisible();
+    const callsBefore = profileCalls;
+    const retry = screen.getByRole('button', { name: 'Try Again', exact: true });
+    fireEvent.click(retry);
+    expect(screen.getByRole('button', { name: 'Trying Again...' })).toBe(retry);
+    expect(
+      await screen.findByText(
+        /^Still offline\. Check your Wi-Fi or mobile data\./,
+        {},
+        {
+          timeout: 2000,
+        }
+      )
+    ).toBeVisible();
+    expect(profileCalls).toBe(callsBefore);
+
+    profileStatus = 200;
+    browserOnline.mockReturnValue(true);
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(await screen.findByRole('button', { name: 'Resend Verification Email' })).toBeVisible();
+    expect(profileCalls).toBe(callsBefore + 1);
   });
 
   it('offers login after the server refuses the sign-in', async () => {
