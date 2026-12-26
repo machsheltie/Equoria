@@ -13,8 +13,10 @@
  *   2. the 100-horse player needs more database statements than the 1-horse or 5-horse player;
  *   3. a screen is more than 250 ms slower for 100 horses than for 5.
  *
- * It does not see drawing, pictures, the size of the page's own code, or Railway's speed. No
- * total number of statements is fixed here: only the players are compared with each other.
+ * It does not see drawing, pictures, the size of the page's own code, or Railway's speed (the
+ * stable page's drawing is timed in a real browser by Equoria-7ho8q.6.10's own check).
+ *
+ * No total number of statements is fixed here: only the players are compared with each other.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -62,6 +64,7 @@ const { gameCalendarDate } = await import('../utils/gameTime.mjs');
 /** Asked by every screen: the sign-in check, then what the menus around the page read. */
 const signInStep = [[() => '/auth/profile', body => body.data?.user?.id]];
 const layoutReads = [
+  [() => '/auth/verification-status', body => body.data?.verified === true],
   [() => '/messages/unread-count', body => body.data?.count === 1],
   [() => '/users/me/game-notifications', body => body.data?.notifications?.length === 1],
   [() => '/avatar/catalog', body => typeof body.data?.ready === 'boolean'],
@@ -443,9 +446,9 @@ describe('busy screens: ready in about one second, 100 horses no slower than 5 (
       status: 'completed',
       runDate: new Date(Date.now() - (i + 1) * day),
     }));
-    // The earliest open shows, so they fill the first page of the list.
+    // Enough open shows to fill a page; their entries close well after the run ends.
     const open = closes => ({ status: 'open', closeDate: closes, runDate: closes });
-    const openShows = await makeShows('open', openShowCount, i => open(new Date(Date.now() + 60_000 + i * 1000)));
+    const openShows = await makeShows('open', openShowCount, i => open(new Date(Date.now() + day / 24 + i * 1000)));
     const [bigShow] = await makeShows('big', 1, () => open(new Date(Date.now() + day)));
 
     const players = [];

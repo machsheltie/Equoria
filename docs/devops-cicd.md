@@ -713,7 +713,8 @@ It fails when a screen takes more than 1,000 ms (server time, plus 50 ms for eac
 round of requests, plus the bytes sent at 25 Mbit/s), when the 100-horse player
 needs more database statements than the 1-horse or 5-horse player, or when a
 screen is more than 250 ms slower for 100 horses than for 5. It does not see
-drawing, pictures, the size of the page's own code, or Railway's speed.
+drawing, pictures, the size of the page's own code, or Railway's speed; the
+stable page's drawing is timed in a real browser by Equoria-7ho8q.6.10's check.
 
 Fix a slow or growing read; never raise a limit. When a page starts to ask for
 something else, change the table at the top of the file with it.
