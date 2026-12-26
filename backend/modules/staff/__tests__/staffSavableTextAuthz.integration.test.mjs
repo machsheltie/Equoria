@@ -6,12 +6,18 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import request from 'supertest';
+import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import {
+  ORIGIN,
   checkIn,
+  cookiesFor,
   createTargetFactory,
   createUserFactory,
+  get,
   post,
   startEmailCapture,
   stopEmailCapture,
@@ -138,5 +144,75 @@ describe('a new show name from a steward', () => {
     const res = await as(`/content/shows/${other.id}/rename`, { name, reason: 'Rules' });
     expect(res.status).toBe(200);
     expect((await prisma.show.findUnique({ where: { id: other.id } })).name).toBe(name);
+  });
+});
+
+describe('the Owner’s own boxes and filters', () => {
+  let owner;
+
+  beforeAll(async () => {
+    startEmailCapture();
+    const user = await makeUser('owner');
+    owner = { user, device: await checkIn(user) };
+    stopEmailCapture();
+  }, 60_000);
+
+  const asOwner = (url, body) => post(`${api}${url}`, owner.user, body, owner.device);
+  const open = url => get(`${api}${url}`, owner.user, owner.device);
+  const conductCount = () => prisma.conductRecord.count({ where: { userId: player.id } });
+
+  it.each(unsavable)('refuses a player lookup with %s', async (_what, bad) => {
+    for (const url of ['/conduct/lookup', '/roles/lookup']) {
+      const res = await asOwner(url, { username: bad });
+      expect(res.status).toBe(400);
+      expect(res.text).not.toContain('Zq9');
+    }
+  });
+
+  it.each(unsavable)('refuses a reason with %s and changes nothing', async (_what, bad) => {
+    const before = await conductCount();
+    const warned = await asOwner(`/conduct/${player.id}/warn`, { reason: bad });
+    expect(warned.status).toBe(400);
+    expect(await conductCount()).toBe(before);
+    const promoted = await asOwner(`/roles/${player.id}`, { role: 'moderator', reason: bad });
+    expect(promoted.status).toBe(400);
+    expect((await prisma.user.findUnique({ where: { id: player.id } })).role).toBe('user');
+  });
+
+  it('finds no player behind a zero character in an address', async () => {
+    expect((await open('/conduct/Zq9%00')).status).toBe(404);
+    expect((await asOwner('/conduct/Zq9%00/warn', { reason: 'Rules' })).status).toBe(404);
+    const role = await asOwner('/roles/Zq9%00', { role: 'moderator', reason: 'Rules' });
+    expect(role.status).toBe(404);
+  });
+
+  it.each(['actorId', 'targetType', 'targetId'])('refuses a zero character in the log filter %s', async filter => {
+    const res = await open(`/log?${filter}=Zq9%00`);
+    expect(res.status).toBe(400);
+    expect(res.text).not.toContain('Zq9');
+  });
+
+  it.each(unsavable)('refuses a seasonal theme name or story with %s', async (_what, bad) => {
+    const monthKey = '2093-05';
+    for (const [change, code] of [
+      [{ name: bad }, 'themeName'],
+      [{ story: bad }, 'themeStory'],
+    ]) {
+      const url = `/api/v1/admin/weekly-tasks/themes/${monthKey}`;
+      const csrf = await fetchCsrf(app, {
+        origin: ORIGIN,
+        extraCookies: cookiesFor(owner.user, owner.device),
+      });
+      const res = await request(app)
+        .put(url)
+        .set('Origin', ORIGIN)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .send({ name: 'TestFixture-savetext theme', itemIds: [], ...change });
+      expect(res.status).toBe(400);
+      expect(res.body.data.code).toBe(code);
+      expect(res.text).not.toContain('Zq9');
+    }
+    expect(await prisma.seasonalTheme.count({ where: { monthKey } })).toBe(0);
   });
 });
