@@ -6,37 +6,15 @@
  */
 import { test as base, expect, type Page, type Response } from '@playwright/test';
 import { giveBarnSpaces } from './fixtures/barnSpaces';
-import { seedOwnedHorses } from './fixtures/ownedHorses';
-import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
-import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
+import { playerWithHorses } from './fixtures/playerWithHorses';
+import type { SeededPlayerSession } from './fixtures/seededPlayer';
 import { screenName } from './helpers/rosterPage';
-
-type HorseTable = {
-  horse: { findUniqueOrThrow: (_args: object) => Promise<Record<string, unknown>> };
-};
-
-/** A new player with this many horses: the starter, mares and stallions, 4 to 13 years old. */
-async function playerWith(browser: Parameters<typeof createSeededPlayerSession>[0], count: number) {
-  const player = await createSeededPlayerSession(browser);
-  const { horse } = (await loadE2ePrisma()) as HorseTable;
-  const { breedId } = await horse.findUniqueOrThrow({ where: { id: player.starterHorseId } });
-  await seedOwnedHorses(
-    player,
-    Array.from({ length: count - 1 }, (_, i) => ({
-      breedId: breedId as number,
-      name: `Meadow ${i + 1}`,
-      sex: i % 2 ? ('stallion' as const) : ('mare' as const),
-      age: 4 + (i % 10),
-    }))
-  );
-  return player;
-}
 
 const test = base.extend<object, { few: SeededPlayerSession; many: SeededPlayerSession }>({
   storageState: { cookies: [], origins: [] },
   few: [
     async ({ browser }, use) => {
-      const player = await playerWith(browser, 12);
+      const player = await playerWithHorses(browser, 12);
       await giveBarnSpaces(player.userId, 3);
       await use(player);
       await player.context.close();
@@ -46,7 +24,7 @@ const test = base.extend<object, { few: SeededPlayerSession; many: SeededPlayerS
   many: [
     async ({ browser }, use) => {
       // One more than the server sends at once.
-      const player = await playerWith(browser, 201);
+      const player = await playerWithHorses(browser, 201);
       await use(player);
       await player.context.close();
     },
