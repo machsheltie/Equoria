@@ -271,10 +271,12 @@ export function drawShownModifier({ value, status }, evidence, rng) {
  * one, then the ordinary-white and development
  * blocks (Equoria-8xxnf.13): breed priors from `markingBias`, conditioned on
  * the live words of `phenotype` when it is given (a free draw when it is not).
+ * A `white` that is ready is stored as it is and none is drawn (null: none yet).
  *
  * @param {{ breedMeans: unknown, colorGenotype: unknown, rabicanoPrevalence?: unknown,
  *   pigmentPriorScores?: unknown,
- *   markingBias?: unknown, phenotype?: unknown, hairPriorScores?: unknown, rng?: () => number }} input
+ *   markingBias?: unknown, phenotype?: unknown, hairPriorScores?: unknown, white?: object|null,
+ *   rng?: () => number }} input
  * @returns {object} the record; never throws
  */
 export function buildBreedSeedTendencyRecord({
@@ -285,6 +287,7 @@ export function buildBreedSeedTendencyRecord({
   markingBias,
   phenotype,
   hairPriorScores,
+  white: readyWhite,
   rng = cryptoRandom,
 }) {
   try {
@@ -305,12 +308,10 @@ export function buildBreedSeedTendencyRecord({
       typeof phenotype?.colorName === 'string'
         ? buildNamedPigmentBlock({ phenotype, ...priors })
         : buildFoundationPigmentBlock(priors);
-    const white = buildFoundationOrdinaryWhite({
-      markingBias,
-      colorGenotype,
-      liveMarkings: phenotype,
-      rng,
-    });
+    const white =
+      readyWhite === undefined
+        ? buildFoundationOrdinaryWhite({ markingBias, colorGenotype, liveMarkings: phenotype, rng })
+        : readyWhite;
     // Equoria-8xxnf.16: the hair block is drawn last, so no earlier draw moves.
     const hair = buildFoundationHairBlock({ hairPriorScores, rng });
     return currentRecord('breedSeed', values, pigment, white, hair);
@@ -334,7 +335,8 @@ export function buildBreedSeedTendencyRecord({
  *
  * @param {{ sireTendencies: unknown, damTendencies: unknown, rng?: () => number,
  *   relatedness?: { sireInbreeding?: number, damInbreeding?: number },
- *   allowedAgoutiPairs?: string[], colorGenotype?: unknown, phenotype?: unknown }} input
+ *   allowedAgoutiPairs?: string[], colorGenotype?: unknown, phenotype?: unknown,
+ *   white?: object|null }} input - a ready `white` as for a foundation horse
  * @returns {object} the record; never throws
  */
 export function buildInheritedTendencyRecord({
@@ -345,6 +347,7 @@ export function buildInheritedTendencyRecord({
   allowedAgoutiPairs,
   colorGenotype,
   phenotype,
+  white: readyWhite,
 }) {
   return inheritedRecord(
     { sireTendencies, damTendencies, allowedAgoutiPairs },
@@ -352,14 +355,16 @@ export function buildInheritedTendencyRecord({
     (sirePigment, damPigment) =>
       buildInheritedPigmentBlock({ sirePigment, damPigment, rng, relatedness }),
     (sireWhite, damWhite) =>
-      buildInheritedOrdinaryWhite({
-        sireBlock: sireWhite,
-        damBlock: damWhite,
-        colorGenotype,
-        liveMarkings: phenotype,
-        rng,
-        relatedness,
-      }),
+      readyWhite === undefined
+        ? buildInheritedOrdinaryWhite({
+            sireBlock: sireWhite,
+            damBlock: damWhite,
+            colorGenotype,
+            liveMarkings: phenotype,
+            rng,
+            relatedness,
+          })
+        : readyWhite,
     (sireHair, damHair) => buildInheritedHairBlock({ sireHair, damHair, rng, relatedness }),
   );
 }
