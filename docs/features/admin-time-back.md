@@ -85,7 +85,9 @@ payment between her and an owed player cannot deadlock with apply or undo
 (Equoria-puj1e.5.4). Apply's pass also takes the mares' owners it will tell that
 a stud request was declined. A request sent after that pass, by a player it did
 not lock, makes apply roll back and start again; after three starts it is
-refused (409 `timeBackStudRequestsChanged`) and nothing changes (Equoria-wa1ze).
+refused (409 `timeBackStudRequestsChanged`) and nothing changes (Equoria-wa1ze). The horses are
+also locked in one pass, lowest id first, before the first rule moves one: apply takes every
+horse, undo every horse it recorded a change of (`timeBackHorseLocks.mjs`, Equoria-83sgo).
 
 | Rule                   | Applies to                                          | New value                                                                |
 | ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |

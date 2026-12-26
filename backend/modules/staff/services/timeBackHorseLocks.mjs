@@ -15,7 +15,8 @@
 /**
  * Apply: every horse. Nearly every one has a clock from before the outage, and a horse that
  * starts to match a rule while this waits (one trained meanwhile) must be held too. A horse
- * made after this began has a higher id than all of them.
+ * not saved yet when this reads is not held. It almost always has a higher id than the held ones,
+ * though not surely: ids are handed out before the new horse is saved.
  * @returns {Promise<number>} how many horses are held
  */
 export async function lockHorsesForApplyTx(tx) {
