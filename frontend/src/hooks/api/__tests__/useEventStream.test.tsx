@@ -201,6 +201,8 @@ describe('useEventStream', () => {
       'clubVoteReopened',
       // Equoria-8o83w.2: shelfPurchase tells the seller that a piece sold from a shop's shelf.
       'shopGoodSold',
+      // Equoria-4m2ca.7: themeShowPrize tells the winner of a theme show about the piece.
+      'themeShowPrize',
     ]);
   });
 
@@ -267,6 +269,28 @@ describe('useEventStream', () => {
 
     expect(spy).toHaveBeenCalledWith({ queryKey: ['shop-shelves'] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ['profile'] });
+  });
+
+  // Equoria-4m2ca.7: the piece a theme show's winner gets is already in the inventory.
+  it.each([
+    ['the prize notice arrives', () => lastSource!.emit('themeShowPrize')],
+    [
+      'a broken connection comes back',
+      () => {
+        lastSource!.onerror!();
+        lastSource!.emit('streamReady');
+      },
+    ],
+  ])('refreshes the inventory and the notices when %s', (_when, happen) => {
+    const qc = new QueryClient();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    renderHook(() => useEventStream(), { wrapper: createWrapper(qc) });
+
+    spy.mockClear();
+    happen();
+
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['inventory'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['game-notifications'] });
   });
 
   it('leaves the club reads alone on an event that is not about a club', () => {
