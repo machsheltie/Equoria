@@ -4,7 +4,8 @@
  * the first page of a browser that has kept nothing. The page itself notes each moment,
  * frame by frame: Playwright looks again only every 100 to 1,000 ms.
  *
- * It times the test game, not the built one, on GitHub's computer.
+ * It times the test game, not the built one, on GitHub's computer. A first visit fetches
+ * about seven times as many code files there as in the built game, so it is only noted.
  */
 import {
   test as base,
@@ -186,7 +187,9 @@ test('12, 100 and 201 horses are there soon after a press and on a first visit',
       `stable speed ${JSON.stringify({ horses: count, press: press[count], firstVisit: visit })}`
     );
   }
-  // The test game is not the built one, so this only catches a page that has become slow.
-  expect(press[100].allCards.best).toBeLessThan(5000);
-  expect(press[201].allCards.best).toBeLessThan(5000);
+  // Ten runs on GitHub: 660 ms at the most. How much later 100 horses are there than 12
+  // came to 233 ms of the 250 allowed: too close to fail on, so it is only noted.
+  for (const count of [12, 100, 201]) {
+    expect(press[count].allCards.best, `${count} horses, by a press`).toBeLessThan(1000);
+  }
 });
