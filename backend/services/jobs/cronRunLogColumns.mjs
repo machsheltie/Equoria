@@ -4,6 +4,27 @@
  * take only what fits them.
  */
 
+/** What a job's record keeps of the result its handler returned (cronJobMonitor.summarizeResult). */
+export const summaryFields = Object.freeze([
+  'totalProcessed',
+  'birthdaysFound',
+  'milestonesTriggered',
+  'milestonesEvaluated',
+  'milestonesSkipped',
+  'errors',
+  'duration',
+  'opened',
+  'closed',
+  'ridersTicked',
+  'trainersTicked',
+  'horsesProcessed',
+  'horsesScanned',
+  'horsesUpdated',
+  'flagsRemoved',
+  // How many grooms and riders were marked unpaid or left (Equoria-82zoc).
+  'staffPay',
+]);
+
 /** The counter columns are 4-byte integers. */
 const largestColumnValue = 2 ** 31 - 1;
 

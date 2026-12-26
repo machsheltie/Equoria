@@ -1,6 +1,4 @@
-import cron from 'node-cron';
 import logger from '../utils/logger.mjs';
-import { gameTimeZone } from '../utils/gameTime.mjs';
 // Equoria-urqic.3: heavy job-logic clusters extracted out of this orchestrator
 // into focused, individually-testable impl modules. The class keeps thin
 // delegator methods (the names integration tests call on the singleton) that
@@ -17,6 +15,7 @@ import * as groomCareerProgressionImpl from './jobs/impl/groomCareerProgression.
 // + run thunk) live in backend/services/jobs/. start() iterates this registry
 // instead of carrying ten inline cron.schedule(...) blocks.
 import { cronJobRegistry } from './jobs/index.mjs';
+import { scheduleCronJob } from './jobs/cronJobStart.mjs';
 import { runSalaryProcessing } from './jobs/weeklySalariesJob.mjs';
 import { requireStaffPaySettled } from './jobs/impl/staffPayWeeks.mjs';
 import staffPayCatchUpJob, { runStaffPayCatchUp } from './jobs/staffPayCatchUpJob.mjs';
@@ -124,6 +123,11 @@ class CronJobService {
     });
   }
 
+  /** One run of a registered job as the schedule makes it: under its own name and lock. */
+  async runScheduled({ jobName, run, applyLock, lockKey }) {
+    return this.runWithHeartbeat(jobName, () => run(this), { applyLock, lockKey });
+  }
+
   /**
    * Initialize and start all cron jobs.
    *
@@ -134,9 +138,8 @@ class CronJobService {
    * pg_try_advisory_xact_lock; the loser records status:'skipped-locked'.
    * Equoria-fx4e7: the per-job descriptors (schedule + applyLock + staleAfterMs
    * + run thunk) live in backend/services/jobs/. We iterate the ordered
-   * cronJobRegistry and build each cron.schedule identically to the previous
-   * inline blocks (same schedule string, same { scheduled: false } options, now on the
-   * owner's Eastern game clock, gameTimeZone, same runWithHeartbeat wrapping). Map insertion order is
+   * cronJobRegistry and put each job on its schedule, on the owner's Eastern game
+   * clock (scheduleCronJob), through runScheduled. Map insertion order is
    * preserved, so getStatus()/getHealth() iteration order is unchanged.
    */
   start() {
@@ -147,18 +150,9 @@ class CronJobService {
 
     logger.info('[CronJobService] Starting cron job service');
 
-    for (const { jobName, schedule, applyLock, lockKey, run } of cronJobRegistry) {
-      const job = cron.schedule(
-        schedule,
-        async () => {
-          await this.runWithHeartbeat(jobName, () => run(this), { applyLock, lockKey });
-        },
-        {
-          scheduled: false,
-          timezone: gameTimeZone,
-        },
-      );
-      this.jobs.set(jobName, job);
+    for (const job of cronJobRegistry) {
+      const { jobName, schedule } = job;
+      this.jobs.set(jobName, scheduleCronJob({ schedule, start: () => this.runScheduled(job) }));
     }
 
     // Start all jobs.
@@ -374,8 +368,7 @@ class CronJobService {
    * hold. Rejects when a pass failed; the next daily job tries again.
    */
   async catchUpStaffPayAtStart() {
-    const { jobName, run, applyLock, lockKey } = staffPayCatchUpJob;
-    return this.runWithHeartbeat(jobName, () => run(this), { applyLock, lockKey });
+    return this.runScheduled(staffPayCatchUpJob);
   }
 
   async runTokenCleanup() {

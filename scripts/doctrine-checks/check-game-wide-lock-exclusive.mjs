@@ -192,6 +192,8 @@ export const allRowEntryPoints = [
   // The function under both corrects every rider's hire date, also when handed one player.
   'runStaffPayCatchUp',
   'catchUpStaffPayAtStart',
+  // One scheduled run of whatever registered job it is handed (Equoria-k8gaf).
+  'runScheduled',
   'settleStaffPayWeeks',
   // Rider hire dates left behind by an older server: every rider (Equoria-cs5sh.3).
   'repairRiderHireDates',

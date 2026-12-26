@@ -4,7 +4,7 @@ import { withAdmission, withAdvisoryLock } from '../../utils/cronLock.mjs';
 import { cronJobRegistry } from './index.mjs';
 import electionTransitionJob from './electionTransitionJob.mjs';
 import { expectedIntervalMs, alertThresholdForIntervalMs } from './cronSchedule.mjs';
-import { cronRunLogColumns } from './cronRunLogColumns.mjs';
+import { cronRunLogColumns, summaryFields } from './cronRunLogColumns.mjs';
 import { admitJobRunTx } from '../../modules/staff/index.mjs';
 
 /**
@@ -335,27 +335,8 @@ export class CronJobMonitor {
     if (!result || typeof result !== 'object') {
       return null;
     }
-    const allow = [
-      'totalProcessed',
-      'birthdaysFound',
-      'milestonesTriggered',
-      'milestonesEvaluated',
-      'milestonesSkipped',
-      'errors',
-      'duration',
-      'opened',
-      'closed',
-      'ridersTicked',
-      'trainersTicked',
-      'horsesProcessed',
-      'horsesScanned',
-      'horsesUpdated',
-      'flagsRemoved',
-      // How many grooms and riders were marked unpaid or left (Equoria-82zoc).
-      'staffPay',
-    ];
     const out = {};
-    for (const k of allow) {
+    for (const k of summaryFields) {
       if (k in result) {
         out[k] = result[k];
       }
